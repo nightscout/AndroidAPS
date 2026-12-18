@@ -2,6 +2,7 @@ package app.aaps.pump.omnipod.dash.ui.compose
 
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.pump.omnipod.dash.history.DashHistory
@@ -14,8 +15,9 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
-import java.util.Calendar
-import java.util.GregorianCalendar
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+import kotlin.time.Clock
 
 @Stable
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
@@ -37,9 +39,9 @@ class DashPodHistoryViewModel(
     }
 
     private fun loadHistory() {
-        val gc = GregorianCalendar()
-        gc.add(Calendar.DAY_OF_MONTH, -DAYS_TO_DISPLAY)
-        val records = runBlocking { dashHistory.getRecordsAfter(gc.timeInMillis) }
+        // The same time of day DAYS_TO_DISPLAY calendar days ago, as GregorianCalendar gave it
+        val since = Clock.System.now().minus(DAYS_TO_DISPLAY, DateTimeUnit.DAY, SystemTimeZone.current()).toEpochMilliseconds()
+        val records = runBlocking { dashHistory.getRecordsAfter(since) }
         _records.value = records
     }
 

@@ -660,8 +660,8 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandInitializePod())
 
-        assertThat(result?.success).isFalse()
-        assertThat(result?.comment).isEqualTo("failed to connect")
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("failed to connect")
     }
 
     @Test
@@ -671,7 +671,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandInitializePod())
 
-        assertThat(result?.comment).isEqualTo("too many pods")
+        assertThat(result.comment).isEqualTo("too many pods")
     }
 
     @Test
@@ -681,8 +681,8 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandInsertCannula())
 
-        assertThat(result?.success).isFalse()
-        assertThat(result?.comment).isEqualTo("connection lost")
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("connection lost")
     }
 
     @Test
@@ -692,7 +692,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandInitializePod())
 
-        assertThat(result?.comment).isEqualTo("general error")
+        assertThat(result.comment).isEqualTo("general error")
     }
 
     // endregion

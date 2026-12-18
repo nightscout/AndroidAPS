@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.dash.ui.compose
 
-import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Delete
@@ -28,7 +27,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.interfaces.utils.readableDuration
+import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
@@ -37,7 +36,6 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.tickerFlow
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
-import app.aaps.pump.omnipod.common.OMNIPOD_DURATION_LABELS
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
@@ -47,9 +45,11 @@ import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
 import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
+import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.common.ui.compose.podExpiryRows
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodOverviewEvent
+import app.aaps.pump.omnipod.common.util.timeZoneShortName
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import app.aaps.pump.omnipod.dash.R
 import dev.zacsweers.metro.AppScope
@@ -69,13 +69,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Duration
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import app.aaps.core.interfaces.R as InterfacesR
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.pump.omnipod.common.R as CommonR
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -99,7 +96,8 @@ class DashOverviewViewModel(
     private val config: Config,
     private val aapsLogger: AAPSLogger,
     private val ch: ConcentrationHelper,
-    private val context: Context
+    private val decimalFormatter: DecimalFormatter,
+    private val timeAgo: OmnipodTimeAgo
 ) : ViewModel() {
 
     companion object {
@@ -124,7 +122,7 @@ class DashOverviewViewModel(
     private val omnipodRefresh = MutableStateFlow(0L).also { flow ->
         scope.launch {
             rxBus.toFlow(EventOmnipodDashPumpValuesChanged::class)
-                .collect { flow.value = System.currentTimeMillis() }
+                .collect { flow.value = Clock.System.now().toEpochMilliseconds() }
         }
     }
 
@@ -167,7 +165,7 @@ class DashOverviewViewModel(
 
         val connPct = podStateManager.connectionSuccessRatio() * 100
         val connAttempts = podStateManager.failedConnectionsAfterRetries + podStateManager.successfulConnectionAttemptsAfterRetries
-        val connQualityStr = String.format(Locale.getDefault(), "%.2f %%", connPct)
+        val connQualityStr = "${decimalFormatter.to2Decimal(connPct.toDouble())} %"
         val connQuality = "${podStateManager.successfulConnectionAttemptsAfterRetries}/$connAttempts :: $connQualityStr"
         val connLevel = when {
             connPct < 70 && podStateManager.successfulConnectionAttemptsAfterRetries > 50 -> StatusLevel.CRITICAL
@@ -223,9 +221,7 @@ class DashOverviewViewModel(
             // Time on pod
             val timeZoneStr = podStateManager.timeZoneId?.let { tzId ->
                 podStateManager.timeZoneUpdated?.let { tzUpdated ->
-                    val tz = TimeZone.getTimeZone(tzId)
-                    val inDST = tz.inDaylightTime(Date(tzUpdated))
-                    tz.getDisplayName(inDST, TimeZone.SHORT, Locale.getDefault())
+                    timeZoneShortName(tzId, tzUpdated)
                 } ?: PLACEHOLDER
             } ?: PLACEHOLDER
 
@@ -258,7 +254,7 @@ class DashOverviewViewModel(
 
             // Last connection
             val lastConnValue = if (podStateManager.isUniqueIdSet) {
-                readableDuration(Duration.ofMillis(System.currentTimeMillis() - podStateManager.lastUpdatedSystem))
+                timeAgo.timeAgo(Clock.System.now().toEpochMilliseconds() - podStateManager.lastUpdatedSystem)
             } else PLACEHOLDER
             add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_last_connection), value = lastConnValue))
 
@@ -271,7 +267,7 @@ class DashOverviewViewModel(
             // Base basal rate
             val basalText = if (podStateManager.basalProgram != null && !podStateManager.isSuspended) {
                 ch.basalRateString(
-                    rate = PumpRate(omnipodDashPumpPlugin.model().determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(System.currentTimeMillis(), podStateManager.timeZoneOffset))),
+                    rate = PumpRate(omnipodDashPumpPlugin.model().determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(Clock.System.now().toEpochMilliseconds(), podStateManager.timeZoneOffset))),
                     isAbsolute = true
                 )
             } else PLACEHOLDER
@@ -528,9 +524,6 @@ class DashOverviewViewModel(
         }
         return rh.gs(id)
     }
-
-    private fun readableDuration(duration: Duration): String =
-        rh.readableDuration(duration.toMillis(), OMNIPOD_DURATION_LABELS)
 
     private fun isQueueEmpty(): Boolean = commandQueue.size() == 0 && commandQueue.performing() == null
 

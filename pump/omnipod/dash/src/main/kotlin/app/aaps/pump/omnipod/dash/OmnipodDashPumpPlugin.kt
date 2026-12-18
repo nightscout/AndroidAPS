@@ -112,7 +112,6 @@ import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -129,11 +128,14 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.concurrent.Volatile
 import kotlin.math.ceil
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import app.aaps.pump.omnipod.common.R as CommonR
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
@@ -184,6 +186,9 @@ class OmnipodDashPumpPlugin(
     private var nextPodWarningCheck: Long = 0
     @Volatile var stopConnecting: StopConnecting? = null
     private val timeChangeHandler = OmnipodTimeChange()
+
+    /** The start of the clock of [monotonicMillis]. */
+    private val monotonicStart = TimeSource.Monotonic.markNow()
     private var scope: CoroutineScope? = null
 
     /** Guards [stopConnecting]: one connection at a time. */
@@ -225,6 +230,11 @@ class OmnipodDashPumpPlugin(
      * Passes on a cancel of this coroutine. A [CancellationException] of a time limit inside the call is not a cancel:
      * it is a failure like any other, and the caller handles it as one.
      */
+    private fun currentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()
+
+    /** Milliseconds of a clock that the user or the network cannot set: for the wait before a time change is tried again. */
+    private fun monotonicMillis(): Long = monotonicStart.elapsedNow().inWholeMilliseconds
+
     private suspend fun rethrowIfCancelled(e: Exception) {
         if (e is CancellationException) currentCoroutineContext().ensureActive()
     }
@@ -236,12 +246,12 @@ class OmnipodDashPumpPlugin(
             if (tbr == null || tbr.rate != 0.0) {
                 aapsLogger.info(LTag.PUMP, "createFakeTBRWhenNoActivePod")
                 pumpSync.syncTemporaryBasalWithPumpId(
-                    timestamp = System.currentTimeMillis(),
+                    timestamp = currentTimeMillis(),
                     rate = PumpRate(0.0),
                     duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
                     isAbsolute = true,
                     type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
-                    pumpId = System.currentTimeMillis(), // we don't use this, just make sure it's unique
+                    pumpId = currentTimeMillis(), // we don't use this, just make sure it's unique
                     pumpType = PumpType.OMNIPOD_DASH,
                     pumpSerial = Constants.PUMP_SERIAL_FOR_FAKE_TBR // switching the serialNumber here would need a
                     // call to connectNewPump. If we do that, then we will have a TBR started by the "n/a" pump and
@@ -272,7 +282,7 @@ class OmnipodDashPumpPlugin(
     }
 
     private fun updatePodWarnings() {
-        if (System.currentTimeMillis() > nextPodWarningCheck) {
+        if (currentTimeMillis() > nextPodWarningCheck) {
             if (!podStateManager.isPodRunning) {
                 notificationManager.post(
                     NotificationId.OMNIPOD_POD_NOT_ATTACHED,
@@ -436,12 +446,12 @@ class OmnipodDashPumpPlugin(
             val tbr = pumpSync.expectedPumpState().temporaryBasal
             if (tbr == null || tbr.rate != 0.0) {
                 pumpSync.syncTemporaryBasalWithPumpId(
-                    timestamp = System.currentTimeMillis(),
+                    timestamp = currentTimeMillis(),
                     rate = PumpRate(0.0),
                     duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
                     isAbsolute = true,
                     type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
-                    pumpId = System.currentTimeMillis(), // we don't use this, just make sure it's unique
+                    pumpId = currentTimeMillis(), // we don't use this, just make sure it's unique
                     pumpType = PumpType.OMNIPOD_DASH,
                     pumpSerial = serialNumber()
                 )
@@ -562,7 +572,7 @@ class OmnipodDashPumpPlugin(
     override suspend fun onStart() {
         super.onStart()
         podStateManager.onStart()
-        val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val newScope = CoroutineScope(aapsIoDispatcher + SupervisorJob())
         scope = newScope
         // The status check every minute. onStop ends it with the scope.
         newScope.launch {
@@ -634,7 +644,7 @@ class OmnipodDashPumpPlugin(
         }
 
         // Set cooldown to prevent duplicate corrections
-        podStateManager.lastBasalCorrectionTime = System.currentTimeMillis()
+        podStateManager.lastBasalCorrectionTime = currentTimeMillis()
 
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
 
@@ -742,7 +752,7 @@ class OmnipodDashPumpPlugin(
 
     override val baseBasalRate: PumpRate
         get() {
-            val date = System.currentTimeMillis()
+            val date = currentTimeMillis()
             val ret = podStateManager.basalProgram?.rateAt(date, podStateManager.timeZoneOffset) ?: 0.0
             aapsLogger.info(LTag.PUMP, "baseBasalRate: $ret at $date}")
             return PumpRate(
@@ -790,7 +800,7 @@ class OmnipodDashPumpPlugin(
             val serial = serialNumber()
             pluginScope.launch {
                 try {
-                    pumpSync.insertAnnouncement(error = text, pumpId = System.currentTimeMillis(), pumpType = PumpType.OMNIPOD_DASH, pumpSerial = serial)
+                    pumpSync.insertAnnouncement(error = text, pumpId = currentTimeMillis(), pumpType = PumpType.OMNIPOD_DASH, pumpSerial = serial)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1123,7 +1133,7 @@ class OmnipodDashPumpPlugin(
                     podStateManager.createActiveCommand(
                         historyId,
                         tempBasal = OmnipodDashPodStateManager.TempBasal(
-                            startTime = System.currentTimeMillis(),
+                            startTime = currentTimeMillis(),
                             rate = absoluteRate,
                             durationInMinutes = durationInMinutes.toShort(),
                         )
@@ -1332,11 +1342,11 @@ class OmnipodDashPumpPlugin(
                 deliverBasalCorrection()
 
             else                               -> {
-                aapsLogger.warn(LTag.PUMP, "Unsupported custom command: " + customCommand.javaClass.name)
+                aapsLogger.warn(LTag.PUMP, "Unsupported custom command: " + customCommand::class.qualifiedName)
                 pumpEnactResultProvider().success(false).enacted(false).comment(
                     rh.gs(
                         TextRef.AndroidRes(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_unsupported_custom_command),
-                        customCommand.javaClass.name
+                        customCommand::class.qualifiedName
                     )
                 )
             }
@@ -1417,7 +1427,7 @@ class OmnipodDashPumpPlugin(
                 OmnipodCommandType.INITIALIZE_POD,
                 initialResult = InitialResult.SENT,
                 resolveResult = ResolvedResult.SUCCESS,
-                resolvedAt = System.currentTimeMillis(),
+                resolvedAt = currentTimeMillis(),
             )
             aapsLogger.debug(LTag.PUMP, "Pod activation part 1 completed")
             pumpEnactResultProvider().success(true).enacted(true)
@@ -1452,25 +1462,25 @@ class OmnipodDashPumpPlugin(
                 basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList()),
                 initialResult = InitialResult.SENT,
                 resolveResult = ResolvedResult.SUCCESS,
-                resolvedAt = System.currentTimeMillis(),
+                resolvedAt = currentTimeMillis(),
             )
             aapsLogger.debug(LTag.PUMP, "Pod activation part 2 completed")
             podStateManager.basalProgram = basalProgram
             pumpSync.syncStopTemporaryBasalWithPumpId(
-                timestamp = System.currentTimeMillis(),
-                endPumpId = System.currentTimeMillis(),
+                timestamp = currentTimeMillis(),
+                endPumpId = currentTimeMillis(),
                 pumpType = PumpType.OMNIPOD_DASH,
                 pumpSerial = Constants.PUMP_SERIAL_FOR_FAKE_TBR
             )
             pumpSync.connectNewPump()
             pumpSync.insertTherapyEventIfNewWithTimestamp(
-                timestamp = System.currentTimeMillis(),
+                timestamp = currentTimeMillis(),
                 type = TE.Type.CANNULA_CHANGE,
                 pumpType = PumpType.OMNIPOD_DASH,
                 pumpSerial = podStateManager.uniqueId?.toString() ?: "n/a"
             )
             pumpSync.insertTherapyEventIfNewWithTimestamp(
-                timestamp = System.currentTimeMillis(),
+                timestamp = currentTimeMillis(),
                 type = TE.Type.INSULIN_CHANGE,
                 pumpType = PumpType.OMNIPOD_DASH,
                 pumpSerial = podStateManager.uniqueId?.toString() ?: "n/a"
@@ -1562,7 +1572,7 @@ class OmnipodDashPumpPlugin(
         }
 
         val alerts = alertConfigurations(
-            podLifeLeft = (podStateManager.expiry!! - System.currentTimeMillis()).milliseconds,
+            podLifeLeft = (podStateManager.expiry!! - currentTimeMillis()).milliseconds,
             expirationReminderEnabled = expirationReminderEnabled,
             expirationReminderHours = expirationReminderHours,
             expirationAlarmEnabled = expirationAlarmEnabled,
@@ -1725,7 +1735,7 @@ class OmnipodDashPumpPlugin(
             commandQueue.isCustomCommandInQueue(CommandHandleTimeChange::class) ||
             commandQueue.isCustomCommandInQueue(CommandSuspendDelivery::class) ||
             commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class) ||
-            !timeChangeHandler.tryStart(System.nanoTime() / 1000000)
+            !timeChangeHandler.tryStart(monotonicMillis())
         ) return
         try {
             val result = commandQueue.customCommand(CommandHandleTimeChange(false))
@@ -1744,7 +1754,7 @@ class OmnipodDashPumpPlugin(
         } catch (e: Exception) {
             notifyTimeChangeFailure(e.message)
         } finally {
-            timeChangeHandler.finish(System.nanoTime() / 1000000)
+            timeChangeHandler.finish(monotonicMillis())
         }
     }
 
@@ -2035,7 +2045,7 @@ class OmnipodDashPumpPlugin(
             announceTempBasalOutOfSync()
             // Sync stopped basal with AAPS
             val ret = pumpSync.syncStopTemporaryBasalWithPumpId(
-                System.currentTimeMillis(), // Note: It would be nice if TBR end could be estimated, but this will add a lot of complexity
+                currentTimeMillis(), // Note: It would be nice if TBR end could be estimated, but this will add a lot of complexity
                 tbr.id,
                 PumpType.OMNIPOD_DASH,
                 serialNumber()
@@ -2065,7 +2075,7 @@ class OmnipodDashPumpPlugin(
     private suspend fun announceTempBasalOutOfSync() {
         pumpSync.insertAnnouncement(
             error = rh.gs(R.string.temp_basal_out_of_sync),
-            pumpId = System.currentTimeMillis(),
+            pumpId = currentTimeMillis(),
             pumpType = PumpType.OMNIPOD_DASH,
             pumpSerial = serialNumber()
         )

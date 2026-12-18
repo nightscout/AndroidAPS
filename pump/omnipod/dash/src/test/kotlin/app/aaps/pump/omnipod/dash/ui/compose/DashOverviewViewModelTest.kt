@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.dash.ui.compose
 
-import android.content.Context
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -13,6 +12,7 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.StatusLevel
@@ -20,6 +20,7 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
+import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import app.aaps.pump.omnipod.dash.R
 import com.google.common.truth.Truth.assertThat
@@ -36,6 +37,7 @@ import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import app.aaps.core.ui.R as CoreUiR
@@ -65,7 +67,8 @@ internal class DashOverviewViewModelTest {
     @Mock private lateinit var config: Config
     @Mock private lateinit var aapsLogger: AAPSLogger
     @Mock private lateinit var ch: ConcentrationHelper
-    @Mock private lateinit var context: Context
+    private val decimalFormatter: DecimalFormatter = mock { on { to2Decimal(any<Double>()) } doAnswer { it.getArgument<Double>(0).toString() } }
+    private val timeAgo = OmnipodTimeAgo { "a while ago" }
 
     private val omnipodDashPumpPlugin: OmnipodDashPumpPlugin = mock()
 
@@ -96,7 +99,7 @@ internal class DashOverviewViewModelTest {
     private fun createViewModel() = DashOverviewViewModel(
         rh, podStateManager, omnipodDashPumpPlugin, commandQueue, rxBus, dateUtil,
         preferences, profileFunction, notificationManager, uiInteraction, config,
-        aapsLogger, ch, context
+        aapsLogger, ch, decimalFormatter, timeAgo
     )
 
     @Test
