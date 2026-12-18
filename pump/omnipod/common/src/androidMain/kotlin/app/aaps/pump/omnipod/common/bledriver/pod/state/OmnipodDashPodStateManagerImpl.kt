@@ -38,6 +38,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.TimeZone
+import kotlin.concurrent.Volatile
 
 @Inject
 class OmnipodDashPodStateManagerImpl(
@@ -51,7 +52,8 @@ class OmnipodDashPodStateManagerImpl(
 
     private val gson = Gson()
 
-    private var _podState: PodState? = null
+    /** Read without the lock first (see [podState]), so it must be volatile: else a thread can see a state that is not built yet. */
+    @Volatile private var _podState: PodState? = null
 
     /** The stored text this manager last read or wrote. A different text in storage was written by something else. */
     @Volatile private var lastStored: String? = null
