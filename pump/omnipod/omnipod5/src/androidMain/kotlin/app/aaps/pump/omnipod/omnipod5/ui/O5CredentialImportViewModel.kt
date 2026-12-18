@@ -22,8 +22,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import org.json.JSONException
-import org.json.JSONObject
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** One row of the currently installed certificates list shown in the import screen. */
 data class InstalledCredentialRow(
@@ -172,11 +175,12 @@ class O5CredentialImportViewModel @Inject constructor(
      */
     private fun parseJsonCredential(text: String): O5RegistrationData? {
         val json = try {
-            JSONObject(text)
-        } catch (e: JSONException) {
-            return null
-        }
-        val map = REQUIRED_JSON_KEYS.associateWith { key -> if (json.has(key) && !json.isNull(key)) json.optString(key) else null }
+            Json.parseToJsonElement(text) as? JsonObject
+        } catch (e: SerializationException) {
+            null
+        } ?: return null
+        // A number is taken as the text it was written as, as org.json's optString took it.
+        val map = REQUIRED_JSON_KEYS.associateWith { key -> (json[key] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content }
         return O5RegistrationData.fromJsonMap(map)
     }
 

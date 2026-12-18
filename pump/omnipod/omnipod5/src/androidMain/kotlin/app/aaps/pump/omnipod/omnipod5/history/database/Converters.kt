@@ -5,8 +5,8 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.history.data.InitialResult
+import app.aaps.pump.omnipod.common.history.data.ProfileSegmentsText
 import app.aaps.pump.omnipod.common.history.data.ResolvedResult
-import com.google.gson.GsonBuilder
 
 class Converters {
 
@@ -31,9 +31,8 @@ class Converters {
     @TypeConverter fun fromCommandType(value: OmnipodCommandType) = value.name
 
     @TypeConverter
-    fun toSegments(value: String?): List<Profile.ProfileValue> =
-        value?.let { GsonBuilder().create().fromJson(it, Array<Profile.ProfileValue>::class.java).toList() } ?: emptyList()
+    fun toSegments(value: String?): List<Profile.ProfileValue> = ProfileSegmentsText.read(value)
 
     @TypeConverter
-    fun fromSegments(value: List<Profile.ProfileValue>): String = GsonBuilder().create().toJson(value)
+    fun fromSegments(value: List<Profile.ProfileValue>): String = ProfileSegmentsText.write(value)
 }

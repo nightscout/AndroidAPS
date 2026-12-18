@@ -5,6 +5,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
+import com.google.gson.Gson
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -137,6 +138,40 @@ class SecureO5RegistrationStorageTest {
 
         assertThat(O5RegistrationData.get(5L)).isEqualTo(data(5L))
         assertThat(O5RegistrationData.source(5L)).isEqualTo(O5RegistrationData.O5RegistrationSource.IMPORTED)
+    }
+
+    @Test
+    fun `entries that Gson wrote on a phone are read`() {
+        // Gson on Android writes the fields in alphabetical order, and = as \u003d.
+        val json = """[{"controllerId":7,"intermediateCABase64":"AQ\u003d\u003d","privateKeyHex":"0102",""" +
+            """"publicKeyHex":"0a0b","sourceName":"BUILT_IN","tlsCertificateBase64":"BAUG"}]"""
+        stored = cipher.encrypt(json.toByteArray(Charsets.UTF_8))
+
+        storage.loadAndInstallAll()
+
+        assertThat(O5RegistrationData.get(7L)).isEqualTo(
+            O5RegistrationData(controllerId = 7L, privateKeyHex = "0102", publicKeyHex = "0a0b", intermediateCABase64 = "AQ==", tlsCertificateBase64 = "BAUG")
+        )
+        assertThat(O5RegistrationData.source(7L)).isEqualTo(O5RegistrationData.O5RegistrationSource.BUILT_IN)
+    }
+
+    /** The fields of a stored entry, for Gson, as an older build reads them. */
+    private data class GsonEntry(
+        val controllerId: Long,
+        val privateKeyHex: String,
+        val publicKeyHex: String,
+        val intermediateCABase64: String,
+        val tlsCertificateBase64: String,
+        val sourceName: String
+    )
+
+    @Test
+    fun `an older build reads what this build stores`() {
+        storage.persistEntry(data(3L).copy(intermediateCABase64 = "AQ=="), O5RegistrationData.O5RegistrationSource.IMPORTED)
+
+        val read = Gson().fromJson(storedJson(), Array<GsonEntry>::class.java).toList()
+
+        assertThat(read).containsExactly(GsonEntry(3L, "0102", "0a0b", "AQ==", "BAUG", "IMPORTED"))
     }
 
     @Test

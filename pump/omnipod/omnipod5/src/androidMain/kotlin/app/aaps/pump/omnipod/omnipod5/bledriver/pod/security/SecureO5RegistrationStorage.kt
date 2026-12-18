@@ -6,11 +6,13 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.formatControllerId
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 
 /**
  * Persists O5 registration (credential) data across app restarts, encrypted at rest via
@@ -35,11 +37,14 @@ class SecureO5RegistrationStorage @Inject constructor(
     private val cipher: O5RegistrationCipher
 ) {
 
-    private val gson = Gson()
+    private val json = Json { ignoreUnknownKeys = true }
 
-    /** JSON-serializable shape for one persisted entry (Gson can't serialize the real
-     *  [O5RegistrationData.O5RegistrationSource] enum's name reliably across app updates
-     *  if it's ever reordered, so persist the name as a plain string defensively). */
+    /**
+     * The stored shape of one entry. The source is kept as its name, so an unknown name can be read as IMPORTED.
+     * Builds before this one wrote it with Gson: the same keys, so each build reads the text of the other
+     * (`SecureO5RegistrationStorageTest`).
+     */
+    @Serializable
     private data class PersistedEntry(
         val controllerId: Long,
         val privateKeyHex: String,
@@ -135,13 +140,14 @@ class SecureO5RegistrationStorage @Inject constructor(
     }
 
     private fun saveEntries(entries: List<PersistedEntry>) {
-        val json = gson.toJson(entries)
-        val encrypted = cipher.encrypt(json.encodeToByteArray())
+        val text = json.encodeToString(ListSerializer(PersistedEntry.serializer()), entries)
+        val encrypted = cipher.encrypt(text.encodeToByteArray())
         preferences.put(O5StringNonPreferenceKey.RegistrationData, encrypted)
     }
 
-    private fun parseEntries(json: String): List<PersistedEntry> {
-        val type = object : TypeToken<List<PersistedEntry>>() {}.type
-        return gson.fromJson(json, type) ?: emptyList()
+    /** A stored JSON null is no entries, as Gson read it. */
+    private fun parseEntries(text: String): List<PersistedEntry> {
+        val element = json.parseToJsonElement(text)
+        return if (element is JsonNull) emptyList() else json.decodeFromJsonElement(ListSerializer(PersistedEntry.serializer()), element)
     }
 }

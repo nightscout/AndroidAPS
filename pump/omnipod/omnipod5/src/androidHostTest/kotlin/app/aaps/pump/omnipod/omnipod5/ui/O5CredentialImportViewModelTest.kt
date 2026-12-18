@@ -285,6 +285,16 @@ class O5CredentialImportViewModelTest {
     }
 
     @Test
+    fun `a controller id written as a JSON number is read as its digits`() {
+        val vm = newViewModel()
+        vm.onInputChanged("""{"controllerId":4243,"privateKey":"0102","publicKey":"0304","intermediateCA":"AQID","tlsCertificate":"BAUG"}""")
+
+        vm.importCurrentInput()
+
+        assertThat(vm.importResult.value).isEqualTo(ImportResult.Success(4243L))
+    }
+
+    @Test
     fun `importCurrentInput installs and persists a well-formed certificate JSON`() {
         val vm = newViewModel()
         vm.onInputChanged("""  {"controllerId":"4242","privateKey":"0102","publicKey":"0304","intermediateCA":"AQID","tlsCertificate":"BAUG"}  """)
