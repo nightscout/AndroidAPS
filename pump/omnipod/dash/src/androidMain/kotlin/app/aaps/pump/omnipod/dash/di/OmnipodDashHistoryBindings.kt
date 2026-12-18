@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.dash.di
 
 import android.content.Context
+import androidx.room.Room
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.pump.omnipod.dash.history.database.DashHistoryDatabase
@@ -12,14 +13,20 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 
-/** The Dash history database, owned here in `:app`. */
+/**
+ * The Dash history database on Android: the file the driver always had, so the records of before stay. The iOS
+ * counterpart is `DashHistoryIosBindings`.
+ */
 @ContributesTo(AppScope::class)
 @BindingContainer
 object OmnipodDashHistoryBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideDatabase(context: Context): DashHistoryDatabase = DashHistoryDatabase.build(context)
+    fun provideDatabase(context: Context): DashHistoryDatabase =
+        Room.databaseBuilder(context.applicationContext, DashHistoryDatabase::class.java, DashHistoryDatabase.FILE_NAME)
+            .fallbackToDestructiveMigration(false)
+            .build()
 
     @Provides
     @SingleIn(AppScope::class)

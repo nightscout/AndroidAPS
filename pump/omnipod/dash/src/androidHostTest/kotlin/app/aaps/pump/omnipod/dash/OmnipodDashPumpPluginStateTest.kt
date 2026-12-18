@@ -28,7 +28,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManag
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
 import app.aaps.pump.omnipod.dash.history.DashHistory
-import app.aaps.pump.omnipod.dash.history.database.DashHistoryDatabase
+import app.aaps.pump.omnipod.dash.history.database.HistoryRecordDao
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -58,6 +58,7 @@ class OmnipodDashPumpPluginStateTest {
     private lateinit var omnipodAlerts: OmnipodAlerts
     private lateinit var rh: ResourceHelper
     private lateinit var sut: OmnipodDashPumpPlugin
+    private lateinit var historyRecordDao: HistoryRecordDao
 
     @BeforeEach
     fun setUp() {
@@ -68,6 +69,7 @@ class OmnipodDashPumpPluginStateTest {
         commandQueue = mock()
         omnipodAlerts = mock()
         rh = mock()
+        historyRecordDao = mock()
         sut = OmnipodDashPumpPlugin(
             aapsLogger = mock<AAPSLogger>(),
             rh = rh,
@@ -82,11 +84,19 @@ class OmnipodDashPumpPluginStateTest {
             notificationManager = mock<NotificationManager>(),
             pumpEnactResultProvider = { mock<PumpEnactResult>() },
             bolusProgressData = mock<BolusProgressData>(),
-            dashHistoryDatabase = mock<DashHistoryDatabase>(),
+            historyRecordDao = historyRecordDao,
             protectionCheck = mock<ProtectionCheck>(),
             bleReadyCheck = mock<BleReadyCheck>(),
             central = mock<BleCentral>()
         )
+    }
+
+    /** The history goes through the DAO: Room on iOS has no clearAllTables of the database. */
+    @Test
+    fun `clearing the tables deletes the pod history`() = runBlocking<Unit> {
+        sut.clearAllTables()
+
+        verify(historyRecordDao).deleteAll()
     }
 
     // region the status read after a delivery change that left the pod stopped

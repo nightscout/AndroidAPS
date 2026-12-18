@@ -26,7 +26,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
 import app.aaps.pump.omnipod.dash.history.DashHistory
-import app.aaps.pump.omnipod.dash.history.database.DashHistoryDatabase
+import app.aaps.pump.omnipod.dash.history.database.HistoryRecordDao
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -86,7 +86,7 @@ class OmnipodDashCommandConfirmationTest {
             notificationManager = notificationManager,
             pumpEnactResultProvider = { mock<PumpEnactResult>() },
             bolusProgressData = mock<BolusProgressData>(),
-            dashHistoryDatabase = mock<DashHistoryDatabase>(),
+            historyRecordDao = mock<HistoryRecordDao>(),
             protectionCheck = mock<ProtectionCheck>(),
             bleReadyCheck = mock<BleReadyCheck>(),
             central = mock<BleCentral>()

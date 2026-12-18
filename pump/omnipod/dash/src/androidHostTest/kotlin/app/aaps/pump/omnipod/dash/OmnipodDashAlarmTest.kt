@@ -165,7 +165,7 @@ class OmnipodDashAlarmTest {
             notificationManager = notifications,
             pumpEnactResultProvider = { mock() },
             bolusProgressData = mock(),
-            dashHistoryDatabase = mock(),
+            historyRecordDao = mock(),
             protectionCheck = mock(),
             bleReadyCheck = mock(),
             central = mock()

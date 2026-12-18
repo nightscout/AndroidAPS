@@ -38,6 +38,9 @@ kotlin {
                 implementation(project(":core:utils"))
                 implementation(project(":core:ui"))
                 implementation(project(":pump:omnipod:common"))
+                // The pod history. The entity, the DAO and the database class are common; each platform opens its own
+                // file (Android: OmnipodDashHistoryBindings, iOS: DashHistoryIosBindings).
+                api(libs.androidx.room.runtime)
 
                 implementation(libs.jetbrains.compose.ui.tooling.preview)
             }
@@ -47,9 +50,20 @@ kotlin {
                 // The in-tree pod emulator, picked by the `emulate_omnipod_dash` option (OmnipodDashBindings). An
                 // Android library: the code that uses it stays in androidMain until that module is multiplatform.
                 implementation(project(":pump:omnipod:emulator"))
-                // The pod history of the driver. It goes to shared code later, with Room for every target.
-                api(libs.androidx.room.runtime)
                 implementation(libs.jetbrains.compose.ui.tooling)
+            }
+        }
+        iosMain {
+            dependencies {
+                // The history database is opened with the bundled SQLite, as the AAPS database is
+                // (DashHistoryIosBindings).
+                implementation(libs.androidx.sqlite.bundled)
+            }
+        }
+        // The tests that run on the iOS simulator (ios-ci).
+        iosTest {
+            dependencies {
+                implementation(kotlin("test"))
             }
         }
         // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so
@@ -97,6 +111,10 @@ configurations.named("androidDeviceTestImplementation") {
 }
 
 dependencies {
-    // Room writes the database's constructor. Android only while the database is in androidMain.
+    // Room writes the database's constructor for each target. A target without it still compiles, and fails when the
+    // database is first opened.
     add("kspAndroid", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
+    add("kspJvm", libs.androidx.room.compiler)
 }

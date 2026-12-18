@@ -102,7 +102,7 @@ import app.aaps.pump.omnipod.common.history.data.BolusRecord
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.ResolvedResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
-import app.aaps.pump.omnipod.dash.history.database.DashHistoryDatabase
+import app.aaps.pump.omnipod.dash.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.dash.ui.compose.DashPodFaultTexts
 import app.aaps.pump.omnipod.dash.ui.compose.OmnipodDashComposeContent
 import app.aaps.pump.omnipod.dash.util.Constants
@@ -159,7 +159,7 @@ class OmnipodDashPumpPlugin(
     notificationManager: NotificationManager,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
-    private val dashHistoryDatabase: DashHistoryDatabase,
+    private val historyRecordDao: HistoryRecordDao,
     private val protectionCheck: ProtectionCheck,
     private val bleReadyCheck: BleReadyCheck,
     @OmnipodDashCentral private val central: BleCentral
@@ -2081,7 +2081,7 @@ class OmnipodDashPumpPlugin(
         )
     }
 
-    override fun clearAllTables() = dashHistoryDatabase.clearAllTables()
+    override fun clearAllTables() = runBlocking { historyRecordDao.deleteAll() }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "omnipod_dash_settings",
