@@ -167,7 +167,8 @@ class OmnipodDashAlarmTest {
             bolusProgressData = mock(),
             dashHistoryDatabase = mock(),
             protectionCheck = mock(),
-            blePreCheck = mock()
+            bleReadyCheck = mock(),
+            central = mock()
         )
 
         plugin.getPumpStatus("Refresh")

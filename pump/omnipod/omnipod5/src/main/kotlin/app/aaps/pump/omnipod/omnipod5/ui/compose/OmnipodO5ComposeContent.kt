@@ -16,11 +16,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodComposeHost
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodPodHistoryScreen
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
@@ -33,7 +34,8 @@ import app.aaps.pump.omnipod.omnipod5.R as O5R
 class OmnipodO5ComposeContent(
     private val pluginName: String,
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck,
+    private val bleReadyCheck: BleReadyCheck,
+    private val central: BleCentral,
     private val rh: ResourceHelper
 ) : ComposablePluginContent {
 
@@ -47,7 +49,8 @@ class OmnipodO5ComposeContent(
         val credentialViewModel: O5CredentialImportViewModel = metroViewModel()
         OmnipodComposeHost(
             pluginName = pluginName,
-            blePreCheck = blePreCheck,
+            bleReadyCheck = bleReadyCheck,
+            central = central,
             setToolbarConfig = setToolbarConfig,
             onNavigateBack = onNavigateBack,
             onSettings = onSettings,

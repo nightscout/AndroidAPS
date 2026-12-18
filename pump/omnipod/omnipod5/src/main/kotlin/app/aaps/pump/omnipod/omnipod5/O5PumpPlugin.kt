@@ -1,4 +1,6 @@
 package app.aaps.pump.omnipod.omnipod5
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.R
 
 import android.os.Handler
@@ -25,7 +27,6 @@ import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.Pump
@@ -87,6 +88,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDrift
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDelivered
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.withPodAcceptance
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
+import app.aaps.pump.omnipod.omnipod5.di.OmnipodO5Central
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
 import app.aaps.pump.omnipod.common.history.data.BasalValuesRecord
@@ -198,7 +200,8 @@ class O5PumpPlugin @Inject constructor(
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck,
+    private val bleReadyCheck: BleReadyCheck,
+    @OmnipodO5Central private val central: BleCentral,
     private val config: Config,
     private val o5HistoryDatabase: O5HistoryDatabase,
     private val omnipodAlerts: OmnipodAlerts,
@@ -210,7 +213,8 @@ class O5PumpPlugin @Inject constructor(
             OmnipodO5ComposeContent(
                 pluginName = rh.gs(O5R.string.omnipod_5_name),
                 protectionCheck = protectionCheck,
-                blePreCheck = blePreCheck,
+                bleReadyCheck = bleReadyCheck,
+                central = central,
                 rh = rh
             )
         }

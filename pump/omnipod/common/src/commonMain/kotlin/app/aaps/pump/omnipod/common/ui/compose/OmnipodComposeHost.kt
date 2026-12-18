@@ -12,23 +12,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.dialogs.OkDialog
-import app.aaps.core.ui.compose.pump.BlePreCheckHost
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
-import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodOverviewEvent
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardScreen
@@ -40,7 +38,8 @@ import kotlinx.coroutines.flow.StateFlow
 @Composable
 fun OmnipodComposeHost(
     pluginName: String,
-    blePreCheck: BlePreCheck,
+    bleReadyCheck: BleReadyCheck,
+    central: BleCentral,
     setToolbarConfig: (ToolbarConfig) -> Unit,
     onNavigateBack: () -> Unit,
     onSettings: (() -> Unit)?,
@@ -54,7 +53,7 @@ fun OmnipodComposeHost(
     credentialImportContent: (@Composable (onImported: () -> Unit, onBack: () -> Unit) -> Unit)? = null,
     historyContent: (@Composable (onBack: () -> Unit) -> Unit)? = null
 ) {
-    val context = LocalContext.current
+    val discardPodTitle = stringResource(OmnipodCommonStrings.omnipod_common_pod_management_button_discard_pod)
     var showWizard by remember { mutableStateOf(false) }
     var showExtraContent by remember { mutableStateOf(false) }
     var showCredentialImport by remember { mutableStateOf(false) }
@@ -129,7 +128,7 @@ fun OmnipodComposeHost(
                 is OmnipodOverviewEvent.ShowDialog              -> {
                     dialogTitle = event.title
                     dialogMessage = event.message
-                    if (event.title == context.getString(R.string.omnipod_common_pod_management_button_discard_pod)) {
+                    if (event.title == discardPodTitle) {
                         showDiscardConfirm = true
                     } else {
                         showDialog = true
@@ -148,7 +147,6 @@ fun OmnipodComposeHost(
                     showErrorDialog = true
                 }
 
-                is OmnipodOverviewEvent.StartActivity           -> context.startActivity(event.intent)
                 is OmnipodOverviewEvent.ShowRileyLinkPairWizard -> Unit
                 is OmnipodOverviewEvent.ShowRileyLinkStats      -> Unit
                 is OmnipodOverviewEvent.ShowSnackbar            -> Unit
@@ -190,7 +188,7 @@ fun OmnipodComposeHost(
             KeepScreenOnEffect()
             // The wizard uses Bluetooth, so it starts only after the check has passed
             var bleReady by remember { mutableStateOf(false) }
-            BlePreCheckHost(blePreCheck = blePreCheck, onReady = { bleReady = true }, onFailed = { showWizard = false })
+            bleReadyCheck.Check(central = central, onReady = { bleReady = true }, onFailed = { showWizard = false })
             if (bleReady) {
                 val viewModel = wizardViewModel()
                 val wizardReady by viewModel.ready.collectAsStateWithLifecycle()

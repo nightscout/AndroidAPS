@@ -7,14 +7,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.resources.Res
+import app.aaps.pump.omnipod.common.resources.ic_pod
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun PodImage(modifier: Modifier = Modifier) {
     Image(
-        painter = painterResource(id = R.drawable.ic_pod),
+        painter = painterResource(Res.drawable.ic_pod),
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = modifier

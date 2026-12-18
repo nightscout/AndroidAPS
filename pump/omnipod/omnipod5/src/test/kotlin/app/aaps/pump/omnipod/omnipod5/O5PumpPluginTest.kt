@@ -1,11 +1,12 @@
 package app.aaps.pump.omnipod.omnipod5
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.R
 
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
@@ -107,7 +108,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var commandQueue: CommandQueue
     @Mock lateinit var bolusProgressData: BolusProgressData
     @Mock lateinit var protectionCheck: ProtectionCheck
-    @Mock lateinit var blePreCheck: BlePreCheck
+    @Mock lateinit var bleReadyCheck: BleReadyCheck
+    @Mock lateinit var central: BleCentral
     @Mock lateinit var history: O5History
     @Mock lateinit var historyDatabase: O5HistoryDatabase
 
@@ -122,7 +124,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         doAnswer { raisedAt = it.getArgument(1); null }.whenever(preferences).put(eq(DashStringNonPreferenceKey.AlertsRaisedAt), any<String>())
         plugin = O5PumpPlugin(
             aapsLogger, rh, preferences, commandQueue, bleManager, podStateManager, history, pumpSync,
-            notificationManager, pumpEnactResultProvider, bolusProgressData, protectionCheck, blePreCheck, config, historyDatabase,
+            notificationManager, pumpEnactResultProvider, bolusProgressData, protectionCheck, bleReadyCheck, central, config, historyDatabase,
             OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger), TestO5Clock()
         )
         // No status read yet. A mock would give 0, the number of the next command, and each dose command would read the

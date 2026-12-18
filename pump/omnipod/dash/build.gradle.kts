@@ -24,7 +24,6 @@ dependencies {
     implementation(project(":core:keys"))
     implementation(project(":core:utils"))
     implementation(project(":core:ui"))
-    implementation(project(":pump:common"))
     implementation(project(":pump:omnipod:common"))
     implementation(project(":pump:omnipod:emulator"))
 

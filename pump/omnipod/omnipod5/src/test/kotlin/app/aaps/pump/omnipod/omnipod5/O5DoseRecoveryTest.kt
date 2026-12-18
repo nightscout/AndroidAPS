@@ -4,7 +4,6 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -12,9 +11,11 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
@@ -117,7 +118,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     @Mock lateinit var queue: CommandQueue
     @Mock lateinit var progress: BolusProgressData
     @Mock lateinit var protection: ProtectionCheck
-    @Mock lateinit var preCheck: BlePreCheck
+    @Mock lateinit var readyCheck: BleReadyCheck
+    @Mock lateinit var central: BleCentral
 
     private lateinit var state: O5PodStateManager
     private lateinit var plugin: O5PumpPlugin
@@ -159,7 +161,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     private fun newPlugin() = O5PumpPlugin(
             aapsLogger, rh, preferences, queue, ble, state, history, sync,
-            notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase,
+            notificationManager, pumpEnactResultProvider, progress, protection, readyCheck, central, config, historyDatabase,
             OmnipodAlerts(alerts, preferences, dateUtil, aapsLogger), bolusClock
         )
 

@@ -101,7 +101,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     fun setup() = runBlocking<Unit> {
         plugin = OmnipodDashPumpPlugin(
             mock<AAPSLogger>(), rh, preferences, queue, manager, state, history, sync, rxBus,
-            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, progress, mock(), mock(), mock()
+            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, progress, mock(), mock(), mock(), mock()
         )
         whenever(rh.gs(R.string.cancel_temp_basal_result_is_uncertain)).thenReturn("cancel uncertain")
         whenever(rh.gs(R.string.command_not_confirmed)).thenReturn("not confirmed")

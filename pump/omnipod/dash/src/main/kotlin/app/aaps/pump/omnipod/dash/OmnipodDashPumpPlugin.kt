@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.OmnipodDash
@@ -33,6 +34,7 @@ import app.aaps.core.interfaces.pump.PumpPluginBase
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.interfaces.queue.Command
@@ -48,6 +50,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.icons.IcPluginOmnipod
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.utils.DateTimeUtil
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
@@ -87,6 +90,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguratio
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.common.util.OmnipodTimeChange
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.dash.di.OmnipodDashCentral
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
 import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.pump.omnipod.common.history.data.BasalValuesRecord
@@ -150,8 +154,9 @@ class OmnipodDashPumpPlugin(
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
     private val dashHistoryDatabase: DashHistoryDatabase,
-    private val protectionCheck: app.aaps.core.interfaces.protection.ProtectionCheck,
-    private val blePreCheck: app.aaps.core.interfaces.pump.BlePreCheck
+    private val protectionCheck: ProtectionCheck,
+    private val bleReadyCheck: BleReadyCheck,
+    @OmnipodDashCentral private val central: BleCentral
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -159,7 +164,8 @@ class OmnipodDashPumpPlugin(
             OmnipodDashComposeContent(
                 pluginName = rh.gs(R.string.omnipod_dash_name),
                 protectionCheck = protectionCheck,
-                blePreCheck = blePreCheck
+                bleReadyCheck = bleReadyCheck,
+                central = central
             )
         }
         .icon(IcPluginOmnipod)

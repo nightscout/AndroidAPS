@@ -71,7 +71,7 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
     fun setup() = runBlocking<Unit> {
         plugin = OmnipodDashPumpPlugin(
             logger, rh, preferences, queue, manager, state, history, sync, rxBus,
-            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, mock(), mock(), mock(), mock()
+            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, mock(), mock(), mock(), mock(), mock()
         )
         whenever(state.isPodRunning).thenReturn(true)
         // A mock would give 0 for this and for the next number, so every command would read the status first.
@@ -243,7 +243,7 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
         zone = zone.copy(offset = zone.offset - 3600000)
         plugin = OmnipodDashPumpPlugin(
             aapsLogger, rh, preferences, queue, manager, state, history, sync, rxBus,
-            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, mock(), mock(), mock(), mock()
+            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, mock(), mock(), mock(), mock(), mock()
         )
         plugin.checkTimeChange()
         verify(queue, times(2)).customCommand(any<CommandHandleTimeChange>())

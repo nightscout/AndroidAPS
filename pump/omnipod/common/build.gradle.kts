@@ -2,10 +2,16 @@ plugins {
     id("kmp-android-library")
     id("kotlinx-serialization")
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.metro)
 }
 
 registerKeyStrings("omnipodCommon")
+
+compose.resources {
+    packageOfResClass = "app.aaps.pump.omnipod.common.resources"
+    publicResClass = false
+}
 
 // The code that Omnipod Dash and Omnipod 5 share, and that Eros uses in part. It moves from androidMain to commonMain
 // step by step.
@@ -29,6 +35,8 @@ kotlin {
                 implementation(project(":core:utils"))
 
                 implementation(libs.jetbrains.compose.ui.tooling.preview)
+                // The pod picture, one copy for every platform (src/commonMain/composeResources).
+                implementation(libs.jetbrains.compose.components.resources)
             }
         }
 

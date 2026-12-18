@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.omnipod5.emulator
 
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
-import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpProfile
@@ -11,6 +10,7 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.R
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
@@ -73,7 +73,7 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
     @Mock lateinit var queue: CommandQueue
     @Mock lateinit var progress: BolusProgressData
     @Mock lateinit var protection: ProtectionCheck
-    @Mock lateinit var preCheck: BlePreCheck
+    @Mock lateinit var readyCheck: BleReadyCheck
 
     /** The time of the pod. The driver's clock moves it when the driver waits. */
     private val podTime = AtomicLong(1_800_000_000_000L)
@@ -126,7 +126,7 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         val bleManager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>(), p256KeyGenerator)
         plugin = O5PumpPlugin(
             aapsLogger, rh, preferences, queue, bleManager, podState, history, sync,
-            notificationManager, pumpEnactResultProvider, progress, protection, preCheck, config, historyDatabase,
+            notificationManager, pumpEnactResultProvider, progress, protection, readyCheck, central, config, historyDatabase,
             OmnipodAlerts(RecordingAlerts(), preferences, dateUtil, aapsLogger), clock
         )
     }
