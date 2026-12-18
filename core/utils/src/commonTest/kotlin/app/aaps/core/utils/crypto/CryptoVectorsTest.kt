@@ -87,6 +87,26 @@ class CryptoVectorsTest {
     }
 
     @Test
+    fun sha256Fips180() {
+        // FIPS 180-2, appendix B.1 and B.2.
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Sha256.digest("abc".encodeToByteArray()).toHex())
+        assertEquals(
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            Sha256.digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".encodeToByteArray()).toHex()
+        )
+    }
+
+    /** Two P-256 key pairs get the same secret, each from its own private key and the public key of the other. */
+    @Test
+    fun ecdhP256BothSidesGetTheSameSecret() {
+        val a = EcdhP256.generate()
+        val b = EcdhP256.generate()
+        assertEquals(EcdhP256.PUBLIC_KEY_SIZE, a.publicKey.size)
+        assertEquals(32, a.sharedSecret(b.publicKey).size)
+        assertContentEquals(a.sharedSecret(b.publicKey), b.sharedSecret(a.publicKey))
+    }
+
+    @Test
     fun randomBytesHaveTheSizeAskedFor() {
         assertEquals(16, CryptoRandom.nextBytes(16).size)
         assertEquals(0, CryptoRandom.nextBytes(0).size)

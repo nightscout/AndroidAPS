@@ -7,6 +7,15 @@ import org.spongycastle.crypto.macs.CMac
 import org.spongycastle.crypto.modes.CCMBlockCipher
 import org.spongycastle.crypto.params.AEADParameters
 import org.spongycastle.crypto.params.KeyParameter
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.interfaces.ECPublicKey
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECPoint
+import java.security.spec.ECPublicKeySpec
+import javax.crypto.KeyAgreement
 import kotlin.random.Random
 import com.google.crypto.tink.subtle.X25519 as TinkX25519
 
@@ -62,6 +71,45 @@ class CryptoParityTest {
             assertWithMessage("round $round").that(LibraryX25519.sharedSecret(first, secondPublic))
                 .isEqualTo(TinkX25519.computeSharedSecret(first, secondPublic))
         }
+    }
+
+    /**
+     * P-256 against Java's own "ECDH", in both directions: the public key format (X and Y, no 0x04) and the secret must
+     * be what the Omnipod 5 code got from `KeyAgreement`.
+     */
+    @Test
+    fun ecdhP256MatchesJava() {
+        repeat(50) { round ->
+            val ours = EcdhP256.generate()
+            val java = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+            val javaPublic = (java.public as ECPublicKey).w.let { it.affineX.to32Bytes() + it.affineY.to32Bytes() }
+            val ourPublicInJava = KeyFactory.getInstance("EC").generatePublic(
+                ECPublicKeySpec(
+                    ECPoint(BigInteger(1, ours.publicKey.copyOfRange(0, 32)), BigInteger(1, ours.publicKey.copyOfRange(32, 64))),
+                    (java.public as ECPublicKey).params
+                )
+            )
+            val javaSecret = KeyAgreement.getInstance("ECDH").apply {
+                init(java.private)
+                doPhase(ourPublicInJava, true)
+            }.generateSecret()
+
+            assertWithMessage("round $round").that(ours.sharedSecret(javaPublic)).isEqualTo(javaSecret)
+        }
+    }
+
+    @Test
+    fun sha256MatchesJava() {
+        val random = Random(14)
+        repeat(500) { round ->
+            val data = random.nextBytes(random.nextInt(0, 300))
+            assertWithMessage("round $round").that(Sha256.digest(data)).isEqualTo(MessageDigest.getInstance("SHA-256").digest(data))
+        }
+    }
+
+    private fun BigInteger.to32Bytes(): ByteArray {
+        val bytes = toByteArray()
+        return if (bytes.size >= 32) bytes.copyOfRange(bytes.size - 32, bytes.size) else ByteArray(32 - bytes.size) + bytes
     }
 
     private fun spongycastleCcm(encrypt: Boolean, key: ByteArray, nonce: ByteArray, associated: ByteArray, input: ByteArray, tagSize: Int): ByteArray {
