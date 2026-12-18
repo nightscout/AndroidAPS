@@ -37,7 +37,6 @@ kotlin {
                 // An Android library: the code that uses it stays in androidMain until that module is multiplatform.
                 implementation(project(":pump:common"))
                 implementation(libs.jetbrains.compose.ui.tooling)
-                implementation(libs.kotlinx.coroutines.rx3)
             }
         }
 
