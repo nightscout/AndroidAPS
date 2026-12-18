@@ -6,7 +6,6 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.Preferences
@@ -35,7 +34,6 @@ class ProfileSegmentTest : TestBase() {
     @Mock lateinit var rh: ResourceHelper
     @Mock lateinit var context: Context
     @Mock lateinit var config: Config
-    //@Mock lateinit var sp: SP
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var aps: APS
     @Mock lateinit var processedDeviceStatusData: ProcessedDeviceStatusData

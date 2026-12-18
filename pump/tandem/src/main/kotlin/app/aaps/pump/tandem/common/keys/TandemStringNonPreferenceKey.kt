@@ -8,6 +8,9 @@ enum class TandemStringNonPreferenceKey(
     override val defaultValue: String,
     override val exportable: Boolean) : StringNonPreferenceKey {
 
-    HistorySummaryData("tandem_history_summary", "", true)
+    HistorySummaryData("tandem_history_summary", "", true),
+
+    /** The last full TBR and bolus ids per pump serial, see `PumpIdRounds`. Exported, so a settings import keeps the rounds. */
+    PumpIdRounds("tandem_pump_id_rounds", "", true)
 
 }

@@ -208,6 +208,8 @@ class MobiOverviewViewModel(
 
     override fun onCleared() {
         scope.cancel()
+        // The preference observers run on ioScope: without this they live on after the screen is gone.
+        ioScope.cancel()
     }
 
 
@@ -514,7 +516,6 @@ class MobiOverviewViewModel(
         else
             batteryText.value = "${batteryPercent}%"
 
-        batteryText.value = "${batteryPercent}%"
         batteryStatus.value = when {
             batteryPercent == null -> StatusLevel.NORMAL
             batteryPercent <= 20   -> StatusLevel.CRITICAL

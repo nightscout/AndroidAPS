@@ -6,7 +6,11 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ProfileStatusResp
 class PumpProfileDto {
 
     var profileStatusResponse : ProfileStatusResponse? = null
+
     var activeIdpId: Int? = null
+    var targetIdpId: Int? = null
+    var targetProfileIndex: Int? = null
+
     var idpSettingsResponse : IDPSettingsResponse? = null
     var mapSegments = mutableMapOf<Int, IDPSegmentResponse>()
 

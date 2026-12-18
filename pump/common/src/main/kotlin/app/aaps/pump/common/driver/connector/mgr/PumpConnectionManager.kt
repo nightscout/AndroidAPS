@@ -6,7 +6,6 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.sharedPreferences.SP
 
 import app.aaps.pump.common.data.BasalProfileDto
 import app.aaps.pump.common.driver.connector.PumpConnectorInterface

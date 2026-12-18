@@ -5,7 +5,6 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.objects.extensions.pureProfileFromJson
 import app.aaps.core.objects.profile.ProfileSealed
@@ -56,7 +55,6 @@ class TandemDataConverterTest : TestBase() {
     @Mock lateinit var rh: ResourceHelper
     @Mock lateinit var context: Context
     @Mock lateinit var aps: APS
-    @Mock lateinit var sp: SP
     @Mock lateinit var tandemPumpStatus: TandemPumpStatus
     @Mock lateinit var tandemPumpUtil : TandemPumpUtil
 
@@ -69,7 +67,6 @@ class TandemDataConverterTest : TestBase() {
     fun prepare() {
         val testPumpPlugin = TestPumpPlugin(rh)
 
-        sp = Mockito.mock(SP::class.java)
         tandemPumpUtil = Mockito.mock(TandemPumpUtil::class.java)
         tandemPumpStatus = Mockito.mock(TandemPumpStatus::class.java)
 

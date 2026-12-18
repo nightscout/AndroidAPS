@@ -62,15 +62,8 @@ class QualifyingEventHandler(
     fun filterQualifyingEventsAndLimit(qeItems: List<TandemQualifyingEventEntity>, itemLimit: Int): List<TandemQualifyingEventEntity> {
         val filteredQeItems = filterQualifyingEvents(qeItems)
 
-        return if (itemLimit==0) {
-            filteredQeItems
-        } else {
-            if (filteredQeItems.size>15) {
-                filteredQeItems.subList(0,14)
-            } else {
-                filteredQeItems
-            }
-        }
+        // 0 means no limit
+        return if (itemLimit == 0) filteredQeItems else filteredQeItems.take(itemLimit)
     }
 
 

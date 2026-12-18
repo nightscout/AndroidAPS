@@ -350,13 +350,13 @@ open class PumpUtil constructor(
         if (notificationType.validMinutes==null || notificationType.validMinutes == -1) {
             notificationManager.post(
                 id = notificationType.notificationType,
-                text = resourceHelper.gs(notificationType.resourceId, parameters),
+                text = resourceHelper.gs(notificationType.resourceId, *parameters),
                 level = notificationType.notificationUrgency
             )
         } else {
             notificationManager.post(
                 id = notificationType.notificationType,
-                text = resourceHelper.gs(notificationType.resourceId, parameters),
+                text = resourceHelper.gs(notificationType.resourceId, *parameters),
                 level = notificationType.notificationUrgency,
                 validMinutes = notificationType.validMinutes!!
             )

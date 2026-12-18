@@ -71,9 +71,9 @@ class HistoryPostProcessor(
             }
         }
 
-        val json = gson.toJson(sortedLogs.map { toDebugJson(it) })
+        //val json = gson.toJson(sortedLogs.map { toDebugJson(it) })
 
-        aapsLogger.error(TAG, "postProcessHistory: ${json}")
+        //aapsLogger.error(TAG, "postProcessHistory: ${json}")
 
         val suspendResumeList: MutableList<HistoryLog> = mutableListOf()
         val tbrMap: MutableMap<Int, Pair<HistoryLog?, HistoryLog?>> = mutableMapOf()
@@ -121,14 +121,18 @@ class HistoryPostProcessor(
                                 ascending = true
                             )
 
-                            val te = therapyEventDataFromTimeList[0]
+                            val te = therapyEventDataFromTimeList.firstOrNull()
 
-                            aapsLogger.debug(TAG, "Found Theraphy Event and updating it: $te")
+                            if (te == null) {
+                                // The site change stays unassigned, so a later history read can try again.
+                                aapsLogger.warn(TAG, "No Therapy Event found for Cannula Change at $timestamp, site location not stored now.")
+                            } else {
+                                aapsLogger.debug(TAG, "Found Theraphy Event and updating it: $te")
 
-                            persistenceLayer.insertOrUpdateTherapyEvent(te.copy(location = location, arrow = arrow))
+                                persistenceLayer.insertOrUpdateTherapyEvent(te.copy(location = location, arrow = arrow))
 
-                            dbDataHandler.updateSiteChangeWithStoredTrue(siteChangeRecord)
-
+                                dbDataHandler.updateSiteChangeWithStoredTrue(siteChangeRecord)
+                            }
                         }
                     }
                 }

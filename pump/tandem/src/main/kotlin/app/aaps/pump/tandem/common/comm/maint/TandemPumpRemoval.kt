@@ -75,7 +75,7 @@ class TandemPumpRemoval(
 
             pumpSync.connectNewPump()
             tandemPumpStatus.resetPumpSettings()
-            preferences.put(TandemLongNonPreferenceKey.LastTbrId, 0L)
+            preferences.remove(TandemLongNonPreferenceKey.LastTbrId)
 
             if (tempBasalEnd != null) {
                 aapsLogger.warn(LTag.PUMP, "The pump was not reached. Its temp basal may run until ${dateUtil.timeString(tempBasalEnd)}")

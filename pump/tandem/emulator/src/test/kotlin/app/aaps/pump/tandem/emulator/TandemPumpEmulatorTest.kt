@@ -10,6 +10,7 @@ import com.jwoglom.pumpx2.pump.messages.helpers.Dates
 import com.jwoglom.pumpx2.pump.messages.request.control.BolusPermissionRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.CancelBolusRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.InitiateBolusRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetIDPSegmentRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.StopTempRateRequest
@@ -18,18 +19,25 @@ import com.jwoglom.pumpx2.pump.messages.request.currentStatus.CurrentBolusStatus
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.IDPSegmentRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.IDPSettingsRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LastBolusStatusV2Request
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.ProfileStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.PumpGlobalsRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateRequest
 import com.jwoglom.pumpx2.pump.messages.response.control.BolusPermissionResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.CancelBolusResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.InitiateBolusResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSegmentResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBolusStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogStatusResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.IDPSegmentResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.IDPSettingsResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.LastBolusStatusV2Response
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ProfileStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusCompletedHistoryLog
@@ -267,6 +275,32 @@ class TandemPumpEmulatorTest {
     }
 
     @Test
+    fun `temp basal ids go on with 0 after 65535, also in the history`() {
+        emulator.state.nextTempRateId = TandemPumpState.MAX_ID
+        val last = ask<SetTempRateResponse>(SetTempRateRequest(30, 150)).tempRateId
+        val first = ask<SetTempRateResponse>(SetTempRateRequest(30, 125)).tempRateId
+
+        assertThat(last).isEqualTo(65535)
+        assertThat(first).isEqualTo(0)
+        assertThat(readHistory().filterIsInstance<TempRateActivatedHistoryLog>().map { it.tempRateId }).containsExactly(65535, 0).inOrder()
+    }
+
+    @Test
+    fun `bolus ids go on with 1 after 65535, and both boluses run`() {
+        emulator.state.nextBolusId = TandemPumpState.MAX_ID
+        val last = ask<BolusPermissionResponse>(BolusPermissionRequest()).bolusId
+        assertThat(ask<InitiateBolusResponse>(InitiateBolusRequest(1000, last, 8, 0, 1000, 0, 0, 0)).status).isEqualTo(0)
+        ask<CancelBolusResponse>(CancelBolusRequest(last))
+        val first = ask<BolusPermissionResponse>(BolusPermissionRequest()).bolusId
+        assertThat(ask<InitiateBolusResponse>(InitiateBolusRequest(1000, first, 8, 0, 1000, 0, 0, 0)).status).isEqualTo(0)
+        ask<CancelBolusResponse>(CancelBolusRequest(first))
+
+        assertThat(last).isEqualTo(65535)
+        assertThat(first).isEqualTo(1)
+        assertThat(readHistory().filterIsInstance<BolusCompletedHistoryLog>().map { it.bolusId }).containsExactly(65535, 1)
+    }
+
+    @Test
     fun `the pump cannot lose an extended bolus command`() {
         assertThat(emulator.loseCommand(EmulatedCommand.EXTENDED_BOLUS_START)).isFalse()
         assertThat(emulator.loseAnswer(EmulatedCommand.EXTENDED_BOLUS_STOP)).isFalse()
@@ -325,6 +359,288 @@ class TandemPumpEmulatorTest {
     fun `the base rate is the rate of the active profile`() {
         assertThat(emulator.snapshot(linkUp = true).basal).containsExactlyElementsIn(List(24) { 1.0 })
     }
+
+    @Test
+    fun `changes to an inactive profile do not affect the active profile`() {
+
+        val activeId = emulator.state.activeProfileId
+        val activeProfile = emulator.state.profiles.getValue(activeId)
+
+        val activeSegmentsBefore = activeProfile.segments.toList()
+        val basalBefore = emulator.snapshot(linkUp = true).basal
+
+        val inactiveId = emulator.state.nextProfileId++
+
+        emulator.state.profiles[inactiveId] = TandemPumpState.Profile(
+            inactiveId,
+            "Inactive Test",
+            300,
+            true,
+            arrayListOf(
+                TandemPumpState.Segment(0, 500, 10_000, 110, 50),
+                TandemPumpState.Segment(420, 600, 12_000, 110, 45),
+                TandemPumpState.Segment(600, 700, 15_000, 110, 40)
+            )
+        )
+
+        val inactiveProfile = emulator.state.profiles.getValue(inactiveId)
+
+        // Simulate reconstruction of the inactive profile.
+        inactiveProfile.segments.clear()
+
+        inactiveProfile.segments.addAll(
+            listOf(
+                TandemPumpState.Segment(0, 800, 10_000, 110, 50),
+                TandemPumpState.Segment(360, 900, 12_000, 110, 45),
+                TandemPumpState.Segment(720, 1000, 15_000, 110, 40),
+                TandemPumpState.Segment(1080, 750, 10_000, 110, 50)
+            )
+        )
+
+        assertThat(inactiveProfile.segments.size).isEqualTo(4)
+
+        assertThat(
+            inactiveProfile.segments.map { it.startMinutes }
+        ).containsExactly(0, 360, 720, 1080).inOrder()
+
+        assertThat(
+            inactiveProfile.segments.map { it.basalMilliunits }
+        ).containsExactly(800, 900, 1000, 750).inOrder()
+
+        // The active profile must remain unchanged.
+        assertThat(emulator.state.activeProfileId).isEqualTo(activeId)
+
+        assertThat(activeProfile.segments)
+            .containsExactlyElementsIn(activeSegmentsBefore)
+            .inOrder()
+
+        assertThat(emulator.snapshot(linkUp = true).basal)
+            .isEqualTo(basalBefore)
+    }
+
+
+    @Test
+    fun `inactive profile is reported in slot one`() {
+
+        val activeId = emulator.state.activeProfileId
+        val inactiveId = emulator.state.nextProfileId++
+
+        emulator.state.profiles[inactiveId] = TandemPumpState.Profile(
+            inactiveId,
+            "Inactive Test",
+            300,
+            true,
+            arrayListOf(
+                TandemPumpState.Segment(0, 500, 10_000, 110, 50)
+            )
+        )
+
+        val status = ask<ProfileStatusResponse>(ProfileStatusRequest())
+
+        assertThat(status.numberOfProfiles).isEqualTo(2)
+        assertThat(status.idpSlot0Id).isEqualTo(activeId)
+        assertThat(status.idpSlot1Id).isEqualTo(inactiveId)
+        assertThat(status.idpSlot2Id).isEqualTo(-1)
+
+        val settings = ask<IDPSettingsResponse>(
+            IDPSettingsRequest(inactiveId)
+        )
+
+        assertThat(settings.idpId).isEqualTo(inactiveId)
+        assertThat(settings.name).isEqualTo("Inactive Test")
+        assertThat(settings.numberOfProfileSegments).isEqualTo(1)
+    }
+
+
+    @Test
+    fun `a segment request with incorrect profile slot is rejected`() {
+
+        val activeId = emulator.state.activeProfileId
+        val inactiveId = emulator.state.nextProfileId++
+
+        emulator.state.profiles[inactiveId] = TandemPumpState.Profile(
+            inactiveId,
+            "Inactive Test",
+            300,
+            true,
+            arrayListOf(
+                TandemPumpState.Segment(0, 500, 10_000, 110, 50)
+            )
+        )
+
+        val activeBefore = emulator.state.profiles
+            .getValue(activeId).segments.toList()
+
+        val inactiveBefore = emulator.state.profiles
+            .getValue(inactiveId).segments.toList()
+
+        // Deliberately incorrect slot: inactive profile ID with slot 0.
+        val request = SetIDPSegmentRequest(
+            inactiveId,
+            0,
+            0,
+            SetIDPSegmentRequest.IDPSegmentOperation.MODIFY_SEGMENT_ID,
+            0,
+            800,
+            10_000,
+            110,
+            50,
+            15
+        )
+
+        val response = ask<SetIDPSegmentResponse>(request)
+
+        assertThat(response.isStatusOK).isFalse()
+
+        assertThat(emulator.state.activeProfileId)
+            .isEqualTo(activeId)
+
+        assertThat(emulator.state.profiles.getValue(activeId).segments)
+            .containsExactlyElementsIn(activeBefore).inOrder()
+
+        assertThat(emulator.state.profiles.getValue(inactiveId).segments)
+            .containsExactlyElementsIn(inactiveBefore).inOrder()
+    }
+
+
+    @Test
+    fun `inactive profile can be reconstructed without changing active profile`() {
+
+        val activeId = emulator.state.activeProfileId
+        val inactiveId = emulator.state.nextProfileId++
+
+        val activeBefore = emulator.state.profiles
+            .getValue(activeId).segments.toList()
+
+        val basalBefore = emulator.snapshot(linkUp = true).basal
+
+        emulator.state.profiles[inactiveId] = TandemPumpState.Profile(
+            inactiveId,
+            "Inactive Test",
+            300,
+            true,
+            arrayListOf(
+                TandemPumpState.Segment(0, 500, 10_000, 110, 50),
+                TandemPumpState.Segment(420, 600, 12_000, 110, 45),
+                TandemPumpState.Segment(600, 700, 15_000, 110, 40)
+            )
+        )
+
+        val expected = listOf(
+            TandemPumpState.Segment(0, 800, 10_000, 110, 50),
+            TandemPumpState.Segment(360, 900, 12_000, 110, 45),
+            TandemPumpState.Segment(720, 1000, 15_000, 110, 40),
+            TandemPumpState.Segment(1080, 750, 10_000, 110, 50)
+        )
+
+        // Simulate the completed reconstruction in emulator state.
+        val plan = listOf(
+            "DELETE" to 2,
+            "DELETE" to 1,
+            "MODIFY" to 0,
+            "CREATE" to 1,
+            "CREATE" to 2,
+            "CREATE" to 3
+        )
+
+        val target = emulator.state.profiles.getValue(inactiveId)
+
+        for ((operation, index) in plan) {
+
+            when (operation) {
+                "DELETE" -> target.segments.removeAt(index)
+                "MODIFY" -> target.segments[index] = expected[index]
+                "CREATE" -> target.segments.add(expected[index])
+            }
+
+            assertThat(emulator.state.activeProfileId)
+                .isEqualTo(activeId)
+
+            assertThat(emulator.state.profiles.getValue(activeId).segments)
+                .containsExactlyElementsIn(activeBefore)
+                .inOrder()
+        }
+
+        // Verify through the emulator's readback request handler.
+        val settings = ask<IDPSettingsResponse>(
+            IDPSettingsRequest(inactiveId)
+        )
+
+        assertThat(settings.numberOfProfileSegments)
+            .isEqualTo(expected.size)
+
+        for ((index, segment) in expected.withIndex()) {
+
+            val actual = ask<IDPSegmentResponse>(
+                IDPSegmentRequest(inactiveId, index)
+            )
+
+            assertThat(actual.idpId).isEqualTo(inactiveId)
+            assertThat(actual.segmentIndex).isEqualTo(index)
+            assertThat(actual.profileStartTime).isEqualTo(segment.startMinutes)
+            assertThat(actual.profileBasalRate).isEqualTo(segment.basalMilliunits)
+            assertThat(actual.profileCarbRatio).isEqualTo(segment.carbRatio)
+            assertThat(actual.profileTargetBG).isEqualTo(segment.targetBg)
+            assertThat(actual.profileISF).isEqualTo(segment.isf)
+        }
+
+        val status = ask<ProfileStatusResponse>(ProfileStatusRequest())
+
+        assertThat(status.idpSlot0Id).isEqualTo(activeId)
+        assertThat(status.idpSlot1Id).isEqualTo(inactiveId)
+
+        assertThat(emulator.state.profiles.getValue(activeId).segments)
+            .containsExactlyElementsIn(activeBefore).inOrder()
+
+        assertThat(emulator.snapshot(linkUp = true).basal)
+            .isEqualTo(basalBefore)
+    }
+
+
+
+    private fun reconstructEmulatedProfile(
+        targetId: Int,
+        newSegments: List<TandemPumpState.Segment>
+    ): Boolean {
+
+        if (targetId == emulator.state.activeProfileId)
+            return false
+
+        val target = emulator.state.profiles[targetId]
+            ?: return false
+
+        if (newSegments.size !in 1..16)
+            return false
+
+        if (target.segments.isEmpty())
+            return false
+
+        if (newSegments.first().startMinutes != 0)
+            return false
+
+        if (!newSegments.zipWithNext().all {
+                    (first, second) ->
+                first.startMinutes < second.startMinutes
+            }) {
+            return false
+        }
+
+        // Delete existing segments except segment 0.
+        for (index in target.segments.lastIndex downTo 1) {
+            target.segments.removeAt(index)
+        }
+
+        // Replace segment 0.
+        target.segments[0] = newSegments[0]
+
+        // Append remaining segments.
+        for (index in 1 until newSegments.size) {
+            target.segments.add(newSegments[index])
+        }
+
+        return true
+    }
+
 
     /** All records of the pump, parsed back as the driver parses them. */
     private fun readHistory() = run {

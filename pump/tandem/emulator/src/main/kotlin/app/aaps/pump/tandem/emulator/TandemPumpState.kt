@@ -46,8 +46,23 @@ class TandemPumpState : Serializable {
     /** The next bolus stops after this many milliunits, as at an occlusion. Null: no stop is planned. */
     var stopNextBolusAtMilliunits: Long? = null
 
+    /**
+     * The id the next bolus gets. The ids are 16-bit (pumpX2 `readShort`, 0 to 65535). A test can set a value near
+     * 65535 to see the ids go round; take an id with [takeBolusId] only.
+     */
     var nextBolusId = 2400
+
+    /** The id the next temp basal gets, as [nextBolusId]. Take an id with [takeTempRateId] only. */
     var nextTempRateId = 13_200
+
+    /**
+     * Gives the next bolus id. UNVERIFIED: after 65535 the pump goes on with 1. Not 0: the pump gives 0 as the bolus id
+     * of a refused permission, and the emulator takes 0 as "no permission given".
+     */
+    fun takeBolusId(): Int = nextBolusId.also { nextBolusId = if (it >= MAX_ID) 1 else it + 1 }
+
+    /** Gives the next temp basal id. UNVERIFIED: after 65535 the pump goes on with 0. */
+    fun takeTempRateId(): Int = nextTempRateId.also { nextTempRateId = if (it >= MAX_ID) 0 else it + 1 }
 
     /** The bolus id the pump gave with its last permission, which the start must name. 0: none given. */
     var permittedBolusId = 0
@@ -154,5 +169,8 @@ class TandemPumpState : Serializable {
     companion object {
 
         private const val serialVersionUID = 1L
+
+        /** The largest id of a bolus or a temp basal: 16 bits. */
+        const val MAX_ID = 65_535
     }
 }

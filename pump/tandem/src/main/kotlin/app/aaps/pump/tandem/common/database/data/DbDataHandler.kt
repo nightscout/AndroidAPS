@@ -170,9 +170,9 @@ class DbDataHandler(
 
         when(queryParameters.historyTime) {
             PumpHistoryPeriod.TODAY         -> {
-                gc = GregorianCalendar(gc.get(GregorianCalendar.DAY_OF_MONTH),
+                gc = GregorianCalendar(gc.get(GregorianCalendar.YEAR),
                                        gc.get(GregorianCalendar.MONTH),
-                                       gc.get(GregorianCalendar.YEAR),
+                                       gc.get(GregorianCalendar.DAY_OF_MONTH),
                                        0, 0)
             }
             PumpHistoryPeriod.LAST_HOUR     -> {

@@ -757,31 +757,24 @@ class HistoryRetriever(
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal fun addMissingItemsInChunk(currentRequest: HistoryRequestInfo) {
         // if items are missing in chunk, we add them back to activeList and to listOfMissingItemsInChunk
+        // the new requests keep newHistory of the chunk, so the records that come on the second try are post processed too
+        // Each gap gives one range, also a gap of one record at the end of the chunk.
         val historyRangeList: MutableCollection<HistoryRequestInfo> = mutableListOf()
-        var startSeq: Long
-        var endSeq: Long
 
         var i = currentRequest.startSequence
 
         while (i <= currentRequest.endSequence) {
 
             if (!currentRequest.historyLogMap.containsKey(i)) {
-                startSeq = i
+                val startSeq = i
+                var endSeq = i
 
-                for(j in startSeq+1..currentRequest.endSequence) {
-                    //aapsLogger.error(TAG, "For $j")
-                    if (currentRequest.historyLogMap.containsKey(j)) {
-                        endSeq = j-1
-                        historyRangeList.add(HistoryRequestInfo(startSeq, endSeq))
-                        i = j-1
-                        break
-                    }
-
-                    if (j==currentRequest.endSequence) {
-                        historyRangeList.add(HistoryRequestInfo(startSeq, currentRequest.endSequence))
-                        i=currentRequest.endSequence
-                    }
+                while (endSeq < currentRequest.endSequence && !currentRequest.historyLogMap.containsKey(endSeq + 1)) {
+                    endSeq++
                 }
+
+                historyRangeList.add(HistoryRequestInfo(startSeq, endSeq, newHistory = currentRequest.newHistory))
+                i = endSeq
             }
             i++
         }

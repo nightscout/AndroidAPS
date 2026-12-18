@@ -14,6 +14,10 @@ enum class TandemLongNonPreferenceKey(
     FirstPumpUse(key = "tandem_first_pump_use", defaultValue = 0),
     LastGoodPumpCommunicationTime(key = "tandem_lastGoodPumpCommunicationTime", defaultValue = 0L),
 
+    /**
+     * The `tempRateId` of the last TBR the driver started. When no TBR runs, the key is removed: 0 is a real id (the
+     * pump goes on with 0 after 65535), so it cannot mean "no TBR". Read it with `getIfExists`.
+     */
     LastTbrId("tandem_last_tbr_id", defaultValue = 0L),
     SiteReminderDateTime(key = "tandem_site_reminder_datetime", defaultValue = 0L)
 

@@ -58,7 +58,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import app.aaps.core.ui.R as Rco
@@ -274,10 +273,11 @@ fun SiteReminder(innerPadding: PaddingValues = PaddingValues(),
                     Button(onClick = {
                         hasChanged = false
 
+                        // Use the time zone offset of the reminder date, not of today, so a summer time
+                        // change between now and the reminder does not move it by one hour.
                         val ldt = LocalDateTime.of(pickedDate, pickedTime)
-                        val offsetNow: ZoneOffset = ZoneId.systemDefault().rules.getOffset(Instant.now())
 
-                        ds.reminderDateTime.value = ldt.toInstant(offsetNow).toEpochMilli()
+                        ds.reminderDateTime.value = ldt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                         ds.reminderDateTimeUpdated.value = true
 
                         refreshMainAppData(RefreshData.REMINDER_CHANGED)

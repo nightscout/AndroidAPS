@@ -1,6 +1,12 @@
 package app.aaps.e2e
 
+import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TB
+import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.pump.tandem.common.util.TandemPumpUtil
+import app.aaps.pump.tandem.emulator.TandemPumpState
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
@@ -286,7 +292,127 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
         scenario.checkTempBasal()
     }
 
+    /**
+     * The ids of the pump are 16-bit: after 65535 they come again. AAPS finds a record by its pump id with no time
+     * limit, so a new TBR or bolus with an id that AAPS already has from the round before must make a new record, and
+     * the stop of such a TBR must end it. Before the fix the new TBR moved the old record, and the stop found the old
+     * TBR (ended with the same id) and did nothing, so AAPS kept a TBR the pump had stopped.
+     *
+     * AAPS has a TBR and a bolus with id 1 from the round before, about a year old. The pump then gives the TBRs
+     * 65534, 65535, 0, 1 and the boluses 65535, 1.
+     */
+    @Test
+    fun idsThatComeAgainAfter65535MakeNewRecords() {
+        scenario.bringUp()
+        val pumpState = TandemPumpUnderTest().pumpState
+        pumpState.nextTempRateId = TandemPumpState.MAX_ID - 1
+        pumpState.nextBolusId = TandemPumpState.MAX_ID
+        scenario.pair()
+        val since = System.currentTimeMillis() - CLOCK_MARGIN
+
+        // The records of the round before. PumpSync takes nothing older than the pump, so they go straight to the database.
+        val serial = pumpState.serialNumber.toString()
+        val oldStart = System.currentTimeMillis() - OLD_RECORD_AGE
+        val oldTbrPumpId = TandemPumpUtil.TBR_PREFIX + REPEATED_ID
+        val oldBolusPumpId = TandemPumpUtil.BOLUS_PREFIX + REPEATED_ID
+        val (oldTbr, oldBolus) = runBlocking {
+            val persistence = testGraphs.persistenceLayer
+            val tbr = persistence.syncPumpTemporaryBasal(
+                TB(
+                    timestamp = oldStart, type = TB.Type.NORMAL, isAbsolute = false, rate = OLD_TEMP_BASAL_PERCENT, duration = OLD_TEMP_BASAL_MS,
+                    ids = IDs(pumpId = oldTbrPumpId, pumpType = PumpType.TANDEM_MOBI_BT, pumpSerial = serial)
+                ), null
+            ).inserted.single()
+            // The stop of the old TBR: it ends with its own id, as the driver ends a TBR.
+            persistence.syncPumpCancelTemporaryBasalIfAny(oldStart + OLD_TEMP_BASAL_RUN_MS, oldTbrPumpId, PumpType.TANDEM_MOBI_BT, serial)
+            val bolus = persistence.syncPumpBolus(
+                BS(
+                    timestamp = oldStart, amount = BOLUS, type = BS.Type.NORMAL, iCfg = ICfg("Test", insulinEndTime = INSULIN_END_MS, insulinPeakTime = INSULIN_PEAK_MS),
+                    ids = IDs(pumpId = oldBolusPumpId, pumpType = PumpType.TANDEM_MOBI_BT, pumpSerial = serial)
+                ), null
+            ).inserted.single()
+            Pair(checkNotNull(persistence.getTemporaryBasalById(tbr.id)), bolus)
+        }
+
+        // TBRs 65534, 65535, 0, 1, then the stop of TBR 1.
+        listOf(TEMP_BASAL_RATE, OTHER_TEMP_BASAL_RATE, TEMP_BASAL_RATE, OTHER_TEMP_BASAL_RATE).forEach { rate ->
+            assertWithMessage("temp basal $rate U/h").that(scenario.tempBasal(rate, TEMP_BASAL_MINUTES).success).isTrue()
+            scenario.checkTempBasal()
+        }
+        assertWithMessage("the pump runs TBR $REPEATED_ID").that(pumpState.tempRate?.id).isEqualTo(REPEATED_ID.toInt())
+        assertWithMessage("cancel").that(scenario.cancelTempBasal().success).isTrue()
+        scenario.checkTempBasal()
+
+        // Boluses 65535, 1.
+        assertWithMessage("bolus").that(scenario.bolus(BOLUS).success).isTrue()
+        assertWithMessage("bolus").that(scenario.bolus(BOLUS).success).isTrue()
+        assertWithMessage("the last bolus id of the pump").that(pumpState.lastBolus?.id).isEqualTo(REPEATED_ID.toInt())
+        scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
+
+        // The overview Refresh: the history brings the same TBRs and boluses again, and must find their records.
+        (testGraphs.rootGraph as TandemAccessors).tandemMobiPumpPlugin.resetStatusState()
+        scenario.readStatus()
+        scenario.awaitQueueIdle()
+        scenario.checkTempBasal()
+        scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
+
+        val newTbrs = runBlocking { testGraphs.persistenceLayer.getTemporaryBasalsStartingFromTime(since, ascending = true) }
+        assertWithMessage("one record for each of the 4 TBRs").that(newTbrs).hasSize(4)
+        assertWithMessage("the TBR pump ids").that(newTbrs.map { it.ids.pumpId }.toSet()).hasSize(4)
+        assertWithMessage("no new TBR has the old pump id").that(newTbrs.map { it.ids.pumpId }).doesNotContain(oldTbrPumpId)
+
+        runBlocking {
+            val tbrNow = checkNotNull(testGraphs.persistenceLayer.getTemporaryBasalById(oldTbr.id))
+            assertWithMessage("the old TBR start").that(tbrNow.timestamp).isEqualTo(oldTbr.timestamp)
+            assertWithMessage("the old TBR duration").that(tbrNow.duration).isEqualTo(oldTbr.duration)
+            assertWithMessage("the old TBR end id").that(tbrNow.ids.endId).isEqualTo(oldTbr.ids.endId)
+            assertWithMessage("the old TBR is valid").that(tbrNow.isValid).isTrue()
+            val bolusNow = checkNotNull(testGraphs.persistenceLayer.getBolusById(oldBolus.id))
+            assertWithMessage("the old bolus time").that(bolusNow.timestamp).isEqualTo(oldBolus.timestamp)
+            assertWithMessage("the old bolus amount").that(bolusNow.amount).isEqualTo(oldBolus.amount)
+            assertWithMessage("the old bolus is valid").that(bolusNow.isValid).isTrue()
+        }
+    }
+
+    /**
+     * A TBR with id 0 (the pump goes on with 0 after 65535), and the answer to its start is lost. The driver reads the
+     * pump and must store the TBR at once. It once kept 0 as "no TBR" after a stop, took TBR 0 for the TBR before, and
+     * reported that it did not start: AAPS had no TBR while the pump ran one, until the history (10 to 15 minutes on a
+     * real Mobi).
+     */
+    @Test
+    fun aTempBasalWithId0WhoseAnswerIsLostIsKnown() {
+        scenario.bringUp()
+        val pumpState = TandemPumpUnderTest().pumpState
+        pumpState.nextTempRateId = TandemPumpState.MAX_ID
+        scenario.pair()
+
+        // TBR 65535 and its stop: the next TBR has id 0.
+        assertWithMessage("temp basal").that(scenario.tempBasal(TEMP_BASAL_RATE, TEMP_BASAL_MINUTES).success).isTrue()
+        scenario.checkTempBasal()
+        assertWithMessage("cancel").that(scenario.cancelTempBasal().success).isTrue()
+        scenario.checkTempBasal()
+
+        assertWithMessage("fault").that(scenario.control.loseAnswer(EmulatedCommand.TEMP_BASAL_START)).isTrue()
+        assertWithMessage("temp basal with a lost answer").that(scenario.tempBasal(OTHER_TEMP_BASAL_RATE, TEMP_BASAL_MINUTES).success).isTrue()
+        assertWithMessage("the pump runs TBR 0").that(pumpState.tempRate?.id).isEqualTo(0)
+        // No status read here: it could bring the TBR from the history and hide the fault.
+        scenario.checkTempBasal()
+    }
+
     private companion object {
+
+        /** The id that comes again: AAPS has it from the round before. */
+        const val REPEATED_ID = 1L
+        /** The records of the round before: about a year old. */
+        const val OLD_RECORD_AGE = 300L * 24 * 60 * 60 * 1000
+        const val OLD_TEMP_BASAL_PERCENT = 150.0
+        const val OLD_TEMP_BASAL_MS = 30L * 60 * 1000
+        const val OLD_TEMP_BASAL_RUN_MS = 10L * 60 * 1000
+        const val INSULIN_END_MS = 5L * 60 * 60 * 1000
+        const val INSULIN_PEAK_MS = 75L * 60 * 1000
+        /** Above the base rate of the test profile, and not the same as [TEMP_BASAL_RATE], so each TBR is a new one. */
+        const val OTHER_TEMP_BASAL_RATE = 0.75
 
         /** The pump clock can be a second or two off the phone clock; the history gives the pump's start time. */
         const val CLOCK_MARGIN = 60_000L

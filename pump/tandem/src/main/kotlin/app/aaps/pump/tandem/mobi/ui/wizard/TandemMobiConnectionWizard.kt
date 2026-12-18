@@ -77,6 +77,9 @@ fun TandemPairWizardHost(
         onRequestPumpDisconnect = {
             wizardViewModel.tearDownExistingPump(
                 onDone = {
+                    // Continue on the existing pump screen already went on. The removal ends some seconds later,
+                    // so only move when the user is still on that screen, or a later step would be left.
+                    if (navController.currentDestination?.route != WizardRoutes.EXISTING_PUMP) return@tearDownExistingPump
                     navController.navigate(WizardRoutes.INTRODUCTION) {
                         popUpTo(WizardRoutes.EXISTING_PUMP) {
                             inclusive = true

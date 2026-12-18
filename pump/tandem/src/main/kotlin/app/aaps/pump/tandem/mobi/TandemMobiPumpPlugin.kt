@@ -94,6 +94,7 @@ import app.aaps.pump.tandem.mobi.ui.TandemUiController
 import app.aaps.pump.tandem.mobi.ui.overview.MobiComposeContent
 import com.jwoglom.pumpx2.pump.messages.models.InsulinUnit
 import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
+import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -114,6 +115,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.times
 
 /**
  * Created by andy on 04.02.2025.
@@ -708,7 +710,7 @@ class TandemMobiPumpPlugin(
             pumpSerial = serialNumber()
         )
         pumpStatus.currentTempBasalInternal = null
-        preferences.put(TandemLongNonPreferenceKey.LastTbrId, 0L)
+        preferences.remove(TandemLongNonPreferenceKey.LastTbrId)
     }
 
 
@@ -793,12 +795,18 @@ class TandemMobiPumpPlugin(
                     PumpDataRefreshType.Custom_2 -> {
                         aapsLogger.error(LTag.PUMP, "Refresh_Custom_2 - Set QuickBolus settings on pump")
 
-                        val (success, description) = setQuickBolus()
-                        if (success) {
-                            tandemPumpUtil.sendNotification(notificationType = TandemNotificationType.TandemPumpSettingsUpdated,
-                                                            description)
+                        // A full read may have written the quick bolus already; then there is nothing to do.
+                        val quickBolusType = this.newQuickBolusType
+                        if (quickBolusType == null) {
+                            aapsLogger.info(LTag.PUMP, "Refresh_Custom_2 - Quick bolus already written, nothing to do")
+                        } else {
+                            val (success, description) = setQuickBolus(quickBolusType)
+                            if (success) {
+                                tandemPumpUtil.sendNotification(notificationType = TandemNotificationType.TandemPumpSettingsUpdated,
+                                                                description)
+                            }
+                            this.newQuickBolusType = null
                         }
-                        this.newQuickBolusType = null
                         resetTime = true
                     }
 
@@ -867,7 +875,7 @@ class TandemMobiPumpPlugin(
                 } else {
                     val testTbrId = preferences.getIfExists(TandemLongNonPreferenceKey.LastTbrId)
 
-                    if (testTbrId!=null && testTbrId>0) {
+                    if (testTbrId != null) {
                         aapsLogger.error(LTag.PUMP, "Found id in from Preferences")
                         tbrId = testTbrId
                     }
@@ -884,7 +892,7 @@ class TandemMobiPumpPlugin(
                     }
 
                     pumpStatus.currentTempBasalInternal = null
-                    preferences.put(TandemLongNonPreferenceKey.LastTbrId, 0L)
+                    preferences.remove(TandemLongNonPreferenceKey.LastTbrId)
                 }
             }
         }
@@ -904,7 +912,7 @@ class TandemMobiPumpPlugin(
         }
 
         pumpStatus.currentTempBasalInternal = null
-        preferences.put(TandemLongNonPreferenceKey.LastTbrId, 0L)
+        preferences.remove(TandemLongNonPreferenceKey.LastTbrId)
     }
 
 
@@ -1038,6 +1046,9 @@ class TandemMobiPumpPlugin(
     }
 
 
+    var runTestOnce: Boolean = true
+
+
     override fun isThisProfileSet(profile: PumpProfile): Boolean {
 
         aapsLogger.debug(TAG, "isThisProfileSet")
@@ -1046,6 +1057,12 @@ class TandemMobiPumpPlugin(
             aapsLogger.warn(TAG, "Driver not initialized. Returning isThisProfileSet=true" )
             return true
         }
+
+        // if (runTestOnce) {
+        //     runTestOnce = false
+        //     return false
+        // }
+
 
         if (pumpStatus.basalsByHour == null) {
             aapsLogger.debug(TAG, "  Pump Profile:     null, returning false")
@@ -1064,13 +1081,6 @@ class TandemMobiPumpPlugin(
             return areTheySame
         }
     }
-
-
-    // fun lastDataTime(): Long {
-    //     return if (pumpStatus.lastConnection != 0L) {
-    //         pumpStatus.lastConnection
-    //     } else System.currentTimeMillis()
-    // }
 
 
     val baseBasalRateFlow = MutableStateFlow<PumpRate?>(null)
@@ -1154,8 +1164,9 @@ class TandemMobiPumpPlugin(
 
             val pumpGlobalsResponse = (pumpStatus.settings!![TandemPumpSettingType.QUICK_BOLUS]) as PumpGlobalsResponse
 
-            if (isQuickBolusIncorrectlySet(pumpGlobalsResponse)) {
-                val (success, description) = setQuickBolus()
+            val quickBolusType = if (isQuickBolusIncorrectlySet(pumpGlobalsResponse)) this.newQuickBolusType else null
+            if (quickBolusType != null) {
+                val (success, description) = setQuickBolus(quickBolusType)
                 if (success) {
                     changedItems.add(description)
                 } else {
@@ -1204,14 +1215,14 @@ class TandemMobiPumpPlugin(
     }
 
 
-    private fun setQuickBolus(): Pair<Boolean,String> {
+    private fun setQuickBolus(quickBolusType: QuickBolusType): Pair<Boolean,String> {
 
         val executeCustomCommand = pumpConnectionManager.executeCustomCommand(
             command = TandemCustomCommand.SET_QUICK_BOLUS,
-            data = newQuickBolusType
+            data = quickBolusType
         )
 
-        val stringQuickBolus = rh.gs(TextRef.AndroidRes(this.newQuickBolusType!!.friendlyName))
+        val stringQuickBolus = rh.gs(TextRef.AndroidRes(quickBolusType.friendlyName))
 
         return executeCustomCommand.isSuccess to "Quick Bolus (${stringQuickBolus})"
 
@@ -1577,7 +1588,7 @@ class TandemMobiPumpPlugin(
             }
 
             pumpStatus.currentTempBasalInternal = null
-            preferences.put(TandemLongNonPreferenceKey.LastTbrId, 0L)
+            preferences.remove(TandemLongNonPreferenceKey.LastTbrId)
         } else if (commandResponseCancel.value == null) {
             // The answer was lost (no answer at all, not a refusal). One read of the pump tells whether the TBR still
             // runs. Nothing goes to PumpSync here: the pump history ends the TBR in AAPS later
@@ -1587,7 +1598,7 @@ class TandemMobiPumpPlugin(
             if (tbrRead == TbrReadResult.NotRunning) {
                 pumpStatus.clearTbr()
                 pumpStatus.currentTempBasalInternal = null
-                preferences.put(TandemLongNonPreferenceKey.LastTbrId, 0L)
+                preferences.remove(TandemLongNonPreferenceKey.LastTbrId)
                 return true
             }
         }

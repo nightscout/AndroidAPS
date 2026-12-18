@@ -1,6 +1,7 @@
 package app.aaps.pump.common.defs
 
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.keys.interfaces.TextRef
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -12,6 +13,8 @@ internal class PumpDefsTest {
     /** Returns a distinct, predictable string per resource id, so a translation can be traced back. */
     private val rh: ResourceHelper = mock<ResourceHelper>().also {
         whenever(it.gs(any<Int>())).thenAnswer { inv -> "res-${inv.arguments[0]}" }
+        // The groups are translated through the TextRef form of gs, which a mock does not run.
+        whenever(it.gs(any<TextRef>())).thenAnswer { inv -> "res-${(inv.arguments[0] as TextRef.AndroidRes).id}" }
     }
 
     // ---- TempBasalPair ----------------------------------------------------------------------
@@ -56,43 +59,34 @@ internal class PumpDefsTest {
 
     // ---- PumpHistoryEntryGroup --------------------------------------------------------------
 
-    @Test fun `every group is translated and prints its translation`() {
+    // The screens show getDisplayValue(); toString() is the enum name (its override is commented out).
+    @Test fun `every group is translated and shows its translation`() {
         val list = PumpHistoryEntryGroup.getTranslatedList(rh)
 
         assertThat(list).isNotEmpty()
         list.forEach {
             assertThat(it.translated).isNotNull()
-            assertThat(it.toString()).isEqualTo(it.translated)
+            assertThat(it.getDisplayValue()).isEqualTo(it.translated)
         }
     }
 
-    @Test fun `the translated list covers every declared group`() {
+    @Test fun `the list for all pumps has only the groups of all pumps`() {
         val list = PumpHistoryEntryGroup.getTranslatedList(rh)
 
-        assertThat(list).containsExactlyElementsIn(PumpHistoryEntryGroup.entries)
+        assertThat(list).containsExactlyElementsIn(PumpHistoryEntryGroup.entries.filter { it.pumpTypeGroupConfig == PumpTypeGroupConfig.All })
+        assertThat(list).containsNoneOf(PumpHistoryEntryGroup.AllNoUnknowns, PumpHistoryEntryGroup.EventsOnly, PumpHistoryEntryGroup.EventsNoStat)
     }
 
-    /**
-     * Pins current behaviour, which is not the behaviour the types suggest.
-     *
-     * `getTranslatedList` takes a [PumpTypeGroupConfig] and filters on it, and two entries are marked
-     * `// Ypso` in the source. But every entry is declared with the default `PumpTypeGroupConfig.All`,
-     * and the non-All branch keeps anything tagged `All` - so both branches return the same full list.
-     * No caller passes a non-All value either: `MedtronicHistoryViewModel`, `DashPodHistoryScreen` and
-     * `ErosPodHistoryScreen` all use the single-argument overload.
-     *
-     * The visible consequence is that `EventsOnly` and `EventsNoStat` appear in the history filter of
-     * every pump, not only YpsoPump. If that is wrong, the fix is to tag those two entries rather than
-     * to change this test.
-     */
-    @Test fun `the pump type filter currently selects nothing - every config returns the full list`() {
+    // A pump gets the groups of all pumps and its own groups, never the groups of another pump.
+    @Test fun `the list for one pump adds only its own groups`() {
         val all = PumpHistoryEntryGroup.getTranslatedList(rh, PumpTypeGroupConfig.All)
         val ypso = PumpHistoryEntryGroup.getTranslatedList(rh, PumpTypeGroupConfig.YpsoPump)
+        val mobi = PumpHistoryEntryGroup.getTranslatedList(rh, PumpTypeGroupConfig.tMobi)
         val medtronic = PumpHistoryEntryGroup.getTranslatedList(rh, PumpTypeGroupConfig.Medtronic)
 
-        assertThat(ypso).containsExactlyElementsIn(all)
+        assertThat(ypso).containsExactlyElementsIn(all + listOf(PumpHistoryEntryGroup.EventsOnly, PumpHistoryEntryGroup.EventsNoStat))
+        assertThat(mobi).containsExactlyElementsIn(all + PumpHistoryEntryGroup.AllNoUnknowns)
         assertThat(medtronic).containsExactlyElementsIn(all)
-        assertThat(all).contains(PumpHistoryEntryGroup.EventsOnly)
     }
 
     /**

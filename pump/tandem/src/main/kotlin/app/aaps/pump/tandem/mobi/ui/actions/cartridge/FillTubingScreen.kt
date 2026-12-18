@@ -494,6 +494,10 @@ fun FillTubingScreen(
                                 text = resourceHelper.gs(R.string.ft_btn_restart),
                                 onClick = {
                                     ds.exitFillTubingState.value = null
+                                    // Forget the pump button state of the last try, so the new fill
+                                    // can only be completed after insulin flows again.
+                                    ds.fillTubingState.value = null
+                                    hasDisplayedFlow = false
                                     willRestartFill = false
                                     sendPumpCommands(listOf(EnterFillTubingModeRequest()))
                                 },

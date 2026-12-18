@@ -319,7 +319,7 @@ class TandemPumpEmulator(
         if (state.suspended) return listOf(SetTempRateResponse(1, 0))
         state.tempRate?.let { endTempRate(it, now) }
         val rate = TandemPumpState.TempRate(
-            id = state.nextTempRateId++,
+            id = state.takeTempRateId(),
             percent = request.percent,
             startMs = now,
             durationMs = request.minutes * MS_PER_MINUTE
@@ -381,7 +381,7 @@ class TandemPumpEmulator(
         // pumpX2 test (t:slim): status 1, id 0, nack 1 (INVALID_PUMPING_STATE) while the insulin is stopped.
         // UNVERIFIED: the same answer while a bolus runs or the cartridge is empty.
         if (state.bolus != null || state.suspended || state.reservoirMilliunits <= 0) return listOf(BolusPermissionResponse(1, 0, 1))
-        state.permittedBolusId = state.nextBolusId++
+        state.permittedBolusId = state.takeBolusId()
         return listOf(BolusPermissionResponse(0, state.permittedBolusId, 0))
     }
 
@@ -538,6 +538,25 @@ class TandemPumpEmulator(
      * the status of a refusal, and that a create puts the segment at its index.
      */
     private fun setSegment(request: SetIDPSegmentRequest): List<Message> {
+
+        val ids = listOf(state.activeProfileId).filter { it >= 0 } +
+            state.profiles.keys.filter { it != state.activeProfileId }
+
+        val expectedProfileId = ids.getOrNull(request.profileIndex)
+
+        if (expectedProfileId != request.idpId) {
+            log(
+                "Profile slot mismatch: id=${request.idpId}, " +
+                    "slot=${request.profileIndex}, expected=$expectedProfileId"
+            )
+
+            return listOf(
+                SetIDPSegmentResponse(
+                    byteArrayOf(1, request.idpId.toByte())
+                )
+            )
+        }
+
         val segments = state.profiles[request.idpId]?.segments ?: return listOf(SetIDPSegmentResponse(byteArrayOf(1, request.idpId.toByte())))
         val segment = TandemPumpState.Segment(
             request.profileStartTime, request.profileBasalRate, request.profileCarbRatio, request.profileTargetBG, request.profileISF
@@ -545,9 +564,20 @@ class TandemPumpEmulator(
         val index = request.segmentIndex
         val done = when (request.operation) {
             SetIDPSegmentRequest.IDPSegmentOperation.MODIFY_SEGMENT_ID -> index in segments.indices && segments.set(index, segment) != null
-            SetIDPSegmentRequest.IDPSegmentOperation.CREATE_SEGMENT    -> {
-                segments.add(index.coerceIn(0, segments.size), segment)
-                true
+            SetIDPSegmentRequest.IDPSegmentOperation.CREATE_SEGMENT -> {
+                if (segments.size >= 16 ||
+                    segments.any { it.startMinutes == segment.startMinutes }
+                ) {
+                    false
+                } else if (index == 0) {
+                    segments.add(segment)
+                    true
+                } else if (index in 1..segments.size) {
+                    segments.add(index, segment)
+                    true
+                } else {
+                    false
+                }
             }
 
             SetIDPSegmentRequest.IDPSegmentOperation.DELETE_SEGMENT_ID -> index in segments.indices && segments.size > 1 && segments.removeAt(index) != null
@@ -636,7 +666,7 @@ class TandemPumpEmulator(
     fun bolusOnPump(units: Double): Boolean = atNow { now ->
         val volume = (units * 1000 + 0.5).toLong()
         if (state.bolus != null || state.suspended || volume <= 0 || volume > state.reservoirMilliunits) return@atNow false
-        startBolus(state.nextBolusId++, volume, BOLUS_SOURCE_BUTTON, now)
+        startBolus(state.takeBolusId(), volume, BOLUS_SOURCE_BUTTON, now)
         events(QualifyingEvent.HOME_SCREEN_CHANGE, QualifyingEvent.BOLUS_CHANGE, QualifyingEvent.PUMPING_STATUS)
         true
     }

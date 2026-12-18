@@ -213,7 +213,7 @@
     <string name="fc_title">Fill Cannula</string>
     <string name="fc_complete">Cannula filled.</string>
     <string name="fc_action">filling your cannula</string>
-    <string name="fc_filling_with">Filling cannula with %1$d unit…</string>
+    <string name="fc_filling_with" comment="%1$.1f=the fill amount in units. Example: Filling cannula with 0.3 U…">Filling cannula with %1$.1f U…</string>
     <string name="fc_filling_state">State: %1$d</string>
     <string name="fc_cannula_fill_amount">Enter the cannula fill amount (U):</string>
     <string name="fc_fill_amount">Fill amount</string>

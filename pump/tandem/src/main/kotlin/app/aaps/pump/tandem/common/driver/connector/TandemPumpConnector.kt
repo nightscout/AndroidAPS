@@ -153,7 +153,8 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                           aapsLogger: AAPSLogger,
                           private var tandemDataConverter: TandemDataConverter,
                           var bolusProgressData: BolusProgressData,
-                          private val linkFactory: TandemLinkFactory
+                          private val linkFactory: TandemLinkFactory,
+                          val tandemProfileManagement: TandemProfileManagement
 ): PumpConnectorAbstract(aapsLogger = aapsLogger) {
 
     private var tandemPumpCommunicationManager: TandemPumpCommunicationManager? = null
@@ -220,6 +221,8 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             )
             this.btAddressUsed = newBtAddress
             tandemPumpStatus.pumpAddress = newBtAddress
+
+            tandemProfileManagement.setupProfileManager(this.tandemPumpCommunicationManager!!, this)
         }
 
         return getCommunicationManager()!!.connect()
@@ -383,6 +386,12 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
     var bolusId = 0
     var activeBolusData : BolusData? = null
 
+    /** No bolus was started: the overview must not show one. */
+    private fun clearActiveBolus() {
+        activeBolusData = null
+        tandemPumpStatus.activeBolusData = null
+    }
+
     override fun sendBolus(detailedBolusInfo: DetailedBolusInfo): DataCommandResponse<BolusData?> {
 
         val bolusAmount = tandemPumpStatus.pumpType.determineCorrectBolusSize(detailedBolusInfo.insulin)
@@ -405,6 +414,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
         if (permissionResponseMessage==null) {
             aapsLogger.error(TAG, "BolusPermissionResponse was not received." )
+            clearActiveBolus()
 
             return DataCommandResponse(
                 PumpCommandType.SetBolus, false,
@@ -415,6 +425,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
         if (!permissionResponseMessage.isStatusOK) {
             aapsLogger.error(TAG, "BolusPermissionResponse status is not ok, with reason: ${permissionResponseMessage.nackReason.name}." )
+            clearActiveBolus()
 
             return DataCommandResponse(
                 PumpCommandType.SetBolus, false,
@@ -520,7 +531,10 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
             aapsLogger.warn(TAG, "Bolus Status Response:  ${bolusStatusResponse.status}")
 
-            when (bolusStatusResponse.status) {
+            // A status id this code does not know gives null; it goes to the else branch.
+            val status: CurrentBolusStatusResponse.CurrentBolusStatus? = bolusStatusResponse.status
+
+            when (status) {
                 CurrentBolusStatusResponse.CurrentBolusStatus.ALREADY_DELIVERED_OR_INVALID -> {
                     if (bolusSeen) {
                         val totalTimeSec = ((now - pollStartTime) / 1000).toInt()
@@ -582,7 +596,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                 }
 
                 else -> {
-                    aapsLogger.debug(TAG, "Bolus status unknown: ${bolusStatusResponse.status.name}")
+                    aapsLogger.debug(TAG, "Bolus status unknown: ${status?.name ?: "id ${bolusStatusResponse.statusId}"}")
                 }
             }
         }
@@ -886,7 +900,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
 
     override fun retrieveBasalProfile(): DataCommandResponse<BasalProfileDto?> {
 
-        val pumpProfileDto = getBasalProfileInternal()
+        val pumpProfileDto = tandemProfileManagement.getBasalProfileInternal()
 
         if (pumpProfileDto.success) {
             val basalProfileResponse = tandemDataConverter.getBasalProfileResponse(pumpProfileDto)
@@ -898,52 +912,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
     }
 
 
-    fun getBasalProfileInternal(): PumpProfileDto {
-
-        aapsLogger.info(LTag.PUMPCOMM, "getBasalProfileInternal - getBasal Profile from Pump")
-
-        val pumpProfileDto: PumpProfileDto = getInitialBasalProfileConfiguration()
-
-        if (!pumpProfileDto.success || pumpProfileDto.isNewScenario) {
-            return pumpProfileDto
-        }
-
-        val numberOfSegments = pumpProfileDto.idpSettingsResponse!!.numberOfProfileSegments
-
-        aapsLogger.debug(LTag.PUMPCOMM, "IDPSettings has $numberOfSegments segments.")
-
-        var responseMessage : Message?
-        var responseText : String?
-        val idpId = pumpProfileDto.activeIdpId!!
-
-        for (i in 0..<numberOfSegments) {
-
-            aapsLogger.debug(LTag.PUMPCOMM, "IDPSegmentRequest [idpId=$idpId, segmentIndex=$i]")
-
-            responseMessage = getCommunicationManager()
-                ?.sendCommand(IDPSegmentRequest(idpId, i))
-
-            responseText = checkResponse(responseMessage, "IDPSegmentRequest [idpId=${idpId}, segmentNumber=${i}]")
-
-            if (responseText!=null) {
-                pumpProfileDto.success = false
-                pumpProfileDto.errorDescription = responseText
-                return pumpProfileDto
-            } else {
-                val rspMsg = responseMessage as IDPSegmentResponse
-                pumpProfileDto.mapSegments[i] = rspMsg
-            }
-        }
-
-        val gsonText = tandemPumpUtil.gson.toJson(pumpProfileDto)
-
-        aapsLogger.debug(LTag.PUMPCOMM, "PumpProfileDto: $gsonText")
-
-        return pumpProfileDto
-    }
-
-
-    private fun checkResponse(responseMessage: Message?, description: String): String? {
+    fun checkResponse(responseMessage: Message?, description: String): String? {
         return when (responseMessage) {
             null             -> {
                 val responseText = "Response for $description was null (timeout or some other problem)."
@@ -971,203 +940,8 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
     }
 
 
-    fun getInitialBasalProfileConfiguration(): PumpProfileDto {
-
-        var responseMessage: Message? = getCommunicationManager()
-            ?.sendCommand(ProfileStatusRequest())
-
-        var responseText = checkResponse(responseMessage, "ProfileStatusRequest")
-
-        val pumpProfileDto = PumpProfileDto()
-
-        if (responseText!=null) {
-            pumpProfileDto.success = false
-            pumpProfileDto.errorDescription = responseText
-            return pumpProfileDto
-        }
-
-        pumpProfileDto.profileStatusResponse = responseMessage as ProfileStatusResponse
-
-        val idpId = pumpProfileDto.profileStatusResponse!!.idpSlot0Id
-
-        pumpProfileDto.activeIdpId = idpId
-
-        aapsLogger.debug(TAG, "IdpId of idpSlot0Id: $idpId")
-
-        if (idpId==-1) {
-            aapsLogger.info(TAG, "No profiles exists on pump, NEW scenario needs to run")
-            pumpProfileDto.isNewScenario = true
-            return pumpProfileDto
-        }
-
-        responseMessage = getCommunicationManager()
-            ?.sendCommand(IDPSettingsRequest(idpId))
-
-        responseText = checkResponse(responseMessage, "IDPSettingsRequest (idpId=${idpId}")
-
-        if (responseText!=null) {
-            pumpProfileDto.success = false
-            pumpProfileDto.errorDescription = responseText
-            return pumpProfileDto
-        }
-
-        pumpProfileDto.idpSettingsResponse = responseMessage as IDPSettingsResponse
-
-        return pumpProfileDto
-
-    }
-
-
-    val idpStatusId = IDPSegmentStatus.toBitmask(IDPSegmentStatus.BASAL_RATE,
-                                                 IDPSegmentStatus.START_TIME,
-                                                 IDPSegmentStatus.CARB_RATIO,
-                                                 IDPSegmentStatus.TARGET_BG,
-                                                 IDPSegmentStatus.CORRECTION_FACTOR)
-
-
     override fun sendBasalProfile(profile: Profile): DataCommandResponse<Boolean?> {
-
-        aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile")
-
-        if (!TandemPumpApiVersion.isMobi(this.tandemPumpStatus.tandemPumpFirmware)) {
-            aapsLogger.warn(LTag.PUMPCOMM, "Running on TandemApiVersion that doesn't support sendBasalProfile, running open loop.")
-            return super.sendBasalProfile(profile)
-        }
-
-        aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile - getBasal Profile from Pump")
-
-        val pumpProfileDto = getBasalProfileInternal()
-
-        if (!pumpProfileDto.success) {
-            aapsLogger.error(LTag.PUMPCOMM, "sendBasalProfile: ERROR:  NOT SUCCESS - ${pumpProfileDto.errorDescription}")
-
-            return DataCommandResponse(PumpCommandType.SetBasalProfile, false, pumpProfileDto.errorDescription, null)
-        }
-
-        val idpSegments = tandemDataConverter.getIDPSegmentsFromProfile(profile)
-
-        if (idpSegments.size> TandemPumpUtil.MAX_BOLUS_SEGMENTS) {
-            val errorMsg = "sendBasalProfile - You have more than ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} basal segments. Profile must be adjusted to have only ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} segments."
-            aapsLogger.error(LTag.PUMPCOMM, errorMsg)
-            tandemPumpUtil.sendNotification(TandemNotificationType.TandemBasalProfileError)
-            return DataCommandResponse(commandType = PumpCommandType.SetBasalProfile,
-                                       success = false,
-                                       errorDescription = errorMsg,
-                                       value = null)
-        }
-
-        val gsonText = tandemPumpUtil.gson.toJson(idpSegments)
-        aapsLogger.debug(LTag.PUMPCOMM, "sendBasalProfile - Converted segments: $gsonText")
-
-        var responseText : String?
-        var success = false
-
-        if (pumpProfileDto.isNewScenario) {
-
-            aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile - NEW Scenario - Create Initial IDP")
-
-            val createIDPRequest = CreateIDPRequest("AAPS Profile",
-                                                  idpSegments[0].profileCarbRatio.toInt(),
-                                                  idpSegments[0].profileBasalRate,
-                                                  idpSegments[0].profileTargetBG,
-                                                  idpSegments[0].profileISF,
-                                                  ((profile.iCfg?.dia ?: 0.0) * 60.0).roundToInt(),
-                                                  0) // for AAPS profile we are setting this to 0
-
-            val responseMessage = getCommunicationManager()?.sendCommand(createIDPRequest) as CreateIDPResponse?
-
-            responseText = checkResponse(responseMessage, "sendBasalProfile - NEW Scenario - Create Initial IDP")
-
-            if (responseText!=null || responseMessage == null) {
-                aapsLogger.error(LTag.PUMPCOMM, "sendBasalProfile: ERROR: $responseText  - NEW Scenario - Create Initial IDP")
-
-                return DataCommandResponse(PumpCommandType.SetBasalProfile, false, responseText, false)
-            }
-
-            pumpProfileDto.activeIdpId = responseMessage.newIdpId
-
-            success = responseMessage.isStatusOK
-
-            aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile - Create Initial IDP - Status: success=$success")
-
-        } else {
-            // delete all segments excepts first one
-            if (pumpProfileDto.mapSegments.size>1) {
-                for (index in (pumpProfileDto.mapSegments.size-1) downTo 1) {
-                    val deleteIDPSegment = deleteIDPSegment(pumpProfileDto.mapSegments[index]!!, index)
-                    if (!deleteIDPSegment) {
-                        return DataCommandResponse(PumpCommandType.SetBasalProfile, false, "Failed to delete basal segment $index", false)
-                    }
-                }
-            }
-        }
-
-        val idpId = pumpProfileDto.activeIdpId!!
-
-        val segmentCount = idpSegments.size-1
-
-        for(index in 0..segmentCount) {
-
-            val operation = if (pumpProfileDto.isNewScenario || index>0)
-                SetIDPSegmentRequest.IDPSegmentOperation.CREATE_SEGMENT
-            else
-                SetIDPSegmentRequest.IDPSegmentOperation.MODIFY_SEGMENT_ID
-
-            if (pumpProfileDto.isNewScenario && index==0) {
-                continue // if we have new scenario we already created 1st segment when we created profile
-            }
-
-            aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile - SetIDPSegmentRequest [index=${index},operation=${operation}]")
-
-            val setSegment = SetIDPSegmentRequest(idpId, 0, 0, operation,
-                                                  idpSegments[index].profileStartTime,
-                                                  idpSegments[index].profileBasalRate,
-                                                  idpSegments[index].profileCarbRatio,
-                                                  idpSegments[index].profileTargetBG,
-                                                  idpSegments[index].profileISF,
-                                                  idpStatusId)
-
-            val responseMessage = getCommunicationManager()?.sendCommand(setSegment) as SetIDPSegmentResponse?
-
-            responseText = checkResponse(responseMessage, "sendBasalProfile - SetIDPSegmentRequest (idpId=${idpId},segmentIndex=$index)")
-
-            if (responseText!=null || responseMessage == null) {
-                aapsLogger.error(LTag.PUMPCOMM, "sendBasalProfile: ERROR:  $responseText    SetIDPSegmentRequest [index=${index},operation=$operation]")
-
-                return DataCommandResponse(PumpCommandType.SetBasalProfile, false, responseText, false)
-            }
-
-            success = responseMessage.isStatusOK
-
-            aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile - SetIDPSegmentRequest[index=${index},operation=$operation] Status: success=$success")
-
-        }
-
-        return DataCommandResponse(PumpCommandType.SetBasalProfile, success, if (success) null else "Problem setting basal profile.", success)
-    }
-
-
-    private fun deleteIDPSegment(idpSegment: IDPSegmentResponse, index: Int): Boolean {
-
-        val setSegment = SetIDPSegmentRequest(idpSegment.idpId, 0, index, SetIDPSegmentRequest.IDPSegmentOperation.DELETE_SEGMENT_ID,
-                                              idpSegment.profileStartTime, idpSegment.profileBasalRate,
-                                              idpSegment.profileCarbRatio, idpSegment.profileTargetBG, idpSegment.profileISF,
-                                              idpStatusId)
-
-        val responseMessage = getCommunicationManager()?.sendCommand(setSegment) as SetIDPSegmentResponse?
-
-        val responseText = checkResponse(responseMessage, "SetIDPSegmentRequest [idpId=${idpSegment.idpId},segmentIndex=$index]")
-
-        if (responseText!=null) {
-            aapsLogger.error(LTag.PUMPCOMM, "sendBasalProfile - SetIDPSegmentRequest: ERROR: $responseText - SetIDPSegmentRequest [index=${index},operation=DELETE_SEGMENT_ID]")
-            return false
-        }
-
-        val success = responseMessage?.isStatusOK == true
-
-        aapsLogger.info(LTag.PUMPCOMM, "sendBasalProfile - SetIDPSegmentRequest[segmentIndex=$index,op=DELETE_SEGMENT_ID] Status: success=$success")
-
-        return success
+        return this.tandemProfileManagement.sendBasalProfileOld(profile)
     }
 
 
@@ -1561,7 +1335,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
     private fun setQuickBolus(quickBolusType: QuickBolusType): DataCommandResponse<AdditionalResponseDataInterface?> {
         aapsLogger.info(LTag.PUMPCOMM, "set QuickBolus [quickBolus=$quickBolusType]")
 
-        val quickBolusIncrement = SetQuickBolusSettingsRequest.QuickBolusIncrement.valueOf(quickBolusType.name)
+        val quickBolusIncrement = quickBolusType.quickBolusIncrement
 
         val responseMessage: SetQuickBolusSettingsResponse? = getCommunicationManager()
             ?.sendCommand(SetQuickBolusSettingsRequest(quickBolusIncrement)) as SetQuickBolusSettingsResponse?
