@@ -6,7 +6,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.OmnipodDash
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
-import app.aaps.pump.omnipod.dash.R
+import app.aaps.pump.omnipod.dash.OmnipodDashStrings
 import dev.zacsweers.metro.Inject
 
 /**
@@ -16,7 +16,7 @@ import dev.zacsweers.metro.Inject
 @Inject
 class OmnipodDashAlertCatalogue(private val activePlugin: ActivePlugin) : AlertKindCatalogue {
 
-    override val title: TextRef = TextRef.AndroidRes(R.string.omnipod_dash_name)
+    override val title: TextRef = OmnipodDashStrings.omnipod_dash_name
     override val kinds: List<AlertKind> = OmnipodAlertKind.entries - OmnipodAlertKind.CERTIFICATE_MISSING
     override fun inUse(): Boolean = activePlugin.activePumpInternal is OmnipodDash
 }

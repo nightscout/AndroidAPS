@@ -7,6 +7,9 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
+import app.aaps.pump.omnipod.common.OmnipodCommonStringsValues
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.NotConnectedException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanFailFoundTooManyException
@@ -34,6 +37,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguratio
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
 import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +50,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -55,7 +60,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.util.EnumSet
-import app.aaps.pump.omnipod.common.R as CommonR
 
 /**
  * A command the pod did not confirm, or did not take, is not reported as done.
@@ -110,11 +114,14 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
             mock<AAPSLogger>(), rh, preferences, queue, manager, state, history, sync, rxBus,
             mock(), notificationManager, pumpEnactResultProvider, progress, mock(), mock(), mock(), mock()
         )
-        whenever(rh.gs(R.string.cancel_temp_basal_result_is_uncertain)).thenReturn("cancel uncertain")
-        whenever(rh.gs(R.string.command_not_confirmed)).thenReturn("not confirmed")
-        whenever(rh.gs(R.string.command_not_taken)).thenReturn("not taken")
-        whenever(rh.gs(R.string.omnipod_dash_bolus_not_taken)).thenReturn("no insulin given")
-        whenever(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)).thenReturn("resume unconfirmed")
+        // The real English text of every string no test stubs. The stubs below and in the tests answer first.
+        val texts = generatedTextResolver("omnipodDash" to OmnipodDashStringsValues::textOf, "omnipodCommon" to OmnipodCommonStringsValues::textOf)
+        doAnswer { texts.gs(it.getArgument<TextRef>(0)) }.whenever(rh).gs(any<TextRef>())
+        doReturn("cancel uncertain").whenever(rh).gs(OmnipodDashStrings.cancel_temp_basal_result_is_uncertain)
+        doReturn("not confirmed").whenever(rh).gs(OmnipodDashStrings.command_not_confirmed)
+        doReturn("not taken").whenever(rh).gs(OmnipodDashStrings.command_not_taken)
+        doReturn("no insulin given").whenever(rh).gs(OmnipodDashStrings.omnipod_dash_bolus_not_taken)
+        doReturn("resume unconfirmed").whenever(rh).gs(OmnipodDashStrings.unconfirmed_resumedelivery_command_please_refresh_pod_status)
         whenever(queue.isCustomCommandRunning(any())).thenAnswer { insideItsCommand }
         whenever(state.isPodRunning).thenReturn(true)
         // A mock would give 0 for both numbers, and they would clash before every command.
@@ -251,7 +258,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     fun `the reason of a command a pod with a fault did not take is the fault`() = runBlocking<Unit> {
         podTakes = false
         whenever(state.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
-        whenever(rh.gs(eq(CommonR.string.omnipod_common_pod_status_pod_fault_description), any(), any())).thenReturn("occlusion")
+        doReturn("occlusion").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description)
 
         val result = plugin.setTempBasalAbsolute(0.7, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
@@ -335,7 +342,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         }
         whenever(manager.stopBolus(any())).thenAnswer { podAnswer() }
         // Shown while the end of a bolus is read
-        whenever(rh.gs(R.string.checking_delivery_status)).thenReturn("checking")
+        doReturn("checking").whenever(rh).gs(OmnipodDashStrings.checking_delivery_status)
         plugin.executeCustomCommand(CommandDeliverBasalCorrection())
 
         val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.05 })
@@ -559,7 +566,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     }
 
     private suspend fun readStatus() {
-        whenever(rh.gs(R.string.temp_basal_out_of_sync)).thenReturn("out of sync")
+        doReturn("out of sync").whenever(rh).gs(OmnipodDashStrings.temp_basal_out_of_sync)
         whenever(manager.getStatus(any())).thenAnswer { podAnswer() }
         whenever(state.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         plugin.getPumpStatus("KeepAlive")
@@ -655,7 +662,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
     @Test
     fun `part 1 of an activation that cannot connect says so`() {
-        whenever(rh.gs(R.string.omnipod_dash_failed_to_connect)).thenReturn("failed to connect")
+        doReturn("failed to connect").whenever(rh).gs(OmnipodDashStrings.omnipod_dash_failed_to_connect)
         whenever(manager.activatePodPart1(anyOrNull())).thenReturn(flow { throw FailedToConnectException("no answer") })
 
         val result = plugin.executeCustomCommand(CommandInitializePod())
@@ -666,7 +673,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
     @Test
     fun `part 1 of an activation that finds two pods says so`() {
-        whenever(rh.gs(R.string.omnipod_dash_found_too_many_pods)).thenReturn("too many pods")
+        doReturn("too many pods").whenever(rh).gs(OmnipodDashStrings.omnipod_dash_found_too_many_pods)
         whenever(manager.activatePodPart1(anyOrNull())).thenReturn(flow { throw ScanFailFoundTooManyException(emptyList()) })
 
         val result = plugin.executeCustomCommand(CommandInitializePod())
@@ -676,7 +683,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
     @Test
     fun `part 2 of an activation that loses the link says so`() {
-        whenever(rh.gs(R.string.omnipod_dash_connection_lost)).thenReturn("connection lost")
+        doReturn("connection lost").whenever(rh).gs(OmnipodDashStrings.omnipod_dash_connection_lost)
         whenever(manager.activatePodPart2(any(), anyOrNull(), anyOrNull())).thenReturn(flow { throw NotConnectedException("gone") })
 
         val result = plugin.executeCustomCommand(CommandInsertCannula())
@@ -687,7 +694,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
     @Test
     fun `an activation error without a text of its own gives the general text`() {
-        whenever(rh.gs(eq(R.string.omnipod_dash_generic_error), any())).thenReturn("general error")
+        doReturn("general error").whenever(rh).gs(OmnipodDashStrings.omnipod_dash_generic_error)
         whenever(manager.activatePodPart1(anyOrNull())).thenReturn(flow { throw IllegalStateException("odd") })
 
         val result = plugin.executeCustomCommand(CommandInitializePod())

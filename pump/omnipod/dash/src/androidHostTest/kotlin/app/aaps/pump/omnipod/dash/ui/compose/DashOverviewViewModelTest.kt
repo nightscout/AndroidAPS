@@ -15,14 +15,15 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
-import app.aaps.pump.omnipod.dash.R
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,8 +41,6 @@ import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import app.aaps.core.ui.R as CoreUiR
-import app.aaps.pump.omnipod.common.R as CommonR
 
 /**
  * Unit test for [DashOverviewViewModel]'s [PumpOverviewUiState] assembly (the initial value produced
@@ -104,9 +103,9 @@ internal class DashOverviewViewModelTest {
 
     @Test
     fun preActivation_buildsPlaceholderRows_criticalPodStatus_andOffersActivate() {
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_pod_status)).thenReturn("Pod status")
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
-        whenever(rh.gs(CoreUiR.string.refresh)).thenReturn("Refresh")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_status)).thenReturn("Pod status")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(CoreUiStrings.refresh)).thenReturn("Refresh")
 
         val state = createViewModel().uiState.value
 
@@ -141,7 +140,7 @@ internal class DashOverviewViewModelTest {
         whenever(rh.gs(any<Int>(), anyVararg<Any>())).thenReturn("value")
         whenever(rh.gs(any<TextRef>(), anyVararg<Any>())).thenReturn("value")
         whenever(ch.insulinAmountString(any())).thenReturn("50 U")
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
 
         val state = createViewModel().uiState.value
 
@@ -152,7 +151,7 @@ internal class DashOverviewViewModelTest {
 
     @Test
     fun noPairedPod_hidesDeactivate() {
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
 
         val state = createViewModel().uiState.value
 
@@ -165,7 +164,7 @@ internal class DashOverviewViewModelTest {
         // 50% success over >50 attempts -> connPct(50) < 70 && attempts > 50 -> CRITICAL.
         whenever(podStateManager.connectionSuccessRatio()).thenReturn(0.5f)
         whenever(podStateManager.successfulConnectionAttemptsAfterRetries).thenReturn(60)
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_bluetooth_connection_quality)).thenReturn("BT quality")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_bluetooth_connection_quality)).thenReturn("BT quality")
 
         val state = createViewModel().uiState.value
 

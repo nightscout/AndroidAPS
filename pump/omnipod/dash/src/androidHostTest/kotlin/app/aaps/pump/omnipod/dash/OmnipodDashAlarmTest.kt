@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
@@ -53,7 +54,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
-import app.aaps.pump.omnipod.common.R as CommonR
 
 class OmnipodDashAlarmTest {
 
@@ -139,12 +139,12 @@ class OmnipodDashAlarmTest {
         val rh: ResourceHelper = mock()
         whenever(
             rh.gs(
-                eq(CommonR.string.omnipod_common_pod_status_pod_fault_description),
+                eq(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description),
                 eq(AlarmType.ALARM_SAWCOP_RESET.code),
                 eq(AlarmType.ALARM_SAWCOP_RESET.toString())
             )
         ).thenReturn("Pod fault")
-        whenever(rh.gs(eq(CommonR.string.omnipod_common_pdm_ref), any<String>())).thenReturn("Ref: test")
+        whenever(rh.gs(eq(OmnipodCommonStrings.omnipod_common_pdm_ref), any<String>())).thenReturn("Ref: test")
         val commandQueue: CommandQueue = mock()
         whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(deactivating)
         val notifications: NotificationManager = mock()

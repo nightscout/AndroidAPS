@@ -7,7 +7,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
@@ -16,11 +17,10 @@ import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.pump.BleReadyCheck
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodComposeHost
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodPodHistoryScreen
 import app.aaps.pump.omnipod.dash.ui.wizard.compose.DashOmnipodWizardViewModel
-import app.aaps.core.ui.R as CoreUiR
 
 class OmnipodDashComposeContent(
     private val pluginName: String,
@@ -53,14 +53,14 @@ class OmnipodDashComposeContent(
             historyContent = { onBack ->
                 val historyViewModel: DashPodHistoryViewModel = metroViewModel()
                 val records by historyViewModel.records.collectAsStateWithLifecycle()
-                val title = stringResource(R.string.omnipod_common_pod_management_button_pod_history)
+                val title = stringResource(OmnipodCommonStrings.omnipod_common_pod_management_button_pod_history)
                 LaunchedEffect(title) {
                     setToolbarConfig(
                         ToolbarConfig(
                             title = title,
                             navigationIcon = {
                                 IconButton(onClick = onBack) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiR.string.back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
                                 }
                             },
                             actions = {}

@@ -23,6 +23,7 @@ import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
+import app.aaps.pump.omnipod.dash.OmnipodDashStrings
 import app.aaps.pump.virtual.VirtualStrings
 import app.aaps.ui.UiStrings
 import kotlin.test.AfterTest
@@ -106,7 +107,8 @@ class IosStringOwnersTest {
             DanaStrings.danarspump,
             DiaconnStrings.diaconn_g8_pump,
             EquilStrings.equil_name,
-            OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod
+            OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod,
+            OmnipodDashStrings.omnipod_dash_pump_description
         ).forEach { ref ->
             val named = ref as TextRef.Named
             assertNotNull(TextRefValueRegistry.textOf(named), "owner '${named.owner}' has no text, so it is not registered")

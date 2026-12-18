@@ -10,7 +10,7 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.BooleanKey
@@ -26,7 +26,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardViewModel
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
-import app.aaps.pump.omnipod.dash.R
+import app.aaps.pump.omnipod.dash.OmnipodDashStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -42,7 +42,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 class DashOmnipodWizardViewModel(
     private val omnipodDashPumpPlugin: OmnipodDashPumpPlugin,
     private val preferences: Preferences,
-    rh: ResourceHelper,
+    rh: TextResolver,
     private val commandQueue: CommandQueue,
     private val fabricPrivacy: FabricPrivacy,
     insulinManager: InsulinManager,
@@ -128,9 +128,9 @@ class DashOmnipodWizardViewModel(
     override fun getTextForStep(step: OmnipodWizardStep): TextRef = when (step) {
         // PROFILE_GATE has its own composable that doesn't show it — returned value is unused.
         OmnipodWizardStep.PROFILE_GATE           -> TextRef.Literal("")
-        OmnipodWizardStep.START_POD_ACTIVATION   -> TextRef.AndroidRes(R.string.omnipod_dash_pod_activation_wizard_start_pod_activation_text)
+        OmnipodWizardStep.START_POD_ACTIVATION   -> OmnipodDashStrings.omnipod_dash_pod_activation_wizard_start_pod_activation_text
         OmnipodWizardStep.SELECT_INSULIN         -> CoreUiStrings.select_insulin_description
-        OmnipodWizardStep.INITIALIZE_POD         -> TextRef.AndroidRes(R.string.omnipod_dash_pod_activation_wizard_initialize_pod_text)
+        OmnipodWizardStep.INITIALIZE_POD         -> OmnipodDashStrings.omnipod_dash_pod_activation_wizard_initialize_pod_text
         OmnipodWizardStep.SITE_LOCATION          -> CoreUiStrings.select_site_location
         OmnipodWizardStep.ATTACH_POD             -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_attach_pod_text
         OmnipodWizardStep.INSERT_CANNULA         -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_insert_cannula_text

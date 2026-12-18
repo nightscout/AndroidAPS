@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.pump.BleReadyCheck
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
@@ -40,7 +41,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import app.aaps.pump.omnipod.common.R as CommonR
 import kotlin.time.Duration.Companion.hours
 
 /**
@@ -97,7 +97,7 @@ class OmnipodDashPumpPluginStateTest {
         whenever(podStateManager.isPodKaput).thenReturn(false)
         whenever(podStateManager.deliveryStatus).thenReturn(deliveryStatus)
         whenever(omnipodAlerts.suspendedNotRaised(any())).thenAnswer { it.getArgument<Boolean>(0) && !stopRaised }
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_left_stopped)).thenReturn("Pod left stopped")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_left_stopped)).thenReturn("Pod left stopped")
     }
 
     /** A profile write, time change or resume that failed: the pod stays stopped and nothing has raised it yet. */

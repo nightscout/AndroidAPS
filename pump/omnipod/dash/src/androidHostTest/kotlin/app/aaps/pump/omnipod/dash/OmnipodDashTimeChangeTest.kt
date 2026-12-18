@@ -8,6 +8,8 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.omnipod.common.OmnipodCommonStringsValues
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
@@ -21,6 +23,7 @@ import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManager
 import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -69,6 +72,9 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setup() = runBlocking<Unit> {
+        // The real English text of every string no test stubs. The stubs below and in the tests answer first.
+        val texts = generatedTextResolver("omnipodDash" to OmnipodDashStringsValues::textOf, "omnipodCommon" to OmnipodCommonStringsValues::textOf)
+        doAnswer { texts.gs(it.getArgument<TextRef>(0)) }.whenever(rh).gs(any<TextRef>())
         plugin = OmnipodDashPumpPlugin(
             logger, rh, preferences, queue, manager, state, history, sync, rxBus,
             mock(), notificationManager, pumpEnactResultProvider, mock(), mock(), mock(), mock(), mock()
