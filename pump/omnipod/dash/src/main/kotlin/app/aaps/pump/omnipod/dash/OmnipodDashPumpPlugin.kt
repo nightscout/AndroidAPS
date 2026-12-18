@@ -685,6 +685,8 @@ class OmnipodDashPumpPlugin(
                 aapsLogger.error(LTag.PUMP, "Basal correction delivery failed", e)
             }.toPumpEnactResultImpl()
         } finally {
+            // A Stop that came during the correction was for it. It must not stop the next bolus.
+            bolusCanceled = false
             bolusDeliveryInProgress = false
             podStateManager.basalCorrectionInProgress = false
         }

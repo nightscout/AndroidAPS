@@ -31,6 +31,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
@@ -93,6 +94,7 @@ import org.mockito.kotlin.whenever
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
@@ -511,6 +513,73 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         runBlocking {
             verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
         }
+    }
+
+    @Test
+    fun `a stop during a basal correction does not stop the next bolus`() = runBlocking<Unit> {
+        state.activationProgress = ActivationProgress.COMPLETED
+        state.basalExpected = 0.05
+        useBolusClock()
+        // As from the watch or another phone: the Stop comes while the pod gives the basal correction
+        val sent = podThatGivesBoluses { if (it.isBasalCorrection) plugin.stopBolusDelivering() }
+        plugin.executeCustomCommand(CommandDeliverBasalCorrection())
+        assertThat(sent.count { it is StopDeliveryCommand }).isEqualTo(1)
+        assertThat(state.pendingDoseCommand).isNull()
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(result.success).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.00001).of(1.0)
+        assertThat(sent.count { it is StopDeliveryCommand }).isEqualTo(1)
+    }
+
+    /**
+     * A pod that gives each bolus in full, or stops it before its first pulse. [onBolus] runs when a bolus command
+     * arrives. Returns the commands that were sent.
+     */
+    private fun podThatGivesBoluses(onBolus: (O5PodStateManager.PendingDoseCommand) -> Unit): List<Command> {
+        val sent = mutableListOf<Command>()
+        // The pod's last command is the one before the next sequence number, so an old number cannot match by chance.
+        var lastSequence = (state.msgSequenceNumber.toInt() + 15) and 0x0f
+        var remainingPulses = 0
+        var bolusRuns = false
+        state.updateFromDefaultStatusResponse(status(lastSequence, DeliveryStatus.BASAL_ACTIVE))
+        whenever(ble.sendCommand(any(), any())).thenAnswer {
+            val command = it.getArgument<Command>(0)
+            Observable.defer {
+                sent += command
+                if (command is GetStatusCommand) {
+                    // A bolus that runs has ended by the next status read
+                    if (bolusRuns) remainingPulses = 0
+                    bolusRuns = false
+                    val response = status(lastSequence, DeliveryStatus.BASAL_ACTIVE, remainingPulses)
+                    state.updateFromDefaultStatusResponse(response)
+                    return@defer Observable.just<PodEvent>(PodEvent.ResponseReceived(command, response))
+                }
+                val sequence = state.msgSequenceNumber.toInt() and 0x0f
+                state.increaseMessageSequenceNumber()
+                lastSequence = sequence
+                val response = when (command) {
+                    is ProgramBolusCommand -> {
+                        val pending = requireNotNull(state.pendingDoseCommand)
+                        onBolus(pending)
+                        remainingPulses = (requireNotNull(pending.requestedUnits) / PodConstants.POD_PULSE_BOLUS_UNITS).roundToInt()
+                        bolusRuns = true
+                        status(sequence, DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, remainingPulses)
+                    }
+
+                    is StopDeliveryCommand -> {
+                        bolusRuns = false
+                        status(sequence, DeliveryStatus.BASAL_ACTIVE, remainingPulses)
+                    }
+
+                    else                   -> error("Unexpected command: $command")
+                }
+                state.updateFromDefaultStatusResponse(response)
+                Observable.just<PodEvent>(PodEvent.CommandSent(command), PodEvent.ResponseReceived(command, response))
+            }
+        }
+        return sent
     }
 
     @Test

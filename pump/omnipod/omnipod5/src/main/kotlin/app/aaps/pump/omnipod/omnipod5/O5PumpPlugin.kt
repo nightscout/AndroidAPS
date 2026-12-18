@@ -2514,6 +2514,8 @@ class O5PumpPlugin @Inject constructor(
             }
             handleCommandFailure(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)
         } finally {
+            // A Stop that came during the correction was for it. It must not stop the next bolus.
+            bolusCanceled = false
             bolusDeliveryInProgress = false
             podStateManager.basalCorrectionInProgress = false
         }
