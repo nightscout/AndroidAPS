@@ -15,14 +15,16 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.format.NumberFormatPlatform
 import app.aaps.core.interfaces.profile.ProfileUtil
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
-import app.aaps.core.keys.interfaces.DoubleNonPreferenceKey
-import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.core.keys.interfaces.BooleanPreferenceKey
+import app.aaps.core.keys.interfaces.ClientRole
+import app.aaps.core.keys.interfaces.DoubleNonPreferenceKey
 import app.aaps.core.keys.interfaces.DoublePreferenceKey
 import app.aaps.core.keys.interfaces.IntNonPreferenceKey
 import app.aaps.core.keys.interfaces.IntPreferenceKey
 import app.aaps.core.keys.interfaces.IntentPreferenceKey
+import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.core.keys.interfaces.PreferenceKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringNonPreferenceKey
@@ -30,6 +32,7 @@ import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.core.keys.interfaces.SyncDirection
 import app.aaps.core.keys.interfaces.UnitDoublePreferenceKey
 import app.aaps.core.keys.interfaces.VisibilityContext
+import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.LocalMasterReachable
 import app.aaps.core.ui.compose.LocalPreferences
@@ -59,12 +62,16 @@ private class ReactiveVisibilityContext(
     override val isPatchPump: Boolean get() = delegate.isPatchPump
     override val isBatteryReplaceable: Boolean get() = delegate.isBatteryReplaceable
     override val isBatteryChangeLoggingEnabled: Boolean get() = delegate.isBatteryChangeLoggingEnabled
+    override val isRefillingCapable: Boolean get() = delegate.isRefillingCapable
     override val advancedFilteringSupported: Boolean get() = delegate.advancedFilteringSupported
     override val isPumpPaired: Boolean get() = delegate.isPumpPaired
     override val isPumpInitialized: Boolean get() = delegate.isPumpInitialized
     override val isConcentrationEnabled: Boolean get() = delegate.isConcentrationEnabled
     override val isClient: Boolean get() = delegate.isClient
+    override val masterOrPairedClient: Boolean get() = delegate.masterOrPairedClient
+    override val clientRole: ClientRole get() = delegate.clientRole
     override val apsOffersDynamicSensitivity: Boolean get() = delegate.apsOffersDynamicSensitivity
+    override val supportsAppLanguage: Boolean get() = delegate.supportsAppLanguage
 
     // Return a reactive preferences wrapper
     override val preferences: Preferences get() = ReactivePreferencesWrapper(delegatePreferences, sharedStates)
@@ -110,7 +117,7 @@ fun calculatePreferenceVisibility(
     val config = LocalConfig.current
     val sharedStates = LocalSharedPreferenceStates.current
     // Use reactive state for simpleMode - this triggers recomposition when it changes
-    val simpleModeState = rememberPreferenceBooleanState(app.aaps.core.keys.BooleanKey.GeneralSimpleMode)
+    val simpleModeState = rememberPreferenceBooleanState(BooleanKey.GeneralSimpleMode)
 
     // Use reactive state for dependency checks
     val dependencyState = preferenceKey.dependency?.let {
@@ -190,7 +197,10 @@ fun calculatePreferenceVisibility(
     // On a client, a Bidirectional synced key is master-arbitrated — lock the whole row while the
     // master is unreachable, so the user can't make an edit that won't sync now (it would queue
     // silently and could expire past the replay window). Master/previews never gated (default true).
-    if (config.AAPSCLIENT && preferenceKey.sync?.direction == SyncDirection.Bidirectional && !LocalMasterReachable.current)
+    // Changing a synced setting is also an admin's: a lower client role sees the row locked.
+    if (config.AAPSCLIENT && preferenceKey.sync?.direction == SyncDirection.Bidirectional &&
+        (!LocalMasterReachable.current || !LocalClientRole.current.allows(ClientRole.Admin))
+    )
         enabled = false
 
     return PreferenceVisibilityState(visible, enabled)
@@ -209,7 +219,7 @@ fun calculateIntentPreferenceVisibility(
     val preferences = LocalPreferences.current
     val sharedStates = LocalSharedPreferenceStates.current
     // Use reactive state for simpleMode - this triggers recomposition when it changes
-    val simpleModeState = rememberPreferenceBooleanState(app.aaps.core.keys.BooleanKey.GeneralSimpleMode)
+    val simpleModeState = rememberPreferenceBooleanState(BooleanKey.GeneralSimpleMode)
 
     // Use reactive state for dependency checks
     val dependencyState = intentKey.dependency?.let {

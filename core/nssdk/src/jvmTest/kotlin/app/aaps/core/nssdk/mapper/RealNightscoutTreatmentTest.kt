@@ -2,6 +2,7 @@ package app.aaps.core.nssdk.mapper
 
 import app.aaps.core.nssdk.localmodel.treatment.NSBolus
 import app.aaps.core.nssdk.localmodel.treatment.NSCarbs
+import app.aaps.core.nssdk.localmodel.treatment.NSEffectiveProfileSwitch
 import app.aaps.core.nssdk.localmodel.treatment.NSTemporaryBasal
 import app.aaps.core.nssdk.localmodel.treatment.NSTemporaryTarget
 import com.google.common.truth.Truth.assertThat
@@ -157,8 +158,9 @@ class RealNightscoutTreatmentTest {
     }
 
     /**
-     * Malformed text still throws, and still is not caught anywhere - `toNSTreatment()` has no
-     * guard even though its return type is nullable. This test records that, it does not endorse it.
+     * Malformed text still throws - `toNSTreatment()` has no guard even though its return type is
+     * nullable. The websocket handler (`NsFrameHandler.onDataCreateUpdate`) catches it and drops the
+     * frame. This test records that, it does not endorse it.
      *
      * **The exception type changed** from Gson's `JsonSyntaxException` to
      * `SerializationException`. That was called out before the migration precisely so it could not
@@ -184,5 +186,25 @@ class RealNightscoutTreatmentTest {
     @Test
     fun `empty text throws - now reported as malformed rather than NPE`() {
         assertThrows<SerializationException> { "".toNSTreatment() }
+    }
+
+    /**
+     * An effective profile switch has no duration, so a later AAPS can stop sending originalDuration and
+     * originalEnd. Until December 2026 an EPS without them was dropped, and a client showed no profile.
+     */
+    @Test
+    fun `an effective profile switch without a duration is read`() {
+        val json = """
+            {"identifier":"eps","date":1785992179555,"eventType":"Note","isValid":true,
+             "profileJson":"{}","originalProfileName":"Adult","originalCustomizedName":"Adult",
+             "originalTimeshift":0,"originalPercentage":100,"notes":"Adult"}
+        """.trimIndent()
+
+        val treatment = json.toNSTreatment()
+
+        assertThat(treatment).isInstanceOf(NSEffectiveProfileSwitch::class.java)
+        treatment as NSEffectiveProfileSwitch
+        assertThat(treatment.originalProfileName).isEqualTo("Adult")
+        assertThat(treatment.originalDuration).isEqualTo(0L)
     }
 }

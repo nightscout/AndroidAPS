@@ -4,10 +4,13 @@ import app.aaps.core.nssdk.exceptions.DateHeaderOutOfToleranceException
 import app.aaps.core.nssdk.exceptions.InvalidAccessTokenException
 import app.aaps.core.nssdk.exceptions.InvalidFormatNightscoutException
 import app.aaps.core.nssdk.exceptions.InvalidParameterNightscoutException
+import app.aaps.core.nssdk.exceptions.NotAllowedNightscoutException
 import app.aaps.core.nssdk.exceptions.UnknownResponseNightscoutException
 import app.aaps.core.nssdk.exceptions.UnsuccessfulNightscoutException
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.Status
+import app.aaps.core.nssdk.localmodel.authorization.NSAuthRole
+import app.aaps.core.nssdk.localmodel.authorization.NSAuthSubject
 import app.aaps.core.nssdk.localmodel.devicestatus.NSDeviceStatus
 import app.aaps.core.nssdk.localmodel.entry.NSMbgV3
 import app.aaps.core.nssdk.localmodel.entry.NSSgvV3
@@ -17,6 +20,7 @@ import app.aaps.core.nssdk.localmodel.treatment.NSTreatment
 import app.aaps.core.nssdk.mapper.toCalibrationMbg
 import app.aaps.core.nssdk.mapper.toLocal
 import app.aaps.core.nssdk.mapper.toNSDeviceStatus
+import app.aaps.core.nssdk.mapper.toFoodChanges
 import app.aaps.core.nssdk.mapper.toNSFood
 import app.aaps.core.nssdk.mapper.toRemoteDeviceStatus
 import app.aaps.core.nssdk.mapper.toRemoteEntry
@@ -24,9 +28,12 @@ import app.aaps.core.nssdk.mapper.toRemoteFood
 import app.aaps.core.nssdk.mapper.toRemoteTreatment
 import app.aaps.core.nssdk.mapper.toSgv
 import app.aaps.core.nssdk.mapper.toTreatment
+import app.aaps.core.nssdk.networking.NsHttpResponse
 import app.aaps.core.nssdk.networking.NsKtorClient
 import app.aaps.core.nssdk.networking.NsUrl
+import app.aaps.core.nssdk.networking.WireRow
 import app.aaps.core.nssdk.remotemodel.LastModified
+import app.aaps.core.nssdk.remotemodel.NSResponse
 import app.aaps.core.nssdk.remotemodel.RemoteDeviceStatus
 import app.aaps.core.nssdk.remotemodel.RemoteEntry
 import app.aaps.core.nssdk.remotemodel.RemoteFood
@@ -39,6 +46,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * This client uses suspend functions and therefore is only visible in Kotlin (@JvmSynthetic).
@@ -101,7 +109,31 @@ class NSAndroidClientImpl(
     }
 
     override suspend fun getStatus(): Status = callWrapper(dispatcher) {
-        fetchStatus().toLocal().also { lastStatus = it }
+        fetchStatus().toLocal().withSettingsRights().also { lastStatus = it }
+    }
+
+    /**
+     * The settings rights, asked from Nightscout one by one when `v3/status` does not show full rights.
+     *
+     * `v3/status` cannot be trusted for one collection: it checks `api:undefined:create` and so on (it passes the
+     * collection's name where its object is expected), so only wildcard rights show. The client role has `*:*:read`
+     * plus create and update on settings only, and status reports that as read-only. Settings matter because they are
+     * the channel between a client and its master. An admin token shows full rights and is not asked again.
+     */
+    private suspend fun Status.withSettingsRights(): Status {
+        if (apiPermissions.isFull()) return this
+        val settings = apiPermissions.settings.copy(
+            create = hasPermission("api:settings:create"),
+            update = hasPermission("api:settings:update")
+        )
+        return copy(apiPermissions = apiPermissions.copy(settings = settings))
+    }
+
+    private suspend fun hasPermission(permission: String): Boolean {
+        val response = api.checkPermission(permission)
+        if (response.code == 401 || response.code == 403) return false
+        response.throwIfFailed()
+        return true
     }
 
     /**
@@ -309,15 +341,28 @@ class NSAndroidClientImpl(
             throw UnsuccessfulNightscoutException(response.errorBody() ?: response.message())
     }
 
+    /**
+     * The treatments of one page. A row that cannot be read is left out and named in `unreadable`, the
+     * rest of the page still arrives (see `RowByRowListSerializer`). A body that is not a page at all is an
+     * error: it used to read as an empty page, and the first load took that for the end of the history
+     * (#5626). An empty body (204) is an empty page.
+     */
+    private fun NsHttpResponse<NSResponse<List<WireRow<RemoteTreatment>>>>.readTreatments(lastServerModified: Long?): NSAndroidClient.ReadResponse<List<NSTreatment>> {
+        if (bodyText.isEmpty()) return NSAndroidClient.ReadResponse(code = code, lastServerModified = lastServerModified, values = emptyList())
+        val rows = (body() ?: throw InvalidFormatNightscoutException("Invalid Nightscout treatments response (HTTP $code)")).result.orEmpty()
+        return NSAndroidClient.ReadResponse(
+            code = code,
+            lastServerModified = lastServerModified,
+            values = rows.mapNotNull { it.value?.toTreatment() },
+            unreadable = rows.mapNotNull { it.error }
+        )
+    }
+
     override suspend fun getTreatmentsNewerThan(createdAt: String, limit: Int): NSAndroidClient.ReadResponse<List<NSTreatment>> = callWrapper(dispatcher) {
 
         val response = api.getTreatmentsNewerThan(createdAt, limit)
         if (response.isSuccessful) {
-            return@callWrapper NSAndroidClient.ReadResponse(
-                code = response.code,
-                lastServerModified = 0,
-                values = response.body()?.result?.map(RemoteTreatment::toTreatment).toNotNull()
-            )
+            return@callWrapper response.readTreatments(lastServerModified = 0)
         } else if (response.code in 400..499)
             throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
         else
@@ -328,20 +373,27 @@ class NSAndroidClientImpl(
 
         val response = api.getTreatmentsModifiedSince(from, limit)
         if (response.isSuccessful) {
-            val eTag = response.eTagAsLong()
-            return@callWrapper NSAndroidClient.ReadResponse(
-                code = response.code, lastServerModified = eTag, values = response.body()?.result?.map
-                    (RemoteTreatment::toTreatment).toNotNull()
-            )
+            return@callWrapper response.readTreatments(lastServerModified = response.eTagAsLong())
         } else if (response.code in 400..499)
             throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
         else
             throw UnsuccessfulNightscoutException("Unsuccessful")
     }
 
-    override suspend fun getDeviceStatusModifiedSince(from: Long): List<NSDeviceStatus> = callWrapper(dispatcher) {
+    override suspend fun findPumpRecordSubject(excluded: List<String>): String? = callWrapper(dispatcher) {
 
-        val response = api.getDeviceStatusModifiedSince(from)
+        val response = api.findPumpRecordSubject(excluded)
+        if (response.isSuccessful) {
+            return@callWrapper response.body()?.result?.firstOrNull()?.get("subject")?.let { it as? JsonPrimitive }?.contentOrNull
+        } else if (response.code in 400..499)
+            throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
+        else
+            throw UnsuccessfulNightscoutException("Unsuccessful")
+    }
+
+    override suspend fun getDeviceStatusModifiedSince(from: Long, limit: Int): List<NSDeviceStatus> = callWrapper(dispatcher) {
+
+        val response = api.getDeviceStatusModifiedSince(from, limit)
         if (response.isSuccessful) {
             return@callWrapper response.body()?.result?.map(RemoteDeviceStatus::toNSDeviceStatus).toNotNull()
         } else if (response.code in 400..499)
@@ -440,10 +492,12 @@ class NSAndroidClientImpl(
 
         val response = api.getFoods(limit)
         if (response.isSuccessful) {
+            val documents = response.body()?.result
             return@callWrapper NSAndroidClient.ReadResponse(
                 code = response.code,
                 lastServerModified = 0,
-                values = response.body()?.result?.map(RemoteFood::toNSFood).toNotNull()
+                values = documents?.map(RemoteFood::toNSFood).toNotNull(),
+                documents = documents?.size ?: 0
             )
         } else if (response.code in 400..499)
             throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
@@ -451,18 +505,6 @@ class NSAndroidClientImpl(
             throw UnsuccessfulNightscoutException("Unsuccessful")
     }
 
-    /*
-        override suspend fun getFoodsModifiedSince(from: Long, limit: Int): NSAndroidClient.ReadResponse<List<NSFood>> = callWrapper(dispatcher) {
-
-            val response = api.getFoodsModifiedSince(from, limit)
-            val eTag = response.eTagAsLong() ?: throw UnsuccessfulNightscoutException()
-            if (response.isSuccessful) {
-                return@callWrapper NSAndroidClient.ReadResponse(eTag, response.body()?.result?.map(RemoteFood::toNSFood).toNotNull())
-            } else {
-                throw UnsuccessfulNightscoutException()
-            }
-        }
-    */
     override suspend fun createFood(nsFood: NSFood): CreateUpdateResponse = callWrapper(dispatcher) {
 
         val remoteFood = nsFood.toRemoteFood()
@@ -490,10 +532,9 @@ class NSAndroidClientImpl(
 
     override suspend fun updateFood(nsFood: NSFood): CreateUpdateResponse = callWrapper(dispatcher) {
 
-        val remoteFood = nsFood.toRemoteFood()
         val identifier = nsFood.identifier ?: throw InvalidFormatNightscoutException("Invalid format")
         val response =
-            if (nsFood.isValid) api.updateFood(remoteFood, identifier)
+            if (nsFood.isValid) api.updateFood(nsFood.toFoodChanges(), identifier)
             else api.deleteFood(identifier)
         if (response.isSuccessful || response.code == 404) { // OK or not found
             return@callWrapper CreateUpdateResponse(
@@ -713,6 +754,50 @@ class NSAndroidClientImpl(
             throw UnsuccessfulNightscoutException(response.errorBody() ?: response.message())
     }
 
+    // ---------------------------------------------------------------- authorization (API v2)
+
+    override suspend fun getAuthRoles(): List<NSAuthRole> = callWrapper(dispatcher) {
+        api.getAuthRoles().successBody()
+    }
+
+    // A create is sent once, not through the retry: a request that reached the server but lost its answer would
+    // otherwise store the role a second time.
+    override suspend fun createAuthRole(role: NSAuthRole): NSAuthRole = withContext(dispatcher) {
+        api.createAuthRole(role).successBody()
+    }
+
+    override suspend fun updateAuthRole(role: NSAuthRole): Unit = callWrapper(dispatcher) {
+        api.updateAuthRole(role).throwIfFailed()
+    }
+
+    override suspend fun getAuthSubjects(): List<NSAuthSubject> = callWrapper(dispatcher) {
+        api.getAuthSubjects().successBody()
+    }
+
+    // Sent once, like createAuthRole: a second subject would be a second working token.
+    override suspend fun createAuthSubject(subject: NSAuthSubject): NSAuthSubject = withContext(dispatcher) {
+        api.createAuthSubject(subject).successBody()
+    }
+
+    override suspend fun deleteAuthSubject(id: String): Unit = callWrapper(dispatcher) {
+        api.deleteAuthSubject(id).throwIfFailed()
+    }
+
+    /**
+     * API v2 answers 401 when the token may not do this, also after `NsAuth` has logged in again successfully, so a 401
+     * here means "not an admin token". A token that is not valid at all fails earlier, in the login.
+     */
+    private fun NsHttpResponse<*>.throwIfFailed() {
+        if (isSuccessful) return
+        if (code == 401 || code == 403) throw NotAllowedNightscoutException(errorBody() ?: message())
+        throw UnsuccessfulNightscoutException(errorBody() ?: message())
+    }
+
+    private fun <T> NsHttpResponse<T>.successBody(): T {
+        throwIfFailed()
+        return body() ?: throw UnsuccessfulNightscoutException("Response has no body")
+    }
+
     private suspend fun <T> callWrapper(dispatcher: CoroutineDispatcher, block: suspend () -> T): T =
         withContext(dispatcher) {
             retry(
@@ -721,7 +806,8 @@ class NSAndroidClientImpl(
                 excludedExceptions = listOf(
                     InvalidAccessTokenException::class,
                     DateHeaderOutOfToleranceException::class,
-                    InvalidFormatNightscoutException::class
+                    InvalidFormatNightscoutException::class,
+                    NotAllowedNightscoutException::class
                 )
             ) {
                 block.invoke()

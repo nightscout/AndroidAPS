@@ -23,7 +23,14 @@ enum class UnitType {
     DOUBLE,
     DOUBLE_2,
     DOUBLE_3,
-    MGDL
+    MGDL,
+
+    /**
+     * A glucose range (a difference, not a glucose value), shown in the unit of the profile. The stored
+     * number keeps its old form: below 10 is mmol/L, from 10 up is mg/dL (`GlucoseRange` in `:core:data`).
+     * The key's `min` and `max` are in mg/dL.
+     */
+    GLUCOSE_RANGE
 }
 
 /**

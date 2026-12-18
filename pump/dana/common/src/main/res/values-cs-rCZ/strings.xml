@@ -1,23 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="danars_pairingtimedout">Vypršel časový limit pro párování</string>
+    <string name="danars_bonding_failed">Párování Bluetooth s pumpou selhalo nebo bylo zrušeno. Zkuste to znovu a zadejte PIN zobrazený na pumpě.</string>
     <string name="danarspump">Dana-i/RS</string>
-    <string name="danarspump_shortname">Dana</string>
     <string name="description_pump_dana_rs">Integrace pumpy pro pumpy DANA Diabecare RS a Dana-i</string>
     <string name="maxbolusviolation">Překročen maximální bolus</string>
     <string name="commanderror">Chyba příkazu</string>
     <string name="speederror">Chyba rychlosti</string>
     <string name="insulinlimitviolation">Překročen limit inzulínu</string>
-    <string name="boluserrorcode">Požadováno: %1$.2fU Doručeno: %2$.2fU Chyba: %3$s</string>
+    <string name="boluserrorcode">Požadováno: %1$.2f U Podáno: %2$.2f U Kód chyby: %3$s</string>
+    <string name="danai2_bolus_error_no_prime">Pumpa není naplněna</string>
+    <string name="danai2_bolus_error_not_enough_insulin">Nedostatek inzulínu v zásobníku</string>
+    <string name="danai2_bolus_error_easy_sleep">Režim spánku je v pumpě zapnutý</string>
+    <string name="danai2_pump_check_error">Chyba při kontrole pumpy</string>
+    <string name="dana_easy_mode" comment="Label on the pump screen, value is On or Off. Easy mode is a simple menu of the Dana pump">Jednoduchý režim</string>
+    <string name="danai2_auto_lock" comment="Name of the Dana-i2 pump setting AutoLock, shown with an On/Off switch">Automatické zamykání</string>
     <string name="danar_valuenotsetproperly">Hodnota nenastavena správně</string>
     <string name="danar_setbasalstep001">Nastavte bazální krok 0.01U/h</string>
-    <string name="resetpairing">Reset párování?</string>
+    <string name="resetpairing">Resetovat informace o párování?</string>
     <string name="dana_model">%1$s\nModel: %2$02X\nProtokol: %3$02X\nKód: %4$02X</string>
     <string name="processinghistory">Zpracovávám</string>
-    <string name="danar_enableextendedbolus">Povolit kombinované bolusy v pumpě</string>
+    <string name="danar_enableextendedbolus">Povolit prodloužené bolusy v pumpě</string>
     <string name="danar_disablebolusblock">Blokování bolusu je na pumpě povoleno. AAPS nemůže dodávat inzulín, pokud je aktivní. Zakažte blokování bolusu v nastavení pumpy.</string>
     <string name="overview_bolusprogress_stoped">Zastaveno</string>
     <string name="unsupportedfirmware">Nepodporovaný firmware v pumpě</string>
+    <string name="danars_unsupported_model">Nepodporovaný model pumpy (kód %1$s)</string>
     <string name="pumperror">Chyba pumpy</string>
     <string name="lowbattery">Nízký stav baterie</string>
     <string name="basalcompare">Dodávám méně než přednastavený bazál</string>
@@ -76,7 +83,6 @@
     <string name="description_pump_dana_r">Ovladač pumpy pro DanaR</string>
     <string name="description_pump_dana_r_korean">Ovladač pumpy pro korejskou verzi DanaR</string>
     <string name="description_pump_dana_r_v2">Ovladač pumpy pro DanaR s upgradovaným firmwarem</string>
-    <string name="danarpump_shortname">DANA</string>
     <string name="devicenotfound">Vybrané zařízení nenalezeno</string>
     <string name="danar_switchtouhmode">Změnit režim z U/d na U/h v pumpě</string>
     <string name="danarkoreanpump">Korejská DanaR</string>
@@ -98,9 +104,9 @@
     <string name="bolus_speed_60">60 s/U</string>
     <string name="selectedpump">Vybraná pumpa</string>
     <string name="rs_loginsulinchange_title">Zaznamenat výměnu zásobníku</string>
-    <string name="rs_loginsulinchange_summary">Přidat událost \"Výměna inzulínu\" do portálu pěče, pokud je zjištěna v historii</string>
-    <string name="rs_logcanulachange_title">Zaznamenat změnu kanyly</string>
-    <string name="rs_logcanulachange_summary">Přidat událost \"Výměna setu\" do portálu pěče, pokud je zjištěna v historii</string>
+    <string name="rs_loginsulinchange_summary">Přidat událost „Výměna inzulínu“ do Péče, pokud je zjištěna v historii</string>
+    <string name="rs_logcanulachange_title">Zaznamenat výměnu kanyly</string>
+    <string name="rs_logcanulachange_summary">Přidat událost „Výměna setu“ do Péče, pokud je zjištěna v historii</string>
     <string name="press_ok_on_the_pump">Stiskněte OK na pumpě\na zadejte 2 zobrazená čísla\nUdržujte display na pumpě zapnutý stisknutím tlačítka minus dokud nedokončíte zadání kódu.</string>
     <string name="num1pin">1: (12 číslic)</string>
     <string name="num2pin">2: (8 číslic)</string>

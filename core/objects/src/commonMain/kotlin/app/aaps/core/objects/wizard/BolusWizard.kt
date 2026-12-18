@@ -3,7 +3,6 @@ package app.aaps.core.objects.wizard
 import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.model.BCR
 import app.aaps.core.data.model.BolusWizardData
-import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.time.T
@@ -14,10 +13,10 @@ import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.data.ui.confirmationLines
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.aps.GlucoseStatus
-import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.slowAbsorptionWarning
 import app.aaps.core.interfaces.automation.Automation
-import app.aaps.core.interfaces.bolus.WizardBolusExecutor
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -27,25 +26,19 @@ import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.aps.IsfForCarbs
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.extensions.round
-import app.aaps.core.objects.runningMode.PumpCommandGate
-import app.aaps.core.objects.runningMode.RunningModeGuard
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -54,24 +47,19 @@ import kotlin.time.Clock
 class BolusWizard(
     private val aapsLogger: AAPSLogger,
     private val rh: TextResolver,
-    private val rxBus: RxBus,
     private val preferences: Preferences,
     private val profileFunction: ProfileFunction,
     private val profileUtil: ProfileUtil,
     private val constraintChecker: ConstraintsChecker,
-    private val loop: Loop,
     private val iobCobCalculator: IobCobCalculator,
     private val dateUtil: DateUtil,
     private val config: Config,
     private val uel: UserEntryLogger,
     private val automation: Automation,
+    private val eatReminder: EatReminder,
     private val glucoseStatusProvider: GlucoseStatusProvider,
     private val persistenceLayer: PersistenceLayer,
-    private val processedDeviceStatusData: ProcessedDeviceStatusData,
-    private val runningModeGuard: RunningModeGuard,
-    private val ch: ConcentrationHelper,
-    private val wizardBolusExecutor: WizardBolusExecutor,
-    private val appScope: CoroutineScope
+    private val ch: ConcentrationHelper
 ) {
 
     var timeStamp = dateUtil.now()
@@ -205,7 +193,8 @@ class BolusWizard(
         this.source = source
 
         // Insulin from BG
-        sens = profileUtil.fromMgdlToUnits(profile.getIsfMgdlForCarbs(dateUtil.now(), "BolusWizard", config, processedDeviceStatusData))
+        val now = dateUtil.now()
+        sens = profileUtil.fromMgdlToUnits(IsfForCarbs.load(persistenceLayer, now, now).isfMgdl(profile, now))
         targetBGLow = profileUtil.fromMgdlToUnits(profile.getTargetLowMgdl())
         targetBGHigh = profileUtil.fromMgdlToUnits(profile.getTargetHighMgdl())
         if (useTT && tempTarget != null) {
@@ -288,7 +277,7 @@ class BolusWizard(
             // preClamp stays as the original negative value
         }
 
-        // Amount-aware (Insight) + concentration-adjusted deliverable step, so the rounded value matches the pump grid.
+        // The step of the pump, converted by the concentration, so the rounded value matches the pump grid.
         val bolusStep = ch.bolusStep(calculatedTotalInsulin)
         calculatedTotalInsulin = Round.roundTo(calculatedTotalInsulin, bolusStep)
         unclampedCalculatedInsulin = Round.roundTo(preClamp, bolusStep)
@@ -376,29 +365,26 @@ class BolusWizard(
     ): List<ConfirmationLine> =
         confirmationLines {
             if (insulinAfterConstraints > 0) {
-                val pct = if (percentageCorrection != 100) " ($percentageCorrection%)" else ""
+                val insulin = rh.gs(InterfacesStrings.format_insulin_units, insulinAfterConstraints)
                 line(
                     ConfirmationRole.BOLUS,
                     rh.gs(
                         InterfacesStrings.confirmation_line,
                         rh.gs(InterfacesStrings.bolus),
-                        rh.gs(InterfacesStrings.format_insulin_units, insulinAfterConstraints) + pct
+                        if (percentageCorrection != 100) rh.gs(InterfacesStrings.insulin_with_percentage, insulin, percentageCorrection) else insulin
                     )
                 )
             }
             if (carbs > 0 && !advisor) {
-                val timeShift = when {
-                    carbTime > 0 -> " (+" + rh.gs(InterfacesStrings.mins, carbTime) + ")"
-                    carbTime < 0 -> " (" + rh.gs(InterfacesStrings.mins, carbTime) + ")"
-                    else         -> ""
+                val carbsText = rh.gs(InterfacesStrings.format_carbs, carbs)
+                val carbsWithTime = when {
+                    carbTime > 0 -> rh.gs(InterfacesStrings.carbs_with_time_later, carbsText, rh.gs(InterfacesStrings.mins, carbTime))
+                    carbTime < 0 -> rh.gs(InterfacesStrings.value_with_detail, carbsText, rh.gs(InterfacesStrings.mins, carbTime))
+                    else         -> carbsText
                 }
                 line(
                     ConfirmationRole.CARBS,
-                    rh.gs(
-                        InterfacesStrings.confirmation_line,
-                        rh.gs(InterfacesStrings.carbs),
-                        rh.gs(InterfacesStrings.format_carbs, carbs) + timeShift
-                    )
+                    rh.gs(InterfacesStrings.confirmation_line, rh.gs(InterfacesStrings.carbs), carbsWithTime)
                 )
             }
             if (insulinFromCOB > 0) {
@@ -413,9 +399,8 @@ class BolusWizard(
                         )
                     )
                 )
-                val absorptionRate = iobCobCalculator.ads.slowAbsorptionPercentage(60)
-                if (absorptionRate > .25) {
-                    line(ConfirmationRole.COB, rh.gs(InterfacesStrings.slowabsorptiondetected_plain, (absorptionRate * 100).toInt()))
+                iobCobCalculator.ads.slowAbsorptionWarning()?.let { share ->
+                    line(ConfirmationRole.COB, rh.gs(InterfacesStrings.slowabsorptiondetected_plain, (share * 100).toInt()))
                 }
             }
             if (abs(insulinAfterConstraints - calculatedTotalInsulin) > ch.bolusStep(insulinAfterConstraints)) {
@@ -438,8 +423,7 @@ class BolusWizard(
                     val duration = quickWizardEntry.duration()
                     val carbs2 = quickWizardEntry.carbs2()
                     if (carbs2 > 0) {
-                        val ecarbsMessage = rh.gs(InterfacesStrings.format_carbs, carbs2) + "/" + duration + "h (+" + timeOffset + "min)"
-                        line(ConfirmationRole.INFO, rh.gs(InterfacesStrings.confirmation_line, rh.gs(InterfacesStrings.uel_extended_carbs), ecarbsMessage))
+                        line(ConfirmationRole.INFO, rh.gs(InterfacesStrings.wizard_ecarbs, carbs2, duration, timeOffset))
                     }
                 }
             }
@@ -504,22 +488,16 @@ class BolusWizard(
             carbTime >= 0
 
     /**
-     * Execute normal bolus wizard flow (bolus + carbs + superbolus + BCR save).
-     * No UI dependency — errors reported via [onError] callback.
+     * Records the wizard entry without a pump: bolus, carbs, eCarbs and the bolus calculator result go
+     * straight to the database. For a master that cannot deliver (pump not initialized, or the running mode
+     * forbids a bolus); the caller has already shown that the entry is only recorded. A delivered wizard
+     * bolus does not come here: it goes to the master's [app.aaps.core.interfaces.bolus.MasterActionExecutor.confirm].
      */
-    suspend fun executeNormal(onError: (WizardBolusExecutor.Failure) -> Unit, quickWizardEntry: QuickWizardEntry? = null, eCarbsGrams: Int = 0, eCarbsDelayMinutes: Int = 0, eCarbsDurationHours: Int = 0, forcedRecordOnly: Boolean = false) {
+    suspend fun executeRecordOnly(eCarbsGrams: Int = 0, eCarbsDelayMinutes: Int = 0, eCarbsDurationHours: Int = 0) {
         if (accepted) {
             aapsLogger.debug(LTag.UI, "guarding: already accepted")
             return
         }
-        // Pre-check: if the mode forbids a new bolus, show a snackbar and skip without ever
-        // reaching the delivery path (avoids the alarm-on-failure callback path).
-        // When forcedRecordOnly is true the caller has already shown a banner and confirmation
-        // line stating the entry will be recorded only — we bypass the snackbar guard and route
-        // to the record-only path below.
-        if (!forcedRecordOnly && calculatedTotalInsulin > 0.0 &&
-            runningModeGuard.checkWithSnackbar(PumpCommandGate.CommandKind.BOLUS)
-        ) return
         accepted = true
         if (calculatedTotalInsulin > 0.0)
             automation.removeAutomationEventBolusReminder()
@@ -532,184 +510,87 @@ class BolusWizard(
         val now = dateUtil.now()
 
         if (insulinAfterConstraints > 0 || carbs > 0) {
-            if (useSuperBolus && !forcedRecordOnly) {
-                // Writing the SUPER_BOLUS row is enough — RunningModeReconciler observes the
-                // change and issues the zero-TBR.
-                if (loop.allowedNextModes().contains(RM.Mode.SUPER_BOLUS)) {
-                    loop.handleRunningModeChange(
-                        durationInMinutes = 2 * 60,
-                        profile = runningProfile,
-                        newRM = RM.Mode.SUPER_BOLUS,
-                        action = Action.SUPERBOLUS_TBR,
-                        source = source
-                    )
-                    rxBus.send(EventRefreshOverview("WizardDialog"))
-                }
-            }
             val action = when {
                 insulinAfterConstraints == 0.0 -> Action.CARBS
                 carbs == 0                     -> Action.BOLUS
                 else                           -> Action.TREATMENT
             }
             val bolusCalculatorResult = createBolusCalculatorResult()
-            quickWizardEntry?.markAsUsed()
-            // Schedule carb timer before bolus delivery. Scheduling in the bolus completion callback
-            // fails when the screen is off because Android blocks startActivity() from the background.
+            // No pump delivery to wait for, so the "time to eat" timer starts now. A delivered wizard bolus
+            // starts it in confirm(), once the pump finished the bolus.
             if (useAlarm && carbs > 0 && carbTime > 0) {
-                automation.scheduleTimeToEatReminder(T.mins(carbTime.toLong()).secs().toInt())
+                eatReminder.start(T.mins(carbTime.toLong()).msecs())
             }
-            if (forcedRecordOnly) {
-                uel.log(
-                    action = action,
-                    source = source,
-                    note = notes,
-                    listValues = listOfNotNull(
-                        ValueWithUnit.TEType(TE.Type.BOLUS_WIZARD),
-                        ValueWithUnit.Insulin(insulinAfterConstraints).takeIf { insulinAfterConstraints != 0.0 },
-                        ValueWithUnit.Gram(carbs).takeIf { carbs != 0 },
-                        ValueWithUnit.Minute(carbTime).takeIf { carbTime != 0 }
-                    )
-                )
-                // The profile the dose was computed against owns the iCfg to record. It is null only for
-                // a ProfileSealed.Pure caller, in which case the running profile — already resolved and
-                // non-null above — is the insulin this bolus is actually being delivered with.
-                val recordIcfg = profile.iCfg ?: runningProfile.iCfg
-                val detailedBolusInfo = DetailedBolusInfo().apply {
-                    insulin = insulinAfterConstraints
-                    carbs = this@BolusWizard.carbs.toDouble()
-                    carbsTimestamp = now + T.mins(this@BolusWizard.carbTime.toLong()).msecs()
-                    notes = this@BolusWizard.notes
-                }
-                if (insulinAfterConstraints > 0) {
-                    persistenceLayer.insertOrUpdateBolus(
-                        bolus = detailedBolusInfo.createBolus(recordIcfg),
-                        action = action,
-                        source = source,
-                        note = rh.gs(InterfacesStrings.record) + if (notes.isNotEmpty()) ": $notes" else ""
-                    )
-                }
-                if (carbs > 0) {
-                    persistenceLayer.insertOrUpdateCarbs(
-                        carbs = detailedBolusInfo.createCarbs(),
-                        action = action,
-                        source = source,
-                        note = notes.ifEmpty { rh.gs(InterfacesStrings.record) }
-                    )
-                }
-                persistenceLayer.insertOrUpdateBolusCalculatorResult(bolusCalculatorResult)
-            } else {
-                // Phone wizard bolus now rides the shared executor's canonical BOLUS_WIZARD entry point —
-                // identical end state to the watch, differing only in [source]. The executor logs the UEL,
-                // delivers via the one audited pump path, and persists the BCR.
-                wizardBolusExecutor.deliverWizardBolus(
-                    insulin = insulinAfterConstraints,
-                    carbs = carbs,
-                    carbTimeMinutes = carbTime,
-                    mgdlGlucose = profileUtil.convertToMgdl(bg, profile.units),
-                    bolusCalculatorResult = bolusCalculatorResult,
-                    notes = notes,
-                    source = source,
-                    onError = onError
-                )
-            }
-        }
-        if (quickWizardEntry != null) {
-            scheduleECarbsFromQuickWizardCompose(quickWizardEntry, onError, forcedRecordOnly)
-        }
-        if (eCarbsGrams > 0) {
-            scheduleECarbs(eCarbsGrams, eCarbsDelayMinutes, eCarbsDurationHours, onError, forcedRecordOnly)
-        }
-    }
-
-    /**
-     * Execute bolus advisor flow (correction-only bolus, no carbs, eat reminder).
-     * No UI dependency — errors reported via [onError] callback.
-     */
-
-    private fun scheduleECarbs(eCarbsGrams: Int, delayMinutes: Int, durationHours: Int, onError: (WizardBolusExecutor.Failure) -> Unit, forcedRecordOnly: Boolean = false) {
-        // delayMinutes is already the total delay from now — the caller folds the meal carbTime into it.
-        // Do NOT add carbTime again here or the eCarbs record lands carbTime minutes too late.
-        val totalDelayMinutes = delayMinutes
-        val eventTime = Clock.System.now().toEpochMilliseconds() + (totalDelayMinutes * 60000L)
-        if (forcedRecordOnly) {
             uel.log(
-                action = Action.EXTENDED_CARBS,
-                source = Sources.WizardDialog,
+                action = action,
+                source = source,
                 note = notes,
                 listValues = listOfNotNull(
-                    ValueWithUnit.Timestamp(eventTime),
-                    ValueWithUnit.Gram(eCarbsGrams),
-                    ValueWithUnit.Minute(totalDelayMinutes).takeIf { totalDelayMinutes != 0 },
-                    ValueWithUnit.Hour(durationHours).takeIf { durationHours != 0 }
+                    ValueWithUnit.TEType(TE.Type.BOLUS_WIZARD),
+                    ValueWithUnit.Insulin(insulinAfterConstraints).takeIf { insulinAfterConstraints != 0.0 },
+                    ValueWithUnit.Gram(carbs).takeIf { carbs != 0 },
+                    ValueWithUnit.Minute(carbTime).takeIf { carbTime != 0 }
                 )
             )
+            // The profile the dose was computed against owns the iCfg to record. It is null only for
+            // a ProfileSealed.Pure caller, in which case the running profile — already resolved and
+            // non-null above — is the insulin this bolus is actually being delivered with.
+            val recordIcfg = profile.iCfg ?: runningProfile.iCfg
             val detailedBolusInfo = DetailedBolusInfo().apply {
-                carbs = eCarbsGrams.toDouble()
-                carbsDuration = T.hours(durationHours.toLong()).msecs()
-                carbsTimestamp = eventTime
+                insulin = insulinAfterConstraints
+                carbs = this@BolusWizard.carbs.toDouble()
+                carbsTimestamp = now + T.mins(this@BolusWizard.carbTime.toLong()).msecs()
                 notes = this@BolusWizard.notes
             }
-            appScope.launch {
+            if (insulinAfterConstraints > 0) {
+                persistenceLayer.insertOrUpdateBolus(
+                    bolus = detailedBolusInfo.createBolus(recordIcfg),
+                    action = action,
+                    source = source,
+                    note = if (notes.isNotEmpty()) rh.gs(InterfacesStrings.confirmation_line, rh.gs(InterfacesStrings.record), notes) else rh.gs(InterfacesStrings.record)
+                )
+            }
+            if (carbs > 0) {
                 persistenceLayer.insertOrUpdateCarbs(
                     carbs = detailedBolusInfo.createCarbs(),
-                    action = Action.EXTENDED_CARBS,
-                    source = Sources.WizardDialog,
+                    action = action,
+                    source = source,
                     note = notes.ifEmpty { rh.gs(InterfacesStrings.record) }
                 )
             }
-        } else {
-            // eCarbs delivery now rides the shared executor (one audited path).
-            appScope.launch {
-                wizardBolusExecutor.deliverECarbs(eCarbsGrams, eventTime, durationHours, totalDelayMinutes, notes, Sources.WizardDialog, onError)
-            }
+            persistenceLayer.insertOrUpdateBolusCalculatorResult(bolusCalculatorResult)
+        }
+        if (eCarbsGrams > 0) {
+            recordECarbs(eCarbsGrams, eCarbsDelayMinutes, eCarbsDurationHours)
         }
     }
 
-    private fun scheduleECarbsFromQuickWizardCompose(quickWizardEntry: QuickWizardEntry, onError: (WizardBolusExecutor.Failure) -> Unit, forcedRecordOnly: Boolean = false) {
-        val eCarbsYesNo = quickWizardEntry.useEcarbs()
-        if (eCarbsYesNo == QuickWizardEntry.ALWAYS) {
-            val timeOffset = quickWizardEntry.time()
-            val duration = quickWizardEntry.duration()
-            val carbs2 = quickWizardEntry.carbs2()
-
-            val currentTime = Clock.System.now().toEpochMilliseconds()
-            val eventTime: Long = currentTime + (timeOffset * 60000)
-
-            if (carbs2 > 0) {
-                val buttonText = quickWizardEntry.buttonText()
-                if (forcedRecordOnly) {
-                    uel.log(
-                        action = Action.EXTENDED_CARBS,
-                        source = Sources.QuickWizard,
-                        note = buttonText,
-                        listValues = listOfNotNull(
-                            ValueWithUnit.Timestamp(eventTime),
-                            ValueWithUnit.Gram(carbs2),
-                            ValueWithUnit.Minute(timeOffset).takeIf { timeOffset != 0 },
-                            ValueWithUnit.Hour(duration).takeIf { duration != 0 }
-                        )
-                    )
-                    val detailedBolusInfo = DetailedBolusInfo().apply {
-                        carbs = carbs2.toDouble()
-                        notes = buttonText
-                        carbsDuration = T.hours(duration.toLong()).msecs()
-                        carbsTimestamp = eventTime
-                    }
-                    appScope.launch {
-                        persistenceLayer.insertOrUpdateCarbs(
-                            carbs = detailedBolusInfo.createCarbs(),
-                            action = Action.EXTENDED_CARBS,
-                            source = Sources.QuickWizard,
-                            note = buttonText
-                        )
-                    }
-                } else {
-                    // eCarbs delivery now rides the shared executor (one audited path).
-                    appScope.launch {
-                        wizardBolusExecutor.deliverECarbs(carbs2, eventTime, duration, timeOffset, buttonText, Sources.QuickWizard, onError)
-                    }
-                }
-            }
+    private suspend fun recordECarbs(eCarbsGrams: Int, delayMinutes: Int, durationHours: Int) {
+        // delayMinutes is already the total delay from now — the caller folds the meal carbTime into it.
+        // Do NOT add carbTime again here or the eCarbs record lands carbTime minutes too late.
+        val eventTime = dateUtil.now() + T.mins(delayMinutes.toLong()).msecs()
+        uel.log(
+            action = Action.EXTENDED_CARBS,
+            source = Sources.WizardDialog,
+            note = notes,
+            listValues = listOfNotNull(
+                ValueWithUnit.Timestamp(eventTime),
+                ValueWithUnit.Gram(eCarbsGrams),
+                ValueWithUnit.Minute(delayMinutes).takeIf { delayMinutes != 0 },
+                ValueWithUnit.Hour(durationHours).takeIf { durationHours != 0 }
+            )
+        )
+        val detailedBolusInfo = DetailedBolusInfo().apply {
+            carbs = eCarbsGrams.toDouble()
+            carbsDuration = T.hours(durationHours.toLong()).msecs()
+            carbsTimestamp = eventTime
+            notes = this@BolusWizard.notes
         }
+        persistenceLayer.insertOrUpdateCarbs(
+            carbs = detailedBolusInfo.createCarbs(),
+            action = Action.EXTENDED_CARBS,
+            source = Sources.WizardDialog,
+            note = notes.ifEmpty { rh.gs(InterfacesStrings.record) }
+        )
     }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.interfaces.InterfacesStrings
@@ -39,8 +40,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -54,6 +53,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
 // unscoped so each screen gets its own.
@@ -73,8 +74,8 @@ class InsulinManagementViewModel(
     private val profileRepository: ProfileRepository,
     private val config: Config,
     private val batchExecutor: BatchExecutor,
-    // Unqualified: @ApplicationScope is a javax qualifier and cannot appear in commonMain. The graph
-    // binds the same instance under both names.
+    // Unqualified: the graph binds the one application scope with and without @ApplicationScope
+    // (AppCoroutineBindings), so this is the same instance.
     private val appScope: CoroutineScope
 ) : ViewModel() {
 
@@ -122,7 +123,6 @@ class InsulinManagementViewModel(
             if (reload) insulinManager.loadSettings()
             val insulins = insulinManager.insulins.map { it.deepClone() }
             val activeICfg = profileFunction.getProfile()?.iCfg
-            val activeLabel = activeICfg?.insulinLabel
             // Only insulin with the currently-active concentration can be activated from Insulin Management.
             // null = no/unknown active profile → never matches a real concentration (avoids a defaulted 1.0
             // masquerading as U100 and lighting the Activate FAB for a just-saved U100 card).
@@ -139,7 +139,7 @@ class InsulinManagementViewModel(
                 it.copy(
                     insulins = insulins,
                     currentCardIndex = currentIndex,
-                    activeInsulinLabel = activeLabel,
+                    activeInsulinLabel = insulins.labelOfInsulin(activeICfg),
                     activeConcentration = activeConcentration,
                     editorNickname = editorNickname,
                     editorTemplate = template,
@@ -179,7 +179,7 @@ class InsulinManagementViewModel(
         val activeIcfg = persistenceLayer.getEffectiveProfileSwitchActiveAt(now)?.iCfg
         _uiState.update {
             it.copy(
-                activeInsulinLabel = activeIcfg?.insulinLabel,
+                activeInsulinLabel = it.insulins.labelOfInsulin(activeIcfg),
                 activeConcentration = activeIcfg?.concentration
             )
         }
@@ -246,7 +246,7 @@ class InsulinManagementViewModel(
             _uiState.update {
                 it.copy(
                     insulins = insulins,
-                    activeInsulinLabel = activeICfg?.insulinLabel,
+                    activeInsulinLabel = insulins.labelOfInsulin(activeICfg),
                     activeConcentration = activeICfg?.concentration
                 )
             }
@@ -374,7 +374,7 @@ class InsulinManagementViewModel(
         _uiState.update {
             it.copy(
                 editorTemplate = preset,
-                editorPeakMinutes = preset.iCfg.peak,
+                editorPeakMinutes = preset.peakMinutes,
                 editorNickname = rh.gs(preset.label),
                 autoNameEnabled = true
             )
@@ -447,7 +447,7 @@ class InsulinManagementViewModel(
     fun addNewInsulin() {
         val state = uiState.value
         val source = state.insulins.getOrNull(state.currentCardIndex)
-        val newICfg = source?.deepClone() ?: InsulinType.OREF_RAPID_ACTING.iCfg
+        val newICfg = source?.deepClone() ?: InsulinType.OREF_RAPID_ACTING.getICfg(rh)
         newICfg.insulinLabel = ""
         insulinManager.addNewInsulin(newICfg)
 
@@ -499,10 +499,10 @@ class InsulinManagementViewModel(
                 when (val prepared = batchExecutor.prepare(listOf(BatchAction.InsulinActivate(iCfg)), Sources.Insulin, label)) {
                     is ActionProgress.Prepared -> _sideEffect.emit(SideEffect.ShowConfirmation(prepared.id, prepared.lines))
                     // Offline block (and a master-local failure, e.g. no active profile) surface here; a client round-trip
-                    // failure already showed on the app-level modal.
+                    // failure already showed on the app-level modal, with the master's own text.
                     is ActionProgress.Rejected ->
                         if (prepared.reason.isNotDeliveryError()) showSnackbar(rh.gs(prepared.reason.failText()))
-                        else prepared.detail?.let { showSnackbar(it) }
+                        else if (!config.AAPSCLIENT) prepared.detail?.let { showSnackbar(it) }
 
                     else                       -> Unit // Unconfirmed → app-level modal
                 }
@@ -523,7 +523,8 @@ class InsulinManagementViewModel(
                 }
 
                 result is ActionProgress.Rejected && (result.reason.isNotDeliveryError()) -> showSnackbar(rh.gs(result.reason.failText()))
-                result is ActionProgress.Rejected                                                -> result.detail?.let { showSnackbar(it) }
+                // A client's app-level modal has shown the master's own text already.
+                result is ActionProgress.Rejected && !config.AAPSCLIENT                          -> result.detail?.let { showSnackbar(it) }
             }
         }
     }

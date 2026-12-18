@@ -1,7 +1,6 @@
 package app.aaps.plugins.automation
 
 import app.aaps.core.data.model.RM
-import app.aaps.core.interfaces.alerts.ReminderScheduler
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
@@ -16,12 +15,15 @@ import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.keys.StringNonKey
 import app.aaps.plugins.automation.actions.Action
 import app.aaps.plugins.automation.actions.ActionFactory
+import app.aaps.plugins.automation.actions.ActionStopProcessing
 import app.aaps.plugins.automation.elements.ComparatorConnect
+import app.aaps.plugins.automation.triggers.Trigger
 import app.aaps.plugins.automation.triggers.TriggerBTDevice
 import app.aaps.plugins.automation.triggers.TriggerConnector
 import app.aaps.plugins.automation.triggers.TriggerDeps
 import app.aaps.plugins.automation.triggers.TriggerFactory
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +39,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -65,10 +68,12 @@ import org.mockito.kotlin.whenever
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
 
+    /** Real English, so an unstubbed automation string fails instead of becoming its own name. */
+    private val text = generatedTextResolver("automation" to AutomationStringsValues::textOf)
+
     @Mock lateinit var actionFactory: ActionFactory
     @Mock lateinit var constraintChecker: ConstraintsChecker
     @Mock lateinit var locationServiceController: LocationServiceController
-    @Mock lateinit var reminderScheduler: ReminderScheduler
     @Mock lateinit var receiverStatusStore: ReceiverStatusStore
     @Mock lateinit var uel: UserEntryLogger
     @Mock lateinit var sceneApi: SceneAutomationApi
@@ -78,7 +83,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
 
     private val triggerDeps: TriggerDeps by lazy {
         TriggerDeps(
-            aapsLogger, rxBus, rh, profileFunction, profileUtil, preferences, mock(), mock(),
+            aapsLogger, rxBus, text, profileFunction, profileUtil, preferences, mock(), mock(),
             activePlugin, iobCobCalculator, smbGlucoseStatusProvider, dateUtil
         )
     }
@@ -102,8 +107,8 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
         whenever(receiverStatusStore.networkStatusFlow).thenReturn(MutableStateFlow(null))
 
         runtime = AutomationRuntime(
-            mock<LocationPermissions>(), eventFactory, aapsLogger, rh, preferences, loop, rxBus, constraintChecker,
-            config, locationServiceController, dateUtil, activePlugin, reminderScheduler, actionFactory, triggerFactory, triggerDeps, receiverStatusStore,
+            mock<LocationPermissions>(), eventFactory, aapsLogger, text, preferences, loop, rxBus, constraintChecker,
+            config, locationServiceController, dateUtil, activePlugin, actionFactory, triggerFactory, triggerDeps, receiverStatusStore,
             uel, profileRepository, sceneApi, mock()
         )
     }
@@ -145,14 +150,24 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
         return action
     }
 
-    private fun addRule(title: String, trigger: TriggerConnector, action: Action) {
+    private fun addRule(title: String, trigger: TriggerConnector, vararg actions: Action) {
         runtime.add(eventFactory.newEvent().apply {
             this.title = title
             isEnabled = true
             this.trigger = trigger
-            actions.add(action)
+            this.actions.addAll(actions)
         })
     }
+
+    /** A rule condition that is true while [isTrue] says so, so a test can change it between runs. */
+    private fun switchTrigger(isTrue: () -> Boolean): TriggerConnector {
+        val trigger = mock<Trigger>()
+        whenever(trigger.friendlyDescription()).thenReturn("switch")
+        trigger.stub { onBlocking { shouldRun() } doSuspendableAnswer { isTrue() } }
+        return TriggerConnector(triggerDeps).also { it.list.add(trigger) }
+    }
+
+    private fun stopProcessing() = ActionStopProcessing(aapsLogger, text, pumpEnactResultProvider)
 
     @Test
     fun `a finished BG calculation starts a rule run`() = runTest {
@@ -222,5 +237,108 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
             // A must not throw away an event it never saw; B has to find it.
             assertThat(carRuleFired).isEqualTo(1)
         }
+    }
+
+    // "Stop processing" stops the rules below for as long as the conditions of its rule are true. Until
+    // this was fixed it stopped them after every check of the rule, true or not, and let them through
+    // in the 5 minutes after the rule ran. dateUtil.now() does not move here, so a second run is inside
+    // those 5 minutes.
+
+    @Test
+    fun `stop processing lets the rules below run while its conditions are false`() = runTest {
+        var belowRan = 0
+        addRule("stop", switchTrigger { false }, stopProcessing())
+        addRule("below", TriggerConnector(triggerDeps), countingAction("below action") { belowRan++ })
+
+        runtime.processActions()
+
+        assertThat(belowRan).isEqualTo(1)
+    }
+
+    @Test
+    fun `stop processing stops the rules below while its conditions are true and its rule is inside the 5 minutes`() = runTest {
+        var stopRuleRan = 0
+        var belowRan = 0
+        addRule("stop", switchTrigger { true }, countingAction("stop rule action") { stopRuleRan++ }, stopProcessing())
+        addRule("below", TriggerConnector(triggerDeps), countingAction("below action") { belowRan++ })
+
+        runtime.processActions()
+        runtime.processActions() // the stop rule is skipped now, because it ran less than 5 minutes ago
+
+        assertThat(stopRuleRan).isEqualTo(1) // the 5 minute limit still holds for the actions
+        assertThat(belowRan).isEqualTo(0)
+    }
+
+    @Test
+    fun `a stop rule that ran stops the rules below also when its own actions made its conditions false`() = runTest {
+        var conditionsTrue = true
+        var belowRan = 0
+        // Like "no temporary target: set one and stop processing". Running the rule ends its own condition.
+        addRule("stop", switchTrigger { conditionsTrue }, countingAction("ends the condition") { conditionsTrue = false }, stopProcessing())
+        addRule("below", TriggerConnector(triggerDeps), countingAction("below action") { belowRan++ })
+
+        runtime.processActions()
+        assertThat(belowRan).isEqualTo(0)
+
+        runtime.processActions() // the condition is false now, so the rules below run again
+        assertThat(belowRan).isEqualTo(1)
+    }
+
+    @Test
+    fun `a stop rule switched off for an action that cannot run stops nothing`() = runTest {
+        var belowRan = 0
+        val cannotRun = mock<Action>()
+        whenever(cannotRun.isValid()).thenReturn(false)
+        whenever(cannotRun.shortDescription()).thenReturn("cannot run")
+        addRule("stop", switchTrigger { true }, cannotRun, stopProcessing())
+        addRule("below", TriggerConnector(triggerDeps), countingAction("below action") { belowRan++ })
+
+        runtime.processActions()
+
+        assertThat(belowRan).isEqualTo(1)
+    }
+
+    /**
+     * The rule started because the first action ends what the second one needs ended, Stop temp target before
+     * Start temp target for example. When the first one did not manage it, the second one must not run.
+     */
+    @Test
+    fun `a rule stops before an action whose condition an earlier action did not make true`() = runTest {
+        var firstRan = 0
+        var secondRan = 0
+        var thirdRan = 0
+        val first = countingAction("first") { firstRan++ }
+        val second = countingAction("second") { secondRan++ }
+        val third = countingAction("third") { thirdRan++ }
+        // After the first action it is not needed to start; as the state is now, it is not true
+        val notTrueNow = mock<Trigger>()
+        whenever(notTrueNow.friendlyDescription()).thenReturn("Temp target does not exist")
+        notTrueNow.stub { onBlocking { shouldRun() } doReturn false }
+        whenever(second.precondition(listOf(first))).thenReturn(null)
+        whenever(second.precondition(emptyList())).thenReturn(notTrueNow)
+        addRule("rule", TriggerConnector(triggerDeps), first, second, third)
+
+        runtime.processActions()
+
+        assertThat(firstRan).isEqualTo(1)
+        assertThat(secondRan).isEqualTo(0)
+        assertThat(thirdRan).isEqualTo(0)
+        assertThat(runtime.executionLog.last().text).contains("Stopped, not true now: Temp target does not exist")
+    }
+
+    /** As before: a rule whose conditions hold runs all its actions. */
+    @Test
+    fun `a rule whose conditions hold runs every action`() = runTest {
+        var ran = 0
+        val first = countingAction("first") { ran++ }
+        val second = countingAction("second") { ran++ }
+        val holds = mock<Trigger>()
+        holds.stub { onBlocking { shouldRun() } doReturn true }
+        whenever(second.precondition(any())).thenReturn(holds)
+        addRule("rule", TriggerConnector(triggerDeps), first, second)
+
+        runtime.processActions()
+
+        assertThat(ran).isEqualTo(2)
     }
 }

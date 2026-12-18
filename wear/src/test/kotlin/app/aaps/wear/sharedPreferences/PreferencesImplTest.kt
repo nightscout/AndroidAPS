@@ -6,7 +6,6 @@ import app.aaps.core.keys.IntComposedKey
 import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.UnitDoubleKey
-import app.aaps.core.keys.interfaces.PreferenceKey
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -111,8 +110,6 @@ internal class PreferencesImplTest {
     fun getAllPreferenceKeysReturnsOnlyPreferenceKeysAndExcludesNonPreferenceEnums() {
         val all = sut.getAllPreferenceKeys()
         assertThat(all).isNotEmpty()
-        // Every element must be a PreferenceKey
-        assertThat(all.all { it is PreferenceKey }).isTrue()
         // Contains a well-known PreferenceKey enum
         assertThat(all).contains(BooleanKey.GeneralSimpleMode)
         // IntNonKey / LongNonKey are NonPreferenceKey-only enums and must be absent
@@ -240,5 +237,52 @@ internal class PreferencesImplTest {
         sut.put(key, true)
         verify(sp, times(1)).putBoolean(eq(key.key), eq(true))
         assertThat(first.value).isTrue()
+    }
+
+    /**
+     * A settings import writes every key in one batch BELOW `Preferences`, so nothing updates the
+     * flows on the way past. `reloadFromStore` is what publishes them afterwards.
+     */
+    @Test
+    fun reloadFromStorePublishesAWriteThatBypassedPreferences() {
+        val key = BooleanKey.WearWizardCob
+        val flow = sut.observe(key)
+        assertThat(flow.value).isTrue() // default
+
+        store[key.key] = false // written behind Preferences' back, as a batch import does
+        assertThat(flow.value).isTrue() // still stale, which is the whole problem
+
+        sut.reloadFromStore()
+
+        assertThat(flow.value).isFalse()
+    }
+
+    /**
+     * The case the previous refresh could not do. A composed key is cached under its COMPOSED name
+     * (`appwidget_7`), and the registry only holds the template (`appwidget_`), so any refresh that
+     * looked the key up from the cached name silently skipped it. The flow keeps its reader instead.
+     */
+    @Test
+    fun reloadFromStoreRefreshesComposedKeysToo() {
+        val key = IntComposedKey.WidgetOpacity
+        val flow = sut.observe(key, 7)
+        assertThat(flow.value).isEqualTo(key.defaultValue)
+
+        store[key.composeKey(7)] = 80
+
+        sut.reloadFromStore()
+
+        assertThat(flow.value).isEqualTo(80)
+    }
+
+    @Test
+    fun reloadFromStoreLeavesAnUnchangedValueAlone() {
+        val key = BooleanKey.WearWizardCob
+        store[key.key] = true
+        val flow = sut.observe(key)
+
+        sut.reloadFromStore()
+
+        assertThat(flow.value).isTrue()
     }
 }

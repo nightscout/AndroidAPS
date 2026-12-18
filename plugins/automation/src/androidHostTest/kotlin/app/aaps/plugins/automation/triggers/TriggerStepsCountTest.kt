@@ -1,8 +1,7 @@
 package app.aaps.plugins.automation.triggers
 
-import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.core.data.model.SC
-import app.aaps.plugins.automation.R
+import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.plugins.automation.asJsonObject
 import app.aaps.plugins.automation.elements.Comparator
 import com.google.common.truth.Truth.assertThat
@@ -23,10 +22,8 @@ class TriggerStepsCountTest : TriggerTestBase() {
     @Test
     fun friendlyDescription() {
         val t = TriggerStepsCount(triggerDeps)
-        whenever(rh.gs(Comparator.Compare.IS_EQUAL_OR_GREATER.stringRes)).thenReturn(">")
-        whenever(rh.gs(AutomationStrings.triggerStepsCountDesc, "5", ">", 100.0)).thenReturn("test")
 
-        assertThat(t.friendlyDescription()).isEqualTo("test")
+        assertThat(t.friendlyDescription()).isEqualTo("Steps count per 5 minutes is equal or greater than 100")
     }
 
     @Test
@@ -91,6 +88,42 @@ class TriggerStepsCountTest : TriggerTestBase() {
         assertThat(t.shouldRun()).isTrue()
         verify(persistenceLayer).getStepsCountFromTime(now - 300000L)
         verifyNoMoreInteractions(persistenceLayer)
+    }
+
+    private fun tenMinutesOver100() = TriggerStepsCount(triggerDeps).apply {
+        stepsCount.value = 100.0
+        measurementDuration.value = "10"
+        comparator.value = Comparator.Compare.IS_GREATER
+    }
+
+    private fun sc(duration: Long, timestamp: Long, steps5: Int, steps10: Int) =
+        SC(duration = duration, timestamp = timestamp, steps5min = steps5, steps10min = steps10, steps15min = 0, steps30min = 0, steps60min = 0, steps180min = 0, device = "test")
+
+    @Test
+    fun oneRowWithAllWindowsIsUsedForEveryWindow() = runTest {
+        // A phone step counter writes one row (duration 5 min) with all windows filled (#5499)
+        whenever(persistenceLayer.getStepsCountFromTime(now - 300000L)).thenReturn(listOf(sc(300_000, now, 60, 110)))
+        assertThat(tenMinutesOver100().shouldRun()).isTrue()
+    }
+
+    @Test
+    fun olderWatchRowsAreReadFromTheLongestDurationInAnyOrder() = runTest {
+        // An older watch app: six rows with the same time, a shorter duration leaves the longer windows at 0.
+        // The database does not define their order, so the 5 min row may come last.
+        val rows = listOf(
+            sc(180 * 60_000L, now, 60, 110), sc(10 * 60_000L, now, 60, 110), sc(60 * 60_000L, now, 60, 110),
+            sc(30 * 60_000L, now, 60, 110), sc(15 * 60_000L, now, 60, 110), sc(5 * 60_000L, now, 60, 0)
+        )
+        whenever(persistenceLayer.getStepsCountFromTime(now - 300000L)).thenReturn(rows)
+        assertThat(tenMinutesOver100().shouldRun()).isTrue()
+    }
+
+    @Test
+    fun newestReadingWins() = runTest {
+        // An older reading with more steps must not be used when a newer one exists
+        val rows = listOf(sc(180 * 60_000L, now - 120_000L, 60, 500), sc(180 * 60_000L, now, 60, 90))
+        whenever(persistenceLayer.getStepsCountFromTime(now - 300000L)).thenReturn(rows)
+        assertThat(tenMinutesOver100().shouldRun()).isFalse()
     }
 
     @Test

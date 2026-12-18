@@ -43,7 +43,7 @@ class WizardStepNavigationTest {
 
     private val context: Context get() = RuntimeEnvironment.getApplication()
     private val next: String get() = context.getString(CoreUiR.string.next)
-    private val discard: String get() = context.getString(CoreUiR.string.discard)
+    private val discard: String get() = context.getString(CoreUiR.string.discard_device)
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { MaterialTheme { content() } }

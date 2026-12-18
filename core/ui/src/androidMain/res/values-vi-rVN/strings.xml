@@ -11,7 +11,7 @@
     <string name="treatments_history">Lịch sử điều trị</string>
     <string name="treatments_desc">Xem và quản lý lịch sử điều trị</string>
     <string name="nav_configuration">Thiết lập hệ thống</string>
-    <string name="nav_configuration_desc">Thiết lập cài đặt (CGM, bơm, ...) và bật các tính năng</string>
+    <string name="nav_configuration_desc">Thiết lập cài đặt của bạn (CGM, bơm insulin, ...) và bật các tính năng</string>
     <string name="count_selected">Đã chọn %1$d</string>
     <string name="delete">Xóa</string>
     <string name="show_invalidated">Hiển thị các mục không hợp lệ</string>
@@ -27,6 +27,7 @@
     <string name="constraint_applied">Đã áp dụng giới hạn!</string>
     <string name="tt_label">TT</string>
     <string name="pump_unreachable">Không thể kết nối với bơm</string>
+    <string name="pump_driver_not_responding" comment="%1$s=the pump command that is stuck, for example: Bolus: 1.00 U. %2$d=minutes">Trình điều khiển bơm không phản hồi. \"%1$s\" đã chạy trong %2$d phút và không có lệnh nào khác có thể kết nối với bơm. Hãy kiểm tra bơm, sau đó khởi động lại AAPS.</string>
     <string name="insulin_unit_shortname">U</string>
     <string name="pump_base_basal_rate">%1$.2f U/h</string>
     <string name="pump_base_basal_rate_dynamic">%1$s U/h</string>
@@ -63,6 +64,9 @@
     <string name="configbuilder_switch_confirmation">Thao tác này sẽ tắt %1$s và bật %2$s.</string>
     <string name="expand">Mở rộng</string>
     <string name="collapse">Thu gọn</string>
+    <string name="state_completed" comment="Spoken state of a checklist task that is finished, said after the task name. The only other sign of it is a tick icon, so a screen reader needs this to tell done from still to do.">Đã hoàn thành</string>
+    <string name="state_expanded" comment="Spoken STATE of a section that is currently open, said after its name: Pump settings, expanded. Not the Expand button, which is the action - this is an adjective, and some languages word the two differently.">Đã mở rộng</string>
+    <string name="state_collapsed" comment="Spoken STATE of a section that is currently closed, said after its name: Pump settings, collapsed. Not the Collapse button, which is the action - this is an adjective, and some languages word the two differently.">Đã thu gọn</string>
     <string name="no_compose_preferences">Plugin này không có tùy chọn nào</string>
     <string name="confirm_password_hint">Xác nhận mật khẩu</string>
     <string name="confirm_pin_hint">Xác nhận mã PIN</string>
@@ -93,6 +97,8 @@
     <string name="treatments_iob_label_string">IOB:</string>
     <string name="mute5min">Tắt trong 5 phút</string>
     <string name="mute">Im lặng</string>
+    <string name="alarm_silence" comment="Button on the alarm screen. It stops the sound, and the alarm screen stays open.">Tắt âm báo</string>
+    <string name="alarm_silence_and_close" comment="Button on the alarm screen. It stops the sound and closes the alarm screen.">Tắt âm báo và đóng</string>
     <string name="success">Thành công</string>
     <string name="advanced_settings_title">Cài đặt nâng cao</string>
     <string name="extended_bolus">Liều Bolus kéo dài</string>
@@ -106,7 +112,13 @@
     <string name="format_carbs_split" comment="Compact carbs summary when a food type splits the entry into immediate + extended carbs. %1$d=immediate carbs (g), %2$d=extended (eCarbs) carbs (g). Example: 9+2 g">%1$d+%2$d g</string>
     <string name="format_hours">%1$.2f h</string>
     <string name="format_mins">%1$d phút</string>
+    <string name="temp_target_description" comment="Short text of a temporary target. %1$s=target or target range, %2$s=BG unit, %3$s=duration with unit, %4$s=reason. Example: 7.0mmol/L@60 min(Activity)">%1$s%2$s@%3$s(%4$s)</string>
+    <string name="value_question" comment="Asks if this should be done. %1$s=what will be done. Example: Send logs?">%1$s?</string>
     <string name="value_with_unit" comment="A numeric value followed by its unit, when no dedicated value template exists. %1$s = value, %2$s = unit. Example: 120 mg/dl">%1$s %2$s</string>
+    <string name="value_in_parentheses" comment="A value shown in brackets after another value. %1$s = the value with its unit. Example: (4 min)">(%1$s)</string>
+    <string name="value_with_plus_sign" comment="A value that is added, or a time later than now. %1$s = the value with its unit. Example: +15 min">+%1$s</string>
+    <string name="value_with_minus_sign" comment="A time earlier than now. %1$s = the value with its unit. Example: -15 min">-%1$s</string>
+    <string name="value_with_remaining_time" comment="A short fact followed by how long something still runs. %1$s=the fact, %2$s=the remaining time with unit. Example: 110% +2h · 2 h 40 min">%1$s · %2$s</string>
     <string name="objectives">Mục tiêu học tập</string>
     <string name="please_wait">Vui lòng chờ…</string>
     <string name="stop">Dừng lại</string>
@@ -114,14 +126,19 @@
     <string name="invalid_profile">Cấu hình không hợp lệ!</string>
     <string name="no_profile_set">KHÔNG CÓ CẤU HÌNH</string>
     <string name="profile_switch_no_insulin">Không thể chuyển cấu hình điều trị: không có loại insulin nào đang được sử dụng và cũng chưa có loại nào được chọn.</string>
+    <string name="scene_no_profile_before">Trước khi ngữ cảnh bắt đầu, không có cấu hình nào đang được sử dụng.</string>
+    <string name="scene_profile_not_restored" comment="%1$s=scene name, %2$s=why, a complete sentence that already ends with its own full stop. Example: Scene Sick day has ended, but its profile is still in use. No profile was in use before the scene started. Activate a profile by hand.">Ngữ cảnh %1$s đã kết thúc, nhưng cấu hình vẫn đang được sử dụng. %2$s Hãy kích hoạt cấu hình thủ công.</string>
+    <string name="profile_switch_insulin_not_permanent" comment="%1$s=insulin of the temporary profile switch, %2$s=insulin of the permanent profile under it. Example: This temporary switch has Fiasp, but the permanent profile under it has Novorapid. Activate the insulin that is in the pump in Insulin settings first.">Cấu hình chuyển đổi tạm thời này có %1$s, nhưng cấu hình vĩnh viễn bên dưới có %2$s. Trước tiên, hãy kích hoạt loại insulin đang có trong bơm tại phần Cài đặt insulin.</string>
+    <string name="profile_switch_time_too_far" comment="%1$d = how many hours before or after the current time a profile switch may be set. Example: The profile switch time must be within 24 hours of now.">Thời điểm chuyển đổi cấu hình phải nằm trong khoảng %1$d giờ so với hiện tại.</string>
+    <string name="temp_target_time_too_far" comment="%1$d = how many hours before or after the current time a temporary target may start. Example: The temporary target must start within 24 hours of now.">Mục tiêu tạm thời phải bắt đầu trong khoảng %1$d giờ tính từ thời điểm hiện tại.</string>
     <string name="profile_switch_select_insulin_hint">Chưa có loại insulin nào được sử dụng. Hãy chọn loại insulin bạn đang sử dụng để lần chuyển cấu hình này có thể ghi nhận loại insulin đó.</string>
     <string name="insulin_activation_failed">Loại insulin chưa được chuyển đổi. Loại insulin trước đó vẫn đang được sử dụng.</string>
-    <string name="insulin_activation_failed_reason" comment="%1$s=localized failure reason. Example: The insulin was not switched: Master not reachable. Your previous insulin is still in use.">Không thể chuyển đổi loại insulin: %1$s. Loại insulin trước đó vẫn đang được sử dụng.</string>
+    <string name="insulin_activation_failed_reason" comment="%1$s=localized failure reason, a complete sentence that already ends with its own full stop, so do not add one after the placeholder. Example: The insulin was not switched: The master is offline. Your previous insulin is still in use.">Chưa chuyển sang loại insulin mới: %1$s. Loại insulin trước đó vẫn đang được sử dụng.</string>
     <string name="insulin_activation_unconfirmed">Không thể xác nhận việc chuyển đổi loại insulin. Hãy kiểm tra loại insulin nào đang hoạt động trong cấu hình trước khi tiêm insulin.</string>
-    <string name="fill_prime_failed_insulin_not_switched" comment="%1$s=the delivery error message from the failed prime. Shown as one message because the insulin switch was chained to the prime succeeding.">%1$s\n\nLoại insulin cũng chưa được chuyển đổi.</string>
+    <string name="insulin_not_switched_reason" comment="%1$s=why the switch was refused, a sentence the user reads as it is. Example: The insulin was not switched. Your previous insulin is still in use. (empty line) Basal rate is not compatible with the current pump and cannot be activated.">Chưa chuyển đổi loại insulin. Loại insulin trước đó vẫn đang được sử dụng.\n\n%1$s</string>
+    <string name="fill_prime_failed_insulin_not_switched" comment="%1$s=the delivery error message from the failed prime. Shown as one message because the insulin switch was chained to the prime succeeding.">%1$s\n\nInsulin cũng chưa được chuyển đổi. Nếu insulin mới đã có trong bơm, không kết nối bơm và thực hiện lại quy trình thay đổi insulin.</string>
     <string name="active"><![CDATA[<Đang hoạt động>]]></string>
     <string name="date">Ngày</string>
-    <string name="units_label">Đơn vị</string>
     <string name="insulin_nickname_label">Tên gọi insulin</string>
     <string name="concentration_label">Tập trung</string>
     <string name="peak_label">Đỉnh (Peak)</string>
@@ -165,6 +182,11 @@
     <string name="wrong_pump_data">Phát hiện dữ liệu từ bơm khác. Hãy chọn lại loại bơm để khởi tạo lại.</string>
     <string name="bg_label">BG</string>
     <string name="calibration">Hiệu chuẩn</string>
+    <!-- Calibration entry rejection reasons. Built by the master, also for a calibration sent by a client. -->
+    <string name="cal_reject_delta_too_high" comment="%1$s = how fast BG changes now, %2$s = the limit, %3$s = BG unit. Example: (Δ 0.5 mmol/L per 5 min, limit 0.3)">Không lưu được hiệu chuẩn: Đường huyết đang thay đổi quá nhanh (Δ %1$s %3$s mỗi 5 phút, giới hạn %2$s). Hãy thử lại khi đường huyết ổn định.</string>
+    <string name="cal_reject_no_pair">Hiệu chuẩn chưa được lưu: không tìm thấy giá trị CGM trong 10 phút gần đây.</string>
+    <string name="cal_reject_warmup">Hiệu chuẩn chưa được lưu: cảm biến vẫn đang trong giai đoạn khởi động 2 giờ.</string>
+    <string name="cal_reject_no_session">Hiệu chuẩn chưa được lưu: không có phiên cảm biến nào đang hoạt động. Hãy thay cảm biến trước.</string>
     <string name="cgm">CGM</string>
     <string name="treatmentdeliveryerror">Bolus gặp lỗi. Hãy kiểm tra thủ công lượng carb và insulin đã bơm</string>
     <string name="bolus_reminder">Nhắc tiêm bolus khi đường huyết hồi phục</string>
@@ -174,6 +196,8 @@
     <string name="notconfigured">Chưa được thiết lập</string>
     <string name="loop_suspended_by_dst">Vòng lặp bị tạm dừng do thay đổi múi giờ</string>
     <string name="required">req</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">yêu cầu %1$s</string>
+    <string name="a11y_arrow_triple_down">đang giảm rất nhanh</string>
     <string name="a11y_arrow_double_down">giảm nhanh</string>
     <string name="a11y_arrow_single_down">giảm</string>
     <string name="a11y_arrow_forty_five_down">giảm chậm</string>
@@ -181,8 +205,18 @@
     <string name="a11y_arrow_forty_five_up">tăng chậm</string>
     <string name="a11y_arrow_single_up">tăng</string>
     <string name="a11y_arrow_double_up">tăng nhanh</string>
+    <string name="a11y_arrow_triple_up">đang tăng rất nhanh</string>
     <string name="a11y_arrow_none">không</string>
     <string name="a11y_arrow_unknown">không biết</string>
+    <string name="a11y_min_button_description" comment="Screen-reader label for the minus button of a number field. %1$s = the field label, %2$s = the step it changes by. Example: decrement Carbs by 5">giảm %1$s bởi %2$s</string>
+    <string name="a11y_plus_button_description" comment="Screen-reader label for the plus button of a number field. %1$s = the field label, %2$s = the step it changes by. Example: increment Carbs by 5">tăng %1$s bởi %2$s</string>
+    <string name="a11y_expand_button_description" comment="Screen-reader label for the button that opens a number field for typing. %1$s = the field label. Example: open Carbs for typing">mở %1$s để nhập liệu</string>
+    <string name="a11y_collapse_button_description" comment="Screen-reader label for the button that closes a number field again. %1$s = the field label. Example: close Carbs">đóng %1$s</string>
+    <string name="a11y_move_up" comment="Screen-reader action to move an item one place up in a list that is otherwise reordered by dragging.">Chuyển lên</string>
+    <string name="a11y_move_down" comment="Screen-reader action to move an item one place down in a list that is otherwise reordered by dragging.">Chuyển xuống</string>
+    <string name="a11y_wizard_step" comment="Screen-reader text for the step dots of a pump pairing or activation wizard, said again on every new step. %1$d=current step, %2$d=number of steps. Example: Step 3 of 7">Bước %1$d của %2$d</string>
+    <string name="decrement">giảm dần</string>
+    <string name="increment">tăng dần</string>
     <string name="a11y_high">cao</string>
     <string name="a11y_inrange">trong phạm vi</string>
     <string name="a11y_low">thấp</string>
@@ -193,11 +227,12 @@
     <string name="pump_wizard_profile_gate_pick">Chọn cấu hình để áp dụng khi kích hoạt.</string>
     <string name="pump_wizard_profile_gate_no_store">Chưa có cấu hình nào được thiết lập. Mở Quản lý cấu hình để tạo cấu hình rồi kích hoạt lại.</string>
     <string name="reset">Đặt lại</string>
-    <string name="profileswitch_ismissing">Thiếu Chuyển đổi Cấu hình. Vui lòng thực hiện chuyển đổi cấu hình hoặc nhấn “Kích hoạt cấu hình” trong cấu hình cục bộ.</string>
+    <string name="profileswitch_ismissing">Chưa chuyển đổi cấu hình. Vui lòng thực hiện chuyển đổi cấu hình hoặc nhấn \"Kích hoạt cấu hình\" trong Cấu hình cục bộ.</string>
     <string name="profile">Cấu hình</string>
     <string name="percentage_label">Phần trăm</string>
     <string name="timeshift_label">Dịch chuyển thời gian</string>
-    <string name="confirm_remove_multiple_items">Bạn có chắc chắn muốn xóa %1$d mục không</string>
+    <string name="confirm_remove_multiple_items">Bạn có chắc chắn muốn xóa %1$d mục không?</string>
+    <string name="remove_not_on_master" comment="Shown on a client when removing records. %1$d = number of records the master does not have. Example: The master does not have 2 of these entries. They are not removed.">Thiết bị chính không có %1$d mục trong số này. Các mục đó sẽ không bị xóa.</string>
     <string name="overview_treatment_label">Điều trị</string>
     <string name="copytolocalprofile">Tạo cấu hình mới từ cấu hình này không?</string>
     <string name="wear_wizard_settings">Cài đặt Wizard trên Wear OS</string>
@@ -207,6 +242,9 @@
     <string name="login">Đăng nhập</string>
     <string name="logout">Đăng xuất</string>
     <string name="prime_fill">Mồi/Nạp</string>
+    <string name="prime_not_available">Bơm này tự nạp insulin và mồi trong quá trình kích hoạt. Không thể thực hiện thao tác Nạp/Mồi từ AAPS.</string>
+    <string name="btn_status_cannula_change" comment="Button on the Cannula row of the overview status section. Opens the Prime/Fill dialog.">Thay đổi</string>
+    <string name="btn_status_insulin_fill" comment="Button on the Insulin row of the overview status section. Opens the Prime/Fill dialog.">Làm đầy</string>
     <string name="site_rotation">Chuyển vị trí</string>
     <string name="edit_site">Sửa</string>
     <string name="select_arrow">Chọn Mũi tên</string>
@@ -270,6 +308,7 @@
     <!--    Insulin / Concentration-->
     <string name="ins_concentration_confirmed">Đã xác nhận insulin %1$s</string>
     <string name="current_insulin">Đang hoạt động</string>
+    <string name="insulin_will_be_activated" comment="Small caption above the name of an insulin the user picked that is not active yet. It becomes active when the user goes on.">Sẽ được kích hoạt</string>
     <string name="change_insulin">Thay đổi</string>
     <string name="select_insulin_description">Chọn loại insulin bạn đang nạp vào bơm. Cấu hình sẽ được chuyển đổi sau khi kích hoạt / làm đầy.</string>
     <string name="pump_insulin_cu">%1$.2f\u00a0CU</string>
@@ -308,6 +347,7 @@
     <string name="careportal_note_message">Ghi chú : %1$s</string>
     <string name="careportal_question_message">Câu hỏi: %1$s</string>
     <string name="careportal_exercise_message">Bài tập luyện : %1$s</string>
+    <string name="careportal_pump_site_change_message" comment="Automation action that records a pump site change. %1$s = the note the user entered, may be empty. Example: Pump Site Change : new reservoir">Thay đổi vị trí truyền insulin: %1$s</string>
     <string name="careportal_pump_site_change">Thay vị trí bơm</string>
     <string name="cgm_sensor_insert">Gắn cảm biến</string>
     <string name="careportal_pump_site_management">Vị trí tiêm</string>
@@ -330,6 +370,7 @@
     <string name="temporary_target">Mục tiêu Tạm thời</string>
     <string name="temporary_targets">Mục tiêu tạm thời</string>
     <string name="running_mode">Chế độ đang chạy</string>
+    <string name="running_mode_desc">Đóng hoặc mở vòng lặp, tạm ngừng vòng lặp hoặc ngắt kết nối bơm</string>
     <string name="running_mode_change_not_allowed">Không thể thay đổi chế độ hoạt động</string>
     <string name="pump_reconnect">Kết nối lại bơm</string>
     <string name="scene">Ngữ cảnh</string>
@@ -340,6 +381,8 @@
     <string name="scene_active">Kích hoạt</string>
     <string name="scene_ended">Ngữ cảnh đã kết thúc</string>
     <string name="scene_end_active">Tắt ngữ cảnh đang chạy</string>
+    <string name="scene_skip_to_label" comment="Confirmation line shown above the name of the follow-up scene that will start instead">Chuyển đến</string>
+    <string name="scene_end_follow_up_not_started" comment="%1$s=name of the follow-up scene. Shown when ending a scene without starting its follow-up">Tác vụ tiếp theo %1$s sẽ không bắt đầu</string>
     <string name="scene_confirm_activate">Kích hoạt ngữ cảnh “%1$s”?</string>
     <string name="scene_confirm_deactivate">Kết thúc ngữ cảnh “%1$s” và hoàn tác các thay đổi?</string>
     <string name="scene_conflict_active_tt">Mục tiêu tạm thời đang hoạt động sẽ được thay thế</string>
@@ -355,7 +398,6 @@
     <string name="scene_action_careportal">Log: %1$s</string>
     <string name="scene_management">Ngữ cảnh</string>
     <string name="scene_management_desc">Tạo, chỉnh sửa và quản lý các ngữ cảnh</string>
-    <string name="scene_action_count">%1$d hành động</string>
     <string name="scene_start_from_template">Bắt đầu từ mẫu</string>
     <string name="scene_editor_target">Mục tiêu</string>
     <string name="scene_editor_tt_preset">Thiết lập sẵn TT</string>
@@ -371,6 +413,8 @@
     <string name="scene_editor_enabled">Đã bật</string>
     <string name="scene_editor_disabled">Đã tắt</string>
     <string name="scene_summary">%1$d hành động, %2$s</string>
+    <string name="scene_summary_with_chain" comment="%1$s=scene summary, %2$s=name of the scene that starts when this one ends. Example: 3 actions, 2 hours → Cooldown">%1$s → %2$s</string>
+    <string name="quicklaunch_tt_description" comment="Temp target preset on a QuickLaunch button. %1$s=target with unit, %2$s=duration. Example: 5.0 mmol/L, 45 min">%1$s, %2$s</string>
     <string name="scene_duration_indefinite">Không thời hạn (kết thúc thủ công)</string>
     <string name="scene_some_actions_failed">Một số hành động thất bại</string>
     <string name="scene_no_active">Không có ngữ cảnh nào đang hoạt động</string>
@@ -382,6 +426,19 @@
     <string name="scene_lock_banner_control_disabled">Thiết bị chính đã tắt điều khiển từ xa. Chức năng điều khiển ngữ cảnh sẽ hoạt động trở lại khi tính năng này được bật lại trên thiết bị chính.</string>
     <string name="master_offline_banner">Không thể kết nối với thiết bị chính. Không thể chỉnh sửa cho đến khi kết nối được khôi phục.</string>
     <string name="master_control_disabled_banner">Thiết bị chính đã tắt điều khiển từ xa. Việc chỉnh sửa bị vô hiệu hóa cho đến khi tính năng này được bật lại trên thiết bị chính.</string>
+    <string name="hardened_mode_on">Đã bật chế độ tăng cường bảo mật</string>
+    <string name="hardened_mode_title">Chế độ tăng cường bảo mật</string>
+    <string name="hardened_mode_info_open">Giới thiệu về chế độ tăng cường bảo mật</string>
+    <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Chỉ đọc</string>
+    <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Bữa ăn</string>
+    <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Người chăm sóc</string>
+    <string name="client_role_admin" comment="Short label of a client role on a segmented button: may also change settings and presets">Quản trị viên</string>
+    <string name="client_role_title">Vai trò</string>
+    <string name="client_role_line" comment="%1$s = the role of this phone on the main phone, e.g. Meals">Vai trò: %1$s</string>
+    <string name="client_roles_info_open">Về các vai trò</string>
+    <string name="client_roles_info">Mỗi điện thoại đã ghép đôi đều có một vai trò. Điện thoại chính kiểm tra vai trò này đối với từng lệnh, và điện thoại chỉ hiển thị những chức năng được phép theo vai trò của mình. Vai trò mới có hiệu lực ngay lập tức mà không cần ghép đôi lại.\n\nChỉ đọc: Điện thoại vẫn được ghép đôi nhưng chỉ hiển thị dữ liệu.\n\nBữa ăn: Bolus, công cụ tính toán liều bolus, QuickWizard và lượng carb. Ngoài ra, có thể dừng liều bolus đang chạy. Lượng carb được nhập tại đây có thể khiến vòng lặp phân phối thêm insulin.\n\nNgười chăm sóc: Có thể thực hiện mọi thao tác mà người dùng thực hiện trên AAPS, chẳng hạn như thiết lập mục tiêu tạm thời, chuyển đổi cấu hình và insulin, thay đổi chế độ vòng lặp, liều nền tạm thời, liều bolus kéo dài, ngữ cảnh, sự kiện CarePortal, hiệu chuẩn và xóa bản ghi. Không thể thay đổi cài đặt hoặc các cấu hình thiết lập sẵn.\n\nQuản trị viên: Có toàn quyền, bao gồm cả cài đặt và các cấu hình thiết lập sẵn (QuickWizard, cài đặt sẵn mục tiêu tạm thời, ngữ cảnh, cấu hình, tự động hóa và insulin).</string>
+    <string name="client_read_only_banner">Điện thoại này đang ở chế độ chỉ đọc trên điện thoại chính.</string>
+    <string name="hardened_mode_info">Điện thoại chính chỉ chấp nhận các thay đổi từ những thiết bị phụ đã ghép đôi. Điện thoại không tiếp nhận các bản ghi điều trị, mục tiêu tạm thời, thay đổi cấu hình, thay đổi chế độ hoạt động hoặc thao tác xóa được thực hiện trực tiếp trên Nightscout, chẳng hạn như trên trang web hoặc trong các ứng dụng khác. Các cài đặt cho phép tiếp nhận dữ liệu từ Nightscout sẽ bị ẩn khi chế độ tăng cường bảo mật được bật. Các lệnh SMS không bị ảnh hưởng.\n\nĐiện thoại chính vẫn tải toàn bộ dữ liệu lên Nightscout, bao gồm cả đường huyết. Nếu điện thoại chính lấy dữ liệu đường huyết từ Nightscout, nó vẫn tiếp tục nhận dữ liệu đường huyết từ đó.\n\nĐể tải lịch sử sang một điện thoại chính mới, hãy sử dụng chức năng Full sync trong NSClient. Full sync sẽ tải tất cả dữ liệu hiện có trên Nightscout, bao gồm cả các cấu hình.\n\nViệc điều khiển từ xa bằng thiết bị phụ yêu cầu kết nối WebSocket với Nightscout hoạt động bình thường trên cả điện thoại chính và các thiết bị phụ đã ghép đôi. Chế độ đơn giản (Simple mode) luôn bật chế độ tăng cường bảo mật. Để tắt chế độ này, hãy thoát Simple mode rồi tắt chức năng điều khiển từ thiết bị phụ trên điện thoại chính.</string>
     <string name="scene_lock_reason_master_offline">Thiết bị chính đã ngắt kết nối</string>
     <string name="scene_lock_reason_control_disabled">Điều khiển từ xa đã bị tắt</string>
     <string name="scene_lock_reason_scene_active">Hãy dừng ngữ cảnh đang chạy trước</string>
@@ -392,6 +449,7 @@
     <string name="clientcontrol_action_deactivate_scene">Kết thúc ngữ cảnh</string>
     <string name="clientcontrol_action_update_settings">Cập nhật cài đặt</string>
     <string name="clientcontrol_action_deliver_bolus">Tiêm liều bolus</string>
+    <string name="clientcontrol_action_eat_reminder">Thay đổi nhắc nhở ăn uống</string>
     <!-- Client-control failure reasons (mapped from a FailureReason code on the showing device) -->
     <string name="clientcontrol_fail_not_paired">Thiết bị này chưa được ghép đôi với thiết bị chính.</string>
     <string name="clientcontrol_fail_not_reachable">Thiết bị chính đang ngoại tuyến.</string>
@@ -406,7 +464,14 @@
     <string name="clientcontrol_fail_scene_disabled">Ngữ cảnh đã bị vô hiệu hóa.</string>
     <string name="clientcontrol_fail_partial">Không thể áp dụng một số thao tác.</string>
     <string name="clientcontrol_fail_execution">Thiết bị chính không thể áp dụng thay đổi này.</string>
+    <string name="clientcontrol_fail_cancelled">Lệnh đã bị hủy trước khi thực thi. Không có lệnh nào được gửi đến bơm.</string>
+    <string name="bolus_cancelled_no_insulin" comment="%1$s=why the command was dropped, e.g. the settings import message. Shown when a bolus was removed from the queue before it reached the pump.">Liều bolus đã bị hủy. Không có insulin nào được cấp.\n%1$s</string>
+    <string name="command_cancelled_title" comment="Dialog title when a command was dropped before it reached the pump. Used instead of an error title, because nothing failed.">Đã Hủy</string>
+    <string name="smb_paused_for_bolus" comment="Loop status: why no SMB was given. The user is confirming a bolus that was calculated without this SMB.">Không phân phối SMB khi đang chờ xác nhận liều bolus</string>
+    <string name="smb_being_delivered_confirm_later" comment="Shown above the disabled OK button of the bolus dialogs. SMB = super micro bolus, given by the loop.">SMB đang được phân phối. Bạn có thể xác nhận khi quá trình phân phối hoàn tất.</string>
     <string name="clientcontrol_fail_control_disabled">Điều khiển từ xa đang bị tắt trên thiết bị chính.</string>
+    <string name="clientcontrol_fail_not_allowed_for_role">Vai trò của điện thoại này trên thiết bị chính không cho phép thực hiện thao tác này.</string>
+    <string name="clientcontrol_fail_other_token">Thiết bị chính đã từ chối lệnh: Điện thoại này ghi dữ liệu lên Nightscout bằng token không thuộc về chính nó. Hãy xóa điện thoại này khỏi danh sách trên thiết bị chính rồi thêm lại.</string>
     <string name="clientcontrol_fail_no_pending_bolus">Liều Bolus đã chuẩn bị đã hết hiệu lực hoặc bị thay thế. Hãy nhấn nút lại.</string>
     <string name="clientcontrol_fail_bolus_compute">Thiết bị chính không thể tính toán bolus (thiếu dữ liệu đường huyết, cấu hình hoặc bơm chưa sẵn sàng).</string>
     <string name="clientcontrol_fail_internal">Đã xảy ra lỗi.</string>
@@ -436,7 +501,7 @@
     <string name="treatment_insulin_desc">Tiêm liều bolus thủ công</string>
     <string name="treatment_carbs_desc">Ghi nhận carb không kèm insulin</string>
     <string name="treatment_calculator_desc">Tính toán liều bolus</string>
-    <string name="insulin_management">Insulin</string>
+    <string name="insulin_management" comment="Name of the screen for editing insulin types (DIA, peak). Must NOT translate to the same word as overview_insulin_label, which names the bolus action - both can sit next to each other on the quick launch toolbar, and one of them delivers insulin.">Cài đặt insulin</string>
     <string name="manage_insulin_desc">Quản lý và kích hoạt các cấu hình insulin</string>
     <string name="concentration_disable_blocked">Không thể tắt hỗ trợ nồng độ khi vẫn còn insulin không phải U100. Hãy xóa tất cả các cấu hình insulin không phải U100 và chuyển sang cấu hình U100 trước.</string>
     <string name="simple_mode_blocked_by_concentration">Không thể bật chế độ đơn giản khi đang sử dụng insulin không phải U100. Hãy chuyển sang insulin U100 trước.</string>
@@ -458,6 +523,9 @@
     <string name="treatment_cannula_change_desc">Ghi lại việc thay kim luồn/bộ truyền</string>
     <string name="treatment_fill_desc">Mồi và làm đầy kim luồn</string>
     <string name="temp_basal">Liều nền tạm thời</string>
+    <string name="tbr_state_above_profile" comment="Spoken state of the temp basal chip when the running rate is higher than the profile basal. Said after the chip name: Temp basal, above profile.">Cấu hình cao hơn</string>
+    <string name="tbr_state_below_profile" comment="Spoken state of the temp basal chip when the running rate is lower than the profile basal. Said after the chip name: Temp basal, below profile.">Cấu hình thấp hơn</string>
+    <string name="tbr_state_none" comment="Spoken state of the temp basal chip when no temp basal is running, or the running one equals the profile basal.">Không</string>
     <string name="user_entry">Nhập liệu của người dùng</string>
     <string name="aaps">AAPS</string>
     <string name="glucosetype_finger">Ngón tay</string>
@@ -465,7 +533,7 @@
     <string name="manual">Thủ công</string>
     <string name="unknown">Không xác định</string>
     <string name="eatingsoon">Chuẩn bị ăn</string>
-    <string name="hypo">Hypo</string>
+    <string name="hypo">Hạ đường huyết</string>
     <string name="activity">Hoạt động</string>
     <string name="wear">Wear</string>
     <string name="automation">Tự động</string>
@@ -524,6 +592,7 @@
     <string name="absolute">Tuyệt đối</string>
     <string name="waitingforpumpresult">Đợi kết quả</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">Hiện không cho phép SMB</string>
     <!--    CarbsReq-->
     <string name="carbsreq">Cần thêm %1$d g carb trong vòng %2$d phút</string>
     <string name="basalrate">Basal</string>
@@ -594,7 +663,7 @@
     <string name="uel_ns_queue_cleared">ĐÃ XOÁ HÀNG ĐỢI NS</string>
     <string name="uel_ns_settings_copied">ĐÃ SAO CHÉP CÀI ĐẶT NS</string>
     <string name="uel_error_dialog_ok">THÔNG BÁO LỖI OK</string>
-    <string name="uel_error_dialog_mute">TẮT ÂM BÁO LỖI </string>
+    <string name="uel_error_dialog_mute">TẮT ÂM BÁO LỖI</string>
     <string name="uel_error_dialog_mute_5min">TẮT ÂM BÁO LỖI TRONG 5 PHÚT</string>
     <string name="uel_objective_started">MỤC TIÊU ĐÃ BẮT ĐẦU</string>
     <string name="uel_objective_unstarted">MỤC TIÊU CHƯA BẮT ĐẦU</string>
@@ -650,14 +719,16 @@
     <!-- Profile validation -->
     <string name="no_profile_selected">Chưa chọn hồ sơ</string>
     <string name="missing_profile_name">Thiếu tên cấu hình</string>
+    <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s bản sao</string>
     <string name="profile_not_saved_activate">Cấu hình điều trị chưa được lưu. Vui lòng lưu trước khi kích hoạt.</string>
     <string name="profile_basal_not_compatible_with_pump">Tỷ lệ liều nền không tương thích với máy bơm hiện tại và không thể được kích hoạt. Hãy giảm tỷ lệ phần trăm hoặc điều chỉnh tỷ lệ liều nền.</string>
+    <string name="profile_basal_below_pump_minimum">Tốc độ liều nền thấp hơn mức tối thiểu của bơm hiện tại nên không thể kích hoạt. Hãy tăng tỷ lệ phần trăm hoặc điều chỉnh tốc độ liều nền.</string>
     <string name="profile_pump_incompatible_label">Giới hạn Bơm</string>
     <string name="error_in_ic_values">Lỗi trong giá trị IC</string>
     <string name="error_in_isf_values">Lỗi trong giá trị IC</string>
     <string name="error_in_basal_values">Lỗi ở các giá trị liều nền</string>
     <string name="error_in_target_values">Lỗi ở các giá trị mục tiêu</string>
-    <string name="profile_name_contains_dot">Một số tên cấu hình chứa dấu chấm (.).\nĐiều này không được NS hỗ trợ.\nCác cấu hình sẽ không được tải lên NS.</string>
+    <string name="profile_name_contains_dot">Một số tên cấu hình có chứa dấu chấm.\nNS không hỗ trợ ký tự này.\nCác cấu hình sẽ không được tải lên NS.</string>
     <string name="invalid_profile_not_accepted">Cấu hình %1$s không hợp lệ, không được chấp nhận từ NS</string>
     <string name="errors">Lỗi</string>
     <!-- Command Queue + readStatus reasons -->
@@ -686,6 +757,7 @@
     <string name="basal">Liều Basal</string>
     <string name="basalpct">Liều nền %</string>
     <string name="sensitivity">Độ nhạy</string>
+    <string name="autosens_state_off" comment="Spoken state of the sensitivity chip when autosens is switched off. The chip still shows a percentage, so without this a screen reader cannot tell that the figure is not being applied. Said after the chip name: Sensitivity, autosens off, 112%.">Tắt Autosens</string>
     <string name="isf_for_carbs">ISF trung bình cho Tính toán và Hấp thu carb: %1$.1f</string>
     <string name="isf_profile">Cấu hình ISF: %1$.1f</string>
     <string name="isf_variable">ISF thay đổi: %1$.1f</string>
@@ -713,9 +785,17 @@
     <string name="wizard_carb_time">Thời gian ăn</string>
     <string name="carb_time_now">Bây giờ</string>
     <string name="change">Thay đổi</string>
+    <string name="label_with_colon" comment="A field name shown before its value, which follows on the same line. %1$s = field name. Example: Carb time:">%1$s:</string>
     <string name="grant">Cấp quyền</string>
     <string name="set">Cài đặt</string>
     <string name="wizard_set_alarm">Đặt báo thức</string>
+    <string name="eat_reminder_title">Đến giờ ăn</string>
+    <string name="eat_reminder_countdown" comment="Time left until it is time to eat, as minutes:seconds. %1$d=minutes, %2$02d=seconds with two digits. Example: 12:05">%1$d:%2$02d</string>
+    <string name="eat_reminder_rings_at" comment="The running eat reminder in the notification stream. %1$s=time of day. Example: Rings at 19:25">Đổ chuông lúc %1$s</string>
+    <string name="eat_reminder_total_wait" comment="The whole wait of the eat reminder, from the start until it rings. Each +5 min makes it longer. %1$s=length with unit. Example: Total wait: 25 min">Tổng thời gian chờ: %1$s</string>
+    <string name="eat_reminder_rung">Đã hết thời gian</string>
+    <string name="eat_reminder_extend" comment="Button that moves the eat reminder later. %1$d=minutes. Example: +5 min">+%1$d phút</string>
+    <string name="eat_reminder_not_set">Không thể thiết lập nhắc nhở ăn uống. Hãy cho phép AAPS đặt báo thức và lời nhắc trong phần Cài đặt Android.</string>
     <string name="wizard_use_percentage">Sử dụng phần trăm</string>
     <string name="wizard_include_bg">Bao gồm BG</string>
     <string name="wizard_include_tt">Bao gồm Mục tiêu tạm thời</string>
@@ -723,7 +803,7 @@
     <string name="wizard_include_iob">Bao gồm IOB</string>
     <string name="wizard_include_cob">Bao gồm COB</string>
     <string name="wizard_calculation">Tính toán</string>
-    <string name="no_action_selected">Không có hành động nào được chọn, sẽ không có gì xảy ra</string>
+    <string name="no_action_selected">Chưa chọn hành động nào, sẽ không có gì xảy ra.</string>
     <string name="carbs_removal_cob_limit" comment="Shown under the carbs field when removing carbs (a negative value). %1$d = grams of carbs currently on board, the maximum removable. Example: Max removal: 30 g (carbs on board)">Loại bỏ tối đa: %1$d g (carb đang hoạt động)</string>
     <string name="wizard_no_insulin_required">Không cần insulin</string>
     <string name="wizard_no_actual_bg">Chưa có BG gần đây để tính toán!</string>
@@ -745,7 +825,6 @@
     <string name="max_carbs_title">Lượng carb tối đa [g]</string>
     <string name="patient_type">Loại bệnh nhân</string>
     <!--    Protection-->
-    <string name="unlock_settings">Mở khóa cài đặt</string>
     <!--    Pumps -->
     <string name="battery_label">Pin</string>
     <string name="reservoir_label">Bình chứa</string>
@@ -770,10 +849,11 @@
     <string name="connection_error">Lỗi kết nối bơm</string>
     <string name="reading_pump_history">Đang đọc lịch sử bơm</string>
     <string name="password_cleared">Đã xóa bỏ mật khẩu!</string>
-    <string name="pairing">Đang ghép đôi</string>
+    <string name="pairing">Ghép đôi</string>
     <string name="initializing">Đang khởi chạy…</string>
     <string name="secs" comment="second short">%1$d s</string>
     <string name="warning" comment="Generic warning dialog title">Cảnh báo</string>
+    <string name="critical" comment="Spoken severity of a status value that needs attention now, such as a cannula past its change day or a nearly empty reservoir. Said after the value: Cannula, 3 days, Critical.">Nghiêm trọng</string>
     <string name="alert" comment="Generic alert dialog title">Cảnh báo</string>
     <string name="retry" comment="Button label to retry a failed operation">Thử lại</string>
     <string name="finish" comment="Button label to complete a wizard/setup flow">Kết thúc</string>
@@ -785,6 +865,7 @@
     <string name="limitingbasalratio">Giới hạn tỷ lệ liều nền tối đa ở %1$.2f U/h do %2$s</string>
     <string name="pumplimit">giới hạn Bơm</string>
     <string name="limitingpercentrate">Giới hạn tỷ lệ phần trăm tối đa %1$d%% do %2$s</string>
+    <string name="percent_rate_recalculated" comment="A temp basal in percent is checked as an absolute rate. %1$d=percentage, %2$s=absolute rate, %3$s=current basal rate. Example: Percent rate 150% recalculated to 1.50 U/h with current basal 1.00 U/h">Tỷ lệ phần trăm %1$d%% được tính lại thành %2$s U/giờ với liều nền hiện tại là %3$s U/giờ</string>
     <string name="itmustbepositivevalue">phải nhập giá trị dương</string>
     <string name="limitingbolus">Giới hạn bolus ở %1$.1f U do %2$s</string>
     <!--    Dialogs-->
@@ -813,7 +894,7 @@
     <string name="export_result_message_exported">Đã xuất cài đặt</string>
     <string name="export_result_message_failed">Xuất cài đặt THẤT BẠI!</string>
     <string name="export_result_message_about_to_expire">Đã xuất cài đặt: mật khẩu sắp hết hạn. Vui lòng xuất thủ công và nhập lại mật khẩu.</string>
-    <string name="export_result_message_expired">Xuất cài đặt bị hủy: mật khẩu đã hết hạn. Vui lòng xuất thủ công và nhập lại!</string>
+    <string name="export_result_message_expired">Đã hủy xuất cài đặt: mật khẩu đã hết hạn. Vui lòng xuất thủ công và nhập lại mật khẩu!</string>
     <string name="export_result_message_disabled">Cảnh báo (tự động hoá): Xuất cài đặt chưa được bật!</string>
     <!-- Cloud export -->
     <string name="export_cloud_success">Xuất dữ liệu lên đám mây thành công</string>
@@ -871,7 +952,6 @@
     <string name="pump_paired" comment="26 characters max for translation">Bơm đã ghép nối</string>
     <!--    BlePreCheck-->
     <string name="ble_not_supported">Thiết bị không hỗ trợ Bluetooth.</string>
-    <string name="ble_not_supported_or_not_paired">Không hỗ trợ Bluetooth hoặc thiết bị chưa được ghép nối.</string>
     <string name="ble_not_enabled">Bluetooth chưa được bật.</string>
     <string name="ble_permissions_missing">Quyền truy cập Bluetooth chưa được cấp. Vui lòng cấp quyền trong cài đặt ứng dụng.</string>
     <!--    Preferences -->
@@ -886,7 +966,7 @@
     <string name="appearance">Bố cục</string>
     <string name="manage">Quản lý</string>
     <string name="localprofile">Cấu hình</string>
-    <string name="nav_setupwizard">Setup Wizard</string>
+    <string name="nav_setupwizard">Hướng dẫn thiết lập</string>
     <string name="nav_setupwizard_desc">Cấu hình AAPS theo từng bước</string>
     <string name="statistics">Thống kê</string>
     <string name="statistics_desc">Xem thống kê và báo cáo</string>
@@ -904,7 +984,7 @@
     <string name="reorder">Sắp xếp lại</string>
     <string name="carousel_move_earlier" comment="Content description of the button that moves the centred carousel card one position towards the start of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">Chuyển sớm hơn</string>
     <string name="carousel_move_later" comment="Content description of the button that moves the centred carousel card one position towards the end of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">Chuyển muộn hơn</string>
-    <string name="carousel_show_card" comment="Screen-reader label for tapping a carousel card. The tap centres the card and shows its details below — it does not activate or apply anything.">Hiện các chi tiết</string>
+    <string name="carousel_show_card" comment="Screen-reader label for any control that only reveals more detail about the item next to it - a carousel card that shows its details below, or an info button that opens a tooltip. It never activates or applies anything.">Hiện các chi tiết</string>
     <string name="presets_changed_reorder_aborted">Các cài đặt sẵn đã được thay đổi ở nơi khác. Thứ tự mới không được lưu.</string>
     <string name="carousel_position" comment="Compact position readout shown between the reorder buttons. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: 3 / 7">%1$d / %2$d</string>
     <string name="carousel_position_description" comment="Spoken form of carousel_position, read out by screen readers after each move. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: Position 3 of 7">Vị trí %1$d của %2$d</string>
@@ -921,7 +1001,7 @@
     <string name="cannula">Kim luồn</string>
     <string name="patch_pump">Patch pump</string>
     <!-- Site Rotation -->
-    <string name="select_location">Nhấn bên dưới để chọn vị trí</string>
+    <string name="select_location">Nhấn vào bên dưới để chọn vị trí</string>
     <!-- About -->
     <string name="cta_dont_kill_my_app_info">Đừng tắt ứng dụng!</string>
     <string name="fabric_upload_disabled">Đã vô hiệu hóa tải lên nhật ký sự cố!</string>
@@ -967,7 +1047,8 @@
     <string name="unsaved_changes">Chưa lưu thay đổi</string>
     <string name="unsaved_changes_message">Có thay đổi chưa lưu. Bạn muốn làm gì?</string>
     <string name="discard">Loại bỏ</string>
-    <string name="ic_dynamic_label_warning">Thuật toán của bạn có thể tính toán IC động. Các giá trị bên dưới chỉ được dùng làm dự phòng khi thiếu dữ liệu hoặc chỉ để tham khảo</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Loại bỏ</string>
+    <string name="ic_dynamic_label_warning">Thuật toán của bạn có thể tính toán IC động. Các giá trị bên dưới chỉ được sử dụng làm phương án dự phòng khi thiếu dữ liệu hoặc chỉ để tham khảo</string>
     <string name="isf_dynamic_label_warning">Thuật toán của bạn có thể tính toán ISF động. Các giá trị bên dưới chỉ được dùng làm dự phòng khi thiếu dữ liệu hoặc chỉ để tham khảo</string>
     <string name="add_time_block">Thêm thời gian</string>
     <string name="remove_entry">Xóa mục</string>
@@ -984,6 +1065,8 @@
     <string name="wiki_search_offline">Cần có Internet để tìm kiếm tài liệu</string>
     <string name="no_search_results">Không tìm thấy kết quả</string>
     <string name="search_plugin_disabled">Plugin %1$s đã bị tắt</string>
+    <string name="search_recent">Các tìm kiếm gần đây</string>
+    <string name="search_history_remove">Xóa khỏi danh sách tìm kiếm gần đây</string>
     <!--    Food Management -->
     <string name="food_management">Món ăn</string>
     <string name="food_deleted">Đã xóa món ăn</string>
@@ -1021,8 +1104,19 @@
     <string name="import_wrong_password">Sai mật khẩu</string>
     <string name="import_btn">Nhập</string>
     <string name="import_anyway_btn">Vẫn nhập</string>
-    <string name="import_apply_title">Đã nhập cài đặt</string>
-    <string name="import_apply_message">Các cài đặt đã nhập sẽ được áp dụng ngay bây giờ. Các plugin có thay đổi sẽ được khởi động lại.</string>
+    <string name="import_apply_title">Áp dụng các cài đặt đã nhập?</string>
+    <!--
+      Worded as labelled counts rather than "%1$d settings will change", because the count can be 1
+      and this screen is shared with iOS and desktop - Android <plurals> are read with rh.gq(), which
+      only exists on Android. A label and a number agree with any quantity in any language.
+    -->
+    <string name="import_apply_message" comment="%1$d=how many settings change. Example: Settings to change: 34.">Số các cài đặt cần thay đổi: %1$d. Các plugin có thay đổi sẽ được khởi động lại.</string>
+    <string name="import_apply_message_pump_kept" comment="%1$d=how many settings change, %2$d=how many pump settings are left untouched. Example: Settings to change: 34. Pump settings kept: 6.">Số các cài đặt cần thay đổi: %1$d. Các cài đặt bơm được giữ lại: %2$d, vì vậy bơm của bạn vẫn tiếp tục hoạt động.</string>
+    <string name="import_pump_fell_back" comment="%1$s=name of the pump driver now active, e.g. Virtual pump. Shown when an import left no pump selected.">Các cài đặt đã nhập chọn một loại bơm không có trên điện thoại này. %1$s hiện đang hoạt động — hãy kiểm tra cài đặt bơm.</string>
+    <string name="import_insulin_added" comment="%1$s=insulin name(s) from the old backup, e.g. Free-Peak Oref 38m 6h U100. Shown after importing a backup from AAPS 3.x.">Đã thêm vào danh sách insulin của bạn từ bản sao lưu: %1$s. Hiện chưa được sử dụng: hãy chọn loại insulin phù hợp khi kích hoạt cấu hình và thực hiện việc này trước khi Nightscout tải xuống các dữ liệu điều trị cũ của bạn.</string>
+    <string name="import_applying">Áp dụng các cài đặt…</string>
+    <string name="import_replace_pump_settings">Đồng thời thay thế cài đặt bơm</string>
+    <string name="import_replace_pump_settings_summary">Để tắt tùy chọn này để giữ lại bơm mà điện thoại này đang ghép nối. Bật tùy chọn này khi khôi phục trên điện thoại mới với cùng một bơm.</string>
     <string name="import_apply_waiting">Đang chờ phản hồi từ Bơm…</string>
     <string name="import_apply_pump_busy">Bơm vẫn đang bận nên các cài đặt chưa được áp dụng.</string>
     <string name="import_apply_retry_question">Thử lại ngay bây giờ?</string>
@@ -1050,7 +1144,6 @@
     <string name="graph_bg">Biểu đồ BG</string>
     <string name="graph_height">Chiều cao biểu đồ [dp]</string>
     <string name="predictions_shortname" comment="Short label for Predictions graph series">PRED</string>
-    <string name="basal_shortname" comment="Short label for Basal, used in graph labels">BAS</string>
     <!-- Graph series short names (used as graph labels, keep very short) -->
     <string name="deviation_shortname" comment="Short label for Deviations graph series">DEV</string>
     <string name="activity_shortname" comment="Short label for Activity graph series">ACT</string>
@@ -1061,6 +1154,19 @@
     <string name="sensitivity_shortname" comment="Short label for Sensitivity/Autosens graph series">SENS%</string>
     <string name="variable_sensitivity_shortname" comment="Short label for Variable Sensitivity graph series">VSENS</string>
     <string name="steps_shortname" comment="Short label for Steps graph series">STEPS</string>
+    <!-- Graph series full names (used in the graph settings, where there is room) -->
+    <string name="graph_series_iob">Insulin còn tác dụng</string>
+    <string name="graph_series_abs_insulin" comment="IOB including the scheduled basal, not only the difference to it">Insulin tuyệt đối</string>
+    <string name="graph_series_cob">Carb còn tác dụng</string>
+    <string name="graph_series_bgi">Mức ảnh hưởng đến đường huyết</string>
+    <string name="graph_series_deviations">Độ lệch</string>
+    <string name="graph_series_sensitivity" comment="Graph of the autosens ratio: how sensitive to insulin the user is now compared to the profile">Thay đổi độ nhạy</string>
+    <string name="graph_series_variable_sens">Độ nhạy thay đổi</string>
+    <string name="graph_series_deviation_slope">Độ dốc độ lệch</string>
+    <string name="graph_series_heart_rate">Heart Rate</string>
+    <string name="graph_series_steps">Steps</string>
+    <string name="graph_series_activity" comment="Insulin activity: how fast insulin is working now. Not physical exercise.">Hoạt động</string>
+    <string name="graph_series_predictions">Dự đoán</string>
     <string name="units_days">ngày</string>
     <string name="units_format_days">%1$d ngày</string>
     <string name="units_format_days_range">%1$d ngày (%2$d - %3$d)</string>
@@ -1087,6 +1193,7 @@
     <string name="units_format_min">%1$d phút</string>
     <string name="units_format_min_range">%1$d phút (%2$d - %3$d)</string>
     <string name="units_format_percent">%1$d%%</string>
+    <string name="units_format_percent_value" comment="A percentage. %1$s=the number, already formatted, can have decimals. Example: 52.3%">%1$s%%</string>
     <string name="units_format_percent_range">%1$d%% (%2$d - %3$d)</string>
     <string name="units_format_sec">%1$d giây</string>
     <string name="units_format_sec_range">%1$d giây (%2$d - %3$d)</string>
@@ -1102,4 +1209,6 @@
     <string name="units_sec">giây</string>
     <string name="units_years">y</string>
     <string name="prefs_range_title">Phạm vi để hiển thị</string>
+    <string name="pump_stopped_bolus" comment="%1$s=insulin given, with unit. Example: 0.30 U">Bơm đã dừng phân phối liều bolus sau khi phân phối được %1$s. Hãy kiểm tra bơm trước khi thực hiện liều bolus tiếp theo.</string>
+    <string name="secrets_not_protected">Không tìm thấy kho khóa hệ thống trên máy tính này. Các khóa bảo vệ cài đặt và thông tin ghép đôi với thiết bị chính được lưu trong các tệp cùng thư mục với dữ liệu. Vì vậy, bất kỳ ai có bản sao các tệp của bạn cũng có thể lấy được những khóa này. Trên Linux, hãy cài đặt và khởi chạy một trình quản lý khóa (ví dụ: GNOME Keyring hoặc KWallet), sau đó khởi động lại AAPS.</string>
 </resources>

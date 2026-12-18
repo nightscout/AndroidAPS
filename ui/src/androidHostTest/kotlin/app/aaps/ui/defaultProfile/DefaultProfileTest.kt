@@ -75,8 +75,28 @@ class DefaultProfileTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `ages outside one to eighteen have no default profile`() {
+    fun `age zero has no default profile`() {
         assertThat(DefaultProfile(dateUtil, profileUtil).profile(0, 20.0, 0.0, GlucoseUnit.MMOL)).isNull()
-        assertThat(DefaultProfile(dateUtil, profileUtil).profile(19, 20.0, 0.0, GlucoseUnit.MMOL)).isNull()
+    }
+
+    /** An age above 18 gave no profile at all, although the age field takes 1 to 99 (#5689). */
+    @Test
+    fun `an adult gets the profile of age eighteen`() {
+        val eighteen = DefaultProfile(dateUtil, profileUtil).profile(18, 40.0, 0.0, GlucoseUnit.MMOL)!!
+        for (age in listOf(19, 40, 99)) {
+            val adult = DefaultProfile(dateUtil, profileUtil).profile(age, 40.0, 0.0, GlucoseUnit.MMOL)!!
+            assertThat(adult.basalBlocks).isEqualTo(eighteen.basalBlocks)
+            assertThat(adult.icBlocks).isEqualTo(eighteen.icBlocks)
+            assertThat(adult.isfBlocks).isEqualTo(eighteen.isfBlocks)
+        }
+    }
+
+    /** The estimate is 1.0 U/kg, a dose of puberty: for an adult it would be about twice the basal. */
+    @Test
+    fun `an adult needs the tdd because the weight is not used`() {
+        assertThat(DefaultProfile(dateUtil, profileUtil).profile(18, 0.0, 80.0, GlucoseUnit.MMOL)).isNotNull()
+        assertThat(DefaultProfile(dateUtil, profileUtil).profile(19, 0.0, 80.0, GlucoseUnit.MMOL)).isNull()
+        assertThat(DefaultProfile.estimatesTddFromWeight(18)).isTrue()
+        assertThat(DefaultProfile.estimatesTddFromWeight(19)).isFalse()
     }
 }

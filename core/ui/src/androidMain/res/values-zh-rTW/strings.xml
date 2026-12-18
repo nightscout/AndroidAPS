@@ -11,7 +11,7 @@
     <string name="treatments_history">治療紀錄</string>
     <string name="treatments_desc">查看並管理治療紀錄</string>
     <string name="nav_configuration">組態</string>
-    <string name="nav_configuration_desc">設定您的組態（CGM、幫浦…）並啟用功能</string>
+    <string name="nav_configuration_desc">設定您的組態（CGM、幫浦等），並啟用功能</string>
     <string name="count_selected">%1$d 個已選取</string>
     <string name="delete">刪除</string>
     <string name="show_invalidated">顯示已作廢</string>
@@ -27,6 +27,7 @@
     <string name="constraint_applied">已套用限制！</string>
     <string name="tt_label">臨時目標</string>
     <string name="pump_unreachable">幫浦無法使用</string>
+    <string name="pump_driver_not_responding" comment="%1$s=the pump command that is stuck, for example: Bolus: 1.00 U. %2$d=minutes">幫浦驅動程式無回應。「%1$s」已執行 %2$d 分鐘，其他指令無法傳達至幫浦。請檢查幫浦，然後重新啟動 AAPS。</string>
     <string name="insulin_unit_shortname">U</string>
     <string name="pump_base_basal_rate">%1$.2f U/h</string>
     <string name="pump_base_basal_rate_dynamic">%1$s U/小時</string>
@@ -63,6 +64,9 @@
     <string name="configbuilder_switch_confirmation">這將停用 %1$s 並啟用 %2$s。</string>
     <string name="expand">展開</string>
     <string name="collapse">收合</string>
+    <string name="state_completed" comment="Spoken state of a checklist task that is finished, said after the task name. The only other sign of it is a tick icon, so a screen reader needs this to tell done from still to do.">已完成</string>
+    <string name="state_expanded" comment="Spoken STATE of a section that is currently open, said after its name: Pump settings, expanded. Not the Expand button, which is the action - this is an adjective, and some languages word the two differently.">展開</string>
+    <string name="state_collapsed" comment="Spoken STATE of a section that is currently closed, said after its name: Pump settings, collapsed. Not the Collapse button, which is the action - this is an adjective, and some languages word the two differently.">摺疊</string>
     <string name="no_compose_preferences">此外掛沒有可用的偏好設定</string>
     <string name="confirm_password_hint">確認密碼</string>
     <string name="confirm_pin_hint">確認 PIN</string>
@@ -93,6 +97,8 @@
     <string name="treatments_iob_label_string">IOB 活性胰島素:</string>
     <string name="mute5min">靜音 5 分鐘</string>
     <string name="mute">靜音</string>
+    <string name="alarm_silence" comment="Button on the alarm screen. It stops the sound, and the alarm screen stays open.">將鬧鈴靜音</string>
+    <string name="alarm_silence_and_close" comment="Button on the alarm screen. It stops the sound and closes the alarm screen.">靜音並關閉</string>
     <string name="success">成功</string>
     <string name="advanced_settings_title">進階設定</string>
     <string name="extended_bolus">延長注射</string>
@@ -106,7 +112,13 @@
     <string name="format_carbs_split" comment="Compact carbs summary when a food type splits the entry into immediate + extended carbs. %1$d=immediate carbs (g), %2$d=extended (eCarbs) carbs (g). Example: 9+2 g">%1$d+%2$d 克</string>
     <string name="format_hours">%1$.2f 小時</string>
     <string name="format_mins">%1$d 分鐘</string>
+    <string name="temp_target_description" comment="Short text of a temporary target. %1$s=target or target range, %2$s=BG unit, %3$s=duration with unit, %4$s=reason. Example: 7.0mmol/L@60 min(Activity)">%1$s%2$s@%3$s(%4$s)</string>
+    <string name="value_question" comment="Asks if this should be done. %1$s=what will be done. Example: Send logs?">%1$s?</string>
     <string name="value_with_unit" comment="A numeric value followed by its unit, when no dedicated value template exists. %1$s = value, %2$s = unit. Example: 120 mg/dl">%1$s %2$s</string>
+    <string name="value_in_parentheses" comment="A value shown in brackets after another value. %1$s = the value with its unit. Example: (4 min)">(%1$s)</string>
+    <string name="value_with_plus_sign" comment="A value that is added, or a time later than now. %1$s = the value with its unit. Example: +15 min">+%1$s</string>
+    <string name="value_with_minus_sign" comment="A time earlier than now. %1$s = the value with its unit. Example: -15 min">-%1$s</string>
+    <string name="value_with_remaining_time" comment="A short fact followed by how long something still runs. %1$s=the fact, %2$s=the remaining time with unit. Example: 110% +2h · 2 h 40 min">%1$s · %2$s</string>
     <string name="objectives">目標</string>
     <string name="please_wait">請稍候…</string>
     <string name="stop">停止</string>
@@ -114,14 +126,19 @@
     <string name="invalid_profile">無效的設定檔！</string>
     <string name="no_profile_set">未設置設定檔</string>
     <string name="profile_switch_no_insulin">無法切換設定檔：目前沒有使用中的胰島素，且也未選取任何胰島素。</string>
+    <string name="scene_no_profile_before">場景開始前，未啟用任何設定檔。</string>
+    <string name="scene_profile_not_restored" comment="%1$s=scene name, %2$s=why, a complete sentence that already ends with its own full stop. Example: Scene Sick day has ended, but its profile is still in use. No profile was in use before the scene started. Activate a profile by hand.">場景 %1$s 已結束，但其設定檔仍在使用中。%2$s 請手動啟用設定檔。</string>
+    <string name="profile_switch_insulin_not_permanent" comment="%1$s=insulin of the temporary profile switch, %2$s=insulin of the permanent profile under it. Example: This temporary switch has Fiasp, but the permanent profile under it has Novorapid. Activate the insulin that is in the pump in Insulin settings first.">此為暫時切換使用的胰島素為 %1$s，但其下方的永久設定檔使用的胰島素為 %2$s。請先前往「胰島素」設定，啟用目前幫浦中使用的胰島素。</string>
+    <string name="profile_switch_time_too_far" comment="%1$d = how many hours before or after the current time a profile switch may be set. Example: The profile switch time must be within 24 hours of now.">設定檔切換時間必須在距現在 %1$d 小時以內。</string>
+    <string name="temp_target_time_too_far" comment="%1$d = how many hours before or after the current time a temporary target may start. Example: The temporary target must start within 24 hours of now.">臨時目標必須在距現在 %1$d 小時以內開始。</string>
     <string name="profile_switch_select_insulin_hint">目前尚未啟用任何胰島素。請選取你正在使用的胰島素，讓這次設定檔切換能記錄該胰島素。</string>
     <string name="insulin_activation_failed">胰島素未切換。你先前的胰島素仍在使用中。</string>
-    <string name="insulin_activation_failed_reason" comment="%1$s=localized failure reason. Example: The insulin was not switched: Master not reachable. Your previous insulin is still in use.">胰島素未切換：%1$s。你先前的胰島素仍在使用中。</string>
+    <string name="insulin_activation_failed_reason" comment="%1$s=localized failure reason, a complete sentence that already ends with its own full stop, so do not add one after the placeholder. Example: The insulin was not switched: The master is offline. Your previous insulin is still in use.">胰島素未切換：%1$s 您先前的胰島素仍在使用中。</string>
     <string name="insulin_activation_unconfirmed">無法確認胰島素是否已切換。注射前，請先檢查你的設定檔中目前啟用的是哪一種胰島素。</string>
-    <string name="fill_prime_failed_insulin_not_switched" comment="%1$s=the delivery error message from the failed prime. Shown as one message because the insulin switch was chained to the prime succeeding.">%1$s\n\n胰島素也未切換。</string>
+    <string name="insulin_not_switched_reason" comment="%1$s=why the switch was refused, a sentence the user reads as it is. Example: The insulin was not switched. Your previous insulin is still in use. (empty line) Basal rate is not compatible with the current pump and cannot be activated.">胰島素未切換。您先前的胰島素仍在使用中。\n\n%1$s</string>
+    <string name="fill_prime_failed_insulin_not_switched" comment="%1$s=the delivery error message from the failed prime. Shown as one message because the insulin switch was chained to the prime succeeding.">%1$s\n\n胰島素也未切換。如果新胰島素已在幫浦中，請勿連線幫浦，並再次執行胰島素變更。</string>
     <string name="active"><![CDATA[<已啟用的設定檔>]]></string>
     <string name="date">日期</string>
-    <string name="units_label">單位</string>
     <string name="insulin_nickname_label">胰島素暱稱</string>
     <string name="concentration_label">濃度</string>
     <string name="peak_label">峰值</string>
@@ -153,8 +170,8 @@
     <string name="exists">存在</string>
     <string name="notexists">不存在</string>
     <string name="glucose">血糖</string>
-    <string name="iob">IOB 活性胰島素</string>
-    <string name="cob">COB 活性碳水</string>
+    <string name="iob">IOB</string>
+    <string name="cob">COB</string>
     <string name="name_short">名稱：</string>
     <string name="time">時間</string>
     <string name="ns_wifi_ssids">WiFi SSID</string>
@@ -165,6 +182,11 @@
     <string name="wrong_pump_data">資料來自不同的幫浦。更換幫浦驅動程式以重置幫浦狀態。</string>
     <string name="bg_label">BG</string>
     <string name="calibration">校正</string>
+    <!-- Calibration entry rejection reasons. Built by the master, also for a calibration sent by a client. -->
+    <string name="cal_reject_delta_too_high" comment="%1$s = how fast BG changes now, %2$s = the limit, %3$s = BG unit. Example: (Δ 0.5 mmol/L per 5 min, limit 0.3)">未儲存校正：血糖變化太快（每 5 分鐘 Δ %1$s %3$s，限制為 %2$s）。請在血糖穩定時再試一次。</string>
+    <string name="cal_reject_no_pair">校正未儲存：在過去 10 分鐘內未找到 CGM 讀取值。</string>
+    <string name="cal_reject_warmup">校正未儲存：傳感器仍在 2 小時預熱時間內。</string>
+    <string name="cal_reject_no_session">校正未儲存：目前沒有啟動任何傳感器工作階段。請先標記傳感器更換。</string>
     <string name="cgm">CGM</string>
     <string name="treatmentdeliveryerror">注射錯誤報告。請檢查實際注射的胰島素和碳水化合物量</string>
     <string name="bolus_reminder">當血糖恢復時提醒注射</string>
@@ -174,6 +196,8 @@
     <string name="notconfigured">未配置</string>
     <string name="loop_suspended_by_dst">因夏令時間切換，循環已暫停</string>
     <string name="required">需要</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">需攝取 %1$s</string>
+    <string name="a11y_arrow_triple_down">下降非常迅速</string>
     <string name="a11y_arrow_double_down">快速下降</string>
     <string name="a11y_arrow_single_down">下降</string>
     <string name="a11y_arrow_forty_five_down">緩慢下降</string>
@@ -181,8 +205,18 @@
     <string name="a11y_arrow_forty_five_up">緩慢上升</string>
     <string name="a11y_arrow_single_up">上升</string>
     <string name="a11y_arrow_double_up">快速上升</string>
+    <string name="a11y_arrow_triple_up">上升非常迅速</string>
     <string name="a11y_arrow_none">無</string>
     <string name="a11y_arrow_unknown">未知</string>
+    <string name="a11y_min_button_description" comment="Screen-reader label for the minus button of a number field. %1$s = the field label, %2$s = the step it changes by. Example: decrement Carbs by 5">將 %1$s 減少 %2$s</string>
+    <string name="a11y_plus_button_description" comment="Screen-reader label for the plus button of a number field. %1$s = the field label, %2$s = the step it changes by. Example: increment Carbs by 5">將 %1$s 增加 %2$s</string>
+    <string name="a11y_expand_button_description" comment="Screen-reader label for the button that opens a number field for typing. %1$s = the field label. Example: open Carbs for typing">開啟 %1$s 輸入</string>
+    <string name="a11y_collapse_button_description" comment="Screen-reader label for the button that closes a number field again. %1$s = the field label. Example: close Carbs">關閉 %1$s</string>
+    <string name="a11y_move_up" comment="Screen-reader action to move an item one place up in a list that is otherwise reordered by dragging.">上移</string>
+    <string name="a11y_move_down" comment="Screen-reader action to move an item one place down in a list that is otherwise reordered by dragging.">下移</string>
+    <string name="a11y_wizard_step" comment="Screen-reader text for the step dots of a pump pairing or activation wizard, said again on every new step. %1$d=current step, %2$d=number of steps. Example: Step 3 of 7">第 %1$d 步，共 %2$d 步</string>
+    <string name="decrement">減少</string>
+    <string name="increment">增加</string>
     <string name="a11y_high">高</string>
     <string name="a11y_inrange">在範圍內</string>
     <string name="a11y_low">低</string>
@@ -193,11 +227,12 @@
     <string name="pump_wizard_profile_gate_pick">請選擇要在啟用時套用的設定檔。</string>
     <string name="pump_wizard_profile_gate_no_store">未建立任何設定檔。請開啟設定檔管理以建立一個，然後請再次開始啟用。</string>
     <string name="reset">重設</string>
-    <string name="profileswitch_ismissing">缺少 ProfileSwitch。請進行設定檔切換或按「啟用設定檔」以進行本地設定檔。</string>
+    <string name="profileswitch_ismissing">找不到設定檔切換紀錄。請切換設定檔，或在 LocalProfile 中按下「註冊設定檔」。</string>
     <string name="profile">檔案</string>
     <string name="percentage_label">百分比</string>
     <string name="timeshift_label">時間偏移</string>
-    <string name="confirm_remove_multiple_items">您確定要移除 %1$d 項目嗎</string>
+    <string name="confirm_remove_multiple_items">確定要移除 %1$d 個項目嗎？</string>
+    <string name="remove_not_on_master" comment="Shown on a client when removing records. %1$d = number of records the master does not have. Example: The master does not have 2 of these entries. They are not removed.">主手機沒有這些記錄中的 %1$d 筆，因此不會將其移除。</string>
     <string name="overview_treatment_label">治療</string>
     <string name="copytolocalprofile">從此設定檔建立新設定檔？</string>
     <string name="wear_wizard_settings">Wear 嚮導設定</string>
@@ -207,6 +242,9 @@
     <string name="login">登入</string>
     <string name="logout">登出</string>
     <string name="prime_fill">注射/填充</string>
+    <string name="prime_not_available">此幫浦會在啟用期間自動填充與排空。無法透過 AAPS 進行排空/填充。</string>
+    <string name="btn_status_cannula_change" comment="Button on the Cannula row of the overview status section. Opens the Prime/Fill dialog.">變更</string>
+    <string name="btn_status_insulin_fill" comment="Button on the Insulin row of the overview status section. Opens the Prime/Fill dialog.">填充</string>
     <string name="site_rotation">部位輪替</string>
     <string name="edit_site">編輯</string>
     <string name="select_arrow">選擇箭頭</string>
@@ -270,6 +308,7 @@
     <!--    Insulin / Concentration-->
     <string name="ins_concentration_confirmed">胰島素 %1$s 已確認</string>
     <string name="current_insulin">目前生效中</string>
+    <string name="insulin_will_be_activated" comment="Small caption above the name of an insulin the user picked that is not active yet. It becomes active when the user goes on.">將會啟用</string>
     <string name="change_insulin">變更</string>
     <string name="select_insulin_description">請選擇你要填入幫浦的胰島素。啟用/預充後將套用設定檔切換。</string>
     <string name="pump_insulin_cu">%1$.2f\u00a0CU</string>
@@ -308,8 +347,9 @@
     <string name="careportal_note_message">備註：%1$s</string>
     <string name="careportal_question_message">問題：%1$s</string>
     <string name="careportal_exercise_message">運動：%1$s</string>
+    <string name="careportal_pump_site_change_message" comment="Automation action that records a pump site change. %1$s = the note the user entered, may be empty. Example: Pump Site Change : new reservoir">幫浦注射部位更換：%1$s</string>
     <string name="careportal_pump_site_change">幫浦位置更改</string>
-    <string name="cgm_sensor_insert">傳感器插入</string>
+    <string name="cgm_sensor_insert">傳感器植入</string>
     <string name="careportal_pump_site_management">幫浦植入部位</string>
     <string name="careportal_cgm_site_management">CGM 植入部位</string>
     <string name="careportal_cgmsensorstart">傳感器啟動</string>
@@ -319,7 +359,7 @@
     <string name="careportal_profileswitch">設定檔切換</string>
     <string name="profile_management">設定檔</string>
     <string name="careportal_snackbolus">零食注射</string>
-    <string name="careportal_mealbolus">餐食注射</string>
+    <string name="careportal_mealbolus">用餐追加量</string>
     <string name="careportal_correctionbolus">修正注射</string>
     <string name="careportal_combobolus">組合注射</string>
     <string name="careportal_tempbasalstart">臨時基礎率開始</string>
@@ -330,6 +370,7 @@
     <string name="temporary_target">臨時目標</string>
     <string name="temporary_targets">臨時目標</string>
     <string name="running_mode">運行模式</string>
+    <string name="running_mode_desc">關閉或開啟循環、暫停循環，或中斷與幫浦的連線</string>
     <string name="running_mode_change_not_allowed">執行模式變更不可用</string>
     <string name="pump_reconnect">重新連線至幫浦</string>
     <string name="scene">情境</string>
@@ -340,6 +381,8 @@
     <string name="scene_active">作用中</string>
     <string name="scene_ended">場景已結束</string>
     <string name="scene_end_active">結束目前場景</string>
+    <string name="scene_skip_to_label" comment="Confirmation line shown above the name of the follow-up scene that will start instead">跳至</string>
+    <string name="scene_end_follow_up_not_started" comment="%1$s=name of the follow-up scene. Shown when ending a scene without starting its follow-up">後續 %1$s 不會啟動</string>
     <string name="scene_confirm_activate">要啟用場景 \"%1$s\" 嗎？</string>
     <string name="scene_confirm_deactivate">結束場景 \"%1$s\" 並還原變更？</string>
     <string name="scene_conflict_active_tt">目前的臨時目標將被取代</string>
@@ -355,7 +398,6 @@
     <string name="scene_action_careportal">記錄: %1$s</string>
     <string name="scene_management">情境</string>
     <string name="scene_management_desc">建立、編輯與管理場景</string>
-    <string name="scene_action_count">%1$d 個動作</string>
     <string name="scene_start_from_template">從範本開始</string>
     <string name="scene_editor_target">目標</string>
     <string name="scene_editor_tt_preset">臨時目標預設</string>
@@ -371,6 +413,8 @@
     <string name="scene_editor_enabled">啟用</string>
     <string name="scene_editor_disabled">停用</string>
     <string name="scene_summary">%1$d 個動作, %2$s</string>
+    <string name="scene_summary_with_chain" comment="%1$s=scene summary, %2$s=name of the scene that starts when this one ends. Example: 3 actions, 2 hours → Cooldown">%1$s → %2$s</string>
+    <string name="quicklaunch_tt_description" comment="Temp target preset on a QuickLaunch button. %1$s=target with unit, %2$s=duration. Example: 5.0 mmol/L, 45 min">%1$s, %2$s</string>
     <string name="scene_duration_indefinite">無限期（手動結束）</string>
     <string name="scene_some_actions_failed">部分動作失敗</string>
     <string name="scene_no_active">沒有作用中的場景</string>
@@ -382,6 +426,19 @@
     <string name="scene_lock_banner_control_disabled">主控端已停用遠端控制。重新在主控端啟用後，場景控制將會恢復。</string>
     <string name="master_offline_banner">無法連線到主裝置。連線恢復前，編輯功能已停用。</string>
     <string name="master_control_disabled_banner">Master 已停用遠端控制。在 Master 重新啟用之前，無法進行編輯。</string>
+    <string name="hardened_mode_on">強化模式已開啟</string>
+    <string name="hardened_mode_title">強化模式</string>
+    <string name="hardened_mode_info_open">關於強化模式</string>
+    <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">唯讀</string>
+    <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">餐點</string>
+    <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">照護者</string>
+    <string name="client_role_admin" comment="Short label of a client role on a segmented button: may also change settings and presets">管理員</string>
+    <string name="client_role_title">角色</string>
+    <string name="client_role_line" comment="%1$s = the role of this phone on the main phone, e.g. Meals">角色：%1$s</string>
+    <string name="client_roles_info_open">關於角色</string>
+    <string name="client_roles_info">每部配對的手機都有一個角色。主控手機會檢查每個指令的角色，手機只會顯示該角色允許的內容。變更角色後會立即生效，不必重新配對。\n\n唯讀：手機仍保持配對，但只會顯示資料。\n\n餐點：注射、注射嚮導、QuickWizard 和碳水化合物。也可以停止正在進行的注射。在此輸入的碳水化合物可能會使循環增加胰島素注射量。\n\n照護者：可執行 AAPS 使用者能執行的所有操作，例如臨時目標、設定檔和胰島素切換、循環模式、臨時基礎率、延長注射、場景、CarePortal 事件、校正和移除記錄。但無法變更設定或預設值。\n\n管理員：可執行所有操作，包括設定和預設值（QuickWizard、臨時目標預設值、場景、設定檔、自動化、胰島素）。</string>
+    <string name="client_read_only_banner">這部手機在主手機上處於唯讀模式。</string>
+    <string name="hardened_mode_info">主手機只接受來自配對用戶端的變更。它不會接受直接在 Nightscout 中進行的治療、臨時目標、設定檔變更、運作模式變更或刪除，例如在網站或其他 App 中進行的變更。強化模式開啟時，會隱藏接受 Nightscout 資料的設定。SMS 指令不受影響。\n\n主控手機仍會將所有資料上傳至 Nightscout，包括血糖。如果主控手機從 Nightscout 取得血糖，仍會從那裡接收血糖資料。\n\n若要在新的主控手機載入歷史資料，請在 NSClient 中使用完整同步。完整同步會載入 Nightscout 中的所有內容，包括設定檔。\n\n用戶端的遠端控制需要主控手機和配對用戶端都能正常連線至 Nightscout 的 WebSocket。簡易模式一律會開啟強化模式。若要關閉強化模式，請退出簡易模式，並在主控手機上關閉用戶端控制。</string>
     <string name="scene_lock_reason_master_offline">主裝置已中斷連線</string>
     <string name="scene_lock_reason_control_disabled">遠端控制已停用</string>
     <string name="scene_lock_reason_scene_active">請先停止正在執行的情境</string>
@@ -392,6 +449,7 @@
     <string name="clientcontrol_action_deactivate_scene">結束情境</string>
     <string name="clientcontrol_action_update_settings">更新設定</string>
     <string name="clientcontrol_action_deliver_bolus">施打注射</string>
+    <string name="clientcontrol_action_eat_reminder">變更用餐提醒</string>
     <!-- Client-control failure reasons (mapped from a FailureReason code on the showing device) -->
     <string name="clientcontrol_fail_not_paired">此裝置未與主裝置配對。</string>
     <string name="clientcontrol_fail_not_reachable">主裝置已離線。</string>
@@ -406,7 +464,14 @@
     <string name="clientcontrol_fail_scene_disabled">該情境已停用。</string>
     <string name="clientcontrol_fail_partial">部分動作無法套用。</string>
     <string name="clientcontrol_fail_execution">主裝置無法套用。</string>
+    <string name="clientcontrol_fail_cancelled">指令在執行前已取消。未傳送任何內容至幫浦。</string>
+    <string name="bolus_cancelled_no_insulin" comment="%1$s=why the command was dropped, e.g. the settings import message. Shown when a bolus was removed from the queue before it reached the pump.">大劑量已取消。未注射任何胰島素。\n%1$s</string>
+    <string name="command_cancelled_title" comment="Dialog title when a command was dropped before it reached the pump. Used instead of an error title, because nothing failed.">已取消</string>
+    <string name="smb_paused_for_bolus" comment="Loop status: why no SMB was given. The user is confirming a bolus that was calculated without this SMB.">有一筆注射正等待確認時，不會執行微量注射。</string>
+    <string name="smb_being_delivered_confirm_later" comment="Shown above the disabled OK button of the bolus dialogs. SMB = super micro bolus, given by the loop.">正在執行微量注射。完成後即可進行確認。</string>
     <string name="clientcontrol_fail_control_disabled">主控端已關閉遠端控制</string>
+    <string name="clientcontrol_fail_not_allowed_for_role">主手機上的角色不允許此操作。</string>
+    <string name="clientcontrol_fail_other_token">主機已拒絕：此手機使用與自身不同的權杖寫入 Nightscout。請在主機端移除此手機後再重新新增。</string>
     <string name="clientcontrol_fail_no_pending_bolus">已準備的注射已失效或被取代。請再輕觸按鈕一次。</string>
     <string name="clientcontrol_fail_bolus_compute">主裝置無法計算注射（缺少血糖／設定檔，或幫浦尚未就緒）。</string>
     <string name="clientcontrol_fail_internal">發生錯誤。</string>
@@ -438,7 +503,7 @@
     <string name="treatment_insulin_desc">手動注射</string>
     <string name="treatment_carbs_desc">僅記錄碳水化合物</string>
     <string name="treatment_calculator_desc">計算注射量</string>
-    <string name="insulin_management">胰島素</string>
+    <string name="insulin_management" comment="Name of the screen for editing insulin types (DIA, peak). Must NOT translate to the same word as overview_insulin_label, which names the bolus action - both can sit next to each other on the quick launch toolbar, and one of them delivers insulin.">胰島素設定</string>
     <string name="manage_insulin_desc">管理並啟用胰島素組態</string>
     <string name="concentration_disable_blocked">在存在非 U100 胰島素時無法停用濃度支援。請先移除所有非 U100 的胰島素組態，並切換至 U100 設定檔。</string>
     <string name="simple_mode_blocked_by_concentration">使用非 U100 胰島素時無法啟用簡易模式。請先切換為 U100 胰島素。</string>
@@ -455,11 +520,14 @@
     <string name="treatment_bg_check_desc">記錄血糖量測</string>
     <string name="treatment_exercise_desc">記錄運動活動</string>
     <string name="treatment_announcement_desc">發布公告</string>
-    <string name="treatment_sensor_insert_desc">記錄 CGM 傳感器插入</string>
+    <string name="treatment_sensor_insert_desc">記錄 CGM 傳感器植入</string>
     <string name="treatment_battery_change_desc">記錄幫浦電池更換</string>
     <string name="treatment_cannula_change_desc">記錄導管／輸注組更換</string>
     <string name="treatment_fill_desc">預充並填充導管</string>
     <string name="temp_basal">臨時基礎</string>
+    <string name="tbr_state_above_profile" comment="Spoken state of the temp basal chip when the running rate is higher than the profile basal. Said after the chip name: Temp basal, above profile.">高於設定檔</string>
+    <string name="tbr_state_below_profile" comment="Spoken state of the temp basal chip when the running rate is lower than the profile basal. Said after the chip name: Temp basal, below profile.">低於設定檔</string>
+    <string name="tbr_state_none" comment="Spoken state of the temp basal chip when no temp basal is running, or the running one equals the profile basal.">無</string>
     <string name="user_entry">使用者輸入</string>
     <string name="aaps">AAPS</string>
     <string name="glucosetype_finger">手指</string>
@@ -526,6 +594,7 @@
     <string name="absolute">絕對值</string>
     <string name="waitingforpumpresult">等待結果</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">目前不允許微量注射</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g 額外碳水化合物需要在 %2$d 分鐘內</string>
     <string name="basalrate">基礎率</string>
@@ -596,7 +665,7 @@
     <string name="uel_ns_queue_cleared">NS 佇列已清除</string>
     <string name="uel_ns_settings_copied">NS 設定已複製</string>
     <string name="uel_error_dialog_ok">錯誤對話框確定</string>
-    <string name="uel_error_dialog_mute">錯誤對話框靜音</string>
+    <string name="uel_error_dialog_mute">錯誤對話方塊靜音</string>
     <string name="uel_error_dialog_mute_5min">錯誤對話框靜音 5 分鐘</string>
     <string name="uel_objective_started">目標已開始</string>
     <string name="uel_objective_unstarted">目標未開始</string>
@@ -652,14 +721,16 @@
     <!-- Profile validation -->
     <string name="no_profile_selected">未選擇設定檔</string>
     <string name="missing_profile_name">缺少設定檔名稱</string>
+    <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s 複本</string>
     <string name="profile_not_saved_activate">設定檔未儲存。請先儲存設定檔再啟用。</string>
     <string name="profile_basal_not_compatible_with_pump">基礎率與目前的幫浦不相容，因此無法啟用。請降低百分比，或調整基礎率。</string>
+    <string name="profile_basal_below_pump_minimum">基礎率低於目前幫浦的最低值，無法啟用。請提高百分比或調整基礎率。</string>
     <string name="profile_pump_incompatible_label">幫浦限制</string>
     <string name="error_in_ic_values">IC 數值錯誤</string>
     <string name="error_in_isf_values">ISF 數值錯誤</string>
     <string name="error_in_basal_values">基礎率數值錯誤</string>
     <string name="error_in_target_values">目標值錯誤</string>
-    <string name="profile_name_contains_dot">部分設定檔名稱包含點號。\nNS 不支援此格式。\n將不會把設定檔上傳到 NS。</string>
+    <string name="profile_name_contains_dot">部分設定檔名稱含有句點。\nNS 不支援此格式。\n這些設定檔將不會上傳至 NS。</string>
     <string name="invalid_profile_not_accepted">來自 NS 的無效設定檔 %1$s 未被接受</string>
     <string name="errors">錯誤</string>
     <!-- Command Queue + readStatus reasons -->
@@ -688,6 +759,7 @@
     <string name="basal">基礎率</string>
     <string name="basalpct">基礎率 %</string>
     <string name="sensitivity">敏感度</string>
+    <string name="autosens_state_off" comment="Spoken state of the sensitivity chip when autosens is switched off. The chip still shows a percentage, so without this a screen reader cannot tell that the figure is not being applied. Said after the chip name: Sensitivity, autosens off, 112%.">自動敏感度調整 停用</string>
     <string name="isf_for_carbs">計算機與碳水化合物吸收的平均 ISF：%1$.1f</string>
     <string name="isf_profile">設定檔 ISF：%1$.1f</string>
     <string name="isf_variable">可變 ISF：%1$.1f</string>
@@ -715,9 +787,17 @@
     <string name="wizard_carb_time">碳水時間</string>
     <string name="carb_time_now">現在</string>
     <string name="change">變更</string>
+    <string name="label_with_colon" comment="A field name shown before its value, which follows on the same line. %1$s = field name. Example: Carb time:">%1$s:</string>
     <string name="grant">授予</string>
     <string name="set">設定</string>
     <string name="wizard_set_alarm">設定鬧鐘</string>
+    <string name="eat_reminder_title">用餐時間</string>
+    <string name="eat_reminder_countdown" comment="Time left until it is time to eat, as minutes:seconds. %1$d=minutes, %2$02d=seconds with two digits. Example: 12:05">%1$d:%2$02d</string>
+    <string name="eat_reminder_rings_at" comment="The running eat reminder in the notification stream. %1$s=time of day. Example: Rings at 19:25">將於 %1$s 響鈴</string>
+    <string name="eat_reminder_total_wait" comment="The whole wait of the eat reminder, from the start until it rings. Each +5 min makes it longer. %1$s=length with unit. Example: Total wait: 25 min">總等待時間：%1$s</string>
+    <string name="eat_reminder_rung">時間到了</string>
+    <string name="eat_reminder_extend" comment="Button that moves the eat reminder later. %1$d=minutes. Example: +5 min">+%1$d 分鐘</string>
+    <string name="eat_reminder_not_set">無法設定用餐提醒。請在 Android 設定中允許 AAPS 設定鬧鐘和提醒。</string>
     <string name="wizard_use_percentage">使用百分比</string>
     <string name="wizard_include_bg">包含血糖</string>
     <string name="wizard_include_tt">包含臨時目標</string>
@@ -725,7 +805,7 @@
     <string name="wizard_include_iob">包含活性胰島素</string>
     <string name="wizard_include_cob">包含 COB</string>
     <string name="wizard_calculation">計算</string>
-    <string name="no_action_selected">未選擇任何操作，無事發生</string>
+    <string name="no_action_selected">未選擇任何動作，不會執行任何操作。</string>
     <string name="carbs_removal_cob_limit" comment="Shown under the carbs field when removing carbs (a negative value). %1$d = grams of carbs currently on board, the maximum removable. Example: Max removal: 30 g (carbs on board)">最多移除：%1$d 克（COB）</string>
     <string name="wizard_no_insulin_required">不需要胰島素</string>
     <string name="wizard_no_actual_bg">沒有最近的血糖值可用於計算！</string>
@@ -747,7 +827,6 @@
     <string name="max_carbs_title">允許的最大碳水化合物 [g]</string>
     <string name="patient_type">患者類型</string>
     <!--    Protection-->
-    <string name="unlock_settings">解鎖設定</string>
     <!--    Pumps -->
     <string name="battery_label">電池</string>
     <string name="reservoir_label">儲存器</string>
@@ -776,6 +855,7 @@
     <string name="initializing">初始化中…</string>
     <string name="secs" comment="second short">%1$d 秒</string>
     <string name="warning" comment="Generic warning dialog title">警告</string>
+    <string name="critical" comment="Spoken severity of a status value that needs attention now, such as a cannula past its change day or a nearly empty reservoir. Said after the value: Cannula, 3 days, Critical.">嚴重</string>
     <string name="alert" comment="Generic alert dialog title">警示</string>
     <string name="retry" comment="Button label to retry a failed operation">重試</string>
     <string name="finish" comment="Button label to complete a wizard/setup flow">完成</string>
@@ -787,6 +867,7 @@
     <string name="limitingbasalratio">因 %2$s 限制最大基礎率為 %1$.2f U/h</string>
     <string name="pumplimit">幫浦限制</string>
     <string name="limitingpercentrate">因 %2$s 限制最大百分比速率為 %1$d%%</string>
+    <string name="percent_rate_recalculated" comment="A temp basal in percent is checked as an absolute rate. %1$d=percentage, %2$s=absolute rate, %3$s=current basal rate. Example: Percent rate 150% recalculated to 1.50 U/h with current basal 1.00 U/h">已依目前基礎率 %3$s U/h，將百分比速率 %1$d%% 重新計算為 %2$s U/h</string>
     <string name="itmustbepositivevalue">必須為正值</string>
     <string name="limitingbolus">因 %2$s 限制注射為 %1$.1f U</string>
     <!--    Dialogs-->
@@ -815,7 +896,7 @@
     <string name="export_result_message_exported">設定已匯出</string>
     <string name="export_result_message_failed">設定匯出失敗!</string>
     <string name="export_result_message_about_to_expire">設定已匯出: 密碼即將過期。請手動匯出並（重新）輸入密碼。</string>
-    <string name="export_result_message_expired">設定匯出已取消: 密碼已過期。請手動匯出並（重新）輸入!</string>
+    <string name="export_result_message_expired">設定匯出已取消：密碼已逾期。請手動匯出，並重新輸入密碼！</string>
     <string name="export_result_message_disabled">警告（自動化）: 設定匯出未啟用!</string>
     <!-- Cloud export -->
     <string name="export_cloud_success">雲端匯出成功</string>
@@ -873,7 +954,6 @@
     <string name="pump_paired" comment="26 characters max for translation">幫浦已配對</string>
     <!--    BlePreCheck-->
     <string name="ble_not_supported">不支援藍牙低功耗。</string>
-    <string name="ble_not_supported_or_not_paired">不支援藍牙低功耗或設備未配對。</string>
     <string name="ble_not_enabled">藍牙未啟用。</string>
     <string name="ble_permissions_missing">藍牙權限未授予。請在應用程式設定中授予。</string>
     <!--    Preferences -->
@@ -906,7 +986,7 @@
     <string name="reorder">重新排序</string>
     <string name="carousel_move_earlier" comment="Content description of the button that moves the centred carousel card one position towards the start of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">往前移動</string>
     <string name="carousel_move_later" comment="Content description of the button that moves the centred carousel card one position towards the end of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">往後移動</string>
-    <string name="carousel_show_card" comment="Screen-reader label for tapping a carousel card. The tap centres the card and shows its details below — it does not activate or apply anything.">顯示詳細資料</string>
+    <string name="carousel_show_card" comment="Screen-reader label for any control that only reveals more detail about the item next to it - a carousel card that shows its details below, or an info button that opens a tooltip. It never activates or applies anything.">顯示詳細資料</string>
     <string name="presets_changed_reorder_aborted">預設設定已在其他地方變更，新的排列順序未儲存。</string>
     <string name="carousel_position" comment="Compact position readout shown between the reorder buttons. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: 3 / 7">%1$d / %2$d</string>
     <string name="carousel_position_description" comment="Spoken form of carousel_position, read out by screen readers after each move. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: Position 3 of 7">第 %1$d 個，共 %2$d 個</string>
@@ -923,7 +1003,7 @@
     <string name="cannula">套管</string>
     <string name="patch_pump">貼片式幫浦</string>
     <!-- Site Rotation -->
-    <string name="select_location">請點選下方以選擇部位</string>
+    <string name="select_location">點選下方以選擇網站</string>
     <!-- About -->
     <string name="cta_dont_kill_my_app_info">不要關閉我的應用程式？</string>
     <string name="fabric_upload_disabled">異常日誌上傳已停用！</string>
@@ -969,7 +1049,8 @@
     <string name="unsaved_changes">未儲存的變更</string>
     <string name="unsaved_changes_message">你有未儲存的變更。要如何處理？</string>
     <string name="discard">捨棄</string>
-    <string name="ic_dynamic_label_warning">你的演算法可提供 IC 的動態計算。以下數值僅能在缺少資料時作為備援，或僅供參考</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">丟棄</string>
+    <string name="ic_dynamic_label_warning">你的演算法可以動態計算 IC。以下數值僅可在資料遺失時作為備用值，或僅供參考。</string>
     <string name="isf_dynamic_label_warning">你的演算法可提供 ISF 的動態計算。以下數值僅能在缺少資料時作為備援，或僅供參考</string>
     <string name="add_time_block">新增時段</string>
     <string name="remove_entry">移除項目</string>
@@ -986,6 +1067,8 @@
     <string name="wiki_search_offline">說明文件搜尋需要網際網路連線</string>
     <string name="no_search_results">找不到結果</string>
     <string name="search_plugin_disabled">外掛 %1$s 已停用</string>
+    <string name="search_recent">最近搜尋</string>
+    <string name="search_history_remove">從最近搜尋中移除</string>
     <!--    Food Management -->
     <string name="food_management">食物</string>
     <string name="food_deleted">食物已刪除</string>
@@ -1023,8 +1106,19 @@
     <string name="import_wrong_password">密碼錯誤</string>
     <string name="import_btn">匯入</string>
     <string name="import_anyway_btn">仍要匯入</string>
-    <string name="import_apply_title">設定已匯入</string>
-    <string name="import_apply_message">現在將套用已匯入的設定。變更的外掛將會重新啟動。</string>
+    <string name="import_apply_title">要套用匯入的設定嗎？</string>
+    <!--
+      Worded as labelled counts rather than "%1$d settings will change", because the count can be 1
+      and this screen is shared with iOS and desktop - Android <plurals> are read with rh.gq(), which
+      only exists on Android. A label and a number agree with any quantity in any language.
+    -->
+    <string name="import_apply_message" comment="%1$d=how many settings change. Example: Settings to change: 34.">將變更 %1$d 項設定。已變更的外掛程式將會重新啟動。</string>
+    <string name="import_apply_message_pump_kept" comment="%1$d=how many settings change, %2$d=how many pump settings are left untouched. Example: Settings to change: 34. Pump settings kept: 6.">將變更 %1$d 項設定。已保留 %2$d 項幫浦設定，因此你的幫浦可以繼續運作。</string>
+    <string name="import_pump_fell_back" comment="%1$s=name of the pump driver now active, e.g. Virtual pump. Shown when an import left no pump selected.">匯入的設定所選擇的幫浦不在此手機上。現在已啟用 %1$s — 請檢查你的幫浦設定。</string>
+    <string name="import_insulin_added" comment="%1$s=insulin name(s) from the old backup, e.g. Free-Peak Oref 38m 6h U100. Shown after importing a backup from AAPS 3.x.">已從備份新增至你的胰島素清單：%1$s。目前尚未使用：請在註冊設定檔時選擇正確的胰島素，並務必在 Nightscout 下載較舊的治療資料之前完成。</string>
+    <string name="import_applying">正在套用設定……</string>
+    <string name="import_replace_pump_settings">同時取代幫浦設定</string>
+    <string name="import_replace_pump_settings_summary">關閉此選項，可保留目前與此手機配對的幫浦。若要還原到新手機，且使用相同的幫浦，請開啟此選項。</string>
     <string name="import_apply_waiting">正在等待幫浦…</string>
     <string name="import_apply_pump_busy">幫浦仍在忙碌中，因此未套用設定。</string>
     <string name="import_apply_retry_question">要現在再試一次嗎？</string>
@@ -1052,7 +1146,6 @@
     <string name="graph_bg">血糖圖表</string>
     <string name="graph_height">圖表高度 [dp]</string>
     <string name="predictions_shortname" comment="Short label for Predictions graph series">預測</string>
-    <string name="basal_shortname" comment="Short label for Basal, used in graph labels">BAS</string>
     <!-- Graph series short names (used as graph labels, keep very short) -->
     <string name="deviation_shortname" comment="Short label for Deviations graph series">DEV</string>
     <string name="activity_shortname" comment="Short label for Activity graph series">ACT</string>
@@ -1063,6 +1156,19 @@
     <string name="sensitivity_shortname" comment="Short label for Sensitivity/Autosens graph series">SENS%</string>
     <string name="variable_sensitivity_shortname" comment="Short label for Variable Sensitivity graph series">VSENS</string>
     <string name="steps_shortname" comment="Short label for Steps graph series">STEPS</string>
+    <!-- Graph series full names (used in the graph settings, where there is room) -->
+    <string name="graph_series_iob">體內胰島素</string>
+    <string name="graph_series_abs_insulin" comment="IOB including the scheduled basal, not only the difference to it">絕對胰島素</string>
+    <string name="graph_series_cob">體內碳水化合物</string>
+    <string name="graph_series_bgi">血糖影響</string>
+    <string name="graph_series_deviations">偏差</string>
+    <string name="graph_series_sensitivity" comment="Graph of the autosens ratio: how sensitive to insulin the user is now compared to the profile">敏感度變化</string>
+    <string name="graph_series_variable_sens">可變敏感度</string>
+    <string name="graph_series_deviation_slope">偏差斜率</string>
+    <string name="graph_series_heart_rate">心率</string>
+    <string name="graph_series_steps">步數</string>
+    <string name="graph_series_activity" comment="Insulin activity: how fast insulin is working now. Not physical exercise.">作用程度</string>
+    <string name="graph_series_predictions">預測</string>
     <string name="units_days">天</string>
     <string name="units_format_days">%1$d 天</string>
     <string name="units_format_days_range">%1$d 天 (%2$d - %3$d)</string>
@@ -1089,6 +1195,7 @@
     <string name="units_format_min">%1$d 分鐘</string>
     <string name="units_format_min_range">%1$d 分鐘 (%2$d - %3$d)</string>
     <string name="units_format_percent">%1$d%%</string>
+    <string name="units_format_percent_value" comment="A percentage. %1$s=the number, already formatted, can have decimals. Example: 52.3%">%1$s%%</string>
     <string name="units_format_percent_range">%1$d%% (%2$d - %3$d)</string>
     <string name="units_format_sec">%1$d 秒</string>
     <string name="units_format_sec_range">%1$d 秒 (%2$d - %3$d)</string>
@@ -1104,4 +1211,6 @@
     <string name="units_sec">秒</string>
     <string name="units_years">年</string>
     <string name="prefs_range_title">可視化範圍</string>
+    <string name="pump_stopped_bolus" comment="%1$s=insulin given, with unit. Example: 0.30 U">幫浦在注射了 %1$s 後停止注射。下次注射前請先檢查幫浦。</string>
+    <string name="secrets_not_protected">這台電腦上找不到系統金鑰儲存區。用來保護設定和與主控裝置配對的金鑰，會儲存在資料旁的檔案中，因此任何取得您檔案副本的人，也會取得這些金鑰。在 Linux 上，請安裝並啟動金鑰環（例如 GNOME Keyring 或 KWallet），然後重新啟動 AAPS。</string>
 </resources>

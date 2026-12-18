@@ -8,8 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.BitmapFactory
-import android.media.AudioManager
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -24,6 +22,7 @@ import app.aaps.core.interfaces.notifications.SystemNotificationPlatform
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.implementation.R
 import app.aaps.implementation.androidNotification.AlarmNotificationManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -85,11 +84,15 @@ class AndroidSystemNotificationPlatform(
     override fun show(notification: AapsNotification, title: String) {
         ensureStarted()
         if (notification.level == NotificationLevel.URGENT && notification.sound != null) {
+            // Since Android 14 ongoing notifications can be swiped away from the shade.
+            // Dismissing on swipe stops AlarmSoundPlayer for actionless alarms; alarms carrying
+            // unanswered actions stay alive on swipe, matching IosSystemNotificationPlatform.
             alarmNotificationManager().postSilentAlarmNotification(
                 notificationKey = notification.instanceKey,
                 title = title,
                 body = notification.text,
-                urgent = true
+                urgent = true,
+                deleteIntent = if (notification.actions.isEmpty()) deleteIntent(notification.instanceKey) else null
             )
         } else if (preferences.get(BooleanKey.AlertUrgentAsAndroidNotification) && notification.actions.isEmpty()) {
             raiseSystemNotification(notification, title)
@@ -146,7 +149,7 @@ class AndroidSystemNotificationPlatform(
         started = true
 
         notificationManager.createNotificationChannel(
-            NotificationChannel(NotificationManager.CHANNEL_ID, NotificationManager.CHANNEL_ID, AndroidNotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(NotificationManager.CHANNEL_ID, context.getString(R.string.notifications_channel_name), AndroidNotificationManager.IMPORTANCE_HIGH)
         )
 
         val filter = IntentFilter(NotificationManager.DISMISS_ACTION)
@@ -169,12 +172,8 @@ class AndroidSystemNotificationPlatform(
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setDeleteIntent(deleteIntent(n.instanceKey))
             .setContentIntent(notificationHolder().openAppIntent())
-        if (n.level == NotificationLevel.URGENT) {
-            builder.setVibrate(longArrayOf(1000, 1000, 1000, 1000))
-                .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioManager.STREAM_ALARM)
-        } else {
-            builder.setVibrate(longArrayOf(0, 100, 50, 100, 50))
-        }
+        // No setVibrate or setSound here: since Android 8 the channel decides both, and these were
+        // ignored (#5217). Audible alarms go through AlarmNotificationManager.
         // Keyed by instanceKey, which the registry also cancels by. For everything that cannot appear
         // twice that is the same number as before (instanceKey == id.ordinal); for the few that can, it
         // is what stops a second one replacing the first in the tray.
@@ -182,7 +181,10 @@ class AndroidSystemNotificationPlatform(
     }
 
     private fun deleteIntent(instanceKey: Int): PendingIntent {
-        val intent = Intent(NotificationManager.DISMISS_ACTION).putExtra(EXTRA_INSTANCE_KEY, instanceKey)
+        // With a package the broadcast is explicit. An implicit one from a PendingIntent never reaches the
+        // dismiss receiver, which is registered as not exported, on Android 14 and newer: the swipe in the
+        // tray or on the watch took the system notification away, but the registry kept it.
+        val intent = Intent(NotificationManager.DISMISS_ACTION).setPackage(context.packageName).putExtra(EXTRA_INSTANCE_KEY, instanceKey)
         return PendingIntent.getBroadcast(
             context, instanceKey, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

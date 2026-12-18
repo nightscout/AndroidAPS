@@ -114,6 +114,18 @@ class DesktopClientConfigOptionsTest {
         assertEquals(listOf("AAPSClient", "AAPSClient2", "AAPSClient3"), names)
     }
 
+    /** A one-use option: found once, and the file is gone after that. */
+    @Test
+    fun `useOnce finds the marker once and deletes it`() {
+        assertFalse(config.useOnce(ExternalOptions.FULL_SYNC_ALL), "no file, nothing to use")
+
+        createMarker(ExternalOptions.FULL_SYNC_ALL)
+
+        assertTrue(config.useOnce(ExternalOptions.FULL_SYNC_ALL))
+        assertFalse(File(extraDir, ExternalOptions.FULL_SYNC_ALL.filename).exists(), "the file is deleted")
+        assertFalse(config.useOnce(ExternalOptions.FULL_SYNC_ALL), "and so it works only once")
+    }
+
     /**
      * Init progress must not close a reconfiguration window it does not own.
      *

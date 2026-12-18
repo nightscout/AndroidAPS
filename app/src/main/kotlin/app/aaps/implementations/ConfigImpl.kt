@@ -1,7 +1,5 @@
 package app.aaps.implementations
 
-import app.aaps.core.keys.interfaces.AppPlatform
-import app.aaps.core.keys.interfaces.TextRef
 import android.os.Build
 import app.aaps.BuildConfig
 import app.aaps.R
@@ -9,9 +7,12 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.interfaces.maintenance.FileListProvider
+import app.aaps.core.keys.interfaces.AppPlatform
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.di.ExternalOptionsOverride
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import dev.zacsweers.metro.Inject
 
 // @Singleton (not @Reusable): Config owns the single app-global init-progress flow that
 // ComposeMainActivity's splash gate observes; a guaranteed single instance keeps that flow shared
@@ -35,7 +35,7 @@ class ConfigImpl(
     private val externalOptionsOverride: ExternalOptionsOverride
 ) : Config {
 
-    override val SUPPORTED_NS_VERSION = 150000 // 15.0.0
+    override val SUPPORTED_NS_VERSION = 150009 // 15.0.9
     override val APS = BuildConfig.FLAVOR == "full"
     override val AAPSCLIENT = BuildConfig.FLAVOR == "aapsclient" || BuildConfig.FLAVOR == "aapsclient2" || BuildConfig.FLAVOR == "aapsclient3"
     override val AAPSCLIENT1 = BuildConfig.FLAVOR == "aapsclient"
@@ -52,6 +52,9 @@ class ConfigImpl(
     override val BUILD_TYPE: String = BuildConfig.BUILD_TYPE
     override val PLATFORM: String = "Android"
     override val platform: AppPlatform = AppPlatform.Android
+
+    // App languages (LocaleManager) came with Android 13; see MainApp.applyAppLanguage
+    override val supportsAppLanguage: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     override val VERSION: String = BuildConfig.VERSION
     override val APPLICATION_ID: String = BuildConfig.APPLICATION_ID
     override val DEBUG = BuildConfig.DEBUG
@@ -94,7 +97,18 @@ class ConfigImpl(
         _initSnackbarFlow.tryEmit(message)
     }
 
-    private val enabledOptionsCache = mutableMapOf<ExternalOptions, Boolean>()
+    /**
+     * The names of the marker files in the extra directory, read once for the life of the process. Reading them lists
+     * the AAPS directory and the extra directory through the Storage Access Framework: binder calls to the document
+     * provider that can take seconds. They used to run once per option, on whatever thread asked first, and the first
+     * one ran on the main thread at app start (ANR, Crashlytics 2026-11). Two threads reading at once both list the
+     * directory and get the same names, so no lock is needed.
+     */
+    @Volatile private var markerFiles: Set<String>? = null
+
+    private fun markerFiles(): Set<String> =
+        markerFiles ?: (fileListProvider().ensureExtraDirExists()?.listFiles()?.mapNotNull { it.name }?.toSet() ?: emptySet())
+            .also { markerFiles = it }
 
     override fun isEngineeringModeOrRelease(): Boolean = if (!APS) true else isEngineeringMode() || !isDev()
     override fun isEngineeringMode(): Boolean = isEnabled(ExternalOptions.ENGINEERING_MODE)
@@ -103,8 +117,13 @@ class ConfigImpl(
     // want between tests, so a cached answer from the first one would stick for the whole run. The file
     // lookup below stays cached - that really is fixed for the life of the process.
     override fun isEnabled(option: ExternalOptions): Boolean =
-        option in externalOptionsOverride.enabled() ||
-            enabledOptionsCache.getOrPut(option) {
-                fileListProvider().ensureExtraDirExists()?.findFile(option.filename) != null
-            }
+        option in externalOptionsOverride.enabled() || option.filename in markerFiles()
+
+    override fun useOnce(option: ExternalOptions): Boolean {
+        if (option in externalOptionsOverride.enabled()) return true
+        val file = fileListProvider().ensureExtraDirExists()?.findFile(option.filename) ?: return false
+        // isEnabled reads the names kept since app start: it must not keep saying yes once the file is gone.
+        if (file.delete()) markerFiles = markerFiles?.minus(option.filename)
+        return true
+    }
 }

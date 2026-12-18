@@ -23,7 +23,6 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.workflow.LoggingWorker
@@ -82,7 +81,6 @@ class InstaraPlugin(
         // a BG source plugin always names itself
         title = pluginDescription.pluginName!!,
         items = listOf(
-            BooleanKey.BgSourceUploadToNs,
             InstaraBooleanKey.HistoryRequestEnabled
         ),
         icon = pluginDescription.icon

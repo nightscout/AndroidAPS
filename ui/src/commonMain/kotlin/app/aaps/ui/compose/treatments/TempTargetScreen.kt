@@ -18,9 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.time.T
-import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.ui.CoreUiStrings
@@ -40,12 +37,11 @@ import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.LocalProfileUtil
 import app.aaps.core.ui.compose.ToolbarConfig
-import app.aaps.core.ui.compose.dialogs.OkCancelDialog
+import app.aaps.core.ui.compose.dialogs.RecordRemovalDialog
 import app.aaps.core.ui.compose.icons.Ns
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.extensions.highValueToUnitsToString
 import app.aaps.core.ui.extensions.lowValueToUnitsToString
-import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.components.ContentContainer
 import app.aaps.ui.compose.treatments.viewmodels.TempTargetViewModel
 
@@ -69,10 +65,6 @@ fun TempTargetScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Dialog state
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var deleteDialogMessage by remember { mutableStateOf("") }
-
     val currentlyActiveTarget = remember(uiState.tempTargets) {
         viewModel.getActiveTarget()
     }
@@ -82,28 +74,13 @@ fun TempTargetScreen(
         setToolbarConfig(
             viewModel.getToolbarConfig(
                 onNavigateBack = onNavigateBack,
-                onDeleteClick = {
-                    if (uiState.selectedItems.isNotEmpty()) {
-                        deleteDialogMessage = viewModel.getDeleteConfirmationMessage()
-                        showDeleteDialog = true
-                    }
-                }
+                onDeleteClick = { viewModel.requestDelete() }
             )
         )
     }
 
-    // Delete confirmation dialog
-    if (showDeleteDialog) {
-        OkCancelDialog(
-            title = viewModel.rh.gs(CoreUiStrings.removerecord),
-            message = deleteDialogMessage,
-            onConfirm = {
-                viewModel.deleteSelected()
-                showDeleteDialog = false
-            },
-            onDismiss = { showDeleteDialog = false }
-        )
-    }
+    // Delete confirmation, written by the master
+    RecordRemovalDialog(removal = viewModel.removal, onApplied = { viewModel.onRemoved() })
 
     AapsTheme {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -141,7 +118,6 @@ fun TempTargetScreen(
                                     viewModel.enterSelectionMode(tt)
                                 }
                             },
-                            rh = viewModel.rh,
                             translator = translator,
                             decimalFormatter = decimalFormatter
                         )
@@ -162,7 +138,6 @@ private fun TempTargetItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
-    rh: TextResolver,
     translator: Translator,
     decimalFormatter: DecimalFormatter
 ) {
@@ -176,7 +151,9 @@ private fun TempTargetItem(
             .padding(horizontal = 2.dp)
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = onLongPress
+                onLongClick = onLongPress,
+                // Long press is the only way into remove mode; TalkBack says "double-tap and hold to Remove".
+                onLongClickLabel = stringResource(CoreUiStrings.remove)
             ),
         selected = isSelected
     ) {
@@ -190,8 +167,9 @@ private fun TempTargetItem(
             // Time range, targets, duration, reason - all in one compact format
             Text(
                 text = buildString {
-                    // Time range
-                    append(dateUtil.timeRangeString(tempTarget.timestamp, tempTarget.end))
+                    // Time range. A target without an end (a scene without a duration) shows only its start.
+                    if (tempTarget.hasEnd) append(dateUtil.timeRangeString(tempTarget.timestamp, tempTarget.end))
+                    else append(dateUtil.timeString(tempTarget.timestamp))
                     append(" ")
                     // Targets - show only one value if low and high are the same
                     if (tempTarget.lowTarget == tempTarget.highTarget) {
@@ -203,9 +181,11 @@ private fun TempTargetItem(
                     }
                     append(" ")
                     // Duration
-                    append(T.msecs(tempTarget.duration).mins().toInt())
-                    append(rh.gs(CoreUiStrings.units_min))
-                    append(" ")
+                    if (tempTarget.hasEnd) {
+                        append(T.msecs(tempTarget.duration).mins().toInt())
+                        append(stringResource(CoreUiStrings.units_min))
+                        append(" ")
+                    }
                     // Reason (without "Reason:" label)
                     append(translator.translate(tempTarget.reason))
                 },

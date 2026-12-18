@@ -76,7 +76,7 @@ internal class LoadLastModificationWorkerTest : TestBaseWithProfile() {
         nsClientV3Plugin = NSClientV3Plugin(
             aapsLogger, rh, preferences, rxBus,
             receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
-            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock(), mock()
+            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock(), mock(), mock(), mock()
         )
         nsClientV3Plugin.newestDataOnServer = null
     }
@@ -113,7 +113,7 @@ internal class LoadLastModificationWorkerTest : TestBaseWithProfile() {
                 treatments = now - 2000,
                 devicestatus = now - 3000,
                 profile = now - 4000,
-                foods = 5
+                food = 5
             )
         )
         whenever(nsAndroidClient.getLastModified()).thenReturn(lastModified)
@@ -126,7 +126,7 @@ internal class LoadLastModificationWorkerTest : TestBaseWithProfile() {
         assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.treatments).isEqualTo(now - 2000)
         assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.devicestatus).isEqualTo(now - 3000)
         assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.profile).isEqualTo(now - 4000)
-        assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.foods).isEqualTo(5)
+        assertThat(nsClientV3Plugin.newestDataOnServer?.collections?.food).isEqualTo(5)
     }
 
     @Test

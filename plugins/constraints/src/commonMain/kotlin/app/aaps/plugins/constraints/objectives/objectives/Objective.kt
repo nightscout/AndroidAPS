@@ -1,15 +1,14 @@
 package app.aaps.plugins.constraints.objectives.objectives
 
-import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.plugins.constraints.ConstraintsStrings
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.plugins.constraints.ConstraintsStrings
 import app.aaps.plugins.constraints.objectives.keys.ObjectivesBooleanComposedKey
 import app.aaps.plugins.constraints.objectives.keys.ObjectivesLongComposedKey
 import kotlinx.coroutines.Runnable
-import kotlin.math.floor
 import kotlin.time.Clock
 
 abstract class Objective(
@@ -48,14 +47,14 @@ abstract class Objective(
 
     suspend fun isCompleted(): Boolean {
         for (task in tasks) {
-            if (!task.shouldBeIgnored() && !task.isCompleted()) return false
+            if (!task.isCompleted()) return false
         }
         return true
     }
 
     suspend fun isCompleted(trueTime: Long): Boolean {
         for (task in tasks) {
-            if (!task.shouldBeIgnored() && !task.isCompleted(trueTime)) return false
+            if (!task.isCompleted(trueTime)) return false
         }
         return true
     }
@@ -86,8 +85,6 @@ abstract class Objective(
             this.learned.add(learned)
             return this
         }
-
-        open fun shouldBeIgnored(): Boolean = false
     }
 
     inner class MinimumDurationTask internal constructor(objective: Objective, private val minimumDuration: Long) : Task(objective, ConstraintsStrings.time_elapsed) {

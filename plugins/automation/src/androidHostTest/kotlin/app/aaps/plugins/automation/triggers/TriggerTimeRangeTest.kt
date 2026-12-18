@@ -1,11 +1,11 @@
 package app.aaps.plugins.automation.triggers
 
-import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.core.interfaces.utils.MidnightTime
-import app.aaps.plugins.automation.R
+import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.plugins.automation.asJsonObject
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
@@ -18,9 +18,8 @@ class TriggerTimeRangeTest : TriggerTestBase() {
     @BeforeEach
     fun mock() {
         now = 754 // in minutes from midnight
-        val nowMills = MidnightTime.calcMidnightPlusMinutes(now.toInt())
+        val nowMills = MidnightTime.plusMinutes(now.toInt(), TimeZone.currentSystemDefault())
         whenever(dateUtil.now()).thenReturn(nowMills)
-        whenever(rh.gs(AutomationStrings.timerange_value)).thenReturn("Time is between %1\$s and %2\$s")
     }
 
     @Test

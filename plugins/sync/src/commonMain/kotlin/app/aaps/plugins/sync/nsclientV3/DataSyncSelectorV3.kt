@@ -13,7 +13,6 @@ import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.sync.DataSyncSelector
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.sync.nsclientV3.extensions.onlyNsIdAdded
@@ -44,8 +43,7 @@ class DataSyncSelectorV3(
         var carbsRemaining: Long = -1L,
         var bcrRemaining: Long = -1L,
         var ttsRemaining: Long = -1L,
-// NSCv3 doesn't support food update
-//        var foodsRemaining: Long = -1L,
+        var foodsRemaining: Long = -1L,
         var gvsRemaining: Long = -1L,
         var calsRemaining: Long = -1L,
         var tesRemaining: Long = -1L,
@@ -62,8 +60,7 @@ class DataSyncSelectorV3(
                 carbsRemaining +
                 bcrRemaining +
                 ttsRemaining +
-// NSCv3 doesn't support food update
-//                foodsRemaining +
+                foodsRemaining +
                 gvsRemaining +
                 calsRemaining +
                 tesRemaining +
@@ -80,17 +77,21 @@ class DataSyncSelectorV3(
 
     override fun queueSize(): Long = queueCounter.size()
 
-    val bgUploadEnabled @OpenForTesting get() = preferences.get(BooleanKey.BgSourceUploadToNs) && activePlugin.activeBgSource !is NSClientSource
+    /** The master uploads every BG, except when Nightscout is its BG source: then the BG came from there. */
+    val bgUploadEnabled @OpenForTesting get() = activePlugin.activeBgSource !is NSClientSource
 
     override suspend fun doUpload() {
         nsClientRepository.updateStatus(nsClientV3Plugin().status)
-        if ((config.AAPSCLIENT || preferences.get(BooleanKey.NsClientUploadData)) && !isPaused) {
+        // A client uploads nothing. Everything it does goes to the master through the settings collection, and the
+        // master writes the records. What is left on a client stays on the phone: a note like "AndroidAPS started",
+        // or a change it would only send back (a record from NS shortened or removed here). Its NS token may also
+        // be allowed to write to settings only. A master always uploads, unless the user paused the sync.
+        if (!config.AAPSCLIENT && !isPaused) {
             queueCounter.bolusesRemaining = (persistenceLayer.getLastBolusId() ?: 0L) - preferences.get(NsclientLongKey.BolusLastSyncedId)
             queueCounter.carbsRemaining = (persistenceLayer.getLastCarbsId() ?: 0L) - preferences.get(NsclientLongKey.CarbsLastSyncedId)
             queueCounter.bcrRemaining = (persistenceLayer.getLastBolusCalculatorResultId() ?: 0L) - preferences.get(NsclientLongKey.BolusCalculatorLastSyncedId)
             queueCounter.ttsRemaining = (persistenceLayer.getLastTemporaryTargetId() ?: 0L) - preferences.get(NsclientLongKey.TemporaryTargetLastSyncedId)
-// NSCv3 doesn't support food update
-//            queueCounter.foodsRemaining = (persistenceLayer.getLastFoodId() ?: 0L) - preferences.get(NsclientLongKey.FoodLastSyncedId)
+            queueCounter.foodsRemaining = (persistenceLayer.getLastFoodId() ?: 0L) - preferences.get(NsclientLongKey.FoodLastSyncedId)
             queueCounter.gvsRemaining = (persistenceLayer.getLastGlucoseValueId() ?: 0L) - preferences.get(NsclientLongKey.GlucoseValueLastSyncedId)
             queueCounter.calsRemaining = (persistenceLayer.getLastCalibrationEntryId() ?: 0L) - preferences.get(NsclientLongKey.CalibrationEntryLastSyncedId)
             queueCounter.tesRemaining = (persistenceLayer.getLastTherapyEventId() ?: 0L) - preferences.get(NsclientLongKey.TherapyEventLastSyncedId)
@@ -111,8 +112,7 @@ class DataSyncSelectorV3(
             processChangedProfileSwitches()
             processChangedEffectiveProfileSwitches()
             processChangedTempTargets()
-// NSCv3 doesn't support food update
-//            processChangedFoods()
+            processChangedFoods()
             processChangedTherapyEvents()
             processChangedDeviceStatuses()
             processChangedRunningModes()
@@ -388,50 +388,70 @@ class DataSyncSelectorV3(
             aapsLogger.info(LTag.NSCLIENT, "TemporaryTarget: from=$firstId to=$lastId ignored=$ignored added=$added updated=$updated")
     }
 
-    /*
-        @OpenForTesting
-        fun confirmLastFoodIdIfGreater(lastSynced: Long) {
-            if (lastSynced > preferences.get(NsclientLongKey.FoodLastSyncedId)) {
-                preferences.put(NsclientLongKey.FoodLastSyncedId, lastSynced)
-            }
+    @OpenForTesting
+    fun confirmLastFoodIdIfGreater(lastSynced: Long) {
+        if (lastSynced > preferences.get(NsclientLongKey.FoodLastSyncedId)) {
+            preferences.put(NsclientLongKey.FoodLastSyncedId, lastSynced)
         }
+    }
 
-        @OpenForTesting
-        suspend fun processChangedFoods() {
-            var cont = true
-            while (cont) {
-                if (isPaused) return
-                val lastDbId = persistenceLayer.getLastFoodId() ?: 0L
-                var startId = preferences.get(NsclientLongKey.FoodLastSyncedId)
-                if (startId > lastDbId) {
-                    aapsLogger.info(LTag.NSCLIENT, "Resetting startId: $startId lastDbId: $lastDbId")
-                    preferences.put(NsclientLongKey.FoodLastSyncedId, 0)
-                    startId = 0
-                }
-                queueCounter.foodsRemaining = lastDbId - startId
-                nsClientRepository.updateQueueSize(queueCounter.size())
-                persistenceLayer.getNextSyncElementFood(startId)?.let { food ->
-                    when {
-                        // new record with existing NS id => must be coming from NS => ignore
-                        food.first.id == food.second.id && food.first.ids.nightscoutId != null ->
-                            aapsLogger.info(LTag.NSCLIENT, "Ignoring Food. Loaded from NS: ${food.second.id} ")
-                        // only NsId changed, no need to upload
-                        food.first.onlyNsIdAdded(food.second)                                  ->
-                            aapsLogger.info(LTag.NSCLIENT, "Ignoring Food. Only NS id changed ID: ${food.second.id} ")
-                        // without nsId = create new
-                        food.first.ids.nightscoutId == null                                    ->
-                            cont = nsClientV3Plugin().nsAdd("food", DataSyncSelector.PairFood(food.first, food.second.id), "$startId/$lastDbId") == true
-                        // with nsId = update
-                        food.first.ids.nightscoutId != null                                    ->
-                            cont = nsClientV3Plugin().nsUpdate("food", DataSyncSelector.PairFood(food.first, food.second.id), "$startId/$lastDbId") == true
+    @OpenForTesting
+    suspend fun processChangedFoods() {
+        var cont = true
+        var ignored = 0
+        var added = 0
+        var updated = 0
+        var lastId = 0L
+        val firstId = preferences.get(NsclientLongKey.FoodLastSyncedId)
+        while (cont) {
+            if (isPaused) return
+            val lastDbId = persistenceLayer.getLastFoodId() ?: 0L
+            var startId = preferences.get(NsclientLongKey.FoodLastSyncedId)
+            if (startId > lastDbId) {
+                aapsLogger.info(LTag.NSCLIENT, "Resetting startId: $startId lastDbId: $lastDbId")
+                preferences.put(NsclientLongKey.FoodLastSyncedId, 0)
+                startId = 0
+            }
+            queueCounter.foodsRemaining = lastDbId - startId
+            nsClientRepository.updateQueueSize(queueCounter.size())
+            persistenceLayer.getNextSyncElementFood(startId)?.let { food ->
+                lastId = food.second.id
+                when {
+                    // new record with existing NS id => must be coming from NS => ignore
+                    food.first.id == food.second.id && food.first.ids.nightscoutId != null -> {
+                        aapsLogger.debug(LTag.NSCLIENT_SYNC, "Ignoring Food. Loaded from NS: ${food.second.id}")
+                        ignored++
                     }
-                    if (cont) confirmLastFoodIdIfGreater(food.second.id)
-                } ?: run {
-                    cont = false
+                    // only NsId changed, no need to upload
+                    food.first.onlyNsIdAdded(food.second)                                  -> {
+                        aapsLogger.debug(LTag.NSCLIENT_SYNC, "Ignoring Food. Only NS id changed: ${food.second.id}")
+                        ignored++
+                    }
+                    // removed before it reached NS: there is nothing to remove there
+                    !food.first.isValid && food.first.ids.nightscoutId == null             -> {
+                        aapsLogger.debug(LTag.NSCLIENT_SYNC, "Ignoring Food. Removed before upload: ${food.second.id}")
+                        ignored++
+                    }
+                    // without nsId = create new
+                    food.first.ids.nightscoutId == null                                    -> {
+                        cont = nsClientV3Plugin().nsAdd("food", DataSyncSelector.PairFood(food.first, food.second.id), "$startId/$lastDbId") == true
+                        if (cont) added++
+                    }
+                    // with nsId = update, or remove when it is not valid
+                    else                                                                   -> {
+                        cont = nsClientV3Plugin().nsUpdate("food", DataSyncSelector.PairFood(food.first, food.second.id), "$startId/$lastDbId") == true
+                        if (cont) updated++
+                    }
                 }
+                if (cont) confirmLastFoodIdIfGreater(food.second.id)
+            } ?: run {
+                cont = false
             }
         }
-    */
+        if (ignored + added + updated > 0)
+            aapsLogger.info(LTag.NSCLIENT, "Food: from=$firstId to=$lastId ignored=$ignored added=$added updated=$updated")
+    }
+
     @OpenForTesting
     fun confirmLastGlucoseValueIdIfGreater(lastSynced: Long) {
         if (lastSynced > preferences.get(NsclientLongKey.GlucoseValueLastSyncedId)) {
@@ -963,10 +983,6 @@ class DataSyncSelectorV3(
     @OpenForTesting
     suspend fun processChangedProfileStore() {
         if (isPaused) return
-        // The master owns the profile store in Nightscout. A client only ever mirrors a list it got
-        // from somewhere else, so uploading it would push the master's own data back at it — or, worse,
-        // publish a client-side edit to Nightscout behind the master's back.
-        if (config.AAPSCLIENT) return
         val lastSync = preferences.get(NsclientLongKey.ProfileStoreLastSyncedId)
         val lastChange = preferences.get(LongNonKey.LocalProfileLastChange)
         if (lastChange == 0L) return

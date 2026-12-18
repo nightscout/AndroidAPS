@@ -1,11 +1,7 @@
 import kotlin.math.min
 
 plugins {
-    id("kmp-test-defaults")
-    kotlin("multiplatform")
-    // NOT com.android.library. AGP 9 refuses that plugin together with the multiplatform plugin.
-    // Same reason as :core:keys, :core:data, :core:utils, :core:interfaces and :core:ui.
-    alias(libs.plugins.android.kmp.library)
+    id("kmp-android-library")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
 }
@@ -13,7 +9,6 @@ plugins {
 kotlin {
     android {
         namespace = "app.aaps.core.graph"
-        compileSdk = Versions.compileSdk
         minSdk = min(Versions.minSdk, Versions.wearMinSdk)
         androidResources { enable = true }
         // isIncludeAndroidResources is what makes Robolectric work - see :core:ui for the detail.
@@ -21,21 +16,7 @@ kotlin {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
         }
-        compilerOptions { jvmTarget.set(Versions.jvmTarget) }
-
-        lint {
-            checkReleaseBuilds = false
-            disable += "MissingTranslation"
-            disable += "ExtraTranslation"
-        }
     }
-
-    iosArm64()
-    iosSimulatorArm64()
-
-    // Desktop (Windows/macOS/Linux). Compose Multiplatform resolves its `desktop` variant from a
-    // plain jvm() target, so no special target name is needed.
-    jvm()
 
     sourceSets {
         commonMain {
@@ -58,13 +39,12 @@ kotlin {
         androidMain {
             dependencies {
 
-                api(project.dependencies.platform(libs.androidx.compose.bom))
-                api(libs.androidx.compose.runtime)
-                api(libs.androidx.ui)
+                api(libs.jetbrains.compose.runtime)
+                api(libs.jetbrains.compose.ui)
 
-                implementation(libs.androidx.compose.ui.tooling.preview)
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
                 // Was debugImplementation; the multiplatform library target has no build types.
-                implementation(libs.androidx.compose.ui.tooling)
+                implementation(libs.jetbrains.compose.ui.tooling)
             }
         }
 
@@ -76,8 +56,7 @@ kotlin {
                 implementation(libs.org.mockito.kotlin)
                 implementation(libs.com.google.truth)
                 implementation(libs.kotlinx.coroutines.test)
-                implementation(project.dependencies.platform(libs.androidx.compose.bom))
-                implementation(libs.androidx.compose.ui.test.junit4)
+                implementation(libs.jetbrains.compose.ui.test.junit4)
                 implementation(libs.org.robolectric)
                 implementation(libs.androidx.compose.ui.test.manifest)
                 runtimeOnly(libs.org.junit.vintage.engine)

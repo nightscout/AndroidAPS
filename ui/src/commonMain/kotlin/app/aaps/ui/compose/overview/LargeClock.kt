@@ -20,6 +20,11 @@ import androidx.compose.ui.unit.sp
 import app.aaps.core.ui.compose.LocalDateUtil
 import kotlinx.coroutines.delay
 
+/**
+ * The time with the age of the BG reading after it, "21:33(-5)", for the tablet layout, whose BG circle
+ * shows no age of its own. Only there: a tablet at night is a clock and BG display. The lower layouts
+ * have no large clock; it took height they do not have.
+ */
 @Composable
 fun LargeClock(
     bgTimestamp: Long?,
@@ -27,8 +32,9 @@ fun LargeClock(
     maxFontSize: TextUnit = 56.sp
 ) {
     val dateUtil = LocalDateUtil.current
+    val bgAge = { dateUtil.minAgoShort(bgTimestamp) }
     var timeText by remember { mutableStateOf(dateUtil.timeString()) }
-    var agoText by remember(bgTimestamp) { mutableStateOf(dateUtil.minAgoShort(bgTimestamp)) }
+    var agoText by remember(bgTimestamp) { mutableStateOf(bgAge()) }
 
     LaunchedEffect(bgTimestamp) {
         while (true) {
@@ -36,7 +42,7 @@ fun LargeClock(
             val msToNextMinute = 60_000L - (now % 60_000L)
             delay(msToNextMinute)
             timeText = dateUtil.timeString()
-            agoText = dateUtil.minAgoShort(bgTimestamp)
+            agoText = bgAge()
         }
     }
 

@@ -2,14 +2,16 @@ package app.aaps.plugins.sync.nsclientV3
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.CA
+import app.aaps.core.data.model.FD
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.IDs
+import app.aaps.core.data.model.TE
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.sync.DataSyncSelector
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.plugins.sync.nsclientV3.keys.NsclientBooleanKey
 import app.aaps.plugins.sync.nsclientV3.keys.NsclientLongKey
@@ -45,6 +47,7 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
         sut = DataSyncSelectorV3(preferences, aapsLogger, dateUtil, profileFunction, activePlugin, profileRepository, persistenceLayer, storeDataForDb, config, nsClientRepository) { nsClientV3Plugin }
     }
 
+    /** Every BG is uploaded, except when Nightscout is the BG source: then it came from there. */
     @Test
     fun bgUploadEnabledTest() {
 
@@ -59,15 +62,9 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
 
         val anotherSourcePlugin = AnotherSourcePlugin()
 
-        whenever(preferences.get(BooleanKey.BgSourceUploadToNs)).thenReturn(false)
         whenever(activePlugin.activeBgSource).thenReturn(nsClientSourcePlugin)
         assertThat(sut.bgUploadEnabled).isFalse()
 
-        whenever(preferences.get(BooleanKey.BgSourceUploadToNs)).thenReturn(true)
-        whenever(activePlugin.activeBgSource).thenReturn(nsClientSourcePlugin)
-        assertThat(sut.bgUploadEnabled).isFalse()
-
-        whenever(preferences.get(BooleanKey.BgSourceUploadToNs)).thenReturn(true)
         whenever(activePlugin.activeBgSource).thenReturn(anotherSourcePlugin)
         assertThat(sut.bgUploadEnabled).isTrue()
     }
@@ -126,16 +123,13 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
         whenever(preferences.get(NsclientLongKey.TemporaryTargetLastSyncedId)).thenReturn(1)
         sut.confirmLastTempTargetsIdIfGreater(2)
         verify(preferences, Times(1)).put(NsclientLongKey.TemporaryTargetLastSyncedId, 2)
-// NSCv3 doesn't support food update
-        /*
-                // Food
-                whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(2)
-                sut.confirmLastFoodIdIfGreater(2)
-                verify(preferences, Times(0)).put(NsclientLongKey.FoodLastSyncedId, 2)
-                whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(1)
-                sut.confirmLastFoodIdIfGreater(2)
-                verify(preferences, Times(1)).put(NsclientLongKey.FoodLastSyncedId, 2)
-         */
+        // Food
+        whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(2)
+        sut.confirmLastFoodIdIfGreater(2)
+        verify(preferences, Times(0)).put(NsclientLongKey.FoodLastSyncedId, 2)
+        whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(1)
+        sut.confirmLastFoodIdIfGreater(2)
+        verify(preferences, Times(1)).put(NsclientLongKey.FoodLastSyncedId, 2)
         // GlucoseValue
         whenever(preferences.get(NsclientLongKey.GlucoseValueLastSyncedId)).thenReturn(2)
         sut.confirmLastGlucoseValueIdIfGreater(2)
@@ -236,14 +230,14 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
 
     @Test
     fun queueSizeTest() {
-        // All counters initialized to -1, so total should be -13 (13 fields)
-        assertThat(sut.queueSize()).isEqualTo(-13)
+        // All counters initialized to -1, so total should be -14 (14 fields)
+        assertThat(sut.queueSize()).isEqualTo(-14)
     }
 
     @Test
     fun doUploadWhenPausedTest() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(true)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(true)
 
         sut.doUpload()
 
@@ -252,22 +246,25 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
         verify(persistenceLayer, Times(0)).getLastCarbsId()
     }
 
+    // A client sends everything through the master; its own records, like the start note, stay on the phone.
     @Test
-    fun doUploadWhenUploadDisabledTest() = runTest {
+    fun doUploadSendsNothingFromAClientTest() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(true)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(false)
-        whenever(config.AAPSCLIENT).thenReturn(false)
+        newLocalNoteToSync()
 
         sut.doUpload()
 
-        // Should not process when upload is disabled
-        verify(persistenceLayer, Times(0)).getLastBolusId()
+        verify(persistenceLayer, Times(0)).getNextSyncElementTherapyEvent(any())
+        verify(nsClientV3Plugin, Times(0)).nsAdd(any(), any(), any(), anyOrNull())
+        verify(nsClientV3Plugin, Times(0)).nsUpdate(any(), any(), any(), anyOrNull())
     }
 
+    /** A master always uploads, unless the user paused the sync. There is no switch to turn the upload off. */
     @Test
     fun doUploadCalculatesQueueCountersTest() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(true)
 
         // Mock all the getLastId methods
         whenever(persistenceLayer.getLastBolusId()).thenReturn(100L)
@@ -323,7 +320,6 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
     @Test
     fun doUploadWithPartialSyncTest() = runTest {
         whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(true)
 
         whenever(persistenceLayer.getLastBolusId()).thenReturn(100L)
         whenever(preferences.get(NsclientLongKey.BolusLastSyncedId)).thenReturn(50L)
@@ -373,15 +369,6 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
 
         // Only boluses should have remaining items (100 - 50 = 50)
         assertThat(sut.queueSize()).isEqualTo(50L)
-    }
-
-    @Test
-    fun bgUploadEnabledWhenBothConditionsFalseTest() {
-        whenever(preferences.get(BooleanKey.BgSourceUploadToNs)).thenReturn(false)
-        val nonNsClientSource = object : BgSource {}
-        whenever(activePlugin.activeBgSource).thenReturn(nonNsClientSource)
-
-        assertThat(sut.bgUploadEnabled).isFalse()
     }
 
     @Test
@@ -491,46 +478,89 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
     }
 
     // Tests for processChangedFoods
-    /*
-    // NSCv3 doesn't support food update
-        @Test
-        fun processChangedFoodsWhenPausedTest() = runTest {
-            whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(true)
-            whenever(persistenceLayer.getLastFoodId()).thenReturn(10L)
-            whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(5L)
+    @Test
+    fun processChangedFoodsWhenPausedTest() = runTest {
+        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(true)
+        whenever(persistenceLayer.getLastFoodId()).thenReturn(10L)
+        whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(5L)
 
-            sut.processChangedFoods()
+        sut.processChangedFoods()
 
-            verify(persistenceLayer, Times(0)).getNextSyncElementFood(any())
-            Unit
-        }
+        verify(persistenceLayer, Times(0)).getNextSyncElementFood(any())
+    }
 
-        @Test
-        fun processChangedFoodsAfterDbResetTest() = runTest {
-            whenever(persistenceLayer.getLastFoodId()).thenReturn(0)
-            whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(1)
-            whenever(persistenceLayer.getNextSyncElementFood(0)).thenReturn(null)
+    @Test
+    fun processChangedFoodsAfterDbResetTest() = runTest {
+        whenever(persistenceLayer.getLastFoodId()).thenReturn(0)
+        whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(1)
+        whenever(persistenceLayer.getNextSyncElementFood(0)).thenReturn(null)
 
-            sut.processChangedFoods()
+        sut.processChangedFoods()
 
-            verify(preferences, Times(1)).put(NsclientLongKey.FoodLastSyncedId, 0)
-            verify(nsClientV3Plugin, Times(0)).nsAdd(any(), any(), any(), anyOrNull())
-            Unit
-        }
+        verify(preferences, Times(1)).put(NsclientLongKey.FoodLastSyncedId, 0)
+        verify(nsClientV3Plugin, Times(0)).nsAdd(any(), any(), any(), anyOrNull())
+    }
 
-        // Tests for processChangedGlucoseValues
-        @Test
-        fun processChangedGlucoseValuesWhenPausedTest() = runTest {
-            whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(true)
-            whenever(persistenceLayer.getLastGlucoseValueId()).thenReturn(10L)
-            whenever(preferences.get(NsclientLongKey.GlucoseValueLastSyncedId)).thenReturn(5L)
+    /** [food] as the next record to sync after 5, and nothing after it. */
+    private suspend fun foodToSync(food: FD) {
+        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
+        whenever(persistenceLayer.getLastFoodId()).thenReturn(6L)
+        // firstId, startId, the confirm check, then the next startId
+        whenever(preferences.get(NsclientLongKey.FoodLastSyncedId)).thenReturn(5L, 5L, 5L, 6L)
+        whenever(persistenceLayer.getNextSyncElementFood(5L)).thenReturn(Pair(food, food))
+        whenever(persistenceLayer.getNextSyncElementFood(6L)).thenReturn(null)
+    }
 
-            sut.processChangedGlucoseValues()
+    @Test
+    fun processChangedFoodsAddsANewFoodTest() = runTest {
+        foodToSync(FD(id = 6, name = "Apple", portion = 100.0, carbs = 12))
+        whenever(nsClientV3Plugin.nsAdd(eq("food"), any<DataSyncSelector.PairFood>(), any(), anyOrNull())).thenReturn(true)
 
-            verify(persistenceLayer, Times(0)).getNextSyncElementGlucoseValue(any())
-            Unit
-        }
-    */
+        sut.processChangedFoods()
+
+        verify(nsClientV3Plugin, Times(1)).nsAdd(eq("food"), any<DataSyncSelector.PairFood>(), any(), anyOrNull())
+        verify(preferences, Times(1)).put(NsclientLongKey.FoodLastSyncedId, 6L)
+    }
+
+    /** A change of a food already in Nightscout, and a removal, are both sent as an update of that food. */
+    @Test
+    fun processChangedFoodsUpdatesAFoodWithANightscoutIdTest() = runTest {
+        val loaded = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, ids = IDs(nightscoutId = "f1"))
+        val changed = FD(id = 6, name = "Apple", portion = 100.0, carbs = 14, isValid = false, ids = IDs(nightscoutId = "f1"))
+        foodToSync(loaded)
+        whenever(persistenceLayer.getNextSyncElementFood(5L)).thenReturn(Pair(loaded, changed))
+        whenever(nsClientV3Plugin.nsUpdate(eq("food"), any<DataSyncSelector.PairFood>(), any(), anyOrNull())).thenReturn(true)
+
+        sut.processChangedFoods()
+
+        verify(nsClientV3Plugin, Times(1)).nsUpdate(eq("food"), any<DataSyncSelector.PairFood>(), any(), anyOrNull())
+        verify(nsClientV3Plugin, Times(0)).nsAdd(any(), any(), any(), anyOrNull())
+    }
+
+    /** A food removed before it reached Nightscout has nothing to remove there: nothing is sent, the queue moves on. */
+    @Test
+    fun processChangedFoodsSkipsAFoodRemovedBeforeUploadTest() = runTest {
+        foodToSync(FD(id = 6, name = "Apple", portion = 100.0, carbs = 12, isValid = false))
+
+        sut.processChangedFoods()
+
+        verify(nsClientV3Plugin, Times(0)).nsAdd(any(), any(), any(), anyOrNull())
+        verify(nsClientV3Plugin, Times(0)).nsUpdate(any(), any(), any(), anyOrNull())
+        verify(preferences, Times(1)).put(NsclientLongKey.FoodLastSyncedId, 6L)
+    }
+
+    // Tests for processChangedGlucoseValues
+    @Test
+    fun processChangedGlucoseValuesWhenPausedTest() = runTest {
+        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(true)
+        whenever(persistenceLayer.getLastGlucoseValueId()).thenReturn(10L)
+        whenever(preferences.get(NsclientLongKey.GlucoseValueLastSyncedId)).thenReturn(5L)
+
+        sut.processChangedGlucoseValues()
+
+        verify(persistenceLayer, Times(0)).getNextSyncElementGlucoseValue(any())
+    }
+
     @Test
     fun processChangedGlucoseValuesAfterDbResetTest() = runTest {
         whenever(persistenceLayer.getLastGlucoseValueId()).thenReturn(0)
@@ -565,6 +595,28 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
 
         verify(preferences, Times(1)).put(NsclientLongKey.TherapyEventLastSyncedId, 0)
         verify(nsClientV3Plugin, Times(0)).nsAdd(any(), any(), any(), anyOrNull())
+    }
+
+    /** A new "AndroidAPS started" note, made on this phone and not yet in NS, as the next record to sync. */
+    private suspend fun newLocalNoteToSync() {
+        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
+        whenever(persistenceLayer.getLastTherapyEventId()).thenReturn(10L)
+        // firstId, startId, the confirm check, then the next startId
+        whenever(preferences.get(NsclientLongKey.TherapyEventLastSyncedId)).thenReturn(5L, 5L, 5L, 6L)
+        val note = TE(id = 6, timestamp = 1000L, type = TE.Type.NOTE, note = "AndroidAPS started", glucoseUnit = GlucoseUnit.MGDL, ids = IDs())
+        whenever(persistenceLayer.getNextSyncElementTherapyEvent(5L)).thenReturn(Pair(note, note))
+        whenever(persistenceLayer.getNextSyncElementTherapyEvent(6L)).thenReturn(null)
+    }
+
+    @Test
+    fun processChangedTherapyEventsUploadsANewNoteOnTheMasterTest() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        newLocalNoteToSync()
+        whenever(nsClientV3Plugin.nsAdd(eq("treatments"), any<DataSyncSelector.PairTherapyEvent>(), any(), anyOrNull())).thenReturn(true)
+
+        sut.processChangedTherapyEvents()
+
+        verify(nsClientV3Plugin, Times(1)).nsAdd(eq("treatments"), any<DataSyncSelector.PairTherapyEvent>(), any(), anyOrNull())
     }
 
     // Tests for processChangedDeviceStatuses
@@ -737,20 +789,6 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
         verify(nsClientV3Plugin, Times(1)).nsAdd(eq("profile"), any<DataSyncSelector.PairProfileStore>(), any(), anyOrNull())
     }
 
-    @Test
-    fun processChangedProfileStoreNotUploadedByClientTest() = runTest {
-        // The master owns the profile store in Nightscout. A client only mirrors a list it received,
-        // so uploading would either echo the master's own data back or publish a client-side edit
-        // behind its back.
-        whenever(config.AAPSCLIENT).thenReturn(true)
-        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
-        whenever(preferences.get(NsclientLongKey.ProfileStoreLastSyncedId)).thenReturn(0L)
-        whenever(preferences.get(LongNonKey.LocalProfileLastChange)).thenReturn(1000L)
-
-        sut.processChangedProfileStore()
-
-        verify(nsClientV3Plugin, Times(0)).nsAdd(eq("profile"), any<DataSyncSelector.PairProfileStore>(), any(), anyOrNull())
-    }
 
     // Tests for processChangedBoluses with getNextSyncElement returning data
 

@@ -3,9 +3,10 @@
     <string name="label_watchface_circle">AAPS(Kruhový)</string>
     <string name="label_watchface_digital_style">AAPS (DigitalStyle)</string>
     <string name="label_watchface_custom">AAPS (vlastní)</string>
+    <string name="label_watchface_custom_ambient" comment="Name of the data source that draws the Custom watch face without seconds, for the always-on display. Shown in the watch's complication list.">AAPS (Vlastní) vždy zapnuto</string>
     <string name="label_actions_tile">Akce</string>
     <string name="label_temp_target_tile">Dočasný cíl</string>
-    <string name="label_quick_wizard_tile">Rychlý průvodce</string>
+    <string name="label_quick_wizard_tile">Rychlý bolus</string>
     <string name="label_user_action_tile">Uživatelská akce</string>
     <string name="label_scene_tile">Scéna</string>
     <string name="msg_warning_sync">Od %1$s nebyla obdržena žádná data! Zkontrolujte, zda AAPS na telefonu odesílá data ke sledování</string>
@@ -60,6 +61,8 @@
     <string name="pref_prime_in_menu">Plnění v nabídce</string>
     <string name="pref_single_target">Jeden cíl</string>
     <string name="pref_wizard_percentage">Procento kalkulačky</string>
+    <string name="pref_wizard_carbs_type">Typ jídla kalkulačky</string>
+    <string name="pref_wizard_carb_time">Čas sacharidu kalkulačky</string>
     <string name="pref_complication_tap_action">Akce po klepnutí na komplikaci</string>
     <string name="pref_complication_bg_graph_hours">Časový rozsah grafu glykémie</string>
     <string name="duration_1_hour">1 hodina</string>
@@ -85,7 +88,7 @@
     <string name="menu_prime_fill">Plnění/doplňování</string>
     <string name="menu_install_watchface">Nainstalovat ciferník</string>
     <string name="menu_installing_watchface">Instalace ciferníku…</string>
-    <string name="watchface_installed_active">Cifrerník byl nainstalován a nastaven jako aktivní</string>
+    <string name="watchface_installed_active">Ciferník byl nainstalován a nastaven jako aktivní</string>
     <string name="watchface_installed_select">Ciferník byl nainstalován, vyberte ho v seznamu ciferníků</string>
     <string name="watchface_install_failed">Instalace ciferníku se nezdařila</string>
     <string name="menu_none">Nic</string>
@@ -96,6 +99,7 @@
     <string name="action_user_action_confirmation">Požadována Uživatelská akce</string>
     <string name="action_scene_confirmation">Scéna byla vyžádána</string>
     <string name="scene_end">Konec</string>
+    <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Přeskočit</string>
     <string name="action_treatment_confirmation">Požadováno ošetření</string>
     <string name="action_bolus_confirmation">Požadován bolus</string>
     <string name="action_wizard_confirmation">Požadován kalkulátor</string>
@@ -159,6 +163,21 @@
     <string name="pref_simplify_ui">Zjednodušené rozhraní</string>
     <string name="pref_vibrate_hourly">Vibrovat každou hodinu</string>
     <string name="pref_show_weeknumber">Zobrazit číslo týdne</string>
+    <string name="pref_complication_1">Komplikace 1</string>
+    <string name="pref_complication_2">Komplikace 2</string>
+    <string name="pref_complication_3">Komplikace 3</string>
+    <string name="pref_complication_4">Komplikace 4</string>
+    <string name="pref_complication_5">Komplikace 5</string>
+    <string name="complication_summary_none">Klepnutím vyberte zdroj dat</string>
+    <string name="pref_complication_type_priority">Priorita typu komplikace</string>
+    <string name="pref_complication_type_priority_all">Výchozí nastavení pro všechny sloty</string>
+    <string name="pref_complication_type_priority_warning" comment="Shown at the top of the complication type priority screen. Explains that a change only takes effect when the data source actually changes, so re-picking the same one does nothing.">Změna zde aplikuje při příštím výběru zdroje dat. Znovu vybrat ten samý nestačí: nejprve vyberte jiný zdroj dat a poté zvolte ten, který chcete.</string>
+    <string name="complication_type_priority_value">Hodnota nebo tvar</string>
+    <string name="complication_type_priority_text">Text</string>
+    <string name="complication_type_priority_icon">Ikona</string>
+    <string name="complication_type_priority_use_default">Použít výchozí</string>
+    <string name="cwf_complication_layout">Rozvržení komplikace</string>
+    <string name="cwf_complication_layout_description">Pozice a velikost komplikací, převzatých z vlastního ciferníku.</string>
     <string name="pref_include_external">Zahrnout do šablony externí zobrazení</string>
     <string name="pref_switch_external">Přepnout externí data ve watchface</string>
     <string name="custom_pref_show_seconds">Zobrazovat sekundy</string>
@@ -174,6 +193,8 @@
     <string name="bolus_progress_silent_channel_name">AAPS Průběh vydávání bolusu tichý</string>
     <string name="bolus_progress_channel_description">Průběh bolusu a zrušení</string>
     <string name="bolus_progress_silent_channel_description">Průběh bolusu a zrušení s méně vibracemi</string>
+    <string name="open_loop_channel_name">AAPS otevřená smyčka</string>
+    <string name="open_loop_channel_description">Oznámení požadavku otevřené smyčky</string>
     <string name="simple_ui_off">Vypnuto</string>
     <string name="simple_ui_charging">Při nabíjení</string>
     <string name="simple_ui_always_on">Vždy zapnuto</string>
@@ -231,6 +252,12 @@
     <string name="complication_blood_glucose_ext1">Glykémie Ext1</string>
     <string name="complication_blood_glucose_ext2">Glykémie Ext2</string>
     <string name="complication_bg_graph">Graf glykémie</string>
+    <string name="complication_cwf_image">Vlastní ciferník</string>
+    <string name="complication_cwf_ambient_bg">Vlastní ciferník ambientní glykémie</string>
+    <string name="complication_cwf_ambient_status">Vlastní ciferník ambientní stav</string>
+    <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s %2$s</string>
+    <string name="complication_cwf_lower">Vlastní ciferník pozadí</string>
+    <string name="complication_cwf_upper">Vlastní ciferník hodiny</string>
     <string name="complication_br_cob_iob">Bazál, COB &amp; IOB</string>
     <string name="complication_br_cob_iob_ext1">Bazál, COB a IOB Ext1</string>
     <string name="complication_br_cob_iob_ext2">Bazál, COB a IOB Ext2</string>
@@ -244,6 +271,8 @@
     <string name="complication_iob_icon">Ikona IOB</string>
     <string name="complication_iob_detailed">Detailní IOB</string>
     <string name="complication_uploader_phone_battery">Baterie telefonu/uploaderu</string>
+    <string name="running_mode_resume">Obnovit smyčku</string>
+    <string name="running_mode_reconnect">Znovu připojit pumpu</string>
     <string name="label_running_mode_title">Režim smyčky</string>
     <string name="label_bg_graph_tile">Graf glykémie</string>
     <string name="tile_tap_action">Akce při klepnutí</string>
@@ -255,6 +284,27 @@
     <string name="title_activity_disconnect_pump">Odpojit pumpu</string>
     <string name="title_activity_suspend_loop">Pozastavit smyčku</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="wizard_carbs_type">Typ jídla</string>
+    <string name="wizard_carbs_type_bread">Chléb</string>
+    <string name="wizard_carbs_type_cake">Koláč</string>
+    <string name="wizard_carbs_type_pizza">Pizza</string>
+    <string name="wizard_carb_time" comment="Label under the carb time value on the watch, between the - and + buttons, so it must stay short: two lines of about 9 characters each, \n is the line break. Example: Carb time / [min]">Čas sacharidů\n[min]</string>
+    <string name="wizard_carb_time_now">Nyní</string>
+    <string name="wizard_carb_time_offset" comment="Minutes from now until the carbs are eaten, with the sign. %1$d=minutes. Example: +15">%1$+d</string>
+    <string name="wizard_result_carb_time" comment="The carb time on the request page. %1$d=minutes with the sign. Example: +15 min">%1$+d min</string>
+    <string name="wizard_set_alarm">Nastavit alarm</string>
+    <string name="eat_reminder_title">Čas na jídlo</string>
+    <string name="eat_reminder_silence">Ztišit</string>
+    <string name="eat_reminder_stop">Zastavit</string>
+    <string name="eat_reminder_rings_at" comment="The running eat reminder in the notification stream. %1$s=time of day. Example: Rings at 19:25">Vyzvánění v %1$s</string>
+    <string name="eat_reminder_countdown_channel">Čas na jídlo, běží</string>
+    <string name="eat_reminder_channel_silent">Čas k jídlu během režimu Nerušit</string>
+    <string name="eat_reminder_extend" comment="Button that moves the eat reminder later. %1$d=minutes. Example: +5 min">+%1$d min</string>
+    <string name="phone_alarm_channel">Alarmy z telefonu</string>
+    <string name="phone_alarm_channel_silent">Alarmy z telefonu během režimu Nerušit</string>
+    <string name="phone_alarm_silence">Ztišit</string>
+    <string name="phone_alarm_mute" comment="Button on the phone alarm's notification: silence now, the alarm rings again after the minutes. %1$d=minutes. Example: Mute 5 min">Ztlumit na %1$d min</string>
+    <string name="wizard_carbs_split" comment="Carbs of a cake or pizza meal: the part eaten now plus the eCarbs part. %1$d=grams now, %2$d=grams as eCarbs. Example: 52+22 g">%1$d+%2$d g</string>
     <string name="insulin_unit_short">U</string>
     <string name="quick_wizard_tile_carbs" comment="QuickWizard tile sub-label, carbs amount. %1$d=grams. Example: 30 g">%1$d g</string>
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
@@ -293,6 +343,18 @@
     <string name="loop_status_target_range">Rozsah</string>
     <string name="loop_status_target">Cíl</string>
     <string name="loop_status_adjusted_target">Upravený cíl</string>
+    <string name="loop_status_scene_until_ended" comment="Shown under a scene that has no end time and runs until the user ends it">Až do ukončení</string>
+    <string name="loop_status_scene_ended">Ukončeno</string>
+    <string name="loop_status_scene_follow_up" comment="Row label; the value is the name of the scene that starts when the active one ends">Navazující</string>
+    <string name="loop_status_profile">Profil</string>
+    <string name="loop_status_no_profile">Není vybrán žádný profil</string>
+    <string name="loop_status_profile_percentage">Procenta</string>
+    <string name="loop_status_profile_timeshift">Posun času</string>
+    <string name="loop_status_profile_returns_to" comment="Row label; the value is the name of the profile that is in force again when the temporary profile switch ends">Návrat na</string>
+    <string name="loop_status_profile_percentage_value" comment="%1$d=percentage. Example: 120%">%1$d%%</string>
+    <string name="loop_status_profile_timeshift_value" comment="%1$d=whole hours, shown with its sign. Example: +2h or -1h">%1$+dh</string>
+    <string name="loop_status_sensitivity">Citlivost</string>
+    <string name="loop_status_set_by_scene" comment="Content description of the small scene icon shown beside a temp target or profile switch that the active scene made">Nastavení podle aktivní scény</string>
     <string name="loop_status">Stav smyčky</string>
     <string name="loop_status_refresh">Obnovit</string>
     <string name="confirm">Potvrdit</string>

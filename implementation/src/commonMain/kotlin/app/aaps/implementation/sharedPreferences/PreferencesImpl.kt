@@ -1,12 +1,13 @@
 package app.aaps.implementation.sharedPreferences
 
+import app.aaps.core.data.model.devAssert
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
-import app.aaps.core.data.model.devAssert
-import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.HardLimits
@@ -48,16 +49,17 @@ import app.aaps.core.keys.interfaces.StringNonPreferenceKey
 import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.core.keys.interfaces.SyncDirection
 import app.aaps.core.keys.interfaces.UnitDoublePreferenceKey
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
 import kotlin.math.max
 import kotlin.math.min
 
@@ -83,7 +85,14 @@ class PreferencesImpl(
     // classes, so it did about a dozen contains-checks in total. It now holds the key constants, and
     // a list would mean a linear scan per key against well over a thousand of them. LinkedHashSet
     // keeps insertion order, so everything that iterates this still sees the same sequence.
-    private val prefsList: MutableSet<NonPreferenceKey> =
+    //
+    // Copy on write. A plugin registers its keys when it is created, which can be late and on any
+    // thread, while other threads read this set - the Nightscout sync publisher reads the sync keys
+    // on a background thread. Adding to a LinkedHashSet while another thread walks it throws
+    // ConcurrentModificationException (seen in getSyncKeys on 4.0.0-rc1). So a registration builds
+    // a new set and swaps it in, and a reader always walks one complete set without a lock.
+    @Volatile
+    private var prefsList: Set<NonPreferenceKey> =
         (BooleanComposedKey.entries +
             BooleanKey.entries +
             BooleanNonKey.entries +
@@ -100,6 +109,9 @@ class PreferencesImpl(
             ProfileComposedStringKey.entries +
             ProfileComposedBooleanKey.entries +
             ProfileIntKey.entries).toCollection(LinkedHashSet())
+
+    /** Only so that two registrations at the same time cannot lose each other's keys. Readers do not take it. */
+    private val prefsListLock = AapsLock()
 
     // Emits a key on every LOCAL write to a Bidirectional-synced preference (not on putRemote), so
     // the client→master sync publisher can push local edits. Buffered + DROP_OLDEST so a pref write
@@ -161,10 +173,12 @@ class PreferencesImpl(
     }
 
     override fun observe(key: BooleanNonPreferenceKey): StateFlow<Boolean> =
-        booleanFlows.getOrCreate(key.key) { MutableStateFlow(get(key)) }
+        booleanFlows.getOrCreate(key.key) { get(key) }
 
+    // engineeringModeOnly first: isEngineeringMode() looks for a file through the Storage Access Framework, a binder
+    // call. Checked first, the first read of ANY key did that, on the main thread at app start (ANR, Crashlytics 2026-11).
     override fun get(key: BooleanPreferenceKey): Boolean =
-        if (!config.isEngineeringMode() && key.engineeringModeOnly) key.defaultValue
+        if (key.engineeringModeOnly && !config.isEngineeringMode()) key.defaultValue
         else if (simpleMode && key.defaultedBySM) calculatedDefaultValue(key)
         // Recompute-when-hidden is for LOCAL values only; a synced key is remote-authoritative, so its stored value wins (visibility ≠ value).
         else if (key.calculatedDefaultValue && isHidden(key) && key.sync == null) calculatedDefaultValue(key)
@@ -195,7 +209,7 @@ class PreferencesImpl(
     }
 
     override fun observe(key: StringNonPreferenceKey): StateFlow<String> =
-        stringFlows.getOrCreate(key.key) { MutableStateFlow(get(key)) }
+        stringFlows.getOrCreate(key.key) { get(key) }
 
     override fun get(key: DoubleNonPreferenceKey): Double =
         sp.getDouble(key.key, key.defaultValue)
@@ -221,7 +235,7 @@ class PreferencesImpl(
     }
 
     override fun observe(key: DoubleNonPreferenceKey): StateFlow<Double> =
-        doubleFlows.getOrCreate(key.key) { MutableStateFlow(get(key)) }
+        doubleFlows.getOrCreate(key.key) { get(key) }
 
     override fun get(key: DoubleComposedNonPreferenceKey, vararg arguments: Any): Double =
         sp.getDouble(key.composeKey(*arguments), key.defaultValue)
@@ -238,7 +252,7 @@ class PreferencesImpl(
 
     override fun observe(key: DoubleComposedNonPreferenceKey, vararg arguments: Any): StateFlow<Double> {
         val composedKey = key.composeKey(*arguments)
-        return doubleFlows.getOrCreate(composedKey) { MutableStateFlow(get(key, *arguments)) }
+        return doubleFlows.getOrCreate(composedKey) { get(key, *arguments) }
     }
 
     override fun get(key: UnitDoublePreferenceKey): Double =
@@ -265,12 +279,18 @@ class PreferencesImpl(
         sp.getDouble(key.key, key.defaultValue)
 
     override fun observe(key: UnitDoublePreferenceKey): StateFlow<Double> =
-        unitDoubleFlows.getOrCreate(key.key) { MutableStateFlow(get(key)) }
+        unitDoubleFlows.getOrCreate(key.key) { get(key) }
 
+    /**
+     * Changing the units changes what every unit-double READS AS, without any of them being written,
+     * so their flows have to be re-read.
+     *
+     * This used to look each key up from its cached name and skipped anything the lookup could not
+     * resolve. `FlowCache.reload` re-reads through the same expression that seeded each flow instead,
+     * so a composed key is refreshed too.
+     */
     private fun refreshUnitDoubleFlows() {
-        unitDoubleFlows.forEach { (keyString, flow) ->
-            (get(keyString) as? UnitDoublePreferenceKey)?.let { flow.value = get(it) }
-        }
+        unitDoubleFlows.reload()
     }
 
     override fun get(key: IntNonPreferenceKey): Int =
@@ -296,7 +316,7 @@ class PreferencesImpl(
     }
 
     override fun observe(key: IntNonPreferenceKey): StateFlow<Int> =
-        intFlows.getOrCreate(key.key) { MutableStateFlow(get(key)) }
+        intFlows.getOrCreate(key.key) { get(key) }
 
     override fun inc(key: IntNonPreferenceKey) {
         sp.incInt(key.key)
@@ -305,7 +325,7 @@ class PreferencesImpl(
     }
 
     override fun get(key: IntPreferenceKey): Int =
-        if (!config.isEngineeringMode() && key.engineeringModeOnly) key.defaultValue
+        if (key.engineeringModeOnly && !config.isEngineeringMode()) key.defaultValue
         else if (simpleMode && key.defaultedBySM) calculatedDefaultValue(key)
         // Recompute-when-hidden is for LOCAL values only; a synced key is remote-authoritative, so its stored value wins (visibility ≠ value).
         else if (key.calculatedDefaultValue && isHidden(key) && key.sync == null) calculatedDefaultValue(key)
@@ -323,7 +343,7 @@ class PreferencesImpl(
 
     override fun observe(key: IntComposedNonPreferenceKey, vararg arguments: Any): StateFlow<Int> {
         val composedKey = key.composeKey(*arguments)
-        return intFlows.getOrCreate(composedKey) { MutableStateFlow(get(key, *arguments)) }
+        return intFlows.getOrCreate(composedKey) { get(key, *arguments) }
     }
 
     override fun get(key: LongNonPreferenceKey): Long =
@@ -345,10 +365,10 @@ class PreferencesImpl(
     }
 
     override fun observe(key: LongNonPreferenceKey): StateFlow<Long> =
-        longFlows.getOrCreate(key.key) { MutableStateFlow(get(key)) }
+        longFlows.getOrCreate(key.key) { get(key) }
 
     override fun get(key: LongPreferenceKey): Long =
-        if (!config.isEngineeringMode() && key.engineeringModeOnly) key.defaultValue
+        if (key.engineeringModeOnly && !config.isEngineeringMode()) key.defaultValue
         else if (simpleMode && key.defaultedBySM) calculatedDefaultValue(key)
         // Recompute-when-hidden is for LOCAL values only; a synced key is remote-authoritative, so its stored value wins (visibility ≠ value).
         else if (key.calculatedDefaultValue && isHidden(key) && key.sync == null) calculatedDefaultValue(key)
@@ -356,6 +376,20 @@ class PreferencesImpl(
 
     override fun remove(key: NonPreferenceKey) {
         sp.remove(key.key)
+        reloadFlows(key.key)
+    }
+
+    /**
+     * An observer of a removed key sees what [get] returns after the remove, the default. Without this it kept the old
+     * value: the DanaR driver watches its pump name to close the records of the old pump, and an unpair never reached it.
+     */
+    private fun reloadFlows(key: String) {
+        booleanFlows.reload(key)
+        stringFlows.reload(key)
+        doubleFlows.reload(key)
+        unitDoubleFlows.reload(key)
+        intFlows.reload(key)
+        longFlows.reload(key)
     }
 
     override fun get(key: LongComposedNonPreferenceKey, vararg arguments: Any): Long =
@@ -373,11 +407,13 @@ class PreferencesImpl(
 
     override fun observe(key: LongComposedNonPreferenceKey, vararg arguments: Any): StateFlow<Long> {
         val composedKey = key.composeKey(*arguments)
-        return longFlows.getOrCreate(composedKey) { MutableStateFlow(get(key, *arguments)) }
+        return longFlows.getOrCreate(composedKey) { get(key, *arguments) }
     }
 
     override fun remove(key: ComposedKey, vararg arguments: Any) {
-        sp.remove(key.composeKey(*arguments))
+        val composedKey = key.composeKey(*arguments)
+        sp.remove(composedKey)
+        reloadFlows(composedKey)
     }
 
     override fun isUnitDependent(key: String): Boolean =
@@ -409,7 +445,7 @@ class PreferencesImpl(
 
     override fun observe(key: BooleanComposedNonPreferenceKey, vararg arguments: Any): StateFlow<Boolean> {
         val composedKey = key.composeKey(*arguments)
-        return booleanFlows.getOrCreate(composedKey) { MutableStateFlow(get(key, *arguments)) }
+        return booleanFlows.getOrCreate(composedKey) { get(key, *arguments) }
     }
 
     override fun get(key: StringComposedNonPreferenceKey, vararg arguments: Any): String =
@@ -427,11 +463,12 @@ class PreferencesImpl(
 
     override fun observe(key: StringComposedNonPreferenceKey, vararg arguments: Any): StateFlow<String> {
         val composedKey = key.composeKey(*arguments)
-        return stringFlows.getOrCreate(composedKey) { MutableStateFlow(get(key, *arguments)) }
+        return stringFlows.getOrCreate(composedKey) { get(key, *arguments) }
     }
 
     override fun registerPreferences(keys: List<NonPreferenceKey>) {
-        prefsList.addAll(keys)
+        // Set + Iterable gives a new LinkedHashSet, in the same order as before.
+        prefsListLock.withLock { prefsList = prefsList + keys }
     }
 
     override fun allMatchingStrings(key: ComposedKey): List<String> =
@@ -459,38 +496,40 @@ class PreferencesImpl(
         return false
     }
 
+    // The calculations below match on the key name, not on the key object. A screen can show a key through a wrapper
+    // (`withNote`, `withChangeGuard`) that hands on calculatedDefaultValue = true, and a match on the object would not
+    // find the wrapper: the NSClient alarms screen crashed this way.
     private fun calculatedDefaultValue(key: IntPreferenceKey): Int =
         if (key.calculatedDefaultValue)
-            when (key) {
-                IntKey.AutosensPeriod ->
+            when (key.key) {
+                IntKey.AutosensPeriod.key ->
                     when (get(StringKey.SafetyAge)) {
                         hardLimits().ageEntryValues()[HardLimits.AgeType.TEENAGE.ordinal] -> 4
                         hardLimits().ageEntryValues()[HardLimits.AgeType.CHILD.ordinal]   -> 4
                         else                                                                  -> 24
                     }
 
-                else                  -> error("Unsupported default value calculation")
+                else                      -> error("Unsupported default value calculation")
             }
         else key.defaultValue
 
     private fun calculatedDefaultValue(key: LongPreferenceKey): Long =
         if (key.calculatedDefaultValue)
-            when (key) {
+            when (key.key) {
                 else -> error("Unsupported default value calculation")
             }
         else key.defaultValue
 
     private fun calculatedDefaultValue(key: BooleanPreferenceKey): Boolean =
         if (key.calculatedDefaultValue)
-            when (key) {
-                BooleanKey.OverviewKeepScreenOn                    -> config.AAPSCLIENT
-                BooleanKey.NsClientNotificationsFromAlarms         -> config.AAPSCLIENT
-                BooleanKey.NsClientNotificationsFromAnnouncements  -> config.AAPSCLIENT
-                BooleanKey.NsClientLogAppStart                     -> config.APS
-                BooleanKey.NsClientCreateAnnouncementsFromErrors   -> config.APS
-                BooleanKey.NsClientCreateAnnouncementsFromCarbsReq -> config.APS
-                BooleanKey.NsClientAllowClientControl              -> simpleMode // client control on by default in simple mode, opt-in otherwise
-                else                                               -> error("Unsupported default value calculation")
+            when (key.key) {
+                BooleanKey.OverviewKeepScreenOn.key                    -> config.AAPSCLIENT
+                BooleanKey.NsClientNotificationsFromAlarms.key         -> config.AAPSCLIENT
+                BooleanKey.NsClientNotificationsFromAnnouncements.key  -> config.AAPSCLIENT
+                BooleanKey.NsClientLogAppStart.key                     -> config.APS
+                BooleanKey.NsClientCreateAnnouncementsFromErrors.key   -> config.APS
+                BooleanKey.NsClientCreateAnnouncementsFromCarbsReq.key -> config.APS
+                else                                                   -> error("Unsupported default value calculation")
             }
         else key.defaultValue
 
@@ -515,6 +554,17 @@ class PreferencesImpl(
     override fun getAllPreferenceKeys(): List<PreferenceKey> =
         prefsList.filterIsInstance<PreferenceKey>()
 
+    override fun getAllKeys(): List<NonPreferenceKey> = prefsList.toList()
+
+    override fun reloadFromStore() {
+        booleanFlows.reload()
+        stringFlows.reload()
+        doubleFlows.reload()
+        unitDoubleFlows.reload()
+        intFlows.reload()
+        longFlows.reload()
+    }
+
     /**
      * The per key [MutableStateFlow] cache, kept behind a lock.
      *
@@ -525,41 +575,64 @@ class PreferencesImpl(
      */
     private class FlowCache<T> {
 
+        /**
+         * The flow, and the read that produced its value.
+         *
+         * Keeping the reader is what makes [reload] correct. The alternative - look the key up again
+         * from the cached NAME - cannot work for a [ComposedKey]: the name is the composed form
+         * (`appwidget_12`), and the registry holds the template, so the lookup returns null and the
+         * flow is silently left stale. `refreshUnitDoubleFlows` had exactly that hole. The reader is
+         * the same expression `observe` used to seed the flow, so a reload cannot drift from it.
+         */
+        private class Entry<T>(val flow: MutableStateFlow<T>, val read: () -> T)
+
         private val lock = AapsLock()
-        private val values = mutableMapOf<String, MutableStateFlow<T>>()
+        private val values = mutableMapOf<String, Entry<T>>()
 
         operator fun get(key: String): MutableStateFlow<T>? {
             lock.lock()
             try {
-                return values[key]
+                return values[key]?.flow
             } finally {
                 lock.unlock()
             }
         }
 
-        fun getOrCreate(key: String, create: (String) -> MutableStateFlow<T>): MutableStateFlow<T> {
+        fun getOrCreate(key: String, read: () -> T): MutableStateFlow<T> {
             lock.lock()
             try {
-                return values.getOrPut(key) { create(key) }
+                return values.getOrPut(key) { Entry(MutableStateFlow(read()), read) }.flow
             } finally {
                 lock.unlock()
             }
         }
 
         /**
-         * Visits every cached flow.
+         * Re-reads every cached flow from the store.
          *
-         * The entries are copied before [action] runs, so a caller that writes to a flow - which is
-         * what the refresh passes do - cannot deadlock against the lock this cache holds.
+         * For a settings import: the values are written in one batch below `Preferences`, and then
+         * this publishes them all at once. A `MutableStateFlow` conflates, so a flow whose value did
+         * not actually change emits nothing and its observers stay quiet.
          */
-        fun forEach(action: (Map.Entry<String, MutableStateFlow<T>>) -> Unit) {
+        fun reload() {
             lock.lock()
             val snapshot = try {
-                values.entries.toList()
+                values.values.toList()
             } finally {
                 lock.unlock()
             }
-            snapshot.forEach(action)
+            snapshot.forEach { it.flow.value = it.read() }
+        }
+
+        /** Re-reads the flow of [key] from the store, if the key is observed. */
+        fun reload(key: String) {
+            lock.lock()
+            val entry = try {
+                values[key]
+            } finally {
+                lock.unlock()
+            }
+            entry?.let { it.flow.value = it.read() }
         }
     }
 }

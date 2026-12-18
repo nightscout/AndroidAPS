@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
-import app.aaps.core.data.model.TT
 
 @Preview(showBackground = true)
 @Composable
@@ -20,7 +19,7 @@ internal fun SceneCardNormalPreview() {
                     icon = "exercise",
                     defaultDurationMinutes = 60,
                     actions = listOf(
-                        SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0),
+                        SceneAction.TempTarget(targetMgdl = 140.0),
                         SceneAction.SmbToggle(enabled = false)
                     )
                 ),
@@ -47,7 +46,7 @@ internal fun SceneCardActivePreview() {
                     icon = "sick",
                     defaultDurationMinutes = 480,
                     actions = listOf(
-                        SceneAction.TempTarget(reason = TT.Reason.CUSTOM, targetMgdl = 120.0)
+                        SceneAction.TempTarget(targetMgdl = 120.0)
                     )
                 ),
                 subtitle = "1 actions, 8 hours",

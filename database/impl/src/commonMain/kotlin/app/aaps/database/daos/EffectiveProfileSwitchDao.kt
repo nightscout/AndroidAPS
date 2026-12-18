@@ -29,19 +29,19 @@ internal interface EffectiveProfileSwitchDao : TraceableDao<EffectiveProfileSwit
     @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE nightscoutId = :nsId AND referenceId IS NULL")
     suspend fun findByNSId(nsId: String): EffectiveProfileSwitch?
 
-    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE isValid = 1 AND referenceId IS NULL ORDER BY timestamp ASC LIMIT 1")
+    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE isValid = 1 AND +referenceId IS NULL ORDER BY timestamp ASC LIMIT 1")
     suspend fun getOldestEffectiveProfileSwitchRecord(): EffectiveProfileSwitch?
 
-    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE :timestamp >= timestamp AND referenceId IS NULL AND isValid = 1 ORDER BY timestamp DESC LIMIT 1")
+    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE :timestamp >= timestamp AND +referenceId IS NULL AND isValid = 1 ORDER BY timestamp DESC LIMIT 1")
     suspend fun getEffectiveProfileSwitchActiveAt(timestamp: Long): EffectiveProfileSwitch?
 
-    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE timestamp >= :timestamp AND isValid = 1 AND referenceId IS NULL ORDER BY timestamp ASC")
+    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE timestamp >= :timestamp AND isValid = 1 AND +referenceId IS NULL ORDER BY timestamp ASC")
     suspend fun getEffectiveProfileSwitchDataFromTime(timestamp: Long): List<EffectiveProfileSwitch>
 
     @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE timestamp BETWEEN :start AND :end AND isValid = 1 AND referenceId IS NULL ORDER BY timestamp ASC")
     suspend fun getEffectiveProfileSwitchDataFromTimeToTime(start: Long, end: Long): List<EffectiveProfileSwitch>
 
-    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE timestamp >= :timestamp AND referenceId IS NULL ORDER BY timestamp ASC")
+    @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE timestamp >= :timestamp AND +referenceId IS NULL ORDER BY timestamp ASC")
     suspend fun getEffectiveProfileSwitchDataIncludingInvalidFromTime(timestamp: Long): List<EffectiveProfileSwitch>
 
     @Query("SELECT * FROM $TABLE_EFFECTIVE_PROFILE_SWITCHES WHERE referenceId IS NULL AND isValid = 1 ORDER BY timestamp ASC")
@@ -59,4 +59,8 @@ internal interface EffectiveProfileSwitchDao : TraceableDao<EffectiveProfileSwit
 
     @Query("UPDATE $TABLE_EFFECTIVE_PROFILE_SWITCHES SET insulinLabel = :label, insulinEndTime = :end, insulinPeakTime = :peak, concentration = :conc WHERE insulinEndTime = -1 AND referenceId IS NULL")
     suspend fun bulkMigrateInsulinConfig(label: String, end: Long, peak: Long, conc: Double): Int
+
+    /** Rows the migration to v33 left with their own DIA but no peak. Each keeps its DIA. */
+    @Query("UPDATE $TABLE_EFFECTIVE_PROFILE_SWITCHES SET insulinLabel = :label, insulinPeakTime = :peak WHERE insulinEndTime > 0 AND insulinPeakTime = -1 AND referenceId IS NULL")
+    suspend fun fillMissingInsulinPeak(label: String, peak: Long): Int
 }

@@ -1,8 +1,5 @@
 package app.aaps.plugins.automation.compose.actions
 
-import app.aaps.core.ui.compose.stringResource
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.plugins.automation.AutomationStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +11,10 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.Scene
-import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.NumberInputRow
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.plugins.automation.actions.Action
 import app.aaps.plugins.automation.actions.ActionAlarm
 import app.aaps.plugins.automation.actions.ActionCarePortalEvent
@@ -31,6 +30,7 @@ import app.aaps.plugins.automation.actions.ActionSendSMS
 import app.aaps.plugins.automation.actions.ActionSettingsExport
 import app.aaps.plugins.automation.actions.ActionSmoothingChange
 import app.aaps.plugins.automation.actions.ActionStartTempTarget
+import app.aaps.plugins.automation.actions.ActionStopScene
 import app.aaps.plugins.automation.compose.elements.AutomationDropdown
 import app.aaps.plugins.automation.compose.elements.InputDropdownOnOffEditor
 import app.aaps.plugins.automation.compose.elements.InputStringEditor
@@ -75,6 +75,7 @@ fun ActionEditor(
             is ActionRunAutotune          -> ActionRunAutotuneEditor(action, profileNames, tick, onChange)
             is ActionStartTempTarget      -> ActionStartTempTargetEditor(action, tick, onChange)
             is ActionRunScene             -> ActionRunSceneEditor(action, sceneOptions, tick, onChange)
+            is ActionStopScene            -> ActionStopSceneEditor(action, sceneOptions, tick, onChange)
             is ActionEnableScene          -> ActionEnableSceneEditor(action, sceneOptions, tick, onChange)
             is ActionDisableScene         -> ActionDisableSceneEditor(action, sceneOptions, tick, onChange)
             else                          -> Text(action::class.simpleName.orEmpty())
@@ -300,6 +301,16 @@ private fun ScenePicker(
 
 @Composable
 fun ActionRunSceneEditor(a: ActionRunScene, sceneOptions: List<Scene>, tick: Int = 0, onChange: () -> Unit) {
+    @Suppress("UNUSED_EXPRESSION") tick
+    ScenePicker(
+        selectedId = a.scene.value,
+        sceneOptions = sceneOptions,
+        onPicked = { a.scene.value = it; onChange() }
+    )
+}
+
+@Composable
+fun ActionStopSceneEditor(a: ActionStopScene, sceneOptions: List<Scene>, tick: Int = 0, onChange: () -> Unit) {
     @Suppress("UNUSED_EXPRESSION") tick
     ScenePicker(
         selectedId = a.scene.value,

@@ -3,6 +3,7 @@
     <string name="cwf_comment_background">Tapeta</string>
     <string name="cwf_comment_chart">Grafy (glykémie, bazály, křivky předpovědí...)</string>
     <string name="cwf_comment_cover_chart">Obrázek před grafem a za textovými poli</string>
+    <string name="cwf_comment_complication">Kontejner pro komplikaci</string>
     <string name="cwf_comment_freetext1">Volný text 1</string>
     <string name="cwf_comment_freetext2">Volný text 2</string>
     <string name="cwf_comment_freetext3">Volný text 3</string>
@@ -48,7 +49,7 @@
     <string name="cwf_comment_month">Název měsíce (krátký)</string>
     <string name="cwf_comment_loop">Stav smyčky a čas</string>
     <string name="cwf_comment_direction">Trendová šipka</string>
-    <string name="cwf_comment_timestamp">Před minutami pro poslední přijaté glykémie</string>
+    <string name="cwf_comment_timestamp">Počet minut od poslední přijaté glykémie</string>
     <string name="cwf_comment_sgv">Hodnota glykémie</string>
     <string name="cwf_comment_cover_plate">Úvodní obrázek před textem (vytáčení...)</string>
     <string name="cwf_comment_hour_hand">Obrázek hodinové ručičky (Analogové hodinky)</string>

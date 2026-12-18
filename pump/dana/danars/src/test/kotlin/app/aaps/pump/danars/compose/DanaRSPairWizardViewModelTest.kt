@@ -1,11 +1,13 @@
 package app.aaps.pump.danars.compose
 
+import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.BleAdapter
 import app.aaps.core.interfaces.pump.ble.BleScanner
 import app.aaps.core.interfaces.pump.ble.BleTransport
+import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.PairingStep
 import app.aaps.core.interfaces.pump.ble.ScannedDevice
@@ -16,21 +18,32 @@ import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.services.BLEComm
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -66,13 +79,31 @@ internal class DanaRSPairWizardViewModelTest {
         whenever(bleTransport.adapter).thenReturn(adapter)
         whenever(scanner.scannedDevices).thenReturn(scannedDevicesFlow)
         whenever(rh.gs(anyInt())).thenReturn("error")
-        sut = DanaRSPairWizardViewModel(
-            aapsLogger, rh, bleTransport, bleComm, danaRSPlugin, preferences, config, pumpSync, commandQueue
-        )
+        whenever(adapter.bondState(any())).thenReturn(BondState.BONDED)
+        sut = createSut(CoroutineScope(Dispatchers.Unconfined)) // runs the finish work right away
     }
 
+    /** Every wizard a test made, so [tearDown] can stop its work. */
+    private val created = mutableListOf<DanaRSPairWizardViewModel>()
+
+    private fun createSut(appScope: CoroutineScope) =
+        DanaRSPairWizardViewModel(aapsLogger, rh, bleTransport, bleComm, danaRSPlugin, preferences, config, pumpSync, commandQueue, appScope)
+            .also { created += it }
+
+    /**
+     * Stops the work of every wizard before the test ends. `selectDevice` and `retry` pair on `Dispatchers.IO`, and
+     * the wait for the old bond to go runs for up to 5 s of real time. Left running, it called the adapter mock after
+     * the next test class had cleared all mocks (`TestBase` does that after each test). The exception then failed a
+     * test of that class with `UncaughtExceptionsBeforeTest`: `DanaRSServiceIntegrationTest` on CI.
+     */
     @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        val jobs = created.map { it.viewModelScope.coroutineContext.job }
+        jobs.forEach { it.cancel() }
+        runCurrent() // the collectors on the test Main end their cancellation here
+        runBlocking { withTimeout(STOP_TIMEOUT_MS) { jobs.joinAll() } }
+        Dispatchers.resetMain()
+    }
 
     /** Runs the init collectors and any tasks scheduled at the current virtual time — but not the
      *  pairing timeout's delay(), so a step assertion isn't clobbered by a fired timeout. */
@@ -206,6 +237,46 @@ internal class DanaRSPairWizardViewModelTest {
     }
 
     @Test
+    fun `finishWizard pressed again does not change the pump again`() {
+        sut.selectDevice(device)
+
+        sut.finishWizard()
+        sut.finishWizard()
+        sut.finishWizard()
+
+        verify(danaRSPlugin, times(1)).changePump()
+        verify(pumpSync, times(1)).connectNewPump(true)
+    }
+
+    @Test
+    fun `finishWizard does not do the pump work on the calling thread`() {
+        // connectNewPump() waits for the database. On the main thread it blocked the Finish button up to an ANR.
+        val appDispatcher = StandardTestDispatcher()
+        val sut = createSut(CoroutineScope(appDispatcher))
+        sut.selectDevice(device)
+
+        sut.finishWizard()
+        verify(pumpSync, never()).connectNewPump(true)
+        verify(danaRSPlugin, never()).changePump()
+
+        appDispatcher.scheduler.runCurrent()
+        verify(pumpSync).connectNewPump(true)
+        verify(danaRSPlugin).changePump()
+    }
+
+    @Test
+    fun `finishWizard works again after the wizard is reset`() {
+        sut.selectDevice(device)
+        sut.finishWizard()
+
+        sut.reset()
+        sut.selectDevice(device)
+        sut.finishWizard()
+
+        verify(danaRSPlugin, times(2)).changePump()
+    }
+
+    @Test
     fun `cancel stops scanning and returns the pairing state to idle`() {
         sut.cancel()
 
@@ -228,6 +299,120 @@ internal class DanaRSPairWizardViewModelTest {
 
         assertThat(sut.uiState.value.step).isEqualTo(WizardStep.BLE_SCAN)
         verify(scanner, org.mockito.kotlin.atLeastOnce()).startScan()
+    }
+
+    // ---- bonding (awaitBond) --------------------------------------------------------------------
+
+    /** Puts the wizard in PAIRING_PROGRESS without starting a connection. */
+    private fun enterPairingProgress() {
+        sut.updatePassword("1a2b")
+        sut.submitPassword()
+    }
+
+    @Test
+    fun `awaitBond returns at once when the device is already bonded`() = runTest(testDispatcher) {
+        enterPairingProgress()
+
+        assertThat(sut.awaitBond(device.address)).isTrue()
+        verify(adapter, never()).createBond(any())
+    }
+
+    @Test
+    fun `awaitBond starts bonding and waits until it is done`() = runTest(testDispatcher) {
+        enterPairingProgress()
+        whenever(adapter.bondState(any())).thenReturn(BondState.NONE, BondState.BONDING, BondState.BONDING, BondState.BONDED)
+
+        assertThat(sut.awaitBond(device.address)).isTrue()
+        verify(adapter).createBond(device.address)
+    }
+
+    @Test
+    fun `awaitBond fails when bonding goes back to none`() = runTest(testDispatcher) {
+        enterPairingProgress()
+        whenever(adapter.bondState(any())).thenReturn(BondState.NONE, BondState.BONDING, BondState.NONE)
+
+        assertThat(sut.awaitBond(device.address)).isFalse()
+    }
+
+    @Test
+    fun `awaitBond gives up after the timeout`() = runTest(testDispatcher) {
+        enterPairingProgress()
+        whenever(adapter.bondState(any())).thenReturn(BondState.BONDING)
+
+        assertThat(sut.awaitBond(device.address)).isFalse()
+    }
+
+    @Test
+    fun `awaitBond stops when the wizard leaves pairing`() = runTest(testDispatcher) {
+        enterPairingProgress()
+        whenever(adapter.bondState(any())).thenReturn(BondState.BONDING)
+
+        val result = async { sut.awaitBond(device.address) }
+        advanceTimeBy(1_000)
+        sut.reset()
+
+        assertThat(result.await()).isFalse()
+    }
+
+    // ---- a new pairing starts from a new bond ---------------------------------------------------------
+
+    /**
+     * The phone kept a bond from an earlier pairing that the pump no longer had. A connection asks for a bond only
+     * when there is none, so the Dana-i dropped the link after each pump check and could never be paired.
+     */
+    @Test
+    fun `a selected pump is paired with a new bond and not the one left from an earlier pairing`() = runTest(testDispatcher) {
+        enterPairingProgress()
+        // old bond, removed, none when bonding starts, the new bond
+        whenever(adapter.bondState(any())).thenReturn(BondState.BONDED, BondState.NONE, BondState.NONE, BondState.NONE, BondState.BONDED)
+
+        sut.connectWhenBonded(device.address, "PairWizard", freshBond = true)
+
+        val order = inOrder(adapter, bleComm)
+        order.verify(adapter).removeBond(device.address)
+        order.verify(adapter).createBond(device.address)
+        order.verify(bleComm).connect("PairWizard", device.address)
+    }
+
+    @Test
+    fun `a pump the phone has no bond with is only bonded`() = runTest(testDispatcher) {
+        enterPairingProgress()
+        whenever(adapter.bondState(any())).thenReturn(BondState.NONE, BondState.NONE, BondState.BONDED)
+
+        sut.connectWhenBonded(device.address, "PairWizard", freshBond = true)
+
+        verify(adapter, never()).removeBond(any())
+        verify(adapter).createBond(device.address)
+        verify(bleComm).connect("PairWizard", device.address)
+    }
+
+    /** A retry comes after the new bond was made, so it keeps it. */
+    @Test
+    fun `a retry keeps the bond it has`() = runTest(testDispatcher) {
+        enterPairingProgress()
+
+        sut.connectWhenBonded(device.address, "PairWizardRetry", freshBond = false)
+
+        verify(adapter, never()).removeBond(any())
+        verify(bleComm).connect("PairWizardRetry", device.address)
+    }
+
+    @Test
+    fun `a bond that cannot be removed does not stop the pairing`() = runTest(testDispatcher) {
+        enterPairingProgress()
+        // setUp: BONDED for ever, as a transport that cannot remove a bond
+
+        sut.connectWhenBonded(device.address, "PairWizard", freshBond = true)
+
+        verify(adapter).removeBond(device.address)
+        verify(bleComm).connect("PairWizard", device.address)
+    }
+
+    @Test
+    fun `selecting a pump removes its old bond`() {
+        sut.selectDevice(device)
+
+        verify(adapter, timeout(2_000)).removeBond(device.address)
     }
 
     // ---- pairing state machine (onPairingStateChanged) ------------------------------------------
@@ -275,5 +460,11 @@ internal class DanaRSPairWizardViewModelTest {
         runCurrent()
         pairingStateFlow.value = PairingState(step = step, errorMessage = message)
         runCurrent()
+    }
+
+    private companion object {
+
+        /** The work on `Dispatchers.IO` stops at its next wait, which is at most 0.5 s away. */
+        const val STOP_TIMEOUT_MS = 5_000L
     }
 }

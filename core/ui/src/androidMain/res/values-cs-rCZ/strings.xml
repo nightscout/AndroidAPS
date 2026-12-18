@@ -27,6 +27,7 @@
     <string name="constraint_applied">Omezení aplikováno!</string>
     <string name="tt_label">DC</string>
     <string name="pump_unreachable">Pumpa nedostupná</string>
+    <string name="pump_driver_not_responding" comment="%1$s=the pump command that is stuck, for example: Bolus: 1.00 U. %2$d=minutes">Ovladač pumpy neodpovídá. \"%1$s\" běží po %2$d min a žádný jiný příkaz se nemůže dostat do pumpy. Zkontrolujte pumpu, poté restartujte AAPS.</string>
     <string name="insulin_unit_shortname">U</string>
     <string name="pump_base_basal_rate">%1$.2f U/h</string>
     <string name="pump_base_basal_rate_dynamic">%1$s U/h</string>
@@ -55,7 +56,7 @@
     <string name="patient_name_default" comment="This is default patient display name, when user does not provide real one">Uživatel</string>
     <string name="result">Výsledek</string>
     <string name="settings">Nastavení</string>
-    <string name="open_plugin">Otevřít modul</string>
+    <string name="open_plugin">Otevřít plugin</string>
     <string name="configbuilder_pick_one_hint">Vyberte jeden. Pouze jeden může být aktivní.</string>
     <string name="configbuilder_pick_many_hint">Zvolte, co se použije.</string>
     <string name="configbuilder_no_selection_warning">V této kategorii není vybrán žádný plugin.</string>
@@ -63,6 +64,9 @@
     <string name="configbuilder_switch_confirmation">Tímto vypnete %1$s a zapnete %2$s.</string>
     <string name="expand">Rozbalit</string>
     <string name="collapse">Sbalit</string>
+    <string name="state_completed" comment="Spoken state of a checklist task that is finished, said after the task name. The only other sign of it is a tick icon, so a screen reader needs this to tell done from still to do.">Dokončeno</string>
+    <string name="state_expanded" comment="Spoken STATE of a section that is currently open, said after its name: Pump settings, expanded. Not the Expand button, which is the action - this is an adjective, and some languages word the two differently.">Rozbaleno</string>
+    <string name="state_collapsed" comment="Spoken STATE of a section that is currently closed, said after its name: Pump settings, collapsed. Not the Collapse button, which is the action - this is an adjective, and some languages word the two differently.">Sbaleno</string>
     <string name="no_compose_preferences">Pro tento plugin nejsou dostupné žádné předvolby</string>
     <string name="confirm_password_hint">Potvrďte heslo</string>
     <string name="confirm_pin_hint">Potvrďte PIN</string>
@@ -93,6 +97,8 @@
     <string name="treatments_iob_label_string">IOB:</string>
     <string name="mute5min">Ztlumit na 5 minut</string>
     <string name="mute">Ztlumit</string>
+    <string name="alarm_silence" comment="Button on the alarm screen. It stops the sound, and the alarm screen stays open.">Ztišit alarm</string>
+    <string name="alarm_silence_and_close" comment="Button on the alarm screen. It stops the sound and closes the alarm screen.">Ztišit a zavřít</string>
     <string name="success">Úspěch</string>
     <string name="advanced_settings_title">Rozšířená nastavení</string>
     <string name="extended_bolus">Prodloužený bolus</string>
@@ -102,11 +108,17 @@
     <string name="tdd_old_data">Stará data</string>
     <string name="goingtodeliver">Podávání %1$.2f U inzulínu</string>
     <string name="carbs_not_saved_after_bolus">Bolus byl vydán, ale sacharidy nebylo možné uložit. Zadejte sacharidy znovu.</string>
-    <string name="androidaps_start">AAPS spuštěno</string>
+    <string name="androidaps_start">Aplikace AAPS spuštěna</string>
     <string name="format_carbs_split" comment="Compact carbs summary when a food type splits the entry into immediate + extended carbs. %1$d=immediate carbs (g), %2$d=extended (eCarbs) carbs (g). Example: 9+2 g">%1$d+%2$dg</string>
     <string name="format_hours">%1$.2f h</string>
     <string name="format_mins">%1$d min</string>
+    <string name="temp_target_description" comment="Short text of a temporary target. %1$s=target or target range, %2$s=BG unit, %3$s=duration with unit, %4$s=reason. Example: 7.0mmol/L@60 min(Activity)">%1$s%2$s@%3$s(%4$s)</string>
+    <string name="value_question" comment="Asks if this should be done. %1$s=what will be done. Example: Send logs?">%1$s?</string>
     <string name="value_with_unit" comment="A numeric value followed by its unit, when no dedicated value template exists. %1$s = value, %2$s = unit. Example: 120 mg/dl">%1$s %2$s</string>
+    <string name="value_in_parentheses" comment="A value shown in brackets after another value. %1$s = the value with its unit. Example: (4 min)">(%1$s)</string>
+    <string name="value_with_plus_sign" comment="A value that is added, or a time later than now. %1$s = the value with its unit. Example: +15 min">+%1$s</string>
+    <string name="value_with_minus_sign" comment="A time earlier than now. %1$s = the value with its unit. Example: -15 min">-%1$s</string>
+    <string name="value_with_remaining_time" comment="A short fact followed by how long something still runs. %1$s=the fact, %2$s=the remaining time with unit. Example: 110% +2h · 2 h 40 min">%1$s · %2$s</string>
     <string name="objectives">Cíle</string>
     <string name="please_wait">Počkejte prosím…</string>
     <string name="stop">Stop</string>
@@ -114,14 +126,19 @@
     <string name="invalid_profile">Neplatný profil!</string>
     <string name="no_profile_set">ŽÁDNÝ PROFIL NENASTAVEN</string>
     <string name="profile_switch_no_insulin">Nelze přepnout profil: nepoužívá se žádný inzulín a žádný nebyl vybrán.</string>
+    <string name="scene_no_profile_before">Před spuštěním scény nebyl použit žádný profil.</string>
+    <string name="scene_profile_not_restored" comment="%1$s=scene name, %2$s=why, a complete sentence that already ends with its own full stop. Example: Scene Sick day has ended, but its profile is still in use. No profile was in use before the scene started. Activate a profile by hand.">Scéna %1$s skončila, ale její profil je stále používán. %2$s Aktivujte profil ručně.</string>
+    <string name="profile_switch_insulin_not_permanent" comment="%1$s=insulin of the temporary profile switch, %2$s=insulin of the permanent profile under it. Example: This temporary switch has Fiasp, but the permanent profile under it has Novorapid. Activate the insulin that is in the pump in Insulin settings first.">Toto dočasné přepnutí profilu má %1$s, ale trvalý profil je %2$s. Nejprve aktivujte inzulín, který je v pumpě v nastavení inzulínu.</string>
+    <string name="profile_switch_time_too_far" comment="%1$d = how many hours before or after the current time a profile switch may be set. Example: The profile switch time must be within 24 hours of now.">Čas přepnutí profilu musí být v rozmezí %1$d hodin od teď.</string>
+    <string name="temp_target_time_too_far" comment="%1$d = how many hours before or after the current time a temporary target may start. Example: The temporary target must start within 24 hours of now.">Dočasný cíl musí začínat v rozmezí %1$d hodin od teď.</string>
     <string name="profile_switch_select_insulin_hint">Zatím se nepoužívá žádný inzulín. Vyberte inzulín, který používáte, aby jej přepnutí profilu mohlo zaznamenat.</string>
     <string name="insulin_activation_failed">Inzulín nebyl přepnut. Váš předchozí inzulin se stále používá.</string>
-    <string name="insulin_activation_failed_reason" comment="%1$s=localized failure reason. Example: The insulin was not switched: Master not reachable. Your previous insulin is still in use.">Inzulín nebyl přepnut: %1$s. Váš předchozí inzulin se stále používá.</string>
+    <string name="insulin_activation_failed_reason" comment="%1$s=localized failure reason, a complete sentence that already ends with its own full stop, so do not add one after the placeholder. Example: The insulin was not switched: The master is offline. Your previous insulin is still in use.">Inzulín nebyl přepnut: %1$s. Váš předchozí inzulin se stále používá.</string>
     <string name="insulin_activation_unconfirmed">Přepnutí inzulínu nemohlo být potvrzeno. Zkontrolujte, který inzulín je aktivní ve vašem profilu před dávkováním.</string>
-    <string name="fill_prime_failed_insulin_not_switched" comment="%1$s=the delivery error message from the failed prime. Shown as one message because the insulin switch was chained to the prime succeeding.">%1$s\n\nInzulín také nebyl přepnut.</string>
+    <string name="insulin_not_switched_reason" comment="%1$s=why the switch was refused, a sentence the user reads as it is. Example: The insulin was not switched. Your previous insulin is still in use. (empty line) Basal rate is not compatible with the current pump and cannot be activated.">Inzulín nebyl přepnut. Váš předchozí inzulin se stále používá.\n\n%1$s</string>
+    <string name="fill_prime_failed_insulin_not_switched" comment="%1$s=the delivery error message from the failed prime. Shown as one message because the insulin switch was chained to the prime succeeding.">%1$s\n\nInzulín také nebyl přepnut. Pokud je nový inzulín již v pumpě, pumpu nepřipojujte a změnu inzulínu spusťte znovu.</string>
     <string name="active"><![CDATA[<Aktivní>]]></string>
     <string name="date">Datum</string>
-    <string name="units_label">Jednotky</string>
     <string name="insulin_nickname_label">Přezdívka inzulínu</string>
     <string name="concentration_label">Koncentrace</string>
     <string name="peak_label">Vrchol</string>
@@ -165,6 +182,11 @@
     <string name="wrong_pump_data">Data přicházejí z jiné pumpy. Změňte ovladač pro obnovení stavu pumpy.</string>
     <string name="bg_label">Gly</string>
     <string name="calibration">Kalibrace</string>
+    <!-- Calibration entry rejection reasons. Built by the master, also for a calibration sent by a client. -->
+    <string name="cal_reject_delta_too_high" comment="%1$s = how fast BG changes now, %2$s = the limit, %3$s = BG unit. Example: (Δ 0.5 mmol/L per 5 min, limit 0.3)">Kalibrace nebyla uložena: glykémie se mění příliš rychle (Δ %1$s %3$s za 5 minut, limit %2$s). Zkuste to znovu, když je glykémie stabilní.</string>
+    <string name="cal_reject_no_pair">Kalibrace nebyla uložena: 10 minut zpět nenalezena žádná glykémie.</string>
+    <string name="cal_reject_warmup">Kalibrace nebyla uložena: senzor je stále v dvouhodinovém zahřívacím okně.</string>
+    <string name="cal_reject_no_session">Kalibrace nebyla uložena: není aktivní žádná relace. Zadejte nejdříve změnu senzoru.</string>
     <string name="cgm">CGM</string>
     <string name="treatmentdeliveryerror">Podání bolusu skončilo chybou. Ručně zkontrolujte, kolik inzulinu a sacharidů se skutečně vydalo</string>
     <string name="bolus_reminder">Připomenout bolus při obnovení glykémie</string>
@@ -174,6 +196,8 @@
     <string name="notconfigured">Není nakonfigurováno</string>
     <string name="loop_suspended_by_dst">Smyčka pozastavena kvůli změně času</string>
     <string name="required">pož</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Požadováno %1$s</string>
+    <string name="a11y_arrow_triple_down">velmi rychle klesá</string>
     <string name="a11y_arrow_double_down">rychle klesající</string>
     <string name="a11y_arrow_single_down">klesající</string>
     <string name="a11y_arrow_forty_five_down">pomalu klesající</string>
@@ -181,8 +205,18 @@
     <string name="a11y_arrow_forty_five_up">pomalu stoupající</string>
     <string name="a11y_arrow_single_up">stoupající</string>
     <string name="a11y_arrow_double_up">rychle stoupající</string>
+    <string name="a11y_arrow_triple_up">velmi rychle stoupá</string>
     <string name="a11y_arrow_none">žádný</string>
     <string name="a11y_arrow_unknown">neznámý</string>
+    <string name="a11y_min_button_description" comment="Screen-reader label for the minus button of a number field. %1$s = the field label, %2$s = the step it changes by. Example: decrement Carbs by 5">snížení %1$s o %2$s</string>
+    <string name="a11y_plus_button_description" comment="Screen-reader label for the plus button of a number field. %1$s = the field label, %2$s = the step it changes by. Example: increment Carbs by 5">zvýšení %1$s o %2$s</string>
+    <string name="a11y_expand_button_description" comment="Screen-reader label for the button that opens a number field for typing. %1$s = the field label. Example: open Carbs for typing">otevřít %1$s pro psaní</string>
+    <string name="a11y_collapse_button_description" comment="Screen-reader label for the button that closes a number field again. %1$s = the field label. Example: close Carbs">zavřít %1$s</string>
+    <string name="a11y_move_up" comment="Screen-reader action to move an item one place up in a list that is otherwise reordered by dragging.">Posunout nahoru</string>
+    <string name="a11y_move_down" comment="Screen-reader action to move an item one place down in a list that is otherwise reordered by dragging.">Posunout dolů</string>
+    <string name="a11y_wizard_step" comment="Screen-reader text for the step dots of a pump pairing or activation wizard, said again on every new step. %1$d=current step, %2$d=number of steps. Example: Step 3 of 7">Krok %1$d z %2$d</string>
+    <string name="decrement">snížení</string>
+    <string name="increment">zvýšení</string>
     <string name="a11y_high">vysoká</string>
     <string name="a11y_inrange">v rozsahu</string>
     <string name="a11y_low">nízká</string>
@@ -193,11 +227,12 @@
     <string name="pump_wizard_profile_gate_pick">Vyberte profil, který se použije při aktivaci.</string>
     <string name="pump_wizard_profile_gate_no_store">Není definován žádný profil. Otevřete Správu profilů a vytvořte profil, poté znovu spusťte aktivaci.</string>
     <string name="reset">Resetovat</string>
-    <string name="profileswitch_ismissing">Přepnutí profilu chybí. Proveďte přepnutí profilu nebo ho aktivujte na záložce lokálního profilu.</string>
+    <string name="profileswitch_ismissing">Chybí přepnutí profilu. Proveďte přepnutí profilu nebo stiskněte „Aktivovat profil“ v lokálním profilu.</string>
     <string name="profile">Profil</string>
     <string name="percentage_label">Procenta</string>
     <string name="timeshift_label">Posun času</string>
-    <string name="confirm_remove_multiple_items">Opravdu chcete odstranit %1$d položek</string>
+    <string name="confirm_remove_multiple_items">Opravdu chcete odstranit položky (%1$d)?</string>
+    <string name="remove_not_on_master" comment="Shown on a client when removing records. %1$d = number of records the master does not have. Example: The master does not have 2 of these entries. They are not removed.">Hlavní zařízení nemá %1$d těchto záznamů. Nejsou odstraněny.</string>
     <string name="overview_treatment_label">Ošetření</string>
     <string name="copytolocalprofile">Vytvořit z tohoto profilu nový profil?</string>
     <string name="wear_wizard_settings">Nastavení průvodce na hodinkách</string>
@@ -207,6 +242,9 @@
     <string name="login">Přihlášení</string>
     <string name="logout">Odhlásit</string>
     <string name="prime_fill">Plnění/doplňování</string>
+    <string name="prime_not_available">Tato pumpa se plní i doplňuje sama během aktivace. Plnění/Doplňování z AAPS není k dispozici.</string>
+    <string name="btn_status_cannula_change" comment="Button on the Cannula row of the overview status section. Opens the Prime/Fill dialog.">Změnit</string>
+    <string name="btn_status_insulin_fill" comment="Button on the Insulin row of the overview status section. Opens the Prime/Fill dialog.">Plnění</string>
     <string name="site_rotation">Rotace míst aplikace</string>
     <string name="edit_site">Upravit</string>
     <string name="select_arrow">Vybrat šipku</string>
@@ -270,6 +308,7 @@
     <!--    Insulin / Concentration-->
     <string name="ins_concentration_confirmed">Inzulín %1$s potvrzen</string>
     <string name="current_insulin">Aktuálně aktivní</string>
+    <string name="insulin_will_be_activated" comment="Small caption above the name of an insulin the user picked that is not active yet. It becomes active when the user goes on.">Bude aktivován</string>
     <string name="change_insulin">Změnit</string>
     <string name="select_insulin_description">Vyberte inzulín, kterým plníte pumpu. Po aktivaci/naplnění bude aplikováno přepnutí profilu.</string>
     <string name="pump_insulin_cu">%1$.2fCU</string>
@@ -308,6 +347,7 @@
     <string name="careportal_note_message">Poznámka : %1$s</string>
     <string name="careportal_question_message">Otázka: %1$s</string>
     <string name="careportal_exercise_message">Cvičení : %1$s</string>
+    <string name="careportal_pump_site_change_message" comment="Automation action that records a pump site change. %1$s = the note the user entered, may be empty. Example: Pump Site Change : new reservoir">Změna místa aplikace: %1$s</string>
     <string name="careportal_pump_site_change">Výměna setu</string>
     <string name="cgm_sensor_insert">Výměna senzoru</string>
     <string name="careportal_pump_site_management">Místa aplikace setu</string>
@@ -330,6 +370,7 @@
     <string name="temporary_target">Dočasný cíl</string>
     <string name="temporary_targets">Dočasné cíle</string>
     <string name="running_mode">Režim smyčky</string>
+    <string name="running_mode_desc">Zavřít nebo otevřít smyčku, pozastavit nebo odpojit pumpu</string>
     <string name="running_mode_change_not_allowed">Změna režimu není k dispozici</string>
     <string name="pump_reconnect">Znovu připojit pumpu</string>
     <string name="scene">Scéna</string>
@@ -340,6 +381,8 @@
     <string name="scene_active">Aktivní</string>
     <string name="scene_ended">Scéna ukončena</string>
     <string name="scene_end_active">Konec aktivní scény</string>
+    <string name="scene_skip_to_label" comment="Confirmation line shown above the name of the follow-up scene that will start instead">Přeskočit na</string>
+    <string name="scene_end_follow_up_not_started" comment="%1$s=name of the follow-up scene. Shown when ending a scene without starting its follow-up">Navazující scéna %1$s nebude spuštěna</string>
     <string name="scene_confirm_activate">Aktivovat scénu \"%1$s\"?</string>
     <string name="scene_confirm_deactivate">Ukončit scénu \"%1$s\" a vrátit změny?</string>
     <string name="scene_conflict_active_tt">Aktivní dočasný cíl bude nahrazen</string>
@@ -355,7 +398,6 @@
     <string name="scene_action_careportal">Záznam: %1$s</string>
     <string name="scene_management">Scény</string>
     <string name="scene_management_desc">Vytvoření, úprava a správa scén</string>
-    <string name="scene_action_count">%1$d akcí</string>
     <string name="scene_start_from_template">Začít ze šablony</string>
     <string name="scene_editor_target">Cíl</string>
     <string name="scene_editor_tt_preset">Předvolba TT</string>
@@ -371,6 +413,8 @@
     <string name="scene_editor_enabled">Povoleno</string>
     <string name="scene_editor_disabled">Zakázáno</string>
     <string name="scene_summary">%1$d akcí, %2$s</string>
+    <string name="scene_summary_with_chain" comment="%1$s=scene summary, %2$s=name of the scene that starts when this one ends. Example: 3 actions, 2 hours → Cooldown">%1$s → %2$s</string>
+    <string name="quicklaunch_tt_description" comment="Temp target preset on a QuickLaunch button. %1$s=target with unit, %2$s=duration. Example: 5.0 mmol/L, 45 min">%1$s, %2$s</string>
     <string name="scene_duration_indefinite">Neurčený (ruční ukončení)</string>
     <string name="scene_some_actions_failed">Některé akce selhaly</string>
     <string name="scene_no_active">Žádná aktivní scéna</string>
@@ -382,6 +426,19 @@
     <string name="scene_lock_banner_control_disabled">Hlavní zařízení má vypnuté vzdálené ovládání. Ovládání scén se obnoví, jakmile bude znovu povoleno.</string>
     <string name="master_offline_banner">Hlavní zařízení je nedostupné. Úprava je zakázána, dokud není připojení obnoveno.</string>
     <string name="master_control_disabled_banner">Hlavní zařízení má zakázáno vzdálené ovládání. Úprava je zakázána, dokud nebude znovu povoleno na hlavním zařízení.</string>
+    <string name="hardened_mode_on">Zabezpečený režim zapnutý</string>
+    <string name="hardened_mode_title">Zabezpečený režim</string>
+    <string name="hardened_mode_info_open">O zabezpečeném režimu</string>
+    <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Pouze pro čtení</string>
+    <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Jídlo</string>
+    <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Pečovatel</string>
+    <string name="client_role_admin" comment="Short label of a client role on a segmented button: may also change settings and presets">Admin</string>
+    <string name="client_role_title">Role</string>
+    <string name="client_role_line" comment="%1$s = the role of this phone on the main phone, e.g. Meals">Role: %1$s</string>
+    <string name="client_roles_info_open">O rolích</string>
+    <string name="client_roles_info">Každý spárovaný telefon má přidělenou roli. Hlavní zařízení kontroluje každý příkaz podle přidělené role. Role se dá změnit bez nového párování.\n\nPro čtení: telenon zůstává připárovaný, ale pouze zobrazuje data.\n\nJídlo: bolus, kalkulačka, rychlý bolus a sacharidy. Také může zastavit probíhající bolus. Zadané sacharidy ovlivňují smyčku.\n\nPečovatel: vš co člověk dělá v AAPS, jako dočasné cíle, přepnutí profilu a inzulínu, režím smyčky, dočasné bazály, prodloužené bolusy, scény, záznamy ošetření. Nemůže měnit nastavení a předdefinované hodnoty.\n\nAdmin: muže měnit vše včetne nastavení a předdefinovaných hodnot (rychlé bolusy, dočasné cíle, scény, profily, automatizace, inzulín).</string>
+    <string name="client_read_only_banner">Tento telefon je v režimu jen pro čtení na hlavním telefonu.</string>
+    <string name="hardened_mode_info">Hlavní telefon provádí změny pouze od spárovaných klientů. nebere v úvahu ošetření, dočasné cíle, změny profilu, změny v režimu běhu nebo vymazání provedené přímo v Nightscoutu, například na webu nebo v jiných aplikacích. Nastavení pro přijímání dat z Nightscoutu jsou skryta, když je zapnutý zabepečený režim. SMS příkazy nejsou dotčeny.\n\nHlavní telefon stále nahrává všechna data do Nightscoutu, glykémie včetně. Pokud jsou nastaveny glykémie z Nightscoutu, načítá i glykémie.\n\nChcete-li načíst historii na novém hlavním telefonu, použijte plnou synchronizaci v NSClientu. Plná synchronizace načte všechno, co je v Nightscoutu, včetně profilů.\n\nDálkové ovládání od klientů potřebuje funkční připojení k Nightscoutu na hlavním telefonu a na spárovaných klientech. Jednoduchý režim vždy zapne zabezpečený režim. Chcete-li jej vypnout, ponechte v hlavním telefonu jednoduchý režim a vypněte ovládání z klienta.</string>
     <string name="scene_lock_reason_master_offline">Hlavní zařízení odpojeno</string>
     <string name="scene_lock_reason_control_disabled">Vzdálené ovládání zakázáno</string>
     <string name="scene_lock_reason_scene_active">Nejdříve zastavte běh scény</string>
@@ -392,6 +449,7 @@
     <string name="clientcontrol_action_deactivate_scene">Ukončit scénu</string>
     <string name="clientcontrol_action_update_settings">Aktualizovat nastavení</string>
     <string name="clientcontrol_action_deliver_bolus">Odeslat bolus</string>
+    <string name="clientcontrol_action_eat_reminder">Změnit připomenutí jídla</string>
     <!-- Client-control failure reasons (mapped from a FailureReason code on the showing device) -->
     <string name="clientcontrol_fail_not_paired">Toto zařízení není spárováno s hlavním zařízením.</string>
     <string name="clientcontrol_fail_not_reachable">Hlavní zařízení je nedostupné.</string>
@@ -406,7 +464,14 @@
     <string name="clientcontrol_fail_scene_disabled">Scéna je zakázána.</string>
     <string name="clientcontrol_fail_partial">Některé akce nelze použít.</string>
     <string name="clientcontrol_fail_execution">Hlavní zařízení je nemohlo použít.</string>
+    <string name="clientcontrol_fail_cancelled">Příkaz byl zrušen dříve, než byl spuštěn. Nic nebylo odesláno do pumpy.</string>
+    <string name="bolus_cancelled_no_insulin" comment="%1$s=why the command was dropped, e.g. the settings import message. Shown when a bolus was removed from the queue before it reached the pump.">Bolus byl zrušen. Nebyl poskytnut žádný inzulín.\n%1$s</string>
+    <string name="command_cancelled_title" comment="Dialog title when a command was dropped before it reached the pump. Used instead of an error title, because nothing failed.">Zrušeno</string>
+    <string name="smb_paused_for_bolus" comment="Loop status: why no SMB was given. The user is confirming a bolus that was calculated without this SMB.">Žádné SMB, když bolus čeká na potvrzení</string>
+    <string name="smb_being_delivered_confirm_later" comment="Shown above the disabled OK button of the bolus dialogs. SMB = super micro bolus, given by the loop.">Právě nyní se vydává SMB. Zkuste to znovu po dokončení výdeje.</string>
     <string name="clientcontrol_fail_control_disabled">Vzdálené ovládání je vypnuto na hlavním zařízení.</string>
+    <string name="clientcontrol_fail_not_allowed_for_role">Tato role telefonu na hlavním zařízení to neumožňuje.</string>
+    <string name="clientcontrol_fail_other_token">Hlavní zařízení odmítlo příkaz: tento telefon zapisuje do Nightscoutu s jiným tokenem, než je jeho vlastní. Na hlavním zařízení odeberte telefon a přidejte jej znovu.</string>
     <string name="clientcontrol_fail_no_pending_bolus">Připravený bolus vypršel nebo byl nahrazen. Klepněte znovu na tlačítko.</string>
     <string name="clientcontrol_fail_bolus_compute">Hlavní zařízení nemohlo vypočítat bolus (chybí glykémie / profil nebo pumpa není připravena).</string>
     <string name="clientcontrol_fail_internal">Něco se pokazilo.</string>
@@ -436,7 +501,7 @@
     <string name="treatment_insulin_desc">Podat bolus ručně</string>
     <string name="treatment_carbs_desc">Zaznamenat sacharidy bez inzulínu</string>
     <string name="treatment_calculator_desc">Vypočítat bolus</string>
-    <string name="insulin_management">Inzulín</string>
+    <string name="insulin_management" comment="Name of the screen for editing insulin types (DIA, peak). Must NOT translate to the same word as overview_insulin_label, which names the bolus action - both can sit next to each other on the quick launch toolbar, and one of them delivers insulin.">Nastavení inzulínu</string>
     <string name="manage_insulin_desc">Spravovat a aktivovat konfigurace inzulínů</string>
     <string name="concentration_disable_blocked">Nelze zakázat podporu koncentrací, pokud existují jiné než U100 inzulíny. Odstraňte všechny konfigurace jiných než U100 inzulínů a nejprve přepněte na U100 profil.</string>
     <string name="simple_mode_blocked_by_concentration">Nelze povolit jednoduchý režim při použití jiného než U100 inzulínu. Nejprve přepněte na U100 inzulín.</string>
@@ -458,6 +523,9 @@
     <string name="treatment_cannula_change_desc">Zaznamenat výměnu kanyly/infuzního setu</string>
     <string name="treatment_fill_desc">Naplnit kanylu</string>
     <string name="temp_basal">Dočasný bazál</string>
+    <string name="tbr_state_above_profile" comment="Spoken state of the temp basal chip when the running rate is higher than the profile basal. Said after the chip name: Temp basal, above profile.">Nad profilem</string>
+    <string name="tbr_state_below_profile" comment="Spoken state of the temp basal chip when the running rate is lower than the profile basal. Said after the chip name: Temp basal, below profile.">Pod profilem</string>
+    <string name="tbr_state_none" comment="Spoken state of the temp basal chip when no temp basal is running, or the running one equals the profile basal.">Žádný</string>
     <string name="user_entry">Uživatelský záznam</string>
     <string name="aaps">AAPS</string>
     <string name="glucosetype_finger">Glukoměr</string>
@@ -524,6 +592,7 @@
     <string name="absolute">Absolutní</string>
     <string name="waitingforpumpresult">Čekání na výsledek</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB nyní není povoleno</string>
     <!--    CarbsReq-->
     <string name="carbsreq">Požadováno dalších %1$d g sacharidů během %2$d minut</string>
     <string name="basalrate">Bazál</string>
@@ -562,7 +631,7 @@
     <string name="uel_cancel_bolus">ZRUŠIT BOLUS</string>
     <string name="uel_cancel_extended_bolus">ZRUŠIT PRODLOUŽENÝ BOLUS</string>
     <string name="uel_cancel_tt">ZRUŠIT DOČASNÝ CÍL</string>
-    <string name="uel_careportal">OŠETŘENÍ</string>
+    <string name="uel_careportal">PÉČE</string>
     <string name="uel_sensor_location">MÍSTO APLIKACE SENZORU</string>
     <string name="uel_site_change">VÝMĚNA SETU</string>
     <string name="uel_site_location">MÍSTO APLIKACE SETU</string>
@@ -594,10 +663,10 @@
     <string name="uel_ns_queue_cleared">FRONTA NS VYMAZÁNA</string>
     <string name="uel_ns_settings_copied">NASTAVENÍ NS ZKOPÍROVÁNO</string>
     <string name="uel_error_dialog_ok">DIALOGOVÉ OKNO CHYBY OK</string>
-    <string name="uel_error_dialog_mute">DIALOGOVÉ OKNO CHYBY ZTLUMENO</string>
+    <string name="uel_error_dialog_mute">CHYBOVÝ DIALOG ZTLUMEN</string>
     <string name="uel_error_dialog_mute_5min">DIALOGOVÉ OKNO CHYBY ZTLUMENO NA 5 MIN</string>
     <string name="uel_objective_started">CÍL ZAHÁJEN</string>
-    <string name="uel_objective_unstarted">CÍL OD-ZAHÁJEN</string>
+    <string name="uel_objective_unstarted">ZAHÁJENÍ CÍLE ZRUŠENO</string>
     <string name="uel_objectives_skipped">CÍL PŘESKOČEN</string>
     <string name="uel_stat_reset">RESET STATISTIK</string>
     <string name="uel_delete_logs">VYMAZAT LOGY</string>
@@ -650,20 +719,22 @@
     <!-- Profile validation -->
     <string name="no_profile_selected">Nebyl vybrán žádný profil</string>
     <string name="missing_profile_name">Chybí název profilu</string>
+    <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s kopie</string>
     <string name="profile_not_saved_activate">Profil nebyl uložen. Před aktivací prosím uložte profil.</string>
     <string name="profile_basal_not_compatible_with_pump">Bazál není kompatibilní s aktuální pumpou a nemůže být aktivován. Snížte procenta nebo upravte bazální dávku.</string>
+    <string name="profile_basal_below_pump_minimum">Bazál není kompatibilní s aktuální pumpou a nemůže být aktivován. Zvyšte procenta nebo upravte bazální dávku.</string>
     <string name="profile_pump_incompatible_label">Limit pumpy</string>
     <string name="error_in_ic_values">Chyba v hodnotách IC</string>
     <string name="error_in_isf_values">Chyba v hodnotách ISF</string>
     <string name="error_in_basal_values">Chyba v hodnotách bazálu</string>
     <string name="error_in_target_values">Chyba v hodnotách cíle</string>
-    <string name="profile_name_contains_dot">Některé názvy profilů obsahují tečky.\nToto není NS podporováno.\nProfily nebudou nahrány na NS.</string>
+    <string name="profile_name_contains_dot">Některé názvy profilů obsahují tečky.\nToto NS nepodporuje.\nProfily nebudou nahrány do NS.</string>
     <string name="invalid_profile_not_accepted">Neplatný profil %1$s nebyl přijat z NS</string>
     <string name="errors">Chyby</string>
     <!-- Command Queue + readStatus reasons -->
     <string name="bolus_u_min">BOLUS %1$.2f U</string>
     <string name="carbs_g">SACHARIDY %1$d g</string>
-    <string name="extended_bolus_u_min">ROZLOŽENÝ BOLUS %1$.2f U %2$d min</string>
+    <string name="extended_bolus_u_min">PRODLOUŽENÝ BOLUS %1$.2f U %2$d min</string>
     <string name="load_events">NAČÍST UDÁLOSTI</string>
     <string name="clear_alarms">SMAZAT ALARMY</string>
     <string name="deactivate">DEAKTIVOVAT</string>
@@ -686,13 +757,14 @@
     <string name="basal">Bazál</string>
     <string name="basalpct">Bazál %</string>
     <string name="sensitivity">Citlivost</string>
+    <string name="autosens_state_off" comment="Spoken state of the sensitivity chip when autosens is switched off. The chip still shows a percentage, so without this a screen reader cannot tell that the figure is not being applied. Said after the chip name: Sensitivity, autosens off, 112%.">Autosens vypnuto</string>
     <string name="isf_for_carbs">ISF pro kalkulačku a absorbci sacharidů: %1$.1f</string>
     <string name="isf_profile">ISF v profilu: %1$.1f</string>
     <string name="isf_variable">ISF počítané: %1$.1f</string>
     <string name="isf_effective">Efektivní ISF: %1$.1f</string>
-    <string name="autosens_long">Hodnota Autosense: %.0f%%</string>
+    <string name="autosens_long">Hodnota Autosens: %.0f%%</string>
     <string name="autosens_short">%.0f%%</string>
-    <string name="algorithm_long">Detekce citlivosti algoritmu: %.0f%%</string>
+    <string name="algorithm_long">Autosens v algoritmu: %.0f%%</string>
     <!-- Autotune -->
     <string name="autotune">Autotune</string>
     <string name="autotune_tune_days">Ladit dní:</string>
@@ -713,9 +785,17 @@
     <string name="wizard_carb_time">Čas sacharidů</string>
     <string name="carb_time_now">Nyní</string>
     <string name="change">Změna</string>
+    <string name="label_with_colon" comment="A field name shown before its value, which follows on the same line. %1$s = field name. Example: Carb time:">%1$s:</string>
     <string name="grant">Udělit</string>
     <string name="set">Nastavit</string>
     <string name="wizard_set_alarm">Nastavit alarm</string>
+    <string name="eat_reminder_title">Čas na jídlo</string>
+    <string name="eat_reminder_countdown" comment="Time left until it is time to eat, as minutes:seconds. %1$d=minutes, %2$02d=seconds with two digits. Example: 12:05">%1$d:%2$02d</string>
+    <string name="eat_reminder_rings_at" comment="The running eat reminder in the notification stream. %1$s=time of day. Example: Rings at 19:25">Vyzvánění v %1$s</string>
+    <string name="eat_reminder_total_wait" comment="The whole wait of the eat reminder, from the start until it rings. Each +5 min makes it longer. %1$s=length with unit. Example: Total wait: 25 min">Celková doba čekání: %1$s</string>
+    <string name="eat_reminder_rung">Čas vypršel</string>
+    <string name="eat_reminder_extend" comment="Button that moves the eat reminder later. %1$d=minutes. Example: +5 min">+%1$d min</string>
+    <string name="eat_reminder_not_set">Nelze nastavit připomenutí jídla. Povolte AAPS nastavit budíky a připomenutí v nastavení Androidu.</string>
     <string name="wizard_use_percentage">Použít procenta</string>
     <string name="wizard_include_bg">Zahrnout glykémii</string>
     <string name="wizard_include_tt">Zahrnout dočasný cíl</string>
@@ -723,7 +803,7 @@
     <string name="wizard_include_iob">Zahrnout IOB</string>
     <string name="wizard_include_cob">Zahrnout COB</string>
     <string name="wizard_calculation">Výpočet</string>
-    <string name="no_action_selected">Žádná akce nevybrána, nic se neprovede</string>
+    <string name="no_action_selected">Není vybrána žádná akce, nic se nestane.</string>
     <string name="carbs_removal_cob_limit" comment="Shown under the carbs field when removing carbs (a negative value). %1$d = grams of carbs currently on board, the maximum removable. Example: Max removal: 30 g (carbs on board)">Max. odebrání: %1$dg (COB)</string>
     <string name="wizard_no_insulin_required">Inzulín není potřeba</string>
     <string name="wizard_no_actual_bg">Žádná aktuální glykémie k výpočtu!</string>
@@ -745,7 +825,6 @@
     <string name="max_carbs_title">Maximální počet sacharidů [g]</string>
     <string name="patient_type">Typ pacienta</string>
     <!--    Protection-->
-    <string name="unlock_settings">Odemknout nastavení</string>
     <!--    Pumps -->
     <string name="battery_label">Baterie</string>
     <string name="reservoir_label">Zásobník</string>
@@ -774,6 +853,7 @@
     <string name="initializing">Inicializace…</string>
     <string name="secs" comment="second short">%1$d s</string>
     <string name="warning" comment="Generic warning dialog title">Varování</string>
+    <string name="critical" comment="Spoken severity of a status value that needs attention now, such as a cannula past its change day or a nearly empty reservoir. Said after the value: Cannula, 3 days, Critical.">Kritické</string>
     <string name="alert" comment="Generic alert dialog title">Výstraha</string>
     <string name="retry" comment="Button label to retry a failed operation">Opakovat</string>
     <string name="finish" comment="Button label to complete a wizard/setup flow">Dokončit</string>
@@ -785,6 +865,7 @@
     <string name="limitingbasalratio">Max bazál omezen na %1$.2f U/h: %2$s</string>
     <string name="pumplimit">limit pumpy</string>
     <string name="limitingpercentrate">Bazál omezen na %1$d%%: %2$s</string>
+    <string name="percent_rate_recalculated" comment="A temp basal in percent is checked as an absolute rate. %1$d=percentage, %2$s=absolute rate, %3$s=current basal rate. Example: Percent rate 150% recalculated to 1.50 U/h with current basal 1.00 U/h">Procento %1$d%% přepočítáno na %2$s U/h s aktuálním bazálem %3$s U/h</string>
     <string name="itmustbepositivevalue">požadována kladná hodnota</string>
     <string name="limitingbolus">Bolus omezen na %1$.1f U: %2$s</string>
     <!--    Dialogs-->
@@ -813,7 +894,7 @@
     <string name="export_result_message_exported">Nastavení exportováno</string>
     <string name="export_result_message_failed">Nastavení NEJSOU správně exportována!</string>
     <string name="export_result_message_about_to_expire">Nastavení exportováno: heslo brzy vyprší. Exportujte ručně a (znovu) zadejte heslo.</string>
-    <string name="export_result_message_expired">Export nastavení zrušen: heslo vypršelo. Exportujte ručně a (znovu) zadejte heslo!</string>
+    <string name="export_result_message_expired">Export nastavení zrušen: platnost hesla vypršela. Exportujte ručně a zadejte heslo znovu!</string>
     <string name="export_result_message_disabled">Varování (automatizace): Není povolen export nastavení!</string>
     <!-- Cloud export -->
     <string name="export_cloud_success">Export do cloudu úspěšný</string>
@@ -871,7 +952,6 @@
     <string name="pump_paired" comment="26 characters max for translation">Pumpa spárována</string>
     <!--    BlePreCheck-->
     <string name="ble_not_supported">Bluetooth Low Energy nepodporováno.</string>
-    <string name="ble_not_supported_or_not_paired">Bluetooth Low Energy není podporováno, nebo zařízení není spárováno.</string>
     <string name="ble_not_enabled">Bluetooth není povoleno.</string>
     <string name="ble_permissions_missing">Oprávnění Bluetooth nejsou udělena. Udělte je prosím v nastavení aplikace.</string>
     <!--    Preferences -->
@@ -899,12 +979,12 @@
     <!-- Alerts -->
     <string name="localalertsettings_title">Místní výstrahy</string>
     <!-- Actions Screen -->
-    <string name="add">Výměna</string>
+    <string name="add">Přidat</string>
     <string name="remove">Odstranit</string>
     <string name="reorder">Přeřadit</string>
     <string name="carousel_move_earlier" comment="Content description of the button that moves the centred carousel card one position towards the start of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">Přesunout dopředu</string>
     <string name="carousel_move_later" comment="Content description of the button that moves the centred carousel card one position towards the end of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">Přesunout dozadu</string>
-    <string name="carousel_show_card" comment="Screen-reader label for tapping a carousel card. The tap centres the card and shows its details below — it does not activate or apply anything.">Zobrazit podrobnosti</string>
+    <string name="carousel_show_card" comment="Screen-reader label for any control that only reveals more detail about the item next to it - a carousel card that shows its details below, or an info button that opens a tooltip. It never activates or applies anything.">Zobrazit podrobnosti</string>
     <string name="presets_changed_reorder_aborted">Předvolby se změnily jinde. Nové pořadí nebylo uloženo.</string>
     <string name="carousel_position" comment="Compact position readout shown between the reorder buttons. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: 3 / 7">%1$d / %2$d</string>
     <string name="carousel_position_description" comment="Spoken form of carousel_position, read out by screen readers after each move. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: Position 3 of 7">Pozice %1$d z %2$d</string>
@@ -976,7 +1056,8 @@
     <string name="unsaved_changes">Neuložené změny</string>
     <string name="unsaved_changes_message">Máte neuložené změny. Co chcete udělat?</string>
     <string name="discard">Zahodit</string>
-    <string name="ic_dynamic_label_warning">Váš algoritmus umí dynamický výpočet IC. Níže uvedené hodnoty lze použít pouze jako záloha v případě chybějících dat nebo jako referenční hodnota</string>
+    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Zahodit</string>
+    <string name="ic_dynamic_label_warning">Váš algoritmus umí dynamický výpočet IC. Níže uvedené hodnoty lze použít pouze jako záloha v případě chybějících dat nebo jen jako referenční hodnotu</string>
     <string name="isf_dynamic_label_warning">Váš algoritmus umí dynamický výpočet ISF. Níže uvedené hodnoty lze použít pouze jako záloha v případě chybějících dat nebo jako referenční hodnota</string>
     <string name="add_time_block">Přidat časový blok</string>
     <string name="remove_entry">Odstranit záznam</string>
@@ -993,8 +1074,10 @@
     <string name="wiki_search_offline">Hledání v dokumentaci vyžaduje připojení k internetu</string>
     <string name="no_search_results">Nebyly nalezeny žádné výsledky</string>
     <string name="search_plugin_disabled">Plugin %1$s zakázán</string>
+    <string name="search_recent">Nedávná vyhledávání</string>
+    <string name="search_history_remove">Odebrat z nedávných vyhledávání</string>
     <!--    Food Management -->
-    <string name="food_management">Potravina</string>
+    <string name="food_management">Potraviny</string>
     <string name="food_deleted">Potravina odstraněna</string>
     <string name="edit_food">Upravit potravinu</string>
     <string name="add_food">Přidat potravinu</string>
@@ -1030,8 +1113,19 @@
     <string name="import_wrong_password">Nesprávné heslo</string>
     <string name="import_btn">Importovat</string>
     <string name="import_anyway_btn">Přesto importovat</string>
-    <string name="import_apply_title">Nastavení importováno</string>
-    <string name="import_apply_message">Importovaná nastavení budou nyní použita. Zásuvné moduly, které byly změněny, budou restartovány.</string>
+    <string name="import_apply_title">Použít importovaná nastavení?</string>
+    <!--
+      Worded as labelled counts rather than "%1$d settings will change", because the count can be 1
+      and this screen is shared with iOS and desktop - Android <plurals> are read with rh.gq(), which
+      only exists on Android. A label and a number agree with any quantity in any language.
+    -->
+    <string name="import_apply_message" comment="%1$d=how many settings change. Example: Settings to change: 34.">Nastavení ke změně: %1$d. Pluginy, které byly změněny, budou restartovány.</string>
+    <string name="import_apply_message_pump_kept" comment="%1$d=how many settings change, %2$d=how many pump settings are left untouched. Example: Settings to change: 34. Pump settings kept: 6.">Nastavení ke změně: %1$d. Nastavení pumpy zachováno: %2$d, takže vaše pumpa bude fungovat nadále.</string>
+    <string name="import_pump_fell_back" comment="%1$s=name of the pump driver now active, e.g. Virtual pump. Shown when an import left no pump selected.">Importovaná nastavení vybrala nedostupnou pumpu v tomto telefonu. %1$s je nyní aktivní - zkontrolujte nastavení pumpy.</string>
+    <string name="import_insulin_added" comment="%1$s=insulin name(s) from the old backup, e.g. Free-Peak Oref 38m 6h U100. Shown after importing a backup from AAPS 3.x.">Ze zálohy přidáno do vašeho seznamu inzulínů: %1$s. Zatím se nepoužívá: při aktivaci profilu vyberte ten správný, a to dříve, než Nightscout stáhne vaše starší ošetření.</string>
+    <string name="import_applying">Používání nastavení…</string>
+    <string name="import_replace_pump_settings">Nahradit také nastavení pumpy</string>
+    <string name="import_replace_pump_settings_summary">Ponechte toto vypnuto, aby pumpa zůstala spárována. Zapněte ji při obnovování na novém telefonu se stejnou pumpou.</string>
     <string name="import_apply_waiting">Čekání na pumpu…</string>
     <string name="import_apply_pump_busy">Pumpa je stále zaneprázdněná, takže nastavení nebylo použito.</string>
     <string name="import_apply_retry_question">Opakovat nyní?</string>
@@ -1059,7 +1153,6 @@
     <string name="graph_bg">Graf glykémie</string>
     <string name="graph_height">Výška grafu [dp]</string>
     <string name="predictions_shortname" comment="Short label for Predictions graph series">PRED</string>
-    <string name="basal_shortname" comment="Short label for Basal, used in graph labels">BAZ</string>
     <!-- Graph series short names (used as graph labels, keep very short) -->
     <string name="deviation_shortname" comment="Short label for Deviations graph series">ODCH</string>
     <string name="activity_shortname" comment="Short label for Activity graph series">AKT</string>
@@ -1070,6 +1163,19 @@
     <string name="sensitivity_shortname" comment="Short label for Sensitivity/Autosens graph series">SENZ%</string>
     <string name="variable_sensitivity_shortname" comment="Short label for Variable Sensitivity graph series">VSEN</string>
     <string name="steps_shortname" comment="Short label for Steps graph series">KROKY</string>
+    <!-- Graph series full names (used in the graph settings, where there is room) -->
+    <string name="graph_series_iob">Zbývající inzulín</string>
+    <string name="graph_series_abs_insulin" comment="IOB including the scheduled basal, not only the difference to it">Absolutní inzulin</string>
+    <string name="graph_series_cob">Zbývající sacharidy</string>
+    <string name="graph_series_bgi">Vliv na hladinu glukózy</string>
+    <string name="graph_series_deviations">Odchylky</string>
+    <string name="graph_series_sensitivity" comment="Graph of the autosens ratio: how sensitive to insulin the user is now compared to the profile">Změna citlivosti</string>
+    <string name="graph_series_variable_sens">Proměnná citlivost</string>
+    <string name="graph_series_deviation_slope">Odchylka sklonu</string>
+    <string name="graph_series_heart_rate">Tepová frekvence</string>
+    <string name="graph_series_steps">Kroky</string>
+    <string name="graph_series_activity" comment="Insulin activity: how fast insulin is working now. Not physical exercise.">Aktivita</string>
+    <string name="graph_series_predictions">Předpovědi</string>
     <string name="units_days">dní</string>
     <string name="units_format_days">%1$d dní</string>
     <string name="units_format_days_range">%1$d dní (%2$d - %3$d)</string>
@@ -1096,6 +1202,7 @@
     <string name="units_format_min">%1$d min</string>
     <string name="units_format_min_range">%1$d min (%2$d - %3$d)</string>
     <string name="units_format_percent">%1$d%%</string>
+    <string name="units_format_percent_value" comment="A percentage. %1$s=the number, already formatted, can have decimals. Example: 52.3%">%1$s%%</string>
     <string name="units_format_percent_range">%1$d%% (%2$d - %3$d)</string>
     <string name="units_format_sec">%1$d s</string>
     <string name="units_format_sec_range">%1$d s (%2$d - %3$d)</string>
@@ -1111,4 +1218,6 @@
     <string name="units_sec">s</string>
     <string name="units_years">r</string>
     <string name="prefs_range_title">Rozsah pro zobrazení</string>
+    <string name="pump_stopped_bolus" comment="%1$s=insulin given, with unit. Example: 0.30 U">Bolus byl po %1$s zastaven pumpou. Před dalším bolusem zkontrolujte pumpu.</string>
+    <string name="secrets_not_protected">Na tomto počítači nebylo nalezeno žádné úložiště s klíči. Klíče, které chrání vaše nastavení a párování s hlavním zařízením, jsou uloženy v souborech vedle dat, takže každý, kdo dostane kopii vašich souborů, je také získá. Na Linuxu nainstalujte a spusťte klávesnici (například GNOME Keyring nebo KWallet), poté znovu spusťte AAPS.</string>
 </resources>

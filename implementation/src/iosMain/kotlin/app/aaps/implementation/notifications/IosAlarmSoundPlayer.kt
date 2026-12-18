@@ -10,13 +10,13 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
-import platform.Foundation.NSError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +29,7 @@ import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionCategorySoloAmbient
 import platform.AVFAudio.setActive
 import platform.Foundation.NSBundle
+import platform.Foundation.NSError
 import platform.Foundation.NSURL
 
 /**
@@ -52,7 +53,7 @@ import platform.Foundation.NSURL
  * main looper. `play` may be called from any thread - the notification registry calls it while
  * holding its own lock - so nothing here touches [player] outside that dispatcher.
  */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
@@ -115,15 +116,15 @@ class IosAlarmSoundPlayer(
             return
         }
 
-        // Volume is set after the start, not before it: AVAudioPlayer will not begin at volume 0,
-        // where Android's MediaPlayer happily does. Starting silent and turning it up immediately is
-        // the same thing from the listener's side, and it is what lets the ramp begin from nothing.
-        created.volume = if (ramping) 0f else 1f
+        // Set the volume after the start, not before it. AVAudioPlayer did not start at volume 0, and the ramp started
+        // there before #5705. The ramp starts higher now, but only this order was tested on a phone.
+        val ramp = AlarmVolumeRamp()
+        created.volume = if (ramping) ramp.start() else 1f
 
         player = created
         currentOwner = ownerTag
         aapsLogger.debug(LTag.NOTIFICATION, "Alarm ${sound.name} playing for $ownerTag, ramping=$ramping")
-        if (ramping) rampJob = scope.launch { runRamp(created) }
+        if (ramping) rampJob = scope.launch { runRamp(created, ramp) }
     }
 
     private fun doStop() {
@@ -136,10 +137,9 @@ class IosAlarmSoundPlayer(
         // whatever else the phone is playing twice per alarm instead of once.
     }
 
-    private suspend fun runRamp(target: AVAudioPlayer) {
-        val ramp = AlarmVolumeRamp()
-        ramp.start()
-        delay(AlarmVolumeRamp.INITIAL_SILENT_TIME_MS)
+    /** Increases the volume of [target] along [ramp] until it is full. The caller started [ramp]. */
+    private suspend fun runRamp(target: AVAudioPlayer, ramp: AlarmVolumeRamp) {
+        delay(AlarmVolumeRamp.FIRST_STEP_MS)
         while (scope.isActive && ramp.hasMore() && player === target) {
             target.volume = ramp.next()
             delay(ramp.delayMillis())
@@ -180,11 +180,12 @@ class IosAlarmSoundPlayer(
     private fun urlFor(sound: AlarmSound): NSURL? =
         NSBundle.mainBundle.URLForResource(fileName(sound), withExtension = "mp3")
 
-    /** Same four files as `:core:ui/res/raw` on Android, copied into the bundle by the build. */
+    /** Same five files as `:core:ui/res/raw` on Android, copied into the bundle by the build. */
     private fun fileName(sound: AlarmSound): String = when (sound) {
         AlarmSound.ALARM        -> "alarm"
         AlarmSound.URGENT_ALARM -> "urgentalarm"
         AlarmSound.ERROR        -> "error"
         AlarmSound.BOLUS_ERROR  -> "boluserror"
+        AlarmSound.EAT_REMINDER -> "eatreminder"
     }
 }

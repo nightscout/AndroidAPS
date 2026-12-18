@@ -12,14 +12,17 @@ import app.aaps.core.nssdk.localmodel.treatment.NSICfg
 import app.aaps.core.objects.extensions.pureProfileFromJson
 import app.aaps.core.objects.profile.ProfileSealed
 
-/** [insulinFallback] stamps records uploaded without one — see `NsIncomingDataProcessor.fallbackICfg`. */
-fun NSEffectiveProfileSwitch.toEffectiveProfileSwitch(dateUtil: DateUtil, insulinFallback: ICfg): EPS? {
+/**
+ * [insulinFallback] stamps records uploaded without one — see `NsIncomingDataProcessor.fallbackICfg`. It gets
+ * the DIA the record carries itself, see [diaInProfileJson].
+ */
+fun NSEffectiveProfileSwitch.toEffectiveProfileSwitch(dateUtil: DateUtil, insulinFallback: (recordDia: Double?) -> ICfg): EPS? {
     val pureProfile = pureProfileFromJson(profileJson, dateUtil) ?: return null
     val profileSealed = ProfileSealed.Pure(value = pureProfile, activePlugin = null)
     val iCfg =
         iCfg?.let {
             ICfg(insulinLabel = it.insulinLabel, insulinEndTime = it.insulinEndTime, insulinPeakTime = it.insulinPeakTime, concentration = it.concentration)
-        } ?: insulinFallback
+        } ?: insulinFallback(diaInProfileJson(profileJson))
 
     return EPS(
         isValid = isValid,
@@ -34,8 +37,6 @@ fun NSEffectiveProfileSwitch.toEffectiveProfileSwitch(dateUtil: DateUtil, insuli
         originalCustomizedName = originalCustomizedName,
         originalTimeshift = originalTimeshift,
         originalPercentage = originalPercentage,
-        originalDuration = originalDuration,
-        originalEnd = originalEnd,
         originalPsId = originalPsId,
         iCfg = iCfg,
         ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpType.fromString(pumpType), pumpSerial = pumpSerial, endId = endId)
@@ -53,8 +54,9 @@ fun EPS.toNSEffectiveProfileSwitch(dateUtil: DateUtil): NSEffectiveProfileSwitch
         originalCustomizedName = originalCustomizedName,
         originalTimeshift = originalTimeshift,
         originalPercentage = originalPercentage,
-        originalDuration = originalDuration,
-        originalEnd = originalEnd,
+        // An EPS has no duration, see EPS. Sent only because older AAPS versions drop an EPS without them.
+        originalDuration = 0L,
+        originalEnd = timestamp,
         originalPsId = originalPsId,
         notes = originalCustomizedName,
         identifier = ids.nightscoutId,

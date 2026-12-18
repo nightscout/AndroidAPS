@@ -25,21 +25,18 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.nsclient.StoreDataForDb
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.reflect.KClass
 
 /**
  * The type's simple name, as the counter keys and log labels have always shown it.
@@ -59,8 +56,8 @@ class StoreDataForDbImpl(
     private val preferences: Preferences,
     private val config: Config,
     private val nsClientRepository: NSClientRepository,
-    // Plain CoroutineScope, not @ApplicationScope: that qualifier is javax and cannot appear in
-    // commonMain. AppCoroutineBindings.unqualifiedAppScope binds the very same scope without it, so
+    // Plain CoroutineScope, the same object as @ApplicationScope:
+    // AppCoroutineBindings.unqualifiedAppScope binds the very same scope without it, so
     // this is still the one application scope, not a second one.
     private val appScope: CoroutineScope
 ) : StoreDataForDb {
@@ -96,6 +93,7 @@ class StoreDataForDbImpl(
 
     internal val deleteTreatment = SyncedList<String>()
     private val deleteGlucoseValue = SyncedList<String>()
+    private val deleteFood = SyncedList<String>()
 
     private val inserted = SyncedCounters()
     private val updated = SyncedCounters()
@@ -117,52 +115,12 @@ class StoreDataForDbImpl(
     private val treatmentsMutex = Mutex()
     private val nsIdMutex = Mutex()
 
-    // Coalescing channels for fire-and-forget request* methods. CONFLATED so a burst
-    // of N WS arrivals collapses into 1 (or 2) collector runs instead of queueing N
-    // coroutines on the mutex. The buffer is shared, so the single drain catches all.
-    private val glucoseRequests = Channel<Unit>(Channel.CONFLATED)
-    private val calibrationRequests = Channel<Unit>(Channel.CONFLATED)
-    private val treatmentsRequests = Channel<Boolean>(Channel.CONFLATED)
-    private val foodsRequests = Channel<Unit>(Channel.CONFLATED)
-    private val deletedTreatmentsRequests = Channel<Unit>(Channel.CONFLATED)
-    private val deletedGlucoseRequests = Channel<Unit>(Channel.CONFLATED)
-
-    init {
-        appScope.launch { glucoseRequests.consumeEach { storeGlucoseValuesToDb() } }
-        appScope.launch { calibrationRequests.consumeEach { storeCalibrationEntriesToDb() } }
-        appScope.launch { treatmentsRequests.consumeEach { fullSync -> storeTreatmentsToDb(fullSync) } }
-        appScope.launch { foodsRequests.consumeEach { storeFoodsToDb() } }
-        appScope.launch { deletedTreatmentsRequests.consumeEach { updateDeletedTreatmentsInDb() } }
-        appScope.launch { deletedGlucoseRequests.consumeEach { updateDeletedGlucoseValuesInDb() } }
-    }
-
-    override fun requestStoreGlucoseValues() {
-        glucoseRequests.trySend(Unit)
-    }
-
-    override fun requestStoreCalibrationEntries() {
-        calibrationRequests.trySend(Unit)
-    }
-
-    override fun requestStoreTreatments(fullSync: Boolean) {
-        treatmentsRequests.trySend(fullSync)
-    }
-
-    override fun requestStoreFoods() {
-        foodsRequests.trySend(Unit)
-    }
-
-    override fun requestUpdateDeletedTreatments() {
-        deletedTreatmentsRequests.trySend(Unit)
-    }
-
-    override fun requestUpdateDeletedGlucoseValues() {
-        deletedGlucoseRequests.trySend(Unit)
-    }
-
+    // An empty run is normal and writes no log. Each websocket event starts one run, and in a burst of events
+    // the first run stores the data of all of them.
 
     override suspend fun storeGlucoseValuesToDb() = bgMutex.withLock {
-        glucoseValues.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        val values = glucoseValues.snapshotAndClear() ?: return@withLock
+        values.chunked(chunk).forEach { batch ->
             val result = persistenceLayer.insertCgmSourceData(Sources.NSClient, batch.toMutableList(), emptyList(), null)
             updated.add(GV::class.label, result.updated.size)
             inserted.add(GV::class.label, result.inserted.size)
@@ -187,19 +145,22 @@ class StoreDataForDbImpl(
     }
 
     override suspend fun storeFoodsToDb() = treatmentsMutex.withLock {
-        foods.snapshotAndClear()?.let { batch ->
-            val result = persistenceLayer.syncNsFood(batch.toMutableList())
-            updated.add(FD::class.label, result.updated.size)
-            inserted.add(FD::class.label, result.inserted.size)
-            nsIdUpdated.add(FD::class.label, result.invalidated.size)
-            sendLog("Food", FD::class.label)
-            delay(pause)
-        }
+        val batch = foods.snapshotAndClear() ?: return@withLock
+        val result = persistenceLayer.syncNsFood(batch.toMutableList())
+        updated.add(FD::class.label, result.updated.size)
+        inserted.add(FD::class.label, result.inserted.size)
+        invalidated.add(FD::class.label, result.invalidated.size)
+        sendLog("Food", FD::class.label)
+        delay(pause)
         nsClientRepository.addLog("● DONE PROCESSING FOOD", "")
     }
 
     override suspend fun storeTreatmentsToDb(fullSync: Boolean) = treatmentsMutex.withLock {
-        boluses.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        // Empties a buffer and notes that this run has data, so an empty run writes no DONE line.
+        var stored = false
+        fun <T> take(buffer: SyncedList<T>): List<T>? = buffer.snapshotAndClear()?.also { stored = true }
+
+        take(boluses)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsBolus(batch.toMutableList(), doLog = !fullSync)
             inserted.add(BS::class.label, result.inserted.size)
             invalidated.add(BS::class.label, result.invalidated.size)
@@ -209,7 +170,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        carbs.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(carbs)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsCarbs(batch.toMutableList(), doLog = !fullSync)
             inserted.add(CA::class.label, result.inserted.size)
             invalidated.add(CA::class.label, result.invalidated.size)
@@ -219,7 +180,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        temporaryTargets.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(temporaryTargets)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsTemporaryTargets(batch.toMutableList(), doLog = !fullSync)
             inserted.add(TT::class.label, result.inserted.size)
             invalidated.add(TT::class.label, result.invalidated.size)
@@ -230,7 +191,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        temporaryBasals.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(temporaryBasals)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsTemporaryBasals(batch.toMutableList(), doLog = !fullSync)
             inserted.add(TB::class.label, result.inserted.size)
             invalidated.add(TB::class.label, result.invalidated.size)
@@ -241,7 +202,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        effectiveProfileSwitches.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(effectiveProfileSwitches)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsEffectiveProfileSwitches(batch.toMutableList(), doLog = !fullSync)
             inserted.add(EPS::class.label, result.inserted.size)
             invalidated.add(EPS::class.label, result.invalidated.size)
@@ -250,7 +211,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        profileSwitches.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(profileSwitches)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsProfileSwitches(batch.toMutableList(), doLog = !fullSync)
             inserted.add(PS::class.label, result.inserted.size)
             invalidated.add(PS::class.label, result.invalidated.size)
@@ -259,7 +220,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        bolusCalculatorResults.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(bolusCalculatorResults)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsBolusCalculatorResults(batch.toMutableList())
             inserted.add(BCR::class.label, result.inserted.size)
             invalidated.add(BCR::class.label, result.invalidated.size)
@@ -268,7 +229,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        therapyEvents.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(therapyEvents)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsTherapyEvents(batch.toMutableList(), doLog = !fullSync)
             inserted.add(TE::class.label, result.inserted.size)
             invalidated.add(TE::class.label, result.invalidated.size)
@@ -280,7 +241,7 @@ class StoreDataForDbImpl(
 
         delay(pause)
 
-        runningModes.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(runningModes)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsRunningModes(batch.toMutableList(), doLog = !fullSync)
             inserted.add(RM::class.label, result.inserted.size)
             invalidated.add(RM::class.label, result.invalidated.size)
@@ -291,7 +252,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        extendedBoluses.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(extendedBoluses)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsExtendedBoluses(batch.toMutableList(), doLog = !fullSync)
             // (The client no longer derives "pump fakes temps via EB" from synced data — it is mirrored read-only from
             // the master's RunningConfiguration onto VirtualPump.fakeDataDetected; see RunningConfigurationImpl.)
@@ -304,7 +265,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        nsClientRepository.addLog("● DONE PROCESSING TR", "")
+        if (stored) nsClientRepository.addLog("● DONE PROCESSING TR", "")
     }
 
     /**
@@ -416,66 +377,60 @@ class StoreDataForDbImpl(
 
     override suspend fun updateDeletedTreatmentsInDb() = treatmentsMutex.withLock {
         val ids = deleteTreatment.snapshotAndClear() ?: return@withLock
+        // Only a client follows deletes made in Nightscout. A master ignores them: it takes changes from paired
+        // clients through client control, never directly from Nightscout.
+        if (!config.AAPSCLIENT) return@withLock
         ids.forEach { id ->
-            if (preferences.get(BooleanKey.NsClientAcceptInsulin) || config.AAPSCLIENT)
-                persistenceLayer.getBolusByNSId(id)?.let { bolus ->
-                    val result = persistenceLayer.invalidateBolus(bolus.id, Action.BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(bolus.timestamp)))
-                    invalidated.add(BS::class.label, result.invalidated.size)
-                    sendLog("Bolus", BS::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptCarbs) || config.AAPSCLIENT)
-                persistenceLayer.getCarbsByNSId(id)?.let { carb ->
-                    val result = persistenceLayer.invalidateCarbs(carb.id, Action.CARBS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(carb.timestamp)))
-                    invalidated.add(CA::class.label, result.invalidated.size)
-                    sendLog("Carbs", CA::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptTempTarget) || config.AAPSCLIENT)
-                persistenceLayer.getTemporaryTargetByNSId(id)?.let { tt ->
-                    val result = persistenceLayer.invalidateTemporaryTarget(tt.id, Action.TT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tt.timestamp)))
-                    invalidated.add(TT::class.label, result.invalidated.size)
-                    sendLog("TemporaryTarget", TT::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptTbrEb) || config.AAPSCLIENT)
-                persistenceLayer.getTemporaryBasalByNSId(id)?.let { tb ->
-                    val result = persistenceLayer.invalidateTemporaryBasal(tb.id, Action.TEMP_BASAL_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tb.timestamp)))
-                    invalidated.add(TB::class.label, result.invalidated.size)
-                    sendLog("TemporaryBasal", TB::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptProfileSwitch) || config.AAPSCLIENT)
-                persistenceLayer.getEffectiveProfileSwitchByNSId(id)?.let { eps ->
-                    val result = persistenceLayer.invalidateEffectiveProfileSwitch(eps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eps.timestamp)))
-                    invalidated.add(EPS::class.label, result.invalidated.size)
-                    sendLog("EffectiveProfileSwitch", EPS::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptProfileSwitch) || config.AAPSCLIENT)
-                persistenceLayer.getProfileSwitchByNSId(id)?.let { ps ->
-                    val result = persistenceLayer.invalidateProfileSwitch(ps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(ps.timestamp)))
-                    invalidated.add(PS::class.label, result.invalidated.size)
-                    sendLog("ProfileSwitch", PS::class.label)
-                }
+            persistenceLayer.getBolusByNSId(id)?.let { bolus ->
+                val result = persistenceLayer.invalidateBolus(bolus.id, Action.BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(bolus.timestamp)))
+                invalidated.add(BS::class.label, result.invalidated.size)
+                sendLog("Bolus", BS::class.label)
+            }
+            persistenceLayer.getCarbsByNSId(id)?.let { carb ->
+                val result = persistenceLayer.invalidateCarbs(carb.id, Action.CARBS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(carb.timestamp)))
+                invalidated.add(CA::class.label, result.invalidated.size)
+                sendLog("Carbs", CA::class.label)
+            }
+            persistenceLayer.getTemporaryTargetByNSId(id)?.let { tt ->
+                val result = persistenceLayer.invalidateTemporaryTarget(tt.id, Action.TT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tt.timestamp)))
+                invalidated.add(TT::class.label, result.invalidated.size)
+                sendLog("TemporaryTarget", TT::class.label)
+            }
+            persistenceLayer.getTemporaryBasalByNSId(id)?.let { tb ->
+                val result = persistenceLayer.invalidateTemporaryBasal(tb.id, Action.TEMP_BASAL_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(tb.timestamp)))
+                invalidated.add(TB::class.label, result.invalidated.size)
+                sendLog("TemporaryBasal", TB::class.label)
+            }
+            persistenceLayer.getEffectiveProfileSwitchByNSId(id)?.let { eps ->
+                val result = persistenceLayer.invalidateEffectiveProfileSwitch(eps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eps.timestamp)))
+                invalidated.add(EPS::class.label, result.invalidated.size)
+                sendLog("EffectiveProfileSwitch", EPS::class.label)
+            }
+            persistenceLayer.getProfileSwitchByNSId(id)?.let { ps ->
+                val result = persistenceLayer.invalidateProfileSwitch(ps.id, Action.PROFILE_SWITCH_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(ps.timestamp)))
+                invalidated.add(PS::class.label, result.invalidated.size)
+                sendLog("ProfileSwitch", PS::class.label)
+            }
             persistenceLayer.getBolusCalculatorResultByNSId(id)?.let { bcr ->
                 val result = persistenceLayer.invalidateBolusCalculatorResult(bcr.id, Action.BOLUS_CALCULATOR_RESULT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(bcr.timestamp)))
                 invalidated.add(BCR::class.label, result.invalidated.size)
                 sendLog("BolusCalculatorResult", BCR::class.label)
             }
-            if (preferences.get(BooleanKey.NsClientAcceptTherapyEvent) || config.AAPSCLIENT)
-                persistenceLayer.getTherapyEventByNSId(id)?.let { te ->
-                    val result = persistenceLayer.invalidateTherapyEvent(te.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(te.timestamp)))
-                    invalidated.add(TE::class.label, result.invalidated.size)
-                    sendLog("TherapyEvent", TE::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptRunningMode) && config.isEngineeringMode() || config.AAPSCLIENT)
-                persistenceLayer.getRunningModeByNSId(id)?.let { rm ->
-                    val result = persistenceLayer.invalidateRunningMode(rm.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(rm.timestamp)))
-                    invalidated.add(RM::class.label, result.invalidated.size)
-                    sendLog("RunningMode", RM::class.label)
-                }
-            if (preferences.get(BooleanKey.NsClientAcceptTbrEb) || config.AAPSCLIENT)
-                persistenceLayer.getExtendedBolusByNSId(id)?.let { eb ->
-                    val result = persistenceLayer.invalidateExtendedBolus(eb.id, Action.EXTENDED_BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eb.timestamp)))
-                    invalidated.add(EB::class.label, result.invalidated.size)
-                    sendLog("EB", EB::class.label)
-                }
+            persistenceLayer.getTherapyEventByNSId(id)?.let { te ->
+                val result = persistenceLayer.invalidateTherapyEvent(te.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(te.timestamp)))
+                invalidated.add(TE::class.label, result.invalidated.size)
+                sendLog("TherapyEvent", TE::class.label)
+            }
+            persistenceLayer.getRunningModeByNSId(id)?.let { rm ->
+                val result = persistenceLayer.invalidateRunningMode(rm.id, Action.TREATMENT_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(rm.timestamp)))
+                invalidated.add(RM::class.label, result.invalidated.size)
+                sendLog("RunningMode", RM::class.label)
+            }
+            persistenceLayer.getExtendedBolusByNSId(id)?.let { eb ->
+                val result = persistenceLayer.invalidateExtendedBolus(eb.id, Action.EXTENDED_BOLUS_REMOVED, Sources.NSClient, null, listValues = listOf(ValueWithUnit.Timestamp(eb.timestamp)))
+                invalidated.add(EB::class.label, result.invalidated.size)
+                sendLog("EB", EB::class.label)
+            }
         }
     }
 
@@ -508,6 +463,21 @@ class StoreDataForDbImpl(
     override fun addToNsIdFoods(payload: FD): Boolean = nsIdFoods.add(payload)
     override fun addToDeleteTreatment(payload: String): Boolean = deleteTreatment.add(payload)
     override fun addToDeleteGlucoseValue(payload: String): Boolean = deleteGlucoseValue.add(payload)
+    override fun addToDeleteFood(payload: String): Boolean = deleteFood.add(payload)
+
+    /** Foods removed in Nightscout. Unlike a treatment, this applies on a master too: the food database is shared. */
+    override suspend fun updateDeletedFoodsInDb() = treatmentsMutex.withLock {
+        val ids = deleteFood.snapshotAndClear() ?: return@withLock
+        // A short list, so one read finds all of them: there is no look-up of a food by its Nightscout id.
+        val foods = persistenceLayer.getFoods()
+        ids.forEach { id ->
+            foods.firstOrNull { it.ids.nightscoutId == id }?.let { food ->
+                val result = persistenceLayer.invalidateFood(food.id, Action.FOOD_REMOVED, Sources.NSClient)
+                invalidated.add(FD::class.label, result.invalidated.size)
+                sendLog("Food", FD::class.label)
+            }
+        }
+    }
 
     override suspend fun updateDeletedGlucoseValuesInDb() = bgMutex.withLock {
         val ids = deleteGlucoseValue.snapshotAndClear() ?: return@withLock

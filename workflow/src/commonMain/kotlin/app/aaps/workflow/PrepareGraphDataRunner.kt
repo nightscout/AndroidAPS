@@ -1,13 +1,11 @@
 package app.aaps.workflow
 
-import app.aaps.core.objects.workflow.WorkOutcome
-import dev.zacsweers.metro.Inject
-import kotlin.time.Instant
-import kotlinx.datetime.toLocalDateTime
-import kotlinx.datetime.TimeZone
+import androidx.collection.LongSparseArray
 import app.aaps.core.data.aps.SMBDefaults
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.AutosensData
 import app.aaps.core.interfaces.aps.AutosensDataStore
@@ -15,13 +13,9 @@ import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.calibration.CalibrationContext
 import app.aaps.core.interfaces.concurrent.withLock
-import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
-import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.AbsIobGraphData
 import app.aaps.core.interfaces.overview.graph.ActivityGraphData
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
@@ -36,11 +30,11 @@ import app.aaps.core.interfaces.overview.graph.DeviationType
 import app.aaps.core.interfaces.overview.graph.DeviationsGraphData
 import app.aaps.core.interfaces.overview.graph.GraphDataPoint
 import app.aaps.core.interfaces.overview.graph.IobGraphData
-import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.RatioGraphData
 import app.aaps.core.interfaces.overview.graph.TimeRange
 import app.aaps.core.interfaces.overview.graph.VarSensGraphData
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.profiling.Profiler
@@ -49,30 +43,37 @@ import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventBucketedDataCreated
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
-import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
+import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.interfaces.workflow.CalculationWorkflow
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.aps.IsfForCarbs
 import app.aaps.core.objects.extensions.combine
+import app.aaps.core.objects.workflow.WorkOutcome
 import app.aaps.workflow.iob.fromCarbs
+import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
+import kotlin.time.Instant
 
 /**
  * Merged worker covering: BG load+smooth, bucketed data prep, BG readings prep,
  * IOB/COB autosens (oref1 or oref), and the IOB/autosens graph data pass.
  *
- * [bgDataReload] controls the optional initial DB load+smooth pass.
- * [emitFinalProgress] is set when this worker is the last in the chain (HISTORY);
- * otherwise [PostCalculationWorker] emits the final signal.
+ * [PrepareGraphData.bgDataReload] controls the optional initial DB load+smooth pass.
+ * [PrepareGraphData.emitFinalProgress] is set when this phase is the last in the chain (HISTORY);
+ * otherwise [PostCalculationRunner] emits the final signal.
+ *
+ * The steps that only fill the graphs run through [graphStep], so an error in them does not stop the
+ * loop.
  */
 @Inject
 class PrepareGraphDataRunner(
@@ -85,21 +86,22 @@ class PrepareGraphDataRunner(
     private val profileFunction: ProfileFunction,
     private val profileUtil: ProfileUtil,
     private val preferences: Preferences,
-    private val config: Config,
     private val profiler: Profiler,
     private val decimalFormatter: DecimalFormatter,
-    private val processedDeviceStatusData: ProcessedDeviceStatusData,
+    fabricPrivacy: FabricPrivacy,
     private val scope: CoroutineScope,
     private val autosensDataProvider: () -> AutosensData
-) {
+) : CalculationPhase {
+
+    private val errorReports = CalculationErrorReports(fabricPrivacy)
 
     /**
      * Runs one prepare phase.
      *
-     * [isStopped] is asked between phases so a replaced chain gives up promptly. On Android that is
-     * the worker's own flag; the maths does not need to know what stopped it.
+     * [isStopped] is asked between phases so a replaced chain gives up promptly. It is the executor's
+     * flag for this run; the maths does not need to know what stopped it.
      */
-    suspend fun run(job: String?, generation: Long, isStopped: () -> Boolean): WorkOutcome {
+    override suspend fun run(job: String, generation: Long, isStopped: () -> Boolean): WorkOutcome {
         val data = workflowChainData.prepareFor(job, generation)
             ?: return WorkOutcome.StaleInput
 
@@ -108,16 +110,24 @@ class PrepareGraphDataRunner(
             data.iobCobCalculator.ads.loadBgData(data.end)
             data.iobCobCalculator.ads.smoothData()
             rxBus.send(EventBucketedDataCreated())
-            data.iobCobCalculator.clearCache()
+            // Not clearCache(): a new BG changes nothing in the IOB of the past, and without the cache the
+            // whole history was calculated again for every BG. Cleared here since 2021 (36040b7ed2); the two
+            // problems the clear hid are fixed: the time zone (full reset on a change) and the basal cache
+            // that held another caller's profile (removed). A diagnostic shadow of the cache found no other
+            // difference in 85,082 values over 12 hours. History changes still invalidate from their time.
+            data.iobCobCalculator.bgDataReloaded()
         }
         if (isStopped()) return WorkOutcome.Stopped
 
+        // Before anything is picked with the window: the post pass moves it on only at the end of the run (#5614).
+        if (data.liveWindow) data.overviewData.moveLiveWindowTo(Instant.fromEpochMilliseconds(dateUtil.now()), SystemTimeZone.current())
+
         // ===== Phase 2: Bucketed data → cache (was PrepareBucketedDataWorker) =====
-        prepareBucketedData(data)
+        graphStep("prepareBucketedData") { prepareBucketedData(data) }
         if (isStopped()) return WorkOutcome.Stopped
 
         // ===== Phase 3: BG readings → cache (was PrepareBgDataWorker) =====
-        prepareBgData(data)
+        graphStep("prepareBgData") { prepareBgData(data) }
 
         data.signals.emitProgress(CalculationWorkflow.ProgressData.DRAW_BG, 100)
         if (isStopped()) return WorkOutcome.Stopped
@@ -128,7 +138,7 @@ class PrepareGraphDataRunner(
         val superseded = { isStopped() || workflowChainData.prepareFor(job, generation) == null }
         if (activePlugin.activeSensitivity.isOref1) runIobCobOref1(data, isStopped, superseded) else runIobCobOref(data, isStopped, superseded)
         if (isStopped()) return WorkOutcome.Stopped
-        prepareIobAutosensGraphData(data, isStopped)
+        graphStep("prepareIobAutosensGraphData") { prepareIobAutosensGraphData(data, isStopped) }
         if (isStopped()) return WorkOutcome.Stopped
         data.signals.emitProgress(CalculationWorkflow.ProgressData.DRAW_IOB, 100)
 
@@ -138,6 +148,84 @@ class PrepareGraphDataRunner(
         }
 
         return WorkOutcome.Success
+    }
+
+    /**
+     * Runs a step that only fills the graphs, so that an error in it does not stop the loop (#5662).
+     *
+     * The loop runs after this phase, and only when the phase succeeds. It needs the glucose data and the
+     * IOB and COB pass, and these still fail the phase when they throw. It needs nothing that these steps
+     * write: they fill the overview cache, which only the screens read. The IOB graph step also fills the
+     * IOB cache of the calculator, which the loop reads, but a value is stored there only when it is
+     * complete. So an error here should cost the graph, not the loop run for this glucose reading. With
+     * bad data that stays in the graph window, it used to cost every run until the data was out of it.
+     *
+     * The graph then keeps its old values, and nothing on the screen shows it. So the error is logged
+     * every time and sent to Crashlytics once per kind, see [CalculationErrorReports]. Throwable, as in
+     * the executor: whatever the step throws, the graph is all it can cost.
+     */
+    private suspend fun graphStep(step: String, body: suspend () -> Unit) {
+        try {
+            body()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            val message = "Graph step $step failed, the calculation goes on without it"
+            aapsLogger.error(LTag.AUTOSENS, message, e)
+            errorReports.report(message, e)
+        }
+    }
+
+    /**
+     * The carbs belonging to one 5 minute bucket, taken from the span read once per calculation pass.
+     *
+     * This used to be a database query of its own for every bucket, with `from = bgTime - 5min + 1` and
+     * `to = bgTime`. That query keeps rows where `(timestamp + duration) > from AND timestamp <= to`,
+     * expands any entry that has a duration into 15 minute ticks, and then drops the expanded entries
+     * outside `from..to`. Both bounds only widen when the whole span is read at once, and the expansion
+     * of an entry does not depend on the window, so the single read is a superset of every per-bucket
+     * read and the timestamp test below selects the same rows out of it.
+     *
+     * The `+1` is the #4596 guard: without it two neighbouring buckets both count a carb that falls on
+     * the boundary they share. `internal` so it can be unit-tested.
+     */
+    internal fun carbsForBucket(windowCarbs: List<CA>, bgTime: Long): List<CA> =
+        windowCarbs.filter { it.timestamp in (bgTime - T.mins(5).msecs() + 1)..bgTime }
+
+    /** The result of [deviationSlopes]. The default values are the ones used when there is no hour of rows to read. */
+    internal data class DeviationSlopes(val fromMaxDeviation: Double = 0.0, val fromMinDeviation: Double = 999.0)
+
+    /**
+     * The deviation slopes over the last hour, for the meal detection: from the highest and from the lowest
+     * average deviation in that hour to [avgDeviation] at [bgTime]. The oref1 and the oref pass both use it.
+     *
+     * The rows of that hour are the rows after [hourAgoIndex] in [table]. The row of [bgTime] is not there yet.
+     * A full hour has 11 rows, but a reading below 39, a reading without a profile or a gap in the readings
+     * gets no row, so there can be fewer. Then only the rows that are there are read. Before, the read went
+     * past the end of the table, the IOB and COB pass failed and the loop did not run for that reading.
+     *
+     * `internal` so it can be unit-tested.
+     */
+    internal fun deviationSlopes(table: LongSparseArray<AutosensData>, hourAgoIndex: Int, avgDeviation: Double, bgTime: Long): DeviationSlopes {
+        var slopeFromMaxDeviation = 0.0
+        var slopeFromMinDeviation = 999.0
+        var maxDeviation = 0.0
+        var minDeviation = 999.0
+        val lastIndex = min(hourAgoIndex + 11, table.size() - 1)
+        for (index in hourAgoIndex + 1..lastIndex) {
+            val ad = table.valueAt(index)
+            aapsLogger.debug(LTag.AUTOSENS) { ">>>>> past=${index - hourAgoIndex} ad=$ad" }
+            val deviationSlope = (ad.avgDeviation - avgDeviation) / (ad.time - bgTime) * 1000 * 60 * 5
+            if (ad.avgDeviation > maxDeviation) {
+                slopeFromMaxDeviation = min(0.0, deviationSlope)
+                maxDeviation = ad.avgDeviation
+            }
+            if (ad.avgDeviation < minDeviation) {
+                slopeFromMinDeviation = max(0.0, deviationSlope)
+                minDeviation = ad.avgDeviation
+            }
+        }
+        return DeviationSlopes(slopeFromMaxDeviation, slopeFromMinDeviation)
     }
 
     // ---------- Phase 1 helpers (LoadBgDataWorker logic) ----------
@@ -185,10 +273,12 @@ class PrepareGraphDataRunner(
             aapsLogger.debug("No bucketed data.")
             return
         }
-        // Refresh the 24h window so history navigation doesn't inherit a stale range.
+        // Refresh the 24h window so history navigation doesn't inherit a stale range. The horizon is
+        // kept rather than rewritten, see keptEndTime.
         val newToTime = data.overviewData.toTime
         val newFromTime = newToTime - T.hours(Constants.GRAPH_TIME_RANGE_HOURS.toLong()).msecs()
-        data.cache.updateTimeRange(TimeRange(fromTime = newFromTime, toTime = newToTime, endTime = newToTime))
+        val newEndTime = keptEndTime(data.cache.timeRangeFlow.value?.endTime, newToTime)
+        data.cache.updateTimeRange(TimeRange(fromTime = newFromTime, toTime = newToTime, endTime = newEndTime))
 
         val highMark = preferences.get(UnitDoubleKey.OverviewHighMark)
         val lowMark = preferences.get(UnitDoubleKey.OverviewLowMark)
@@ -235,11 +325,14 @@ class PrepareGraphDataRunner(
                         valueInUnits < lowMarkInUnits  -> BgRange.LOW
                         else                           -> BgRange.IN_RANGE
                     },
-                    type = BgType.REGULAR
+                    type = BgType.REGULAR,
+                    utcOffset = bg.utcOffset
                 )
             }
 
-        data.cache.updateTimeRange(TimeRange(fromTime = fromTime, toTime = toTime, endTime = toTime))
+        // Keeps the horizon the post phase put there, see keptEndTime.
+        val endTime = keptEndTime(data.cache.timeRangeFlow.value?.endTime, toTime)
+        data.cache.updateTimeRange(TimeRange(fromTime = fromTime, toTime = toTime, endTime = endTime))
         data.cache.updateBgReadings(bgDataPoints)
     }
 
@@ -270,6 +363,22 @@ class PrepareGraphDataRunner(
             val sensitivityProfile = profileFunction.getProfile()
             val siteChanges = persistenceLayer.getTherapyEventDataFromTime(oldestTimeWithData, TE.Type.CANNULA_CHANGE, true)
             val profileSwitches = persistenceLayer.getProfileSwitchesFromTime(oldestTimeWithData, true)
+            // Same idea for the carbs. This used to be one database call per bucketed data point, so a cold
+            // start over the full 24h + DIA window made about 400 round trips, each a suspend call hopping to
+            // the IO dispatcher. On the incremental path only the newest bucket or two is computed, which is
+            // why it was never felt there.
+            //
+            // One call over the whole span is a superset of every per-bucket call: the query keeps rows with
+            // (timestamp + duration) > from AND timestamp <= to, both bounds widen here, and the expansion of
+            // a carb entry depends only on the entry itself. So the filter in the loop picks exactly the same
+            // rows out of it.
+            val windowCarbs = persistenceLayer.getCarbsFromTimeToTimeExpanded(
+                ads.roundUpTime(bucketedData[bucketedData.size - 1].timestamp) - T.mins(5).msecs() + 1,
+                ads.roundUpTime(bucketedData[0].timestamp),
+                true
+            )
+            // Loaded when the first bucket needs it, see isfForCarbsFrom
+            var isfForCarbs: IsfForCarbs? = null
             // start from oldest to be able sub cob
             for (i in bucketedData.size - 4 downTo 0) {
                 data.signals.emitProgress(CalculationWorkflow.ProgressData.IOB_COB_OREF, 100 - (100.0 * i / bucketedData.size).toInt())
@@ -306,51 +415,34 @@ class PrepareGraphDataRunner(
                 autosensData.bg = bg
                 delta = bg - bucketedData[i + 1].recalculated
                 avgDelta = (bg - bucketedData[i + 3].recalculated) / 3
-                val sens = profile.getIsfMgdlForCarbs(bgTime, "iobCobOref1Worker", config, processedDeviceStatusData)
+                val carbsIsf = isfForCarbs ?: isfForCarbsFrom(bucketedData[i].timestamp).also { isfForCarbs = it }
+                val sens = bucketIsfForCarbs(carbsIsf, profile, bgTime, bucketedData[i].timestamp, i)
                 val iob = data.iobCobCalculator.calculateFromTreatmentsAndTemps(bgTime, profile)
                 val bgi = -iob.activity * sens * 5
                 val deviation = delta - bgi
                 val avgDeviation = ((avgDelta - bgi) * 1000).roundToLong() / 1000.0
-                var slopeFromMaxDeviation = 0.0
-                var slopeFromMinDeviation = 999.0
+                var slopes = DeviationSlopes()
 
                 // https://github.com/openaps/oref0/blob/master/lib/determine-basal/cob-autosens.js#L169
                 if (i < bucketedData.size - 16) { // we need 1h of data to calculate minDeviationSlope
-                    var maxDeviation = 0.0
-                    var minDeviation = 999.0
                     val hourAgo = bgTime + 10 * 1000 - 60 * 60 * 1000L
                     val hourAgoData = ads.getAutosensDataAtTime(hourAgo)
                     if (hourAgoData != null) {
                         val initialIndex = autosensDataTable.indexOfKey(hourAgoData.time)
                         aapsLogger.debug(LTag.AUTOSENS) { ">>>>> bucketed_data.size()=" + bucketedData.size + " i=" + i + " hourAgoData=" + hourAgoData.toString() }
-                        var past = 1
-                        while (past < 12) {
-                            val ad = autosensDataTable.valueAt(initialIndex + past)
-                            aapsLogger.debug(LTag.AUTOSENS) { ">>>>> past=$past ad=$ad" }
-                            // let it here crash on NPE to get more data as i cannot reproduce this bug
-                            val deviationSlope = (ad.avgDeviation - avgDeviation) / (ad.time - bgTime) * 1000 * 60 * 5
-                            if (ad.avgDeviation > maxDeviation) {
-                                slopeFromMaxDeviation = min(0.0, deviationSlope)
-                                maxDeviation = ad.avgDeviation
-                            }
-                            if (ad.avgDeviation < minDeviation) {
-                                slopeFromMinDeviation = max(0.0, deviationSlope)
-                                minDeviation = ad.avgDeviation
-                            }
-                            past++
-                        }
+                        slopes = deviationSlopes(autosensDataTable, initialIndex, avgDeviation, bgTime)
                     } else {
                         aapsLogger.debug(LTag.AUTOSENS) { ">>>>> bucketed_data.size()=${bucketedData.size} i=$i hourAgoData=null" }
                     }
                 }
                 // Use exclusive start (+1ms) to avoid double-counting carbs at window boundaries
                 // when consecutive 5-min windows share a boundary timestamp (issue #4596)
-                val recentCarbTreatments = persistenceLayer.getCarbsFromTimeToTimeExpanded(bgTime - T.mins(5).msecs() + 1, bgTime, true)
+                val recentCarbTreatments = carbsForBucket(windowCarbs, bgTime)
                 for (recentCarbTreatment in recentCarbTreatments) {
                     autosensData.carbsFromBolus += recentCarbTreatment.amount
                     val isAAPSOrWeighted = activePlugin.activeSensitivity.isMinCarbsAbsorptionDynamic
                     if (recentCarbTreatment.amount > 0) {
-                        val sensForCarbs = profile.getIsfMgdlForCarbs(recentCarbTreatment.timestamp, "fromCarbs", config, processedDeviceStatusData)
+                        val sensForCarbs = carbsIsf.isfMgdl(profile, recentCarbTreatment.timestamp)
                         val ic = profile.getIc(recentCarbTreatment.timestamp)
                         autosensData.activeCarbsList.add(fromCarbs(recentCarbTreatment, isOref1 = true, isAAPSOrWeighted, sensForCarbs, ic, aapsLogger, dateUtil, preferences))
                     }
@@ -382,8 +474,8 @@ class PrepareGraphDataRunner(
                 autosensData.delta = delta
                 autosensData.avgDelta = avgDelta
                 autosensData.avgDeviation = avgDeviation
-                autosensData.slopeFromMaxDeviation = slopeFromMaxDeviation
-                autosensData.slopeFromMinDeviation = slopeFromMinDeviation
+                autosensData.slopeFromMaxDeviation = slopes.fromMaxDeviation
+                autosensData.slopeFromMinDeviation = slopes.fromMinDeviation
 
                 // If mealCOB is zero but all deviations since hitting COB=0 are positive, exclude from autosens
                 if (autosensData.cob > 0 || autosensData.absorbing || autosensData.mealCarbs > 0) {
@@ -441,7 +533,7 @@ class PrepareGraphDataRunner(
 
                 // add one neutral deviation every 2 hours to help decay over long exclusion periods
                 // Local wall clock, exactly what GregorianCalendar read before.
-                val local = Instant.fromEpochMilliseconds(bgTime).toLocalDateTime(TimeZone.currentSystemDefault())
+                val local = Instant.fromEpochMilliseconds(bgTime).toLocalDateTime(SystemTimeZone.current())
                 val minute = local.minute
                 val hours = local.hour
                 if (minute in 0..4 && hours % 2 == 0) autosensData.extraDeviation.add(0.0)
@@ -490,6 +582,15 @@ class PrepareGraphDataRunner(
             val sensitivityProfile = profileFunction.getProfile()
             val siteChanges = persistenceLayer.getTherapyEventDataFromTime(oldestTimeWithData, TE.Type.CANNULA_CHANGE, true)
             val profileSwitches = persistenceLayer.getProfileSwitchesFromTime(oldestTimeWithData, true)
+            // One call for the whole span instead of one per bucketed data point - see the same hoist in the
+            // first calculation block above for why it is equivalent.
+            val windowCarbs = persistenceLayer.getCarbsFromTimeToTimeExpanded(
+                ads.roundUpTime(bucketedData[bucketedData.size - 1].timestamp) - T.mins(5).msecs() + 1,
+                ads.roundUpTime(bucketedData[0].timestamp),
+                true
+            )
+            // Loaded when the first bucket needs it, see isfForCarbsFrom
+            var isfForCarbs: IsfForCarbs? = null
             // start from oldest to be able to sub cob
             for (i in bucketedData.size - 4 downTo 0) {
                 data.signals.emitProgress(CalculationWorkflow.ProgressData.IOB_COB_OREF, 100 - (100.0 * i / bucketedData.size).toInt())
@@ -526,49 +627,33 @@ class PrepareGraphDataRunner(
                 autosensData.bg = bg
                 delta = bg - bucketedData[i + 1].recalculated
                 avgDelta = (bg - bucketedData[i + 3].recalculated) / 3
-                val sens = profile.getIsfMgdlForCarbs(bgTime, "IobCobOrefWorker", config, processedDeviceStatusData)
+                val carbsIsf = isfForCarbs ?: isfForCarbsFrom(bucketedData[i].timestamp).also { isfForCarbs = it }
+                val sens = bucketIsfForCarbs(carbsIsf, profile, bgTime, bucketedData[i].timestamp, i)
                 val iob = data.iobCobCalculator.calculateFromTreatmentsAndTemps(bgTime, profile)
                 val bgi = -iob.activity * sens * 5
                 val deviation = delta - bgi
                 val avgDeviation = ((avgDelta - bgi) * 1000).roundToLong() / 1000.0
-                var slopeFromMaxDeviation = 0.0
-                var slopeFromMinDeviation = 999.0
+                var slopes = DeviationSlopes()
 
                 // https://github.com/openaps/oref0/blob/master/lib/determine-basal/cob-autosens.js#L169
                 if (i < bucketedData.size - 16) {
-                    var maxDeviation = 0.0
-                    var minDeviation = 999.0
                     val hourAgo = bgTime + 10 * 1000 - 60 * 60 * 1000L
                     val hourAgoData = ads.getAutosensDataAtTime(hourAgo)
                     if (hourAgoData != null) {
                         val initialIndex = autosensDataTable.indexOfKey(hourAgoData.time)
                         aapsLogger.debug(LTag.AUTOSENS) { ">>>>> bucketed_data.size()=" + bucketedData.size + " i=" + i + " hourAgoData=" + hourAgoData.toString() }
-                        var past = 1
-                        while (past < 12) {
-                            val ad = autosensDataTable.valueAt(initialIndex + past)
-                            aapsLogger.debug(LTag.AUTOSENS) { ">>>>> past=$past ad=$ad" }
-                            val deviationSlope = (ad.avgDeviation - avgDeviation) / (ad.time - bgTime) * 1000 * 60 * 5
-                            if (ad.avgDeviation > maxDeviation) {
-                                slopeFromMaxDeviation = min(0.0, deviationSlope)
-                                maxDeviation = ad.avgDeviation
-                            }
-                            if (ad.avgDeviation < minDeviation) {
-                                slopeFromMinDeviation = max(0.0, deviationSlope)
-                                minDeviation = ad.avgDeviation
-                            }
-                            past++
-                        }
+                        slopes = deviationSlopes(autosensDataTable, initialIndex, avgDeviation, bgTime)
                     } else {
                         aapsLogger.debug(LTag.AUTOSENS) { ">>>>> bucketed_data.size()=${bucketedData.size} i=$i hourAgoData=null" }
                     }
                 }
                 // Use exclusive start (+1ms) to avoid double-counting carbs at window boundaries (issue #4596)
-                val recentCarbTreatments = persistenceLayer.getCarbsFromTimeToTimeExpanded(bgTime - T.mins(5).msecs() + 1, bgTime, true)
+                val recentCarbTreatments = carbsForBucket(windowCarbs, bgTime)
                 for (recentCarbTreatment in recentCarbTreatments) {
                     autosensData.carbsFromBolus += recentCarbTreatment.amount
                     val isAAPSOrWeighted = activePlugin.activeSensitivity.isMinCarbsAbsorptionDynamic
                     if (recentCarbTreatment.amount > 0) {
-                        val sensForCarbs = profile.getIsfMgdlForCarbs(recentCarbTreatment.timestamp, "fromCarbs", config, processedDeviceStatusData)
+                        val sensForCarbs = carbsIsf.isfMgdl(profile, recentCarbTreatment.timestamp)
                         val ic = profile.getIc(recentCarbTreatment.timestamp)
                         autosensData.activeCarbsList.add(fromCarbs(recentCarbTreatment, isOref1 = false, isAAPSOrWeighted, sensForCarbs, ic, aapsLogger, dateUtil, preferences))
                     }
@@ -601,8 +686,8 @@ class PrepareGraphDataRunner(
                 autosensData.delta = delta
                 autosensData.avgDelta = avgDelta
                 autosensData.avgDeviation = avgDeviation
-                autosensData.slopeFromMaxDeviation = slopeFromMaxDeviation
-                autosensData.slopeFromMinDeviation = slopeFromMinDeviation
+                autosensData.slopeFromMaxDeviation = slopes.fromMaxDeviation
+                autosensData.slopeFromMinDeviation = slopes.fromMinDeviation
 
                 // calculate autosens only without COB
                 if (autosensData.cob <= 0) {
@@ -647,12 +732,13 @@ class PrepareGraphDataRunner(
      * Puts the locally computed store back into the live calculator, but only while this run still
      * owns the chain.
      *
-     * The run works on a clone taken at the start of the phase. `stopCalculation()` returns as soon as
-     * WorkManager marks the work as no longer RUNNING, which happens before the running coroutine sees
-     * its own stop flag - the next check sits at the top of the bucket loop, up to one bucket away.
-     * The caller then invalidates the live store and starts a new chain while this run is still alive.
-     * Without the check below this run would write its clone, taken before that invalidation, over the
-     * state the new chain has already prepared: a lost update (issue #5066).
+     * The run works on a clone taken at the start of the phase, and it can outlive the moment it was
+     * replaced. Stopping is cooperative: the run sees its stop flag at its next check, at the top of
+     * the bucket loop, up to one bucket away. `stopCalculation()` waits for that only a few seconds,
+     * and a start that replaces the run does not wait at all. The caller then invalidates the live
+     * store and starts a new chain while this run may still be alive. Without the check below this
+     * run would write its clone, taken before that invalidation, over the state the new chain has
+     * already prepared: a lost update (issue #5066).
      *
      * The check makes the window small but cannot close it completely, because the caller invalidates
      * the store before it registers the new generation.
@@ -671,18 +757,46 @@ class PrepareGraphDataRunner(
         }
     }
 
+    /**
+     * The stored loop results the buckets from [oldestReading] on need. Loaded when the first bucket is
+     * calculated: the buckets go from the oldest, and most runs calculate only the newest one or two, so
+     * this reads about one day of results and not the whole span of the cache. The 5 minutes before cover
+     * the carbs of that first bucket.
+     */
+    private suspend fun isfForCarbsFrom(oldestReading: Long): IsfForCarbs =
+        IsfForCarbs.load(persistenceLayer, oldestReading - T.mins(5).msecs(), dateUtil.now())
+
+    /**
+     * The ISF for carbs of one bucket, the same on a master and on its clients (issue #5404).
+     *
+     * The loop results count up to the bucket's own reading, [readingTime], not up to [bgTime], which is
+     * rounded up to the next minute. The loop run that this reading starts ends inside that minute. It would
+     * count or not depending on whether it had finished when the bucket was calculated, and a master
+     * calculates the bucket before its loop runs. The profile ISF, when it applies, is read at [bgTime], as
+     * it always was.
+     */
+    private fun bucketIsfForCarbs(isfForCarbs: IsfForCarbs, profile: EffectiveProfile, bgTime: Long, readingTime: Long, index: Int): Double =
+        isfForCarbs.isfMgdl(profile, bgTime, resultsUntil = readingTime).also {
+            // The newest bucket only, once per run: enough to compare a master and its client
+            if (index == 0) aapsLogger.debug(LTag.AUTOSENS) { "ISF for carbs at ${dateUtil.dateAndTimeAndSecondsString(readingTime)}: $it" }
+        }
+
     // ---------- Phase 5: IOB/autosens graph data (was PrepareIobAutosensGraphDataWorker) ----------
 
     private suspend fun prepareIobAutosensGraphData(data: PrepareGraphData, isStopped: () -> Boolean) {
         val cacheTimeRange = data.cache.timeRangeFlow.value
         val fromTime = cacheTimeRange?.fromTime ?: data.overviewData.fromTime
+        // The cached end already holds the horizon: the two passes before this one keep it instead of
+        // rewriting it, see keptEndTime. Nothing to widen here.
         val endTime = cacheTimeRange?.endTime ?: data.overviewData.endTime
 
         data.signals.emitProgress(CalculationWorkflow.ProgressData.PREPARE_IOB_AUTOSENS_DATA, 0)
 
-        val now = dateUtil.now().toDouble()
+        val now = dateUtil.now()
         var time = fromTime
-        var maxActivity = 0.0
+        // A future time has no autosens data. The future BGI therefore takes the ISF for carbs as it is now.
+        // The past BGI uses the same ISF, so the line goes on at "now" with no jump (#5304).
+        val isfForFuture = if (endTime > now) IsfForCarbs.load(persistenceLayer, now, now) else null
 
         val iobListCompose: MutableList<GraphDataPoint> = ArrayList()
         val absIobListCompose: MutableList<GraphDataPoint> = ArrayList()
@@ -722,10 +836,6 @@ class PrepareGraphDataRunner(
                     cobFailOverListCompose.add(CobFailOverPoint(time, autosensData.cob))
                 }
 
-                val bgiCompose: Double = iob.activity * autosensData.sens * 5.0
-                if (time <= now) bgiListCompose.add(GraphDataPoint(time, bgiCompose))
-                else bgiPredictionListCompose.add(GraphDataPoint(time, bgiCompose))
-
                 val deviationType = when {
                     autosensData.type == "uam"          -> DeviationType.UAM
                     autosensData.type == "csf"          -> DeviationType.CSF
@@ -742,10 +852,15 @@ class PrepareGraphDataRunner(
                 dsMinListCompose.add(GraphDataPoint(time, autosensData.slopeFromMinDeviation))
             }
 
+            if (time <= now) {
+                autosensData?.let { bgiListCompose.add(GraphDataPoint(time, iob.activity * it.sens * 5.0)) }
+            } else if (isfForFuture != null) {
+                val isf = isfForFuture.isfMgdl(profile, time, resultsUntil = now)
+                bgiPredictionListCompose.add(GraphDataPoint(time, iob.activity * isf * 5.0))
+            }
+
             if (time <= now) activityListCompose.add(GraphDataPoint(time, iob.activity))
             else activityPredictionListCompose.add(GraphDataPoint(time, iob.activity))
-            if (iob.activity > maxActivity) maxActivity = iob.activity
-            else if (-iob.activity > maxActivity) maxActivity = -iob.activity
 
             time += 5 * 60 * 1000L
         }
@@ -760,14 +875,9 @@ class PrepareGraphDataRunner(
         }
         aapsLogger.debug(LTag.AUTOSENS, "IOB prediction for AS=" + decimalFormatter.to2Decimal(lastAutosensResult.ratio) + ": " + data.iobCobCalculator.iobArrayToString(iobPredictionArray))
 
-        val varSensListCompose: MutableList<GraphDataPoint> = ArrayList()
-        val apsResults = persistenceLayer.getApsResults(fromTime, endTime)
-        apsResults.forEach {
-            it.variableSens?.let { variableSens ->
-                val varSens = profileUtil.fromMgdlToUnits(variableSens)
-                varSensListCompose.add(GraphDataPoint(it.date, varSens))
-            }
-        }
+        // Only time and value: reading whole APS results decoded all their JSON on every run (#5248)
+        val varSensListCompose = persistenceLayer.getVariableSensitivities(fromTime, endTime)
+            .map { GraphDataPoint(it.timestamp, profileUtil.fromMgdlToUnits(it.valueMgdl)) }
 
         data.cache.updateIobGraph(IobGraphData(iob = iobListCompose, predictions = iobPredictionsListCompose))
         data.cache.updateAbsIobGraph(AbsIobGraphData(absIob = absIobListCompose))
@@ -775,8 +885,7 @@ class PrepareGraphDataRunner(
         data.cache.updateActivityGraph(
             ActivityGraphData(
                 activity = activityListCompose,
-                activityPrediction = activityPredictionListCompose,
-                maxActivity = maxActivity
+                activityPrediction = activityPredictionListCompose
             )
         )
         data.cache.updateBgiGraph(BgiGraphData(bgi = bgiListCompose, bgiPrediction = bgiPredictionListCompose))

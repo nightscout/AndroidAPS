@@ -2,9 +2,12 @@ package app.aaps.core.interfaces.configuration
 
 import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.keys.interfaces.TextRef
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -65,23 +68,33 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_DANA_RS_V1("emulate_dana_rs_v1"),
     EMULATE_DANA_RS_V3("emulate_dana_rs_v3"),
     EMULATE_DANA_BLE5("emulate_dana_ble5"),
+    // Test fault for the Dana RS emulator: the pump refuses every "set temp basal" command.
+    EMULATE_DANA_RS_REJECT_TBR("emulate_dana_rs_reject_tbr"),
     EMULATE_EQUIL("emulate_equil"),
     EMULATE_DANA_R("emulate_dana_r"),
     EMULATE_DANA_R_KOREAN("emulate_dana_r_korean"),
     EMULATE_DANA_R_V2("emulate_dana_r_v2"),
     EMULATE_CARELEVO("emulate_carelevo"),
+    EMULATE_DIACONN("emulate_diaconn"),
     // Critical tier — the driver resolves these to a WARNING-severity cause and auto-discards the patch.
     EMULATE_CARELEVO_LOW_BATTERY("emulate_carelevo_low_battery"),
     EMULATE_CARELEVO_OCCLUSION("emulate_carelevo_occlusion"),
     // Advisory tier — resolves to the ALERT-severity cause of the same condition, a plain user-clearable alarm.
     EMULATE_CARELEVO_LOW_BATTERY_ALERT("emulate_carelevo_low_battery_alert"),
     EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
-    ENABLE_OMNIPOD_DRIFT_COMPENSATION("omnipod_drift_compensation"),
+    // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
+    // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
+    FULL_SYNC_ALL("full_sync_all"),
 }
 
 @Suppress("PropertyName")
 interface Config {
 
+    /**
+     * The oldest supported Nightscout, as `NsVersion.parse` gives it. An older one gets a notice, and the sync goes on.
+     * 15.0.9 is needed for food: before it, the food editor of Nightscout saved no `srvModified`, so a change made
+     * there did not reach AAPS, and the editor still showed foods that AAPS had removed (#5675).
+     */
     val SUPPORTED_NS_VERSION: Int
     val APS: Boolean
     val AAPSCLIENT: Boolean // aapsclient || aapsclient2 || aapsclient3
@@ -123,6 +136,13 @@ interface Config {
      * without a default: a new shell has to say what it is rather than inherit someone else's answer.
      */
     val platform: AppPlatform
+
+    /**
+     * Whether AAPS can be shown in a language of its own, other than the phone's. Android gives apps their own
+     * language from Android 13 on; on Android 12 AAPS follows the phone, and the language setting is hidden.
+     * True where the app sets its text language itself (iOS, desktop).
+     */
+    val supportsAppLanguage: Boolean get() = true
     val APPLICATION_ID: String
     val DEBUG: Boolean
     val currentDeviceModelString: String
@@ -169,7 +189,7 @@ interface Config {
      *
      * Prefer [whileReconfiguring] - it pairs this with [endReconfiguring] in a `finally`. Calling this
      * without a guaranteed matching end leaves [appInitialized] false for the rest of the process, and
-     * `WizardBolusExecutorImpl` refuses on that in two places: the user could not bolus. That is worse
+     * `MasterActionExecutorImpl` refuses on that in two places: the user could not bolus. That is worse
      * than the window this closes.
      */
     fun beginReconfiguring()
@@ -181,6 +201,15 @@ interface Config {
     fun isEngineeringModeOrRelease(): Boolean
     fun isEngineeringMode(): Boolean
     fun isEnabled(option: ExternalOptions): Boolean
+
+    /**
+     * Whether the marker file of [option] is in the extra folder now. The file is then deleted, so the option works
+     * for one use only. If it cannot be deleted it stays, and the next call finds it again.
+     *
+     * Unlike [isEnabled] it looks at the folder on every call, so a file put there while the app runs is found.
+     * On Android that is slow (the Storage Access Framework): do not call it on the main thread.
+     */
+    fun useOnce(option: ExternalOptions): Boolean
 }
 
 /**
@@ -202,6 +231,16 @@ suspend fun Config.awaitInitialized(timeoutMs: Long = 30_000L): Boolean {
         initProgressFlow.first { it.done && !it.reconfiguring }
     } != null
 }
+
+/**
+ * [Config.appInitialized] as a flow: the current value first, then every change.
+ *
+ * For work that must not run before init completes and must run as soon as it has. Checking
+ * [Config.appInitialized] once is not enough for that: the work is skipped, and then waits for some
+ * other trigger to come along.
+ */
+val Config.appInitializedFlow: Flow<Boolean>
+    get() = initProgressFlow.map { it.done && !it.reconfiguring }.distinctUntilChanged()
 
 /**
  * Run [block] with plugin state marked as being rebuilt, and always unmark it afterwards.

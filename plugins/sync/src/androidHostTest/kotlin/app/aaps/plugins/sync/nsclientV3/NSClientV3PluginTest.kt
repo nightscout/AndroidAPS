@@ -21,6 +21,7 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.UserEntryLogger
@@ -36,19 +37,20 @@ import app.aaps.core.keys.StringNonKey
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.treatment.CreateUpdateResponse
 import app.aaps.core.nssdk.remotemodel.LastModified
+import app.aaps.plugins.sync.SyncStrings
+import app.aaps.plugins.sync.SyncStringsValues
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
 import app.aaps.plugins.sync.nsclientV3.keys.NsclientStringKey
 import app.aaps.plugins.sync.nsclientV3.ws.NsConnection
 import app.aaps.plugins.sync.nsclientV3.ws.NsLoadExecutor
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -63,15 +65,20 @@ import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.reflect.KClass
 
 @Suppress("SpellCheckingInspection")
 @OptIn(ExperimentalAtomicApi::class)
 internal class NSClientV3PluginTest : TestBaseWithProfile() {
+
+    /** Real English; the sync owner is not one of the five :shared:tests can see. */
+    private val text = generatedTextResolver("sync" to SyncStringsValues::textOf)
 
     @Mock lateinit var receiverDelegate: ReceiverDelegate
     @Mock lateinit var dataSyncSelectorV3: DataSyncSelectorV3
@@ -113,14 +120,14 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
     fun prepare() {
         whenever(persistenceLayer.observeChanges(anyOrNull<KClass<*>>())).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeAnyChange()).thenReturn(emptyFlow())
-        whenever(receiverDelegate.connectivityStatusFlow).thenReturn(MutableStateFlow(ReceiverDelegate.ConnectivityStatus("", allowed = false, connected = false)))
+        whenever(receiverDelegate.connectivityStatusFlow).thenReturn(MutableStateFlow(ConnectivityGate.ConnectivityStatus("", allowed = false, connected = false)))
         storeDataForDb = StoreDataForDbImpl(aapsLogger, persistenceLayer, preferences, config, nsClientRepository, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         sut =
             NSClientV3Plugin(
-                aapsLogger, rh, preferences, rxBus,
+                aapsLogger, text, preferences, rxBus,
                 receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
                 nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel,
-                mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, nsConnection, nsLoadExecutor, mock()
+                mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, nsConnection, nsLoadExecutor, mock(), mock(), mock()
             )
         whenever(nsConnection.connected).thenReturn(wsConnectedState)
         // idle is collected in onStart; a mock would hand back null and NPE there.
@@ -160,10 +167,10 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
 
     private fun buildPlugin(orphanDetector: OrphanDetector): NSClientV3Plugin =
         NSClientV3Plugin(
-            aapsLogger, rh, preferences, rxBus,
+            aapsLogger, text, preferences, rxBus,
             receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
             nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel,
-            mock(), mock(), mock(), orphanDetector, mock(), mock(), profileRepository, nsConnection, nsLoadExecutor, mock()
+            mock(), mock(), mock(), orphanDetector, mock(), mock(), profileRepository, nsConnection, nsLoadExecutor, mock(), mock(), mock()
         ).also { extraPlugins += it }
 
     /** Poll the (WhileSubscribed) flow's value until it settles to [expected]; a live collector keeps it computing. */
@@ -196,8 +203,14 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         // pairedFlow (NsClient.pairedFlow) is seeded synchronously from this at construction — start unpaired.
         whenever(preferences.get(StringNonKey.NsClientControlClientId)).thenReturn("")
         // Master's allow-client-control switch, synced master→client — the 5th masterReachable term. Default ON.
+        // It is followed through get(), the value in use, so the stub reads the same flow.
         val controlFlow = MutableStateFlow(true)
-        whenever(preferences.observe(BooleanKey.NsClientAllowClientControl)).thenReturn(controlFlow)
+        whenever(preferences.observe(BooleanKey.AllowClientControl)).thenReturn(controlFlow)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenAnswer { controlFlow.value }
+        whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(false))
+        // The client's role (clientRole) is read from the store at construction too.
+        whenever(preferences.observe(StringNonKey.NsClientControlRole)).thenReturn(MutableStateFlow(""))
+        whenever(preferences.get(StringNonKey.NsClientControlRole)).thenReturn("")
 
         val client = buildPlugin(orphanDetector)
         // Heartbeat stays 0L until the first batch — the gate FAILS CLOSED at boot (no optimistic enable).
@@ -238,7 +251,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             value = 99.0,
             trendArrow = TrendArrow.DOUBLE_UP,
             noise = 1.0,
-            sourceSensor = SourceSensor.DEXCOM_G6_NATIVE,
+            sourceSensor = SourceSensor.DEXCOM_G6,
             ids = IDs(nightscoutId = "nightscoutId")
         )
         val dataPair = DataSyncSelector.PairGlucoseValue(glucoseValue, 1000)
@@ -406,8 +419,6 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             originalCustomizedName = "SomeProfile (150%, 1h)",
             originalTimeshift = 3600000,
             originalPercentage = 150,
-            originalDuration = 3600000,
-            originalEnd = 0,
             iCfg = someICfg.also {
                 it.insulinEndTime = (effectiveProfile.iCfg.dia * 3600 * 1000).toLong()
             },
@@ -573,6 +584,49 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         assertThat(sut.nsUpdate("treatments", dataPair, "1/3")).isTrue()
     }
 
+    // NS answers 410 (Gone) to an update of a document that was deleted on NS, and it never takes that update. Held, the
+    // same PATCH went out on every sync cycle and nothing after it in the collection was uploaded.
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun `410 on UPDATE of a treatment moves on at once`() = runTest {
+        val dataPair = runningModePair("rm-gone")
+        whenever(nsAndroidClient.updateTreatment(anyOrNull())).thenReturn(CreateUpdateResponse(410, null))
+        assertThat(sut.nsUpdate("treatments", dataPair, "1/3")).isTrue()
+    }
+
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun `410 on UPDATE of a glucose value or a food moves on at once`() = runTest {
+        val glucoseValue = GV(
+            timestamp = 10000,
+            isValid = true,
+            raw = 101.0,
+            value = 99.0,
+            trendArrow = TrendArrow.DOUBLE_UP,
+            noise = 1.0,
+            sourceSensor = SourceSensor.DEXCOM_G6,
+            ids = IDs(nightscoutId = "gv-gone")
+        )
+        val food = FD(
+            isValid = true,
+            name = "name",
+            category = "category",
+            subCategory = "subcategory",
+            portion = 2.0,
+            carbs = 20,
+            fat = 21,
+            protein = 22,
+            energy = 23,
+            unit = "g",
+            gi = 25,
+            ids = IDs(nightscoutId = "food-gone")
+        )
+        whenever(nsAndroidClient.updateSvg(anyOrNull())).thenReturn(CreateUpdateResponse(410, null))
+        whenever(nsAndroidClient.updateFood(anyOrNull())).thenReturn(CreateUpdateResponse(410, null))
+        assertThat(sut.nsUpdate("entries", DataSyncSelector.PairGlucoseValue(glucoseValue, 1000), "1/3")).isTrue()
+        assertThat(sut.nsUpdate("food", DataSyncSelector.PairFood(food, 1000), "1/3")).isTrue()
+    }
+
     @Test
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun `a successful UPDATE clears the retry counter and restores the full budget`() = runTest {
@@ -702,7 +756,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
                 treatments = 1672531200000L // Jan 1, 2023
                 devicestatus = 1672531200000L
                 profile = 1672531200000L
-                foods = 1672531200000L
+                food = 1672531200000L
                 entries = 1672531200000L
             }
         )
@@ -749,7 +803,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
                 treatments = 1672531200000L // Jan 1, 2023
                 devicestatus = 1672531200000L
                 profile = 1672531200000L
-                foods = 1672531200000L
+                food = 1672531200000L
                 entries = 1672531200000L
             }
 
@@ -770,7 +824,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         val collectionsWithData = LastModified.Collections(
             entries = 0L, // Not synced
             treatments = 1672531200001L, // Synced
-            foods = 0L, // Not synced
+            food = 0L, // Not synced
             profile = 1672531200003L // Synced
         )
         sut.lastLoadedSrvModified = LastModified(collectionsWithData)
@@ -781,6 +835,32 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         assertThat(sut.isFirstLoad(NsClient.Collection.TREATMENTS)).isFalse()
         assertThat(sut.isFirstLoad(NsClient.Collection.FOODS)).isTrue()
         assertThat(sut.isFirstLoad(NsClient.Collection.PROFILE)).isFalse()
+    }
+
+    /**
+     * A phone saved the food time as "foods" before #5675. A strict read of that text failed, and the plugin did not
+     * start at all. The old value was a counter, not a time, so it is dropped and the food is loaded again.
+     */
+    @Test
+    fun `saved load times with the old foods key are read, the food time starts from zero`() {
+        whenever(preferences.get(NsclientStringKey.V3LastModified))
+            .thenReturn("""{"collections":{"devicestatus":4,"entries":1,"profile":3,"treatments":2,"foods":98,"settings":5}}""")
+
+        val read = sut.readLastLoadedSrvModified()
+
+        assertThat(read.collections.entries).isEqualTo(1)
+        assertThat(read.collections.treatments).isEqualTo(2)
+        assertThat(read.collections.profile).isEqualTo(3)
+        assertThat(read.collections.devicestatus).isEqualTo(4)
+        assertThat(read.collections.settings).isEqualTo(5)
+        assertThat(read.collections.food).isEqualTo(0)
+    }
+
+    @Test
+    fun `saved load times that cannot be read give zero times, not a crash`() {
+        whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn("not json")
+
+        assertThat(sut.readLastLoadedSrvModified()).isEqualTo(LastModified(LastModified.Collections()))
     }
 
     @Test
@@ -853,17 +933,35 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         assertThat(sut.firstLoadContinueTimestamp.collections.treatments).isEqualTo(0L)
     }
 
+    /** There is no upload switch any more: an enabled plugin always passes the acknowledgement on, also on a master. */
+    /**
+     * A round that WorkManager kept from a killed process ran on in the new one. It marked the first load as done, and
+     * the start round queued behind it was skipped, so nothing missed while the app was down was loaded.
+     */
     @Test
-    fun `handleClearAlarm delegates to service when plugin and upload are enabled`() {
+    fun `start cancels a round left by an earlier process before it connects`() {
+        whenever(preferences.get(NsclientStringKey.V3LastModified))
+            .thenReturn(Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections())))
+        whenever(receiverDelegate.blockingReason).thenReturn("Block")
+
+        sut.setPluginEnabledBlocking(PluginType.SYNC, true)
+
+        val order = inOrder(nsLoadExecutor, nsConnection)
+        order.verify(nsLoadExecutor).cancel()
+        order.verify(nsConnection).start(any())
+    }
+
+    @Test
+    fun `handleClearAlarm always delegates to the connection when the plugin is enabled`() {
         // Arrange
         //1. Mock the original alarm object
         val mockAlarm: NSAlarm = mock()
         val silenceDuration = T.mins(15).msecs()
         val lastModified = Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections()))
 
-        // 2. Ensure both the plugin and the upload preference are enabled.
+        // 2. Ensure the plugin is enabled, on a master.
+        whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn(lastModified)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(true)
         whenever(receiverDelegate.blockingReason).thenReturn("Block")
         sut.setPluginEnabledBlocking(PluginType.SYNC, true)
 
@@ -882,9 +980,8 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         val silenceDuration = T.mins(15).msecs()
         val lastModified = Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections()))
 
-        // 2. Ensure both the plugin and the upload preference are enabled.
+        // 2. Ensure the plugin is disabled.
         whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn(lastModified)
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(true) // Upload is still enabled
         whenever(receiverDelegate.blockingReason).thenReturn("Block")
         sut.setPluginEnabledBlocking(PluginType.SYNC, false)
 
@@ -896,20 +993,97 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         verify(nsConnection, never()).acknowledgeAlarm(any(), any())
     }
 
+    // ---- websocketNeeded: which phone keeps a websocket to Nightscout ----
+
+    /** Sets the three things websocketNeeded is made of. */
+    private fun websocketInputs(client: Boolean, clientControl: Boolean, nsIsBgSource: Boolean) {
+        whenever(config.AAPSCLIENT).thenReturn(client)
+        whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(clientControl)
+        whenever(nsClientSource.isEnabled()).thenReturn(nsIsBgSource)
+    }
+
     @Test
-    fun `handleClearAlarm does nothing and logs when upload is disabled`() {
-        // Arrange
-        val mockAlarm: NSAlarm = mock()
-        val silenceDuration = T.mins(15).msecs()
+    fun `a client always needs a websocket`() {
+        websocketInputs(client = true, clientControl = false, nsIsBgSource = false)
 
-        // 2. Ensure the plugin is enabled, but the upload preference is disabled.
-        whenever(preferences.get(BooleanKey.NsClientUploadData)).thenReturn(false)
+        assertThat(sut.websocketNeeded).isTrue()
+    }
 
-        // Act
-        sut.handleClearAlarm(mockAlarm, silenceDuration)
+    @Test
+    fun `a master with client control needs a websocket`() {
+        websocketInputs(client = false, clientControl = true, nsIsBgSource = false)
 
-        // Assert
-        // 1. Verify that the service was never called.
-        verify(nsConnection, never()).acknowledgeAlarm(any(), any())
+        assertThat(sut.websocketNeeded).isTrue()
+    }
+
+    @Test
+    fun `a master with Nightscout as BG source needs a websocket`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = true)
+
+        assertThat(sut.websocketNeeded).isTrue()
+    }
+
+    @Test
+    fun `a master without client control and with another BG source needs no websocket`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = false)
+
+        assertThat(sut.websocketNeeded).isFalse()
+    }
+
+    // ---- needsPolling ----
+
+    /** Without a needed websocket the master polls, also when a socket still reports itself connected. */
+    @Test
+    fun `needsPolling is true when no websocket is needed`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = false)
+        whenever(nsConnection.supportsWebsocket).thenReturn(true)
+        wsConnectedState.value = true
+
+        assertThat(sut.needsPolling()).isTrue()
+    }
+
+    @Test
+    fun `needsPolling follows the socket when a websocket is needed`() {
+        websocketInputs(client = false, clientControl = true, nsIsBgSource = false)
+        whenever(nsConnection.supportsWebsocket).thenReturn(true)
+
+        wsConnectedState.value = true
+        assertThat(sut.needsPolling()).isFalse()
+
+        wsConnectedState.value = false
+        assertThat(sut.needsPolling()).isTrue()
+    }
+
+    /** A platform without websockets would otherwise wait for pushes that never come. */
+    @Test
+    fun `needsPolling is true on a platform without websockets`() {
+        websocketInputs(client = true, clientControl = false, nsIsBgSource = false)
+        whenever(nsConnection.supportsWebsocket).thenReturn(false)
+        wsConnectedState.value = true
+
+        assertThat(sut.needsPolling()).isTrue()
+    }
+
+    // ---- status line ----
+
+    @Test
+    fun `status shows the websocket state when a websocket is needed`() {
+        websocketInputs(client = true, clientControl = false, nsIsBgSource = false)
+        whenever(receiverDelegate.allowed).thenReturn(true)
+
+        whenever(nsConnection.socketConnected).thenReturn(true)
+        assertThat(sut.status).isEqualTo(text.gs(InterfacesStrings.confirmation_line, "WS", text.gs(InterfacesStrings.connected)))
+
+        whenever(nsConnection.socketConnected).thenReturn(false)
+        assertThat(sut.status).isEqualTo(text.gs(InterfacesStrings.confirmation_line, "WS", text.gs(SyncStrings.not_connected)))
+    }
+
+    @Test
+    fun `status does not show the websocket when none is needed`() {
+        websocketInputs(client = false, clientControl = false, nsIsBgSource = false)
+        whenever(receiverDelegate.allowed).thenReturn(true)
+        whenever(nsConnection.socketConnected).thenReturn(true)
+
+        assertThat(sut.status).doesNotContain("WS")
     }
 }

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--Autotune-->
+    <string name="dyn_isf_adjust_title" formatted="false">DynamicISF-säätökerroin %</string>
+    <string name="openapssmb">OpenAPS SMB</string>
+    <string name="openaps_smb_dynamic_isf">Dynamic ISF</string>
+    <string name="openaps_auto_isf">Auto ISF</string>
+    <string name="openapsma_disabled">Lisäosa ei ole käytössä</string>
+    <string name="openapsma_no_glucose_data">Glukoositietoja ei ole saatavilla</string>
+    <string name="openaps_no_as_data">Autosens-tietoja ei ole saatavilla</string>
+    <string name="dynisf_shortname">DYNISF</string>
+    <string name="openapsama">OpenAPS AMA</string>
+    <string name="array_of_elements">%1$d alkion taulukko.\nNykyinen arvo:</string>
+    <string name="description_ama">Algoritmin tila vuonna 2017</string>
+    <string name="description_smb">Uusin algoritmi kokeneille käyttäjille</string>
+    <string name="description_smb_dynamic_isf">Uusin algoritmi kokeneille käyttäjille, dynaaminen/automaattinen ISF</string>
+    <string name="description_auto_isf">Kokeellinen algoritmi kokeneille käyttäjille, AutoISF-laajennukset</string>
+    <string name="openapsma_last_run_label">Viimeisin ajo</string>
+    <string name="openapsma_input_parameters_label">Syöttöparametrit</string>
+    <string name="openapsma_glucose_status_label">Glukoosin tila</string>
+    <string name="openapsma_current_temp_label">Nykyinen tilapäinen basaali</string>
+    <string name="openapsma_iob_data_label">IOB-tiedot</string>
+    <string name="openapsma_profile_label">Profiili</string>
+    <string name="openapsma_meal_data_label">Ateriatiedot</string>
+    <string name="openapsma_request_label">Pyyntö</string>
+    <string name="constraints">Rajoitukset</string>
+    <string name="openapsma_autosensdata_label">Autosens-tiedot</string>
+    <string name="openapsma_script_debug_data_label">Skriptin vianetsintä</string>
+    <string name="openapsama_link_to_preference_json_doc_txt">Huomio!\nYleensä sinun ei tarvitse muuttaa alla olevia arvoja. NAPAUTA TÄSTÄ, LUE teksti ja varmista, että YMMÄRRÄT sen, ennen kuin muutat mitään näistä arvoista.</string>
+    <string name="increasing_max_basal">Maksimibasaalitasoa nostetaan, koska asetus on pienempi kuin profiilisi maksimibasaalitaso</string>
+    <string name="max_basal_multiplier">maksimibasaalin kerroin</string>
+    <string name="max_daily_basal_multiplier">päivän maksimibasaalin kerroin</string>
+    <string name="smb_disabled_in_preferences">SMB ei ole käytössä asetuksissa</string>
+    <string name="uam_disabled_in_preferences">UAM ei ole käytössä asetuksissa</string>
+    <string name="autosens_disabled_in_preferences">Autosens ei ole käytössä asetuksissa</string>
+    <!--    Verify if needed in safety-->
+    <string name="limiting_iob">IOB rajoitetaan arvoon %1$.1f U, syy: %2$s</string>
+    <string name="maxvalueinpreferences">asetusten maksimiarvo</string>
+    <string name="hardlimit">ehdoton raja</string>
+    <!--    Autotune   -->
+    <string name="autotune_peak">Huippu</string>
+    <!--    Loop -->
+    <string name="smb_frequency_exceeded">Bolus annettiin viimeisen 3 minuutin aikana, SMB ohitetaan</string>
+    <string name="pump_not_initialized">Pumppua ei ole alustettu!</string>
+    <string name="zero_basal_not_set">Pumppu ei hyväksynyt nollabasaalia. Se saattaa yhä antaa basaali-insuliinia. Tarkista pumppu.</string>
+    <string name="description_loop">Ota käyttöön tai poista käytöstä loopin käynnistävä toteutus.</string>
+    <string name="no_aps_selected">APS:ÄÄ EI OLE VALITTU TAI SE EI ANTANUT TULOSTA</string>
+    <string name="ignore5m">Ohita 5 min</string>
+    <string name="ignore15m">Ohita 15 min</string>
+    <string name="ignore30m">Ohita 30 min</string>
+    <string name="carbs_suggestion">Hiilihydraattiehdotus</string>
+    <string name="open_loop_new_suggestion">Uusi ehdotus saatavilla</string>
+    <string name="loop_notification_channel_name">Loopin ehdotukset</string>
+    <string name="loop_notification_channel_silent_name">Loopin ehdotukset Älä häiritse -tilassa</string>
+    <string name="open_loop_suggestion_too_old">Tämä ehdotus on liian vanha. Pumppuun ei lähetetty mitään. Odota seuraavaa.</string>
+    <string name="basal_set_correctly">Basaali asetettu oikein</string>
+    <string name="last_run_label">Viimeisin ajo</string>
+    <string name="loop_aps_label">APS</string>
+    <string name="request_label">Pyyntö</string>
+    <string name="loop_constraints_processed_label">Rajoitusten käsittelyn jälkeen</string>
+    <string name="loop_tbr_request_time_label">Tilapäisen basaalin pyyntöaika</string>
+    <string name="loop_tbr_execution_time_label">Tilapäisen basaalin suoritusaika</string>
+    <string name="loop_tbr_set_by_pump_label">Pumpun asettama tilapäinen basaali</string>
+    <string name="loop_smb_request_time_label">SMB:n pyyntöaika</string>
+    <string name="loop_smb_execution_time_label">SMB:n suoritusaika</string>
+    <string name="loop_smb_set_by_pump_label">Pumpun asettama SMB</string>
+    <string name="fallback_smb_no_tdd">Palataan SMB:hen. TDD-tietoja ei ole tarpeeksi.</string>
+    <string name="fallback_to_isf_no_tdd">Käytetään profiilin herkkyyttä. Tietoja ei ole tarpeeksi. Syy: %1$s</string>
+    <!-- Autotune -->
+    <string name="autotune_description">Apua profiilin mahdollisiin säätöihin (ISF, hiilihydraattisuhde ja basaalitasot)</string>
+    <string name="autotune_default_tune_days_title">Tietojen päivien määrä</string>
+    <string name="autotune_tunedprofile_name">Säädetty</string>
+    <string name="autotune_profile">Profiili:</string>
+    <string name="autotune_last_run">Viimeisin ajo:</string>
+    <string name="autotune_warning">Varoitus:</string>
+    <string name="autotune_ic_warning">Valitussa profiilissa on %1$d IC-arvoa. Autotune käyttää arvoa %2$.2f g/U</string>
+    <string name="autotune_isf_warning">Valitussa profiilissa on %1$d ISF-arvoa. Autotune käyttää arvoa %2$.1f %3$s/U</string>
+    <string name="autotune_error">Virhe syöttötiedoissa. Suorita Autotune uudelleen tai vähennä päivien määrää</string>
+    <string name="autotune_error_more_days">Virhe syöttötiedoissa. Lisää päivien määrää</string>
+    <string name="autotune_warning_during_run">Autotune-laskenta aloitettu, odota hetki</string>
+    <string name="autotune_warning_after_run">Tarkista tulokset huolellisesti ennen käyttöä!</string>
+    <string name="autotune_partial_result">Osittainen tulos: päivä %1$d / %2$d säädetty</string>
+    <string name="autotune_result">Tulos: %1$s</string>
+    <string name="autotune_param">Parametri</string>
+    <string name="autotune_percent">%</string>
+    <string name="autotune_missing">Puuttuu</string>
+    <string name="autotune_run">Suorita Autotune</string>
+    <string name="autotune_check_input_profile_button">Tarkista lähtöprofiili</string>
+    <string name="autotune_compare_profile">Vertaa profiileja</string>
+    <string name="autotune_copy_localprofile_button">Kopioi paikalliseksi profiiliksi</string>
+    <string name="autotune_update_input_profile_button">Päivitä lähtöprofiili</string>
+    <string name="autotune_revert_input_profile_button">Palauta lähtöprofiili</string>
+    <string name="autotune_copy_local_profile_message">Luodaanko tästä Autotune-profiilista uusi paikallinen profiili?</string>
+    <string name="autotune_update_local_profile_message">Päivitetäänkö profiili %1$s Autotune-profiililla?</string>
+    <string name="autotune_revert_local_profile_message">Palautetaanko profiili %1$s lähtöprofiilin mukaiseksi?</string>
+    <string name="autotune_profile_invalid">Virheellinen profiili</string>
+    <string name="pump_disconnected">Pumppu irrotettu</string>
+    <!--    autoISF -->
+    <string name="autoISF_settings_title">AutoISF-asetukset</string>
+    <string name="smb_delivery_settings_title">SMB-annostelun asetukset</string>
+</resources>

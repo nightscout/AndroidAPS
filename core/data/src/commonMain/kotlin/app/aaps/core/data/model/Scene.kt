@@ -24,4 +24,17 @@ data class Scene(
     val isEnabled: Boolean = true,
     /** Display order (lower = higher priority) */
     val sortOrder: Int = 0
-)
+) {
+
+    companion object {
+
+        /**
+         * The id of the Ongoing scene: made in the scenes sheet from a few values, never in the list of scenes, and it
+         * always ends. Scenes in the list get random ids, so they cannot take this one.
+         */
+        const val ONGOING_ID = "ongoing"
+
+        /** The icon of the Ongoing scene: the one of a manual temp target, as it is set by hand */
+        const val ONGOING_ICON = "aaps_tt_manual"
+    }
+}

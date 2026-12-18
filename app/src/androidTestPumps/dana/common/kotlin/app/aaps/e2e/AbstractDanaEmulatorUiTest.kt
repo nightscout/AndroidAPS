@@ -1,7 +1,7 @@
 package app.aaps.e2e
 
 import android.Manifest
-import android.content.Context
+import android.graphics.Rect
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -9,26 +9,29 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.UiObjectNotFoundException
+import androidx.test.uiautomator.UiSelector
 import androidx.work.WorkManager
-import app.aaps.di.testGraphs
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.profile.ProfileRepository
-import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.objects.extensions.singleBlock
 import app.aaps.core.objects.extensions.singleTargetBlock
 import app.aaps.di.EmulatedOptions
-import app.aaps.e2e.AbstractDanaEmulatorUiTest.Companion.BOLUS_UNITS
-import app.aaps.pump.dana.DanaPump
+import app.aaps.di.testGraphs
+import app.aaps.e2e.AbstractDanaEmulatorUiTest.Companion.DECREMENT
+import app.aaps.e2e.AbstractDanaEmulatorUiTest.Companion.INCREMENT
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
+import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Before
-import java.io.File
 import java.util.regex.Pattern
 
 /**
@@ -36,9 +39,8 @@ import java.util.regex.Pattern
  * the whole production stack — UI → `CommandQueue` → active pump plugin → its service → the transport
  * — without touching a pump-specific field. Concrete subclasses (one per Dana family, e.g. Dana-i/RS)
  * supply the pump-specific wiring through the abstract hooks below and add their own `@Test` methods.
- * The insulin-delivery flow ([deliverInsulinFromUi]) is pump-agnostic — Manage → command queue →
- * active pump — so the *same* body proves every Dana variant, which is the reuse that makes an E2E
- * worth more than a per-plugin unit test.
+ * The shared treatment dialogs (bolus, temp basal, extended bolus) get one pass, in `DanaRsEmulatorUiTest`:
+ * each driver's commands are tested through the queue by its scenario class.
  * ## Fragility (read before editing)
  * Same rules as the other in-process E2E: selectors match **case-insensitively against text OR
  * content-desc** and match whole strings (so "Save" will not find "Save options to pump"), opens are
@@ -79,24 +81,6 @@ abstract class AbstractDanaEmulatorUiTest {
     /** Fails before the UI is involved if the active pump is not this Dana family. */
     protected abstract fun assertActivePumpIsThisDana()
 
-    /** The emulated pump's last delivered bolus amount. */
-    protected abstract fun lastBolusAmount(): Double
-
-    /** Whether a temp basal is running on the emulated pump. */
-    protected abstract fun isTempBasalRunning(): Boolean
-
-    /** The emulated pump's current temp-basal percent. */
-    protected abstract fun tempBasalPercent(): Int
-
-    /** Whether an extended bolus is running on the emulated pump. */
-    protected abstract fun isExtendedBolusRunning(): Boolean
-
-    /** The emulated pump's current extended-bolus amount. */
-    protected abstract fun extendedBolusAmount(): Double
-
-    /** The event codes recorded on the emulated pump's APS history store. */
-    protected abstract fun deliveredHistoryCodes(): List<Int>
-
     @Before
     fun setUp() {
         // Clear before the graph reads any prefs — the variant is chosen per test in bringUp().
@@ -107,9 +91,9 @@ abstract class AbstractDanaEmulatorUiTest {
      * Brings the app up with [variant] as the paired, active Dana pump.
      * Per test rather than `@Before` because the variant has to be set *before* the graph is built:
      * `BleTransport` is `@Singleton`, so `DanaModules` reads which `EMULATE_*` option is on once,
-     * when the graph first constructs it. The whole insulin-delivery flow below is pump-agnostic
-     * (Manage → command queue → active pump), so the same flow runs against every RS handshake — only
-     * this seeding differs (see each subclass's `seedPairedPump`).
+     * when the graph first constructs it. Only this seeding differs between the variants (see each
+     * subclass's `seedPairedPump`). It starts the driver too, so a test that needs no screen can go on
+     * with [initializePumpThroughQueue].
      */
     protected fun bringUp(variant: ExternalOptions) {
         EmulatedOptions.enabled = setOf(variant)
@@ -147,6 +131,18 @@ abstract class AbstractDanaEmulatorUiTest {
         runCatching { commandQueue.clear() }
         runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
         tearDownPump()
+        // A pump stays elected, as it does for a user who turns a driver off. With the category empty
+        // the next wake of the queue reaches `activePlugin.activePump` in `CommandExecutor.drainOnce`,
+        // which resolves the pump before it looks at whether there is anything to do, and that read is
+        // the "No pump selected" assertion. Same reason as in `PumpScenario.stopDriver`.
+        runCatching {
+            runBlocking {
+                commandQueue.withHold("dana ui: test end", VIRTUAL_PUMP_HOLD) {
+                    pluginStore.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()
+                        ?.setPluginEnabledAwaiting(PluginType.PUMP, true)
+                }
+            }
+        }
         EmulatedOptions.enabled = emptySet()
         clearAllSharedPrefs()
     }
@@ -238,31 +234,6 @@ abstract class AbstractDanaEmulatorUiTest {
         return false
     }
 
-    /** Bolus, temp basal, extended bolus through the UI, each asserted against the emulator. */
-    protected fun deliverInsulinFromUi() {
-        bolusFromUi()                      // Treatments → Insulin → bolus → the emulator
-        applyTempBasalFromUi()             // Manage → Temp basal → the emulator (TEMP_START)
-        applyExtendedBolusFromUi()         // Manage → Extended bolus → the emulator (EXTENDED_START)
-        readBackDeliveredHistory()         // the same deliveries, read back off the pump as history
-    }
-
-    /**
-     * The reverse direction: every treatment the UI just delivered is recorded on the emulated pump's
-     * APS event history, so it can be read back as history — and the driver already does, on the
-     * status read each following command runs (`DanaRSService.loadEvents` → `DanaRSPacketAPSHistoryEvents`),
-     * parsing and syncing these very events (the `**NEW** EVENT …` log lines). Asserted here on the
-     * pump's own store, the true far side, so it holds for every handshake the flow runs over.
-     * These are events the test *generated*, not seeded ones — which is the whole point. A hand-planted
-     * past bolus would carry an encoded time in the current minute that the live UI bolus then reads as
-     * a duplicate and drops; real deliveries carry their real times and nothing live follows to collide.
-     */
-    private fun readBackDeliveredHistory() {
-        val codes = deliveredHistoryCodes()
-        assertThat(codes).contains(DanaPump.HistoryEntry.BOLUS.value)
-        assertThat(codes).contains(DanaPump.HistoryEntry.TEMP_START.value)
-        assertThat(codes).contains(DanaPump.HistoryEntry.EXTENDED_START.value)
-    }
-
     /**
      * Reads pump status through the command queue until the pump reports initialized.
      * The overview can't bootstrap this itself: Refresh/Pump history/User options are all
@@ -273,10 +244,10 @@ abstract class AbstractDanaEmulatorUiTest {
      */
     protected fun initializePumpFromUi() {
         if (!awaitTrue(INIT_PUMP_TIMEOUT) {
-                // Only queue a read when the last one has finished. changePump() -> readStatus, and
-                // readStatus resets DanaPump first (onRefreshClick -> danaPump.reset), so a fresh one
-                // each poll would stack a backlog of reads that keep resetting the pump and churning
-                // the action list long after this returns — which is what made the later steps flaky.
+                // Only queue a read when the last one has finished. On Dana RS changePump() resets
+                // DanaPump before it queues the read, so a fresh one each poll would stack a backlog of
+                // reads that keep resetting the pump and churning the action list long after this
+                // returns — which is what made the later steps flaky.
                 if (queueIdle()) requestStatusRead()
                 waitForVisible("Pump history", 2_000)
             }
@@ -284,13 +255,22 @@ abstract class AbstractDanaEmulatorUiTest {
         waitForQueueIdle()
     }
 
+    /** Reads pump status through the command queue until the pump reports initialized, with no screen. */
+    protected fun initializePumpThroughQueue() {
+        if (!awaitTrue(INIT_PUMP_TIMEOUT) {
+                if (queueIdle()) requestStatusRead()
+                activePlugin.activePump.isInitialized()
+            }
+        ) error("The pump never reported initialized")
+        waitForQueueIdle()
+    }
+
     /**
      * True when no command is queued or running.
      * The one deterministic "the overview has settled" signal: `isInitialized` is stable-true and
-     * every action present exactly while nothing is in flight. A read in flight has just called
-     * `danaPump.reset()`, so `isInitialized` is false and the whole action list is gone until it
-     * completes — tapping into that window is what mis-fired onto Unpair and timed out on absent
-     * buttons.
+     * every action present exactly while nothing is in flight. A read after a `danaPump.reset()` (a
+     * pump change) has `isInitialized` false and the whole action list gone until it completes —
+     * tapping into that window is what mis-fired onto Unpair and timed out on absent buttons.
      */
     // With the app-owned CommandExecutor, an empty queue with nothing performing is a sufficient idle
     // signal. The old "is the WorkManager worker still running its disconnect tail?" check existed only
@@ -355,89 +335,11 @@ abstract class AbstractDanaEmulatorUiTest {
         openVia(PUMP_MANAGEMENT, expect = "Unpair")
     }
 
-    /**
-     * The main overview → Treatments → Insulin → a [BOLUS_UNITS] bolus, confirmed and delivered to
-     * the emulated pump.
-     * The one leg that leaves the pump plugin's own screens, and the reason the profile has to be
-     * real (see [activateSeededProfile]) — the dialog refuses to bolus without one. This is the
-     * path a user actually boluses through, and the most safety-critical one in the app:
-     * InsulinDialog → `CommandQueue.bolus` → QueueWorker → `DanaRSPlugin.deliverTreatment` →
-     * `DanaRSService` → `BLEComm` → emulator.
-     * Asserted on the emulator's own `lastBolusAmount`, so it fails if the driver delivers nothing,
-     * or delivers the wrong dose.
-     */
-    /**
-     * The insulin quick-add chip label, formatted to the active pump's bolus step (RS 0.05/0.01 → two
-     * decimals "+1.00"; DanaR 0.1 → one decimal "+1.0"), so overridden per pump. The dose-confirm
-     * button uses `format_insulin_units` (always two decimals, "1.00 U") regardless of pump, so it is
-     * open only for symmetry and defaults correctly for both.
-     */
-    protected open val bolusChipLabel: String get() = "+1.00"
-    protected open val bolusConfirmLabel: String get() = "1.00 U"
-
-    private fun bolusFromUi() {
-        // The lean insulin-delivery flow reaches here right after initialization, while its status
-        // reads may still be draining; the full flow settled during the RS-screen legs. Bolusing into
-        // that window enqueues nothing (the command is dropped mid-reconnect) and the assertion below
-        // times out. Wait for the queue to drain first, exactly as the temp-basal/extended legs do.
-        waitForQueueIdle()
-        assertThat(lastBolusAmount()).isEqualTo(0.0)
-
-        openVia("Treatments", expect = "Insulin")
-        openVia("Insulin", expect = bolusChipLabel)
-        click(bolusChipLabel)
-        // The confirm button is labelled "OK" only while no dose is set; picking one relabels it to
-        // the dose itself (InsulinDialogScreen), which doubles as proof the chip registered.
-        click(bolusConfirmLabel)
-        click("OK")               // confirmation dialog → deliver
-
-        val delivered = awaitTrue(BOLUS_TIMEOUT) { lastBolusAmount() == BOLUS_UNITS }
-        assertThat(delivered).isTrue()
-    }
-
-    /**
-     * Overview → Manage → Temp basal: raise the rate above 100% and commit it to the pump.
-     * Drives `setTempBasalPercent` end to end — the Manage sheet's TBR dialog → command queue →
-     * `DanaRSPlugin` → `DanaRSService` → emulator — and asserts the temp basal on the emulator's own
-     * state, not the driver's. Only reachable once the pump is initialized (Manage gates the action
-     * on it), which the earlier legs establish.
-     */
-    private fun applyTempBasalFromUi() {
-        assertThat(isTempBasalRunning()).isFalse()
-        waitForQueueIdle()
-        openManageAction("Temp basal")
-        openVia("Temp basal", expect = "Decrease")   // the TBR dialog (its steppers)
-        // Raise the percent above 100 so the confirm button enables; the duration is pre-set to the
-        // pump's step. The first "Increase" stepper is the percent (duration is the second).
-        repeat(TBR_INCREASE_TAPS) { withStaleRetry { device.findObjects(byDesc("Increase")).first().click() } }
-        clickRegex("""\d+\s*%""")   // confirm button, labelled with the chosen percent
-        click("OK")                 // ElementConfirmationDialog → commit
-        val applied = awaitTrue(COMMAND_TIMEOUT) {
-            isTempBasalRunning() && tempBasalPercent() > 100
-        }
-        assertThat(applied).isTrue()
-        waitForQueueIdle()
-    }
-
-    /**
-     * Overview → Manage → Extended bolus: set an amount and commit it to the pump.
-     * Drives `setExtendedBolus` end to end, asserted on the emulator's `extendedBolusAmount`.
-     */
-    private fun applyExtendedBolusFromUi() {
-        assertThat(isExtendedBolusRunning()).isFalse()
-        waitForQueueIdle()
-        openManageAction("Extended bolus")
-        openVia("Extended bolus", expect = "Decrease")
-        // First "Increase" stepper is the insulin amount; raise it above 0 to enable the confirm.
-        repeat(EXTENDED_INCREASE_TAPS) { withStaleRetry { device.findObjects(byDesc("Increase")).first().click() } }
-        clickRegex("""\d+\.\d+\s*U""")   // confirm button, labelled with the chosen amount
-        click("OK")
-        val applied = awaitTrue(COMMAND_TIMEOUT) {
-            isExtendedBolusRunning() && extendedBolusAmount() > 0.0
-        }
-        assertThat(applied).isTrue()
-        waitForQueueIdle()
-    }
+    /** The last [lines] lines of this app's own log that match [pattern], without the queue's waiting lines. */
+    protected fun appLog(pattern: Regex, lines: Int = APP_LOG_LINES): String = runCatching {
+        Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", APP_LOG_READ.toString())).inputStream.bufferedReader()
+            .readLines().filter { pattern.containsMatchIn(it) && !QUEUE_WAITING.containsMatchIn(it) }.takeLast(lines).joinToString("\n")
+    }.getOrElse { "The log could not be read: ${it.message}" }
 
     protected fun assertVisible(label: String, timeout: Long = STEP_TIMEOUT) {
         find(label, timeout)
@@ -463,6 +365,18 @@ abstract class AbstractDanaEmulatorUiTest {
     protected fun byDesc(s: String): BySelector =
         By.desc(Pattern.compile(Pattern.quote(s), Pattern.CASE_INSENSITIVE))
 
+    /**
+     * Like [byDesc], but matches any content description that *contains* [s].
+     *
+     * A [Pattern] in a [BySelector] is a whole-string match, and the number steppers are no longer
+     * described by a fixed English word: their description is localized and carries the field label
+     * and the step, e.g. "increment Temp basal by 10" (`a11y_plus_button_description`). So [DECREMENT]
+     * and [INCREMENT] can only be matched as a part of the description. [byDesc] stays exact — the
+     * other call sites rely on that.
+     */
+    protected fun byDescContains(s: String): BySelector =
+        By.desc(Pattern.compile(".*" + Pattern.quote(s) + ".*", Pattern.CASE_INSENSITIVE or Pattern.DOTALL))
+
     protected fun find(label: String, timeout: Long = STEP_TIMEOUT): UiObject2 {
         val end = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < end) {
@@ -478,14 +392,36 @@ abstract class AbstractDanaEmulatorUiTest {
      *
      * `UiObject2.click` re-reads the accessibility node when it runs, so the node has to survive the whole
      * gesture. On a screen that recomposes continuously - the Dana overview updates as the pump talks - it
-     * often does not, and every attempt throws StaleObjectException, so even ten retries all fail (seen in
-     * CI as DanaRsEmulatorUiTest dying in returnToDanaOverview). Reading the bounds can still go stale and
-     * is retried, but once the Rect is in hand the tap itself cannot.
+     * often does not, and every attempt throws StaleObjectException. Reading the bounds of a node from [find]
+     * has the same gap: in CI it went stale on every one of ten tries (DanaRsEmulatorUiTest dying in
+     * returnToDanaOverview). So the node is found and its bounds are read in one call ([boundsOf]). Once the
+     * Rect is in hand the tap cannot go stale.
      */
-    protected fun click(label: String) = withStaleRetry {
-        val node = find(label)
-        val bounds = node.visibleBounds
+    protected fun click(label: String) {
+        val bounds = boundsOf(label)
         device.click(bounds.centerX(), bounds.centerY())
+    }
+
+    /**
+     * The bounds of [label], matched by text or content-desc like [find], but through the older `UiObject`: it
+     * looks the node up at the moment it is asked, so there is no handle that can go stale.
+     */
+    private fun boundsOf(label: String, timeout: Long = STEP_TIMEOUT): Rect {
+        val whole = "(?i)" + Pattern.quote(label)
+        val end = SystemClock.uptimeMillis() + timeout
+        while (SystemClock.uptimeMillis() < end) {
+            for (selector in listOf(UiSelector().textMatches(whole), UiSelector().descriptionMatches(whole))) {
+                val node = device.findObject(selector)
+                // exists() does not wait, so a label that is only a content-desc does not wait out the text lookup.
+                if (node.exists()) try {
+                    return node.visibleBounds
+                } catch (_: UiObjectNotFoundException) {
+                    // Gone between the two calls: look again.
+                }
+            }
+            device.waitForIdle(IDLE_MS)
+        }
+        error("Timed out after ${timeout}ms looking for '$label'")
     }
 
     /**
@@ -493,7 +429,7 @@ abstract class AbstractDanaEmulatorUiTest {
      * Temp basal / Extended bolus sit near the bottom of `ManageBottomSheet`, below the fold, so a
      * plain find never sees them — the sheet has to be scrolled first.
      */
-    private fun openManageAction(action: String) {
+    protected fun openManageAction(action: String) {
         repeat(OPEN_ATTEMPTS) {
             click("Manage")
             if (scrollSheetToFind(action)) {
@@ -527,10 +463,29 @@ abstract class AbstractDanaEmulatorUiTest {
         error("'$expect' not visible after $attempts taps on '$open'")
     }
 
+    /** [openVia] for a screen recognised by a content description that only *contains* [expect] (see [byDescContains]). */
+    protected fun openViaDescContains(open: String, expect: String, attempts: Int = 4) {
+        repeat(attempts) {
+            click(open)
+            if (waitForDescContains(expect)) return
+        }
+        error("no description containing '$expect' after $attempts taps on '$open'")
+    }
+
     protected fun waitForVisible(label: String, timeout: Long = STEP_TIMEOUT): Boolean {
         val end = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < end) {
             if (device.findObject(byText(label)) != null || device.findObject(byDesc(label)) != null) return true
+            device.waitForIdle(IDLE_MS)
+        }
+        return false
+    }
+
+    /** [waitForVisible] for a content description that only *contains* [desc] (see [byDescContains]). */
+    protected fun waitForDescContains(desc: String, timeout: Long = STEP_TIMEOUT): Boolean {
+        val end = SystemClock.uptimeMillis() + timeout
+        while (SystemClock.uptimeMillis() < end) {
+            if (device.findObject(byDescContains(desc)) != null) return true
             device.waitForIdle(IDLE_MS)
         }
         return false
@@ -562,24 +517,31 @@ abstract class AbstractDanaEmulatorUiTest {
         }
     }
 
-    private fun clearAllSharedPrefs() {
-        val ctx = instrumentation.targetContext
-        File(ctx.applicationInfo.dataDir, "shared_prefs").listFiles()?.forEach { f ->
-            if (f.name.endsWith(".xml"))
-                ctx.getSharedPreferences(f.name.removeSuffix(".xml"), Context.MODE_PRIVATE).edit().clear().commit()
-        }
-    }
+    private fun clearAllSharedPrefs() = clearAppSettings(instrumentation.targetContext)
 
     companion object {
 
         const val PKG = "info.nightscout.androidaps"
 
+        /** How long the test end waits for a command in flight before it gives the virtual pump the category. */
+        private val VIRTUAL_PUMP_HOLD = 30.seconds
+
         /** `core.ui.R.string.pump_management` — the Manage sheet's entry onto the active pump. */
         private const val PUMP_MANAGEMENT = "Pump"
 
+        // The first word of every number stepper's description (`core.ui.R.string.increment` /
+        // `decrement`, and the start of `a11y_plus_button_description` / `a11y_min_button_description`).
+        // Only usable with byDescContains — see there. Non-private: subclasses tap steppers too.
+        const val INCREMENT = "increment"
+        const val DECREMENT = "decrement"
+
         private const val PROFILE_NAME = "LocalProfile1"
 
-        private const val INIT_TIMEOUT = 60_000L
+        /**
+         * The first app start of a shard comes while the other emulators and Gradle load the CI box: as `ScreenDriver`
+         * waits, 2 minutes. With 1 minute the first test of shard A timed out on the splash (CircleCI 42443).
+         */
+        private const val INIT_TIMEOUT = 120_000L
         private const val STEP_TIMEOUT = 30_000L
         // Non-private: referenced from subclass legs and inlined into subclasses via withStaleRetry.
         const val IDLE_MS = 300L
@@ -589,14 +551,12 @@ abstract class AbstractDanaEmulatorUiTest {
         private const val INIT_PUMP_TIMEOUT = 60_000L
         private const val QUEUE_IDLE_TIMEOUT = 60_000L
         private const val PROFILE_STORE_TIMEOUT = 20_000L
-        private const val BOLUS_TIMEOUT = 60_000L
-        private const val COMMAND_TIMEOUT = 60_000L
-        private const val TBR_INCREASE_TAPS = 3
-        private const val EXTENDED_INCREASE_TAPS = 3
         private const val OPEN_ATTEMPTS = 3
 
-
-        private const val BOLUS_UNITS = 1.0
         private const val POLL_MS = 250L
+
+        private val QUEUE_WAITING = Regex("waiting for disconnect|connecting \\d")
+        private const val APP_LOG_LINES = 60
+        private const val APP_LOG_READ = 5000
     }
 }

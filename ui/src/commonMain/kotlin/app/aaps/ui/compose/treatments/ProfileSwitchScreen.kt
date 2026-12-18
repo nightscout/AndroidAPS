@@ -37,7 +37,6 @@ import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.objects.extensions.getCustomizedName
 import app.aaps.core.objects.profile.ProfileSealed
@@ -47,6 +46,7 @@ import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
+import app.aaps.core.ui.compose.dialogs.RecordRemovalDialog
 import app.aaps.core.ui.compose.icons.Ns
 import app.aaps.core.ui.compose.icons.Pump
 import app.aaps.core.ui.compose.stringResource
@@ -75,8 +75,6 @@ fun ProfileSwitchScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // Dialog states
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var deleteDialogMessage by remember { mutableStateOf("") }
     var showCloneDialog by remember { mutableStateOf(false) }
     var cloneDialogMessage by remember { mutableStateOf("") }
     var pendingCloneAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -90,33 +88,18 @@ fun ProfileSwitchScreen(
         setToolbarConfig(
             viewModel.getToolbarConfig(
                 onNavigateBack = onNavigateBack,
-                onDeleteClick = {
-                    if (uiState.selectedItems.isNotEmpty()) {
-                        deleteDialogMessage = viewModel.getDeleteConfirmationMessage()
-                        showDeleteDialog = true
-                    }
-                }
+                onDeleteClick = { viewModel.requestDelete() }
             )
         )
     }
 
-    // Delete confirmation dialog
-    if (showDeleteDialog) {
-        OkCancelDialog(
-            title = viewModel.rh.gs(CoreUiStrings.removerecord),
-            message = deleteDialogMessage,
-            onConfirm = {
-                viewModel.deleteSelected()
-                showDeleteDialog = false
-            },
-            onDismiss = { showDeleteDialog = false }
-        )
-    }
+    // Delete confirmation, written by the master
+    RecordRemovalDialog(removal = viewModel.removal, onApplied = { viewModel.onRemoved() })
 
     // Clone confirmation dialog
     if (showCloneDialog) {
         OkCancelDialog(
-            title = viewModel.rh.gs(CoreUiStrings.careportal_profileswitch),
+            title = stringResource(CoreUiStrings.careportal_profileswitch),
             message = cloneDialogMessage,
             onConfirm = {
                 pendingCloneAction?.invoke()
@@ -190,7 +173,6 @@ fun ProfileSwitchScreen(
                                 }
                                 showCloneDialog = true
                             },
-                            rh = viewModel.rh,
                             decimalFormatter = decimalFormatter
                         )
                     }
@@ -211,7 +193,6 @@ private fun ProfileSwitchItem(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onClone: (ProfileSealed.PS) -> Unit,
-    rh: TextResolver,
     decimalFormatter: DecimalFormatter
 ) {
     val dateUtil = LocalDateUtil.current
@@ -221,7 +202,9 @@ private fun ProfileSwitchItem(
             .padding(horizontal = 2.dp)
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = onLongPress
+                onLongClick = onLongPress,
+                // Long press is the only way into remove mode; TalkBack says "double-tap and hold to Remove".
+                onLongClickLabel = stringResource(CoreUiStrings.remove)
             ),
         selected = isSelected
     ) {
@@ -250,7 +233,7 @@ private fun ProfileSwitchItem(
                     if (profileSwitch.duration != null && profileSwitch.duration != 0L) {
                         append(" ")
                         append(T.msecs(profileSwitch.duration ?: 0L).mins().toInt())
-                        append(rh.gs(CoreUiStrings.units_min))
+                        append(stringResource(CoreUiStrings.units_min))
                     }
                 },
                 modifier = Modifier.padding(start = 4.dp),

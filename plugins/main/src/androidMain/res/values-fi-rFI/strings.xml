@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_history_browser">Historiaselain</string>
+    <string name="sensor_label">Sensori</string>
+    <string name="insulin_label">Insuliini</string>
+    <string name="pb_label">Pumpun paristo</string>
+    <string name="cannula">Kanyyli</string>
+    <string name="patch_pump">Patch-pumppu</string>
+    <!-- Overview -->
+    <!-- overview moved to core:ui module -->
+    <!--    OverviewMenu-->
+    <string name="basal_shortname">BAS</string>
+    <!--    Iob-->
+    <!--    PersistentNotification-->
+    <string name="description_persistent_notification">Näyttää pysyvän ilmoituksen, jossa on lyhyt yhteenveto loopin toiminnasta</string>
+    <string name="old_data">VANHAT TIEDOT</string>
+    <string name="notification_iob_short">%1$.1fU</string>
+</resources>

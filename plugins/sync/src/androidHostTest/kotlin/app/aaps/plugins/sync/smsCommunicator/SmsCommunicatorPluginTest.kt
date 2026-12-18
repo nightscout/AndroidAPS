@@ -1,25 +1,24 @@
 package app.aaps.plugins.sync.smsCommunicator
 
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.plugins.sync.SyncStrings
 import android.Manifest
 import android.telephony.SmsManager
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.iob.CobInfo
 import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.GV
-import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.IobTotal
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
-import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.PumpStatusProvider
@@ -34,32 +33,35 @@ import app.aaps.core.keys.StringNonKey
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.extensions.fromGv
 import app.aaps.core.objects.runningMode.RunningModeGuard
+import app.aaps.implementation.pump.PumpEnactResultObject
 import app.aaps.plugins.aps.loop.LoopPlugin
+import app.aaps.plugins.sync.SyncStrings
+import app.aaps.plugins.sync.SyncStringsValues
 import app.aaps.plugins.sync.smsCommunicator.compose.SmsCommunicatorRepository
 import app.aaps.plugins.sync.smsCommunicator.otp.OneTimePassword
 import app.aaps.plugins.sync.smsCommunicator.otp.OneTimePasswordValidationResult
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.joda.time.DateTime
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.ArgumentMatchers.anyDouble
-import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.ArgumentMatchers.anyString
-import org.mockito.kotlin.anyVararg
-import org.mockito.kotlin.eq
 import org.mockito.Mock
-import org.mockito.invocation.InvocationOnMock
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.mock
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
@@ -72,26 +74,39 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
     @Mock lateinit var otp: OneTimePassword
     @Mock lateinit var xDripBroadcast: XDripBroadcast
     @Mock lateinit var uel: UserEntryLogger
-    @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var dateUtilMocked: DateUtil
     @Mock lateinit var autosensDataStore: AutosensDataStore
     @Mock lateinit var smsManager: SmsManager
     @Mock lateinit var configBuilder: ConfigBuilder
     @Mock lateinit var pumpStatusProvider: PumpStatusProvider
     @Mock lateinit var bolusProgressData: BolusProgressData
+    @Mock lateinit var masterActionExecutor: MasterActionExecutor
     private lateinit var runningModeGuard: RunningModeGuard
 
-    private val iCfg = ICfg(insulinLabel = "Fake", insulinEndTime = 9 * 3600 * 1000, insulinPeakTime = 60 * 60 * 1000, concentration = 1.0)
+    /**
+     * Real English for every message this plugin sends, so the expected SMS text below is the text a
+     * user would receive. `:shared:tests` cannot see this module, so the generated map is handed over
+     * here rather than taking a new dependency.
+     */
+    private val text = generatedTextResolver("sync" to SyncStringsValues::textOf)
 
     private val repository = SmsCommunicatorRepository()
-    private val testScope = CoroutineScope(Dispatchers.Unconfined)
     private lateinit var smsCommunicatorPlugin: SmsCommunicatorPlugin
     private val modeClosed = "Closed Loop"
     private val modeOpen = "Open Loop"
     private val modeLgs = "Low Glucose Suspend"
     private val modeUnknown = "unknown"
 
+    /** Every batch the SMS layer handed to the executor, in order. */
+    private val batches = mutableListOf<List<BatchAction>>()
+
+    /** The only action of the last batch. */
+    private fun lastAction(): BatchAction = batches.last().single()
+
     @BeforeEach fun prepareTests() {
+        // A command reply quotes the enact result, which resolves its own comment. The base builds that
+        // with the mocked `rh`, whose real default method answers a Named ref with its own NAME.
+        pumpEnactResultProvider = { PumpEnactResultObject(text) }
         val reading = GV(raw = 0.0, noise = 0.0, value = 100.0, timestamp = 1514766900000, sourceSensor = SourceSensor.UNKNOWN, trendArrow = TrendArrow.FLAT)
         val bgList: MutableList<GV> = ArrayList()
         bgList.add(reading)
@@ -102,39 +117,38 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
 
         whenever(preferences.get(StringKey.SmsAllowedNumbers)).thenReturn("1234;5678")
 
+        // Every confirmed command goes through the executor. The fake records the batch, previews it unchanged, and
+        // reports a delivered dose at once. What the executor does with a batch is covered by its own tests; here the
+        // point is the batch the SMS layer builds, and the reply it sends.
+        // Null-safe on purpose: a test that stubs these again calls the mock once with null matchers, which runs
+        // these answers.
         runBlocking {
-            whenever(
-                persistenceLayer.insertAndCancelCurrentTemporaryTarget(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
-            ).thenReturn(PersistenceLayer.TransactionResult<TT>())
+            whenever(masterActionExecutor.prepareBatch(anyOrNull(), isNull())).thenAnswer { invocation ->
+                val actions = invocation.getArgument<List<BatchAction>?>(0).orEmpty()
+                if (actions.isNotEmpty()) batches += actions
+                val bolus = actions.filterIsInstance<BatchAction.Bolus>().firstOrNull()
+                MasterActionExecutor.PrepareResult.Preview(insulin = bolus?.insulin ?: 0.0, carbs = bolus?.carbs ?: 0, bolusId = 42L)
+            }
+            whenever(masterActionExecutor.confirm(anyLong(), anyOrNull(), anyOrNull(), anyBoolean(), anyDouble(), isNull(), anyOrNull())).thenAnswer { invocation ->
+                invocation.getArgument<(() -> Unit)?>(6)?.invoke()
+                MasterActionExecutor.ConfirmResult.Delivered
+            }
         }
         // Use a real RunningModeGuard so the gate decisions actually fire from the mocked loop
         // (a mock guard returns null for everything → all gate-protected paths silently allow).
-        runningModeGuard = RunningModeGuard(loop, rh, rxBus)
+        runningModeGuard = RunningModeGuard(loop, text, rxBus)
         // Default running mode for tests that don't care; individual tests can override.
         // Without this, the gate sees null mode and PumpCommandGate.check throws NPE.
         runBlocking { whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP) }
         smsCommunicatorPlugin = SmsCommunicatorPlugin(
-            aapsLogger, rh, smsManager, preferences, constraintChecker, profileFunction, profileUtil, activePlugin, profileRepository,
+            aapsLogger, text, smsManager, preferences, constraintChecker, profileFunction, profileUtil, activePlugin, profileRepository,
             commandQueue, loop, iobCobCalculator, xDripBroadcast, otp, config, dateUtilMocked, uel,
-            smbGlucoseStatusProvider, persistenceLayer, decimalFormatter, configBuilder, pumpStatusProvider, notificationManager,
-            runningModeGuard, bolusProgressData, repository
+            smbGlucoseStatusProvider, decimalFormatter, configBuilder, pumpStatusProvider, notificationManager,
+            runningModeGuard, bolusProgressData, { masterActionExecutor }, repository
         )
         smsCommunicatorPlugin.setPluginEnabledBlocking(PluginType.SYNC, true)
-        runBlocking {
-            whenever(commandQueue.cancelTempBasal(anyBoolean(), anyBoolean())).thenReturn(pumpEnactResultProvider().success(true))
-            whenever(commandQueue.cancelExtended()).thenReturn(pumpEnactResultProvider().success(true))
-            whenever(commandQueue.readStatus(anyString())).thenReturn(pumpEnactResultProvider().success(true))
-            whenever(commandQueue.bolus(anyOrNull())).thenReturn(pumpEnactResultProvider().success(true).bolusDelivered(1.0))
-            whenever(commandQueue.tempBasalPercent(anyInt(), anyInt(), anyBoolean(), anyOrNull(), anyOrNull())).thenAnswer { invocation ->
-                pumpEnactResultProvider().success(true).isPercent(true).percent(invocation.getArgument(0)).duration(invocation.getArgument(1))
-            }
-            whenever(commandQueue.tempBasalAbsolute(anyDouble(), anyInt(), anyBoolean(), anyOrNull(), anyOrNull())).thenAnswer { invocation ->
-                pumpEnactResultProvider().success(true).isPercent(false).absolute(invocation.getArgument(0)).duration(invocation.getArgument(1))
-            }
-            whenever(commandQueue.extendedBolus(anyDouble(), anyInt())).thenAnswer { invocation ->
-                pumpEnactResultProvider().success(true).isPercent(false).absolute(invocation.getArgument(0)).duration(invocation.getArgument(1))
-            }
-        }
+        // Pump commands go through the executor now; the plugin itself only reads the pump status.
+        runBlocking { whenever(commandQueue.readStatus(anyString())).thenReturn(pumpEnactResultProvider().success(true)) }
 
         runBlocking { whenever(iobCobCalculator.calculateIobFromBolus()).thenReturn(IobTotal(0)) }
         runBlocking { whenever(iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended()).thenReturn(IobTotal(0)) }
@@ -145,96 +159,6 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         runBlocking { whenever(pumpStatusProvider.shortStatus(anyBoolean())).thenReturn(testPumpPlugin.pumpSpecificShortStatus(true)) }
         whenever(otp.name()).thenReturn("User")
         whenever(otp.checkOTP(anyString())).thenReturn(OneTimePasswordValidationResult.OK)
-
-        whenever(rh.gs(SyncStrings.smscommunicator_remote_command_not_allowed)).thenReturn("Remote command is not allowed")
-        whenever(rh.gs(SyncStrings.sms_wrong_code)).thenReturn("Wrong code. Command cancelled.")
-        // Fixed text, not an echo of the format argument: Mockito does not surface the varargs of the
-        // `gs(TextRef, vararg Any?)` overload, and the assertions only check the fixed part anyway.
-        whenever(rh.gs(eq(SyncStrings.smscommunicator_restart_reply_with_code), anyVararg())).thenReturn("To restart AAPS reply with code CODE")
-        whenever(rh.gs(SyncStrings.smscommunicator_restarting)).thenReturn("AAPS is restarting")
-        whenever(rh.gsNotLocalised(SyncStrings.smscommunicator_restarting)).thenReturn("AAPS is restarting")
-        whenever(rh.gs(SyncStrings.sms_iob)).thenReturn("IOB:")
-        whenever(rh.gs(SyncStrings.sms_last_bg)).thenReturn("Last BG:")
-        whenever(rh.gs(SyncStrings.sms_min_ago)).thenReturn("%1\$dmin ago")
-        whenever(rh.gs(SyncStrings.smscommunicator_remote_command_not_allowed)).thenReturn("Remote command is not allowed")
-        whenever(rh.gs(SyncStrings.smscommunicator_remote_command_not_possible)).thenReturn("Remote command is not possible")
-        whenever(rh.gs(SyncStrings.smscommunicator_stops_ns_with_code)).thenReturn("To disable the SMS Remote Service reply with code %1\$s.\\n\\nKeep in mind that you\\'ll able to reactivate it directly from the AAPS master smartphone only.")
-        whenever(rh.gs(SyncStrings.smscommunicator_meal_bolus_reply_with_code)).thenReturn("To deliver meal bolus %1$.2fU reply with code %2\$s.")
-        whenever(rh.gs(SyncStrings.smscommunicator_temptarget_with_code)).thenReturn("To set the Temp Target %1\$s reply with code %2\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_temptarget_cancel)).thenReturn("To cancel Temp Target reply with code %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_stopped_sms)).thenReturn("SMS Remote Service stopped. To reactivate it, use AAPS on master smartphone.")
-        whenever(rh.gs(SyncStrings.smscommunicator_tt_set)).thenReturn("Target %1\$s for %2\$d minutes set successfully")
-        whenever(rh.gs(SyncStrings.smscommunicator_tt_canceled)).thenReturn("Temp Target canceled successfully")
-        whenever(rh.gs(SyncStrings.sms_loop_suspended_for)).thenReturn("Suspended (%1\$d m)")
-        whenever(rh.gs(CoreUiStrings.loopisdisabled)).thenReturn("Loop is disabled")
-        whenever(rh.gs(SyncStrings.smscommunicator_loop_is_enabled)).thenReturn("Loop is enabled")
-        whenever(rh.gs(SyncStrings.wrong_format)).thenReturn("Wrong format")
-        // 30 is the durationStep the mocked pump reports; see the assertions in processBasalTest.
-        whenever(rh.gs(eq(SyncStrings.sms_wrong_tbr_duration), anyVararg())).thenReturn("TBR duration must be a multiple of 30 minutes and greater than 0.")
-        whenever(rh.gs(SyncStrings.smscommunicator_loop_has_been_disabled)).thenReturn("Loop has been disabled")
-        whenever(rh.gs(SyncStrings.smscommunicator_tempbasal_canceled)).thenReturn("Temp basal canceled")
-        whenever(rh.gs(SyncStrings.smscommunicator_loop_resumed)).thenReturn("Loop resumed")
-        whenever(rh.gs(SyncStrings.smscommunicator_wrong_duration)).thenReturn("Wrong duration")
-        whenever(rh.gs(SyncStrings.smscommunicator_suspend_reply_with_code)).thenReturn("To suspend loop for %1\$d minutes reply with code %2\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_loop_suspended)).thenReturn("Loop suspended")
-        whenever(rh.gs(SyncStrings.smscommunicator_unknown_command)).thenReturn("Unknown command or wrong reply")
-        whenever(rh.gs(CoreUiStrings.notconfigured)).thenReturn("Not configured")
-        whenever(rh.gs(SyncStrings.smscommunicator_profile_reply_with_code)).thenReturn("To switch profile to %1\$s %2\$d%% reply with code %3\$s")
-        whenever(rh.gs(SyncStrings.sms_profile_switch_created)).thenReturn("Profile switch created")
-        whenever(rh.gs(SyncStrings.smscommunicator_basal_stop_reply_with_code)).thenReturn("To stop temp basal reply with code %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_basal_pct_reply_with_code)).thenReturn("To start basal %1\$d%% for %2\$d min reply with code %3\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_tempbasal_set_percent)).thenReturn("Temp basal %1\$d%% for %2\$d min started successfully")
-        whenever(rh.gs(SyncStrings.smscommunicator_basal_reply_with_code)).thenReturn("To start basal %1$.2fU/h for %2\$d min reply with code %3\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_tempbasal_set)).thenReturn("Temp basal %1$.2fU/h for %2\$d min started successfully")
-        whenever(rh.gs(SyncStrings.smscommunicator_extended_stop_reply_with_code)).thenReturn("To stop extended bolus reply with code %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_extended_canceled)).thenReturn("Extended bolus canceled")
-        whenever(rh.gs(SyncStrings.smscommunicator_extended_reply_with_code)).thenReturn("To start extended bolus %1$.2fU for %2\$d min reply with code %3\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_extended_set)).thenReturn("Extended bolus %1$.2fU for %2\$d min started successfully")
-        whenever(rh.gs(SyncStrings.smscommunicator_bolus_reply_with_code)).thenReturn("To deliver bolus %1$.2fU reply with code %2\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_bolus_delivered)).thenReturn("Bolus %1$.2fU delivered successfully")
-        whenever(rh.gs(SyncStrings.smscommunicator_remote_bolus_not_allowed)).thenReturn("Remote bolus not available. Try again later.")
-        whenever(rh.gs(SyncStrings.smscommunicator_calibration_reply_with_code)).thenReturn("To send calibration %1$.2f reply with code %2\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_calibration_sent)).thenReturn("Calibration sent. Receiving must be enabled in xDrip.")
-        whenever(rh.gs(SyncStrings.smscommunicator_carbs_reply_with_code)).thenReturn("To enter %1\$dg at %2\$s reply with code %3\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_carbs_set)).thenReturn("Carbs %1\$dg entered successfully")
-        whenever(rh.gs(CoreUiStrings.noprofile)).thenReturn("No profile loaded from NS yet")
-        whenever(rh.gs(InterfacesStrings.pumpsuspended)).thenReturn("Pump suspended")
-        // RunningModeGuard asks by TextRef, which is a different overload than the id above.
-        whenever(rh.gs(InterfacesStrings.pumpsuspended)).thenReturn("Pump suspended")
-        whenever(rh.gs(InterfacesStrings.connected)).thenReturn("Connected")
-        whenever(rh.gs(SyncStrings.sms_delta)).thenReturn("Delta:")
-        whenever(rh.gs(SyncStrings.sms_bolus)).thenReturn("Bolus:")
-        whenever(rh.gs(SyncStrings.sms_basal)).thenReturn("Basal:")
-        whenever(rh.gs(CoreUiStrings.cob)).thenReturn("COB")
-        whenever(rh.gs(SyncStrings.smscommunicator_meal_bolus_delivered)).thenReturn("Meal Bolus %1\$.2fU delivered successfully")
-        whenever(rh.gs(SyncStrings.smscommunicator_meal_bolus_delivered_tt)).thenReturn("Target %1\$s for %2\$d minutes")
-        whenever(rh.gs(SyncStrings.sms_actual_bg)).thenReturn("BG:")
-        whenever(rh.gs(SyncStrings.sms_last_bg)).thenReturn("Last BG:")
-        whenever(rh.gs(SyncStrings.smscommunicator_loop_disable_reply_with_code)).thenReturn("To disable loop reply with code %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_loop_resume_reply_with_code)).thenReturn("To resume loop reply with code %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_pump_disconnect_with_code)).thenReturn("To disconnect pump for %1d minutes reply with code %2\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_pump_connect_with_code)).thenReturn("To connect pump reply with code %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_reconnect)).thenReturn("Pump reconnected")
-        whenever(rh.gs(SyncStrings.smscommunicator_pump_connect_fail)).thenReturn("Connection to pump failed")
-        whenever(rh.gs(SyncStrings.smscommunicator_pump_disconnected)).thenReturn("Pump disconnected")
-        whenever(rh.gs(SyncStrings.smscommunicator_code_from_authenticator_for)).thenReturn("from Authenticator app for: %1\$s followed by PIN")
-        whenever(rh.gs(CoreUiStrings.patient_name_default)).thenReturn("User")
-        whenever(rh.gs(CoreUiStrings.invalid_profile)).thenReturn("Invalid profile !!!")
-        whenever(rh.gs(CoreUiStrings.sms)).thenReturn("SMS")
-        whenever(rh.gsNotLocalised(InterfacesStrings.loopsuspended)).thenReturn("Loop suspended")
-        whenever(rh.gsNotLocalised(SyncStrings.smscommunicator_stopped_sms)).thenReturn("SMS Remote Service stopped. To reactivate it, use AAPS on master smartphone.")
-        whenever(rh.gsNotLocalised(SyncStrings.sms_profile_switch_created)).thenReturn("Profile switch created")
-        whenever(rh.gsNotLocalised(SyncStrings.smscommunicator_tempbasal_canceled)).thenReturn("Temp basal canceled")
-        whenever(rh.gsNotLocalised(SyncStrings.smscommunicator_calibration_sent)).thenReturn("Calibration sent. Receiving must be enabled in xDrip+.")
-        whenever(rh.gsNotLocalised(SyncStrings.smscommunicator_tt_canceled)).thenReturn("Temp Target canceled successfully")
-        whenever(rh.gsNotLocalised(SyncStrings.smscommunicator_extended_canceled)).thenReturn("Extended bolus canceled")
-        whenever(rh.gs(CoreUiStrings.closedloop)).thenReturn(modeClosed)
-        whenever(rh.gs(CoreUiStrings.openloop)).thenReturn(modeOpen)
-        whenever(rh.gs(CoreUiStrings.lowglucosesuspend)).thenReturn(modeLgs)
-        whenever(rh.gs(CoreUiStrings.unknown)).thenReturn(modeUnknown)
-        whenever(rh.gs(SyncStrings.smscommunicator_set_closed_loop_reply_with_code)).thenReturn("In order to switch Loop mode to Closed loop reply with code %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_current_loop_mode)).thenReturn("Current loop mode: %1\$s")
-        whenever(rh.gs(SyncStrings.smscommunicator_set_lgs_reply_with_code)).thenReturn("In order to switch Loop mode to LGS (Low Glucose Suspend) reply with code %1\$s")
     }
 
     @Test
@@ -259,7 +183,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
             },
             aapsLogger = aapsLogger,
             smsCommunicator = smsCommunicatorPlugin,
-            rh = rh,
+            rh = text,
             otp = otp,
             dateUtil = dateUtil,
             commandQueue = commandQueue
@@ -294,7 +218,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         sms = Sms("1234", "BG")
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("BG")
-        assertThat(smsCommunicatorPlugin.messages[1].text).contains("IOB: 0.00U")
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains("IOB: 0.00 U")
         assertThat(smsCommunicatorPlugin.messages[1].text).contains("Last BG: 100")
         assertThat(smsCommunicatorPlugin.messages[1].text).contains("COB: 10(2)g")
         assertThat(smsCommunicatorPlugin.messages[1].text).doesNotContain("Bolus:")
@@ -360,7 +284,6 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(sms.ignored).isFalse()
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("LOOP")
         assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Wrong format")
-        whenever(persistenceLayer.cancelCurrentRunningMode(anyLong(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(PersistenceLayer.TransactionResult())
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "LOOP RESUME")
         smsCommunicatorPlugin.processSms(sms)
@@ -373,13 +296,17 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         sms = Sms("1234", "LOOP RESUME")
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("LOOP RESUME")
-        assertThat(smsCommunicatorPlugin.messages[1].text).contains(rh.gs(SyncStrings.smscommunicator_remote_command_not_possible))
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains(text.gs(SyncStrings.smscommunicator_remote_command_not_possible))
 
         //LOOP RESUME : already enabled
         var passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Loop resumed")
+        // The reply above only proves an SMS went out. Pin down what reached the executor, so a refactor
+        // cannot change the mode or the duration silently. The executor picks the audit action itself.
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.RESUME, 0))
+        verify(masterActionExecutor).confirm(eq(42L), eq(Sources.SMS), anyOrNull(), anyBoolean(), anyDouble(), isNull(), anyOrNull())
 
         //LOOP SUSPEND 1 2: wrong format
         smsCommunicatorPlugin.messages = ArrayList()
@@ -408,7 +335,10 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Loop suspended Temp basal canceled")
+        // No "temp basal canceled": the running mode reconciler cancels it, and the action does not see that.
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Loop suspended")
+        // The requested 100 minutes must arrive as 100 minutes.
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.SUSPENDED_BY_USER, 100))
 
         //LOOP SUSPEND 200 : limit to 180 min + wrong answer
         smsCommunicatorPlugin.messages = ArrayList()
@@ -436,7 +366,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         sms = Sms("1234", "LOOP SUSPEND 200")
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("LOOP SUSPEND 200")
-        assertThat(smsCommunicatorPlugin.messages[1].text).contains(rh.gs(SyncStrings.smscommunicator_remote_command_not_possible))
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains(text.gs(SyncStrings.smscommunicator_remote_command_not_possible))
 
         //LOOP BLABLA
         smsCommunicatorPlugin.messages = ArrayList()
@@ -459,14 +389,15 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Current loop mode: $modeClosed")
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Current running mode: $modeClosed")
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.CLOSED_LOOP, 0))
         // not allowed state
         whenever(loop.allowedNextModes()).thenReturn(emptyList())
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", smsCommand)
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo(smsCommand)
-        assertThat(smsCommunicatorPlugin.messages[1].text).contains(rh.gs(SyncStrings.smscommunicator_remote_command_not_possible))
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains(text.gs(SyncStrings.smscommunicator_remote_command_not_possible))
 
         //LOOP LGS
         smsCommand = "LOOP LGS"
@@ -481,14 +412,15 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Current loop mode: $modeLgs")
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Current running mode: $modeLgs")
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.CLOSED_LOOP_LGS, 0))
         // not allowed state
         whenever(loop.allowedNextModes()).thenReturn(emptyList())
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", smsCommand)
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo(smsCommand)
-        assertThat(smsCommunicatorPlugin.messages[1].text).contains(rh.gs(SyncStrings.smscommunicator_remote_command_not_possible))
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains(text.gs(SyncStrings.smscommunicator_remote_command_not_possible))
 
         //PUMP
         smsCommunicatorPlugin.messages = ArrayList()
@@ -525,6 +457,8 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Pump reconnected")
+        // A reconnect is a RESUME. The executor logs it as RECONNECT when the pump was disconnected.
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.RESUME, 0))
 
         //PUMP DISCONNECT 1 2: wrong format
         smsCommunicatorPlugin.messages = ArrayList()
@@ -542,7 +476,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Wrong duration")
 
         //PUMP DISCONNECT 30
-        runBlocking { whenever(profileFunction.getProfile()).thenReturn(effectiveProfile) }
+        whenever(profileFunction.getProfile()).thenReturn(effectiveProfile)
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "PUMP DISCONNECT 30")
         smsCommunicatorPlugin.processSms(sms)
@@ -553,8 +487,9 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Pump disconnected")
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.DISCONNECTED_PUMP, 30))
 
-        //PUMP DISCONNECT 30
+        //PUMP DISCONNECT 200 : clamped to the 120 minute maximum
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "PUMP DISCONNECT 200")
         smsCommunicatorPlugin.processSms(sms)
@@ -565,6 +500,9 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Pump disconnected")
+        // The clamp is the point: 200 minutes requested, 120 reaches the loop. Only the reply prefix was
+        // checked before, so the clamp could be lost without a single test turning red.
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.DISCONNECTED_PUMP, 120))
 
         //RESTART - requires confirmation
         smsCommunicatorPlugin.messages = ArrayList()
@@ -644,9 +582,11 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).contains("set successfully")
+        // "set successfully" says nothing about WHAT was set. The eating-soon preset above is 90 mg/dL for
+        // 45 minutes, so that is what has to be asked for — target, duration and reason all three.
+        assertThat(lastAction()).isEqualTo(BatchAction.TempTarget(TT.Reason.EATING_SOON.text, 90.0, 90.0, 45, 0))
 
         //TARGET STOP/CANCEL
-        whenever(persistenceLayer.cancelCurrentTemporaryTargetIfAny(anyLong(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(PersistenceLayer.TransactionResult())
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "TARGET STOP")
         smsCommunicatorPlugin.processSms(sms)
@@ -656,9 +596,42 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).contains("Temp Target canceled successfully")
+        // Duration 0 is how a batch says "cancel the running target".
+        assertThat((lastAction() as BatchAction.TempTarget).durationMinutes).isEqualTo(0)
     }
 
-    @Test fun processProfileTest() = runBlocking {
+    /**
+     * LOOP SUSPEND clamps the duration to 180 minutes. `processSmsTest` sends 200 too, but that case ends
+     * with a wrong confirmation code on purpose, so the action never runs and the clamp is only ever seen in
+     * the reply text. This confirms the clamped value is what the loop is actually told.
+     */
+    @Test fun processLoopSuspendClampsDurationReachingTheLoop() = runTest {
+        whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(true)
+        whenever(loop.allowedNextModes()).thenReturn(listOf(RM.Mode.SUSPENDED_BY_USER))
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "LOOP SUSPEND 200"))
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains("To suspend loop for 180 minutes reply with code ")
+        val passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
+        smsCommunicatorPlugin.processSms(Sms("1234", passCode))
+
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Loop suspended")
+        assertThat(lastAction()).isEqualTo(BatchAction.RunningMode(RM.Mode.SUSPENDED_BY_USER, 180))
+    }
+
+    /** An old BG with decimals is shown as AAPS shows a BG, rounded, not as the bare number "121.8" (#5639). */
+    @Test fun lastBgIsFormattedLikeTheActualBg() = runTest {
+        val reading = GV(raw = 0.0, noise = 0.0, value = 121.8, timestamp = 1514766900000, sourceSensor = SourceSensor.UNKNOWN, trendArrow = TrendArrow.FLAT)
+        whenever(autosensDataStore.lastBg()).thenReturn(InMemoryGlucoseValue.fromGv(reading))
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BG"))
+
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains("Last BG: 122")
+        assertThat(smsCommunicatorPlugin.messages[1].text).doesNotContain("121.8")
+    }
+
+    @Test fun processProfileTest() = runTest {
 
         //PROFILE
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(false)
@@ -685,7 +658,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Not configured")
 
         whenever(profileRepository.profile).thenReturn(MutableStateFlow(getValidProfileStore()))
-        runBlocking { whenever(profileFunction.getProfileName()).thenReturn(TESTPROFILENAME) }
+        whenever(profileFunction.getProfileName()).thenReturn(TESTPROFILENAME)
 
         //PROFILE STATUS
         smsCommunicatorPlugin.messages = ArrayList()
@@ -701,19 +674,20 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("PROFILE LIST")
         assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("1. $TESTPROFILENAME")
 
-        //PROFILE 2 (non existing)
+        //PROFILE 2 (non-existing)
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "PROFILE 2")
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("PROFILE 2")
         assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Wrong format")
 
-        //PROFILE 1 0(wrong percentage)
+        //PROFILE 1 0(wrong percentage) - 0 is outside the allowed range, so it is now reported as such
+        // rather than as a generic "Wrong format". A non-numeric percentage still parses to 0 and lands here.
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "PROFILE 1 0")
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("PROFILE 1 0")
-        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Wrong format")
+        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("»Profile-Percentage« is out of hard limits")
 
         //PROFILE 0(wrong index)
         smsCommunicatorPlugin.messages = ArrayList()
@@ -729,24 +703,25 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("PROFILE 1")
         assertThat(smsCommunicatorPlugin.messages[1].text).contains("To switch profile to someProfile 100% reply with code")
 
+        //PROFILE 1 400 : out of range, refused before a pass code is ever asked for
+        // (the previous case parked one, and a refused command does not clear it — start from nothing so
+        // "no pass code was parked" is what the assertion actually proves)
+        smsCommunicatorPlugin.messageToConfirm = null
+        smsCommunicatorPlugin.messages = ArrayList()
+        sms = Sms("1234", "PROFILE 1 400")
+        smsCommunicatorPlugin.processSms(sms)
+        assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("PROFILE 1 400")
+        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("»Profile-Percentage« is out of hard limits")
+        assertThat(smsCommunicatorPlugin.messageToConfirm).isNull()
+
+        //PROFILE 1 20 : below the range, same treatment
+        smsCommunicatorPlugin.messages = ArrayList()
+        sms = Sms("1234", "PROFILE 1 20")
+        smsCommunicatorPlugin.processSms(sms)
+        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("»Profile-Percentage« is out of hard limits")
+        assertThat(smsCommunicatorPlugin.messageToConfirm).isNull()
+
         //PROFILE 1 90(OK)
-        runBlocking {
-            whenever(
-                profileFunction.createProfileSwitch(
-                    anyOrNull(),
-                    anyString(),
-                    anyInt(),
-                    anyInt(),
-                    anyInt(),
-                    anyLong(),
-                    anyOrNull(),
-                    anyOrNull(),
-                    anyOrNull(),
-                    anyOrNull(),
-                    anyOrNull()
-                )
-            ).thenReturn(mock())
-        }
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "PROFILE 1 90")
         smsCommunicatorPlugin.processSms(sms)
@@ -756,29 +731,44 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Profile switch created")
+        // The reply proves only that something succeeded. What matters now is the batch the SMS layer hands
+        // to the executor: the right profile, the 90 the user sent, and no duration or time shift. What the
+        // executor then does with it is covered by its own tests.
+        val batchCaptor = argumentCaptor<List<BatchAction>>()
+        verify(masterActionExecutor).prepareBatch(batchCaptor.capture(), isNull())
+        val switch = batchCaptor.firstValue.single() as BatchAction.ProfileSwitch
+        assertThat(switch.profileName).isEqualTo(TESTPROFILENAME)
+        assertThat(switch.percentage).isEqualTo(90)
+        assertThat(switch.timeShiftHours).isEqualTo(0)
+        assertThat(switch.durationMinutes).isEqualTo(0)
+        // The parked batch is confirmed by its own id, and the switch is recorded as coming from SMS.
+        verify(masterActionExecutor).confirm(eq(42L), eq(Sources.SMS), anyOrNull(), anyBoolean(), anyDouble(), isNull(), anyOrNull())
     }
 
-    // A remote switch has to record an insulin and must not invent one: the requester is not at the phone, so with
-    // nothing in force the reply carries the reason and no switch is written.
-    @Test fun processProfileWithNoInsulinInForceTest() = runBlocking {
+    /**
+     * A remote switch has to record an insulin and must not invent one: the requester is not at the phone, so
+     * with nothing in force the reply carries the reason and no switch is written.
+     *
+     * That rule now belongs to `MasterActionExecutor.prepareBatch`, which refuses the batch, so the SMS side is
+     * responsible for two things only: passing the refusal on as the reply, and not confirming anyway.
+     */
+    @Test fun processProfileWithNoInsulinInForceTest() = runTest {
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(true)
         whenever(profileRepository.profile).thenReturn(MutableStateFlow(getValidProfileStore()))
         whenever(profileFunction.getProfileName()).thenReturn(TESTPROFILENAME)
-        whenever(profileFunction.getRunningOrRequestedICfg()).thenReturn(null)
-        whenever(rh.gs(CoreUiStrings.profile_switch_no_insulin)).thenReturn("No insulin in use")
+        whenever(masterActionExecutor.prepareBatch(anyOrNull(), isNull()))
+            .thenReturn(MasterActionExecutor.PrepareResult.Error("Cannot switch profile: no insulin is in use, and none was selected."))
 
         smsCommunicatorPlugin.messages = ArrayList()
         smsCommunicatorPlugin.processSms(Sms("1234", "PROFILE 1 90"))
         val passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
 
-        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("No insulin in use")
-        verifyBlocking(profileFunction, never()) {
-            createProfileSwitch(anyOrNull(), anyString(), anyInt(), anyInt(), anyInt(), anyLong(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
-        }
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Cannot switch profile: no insulin is in use, and none was selected.")
+        verifyBlocking(masterActionExecutor, never()) { confirm(anyLong(), anyOrNull(), anyOrNull(), anyBoolean(), anyDouble(), isNull(), anyOrNull()) }
     }
 
-    @Test fun processBasalTest() = runBlocking {
+    @Test fun processBasalTest() = runTest {
 
         //BASAL
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(false)
@@ -806,8 +796,11 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).contains("Temp basal canceled")
+        assertThat(lastAction()).isEqualTo(BatchAction.CancelTempBasal)
 
-        runBlocking { whenever(profileFunction.getProfile()).thenReturn(effectiveProfile) }
+        whenever(profileFunction.getProfile()).thenReturn(effectiveProfile)
+        // The executor takes a temp basal only in the pump's own style, so the SMS side checks it before the pass code.
+        testPumpPlugin.pumpDescription.tempBasalStyle = PumpDescription.PERCENT
         //BASAL a%
         smsCommunicatorPlugin.messages = ArrayList()
         sms = Sms("1234", "BASAL a%")
@@ -840,6 +833,21 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Temp basal 20% for 30 min started successfully\nVirtual Pump")
+        assertThat(lastAction()).isEqualTo(BatchAction.TempBasal(rate = 20.0, isPercent = true, durationMinutes = 30))
+
+        //BASAL 1 30 on a percent pump: refused before a pass code is asked for
+        smsCommunicatorPlugin.messageToConfirm = null
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BASAL 1 30"))
+        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("This pump takes a temp basal only in percent, not in U/h.")
+        assertThat(smsCommunicatorPlugin.messageToConfirm).isNull()
+
+        testPumpPlugin.pumpDescription.tempBasalStyle = PumpDescription.ABSOLUTE
+        //BASAL 20% 30 on an absolute pump: refused the same way
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BASAL 20% 30"))
+        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("This pump takes a temp basal only in U/h, not in percent.")
+        assertThat(smsCommunicatorPlugin.messageToConfirm).isNull()
 
         //BASAL a
         smsCommunicatorPlugin.messages = ArrayList()
@@ -869,14 +877,52 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         sms = Sms("1234", "BASAL 1 30")
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("BASAL 1 30")
-        assertThat(smsCommunicatorPlugin.messages[1].text).contains("To start basal 1.00U/h for 30 min reply with code")
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains("To start basal 1.00 U/h for 30 min reply with code")
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Temp basal 1.00U/h for 30 min started successfully\nVirtual Pump")
+        assertThat(lastAction()).isEqualTo(BatchAction.TempBasal(rate = 1.0, isPercent = false, durationMinutes = 30))
     }
 
-    @Test fun processExtendedTest() = runBlocking {
+    /** The duration step is the one in the description of the pump, not the one of its pump type. */
+    @Test fun basalDurationMustBeAMultipleOfTheStepInTheDescription() = runTest {
+        whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(true)
+        testPumpPlugin.pumpDescription.tempBasalStyle = PumpDescription.ABSOLUTE
+        testPumpPlugin.pumpDescription.tempDurationStep = 60
+        whenever(constraintChecker.applyBasalConstraints(anyOrNull(), anyOrNull())).thenReturn(ConstraintObject(1.0, aapsLogger))
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BASAL 1 30"))
+        // The user is told the step of the pump.
+        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("TBR duration must be a multiple of 60 minutes and greater than 0.")
+        assertThat(smsCommunicatorPlugin.messageToConfirm).isNull()
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BASAL 1 60"))
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains("To start basal 1.00 U/h for 60 min reply with code")
+    }
+
+    /** A temp basal the pump did not set is reported with the executor's reason, and only to the sender. */
+    @Test fun processBasalFailureTest() = runTest {
+        whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(true)
+        testPumpPlugin.pumpDescription.tempBasalStyle = PumpDescription.ABSOLUTE
+        whenever(constraintChecker.applyBasalConstraints(anyOrNull(), anyOrNull())).thenReturn(ConstraintObject(1.0, aapsLogger))
+        whenever(masterActionExecutor.confirm(anyLong(), anyOrNull(), anyOrNull(), anyBoolean(), anyDouble(), isNull(), anyOrNull())).thenAnswer { invocation ->
+            invocation.getArgument<((MasterActionExecutor.Failure) -> Unit)?>(2)?.invoke(MasterActionExecutor.Failure("Pump not reachable"))
+            MasterActionExecutor.ConfirmResult.Delivered
+        }
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BASAL 1 30"))
+        val passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
+        smsCommunicatorPlugin.processSms(Sms("1234", passCode))
+
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Temp basal start failed\nPump not reachable\nVirtual Pump")
+        assertThat(smsCommunicatorPlugin.messages).hasSize(4)
+    }
+
+    @Test fun processExtendedTest() = runTest {
 
         //EXTENDED
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(false)
@@ -904,6 +950,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).contains("Extended bolus canceled")
+        assertThat(lastAction()).isEqualTo(BatchAction.CancelExtendedBolus)
 
         //EXTENDED a%
         smsCommunicatorPlugin.messages = ArrayList()
@@ -925,14 +972,15 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         sms = Sms("1234", "EXTENDED 1 20")
         smsCommunicatorPlugin.processSms(sms)
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("EXTENDED 1 20")
-        assertThat(smsCommunicatorPlugin.messages[1].text).contains("To start extended bolus 1.00U for 20 min reply with code")
+        assertThat(smsCommunicatorPlugin.messages[1].text).contains("To start extended bolus 1.00 U for 20 min reply with code")
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
         assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Extended bolus 1.00U for 20 min started successfully\nVirtual Pump")
+        assertThat(lastAction()).isEqualTo(BatchAction.ExtendedBolus(insulin = 1.0, durationMinutes = 20))
     }
 
-    @Test fun processBolusTest() = runBlocking {
+    @Test fun processBolusTest() = runTest {
 
         //BOLUS
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(false)
@@ -987,7 +1035,14 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         var passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).contains("Bolus 1.00U delivered successfully")
+        assertThat(smsCommunicatorPlugin.messages[3].text).contains("Bolus 1.00 U delivered successfully")
+        // The fake executor previews what it is given, so the reply's amount is only as good as the batch.
+        // Read the amount off the batch itself: a real bolus, not a record-only entry.
+        val bolus = lastAction() as BatchAction.Bolus
+        assertThat(bolus.insulin).isEqualTo(1.0)
+        assertThat(bolus.carbs).isEqualTo(0)
+        assertThat(bolus.recordOnly).isFalse()
+        assertThat(smsCommunicatorPlugin.lastRemoteBolusTime).isEqualTo(dateUtilMocked.now())
 
         //BOLUS 1 (Suspended pump)
         smsCommunicatorPlugin.lastRemoteBolusTime = 0
@@ -1007,7 +1062,7 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("BOLUS 1 a")
         assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Wrong format")
 
-        runBlocking { whenever(profileFunction.getProfile()).thenReturn(effectiveProfile) }
+        whenever(profileFunction.getProfile()).thenReturn(effectiveProfile)
         whenever(preferences.get(StringNonKey.TempTargetPresets)).thenReturn(
             """[{"id":"eatingsoon","reason":"Eating Soon","targetValue":90.0,"duration":2700000,"isDeletable":false}]"""
         )
@@ -1020,7 +1075,14 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Meal Bolus 1.00U delivered successfully\nVirtual Pump\nTarget 5.0 for 45 minutes")
+        // The target is shown in the user's display units, the same as the TARGET command's reply (mg/dL here).
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Meal Bolus 1.00 U delivered successfully\nVirtual Pump\nTarget 90 for 45 minutes")
+        // A meal bolus is a bolus PLUS an eating-soon temp target, in one batch. The executor sets the target
+        // once the bolus is accepted, the same order as the phone's insulin dialog.
+        val meal = batches.last()
+        assertThat(meal).hasSize(2)
+        assertThat((meal[0] as BatchAction.Bolus).insulin).isEqualTo(1.0)
+        assertThat(meal[1]).isEqualTo(BatchAction.TempTarget(TT.Reason.EATING_SOON.text, 90.0, 90.0, 45, 0))
 
         //BOLUS 1 MEAL within the minimum remote-bolus distance must be rejected (meal form previously bypassed the spacing guard)
         smsCommunicatorPlugin.lastRemoteBolusTime = dateUtilMocked.now() - 100
@@ -1031,15 +1093,15 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Remote bolus not available. Try again later.")
     }
 
-    @Test fun processBolusStopPressedTest() = runBlocking {
-        // A bolus the user cancels mid-delivery still succeeds (partial), and the reply is prefixed with "STOP PRESSED".
+    @Test fun processBolusStopPressedTest() = runTest {
+        // A bolus the user cancels mid-delivery still succeeds (partial). The executor does not report how much was
+        // given, so the reply says "STOP PRESSED" and leaves the amount to the pump status that follows.
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(true)
         whenever(constraintChecker.applyBolusConstraints(anyOrNull())).thenReturn(ConstraintObject(1.0, aapsLogger))
         whenever(constraintChecker.applyExtendedBolusConstraints(anyOrNull())).thenReturn(ConstraintObject(1.0, aapsLogger))
         whenever(preferences.get(IntKey.SmsRemoteBolusDistance)).thenReturn(15)
         whenever(dateUtilMocked.now()).thenReturn(Constants.REMOTE_BOLUS_MIN_DISTANCE + 1002L)
         whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP)
-        whenever(rh.gs(CoreUiStrings.stop_pressed)).thenReturn("STOP PRESSED")
         whenever(bolusProgressData.isStopPressed).thenReturn(true)
         smsCommunicatorPlugin.lastRemoteBolusTime = 0
 
@@ -1048,10 +1110,73 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         assertThat(smsCommunicatorPlugin.messages[1].text).contains("To deliver bolus 1.00U reply with code")
         val passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
-        assertThat(smsCommunicatorPlugin.messages[3].text).contains("STOP PRESSED Bolus 1.00U delivered successfully")
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("STOP PRESSED\nVirtual Pump")
     }
 
-    @Test fun processCalTest() = runBlocking {
+    /**
+     * The bolus reply waits for the pump. A delivery that fails after confirm returned still has to reach the
+     * sender as a failure - not as the "delivered" reply. It still counts as a remote bolus (#5441): the pump had
+     * accepted it, part of the dose may be in, and nothing here can tell part of a dose from none.
+     */
+    @Test fun processBolusFailureTest() = runTest {
+        whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(true)
+        whenever(constraintChecker.applyBolusConstraints(anyOrNull())).thenReturn(ConstraintObject(1.0, aapsLogger))
+        whenever(preferences.get(IntKey.SmsRemoteBolusDistance)).thenReturn(15)
+        whenever(dateUtilMocked.now()).thenReturn(Constants.REMOTE_BOLUS_MIN_DISTANCE + 1002L)
+        smsCommunicatorPlugin.lastRemoteBolusTime = 0
+        whenever(masterActionExecutor.confirm(anyLong(), anyOrNull(), anyOrNull(), anyBoolean(), anyDouble(), isNull(), anyOrNull())).thenAnswer { invocation ->
+            invocation.getArgument<((MasterActionExecutor.Failure) -> Unit)?>(2)?.invoke(MasterActionExecutor.Failure("Pump not reachable"))
+            MasterActionExecutor.ConfirmResult.Delivered
+        }
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BOLUS 1"))
+        val passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
+        smsCommunicatorPlugin.processSms(Sms("1234", passCode))
+
+        assertThat(smsCommunicatorPlugin.messages[3].text)
+            .isEqualTo("Bolus failed. Verify real state before sending another command!\nPump not reachable\nVirtual Pump")
+        assertThat(smsCommunicatorPlugin.lastRemoteBolusTime).isEqualTo(dateUtilMocked.now())
+    }
+
+    /**
+     * WorkManager can stop the SMS worker while it waits for the pump, and the bolus goes on in the app scope (#5441).
+     * Before, no reply came and the interval did not start, so the sender sent BOLUS again and it was given. Now the
+     * interval starts when the pump accepts the bolus, and the reply still goes out after the stop.
+     */
+    @Test fun processBolusWorkerStoppedTest() = runTest {
+        whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(true)
+        whenever(constraintChecker.applyBolusConstraints(anyOrNull())).thenReturn(ConstraintObject(1.0, aapsLogger))
+        whenever(preferences.get(IntKey.SmsRemoteBolusDistance)).thenReturn(15)
+        whenever(dateUtilMocked.now()).thenReturn(Constants.REMOTE_BOLUS_MIN_DISTANCE + 1002L)
+        smsCommunicatorPlugin.lastRemoteBolusTime = 0
+        // The pump accepts the bolus, and finishes it only when the test says so.
+        var finishDose: (() -> Unit)? = null
+        whenever(masterActionExecutor.confirm(anyLong(), anyOrNull(), anyOrNull(), anyBoolean(), anyDouble(), isNull(), anyOrNull())).thenAnswer { invocation ->
+            finishDose = invocation.getArgument<(() -> Unit)?>(6)
+            MasterActionExecutor.ConfirmResult.Delivered
+        }
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BOLUS 1"))
+        val passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
+        val worker = launch { smsCommunicatorPlugin.processSms(Sms("1234", passCode)) }
+        runCurrent()
+        // Accepted and still running: the interval has started already.
+        assertThat(smsCommunicatorPlugin.lastRemoteBolusTime).isEqualTo(dateUtilMocked.now())
+
+        worker.cancel()
+        finishDose!!.invoke()
+        runCurrent()
+
+        assertThat(smsCommunicatorPlugin.messages.map { it.text }).contains("Bolus 1.00 U delivered successfully\nVirtual Pump")
+
+        smsCommunicatorPlugin.messages = ArrayList()
+        smsCommunicatorPlugin.processSms(Sms("1234", "BOLUS 1"))
+        assertThat(smsCommunicatorPlugin.messages[1].text).isEqualTo("Remote bolus not available. Try again later.")
+    }
+
+    @Test fun processCalTest() = runTest {
 
         //CAL
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(false)
@@ -1085,10 +1210,10 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         val passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Calibration sent. Receiving must be enabled in xDrip.")
+        assertThat(smsCommunicatorPlugin.messages[3].text).isEqualTo("Calibration sent. Receiving must be enabled in xDrip+.")
     }
 
-    @Test fun processCarbsTest() = runBlocking {
+    @Test fun processCarbsTest() = runTest {
         whenever(dateUtilMocked.now()).thenReturn(1000000L)
         whenever(dateUtilMocked.timeString(anyLong())).thenReturn("03:01AM")
         whenever(preferences.get(BooleanKey.SmsAllowRemoteCommands)).thenReturn(false)
@@ -1125,7 +1250,12 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         var passCode: String = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).startsWith("Carbs 1g entered successfully")
+        assertThat(smsCommunicatorPlugin.messages[3].text).startsWith("Carbs 1 g entered successfully")
+        // Carbs travel as a batch bolus with no insulin. With no time given they are for now: offset 0.
+        val carbs = lastAction() as BatchAction.Bolus
+        assertThat(carbs.carbs).isEqualTo(1)
+        assertThat(carbs.insulin).isEqualTo(0.0)
+        assertThat(carbs.carbsTimeOffsetMinutes).isEqualTo(0)
 
         //CARBS 1 a
         smsCommunicatorPlugin.messages = ArrayList()
@@ -1151,7 +1281,14 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).startsWith("Carbs 1g entered successfully")
+        assertThat(smsCommunicatorPlugin.messages[3].text).startsWith("Carbs 1 g entered successfully")
+        // "12:01PM" in the reply is the mocked timeString, so it would read the same for any timestamp.
+        // The parsed time has to be today at 12:01 local — the same wall clock the parser uses — and it
+        // reaches the executor as minutes from now.
+        val timedCarbs = lastAction() as BatchAction.Bolus
+        assertThat(timedCarbs.carbs).isEqualTo(1)
+        val twelveOhOne = DateTime().withHourOfDay(12).withMinuteOfHour(1).withSecondOfMinute(0).withMillisOfSecond(0).millis
+        assertThat(timedCarbs.carbsTimeOffsetMinutes).isEqualTo(((twelveOhOne - dateUtilMocked.now()) / 60_000L).toInt())
 
         //CARBS 1 3:01AM
         whenever(dateUtilMocked.timeString(anyLong())).thenReturn("03:01AM")
@@ -1163,10 +1300,10 @@ class SmsCommunicatorPluginTest : TestBaseWithProfile() {
         passCode = smsCommunicatorPlugin.messageToConfirm?.confirmCode!!
         smsCommunicatorPlugin.processSms(Sms("1234", passCode))
         assertThat(smsCommunicatorPlugin.messages[2].text).isEqualTo(passCode)
-        assertThat(smsCommunicatorPlugin.messages[3].text).startsWith("Carbs 1g entered successfully")
+        assertThat(smsCommunicatorPlugin.messages[3].text).startsWith("Carbs 1 g entered successfully")
     }
 
-    @Test fun sendNotificationToAllNumbers() = runBlocking {
+    @Test fun sendNotificationToAllNumbers() = runTest {
         smsCommunicatorPlugin.messages = ArrayList()
         smsCommunicatorPlugin.sendNotificationToAllNumbers("abc")
         assertThat(smsCommunicatorPlugin.messages[0].text).isEqualTo("abc")

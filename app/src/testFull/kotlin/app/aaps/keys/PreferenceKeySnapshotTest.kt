@@ -16,8 +16,7 @@ import java.io.File
  * `exportable` decides whether a key is written into a settings export - and therefore whether
  * another phone's copy of it can arrive in an import. It is DEFAULTED to `true` on
  * [NonPreferenceKey], which is right about 91% of the time (25 of roughly 287 entries opt out), so
- * `_docs/PREFERENCE_MIGRATIONS_PLAN.md` 4.1 decision 1 keeps the default rather than making 287
- * entries declare it by hand.
+ * the default is kept rather than making 287 entries declare it by hand.
  *
  * That decision is only safe with this file. The three pump-runtime keys in `StringNonKey` were
  * exportable for a long time with nobody typing it: they sat in that enum beside fourteen neighbours
@@ -80,7 +79,7 @@ class PreferenceKeySnapshotTest {
         val onDisk = snapshot.takeIf { it.exists() }?.readText()?.replace("\r\n", "\n")
 
         if (onDisk != rendered) {
-            snapshot.parentFile.mkdirs()
+            snapshot.parentFile?.mkdirs()
             snapshot.writeText(rendered)
             // Fail on purpose: a rewritten snapshot that passed would be committed by accident, or
             // not committed at all, and CI would then be comparing against a file nobody read.
@@ -103,7 +102,7 @@ class PreferenceKeySnapshotTest {
     }
 
     private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir"))
+        var dir: File? = File(System.getProperty("user.dir")!!)
         while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
         return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
     }

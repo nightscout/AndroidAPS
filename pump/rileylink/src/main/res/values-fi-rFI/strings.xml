@@ -1,12 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- RL BLE Scanning -->
+    <!-- PumpDeviceState -->
+    <string name="pump_status_never_contacted">Ei koskaan yhdistetty</string>
+    <string name="pump_status_sleeping">Lepotilassa</string>
+    <string name="pump_status_waking_up">Herätetään</string>
+    <string name="pump_status_active">Aktiivinen</string>
+    <string name="pump_status_error_comm">Tiedonsiirtovirhe</string>
+    <string name="pump_status_timeout_comm">Tiedonsiirron aikakatkaisu</string>
+    <string name="pump_status_invalid_config">Virheellinen määritys</string>
+    <string name="medtronic_pump_encoding_title">Medtronic-koodaus</string>
+    <string name="medtronic_pump_encoding_4b6b_local">Ohjelmistopohjainen 4b6b-koodaus</string>
+    <string name="medtronic_pump_encoding_4b6b_rileylink">Laitteistopohjainen 4b6b-koodaus</string>
+    <string name="medtronic_pump_frequency_us_ca">Yhdysvallat ja Kanada (916 MHz)</string>
+    <string name="medtronic_pump_frequency_worldwide">Maailmanlaajuinen (868 MHz)</string>
+    <!-- RL BLE Config -->
+    <string name="riley_link_ble_config_scan_scanning">Etsitään</string>
+    <string name="riley_link_ble_config_connected_never">Ei koskaan</string>
     <!-- RL Status Page -->
+    <string name="rileylink_status">RileyLinkin tila</string>
+    <string name="medtronic_pump_status">Pumpun tila</string>
+    <string name="rileylink_title">RileyLink</string>
+    <string name="rileylink_address">Osoite:</string>
+    <string name="rileylink_name">Nimi:</string>
+    <string name="rileylink_battery_level">Akun varaus:</string>
+    <string name="rileylink_battery_level_value">%1$d %%</string>
+    <string name="rileylink_connection_status">Yhteyden tila:</string>
+    <string name="rileylink_connection_error">Yhteysvirhe:</string>
+    <string name="rileylink_device">Laite</string>
+    <string name="rileylink_device_type">Laitteen tyyppi:</string>
+    <string name="rileylink_configured_device_model">Asetettu laitemalli:</string>
+    <string name="rileylink_connected_device_model">Yhdistetty laitemalli:</string>
+    <string name="rileylink_last_used_frequency">Viimeksi käytetty taajuus:</string>
+    <string name="rileylink_last_device_contact">Viimeisin yhteys laitteeseen:</string>
+    <string name="rileylink_firmware_version">Laiteohjelmiston versio:</string>
+    <string name="rileylink_firmware_version_value">BLE113: %1$s\nCC110: %2$s</string>
+    <string name="rileylink_firmware_version_value_orange">Fw: %1$s\nHw: %2$s</string>
+    <string name="rileylink_pump_serial_number">Pumpun sarjanumero:</string>
+    <string name="rileylink_pump_frequency">Pumpun taajuus:</string>
+    <string name="rileylink_pump_frequency_value">%1$.2f MHz</string>
     <!-- RL State -->
+    <string name="rileylink_state_bt_init">Bluetoothia alustetaan…</string>
+    <string name="rileylink_state_bt_error">Bluetooth-virhe</string>
+    <string name="rileylink_state_bt_ready">Bluetooth valmis</string>
+    <string name="rileylink_state_not_started">Ei käynnistetty</string>
+    <string name="rileylink_state_rl_init">RileyLinkiä alustetaan…</string>
+    <string name="rileylink_state_rl_error">RileyLink-virhe</string>
+    <string name="rileylink_state_pc_tune_up">Viritetään RileyLinkiä ja pumppua</string>
+    <string name="rileylink_state_pc_error">Ongelma pumppuun yhdistämisessä</string>
+    <string name="rileylink_state_connected">Yhdistetty</string>
+    <string name="rileylink_state_rl_ready">RileyLink valmis</string>
     <!-- RL Errors -->
-    <!-- RL Target Device -->
-    <!--    <plurals name="objective_minutes">-->
-    <!--        <item quantity="one">%1$d minute</item>-->
-    <!--        <item quantity="other">%1$d minutes</item>-->
-    <!--    </plurals>-->
+    <string name="rileylink_error_not_rl">Laite ei ole RileyLink</string>
+    <string name="rileylink_error_unreachable">RileyLinkiin ei saada yhteyttä</string>
+    <string name="rileylink_error_bt_disabled">Bluetooth ei käytössä</string>
+    <string name="rileylink_error_no_bt_adapter">Ei Bluetooth-sovitinta</string>
+    <string name="rileylink_error_tuneup_failed">Viritys epäonnistui</string>
+    <string name="rileylink_error_pod_unreachable">Podiin ei saada yhteyttä</string>
+    <!-- RileyLink - Common -->
+    <string name="rileylink_target_device_medtronic">Medtronic-pumppu</string>
+    <string name="rileylink_target_device_omnipod">Omnipod (Eros)</string>
+    <!-- RileyLink - Preferences -->
+    <string name="riley_link_show_battery_level">Näytä OrangeLinkin/EmaLinkin/DiaLinkin ilmoittama akun varaus</string>
+    <string name="riley_link_show_battery_level_summary">EI toimi alkuperäisen RileyLinkin kanssa. Ei ehkä toimi muiden RileyLink-vaihtoehtojen kanssa.</string>
+    <plurals name="duration_days">
+        <item quantity="one">%1$d päivä</item>
+        <item quantity="other">%1$d päivää</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%1$d tunti</item>
+        <item quantity="other">%1$d tuntia</item>
+    </plurals>
+    <string name="orange_use_scanning_level">Käytä hakua</string>
+    <string name="orange_use_scanning_level_summary">Hae laitetta ennen OrangeLinkiin yhdistämistä, sen pitäisi parantaa yhteyksiä (voidaan tarvittaessa käyttää myös muiden RileyLink-kloonien kanssa)</string>
+    <string name="rileylink_pair">Yhdistä RileyLink pariksi</string>
+    <string name="rileylink_pair_success">RileyLink yhdistetty pariksi</string>
+    <string name="rileylink_config_reset">RileyLinkin asetukset nollattu</string>
 </resources>

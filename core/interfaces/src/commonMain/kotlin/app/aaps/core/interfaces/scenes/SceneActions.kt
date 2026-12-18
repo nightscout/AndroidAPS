@@ -30,6 +30,16 @@ interface SceneActions {
     /** End the active scene; [triggerChain] = also fire its configured chain target (master derives it). */
     suspend fun stop(triggerChain: Boolean = false): ActionProgress
 
+    /**
+     * Two-step PREPARE of a [change] of the running scene, like [prepareStart]: the MASTER checks it and authors the
+     * confirmation, returned as [ActionProgress.Prepared], or [ActionProgress.Rejected]. Nothing changes before
+     * [commitChange]. Client → signed round-trip; master → local.
+     */
+    suspend fun prepareChange(change: SceneChange): ActionProgress
+
+    /** Confirm a prepared change by [id] (from a prior [prepareChange]): applied exactly once. */
+    suspend fun commitChange(id: Long): ActionProgress
+
     /** Validation gate for activating [scene] (pump/loop/profile/actions); null = OK, else a reason. */
     suspend fun validateActivation(scene: Scene): String?
 }

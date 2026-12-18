@@ -1,11 +1,11 @@
 package app.aaps.plugins.automation.actions
 
-import app.aaps.core.keys.interfaces.TextRef
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.navigation.icon
 import app.aaps.core.utils.lenientString
 import app.aaps.plugins.automation.triggers.Trigger
@@ -27,7 +27,14 @@ abstract class Action(
     val pumpEnactResultProvider: () -> PumpEnactResult
 ) {
 
-    open var precondition: Trigger? = null
+    /**
+     * What must be true for this action to run, or null. [preceding] are the actions of the same rule that run
+     * before this one, in run order. An earlier action can end a state this one needs ended, Stop temp target
+     * before Start temp target for example: then the condition is not needed for the rule to start. With no
+     * [preceding] it is the condition on the state as it is now, which the rule checks again right before this
+     * action runs.
+     */
+    open fun precondition(preceding: List<Action>): Trigger? = null
 
     abstract fun friendlyName(): TextRef
     abstract fun shortDescription(): String

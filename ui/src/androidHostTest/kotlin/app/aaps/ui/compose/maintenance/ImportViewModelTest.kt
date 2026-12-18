@@ -1,49 +1,64 @@
 package app.aaps.ui.compose.maintenance
 
+import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ConfigBuilder
-import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.overview.graph.OverviewDataCache
-import app.aaps.core.interfaces.plugin.ActivePlugin
-import app.aaps.core.interfaces.pump.PumpWithConcentration
-import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.interfaces.ui.UiRestartImpl
-import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.maintenance.FileListProvider
 import app.aaps.core.interfaces.maintenance.ImportDecryptResult
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.maintenance.Prefs
 import app.aaps.core.interfaces.maintenance.PrefsFile
+import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.notifications.NotificationAction
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.overview.graph.OverviewDataCache
+import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.profile.ProfileRepository
+import app.aaps.core.interfaces.pump.Pump
+import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.PumpWithConcentration
+import app.aaps.core.interfaces.pump.VirtualPump
+import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.ui.UiRestartImpl
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
-import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
-import app.aaps.core.ui.CoreUiStrings
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runTest
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+
+/**
+ * The virtual pump driver, which is what the fallback check looks for. A driver: the concentration wrapper
+ * (`activePump`) is never a [VirtualPump], so the check has to ask `activePumpInternal`.
+ */
+internal interface VirtualPumpForTest : Pump, VirtualPump
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ImportViewModelTest {
@@ -53,7 +68,7 @@ internal class ImportViewModelTest {
     @Mock private lateinit var prefFileList: FileListProvider
     @Mock private lateinit var configBuilder: ConfigBuilder
     @Mock private lateinit var config: Config
-    @Mock private lateinit var rh: TextResolver
+    private val rh: TextResolver = generatedTextResolver()
     @Mock private lateinit var uel: UserEntryLogger
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var pumpSync: PumpSync
@@ -61,7 +76,11 @@ internal class ImportViewModelTest {
     @Mock private lateinit var overviewDataCache: OverviewDataCache
     @Mock private lateinit var iobCobCalculator: IobCobCalculator
     @Mock private lateinit var pump: PumpWithConcentration
+    @Mock private lateinit var driver: Pump
     @Mock private lateinit var ads: AutosensDataStore
+    @Mock private lateinit var notificationManager: NotificationManager
+    @Mock private lateinit var profileRepository: ProfileRepository
+    @Mock private lateinit var virtualPump: VirtualPumpForTest
     private val uiRestart = UiRestartImpl()
 
     private lateinit var testDispatcher: TestDispatcher
@@ -75,15 +94,15 @@ internal class ImportViewModelTest {
         testDispatcher = StandardTestDispatcher()
         Dispatchers.setMain(testDispatcher)
         whenever(activePlugin.activePump).thenReturn(pump)
+        whenever(activePlugin.activePumpInternal).thenReturn(driver)
         whenever(pump.serialNumber()).thenReturn("sn")
         whenever(pump.pumpDescription).thenReturn(PumpDescription())
         whenever(iobCobCalculator.ads).thenReturn(ads)
-        // The steps carry resolved text, and an unstubbed mock hands back null into a non-null
-        // parameter. Tests that care about the wording stub their own ref over the top of this.
-        whenever(rh.gs(any<TextRef>())).thenReturn("message")
+        runBlocking { whenever(importExportPrefs.executeImport(any(), any())).thenReturn(ImportExportPrefs.ImportOutcome()) }
         sut = ImportViewModel(
             aapsLogger, importExportPrefs, prefFileList, configBuilder, config, rh, uel,
-            commandQueue, pumpSync, activePlugin, overviewDataCache, iobCobCalculator, uiRestart
+            commandQueue, pumpSync, activePlugin, overviewDataCache, iobCobCalculator, uiRestart,
+            notificationManager, profileRepository
         )
         // Production hands the apply to the IO dispatcher, which a test cannot advance or observe.
         // Unconfined runs it inline instead, so `advanceUntilIdle` really does mean "the apply is done".
@@ -161,8 +180,29 @@ internal class ImportViewModelTest {
      * Stands in for the real queue's `withHold`: runs the block when the hold is granted, skips it
      * when it is not. The production version is what actually stops a command starting mid-apply;
      * here it only has to reproduce the two outcomes the view model branches on.
+     *
+     * It also puts the screen on the confirm step, because every apply test needs to be there and
+     * none of them is about getting there - reaching it for real means picking a file and decrypting
+     * it. Deliberately NOT in `setUp`: the tests that assert the initial Idle state would then fail.
      */
+    /**
+     * Stubs the queue ONLY, leaving the step alone.
+     *
+     * The retry test needs this: [queueGrantsHold] also calls `readyToApply`, which puts the step
+     * back to `ApplyConfirm` - and that is precisely what hid a dead `retryApply`. A retry starts
+     * from `ApplyFailed`, so a test that repairs the step first cannot see the bug.
+     */
+    private suspend fun queueHoldOnly(granted: Boolean) {
+        whenever(commandQueue.withHold(any(), any(), any())).thenAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            val block = invocation.getArgument<suspend () -> Unit>(2)
+            if (granted) runBlocking { block() }
+            granted
+        }
+    }
+
     private suspend fun queueGrantsHold(granted: Boolean) {
+        sut.readyToApply(Prefs(emptyMap(), mutableMapOf()))
         whenever(commandQueue.withHold(any(), any(), any())).thenAnswer { invocation ->
             @Suppress("UNCHECKED_CAST")
             val block = invocation.getArgument<suspend () -> Unit>(2)
@@ -211,7 +251,7 @@ internal class ImportViewModelTest {
     /**
      * The window must close even when the apply blows up, and the existing test below proves a
      * throwing `applyConfiguration` reaches `ApplyFailed`. Left open, `appInitialized` would stay
-     * false for the rest of the process and `WizardBolusExecutorImpl` refuses on it in two places -
+     * false for the rest of the process and `MasterActionExecutorImpl` refuses on it in two places -
      * the user could not bolus. That is worse than the crash this change prevents.
      */
     @Test
@@ -222,20 +262,25 @@ internal class ImportViewModelTest {
         sut.onApplyConfirmed()
         advanceUntilIdle()
 
-        verify(config).endReconfiguring()
+        // Twice, because the apply opens two windows in sequence and BOTH have to close: one around
+        // the write, one around the plugin rebuild. They are deliberately not nested into one - the
+        // cache refreshes at the end of `applySettings` must run with the app reported as
+        // initialized, or the overview comes back showing "NO PROFILE SET".
+        verify(config, times(2)).endReconfiguring()
     }
 
     /**
-     * The other window, and a separate one: `executeImport` clears the preference store and rewrites
-     * it key by key, so until it returns every preference reads as its default - the safety limits
-     * included. It is a different step from the apply, with a user tap in between.
+     * Confirming the FILE writes nothing. It only works out what would change, so the tap that
+     * follows still means something - the store used to be rewritten before the user was asked,
+     * which made cancelling a lie.
      */
     @Test
-    fun `the preference rewrite runs inside its own reconfiguring window`() = runTest(testDispatcher) {
+    fun `confirming the file previews and writes nothing`() = runTest(testDispatcher) {
         val prefsFile = PrefsFile("backup.json", "", emptyMap())
         whenever(importExportPrefs.isMasterPasswordSet()).thenReturn(true)
         whenever(importExportPrefs.decryptImportFile(any(), any()))
             .thenReturn(ImportDecryptResult.Success(Prefs(mapOf("k" to "v"), mutableMapOf()), importOk = true, importPossible = true))
+        whenever(importExportPrefs.previewImport(any(), any())).thenReturn(ImportExportPrefs.ImportOutcome())
 
         sut.selectFile(ImportFileItem(prefsFile, ImportSource.LOCAL))
         sut.onMasterPasswordChanged("pw")
@@ -245,9 +290,26 @@ internal class ImportViewModelTest {
         sut.confirmImport()
         advanceUntilIdle()
 
+        verify(importExportPrefs).previewImport(any(), any())
+        verify(importExportPrefs, never()).executeImport(any(), any())
+        assertThat(sut.importStep.value).isInstanceOf(ImportStep.ApplyConfirm::class.java)
+    }
+
+    /**
+     * The write happens on the user's tap, inside the reconfiguring window and inside the queue hold.
+     * Until it returns every preference reads as its default - the safety limits included - and a
+     * pump driver reacting to its own changed key queues behind the apply instead of racing it.
+     */
+    @Test
+    fun `the preference rewrite runs inside its own reconfiguring window`() = runTest(testDispatcher) {
+        queueGrantsHold(true)
+
+        sut.onApplyConfirmed()
+        advanceUntilIdle()
+
         inOrder(config, importExportPrefs) {
             verify(config).beginReconfiguring()
-            verify(importExportPrefs).executeImport(any())
+            verify(importExportPrefs).executeImport(any(), any())
             verify(importExportPrefs).prepareImportedSettings()
             verify(config).endReconfiguring()
         }
@@ -267,6 +329,32 @@ internal class ImportViewModelTest {
         assertThat(sut.importStep.value).isEqualTo(ImportStep.Applied)
     }
 
+    /**
+     * A 3.x backup's insulin is added to the list but not switched to, so the user is told which one it is
+     * and that it is not in use yet (#5453).
+     */
+    @Test
+    fun `an insulin added from a 3x backup is announced`() = runTest(testDispatcher) {
+        queueGrantsHold(true)
+        whenever(importExportPrefs.executeImport(any(), any()))
+            .thenReturn(ImportExportPrefs.ImportOutcome(importedInsulins = listOf("Free-Peak Oref 38m 6h U100")))
+
+        sut.onApplyConfirmed()
+        advanceUntilIdle()
+
+        verify(notificationManager).post(eq(NotificationId.IMPORTED_INSULIN_ADDED), anyOrNull<String>(), any<NotificationLevel>(), any<Int>(), anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<(() -> Boolean)>())
+    }
+
+    @Test
+    fun `an import without a 3x insulin announces nothing`() = runTest(testDispatcher) {
+        queueGrantsHold(true)
+
+        sut.onApplyConfirmed()
+        advanceUntilIdle()
+
+        verify(notificationManager, never()).post(eq(NotificationId.IMPORTED_INSULIN_ADDED), anyOrNull<String>(), any<NotificationLevel>(), any<Int>(), anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<(() -> Boolean)>())
+    }
+
     /** One audit entry per import, written when it is applied - not when the picker is opened. */
     @Test
     fun `applying writes one audit entry`() = runTest(testDispatcher) {
@@ -276,6 +364,50 @@ internal class ImportViewModelTest {
         advanceUntilIdle()
 
         verify(uel).log(Action.IMPORT_SETTINGS, Sources.Maintenance)
+    }
+
+    /**
+     * The file cannot name plugins this build does not have, so without this an import from a smaller
+     * build leaves those plugins with no stored value at all - and the next start fills each from a
+     * default, which is a different configuration from the one the user just imported.
+     */
+    @Test
+    fun `applying stores the settings so every plugin has an explicit value`() = runTest(testDispatcher) {
+        queueGrantsHold(true)
+
+        sut.onApplyConfirmed()
+        advanceUntilIdle()
+
+        verify(configBuilder).storeSettings(any())
+    }
+
+    /**
+     * `verifySelectionInCategories` enables the virtual pump when a category ends up empty, so an
+     * import naming a driver this build does not have ends with the user on a pump they never chose,
+     * delivering nothing. Silence there is the dangerous outcome.
+     */
+    @Test
+    fun `an import that leaves no pump selected says which pump is active`() = runTest(testDispatcher) {
+        queueGrantsHold(true)
+        // Consecutive returns, because the apply reads the driver twice: once to remember what it was,
+        // and once afterwards to see what it ended up as. The wrapper (activePump) stays what it is.
+        whenever(activePlugin.activePumpInternal).thenReturn(driver, virtualPump)
+        whenever(virtualPump.pumpDescription).thenReturn(PumpDescription())
+
+        sut.onApplyConfirmed()
+        advanceUntilIdle()
+
+        verify(notificationManager).post(eq(NotificationId.WRONG_DRIVER), anyOrNull<String>(), any<NotificationLevel>(), any<Int>(), anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<(() -> Boolean)>())
+    }
+
+    @Test
+    fun `an import that keeps the same pump says nothing`() = runTest(testDispatcher) {
+        queueGrantsHold(true)
+
+        sut.onApplyConfirmed()
+        advanceUntilIdle()
+
+        verify(notificationManager, never()).post(eq(NotificationId.WRONG_DRIVER), anyOrNull<String>(), any<NotificationLevel>(), any<Int>(), anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<(() -> Boolean)>())
     }
 
     /** The caches meant something under the old profile and targets; they cannot survive an import. */
@@ -402,31 +534,51 @@ internal class ImportViewModelTest {
     @Test
     fun `a pump that stays busy ends on a retryable step`() = runTest(testDispatcher) {
         queueGrantsHold(false)
-        whenever(rh.gs(CoreUiStrings.import_apply_pump_busy)).thenReturn("busy")
 
         sut.onApplyConfirmed()
         advanceUntilIdle()
 
-        assertThat(sut.importStep.value).isEqualTo(ImportStep.ApplyFailed("busy"))
+        assertThat(sut.importStep.value).isEqualTo(ImportStep.ApplyFailed("The pump is still busy, so the settings were not applied."))
     }
 
     /**
-     * The settings are already written by this point, so a failed apply must not be the end of it.
-     * Before, the busy message closed the screen and left the app running the old configuration with
-     * no way back to it short of restarting the process - which iOS may never do.
+     * A busy pump must not be the end of the import. The retry starts from `ApplyFailed`, which is
+     * the whole point: `onApplyConfirmed` cannot take the file from the STEP, because by then the
+     * step is no longer `ApplyConfirm`. It reads a field that outlives the step instead.
+     *
+     * Deliberately re-stubs with [queueHoldOnly] rather than [queueGrantsHold]: the latter calls
+     * `readyToApply`, which would put the step back to `ApplyConfirm` and repair exactly the
+     * condition under test. That is how a dead `retryApply` passed this test before.
      */
     @Test
     fun `retrying after a busy pump applies the settings`() = runTest(testDispatcher) {
         queueGrantsHold(false)
         sut.onApplyConfirmed()
         advanceUntilIdle()
+        assertThat(sut.importStep.value).isInstanceOf(ImportStep.ApplyFailed::class.java)
 
-        queueGrantsHold(true)
+        queueHoldOnly(true)
         sut.retryApply()
         advanceUntilIdle()
 
         verify(configBuilder).applyConfiguration()
         assertThat(sut.importStep.value).isEqualTo(ImportStep.Applied)
+    }
+
+    /** Abandoning an import must not leave a file a later retry could still apply. */
+    @Test
+    fun `cancelling drops the pending import so a retry does nothing`() = runTest(testDispatcher) {
+        queueGrantsHold(false)
+        sut.onApplyConfirmed()
+        advanceUntilIdle()
+
+        sut.cancelImport()
+        queueHoldOnly(true)
+        sut.retryApply()
+        advanceUntilIdle()
+
+        verify(configBuilder, never()).applyConfiguration()
+        assertThat(sut.importStep.value).isEqualTo(ImportStep.Idle)
     }
 
     /**

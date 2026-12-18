@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="executing_right_now">Komentoa suoritetaan juuri nyt</string>
+    <string name="smb_being_delivered">SMB:tä annostellaan juuri nyt. Yritä uudelleen, kun se on valmis.</string>
+    <string name="basal_value_below_minimum">Basaaliarvo on alle minimin. Profiilia ei asetettu!</string>
+    <string name="concentration_change_failed_title">Insuliinin vaihto epäonnistui</string>
+    <string name="concentration_change_failed">Uusi insuliini on pumpussa, mutta AAPS ei voinut kirjoittaa profiilia pumppuun. Pumppu antaa väärän määrän insuliinia. Irrota tai poista pumppu nyt, tarkista verensokerisi ja anna insuliinia muulla tavalla, jos tarvitset sitä. Yhdistä pumppu uudelleen vasta, kun profiili on kirjoitettu.</string>
+    <string name="concentration_change_pending">Uuden insuliinin profiilia ei ole vielä kirjoitettu pumppuun. Insuliinia ei voi antaa ennen kuin se on kirjoitettu.</string>
+    <string name="profile_set_ok_rounded" comment="%1$s=insulin per day the pump gives, %2$s=insulin per day in the profile. Example: 10.00 U, 10.12 U">Pumpun basaaliprofiili päivitetty. Pumppu pyöristää basaalin omaan askeleeseensa: se antaa %1$s päivässä eikä %2$s.</string>
+    <string name="basal_reported_far_from_profile">Pumppu ilmoittaa basaalin, joka poikkeaa paljon profiilista. AAPS pitää profiilin basaalin. Tarkista pumpun basaalitasot.</string>
+    <!--       Stats -->
+    <string name="carbs_short" comment="max 6 characters">HH</string>
+    <!--    PumpStatusGenerator-->
+    <string name="short_status_last_connection">Viim. yhteys: %1$d min sitten</string>
+    <string name="short_status_last_bolus">Viim. bolus: %1$sU @ %2$s</string>
+    <string name="short_status_temp_basal">Tilap.: %1$s</string>
+    <string name="short_status_battery">Paristo: %1$d %%</string>
+    <string name="short_status_not_initialized">Pumppua ei ole alustettu</string>
+    <!--    Permissions-->
+    <string name="permission_battery_title">Akun optimointi</string>
+    <string name="permission_battery_description">Sovellus on jätettävä akun optimoinnin ulkopuolelle, jotta se toimii luotettavasti taustalla</string>
+    <string name="permission_directory_title">AAPS-kansio</string>
+    <string name="permission_directory_description">Valitse kansio sovelluksen asetuksille ja lokitiedostoille</string>
+    <string name="permission_notifications_title">Ilmoitukset</string>
+    <string name="permission_notifications_description">Tarvitaan varoitusten, hälytysten ja pumpun tilapäivitysten näyttämiseen</string>
+    <string name="permission_schedule_exact_alarm_title">Hälytykset ja muistutukset</string>
+    <string name="permission_schedule_exact_alarm_description">Tarvitaan, jotta hälytykset voivat herättää näytön, kun AAPS on taustalla, ja jotta muistutukset soivat ajallaan</string>
+    <!--    Notification channels, shown in the Android settings-->
+    <string name="alarm_channel_group">AAPS-hälytykset</string>
+    <string name="alarm_channel_standard">Tavallinen hälytys</string>
+    <string name="alarm_channel_bolus_error">Bolusvirhe</string>
+    <string name="alarm_channel_error">Yleinen virhe</string>
+    <string name="alarm_channel_urgent">Kiireellinen hälytys</string>
+    <string name="alarm_channel_eat_reminder">Aika syödä</string>
+    <string name="alarm_channel_override_dnd" comment="%1$s=alarm channel name. Example: Urgent alarm (override Do Not Disturb)">%1$s (ohittaa Älä häiritse -tilan)</string>
+    <string name="alarm_channel_respects_dnd" comment="%1$s=alarm channel name. Example: Urgent alarm (respects Do Not Disturb)">%1$s (noudattaa Älä häiritse -tilaa)</string>
+    <string name="alarm_channel_silent_urgent">Kiireellinen hälytys (voimistuva äänenvoimakkuus)</string>
+    <string name="alarm_channel_silent">Hälytys (voimistuva äänenvoimakkuus)</string>
+    <string name="alarm_channel_silent_description">Käytetään, kun ”Lisää ilmoituksen äänenvoimakkuutta vähitellen” on käytössä. Hälytysnäkymä toistaa äänen.</string>
+    <string name="ongoing_channel_name">Jatkuva tila</string>
+    <string name="eat_reminder_channel">Syömismuistutuksen ajastin</string>
+    <string name="eat_reminder_channel_description">Näyttää, kauanko on aikaa syömiseen. Se ei anna ääntä; lopun hälytys antaa.</string>
+    <string name="notifications_channel_name">AAPS-ilmoitukset</string>
+    <!--       ConcentrationHelper / DecimalFormatter-->
+    <string name="bolus_with_volume">%1$s\u00a0U (%2$.1f\u00a0µl)</string>
+    <string name="insulin_concentration">U%1$d</string>
+    <string name="concentration_format">%1$s (%2$s)</string>
+    <string name="concentration_tbr_format">%1$s @%2$s %3$d/%4$d\'</string>
+    <string name="concentration_ago_format">%1$s @%2$s (%3$d\')</string>
+    <string name="concentration_etbr_format">E %1$s @%2$s %3$d/%4$d\'</string>
+    <string name="concentration_delivered_format">%1$s/%2$s</string>
+    <string name="pump_base_basal_rate_cu_dynamic">%1$s\u00a0CU/h</string>
+    <!-- Maintenance strings (moved from plugins/configuration) -->
+    <string name="exported_to_cloud">Asetukset vietiin pilvitallennukseen</string>
+    <string name="export_to_cloud_failed">Vienti pilvitallennukseen epäonnistui</string>
+    <string name="csv_uploaded_to_cloud">Käyttäjän merkintöjen CSV lähetettiin pilvitallennukseen</string>
+    <string name="exported">Asetukset viety</string>
+    <string name="exported_failed">Asetusten vienti epäonnistui!</string>
+    <string name="filenotfound">Tiedostoa ei löytynyt</string>
+    <string name="ue_exported">Käyttäjän merkinnät viety</string>
+    <string name="exported_ago" comment="at placeholder we add pluralized number of hours/minutes">viety %1$s sitten</string>
+    <string name="exported_at" comment="at placeholder we add export date">viety %1$s</string>
+    <string name="exported_less_than_hour_ago">viety alle tunti sitten</string>
+    <string name="metadata_warning_different_flavour">Asetukset on luotu AAPS:n eri variantilla (%1$s), mutta sinulla on: %2$s.\n\nJotkin asetukset voivat puuttua tai olla virheellisiä - tarkista ja päivitä asetuksesi tuonnin jälkeen.</string>
+    <string name="metadata_warning_different_device">Asetukset on luotu eri laitteella. Tämä on OK, jos tuot asetuksia vanhemmasta tai toisesta puhelimesta, mutta varmista, että tuodut asetukset ovat oikein!</string>
+    <string name="metadata_warning_old_export">Tuodut asetukset ovat jo %1$s päivää vanhoja! Onko sinulla ehkä uudemmat asetukset, vai valitsitko väärän tiedoston? Muista viedä asetukset säännöllisesti!</string>
+    <string name="metadata_warning_date_format">Virheellinen päivämäärän ja ajan muoto!</string>
+    <string name="metadata_warning_different_version">Asetukset ovat sovelluksen eri alaversiosta. Tämä on OK, jos tuot asetuksia päivityksen jälkeen, mutta tarkista tuonnin jälkeen, että asetukset ovat yhä oikein!</string>
+    <string name="metadata_urgent_different_version">Asetukset ovat sovelluksen eri pääversiosta. Pääversiot eroavat paljon, ja asetukset voivat olla yhteensopimattomia! Varmista tuonnin jälkeen, että asetukset ovat yhä oikein!</string>
+    <string name="prefdecrypt_settings_tampered">Asetustiedostoa on muokattu luvatta</string>
+    <string name="prefdecrypt_settings_secure">Asetustiedosto on turvallinen</string>
+    <string name="prefdecrypt_settings_unencrypted">Käytössä on suojaamaton, salaamaton asetusmuoto</string>
+    <string name="prefdecrypt_wrong_json">JSON-muotovirhe, pakollinen kenttä puuttuu (format, content, metadata tai security)</string>
+    <string name="prefdecrypt_wrong_password">Salauksen purkuvirhe, annettu salasana ei pura tiedostoa</string>
+    <string name="prefdecrypt_issue_missing_file_hash">Tiedoston tarkistussumma (hash) puuttuu, asetusten aitoutta ei voi varmistaa!</string>
+    <string name="prefdecrypt_issue_modified">Tiedostoa on muokattu viennin jälkeen!</string>
+    <string name="prefdecrypt_issue_parsing">Salauksen purkuvirhe, asetusten jäsentäminen epäonnistui!</string>
+    <string name="prefdecrypt_issue_wrong_pass">Salauksen purkuvirhe, annettu salasana on väärä tai asetustiedostoa on muokattu! Tuotu tiedosto on ehkä viety eri pääsalasanalla.</string>
+    <string name="prefdecrypt_issue_wrong_format">Salauksen määritys puuttuu, asetusten muoto on virheellinen!</string>
+    <string name="prefdecrypt_issue_wrong_algorithm">Salausalgoritmia ei tueta tai sitä ei ole määritetty!</string>
+    <string name="metadata_label_format">Tiedostomuoto</string>
+    <string name="metadata_label_created_at">Luotu</string>
+    <string name="metadata_label_aaps_version">AAPS-versio</string>
+    <string name="metadata_label_aaps_flavour">Rakennusvariantti</string>
+    <string name="metadata_label_device_name">Vievän laitteen potilaan nimi</string>
+    <string name="metadata_label_device_model">Vievän laitteen malli</string>
+    <string name="metadata_label_encryption">Tiedoston salaus</string>
+    <string name="metadata_format_new">Uusi salattu muoto</string>
+    <string name="metadata_format_other">Tuntematon vientimuoto</string>
+    <string name="error_accessing_filesystem_select_aaps_directory_properly">Virhe tiedostojärjestelmän käytössä. Valitse AAPS-kansio oikein.</string>
+    <string name="storage_google_drive">Google Drive</string>
+    <string name="backup_to_google_drive">Varmuuskopioi Google Driveen</string>
+    <string name="csv_upload_failed">Käyttäjän merkintöjen CSV:n lähetys pilvitallennukseen epäonnistui</string>
+    <string name="csv_upload_error">Virhe CSV:n lähetyksessä pilveen</string>
+    <string name="uploading_to_cloud">Lähetetään pilveen...</string>
+    <string name="cloud_directory_path">Pilvikansio: %1$s</string>
+    <string name="google_drive_token_refresh_failed">Google Driven käyttötunnistetta ei voi päivittää</string>
+    <string name="google_drive_token_refresh_error">Google Driven käyttötunnistetta ei voi päivittää: %1$s</string>
+    <string name="google_drive_connection_test_failed">Google Driven yhteystesti epäonnistui</string>
+    <string name="google_drive_connect_error">Google Driveen ei voi yhdistää: %1$s</string>
+    <string name="google_drive_list_folders_failed">Google Driven kansioiden listaus epäonnistui</string>
+    <string name="google_drive_list_folders_error">Virhe kansioiden listauksessa: %1$s</string>
+    <string name="google_drive_upload_no_id">Lähetys onnistui, mutta tunnistetta (id) ei palautettu</string>
+    <string name="google_drive_upload_verify_failed">Lähetyksen tarkistus epäonnistui</string>
+    <string name="google_drive_upload_failed">Lähetys epäonnistui: %1$s</string>
+    <string name="google_drive_upload_error">Virhe tiedoston lähetyksessä: %1$s</string>
+    <string name="google_drive_folder_access_error">Kohdekansiota ei voi luoda tai käyttää: %1$s</string>
+    <string name="google_drive_list_settings_failed">Asetustiedostojen listaus epäonnistui</string>
+    <string name="google_drive_list_settings_error">Virhe asetustiedostojen listauksessa: %1$s</string>
+    <string name="google_drive_download_failed">Tiedoston lataus epäonnistui</string>
+    <string name="google_drive_download_error">Virhe tiedoston latauksessa: %1$s</string>
+    <string name="google_drive_authorized">Google Drive valtuutettu</string>
+    <string name="google_drive_reauth_required">Tyhjennä asetukset ja valtuuta Google Drive uudelleen</string>
+</resources>

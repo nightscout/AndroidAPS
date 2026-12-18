@@ -2,11 +2,11 @@
 <resources>
     <string name="units">单位</string>
     <string name="setupwizard_units_prompt">选择你想要的血糖显示单位。</string>
-    <string name="next_button">下一个</string>
+    <string name="next_button">下一步</string>
     <string name="previous_button">上一个</string>
     <string name="setupwizard_finish">完成</string>
     <string name="welcome">欢迎</string>
-    <string name="welcometosetupwizard">欢迎使用设置向导。它将指导您完成设置过程 \n</string>
+    <string name="welcometosetupwizard">欢迎使用设置向导。它将指导您完成设置过程 </string>
     <string name="end_user_license_agreement">最终用户许可协议</string>
     <string name="end_user_license_agreement_text">不得用于制定医疗决定。在适用法律允许的范围内，对该程序不作任何保证。除非另有书面授权的版权所有者和/或其他方均按原样提供程序，不附带明示或暗示的任何形式的担保，包括但不限于对适销性和适用于特定用途的默示担保。对您的程序的质量和性能的完整风险。如果程序存在缺陷，您应承担所有必要维修，修理或更正的代价.</string>
     <string name="end_user_license_agreement_i_understand">我理解并同意</string>
@@ -18,7 +18,7 @@
     <string name="storedsettingsfound">发现曾经保存过的设置</string>
     <string name="master_password_summary">主密码用于备份和安全性加密，它优先于其他功能模块的密码，请牢记它或储存在安全的地方。</string>
     <!-- current_master_password moved to core/ui/protection.xml -->
-    <string name="common_values">\n选择您三餐的最大碳水值和最大胰岛素剂量\n</string>
+    <string name="common_values">请使用您平时吃的最大一餐的数值\n</string>
     <string name="syncinfotext">同步数据到云端。 您现在可以跳过这一部分，但在您设置了 Nightscout 或 Tidepore 客户端之前，您将无法通过目标。</string>
     <string name="status_label">状态:</string>
     <string name="diawarning">请记住：新的胰岛素分布需要DIA至少5小时。 对于新的配置文件，DIA 5-6小时相当于旧胰岛素配置文件中的DIA 3小时</string>
@@ -31,7 +31,7 @@
     <string name="setupwizard_pump_waiting_for_riley_link_connection">在下面配置你的RileyLink 。选择RileLink后，一旦RileLink状态为“已连接”，就可以继续安装。这可能需要一分钟。\n</string>
     <string name="setupwizard_pump_pump_not_initialized"><b>注意：</b>胰岛素泵设置完成后，您可以继续安装。\n</string>
     <string name="startobjective">开始你的第一个目标</string>
-    <string name="open_objectives">开放目标</string>
+    <string name="open_objectives">打开目标</string>
     <string name="setupwizard_permissions">权限</string>
     <string name="setupwizard_profile_info">创建一份包含基础率（Basal）、胰岛素碳水系数（IC）、胰岛素敏感系数（ISF）及目标血糖值的配置方案。后续可添加多套方案。</string>
     <string name="setupwizard_permissions_info">AAPS 需要存储访问权限才能正常运行。请授予以下所需权限。</string>
@@ -40,12 +40,16 @@
     <string name="setupwizard_client_control_info">配对客户端设备，使其能够通过 Nightscout 向此主机发送已签名的命令。这是遥控 AAPS 的新推荐方式。</string>
     <string name="setupwizard_ns_receive_info">直接从 Nightscout 接收治疗和数据（安全性较低的方式）现在默认处于关闭状态。仅当您仍然需要时才打开以下设置。如果您需要通过 NS 或第三方应用输入数据，则为必需。</string>
     <string name="setupwizard_open_ns_receive_settings">Nightscout 数据接收</string>
-    <string name="setupwizard_pair_with_master_info">将此客户端与您的主机 AAPS 配对，使其能够通过安全通道发送命令。</string>
+    <string name="setupwizard_pair_with_master_info">将此客户端与您的主机 AAPS 配对，使其能够通过安全通道发送命令。配对完成后，设置即告完成。</string>
+    <string name="setupwizard_setup_from_master_title">从主机进行设置</string>
+    <string name="setupwizard_setup_from_master_info">在主机上，打开‘已授权的客户端’，并使用二维码添加此手机。扫描二维码会为其配置带有独立令牌的 Nightscout，还可以同时完成手机配对。扫描完成后，设置即告完成。若没有二维码，请跳过此步骤并自行设置 Nightscout。</string>
+    <string name="setupwizard_scan_master_qr">扫描该二维码</string>
     <string name="setupwizard_pairing_ws_warning">配对需要 Nightscout WebSocket 连接。请返回上一步并先启用该连接。</string>
     <string name="setupwizard_pairing_status_master">配对的客户端: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">暂无已配对的客户端</string>
     <string name="setupwizard_pairing_status_client_paired">已与主机配对</string>
     <string name="setupwizard_pairing_status_client_not_paired">未配对</string>
+    <string name="setupwizard_instance_name_title">谁在使用此手机？</string>
     <string name="readstatus">读取状态</string>
     <!-- Provider-agnostic cloud export/import strings -->
     <string name="alert_dialog_permission_battery_optimization_failed">此设备似乎不支持电池优化白名单 - 您可能会遇到性能问题。</string>

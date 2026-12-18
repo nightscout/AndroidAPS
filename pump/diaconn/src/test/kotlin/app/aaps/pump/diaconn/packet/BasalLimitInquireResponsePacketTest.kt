@@ -1,10 +1,10 @@
 package app.aaps.pump.diaconn.packet
 
+import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.keys.DiaconnStringNonKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
-import app.aaps.core.interfaces.di.MetroMemberInjector
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.`when`
@@ -42,7 +42,7 @@ class BasalLimitInquireResponsePacketTest : TestBaseWithProfile() {
 
         // When
         packet.handleMessage(data)
-2
+
         // Then
         assertThat(packet.failed).isFalse()
         assertThat(diaconnG8Pump.maxBasalPerHours).isWithin(0.01).of(3.5)

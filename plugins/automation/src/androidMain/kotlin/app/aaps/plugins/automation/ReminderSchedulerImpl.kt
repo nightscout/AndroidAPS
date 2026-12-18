@@ -7,11 +7,10 @@ import android.content.Intent
 import app.aaps.core.interfaces.alerts.ReminderScheduler
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.plugins.automation.R as AutomationR
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -22,7 +21,7 @@ import dev.zacsweers.metro.SingleIn
 @Inject
 class ReminderSchedulerImpl(
     private val context: Context,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
     private val aapsLogger: AAPSLogger
@@ -34,7 +33,7 @@ class ReminderSchedulerImpl(
      * Uses AlarmManager + [TimerReminderReceiver] → [app.aaps.core.interfaces.ui.UiInteraction.runAlarm] (a
      * background-safe alarm) instead of the system Clock app's `ACTION_SET_TIMER`: that needs
      * `startActivity`, which Android blocks from the background, so a reminder scheduled while AAPS is
-     * backgrounded (e.g. a client-relayed Bolus-Wizard "Set alarm" delivered on the master) was silently lost.
+     * backgrounded (e.g. an automation alarm action) was silently lost.
      * `setAlarmClock` is exact and fires while the device is idle, but it needs `SCHEDULE_EXACT_ALARM` unless
      * AAPS is excluded from battery optimization. Without either, the call is not made and the user is told
      * the reminder could not be set; `PluginPermissionsImpl` asks for the permission.

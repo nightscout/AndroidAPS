@@ -1,5 +1,6 @@
 import org.gradle.testing.jacoco.plugins.JacocoPlugin
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
@@ -34,7 +35,12 @@ allprojects {
     repositories {
         mavenCentral()
         google()
-        maven("https://jitpack.io")
+        // JitPack builds artifacts from GitHub on request. Take from it only the groups that are nowhere else, and take
+        // those groups from nowhere else, so a library of the same name elsewhere cannot replace them.
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") }
+            filter { includeGroup("com.github.kenglxn.QRGen") }
+        }
     }
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
@@ -45,6 +51,12 @@ allprojects {
             // flag is now redundant and the compiler warns about it on every module.
             jvmTarget.set(Versions.jvmTarget)
         }
+    }
+    // Every Kotlin compile, the native ones too, not only the JVM ones above. expect/actual classes are
+    // still Beta, and without this every module that has one (AapsLock, NumberFormatPlatform, Room's
+    // generated AppDatabaseConstructor) warns about it on every target.
+    tasks.withType<KotlinCompilationTask<*>>().configureEach {
+        compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     // The build cache may replay compilation. It may not replay test results.
     //

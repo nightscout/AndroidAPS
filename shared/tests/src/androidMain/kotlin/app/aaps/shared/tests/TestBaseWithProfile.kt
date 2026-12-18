@@ -9,8 +9,8 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.GlucoseStatus
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
 import app.aaps.core.interfaces.di.MetroMemberInjector
@@ -27,11 +27,14 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
 import app.aaps.core.keys.interfaces.DoubleNonPreferenceKey
 import app.aaps.core.keys.interfaces.IntNonPreferenceKey
@@ -51,7 +54,9 @@ import app.aaps.implementation.utils.DecimalFormatterImpl
 import app.aaps.plugins.aps.openAPS.DeltaCalculator
 import app.aaps.plugins.aps.openAPSSMB.GlucoseStatusCalculatorSMB
 import app.aaps.shared.impl.utils.DateUtilImpl
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
@@ -63,7 +68,6 @@ import org.mockito.Mock
 import org.mockito.invocation.InvocationOnMock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
@@ -73,6 +77,18 @@ open class TestBaseWithProfile : TestBase() {
 
     @Mock lateinit var activePlugin: ActivePlugin
     @Mock lateinit var rh: ResourceHelper
+
+    /**
+     * Real English for the five owners `:shared:tests` can see, for the collaborators this base builds
+     * itself. They take a [app.aaps.core.interfaces.resources.TextResolver], and handing them the mocked
+     * [rh] meant an unstubbed string came back as its own name - that is how `result.comment` read
+     * "alreadyset" instead of "Already set".
+     *
+     * A subclass that needs a sixth owner builds its own with
+     * `generatedTextResolver("<owner>" to <Owner>StringsValues::textOf)`; its property initialiser runs
+     * after this one, so its registration wins.
+     */
+    val baseText: TextResolver = generatedTextResolver()
     @Mock lateinit var iobCobCalculator: IobCobCalculator
     @Mock lateinit var processedTbrEbData: ProcessedTbrEbData
     @Mock lateinit var fabricPrivacy: FabricPrivacy
@@ -105,6 +121,12 @@ open class TestBaseWithProfile : TestBase() {
 
         override fun getGlucoseStatusData(allowOldData: Boolean): GlucoseStatus? = glucoseStatusCalculatorSMB.getGlucoseStatusData(allowOldData)
 
+    }
+
+    /** The SMB switch with no scene running: the "Enable SMB" checkbox, which tests stub on [preferences] */
+    val smbSwitch = object : SmbSwitch {
+        override fun inForce(): SmbSwitch.State = SmbSwitch.State(preferences.get(BooleanKey.ApsUseSmb), sceneName = null)
+        override fun observe(): Flow<SmbSwitch.State> = flowOf(inForce())
     }
 
     private val injectors = mutableListOf<(Any) -> Unit>()
@@ -148,6 +170,8 @@ open class TestBaseWithProfile : TestBase() {
         whenever(context.obtainStyledAttributes(anyOrNull(), any(), any(), any())).thenReturn(typedArray)
         whenever(dateUtil.now()).thenReturn(now)
         whenever(activePlugin.activePump).thenReturn(testPumpPlugin)
+        // And the driver itself, as in the app. Code that works in pump units asks it (Pump.bolusStepSize).
+        whenever(activePlugin.activePumpInternal).thenReturn(testPumpPlugin)
         // Synchronous mirror of the running profile's insulin. Non-null by default so the many non-suspend
         // readers (concentration conversions) behave as if a profile is running; stub it to a StateFlow of
         // null in a test that needs the "nothing in force" path.
@@ -176,8 +200,6 @@ open class TestBaseWithProfile : TestBase() {
             originalCustomizedName = "",
             originalTimeshift = 0,
             originalPercentage = 100,
-            originalDuration = 0,
-            originalEnd = 0,
             iCfg = someICfg
         )
         effectiveProfile = ProfileSealed.EPS(effectiveProfileSwitch, activePlugin)
@@ -199,6 +221,11 @@ open class TestBaseWithProfile : TestBase() {
         // unstubbed enum comes back null from Mockito and anything reading it - the preference
         // platform filter, for one - fails on a non-null type rather than on its own logic.
         whenever(config.platform).thenReturn(AppPlatform.Android)
+        // Same reason, one type along: `appName` is a non-null TextRef, and `CommandExecutor` passes it
+        // straight into `rh.gs(...)`. The mocked resolver tolerated the null because a mock does not
+        // enforce parameter nullability; a real one throws on the way in. Stubbed here rather than in the
+        // one test that noticed, because every test that reaches that line has the same hole.
+        whenever(config.appName).thenReturn(TextRef.Literal("AAPS"))
 
         whenever(rh.gs(R.string.ok)).thenReturn("OK")
         whenever(rh.gs(R.string.error)).thenReturn("Error")
@@ -212,13 +239,12 @@ open class TestBaseWithProfile : TestBase() {
         whenever(ch.fromPump(any<PumpInsulin>(), any<Boolean>())).thenAnswer { it.getArgument<PumpInsulin>(0).cU }
         whenever(ch.fromPump(any<PumpRate>())).thenAnswer { it.getArgument<PumpRate>(0).cU }
         // Default U100 (concentration 1.0): IU<->cU conversions are identity so constraint/pump tests keep their
-        // real-value expectations. ConstraintsChecker folds pump cU caps via toPump/fromPump; SafetyPlugin asks
-        // for the (concentration-adjusted) bolus step via bolusStep (delegated to the active pump's native step).
+        // real-value expectations. ConstraintsChecker folds pump cU caps via toPump/fromPump.
         whenever(ch.concentration).thenReturn(1.0)
         whenever(ch.toPump(any<Double>())).thenAnswer { PumpInsulin(it.getArgument<Double>(0)) }
         whenever(ch.toPumpRate(any<Double>())).thenAnswer { PumpRate(it.getArgument<Double>(0)) }
         // Deliverable IU step: delegate to the active pump's configured bolusStep (U100 identity; tests that
-        // need a specific step set testPumpPlugin.pumpDescription.bolusStep). Real impl is amount-aware (Insight).
+        // need a specific step set testPumpPlugin.pumpDescription.bolusStep). The real one asks the active pump.
         whenever(ch.bolusStep(any<Double>())).thenAnswer { activePlugin.activePump.pumpDescription.bolusStep }
 
         // The TextRef counterpart of the gs(anyInt(), ...) table below. One helper covers both
@@ -322,8 +348,8 @@ open class TestBaseWithProfile : TestBase() {
             val arg3 = invocation.getArgument<String?>(3)
             String.format(rh.gs(string), arg1, arg2, arg3)
         }.whenever(rh).gs(anyInt(), anyString(), anyInt(), anyString())
-        pumpEnactResultProvider = { PumpEnactResultObject(rh) }
-        profileStoreProvider = { ProfileStoreObject(aapsLogger, activePlugin, rh, hardLimits, dateUtil) }
+        pumpEnactResultProvider = { PumpEnactResultObject(baseText) }
+        profileStoreProvider = { ProfileStoreObject(aapsLogger, activePlugin, baseText, hardLimits, dateUtil) }
         glucoseStatusCalculatorSMB = GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, DeltaCalculator(aapsLogger))
 
         whenever(ch.bolusProgressString(any<PumpInsulin>(), any<Boolean>())).thenReturn("AnyString")
@@ -341,7 +367,7 @@ open class TestBaseWithProfile : TestBase() {
         store.put(TESTPROFILENAME, JSONObject(validProfileJSON))
         json.put("defaultProfile", TESTPROFILENAME)
         json.put("store", store)
-        return ProfileStoreObject(aapsLogger, activePlugin, rh, hardLimits, dateUtil).with(Json.parseToJsonElement(json.toString()).jsonObject)
+        return ProfileStoreObject(aapsLogger, activePlugin, baseText, hardLimits, dateUtil).with(Json.parseToJsonElement(json.toString()).jsonObject)
     }
 
     fun getInvalidProfileStore1(): ProfileStore {
@@ -350,7 +376,7 @@ open class TestBaseWithProfile : TestBase() {
         store.put(TESTPROFILENAME, JSONObject(invalidProfileJSON))
         json.put("defaultProfile", TESTPROFILENAME)
         json.put("store", store)
-        return ProfileStoreObject(aapsLogger, activePlugin, rh, hardLimits, dateUtil).with(Json.parseToJsonElement(json.toString()).jsonObject)
+        return ProfileStoreObject(aapsLogger, activePlugin, baseText, hardLimits, dateUtil).with(Json.parseToJsonElement(json.toString()).jsonObject)
     }
 
     fun getInvalidProfileStore2(): ProfileStore {
@@ -360,6 +386,6 @@ open class TestBaseWithProfile : TestBase() {
         store.put("invalid", JSONObject(invalidProfileJSON))
         json.put("defaultProfile", TESTPROFILENAME + "invalid")
         json.put("store", store)
-        return ProfileStoreObject(aapsLogger, activePlugin, rh, hardLimits, dateUtil).with(Json.parseToJsonElement(json.toString()).jsonObject)
+        return ProfileStoreObject(aapsLogger, activePlugin, baseText, hardLimits, dateUtil).with(Json.parseToJsonElement(json.toString()).jsonObject)
     }
 }

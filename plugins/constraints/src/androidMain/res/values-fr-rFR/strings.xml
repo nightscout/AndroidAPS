@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- DST Helper -->
+    <string name="dst_in_24h_warning">Changement d\'heure d\'été/hiver dans moins de 24 heures</string>
     <string name="dst_loop_disabled_warning">Changement d\'heure dans moins de 3 heures - Boucle fermée désactivée</string>
     <!-- Storage constraint -->
     <string name="disk_full">Boucle désactivée ! Libérez au moins %1$d Mo du stockage interne !</string>
@@ -8,7 +9,7 @@
     <string name="application_expired">Application expirée</string>
     <string name="running_invalid_version">Nous avons détecté que vous utilisez une version invalide. Boucle désactivée !</string>
     <string name="versionavailable">Version %1$s disponible</string>
-    <string name="version_expire">La version %1$s expirera le %2$s et se transformera en mode AGB</string>
+    <string name="version_expire">La version %1$s expire le %2$s et passera en mode AGB</string>
     <!-- Signature verifier -->
     <!-- BG Quality -->
     <string name="recalculated_data_used">Données recalculées utilisées</string>
@@ -36,7 +37,6 @@
     <string name="loopenabled">Boucle activée</string>
     <string name="apsselected">APS Sélectionné</string>
     <string name="closedmodeenabled">Mode boucle fermée activé</string>
-    <string name="objectives_shortname">OBJ</string>
     <string name="description_objectives">Programme d’apprentissage</string>
     <string name="doyouwantresetstart">Voulez-vous réinitialiser le début de l\'objectif ? Vous risquez de perdre vos progrès.</string>
     <string name="objectives_button_unfinish">Réinitialiser l\'état terminé</string>

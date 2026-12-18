@@ -21,6 +21,7 @@ import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.plugins.sync.nsclientV3.DataSyncSelectorV3
+import app.aaps.plugins.sync.nsclientV3.FullSyncSources
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import app.aaps.plugins.sync.nsclientV3.ReceiverDelegate
@@ -40,6 +41,8 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mock
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import kotlin.reflect.KClass
 import kotlin.test.assertIs
@@ -58,6 +61,7 @@ internal class LoadTreatmentsWorkerTest : TestBaseWithProfile() {
     @Mock lateinit var nsClientSource: NSClientSource
     @Mock lateinit var nsIncomingDataProcessor: NsIncomingDataProcessor
     @Mock lateinit var nsClientRepository: NSClientRepository
+    @Mock lateinit var fullSyncSources: FullSyncSources
     @Mock lateinit var uiInteraction: UiInteraction
     @Mock lateinit var uel: UserEntryLogger
 
@@ -69,7 +73,7 @@ internal class LoadTreatmentsWorkerTest : TestBaseWithProfile() {
         TestListenableWorkerBuilder<LoadTreatmentsWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                    LoadTreatmentsWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadTreatmentsRunner(aapsLogger, nsClientV3Plugin, dateUtil, storeDataForDb, nsIncomingDataProcessor, nsClientRepository))
+                    LoadTreatmentsWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadTreatmentsRunner(aapsLogger, nsClientV3Plugin, dateUtil, storeDataForDb, nsIncomingDataProcessor, nsClientRepository, fullSyncSources))
             })
             .build()
 
@@ -83,7 +87,7 @@ internal class LoadTreatmentsWorkerTest : TestBaseWithProfile() {
         nsClientV3Plugin = NSClientV3Plugin(
             aapsLogger, rh, preferences, rxBus,
             receiverDelegate, config, dateUtil, dataSyncSelectorV3, persistenceLayer,
-            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock(), mock()
+            nsClientSource, storeDataForDb, decimalFormatter, l, nsClientRepository, uel, mock(), mock(), mock(), mock(), mock(), mock(), profileRepository, mock(), mock(), mock(), mock(), mock()
         )
         nsClientV3Plugin.newestDataOnServer = LastModified(LastModified.Collections())
     }
@@ -147,6 +151,29 @@ internal class LoadTreatmentsWorkerTest : TestBaseWithProfile() {
         val result = sut.doWorkAndLog()
 
         assertIs<ListenableWorker.Result.Success>(result)
+    }
+
+    /**
+     * A row of the page that could not be read is named in the NSClient log, and the load goes on with the
+     * rest. Before, one such row lost the whole page and ended the first load there (#5626).
+     */
+    @Test
+    fun `an unreadable treatment is logged and the load goes on`() = runTest(timeout = 30.seconds) {
+        val carbs = CA(timestamp = 10000, isValid = true, amount = 20.0, duration = 0, ids = IDs(nightscoutId = "nightscoutId"))
+        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
+        whenever(workContinuation.then(org.mockito.kotlin.any<OneTimeWorkRequest>())).thenReturn(workContinuation)
+        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
+        nsClientV3Plugin.lastLoadedSrvModified.collections.treatments = 0L // first load
+        nsClientV3Plugin.firstLoadContinueTimestamp.collections.treatments = now - 1000
+        nsClientV3Plugin.newestDataOnServer?.collections?.treatments = now // the server has newer data
+        sut = buildSut()
+        whenever(nsAndroidClient.getTreatmentsNewerThan(anyString(), anyInt()))
+            .thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(carbs.toNSCarbs()), unreadable = listOf("bad row")))
+
+        val result = sut.doWorkAndLog()
+
+        assertIs<ListenableWorker.Result.Success>(result)
+        verify(nsClientRepository).addLog("◄ SKIP", "bad row")
     }
 
     @Test
@@ -279,6 +306,8 @@ internal class LoadTreatmentsWorkerTest : TestBaseWithProfile() {
 
         assertIs<ListenableWorker.Result.Success>(result)
         org.mockito.kotlin.verify(storeDataForDb).storeTreatmentsToDb(fullSync = true)
+        // A Full sync on a master takes only the treatments of a master: they are looked for first
+        verifyBlocking(fullSyncSources) { load(nsAndroidClient) }
     }
 
     @Test

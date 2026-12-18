@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DST Helper -->
+    <string name="dst_in_24h_warning">Kesä- tai talviaika vaihtuu 24 tunnin sisällä</string>
+    <string name="dst_loop_disabled_warning">Kesä- tai talviaika vaihtui alle 3 tuntia sitten – closed loop poistettu käytöstä</string>
+    <!-- Storage constraint -->
+    <string name="disk_full">Vapauta vähintään %1$d Mt sisäisestä tallennustilasta! Loop poistettu käytöstä!</string>
+    <!-- Version Checker -->
+    <string name="application_expired">Sovellus on vanhentunut</string>
+    <string name="running_invalid_version">Havaitsimme, että käytät virheellistä versiota. Loop poistettu käytöstä!</string>
+    <string name="versionavailable">Versio %1$s saatavilla</string>
+    <string name="version_expire">Version %1$s voimassaolo päättyy %2$s, ja se siirtyy LGS-tilaan</string>
+    <!-- Signature verifier -->
+    <!-- BG Quality -->
+    <string name="recalculated_data_used">Uudelleenlaskettuja tietoja käytetty</string>
+    <string name="bg_too_close">Verensokeriarvot liian lähekkäin:\n%1$s\n%2$s</string>
+    <string name="a11y_bg_quality_recalculated">uudelleenlaskettu</string>
+    <string name="a11y_bg_quality_doubles">kaksoismerkinnät</string>
+    <string name="a11y_bg_quality_flat">Tasaiset tiedot. Katsotaan virheellisiksi</string>
+    <!-- Safety -->
+    <string name="limitingextendedbolus">Jatkettu bolus rajoitetaan %1$.1f U:hun, syy: %2$s</string>
+    <string name="limitingcarbs">Hiilihydraatit rajoitetaan %1$d g:aan, syy: %2$s</string>
+    <string name="safety">Turvallisuus</string>
+    <string name="pumpisnottempbasalcapable">Pumppu ei tue tilapäistä basaalia</string>
+    <string name="closed_loop_disabled_on_dev_branch">Käytössä dev-versio. Closed loop on poistettu käytöstä.</string>
+    <string name="closed_loop_disabled_with_eb">Closed loop poistettu käytöstä käynnissä olevan jatketun boluksen vuoksi</string>
+    <string name="smbalwaysdisabled">SMB aina ja hiilihydraattien jälkeen poistettu käytöstä, koska aktiivinen verensokerilähde ei tue edistynyttä suodatusta</string>
+    <string name="smbnotallowedinopenloopmode">SMB ei ole sallittu Open Loop -tilassa</string>
+    <string name="maxvalueinpreferences">asetusten maksimiarvo</string>
+    <string name="hardlimit">ehdoton raja</string>
+    <!-- Objectives -->
+    <string name="completed_well_done">Suoritettu, hienoa!</string>
+    <string name="not_completed_yet">Ei vielä suoritettu</string>
+    <string name="time_elapsed">Kulunut aika</string>
+    <string name="hasbgdata">Verensokeri saatavilla valitusta lähteestä</string>
+    <string name="synchaswritepermission">Synkronointipalvelulla on kirjoitusoikeus</string>
+    <string name="loopenabled">Loop käytössä</string>
+    <string name="apsselected">APS valittu</string>
+    <string name="closedmodeenabled">Closed Loop -tila käytössä</string>
+    <string name="description_objectives">Oppimisohjelma</string>
+    <string name="doyouwantresetstart">Haluatko nollata tehtävän aloituksen? Voit menettää edistymisesi.</string>
+    <string name="objectives_button_unfinish">Nollaa suoritettu tila</string>
+    <string name="objectives_button_unstart">Nollaa aloitettu tila</string>
+    <string name="bg_doubled_lgs">LGS-tila verensokerilähteen kaksoisarvojen vuoksi</string>
+</resources>

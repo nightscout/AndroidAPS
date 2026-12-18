@@ -8,12 +8,13 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.plugins.sync.nsclientV3.DataSyncSelectorV3
+import app.aaps.plugins.sync.nsclientV3.FullSyncSources
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientRepositoryImpl
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -33,6 +34,7 @@ internal class DataSyncWorkerTest : TestBase() {
     @Mock lateinit var dataSyncSelectorV3: DataSyncSelectorV3
     @Mock lateinit var activePlugin: ActivePlugin
     @Mock lateinit var nsClientV3Plugin: NSClientV3Plugin
+    @Mock lateinit var fullSyncSources: FullSyncSources
     @Mock lateinit var context: Context
 
     private lateinit var nsClientMvvmRepository: NSClientRepositoryImpl
@@ -43,7 +45,7 @@ internal class DataSyncWorkerTest : TestBase() {
         TestListenableWorkerBuilder<DataSyncWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                    DataSyncWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, DataSyncRunner(aapsLogger, dataSyncSelectorV3, activePlugin, nsClientV3Plugin, nsClientMvvmRepository))
+                    DataSyncWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, DataSyncRunner(aapsLogger, dataSyncSelectorV3, activePlugin, nsClientV3Plugin, nsClientMvvmRepository, fullSyncSources))
             })
             .build()
 
@@ -116,8 +118,10 @@ internal class DataSyncWorkerTest : TestBase() {
         val result = sut.doWorkAndLog()
 
         verify(nsClientV3Plugin).endFullSync()
+        // The next Full sync looks for the masters again
+        verify(fullSyncSources).clear()
         val logs = nsClientMvvmRepository.logList.value
-        assertThat(logs.any { it.action == "● RUN" && it.logText == "Full sync finished" }).isTrue()
+        assertThat(logs.any { it.action == "● RUN" && it.text == "Full sync finished" }).isTrue()
         assertIs<Success>(result)
     }
 
@@ -129,8 +133,8 @@ internal class DataSyncWorkerTest : TestBase() {
         sut.doWorkAndLog()
 
         val logs = nsClientMvvmRepository.logList.value
-        assertThat(logs.any { it.action == "► UPL" && it.logText == "Start" }).isTrue()
-        assertThat(logs.any { it.action == "► UPL" && it.logText == "End" }).isTrue()
+        assertThat(logs.any { it.action == "► UPL" && it.text == "Start" }).isTrue()
+        assertThat(logs.any { it.action == "► UPL" && it.text == "End" }).isTrue()
     }
 
     @Test
@@ -182,5 +186,6 @@ internal class DataSyncWorkerTest : TestBase() {
         sut.doWorkAndLog()
 
         verify(nsClientV3Plugin, never()).endFullSync()
+        verify(fullSyncSources, never()).clear()
     }
 }

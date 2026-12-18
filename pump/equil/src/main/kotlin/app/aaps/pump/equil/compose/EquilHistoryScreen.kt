@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -271,7 +272,7 @@ private fun PumpEventTab(events: List<PumpEventItem>) {
         }
     } else {
         LazyColumn(Modifier.fillMaxSize()) {
-            items(events, key = { "${it.timestamp}_${it::class.simpleName}_${it.hashCode()}" }) { item ->
+            items(events, key = { it.listKey }) { item ->
                 PumpEventRow(item)
                 HorizontalDivider()
             }

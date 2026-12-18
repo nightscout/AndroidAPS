@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.format.NumberFormat
+import app.aaps.core.data.model.GlucoseRange
+import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.keys.UnitType
 import app.aaps.core.keys.decimalPlaces
 import app.aaps.core.keys.interfaces.DoublePreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
@@ -18,12 +22,15 @@ import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.keys.step
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.LocalPreferences
+import app.aaps.core.ui.compose.LocalProfileUtil
 import app.aaps.core.ui.compose.isDuration
 import app.aaps.core.ui.compose.rangeText
+import app.aaps.core.ui.compose.roundToStep
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.core.ui.compose.unitLabel
 import app.aaps.core.ui.compose.valueFormat
+import kotlin.math.floor
 
 /**
  * Composable double preference for use inside card sections.
@@ -68,6 +75,18 @@ fun AdaptiveDoublePreferenceItem(
 
     // Get summary if available
     val summary = stringResourceOrNull(doubleKey.summary)
+
+    if (unitType == UnitType.GLUCOSE_RANGE) {
+        GlucoseRangeSlider(
+            doubleKey = doubleKey,
+            storedValue = value,
+            onStoredValueChange = { state.value = it },
+            title = stringResource(effectiveTitle),
+            summary = summary,
+            enabled = visibility.enabled
+        )
+        return
+    }
 
     // Use slider if min/max range is specified (not default extreme values)
     // Note: Double.MIN_VALUE is smallest positive value, not most negative
@@ -129,6 +148,66 @@ fun AdaptiveDoublePreferenceItem(
             },
             enabled = visibility.enabled,
             summary = { Text(summaryText) }
+        )
+    }
+}
+
+/**
+ * A glucose range ([UnitType.GLUCOSE_RANGE]) on a slider in the unit of the profile, with the unit shown.
+ * The key's min and max are mg/dL. The stored number keeps its old form (below 10 is mmol/L, from 10 up
+ * is mg/dL), see [GlucoseRange], so a client and a master of different versions read it the same way.
+ */
+@Composable
+private fun GlucoseRangeSlider(
+    doubleKey: DoublePreferenceKey,
+    storedValue: Double,
+    onStoredValueChange: (Double) -> Unit,
+    title: String,
+    summary: String?,
+    enabled: Boolean
+) {
+    val units = LocalProfileUtil.current.units
+    val theme = LocalPreferenceTheme.current
+    val isMgdl = units == GlucoseUnit.MGDL
+    val step = if (isMgdl) 1.0 else 0.1
+    // In mmol/L the top is rounded down to a step, so the slider never goes past the mg/dL limit.
+    val minDisplay = if (isMgdl) doubleKey.min else doubleKey.min * Constants.MGDL_TO_MMOLL
+    val maxDisplay = if (isMgdl) doubleKey.max else floor(doubleKey.max * Constants.MGDL_TO_MMOLL * 10.0) / 10.0
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(theme.padding)
+    ) {
+        TextWithSyncBadge(
+            text = title,
+            key = doubleKey,
+            style = theme.titleTextStyle,
+            color = theme.titleColor.let { if (enabled) it else it.copy(alpha = theme.disabledOpacity) }
+        )
+        if (summary != null) {
+            Text(
+                text = summary,
+                style = theme.summaryTextStyle,
+                color = theme.summaryColor.let { if (enabled) it else it.copy(alpha = theme.disabledOpacity) }
+            )
+        }
+        PreferenceSliderWithButtons(
+            value = GlucoseRange.toUnits(storedValue, units),
+            onValueChange = { newValue ->
+                if (enabled) {
+                    // Rounded to the step first, so a typed 2.46 or a slider position like 2.4999 is stored as 2.5.
+                    onStoredValueChange(GlucoseRange.fromUnits(roundToStep(newValue, step), units))
+                }
+            },
+            valueRange = minDisplay..maxDisplay,
+            step = step,
+            showValue = true,
+            valueFormat = if (isMgdl) NumberFormat.INTEGER else NumberFormat.DECIMAL_1,
+            unitLabel = if (isMgdl) CoreUiStrings.mgdl else CoreUiStrings.mmol,
+            dialogLabel = title,
+            dialogSummary = summary,
+            enabled = enabled
         )
     }
 }

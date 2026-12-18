@@ -48,8 +48,10 @@ interface StoreDataForDb {
 
     fun addToDeleteTreatment(payload: String): Boolean
     fun addToDeleteGlucoseValue(payload: String): Boolean
+    fun addToDeleteFood(payload: String): Boolean
 
     suspend fun updateDeletedGlucoseValuesInDb()
+    suspend fun updateDeletedFoodsInDb()
     suspend fun storeTreatmentsToDb(fullSync: Boolean)
     suspend fun updateDeletedTreatmentsInDb()
     suspend fun storeGlucoseValuesToDb()
@@ -57,16 +59,4 @@ interface StoreDataForDb {
     suspend fun storeFoodsToDb()
     fun scheduleNsIdUpdate()
     suspend fun updateNsIds()
-
-    /**
-     * Fire-and-forget request methods. Multiple rapid calls coalesce into a single
-     * collector run via a CONFLATED Channel — designed for WS callbacks where N
-     * arrivals only need 1 store cycle to drain the buffer.
-     */
-    fun requestStoreGlucoseValues()
-    fun requestStoreCalibrationEntries()
-    fun requestStoreTreatments(fullSync: Boolean)
-    fun requestStoreFoods()
-    fun requestUpdateDeletedTreatments()
-    fun requestUpdateDeletedGlucoseValues()
 }

@@ -1,6 +1,5 @@
 package app.aaps.plugins.sync.nsclientV3.clientcontrol
 
-import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.data.json.OrgJsonCompat.optJsonObjectCompat
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -27,11 +26,13 @@ import app.aaps.core.nssdk.localmodel.clientcontrol.AckPhase
 import app.aaps.core.nssdk.localmodel.clientcontrol.AckStatus
 import app.aaps.core.nssdk.localmodel.clientcontrol.BolusPreview
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientControlMessage
+import app.aaps.core.nssdk.localmodel.clientcontrol.PongPayload
 import app.aaps.core.nssdk.localmodel.clientcontrol.PrefEntry
 import app.aaps.core.nssdk.localmodel.clientcontrol.ProgressEnvelope
 import app.aaps.core.nssdk.localmodel.clientcontrol.ProgressPhase
 import app.aaps.core.nssdk.localmodel.clientcontrol.WizardDetailDto
 import app.aaps.core.nssdk.utils.ClientControlCrypto
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlRoundTrip.Companion.PROGRESS_WATCHDOG_MS
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlRoundTrip.Companion.PROPAGATION_MARGIN_MS
@@ -41,10 +42,6 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import kotlin.concurrent.Volatile
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -60,9 +57,15 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Client-side round-trip coordinator: sends a command via [ClientControlPublisher.publishTracked] and
@@ -91,8 +94,9 @@ class ClientControlRoundTrip(
     private val rh: TextResolver,
     private val bolusProgressData: BolusProgressData,
     private val aapsLogger: AAPSLogger,
-    // Plain CoroutineScope, not @ApplicationScope: that qualifier is javax and cannot appear in
-    // commonMain. AppCoroutineBindings.unqualifiedAppScope provides the same scope unqualified.
+    private val masterDocVerifier: MasterDocVerifier,
+    // Plain CoroutineScope, the same object as @ApplicationScope:
+    // AppCoroutineBindings.unqualifiedAppScope provides the same scope unqualified.
     private val appScope: CoroutineScope
 ) : ClientControlActionDispatcher {
 
@@ -171,8 +175,7 @@ class ClientControlRoundTrip(
         }
         val clientId = pairingRepository.currentPairing()?.clientId ?: return
         if (ack.clientId != clientId) return // ack for a different client sharing this NS
-        val secret = pairingRepository.secretBytesOrNull() ?: return
-        if (!ClientControlCrypto.verifyAck(secret, ack)) {
+        if (!signedByMaster { ClientControlCrypto.verifyAck(it, ack) }) {
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: ACK signature invalid (counter=${ack.commandCounter})")
             return
         }
@@ -181,6 +184,11 @@ class ClientControlRoundTrip(
         // for the next devicestatus heartbeat.
         nsClientV3Plugin().bumpMasterSignal(dateUtil.now())
         nsClientRepository.addLog("◄ CLIENTCTL", "ack ${ack.phase}/${ack.status} counter=${ack.commandCounter}" + (ack.reason?.let { " ($it)" } ?: ""))
+        // A pong carries the master's key for its settings docs. Other payloads (a prepared bolus, a failure text) have
+        // no such field, or are not JSON at all.
+        if (ack.phase == AckPhase.Done && ack.status == AckStatus.Ok)
+            ack.payload?.let { runCatching { json.decodeFromString(PongPayload.serializer(), it) }.getOrNull() }?.signingKey
+                ?.let { masterDocVerifier.keepKey(it) }
         // A late Delivery/Failed ack relays an async bolus failure the master only learned AFTER its Done ack —
         // raise an URGENT alarm here. It is NOT a round-trip response (the commit already terminated), so it does
         // not feed ackEvents; the master itself alarmed locally too (executor, phase 1a).
@@ -214,8 +222,7 @@ class ClientControlRoundTrip(
         }
         val clientId = pairingRepository.currentPairing()?.clientId ?: return
         if (env.clientId != clientId) return // progress for a different client sharing this NS
-        val secret = pairingRepository.secretBytesOrNull() ?: return
-        if (!ClientControlCrypto.verifyProgress(secret, env)) {
+        if (!signedByMaster { ClientControlCrypto.verifyProgress(it, env) }) {
             aapsLogger.error(LTag.NSCLIENT, "ClientControl: progress signature invalid")
             return
         }
@@ -231,7 +238,11 @@ class ClientControlRoundTrip(
             }
 
             ProgressPhase.Complete -> {
-                cancelProgressWatchdog(); bolusProgressData.completeAndAutoClear()
+                cancelProgressWatchdog()
+                // The master's last values. The Active frames are throttled to one per second, so the last
+                // delivered amount often comes only here; without it the dialog ends on the amount before.
+                bolusProgressData.updateProgress(env.percent, TextRef.Literal(env.status), PumpInsulin(env.delivered))
+                bolusProgressData.completeAndAutoClear()
             }
 
             ProgressPhase.Cleared  -> {
@@ -276,6 +287,17 @@ class ClientControlRoundTrip(
     suspend fun sendPing() {
         publisher.publishTracked(ClientControlMessage.Ping, dateUtil.now() + PING_TTL_MS, wantsAck = true)
     }
+
+    /**
+     * The hello with a key exchange, when this pairing's secret is still to be replaced and no exchange is waiting for
+     * its answer: a new pairing (from a QR code too, which could not say hello before it reached Nightscout), or one
+     * made before the key exchange existed. Answered by a key doc, no ACK. Null when none was due. Called on each
+     * connect and before each probe, which can run at the same time: the lock keeps it to one hello.
+     */
+    suspend fun sendHelloIfDue(): ClientControlSendResult? = helloMutex.withLock {
+        if (pairingRepository.needsKeyExchange(dateUtil.now())) publisher.publishHello() else null
+    }
+    private val helloMutex = Mutex()
 
     // The single app-level modal signal (progress + label), fed by every run()/execute() regardless of
     // feature. Hosted once in ComposeMainActivity; round-trips are single-in-flight so at most one shows.
@@ -352,6 +374,8 @@ class ClientControlRoundTrip(
                 is ClientControlActionDispatcher.Command.ScenePrepare   -> ClientControlMessage.ScenePrepare(command.sceneId, command.durationMinutes)
                 is ClientControlActionDispatcher.Command.SceneCommit    -> ClientControlMessage.SceneCommit(command.bolusId)
                 is ClientControlActionDispatcher.Command.SceneStop      -> ClientControlMessage.SceneStop(command.triggerChain)
+                is ClientControlActionDispatcher.Command.SceneChangePrepare -> with(command.change) { ClientControlMessage.SceneChangePrepare(endsAt, profilePercentage, targetMgdl, smb) }
+                is ClientControlActionDispatcher.Command.SceneChangeCommit -> ClientControlMessage.SceneChangeCommit(command.bolusId)
                 is ClientControlActionDispatcher.Command.BolusPrepare   -> ClientControlMessage.BolusPrepare(command.guid)
                 is ClientControlActionDispatcher.Command.BolusCommit    -> ClientControlMessage.BolusCommit(command.bolusId, command.asAdvisor, command.correctionU)
                 is ClientControlActionDispatcher.Command.WizardPrepare  -> with(command.inputs) {
@@ -359,6 +383,7 @@ class ClientControlRoundTrip(
                 }
 
                 is ClientControlActionDispatcher.Command.BatchPrepare   -> ClientControlMessage.BatchPrepare(command.actions.map { it.toDto() })
+                is ClientControlActionDispatcher.Command.EatReminderControl -> ClientControlMessage.EatReminderControl(command.action.name)
             }
             // A pump-direct commit waits the longer window (the master blocks on the pump); everything else is fast-or-never.
             val ttl = if (command is ClientControlActionDispatcher.Command.BolusCommit && command.pumpDirect) PUMP_ROUND_TRIP_TTL_MS else ROUND_TRIP_TTL_MS
@@ -450,9 +475,23 @@ class ClientControlRoundTrip(
         val ackObj = doc.optJsonObjectCompat("ack") ?: return null
         val ack = runCatching { json.decodeFromJsonElement(AckEnvelope.serializer(), ackObj) }.getOrNull() ?: return null
         if (ack.clientId != clientId || ack.commandCounter != counter || ack.phase != AckPhase.Done) return null
-        val secret = pairingRepository.secretBytesOrNull() ?: return null
-        if (!ClientControlCrypto.verifyAck(secret, ack)) return null
+        if (!signedByMaster { ClientControlCrypto.verifyAck(it, ack) }) return null
         return doneOutcome(ack)
+    }
+
+    /**
+     * True when [verify] passes with the pairing secret, or with the one before the key exchange replaced it: the
+     * master signs with the old one until it has seen this phone use the new one. The first answer signed with the new
+     * secret ends that.
+     */
+    private suspend fun signedByMaster(verify: (ByteArray) -> Boolean): Boolean {
+        val secrets = pairingRepository.verificationSecrets()
+        val current = secrets.firstOrNull() ?: return false
+        if (verify(current)) {
+            if (secrets.size > 1) pairingRepository.forgetPreviousSecret()
+            return true
+        }
+        return secrets.drop(1).any(verify)
     }
 }
 

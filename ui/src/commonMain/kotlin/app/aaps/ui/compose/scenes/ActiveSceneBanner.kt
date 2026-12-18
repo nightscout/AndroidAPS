@@ -5,16 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,16 +14,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.aaps.core.data.model.ActiveSceneState
+import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.objects.extensions.tickerFlow
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.LocalDateUtil
-import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
+import app.aaps.core.ui.compose.LocalClientRole
+import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.stringResource
-import app.aaps.ui.UiStrings
+import app.aaps.ui.compose.overview.OverviewBannerCard
 
 /**
  * Banner showing the currently active scene with name, time remaining, progress, and End button.
@@ -46,9 +37,12 @@ fun ActiveSceneBanner(
     activeState: ActiveSceneState?,
     expired: Boolean = false,
     onEndClick: () -> Unit,
+    /** A tap on the banner of a running scene: opens the scenes sheet, where the scene can be changed */
+    onClick: () -> Unit = {},
     onDismiss: () -> Unit = {},
     formatDuration: (Long) -> String,
     endEnabled: Boolean = true,
+    chainTargetName: String? = null,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -61,9 +55,11 @@ fun ActiveSceneBanner(
                 state = state,
                 expired = expired,
                 onEndClick = onEndClick,
+                onClick = onClick,
                 onDismiss = onDismiss,
                 formatDuration = formatDuration,
                 endEnabled = endEnabled,
+                chainTargetName = chainTargetName,
                 modifier = modifier
             )
         }
@@ -75,9 +71,12 @@ internal fun ActiveSceneBannerContent(
     state: ActiveSceneState,
     expired: Boolean = false,
     onEndClick: () -> Unit,
+    onClick: () -> Unit = {},
     onDismiss: () -> Unit = {},
     formatDuration: (Long) -> String = { ms -> "${(ms / 60000L).toInt()}m" },
     endEnabled: Boolean = true,
+    /** Name of the scene that starts when this one ends; null when there is none (or it was deleted). */
+    chainTargetName: String? = null,
     modifier: Modifier = Modifier
 ) {
     val dateUtil = LocalDateUtil.current
@@ -93,71 +92,39 @@ internal fun ActiveSceneBannerContent(
     val remainingMs = state.remainingMs(now)
     val totalMs = state.durationMs
 
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)
-    ) {
-        Column(modifier = Modifier.padding(AapsSpacing.large)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = SceneIcons.fromKey(state.scene.icon).icon,
-                    contentDescription = null,
-                    tint = if (expired) MaterialTheme.colorScheme.onSurfaceVariant else AapsTheme.elementColors.scene,
-                    modifier = Modifier.size(AapsSpacing.chipIconSize)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.scene.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (expired) MaterialTheme.colorScheme.onSurfaceVariant else AapsTheme.elementColors.scene
-                    )
-                    if (expired) {
-                        Text(
-                            text = stringResource(CoreUiStrings.scene_ended),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (remainingMs != null && remainingMs > 0 && totalMs > 0) {
-                        Text(
-                            text = formatDuration(remainingMs),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(CoreUiStrings.scene_active),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+    val status = when {
+        expired                                              -> stringResource(CoreUiStrings.scene_ended)
+        remainingMs != null && remainingMs > 0 && totalMs > 0 -> formatDuration(remainingMs)
+        else                                                 -> stringResource(CoreUiStrings.scene_active)
+    }
+    // What the scene sets in motion when it ends, as the scene list shows it
+    val chain = if (!expired && chainTargetName != null) stringResource(CoreUiStrings.scene_chain_indicator, chainTargetName) else null
+    // The follow-up did not start. Only here: the scene is over, so there is no notification saying it.
+    val skipped = state.chainSkipReason?.takeIf { expired }?.let { stringResource(CoreUiStrings.scene_chain_skipped_line, it) }
+    OverviewBannerCard(
+        icon = SceneIcons.fromKey(state.scene.icon).icon,
+        color = if (expired) MaterialTheme.colorScheme.onSurfaceVariant else AapsTheme.elementColors.scene,
+        title = state.scene.name,
+        lines = listOfNotNull(status, chain, skipped),
+        // Progress bar (only if duration-based and not expired)
+        progress = if (!expired && remainingMs != null && totalMs > 0) 1f - (remainingMs.toFloat() / totalMs.toFloat()) else null,
+        modifier = modifier,
+        // An ended scene has nothing to change: only Close
+        onClick = onClick.takeIf { !expired },
+        trailing = {
+            if (expired) {
+                FilledTonalButton(onClick = onDismiss) {
+                    Text(stringResource(CoreUiStrings.close))
                 }
-                if (expired) {
-                    FilledTonalButton(onClick = onDismiss) {
-                        Text(stringResource(CoreUiStrings.close))
-                    }
-                } else {
-                    // Active scene's End button — disabled on AAPSCLIENT while WS is down,
-                    // since the scene_stop envelope can't reach the master. Master is the
-                    // authoritative actor; locally faking "ended" would desync the chip.
-                    FilledTonalButton(onClick = onEndClick, enabled = endEnabled) {
-                        Text(stringResource(CoreUiStrings.scene_deactivate))
-                    }
+            } else if (LocalClientRole.current.allows(ElementType.SCENE.role)) {
+                // Active scene's End button — disabled on AAPSCLIENT while WS is down,
+                // since the scene_stop envelope can't reach the master. Master is the
+                // authoritative actor; locally faking "ended" would desync the chip.
+                // Not shown at all for a role the master would refuse it for.
+                FilledTonalButton(onClick = onEndClick, enabled = endEnabled) {
+                    Text(stringResource(CoreUiStrings.scene_deactivate))
                 }
-            }
-            // Progress bar (only if duration-based and not expired)
-            if (!expired && remainingMs != null && totalMs > 0) {
-                LinearProgressIndicator(
-                    progress = { 1f - (remainingMs.toFloat() / totalMs.toFloat()) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = AapsSpacing.medium)
-                )
             }
         }
-    }
+    )
 }

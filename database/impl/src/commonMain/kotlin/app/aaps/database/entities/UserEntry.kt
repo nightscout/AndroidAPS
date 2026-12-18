@@ -127,6 +127,7 @@ data class UserEntry(
         RUNNING_MODE_UPDATED,
         SCENE_ACTIVATED,
         SCENE_DEACTIVATED,
+        SCENE_CHANGED,
         REMOTE_CONFIG_CHANGED,
         UNKNOWN
         ;
@@ -184,6 +185,7 @@ data class UserEntry(
         DanaRv2,
         DanaRS,
         DanaI,
+        DanaI2,
         DiaconnG8,
         Insight,
         Combo,

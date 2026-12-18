@@ -26,6 +26,23 @@ class BatchActionMappingTest {
         assertThat(original.toDto().toDomain()).isEqualTo(original)
     }
 
+    /** The carbs dialog's "time to eat" timer is started by the master, so its flag must reach it. */
+    @Test
+    fun bolusRoundTripsTheEatReminderFlag() {
+        val original = BatchAction.Bolus(
+            insulin = 0.0, carbs = 30, carbsTimeOffsetMinutes = 20, carbsDurationHours = 0,
+            recordOnly = false, notes = "", timestamp = 0L, iCfg = null, alarm = true
+        )
+        assertThat(original.toDto().toDomain()).isEqualTo(original)
+    }
+
+    /** An older client does not send the flag: no timer, as before. */
+    @Test
+    fun aBolusWithoutTheFlagHasNoEatReminder() {
+        val fromOlderClient = BatchActionDto(type = BatchActionDto.TYPE_BOLUS, carbs = 30, carbsTimeOffsetMinutes = 20)
+        assertThat((fromOlderClient.toDomain() as BatchAction.Bolus).alarm).isFalse()
+    }
+
     @Test
     fun tempBasalPercentRoundTrips() {
         val original = BatchAction.TempBasal(rate = 150.0, isPercent = true, durationMinutes = 30)
@@ -90,6 +107,18 @@ class BatchActionMappingTest {
         assertThat(back.notes).isEqualTo("n")
         // No insulin asked of the user → the master resolves the one in force (or refuses).
         assertThat(back.iCfg).isNull()
+        // No time picked on the client → 0, and the master stamps its own clock.
+        assertThat(back.timestamp).isEqualTo(0L)
+    }
+
+    @Test
+    fun profileSwitchRoundTripsThePickedTime() {
+        // The time the user picked on a client has to reach the master, or a relayed switch is applied
+        // immediately instead of at that time (issue #5239). The master bounds the value itself.
+        val picked = 1_700_000_000_000L
+        val original = BatchAction.ProfileSwitch(percentage = 100, timeShiftHours = 0, durationMinutes = 0, profileName = "Lunch", timestamp = picked)
+        val back = original.toDto().toDomain() as BatchAction.ProfileSwitch
+        assertThat(back.timestamp).isEqualTo(picked)
     }
 
     @Test
@@ -168,5 +197,90 @@ class BatchActionMappingTest {
     fun therapyEventEditWithUnknownTypeMapsToNull() {
         // An unknown/unparseable teType drops the action (the master's no-action guard then rejects an empty batch).
         assertThat(BatchActionDto(type = BatchActionDto.TYPE_THERAPY_EVENT_EDIT, teType = "NOT_A_TYPE").toDomain()).isNull()
+    }
+
+    @Test
+    fun removeSendsOnlyTheNightscoutIds() {
+        // A local database id means nothing on the master, so it must not travel. A record without a Nightscout id
+        // arrives as a ref without any id: the master finds nothing for it and counts it in its confirmation.
+        val original = BatchAction.Remove(
+            BatchAction.Remove.Kind.CARBS,
+            listOf(BatchAction.Remove.Ref(nsId = "ns1", localId = 11L), BatchAction.Remove.Ref(nsId = null, localId = 12L))
+        )
+
+        val dto = original.toDto()
+
+        assertThat(dto.nsIds).containsExactly("ns1")
+        assertThat(dto.localOnlyCount).isEqualTo(1)
+        assertThat(dto.toDomain()).isEqualTo(
+            BatchAction.Remove(BatchAction.Remove.Kind.CARBS, listOf(BatchAction.Remove.Ref(nsId = "ns1"), BatchAction.Remove.Ref(nsId = null)))
+        )
+    }
+
+    @Test
+    fun removeOfEveryKindRoundTripsTheKind() {
+        BatchAction.Remove.Kind.entries.forEach { kind ->
+            val original = BatchAction.Remove(kind, listOf(BatchAction.Remove.Ref(nsId = "id")))
+            assertThat(original.toDto().toDomain()).isEqualTo(original)
+        }
+    }
+
+    @Test
+    fun removeWithUnknownKindMapsToNull() {
+        assertThat(BatchActionDto(type = BatchActionDto.TYPE_REMOVE, recordKind = "NOT_A_KIND", nsIds = listOf("a")).toDomain()).isNull()
+    }
+
+    @Test
+    fun removeWithAHugeLocalOnlyCountIsBounded() {
+        val removal = BatchActionDto(type = BatchActionDto.TYPE_REMOVE, recordKind = "BOLUS", localOnlyCount = Int.MAX_VALUE).toDomain() as BatchAction.Remove
+        assertThat(removal.records.size).isAtMost(10_000)
+    }
+
+    @Test
+    fun removeStartEventsRoundTrips() {
+        assertThat(BatchAction.RemoveStartEvents.toDto().toDomain()).isEqualTo(BatchAction.RemoveStartEvents)
+    }
+
+    @Test
+    fun calibrationRoundTrips() {
+        val original = BatchAction.Calibration(glucoseMgdl = 123.0)
+        assertThat(original.toDto().toDomain()).isEqualTo(original)
+    }
+
+    @Test
+    fun calibrationWithoutGlucoseMapsToNull() {
+        assertThat(BatchActionDto(type = BatchActionDto.TYPE_CALIBRATION).toDomain()).isNull()
+    }
+
+    @Test
+    fun foodSaveRoundTripsWithTheNightscoutIdOnly() {
+        // The local id means nothing on the master: only the Nightscout id travels.
+        val original = BatchAction.FoodSave(
+            food = BatchAction.Remove.Ref(nsId = "f1", localId = 4L), name = "Apple", category = "Fruit", subCategory = null,
+            portion = 150.0, unit = "pcs", carbs = 14, fat = null, protein = 1, energy = 200
+        )
+
+        assertThat(original.toDto().toDomain()).isEqualTo(original.copy(food = BatchAction.Remove.Ref(nsId = "f1")))
+    }
+
+    @Test
+    fun aNewFoodRoundTripsWithoutAReference() {
+        val original = BatchAction.FoodSave(
+            food = null, name = "Pear", category = null, subCategory = null, portion = 100.0, unit = "g", carbs = 9,
+            fat = 0, protein = null, energy = null
+        )
+
+        assertThat(original.toDto().toDomain()).isEqualTo(original)
+    }
+
+    @Test
+    fun aFoodSaveWithoutANameMapsToNull() {
+        assertThat(BatchActionDto(type = BatchActionDto.TYPE_FOOD_SAVE, foodName = " ").toDomain()).isNull()
+        assertThat(BatchActionDto(type = BatchActionDto.TYPE_FOOD_SAVE).toDomain()).isNull()
+    }
+
+    @Test
+    fun aFoodSaveForMoreThanOneFoodMapsToNull() {
+        assertThat(BatchActionDto(type = BatchActionDto.TYPE_FOOD_SAVE, foodName = "Apple", nsIds = listOf("a", "b")).toDomain()).isNull()
     }
 }

@@ -9,6 +9,7 @@ import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.model.SceneEndAction
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
+import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.ProfileRepository
@@ -26,9 +27,11 @@ import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.objects.extensions.profileNames
 import app.aaps.core.objects.extensions.toScenes
+import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.interfaces.ClientRole
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.clientcontrol.failText
-import app.aaps.ui.UiStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -63,7 +66,8 @@ class SceneListViewModel(
     private val config: Config,
     private val sceneActions: SceneActions,
     private val sceneChainTargetResolver: SceneChainResolver,
-    private val nsClient: NsClient
+    private val nsClient: NsClient,
+    private val preferences: Preferences
 ) : ViewModel() {
 
     /** All defined scenes. */
@@ -101,8 +105,11 @@ class SceneListViewModel(
      * the user sees the most actionable explanation first.
      */
     val editLockReasons: StateFlow<Map<String, String?>> =
-        combine(scenes, activeSceneState, masterReachable) { sceneList, active, reachable ->
-            val masterReason = if (!reachable) rh.gs(if (!nsClient.masterControlAllowed.value) CoreUiStrings.scene_lock_reason_control_disabled else CoreUiStrings.scene_lock_reason_master_offline) else null
+        combine(scenes, activeSceneState, masterReachable, nsClient.clientRole) { sceneList, active, reachable, role ->
+            val masterReason = if (!reachable) rh.gs(if (!nsClient.masterControlAllowed.value) CoreUiStrings.scene_lock_reason_control_disabled else CoreUiStrings.scene_lock_reason_master_offline)
+            // Scenes are presets: changing them is an admin's (running them is a caregiver's).
+            else if (!role.allows(ClientRole.Admin)) rh.gs(CoreUiStrings.clientcontrol_fail_not_allowed_for_role)
+            else null
             val activeReason = rh.gs(CoreUiStrings.scene_lock_reason_scene_active)
             sceneList.associate { scene ->
                 scene.id to (masterReason ?: if (scene.id == active?.scene?.id) activeReason else null)
@@ -168,10 +175,8 @@ class SceneListViewModel(
         return invalid
     }
 
-    /** Format minutes as human-readable duration using DateUtil */
-    fun formatMinutes(minutes: Int): String =
-        if (minutes == 0) rh.gs(CoreUiStrings.scene_duration_indefinite)
-        else dateUtil.niceTimeScalar(minutes * 60_000L, rh)
+    /** "3 actions, 2 h" - see [sceneSummary]. */
+    fun summary(scene: Scene): String = sceneSummary(scene, rh)
 
     // --- Dialog state ---
 
@@ -227,8 +232,11 @@ class SceneListViewModel(
                 is ActionProgress.Prepared -> _dialogState.value =
                     DialogState.ConfirmActivation(scene, prepared.lines.map { it.text }, conflicts, prepared.id)
 
+                // A client's round-trip failure already showed on the app-level modal, with the master's own text;
+                // only the offline block comes here without one.
                 is ActionProgress.Rejected ->
-                    _dialogState.value = DialogState.ValidationError(prepared.detail ?: rh.gs(prepared.reason.failText()))
+                    if (!config.AAPSCLIENT || prepared.reason.isNotDeliveryError())
+                        _dialogState.value = DialogState.ValidationError(prepared.detail ?: rh.gs(prepared.reason.failText()))
 
                 else                       -> Unit // Unconfirmed → the round-trip's app-level modal already showed it
             }
@@ -256,7 +264,7 @@ class SceneListViewModel(
     fun requestDeactivation() {
         val activeState = activeSceneManager.getActiveState() ?: return
         viewModelScope.launch {
-            val revertSummaries = buildRevertSummaries(activeState)
+            val revertSummaries = activeState.revertSummaries(rh, preferences.get(BooleanKey.ApsUseSmb))
             // Same chain detection MainViewModel.requestSceneDeactivation uses. On master we want
             // the runtime-aware check (don't offer chain when loop suspended / pump down /
             // profile cleared); on AAPSClient we use the catalog-only check (local runtime
@@ -344,44 +352,5 @@ class SceneListViewModel(
         }
 
         return conflicts
-    }
-
-    private fun buildRevertSummaries(activeState: ActiveSceneState): List<String> {
-        val summaries = mutableListOf<String>()
-        var hasCarePortal = false
-
-        for (action in activeState.scene.actions) {
-            when (action) {
-                is SceneAction.TempTarget      -> {
-                    summaries.add(rh.gs(CoreUiStrings.scene_revert_tt))
-                }
-
-                is SceneAction.ProfileSwitch   -> {
-                    summaries.add(rh.gs(CoreUiStrings.scene_revert_profile))
-                }
-
-                is SceneAction.SmbToggle       -> {
-                    val wasEnabled = activeState.priorSmb ?: true
-                    summaries.add(
-                        if (wasEnabled) rh.gs(CoreUiStrings.scene_revert_smb_on)
-                        else rh.gs(CoreUiStrings.scene_revert_smb_off)
-                    )
-                }
-
-                is SceneAction.LoopModeChange  -> {
-                    summaries.add(rh.gs(CoreUiStrings.scene_revert_loop_mode))
-                }
-
-                is SceneAction.CarePortalEvent -> {
-                    hasCarePortal = true
-                }
-            }
-        }
-
-        if (hasCarePortal) {
-            summaries.add(rh.gs(CoreUiStrings.scene_careportal_no_revert))
-        }
-
-        return summaries
     }
 }

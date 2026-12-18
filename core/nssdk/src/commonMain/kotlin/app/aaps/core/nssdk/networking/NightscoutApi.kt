@@ -1,5 +1,7 @@
 package app.aaps.core.nssdk.networking
 
+import app.aaps.core.nssdk.localmodel.authorization.NSAuthRole
+import app.aaps.core.nssdk.localmodel.authorization.NSAuthSubject
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.core.nssdk.remotemodel.NSResponse
 import app.aaps.core.nssdk.remotemodel.RemoteCreateUpdateResponse
@@ -18,6 +20,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.takeFrom
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
@@ -141,7 +144,8 @@ internal class NightscoutApi(
 
     // ---------------------------------------------------------------- treatments
 
-    private val treatmentListSerializer = NSResponse.serializer(ListSerializer(RemoteTreatment.serializer()))
+    // Row by row: one unreadable treatment must not lose the rest of its page, see RowByRowListSerializer
+    private val treatmentListSerializer = NSResponse.serializer(RowByRowListSerializer(RemoteTreatment.serializer()))
 
     suspend fun getTreatmentsNewerThan(createdAt: String, limit: Int) = call(HttpMethod.Get, treatmentListSerializer) {
         nsUrl("v3", "treatments") {
@@ -154,6 +158,21 @@ internal class NightscoutApi(
     suspend fun getTreatmentsModifiedSince(from: Long, limit: Int) = call(HttpMethod.Get, treatmentListSerializer) {
         nsUrl("v3", "treatments", "history", from.toString()) {
             encodedParameters.append("limit", limit.toString())
+        }
+    }
+
+    /**
+     * One treatment with a pump serial, written through API v3 (srvCreated) by a subject not in [excluded]; only its
+     * subject is read. Nightscout keeps one filter per field, so "has a subject" is asked as "written through API v3":
+     * only those records have a subject. The list is quoted, so a name like "123" stays text.
+     */
+    suspend fun findPumpRecordSubject(excluded: List<String>) = call(HttpMethod.Get, jsonObjectListSerializer) {
+        nsUrl("v3", "treatments") {
+            encodedParameters.append("pumpSerial\$re", ".")
+            encodedParameters.append("srvCreated\$gt", "0")
+            if (excluded.isNotEmpty()) encodedParameters.append("subject\$nin", "'${excluded.joinToString("|")}'".encodeURLParameter())
+            encodedParameters.append("fields", "subject")
+            encodedParameters.append("limit", "1")
         }
     }
 
@@ -179,9 +198,11 @@ internal class NightscoutApi(
             nsUrl("v3", "devicestatus"); jsonBody(remoteDeviceStatus)
         }
 
-    suspend fun getDeviceStatusModifiedSince(from: Long) =
+    suspend fun getDeviceStatusModifiedSince(from: Long, limit: Int) =
         call(HttpMethod.Get, NSResponse.serializer(ListSerializer(RemoteDeviceStatus.serializer()))) {
-            nsUrl("v3", "devicestatus", "history", from.toString())
+            nsUrl("v3", "devicestatus", "history", from.toString()) {
+                encodedParameters.append("limit", limit.toString())
+            }
         }
 
     // ---------------------------------------------------------------- food
@@ -197,25 +218,24 @@ internal class NightscoutApi(
         }
 
     /**
-     * Food update and delete **deliberately do not send a request. Do not "fix" these.**
+     * Change the food [identifier]. [changes] holds only the fields to change: Nightscout refuses a change of
+     * `date`, `app` and the other fields it does not let a client change, and a food written by the Nightscout
+     * food editor has no `date` that AAPS could send back unchanged. Nightscout 15.0.9 or newer only: before it,
+     * a food written by the editor was not found by its identifier (#5675).
      *
-     * The Retrofit versions declared an `{identifier}` parameter that was missing from the path, so
-     * Retrofit refused to build them and no request was ever made - the throw is swallowed by the
-     * broad catch in `NSClientV3Plugin`, and food edits have never synced. The matching endpoint is
-     * broken on the Nightscout side, so sending would not help.
-     *
-     * Writing the "obvious" URL here would turn "never sends" into `PATCH /api/v3/food` and
-     * `DELETE /api/v3/food` **with no identifier** - a request against the whole collection on a
-     * live Nightscout. So the local failure is reproduced on purpose, keeping today's behaviour.
-     * When Nightscout supports these, change both sides together.
+     * The identifier is required and goes into the path. Without it the request would address the whole
+     * collection.
      */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun updateFood(remoteFood: RemoteFood, identifier: String): NsHttpResponse<RemoteCreateUpdateResponse> =
-        error("v3/food update is not supported by Nightscout - no request is sent, see NightscoutApi.updateFood")
+    suspend fun updateFood(changes: JsonObject, identifier: String) =
+        call(HttpMethod.Patch, RemoteCreateUpdateResponse.serializer()) {
+            nsUrl("v3", "food", identifier); jsonBody(changes)
+        }
 
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun deleteFood(identifier: String): NsHttpResponse<RemoteCreateUpdateResponse> =
-        error("v3/food delete is not supported by Nightscout - no request is sent, see NightscoutApi.updateFood")
+    /** Delete the food [identifier]. Nightscout keeps it, marked as deleted, so that the change reaches every client. */
+    suspend fun deleteFood(identifier: String) =
+        call(HttpMethod.Delete, RemoteCreateUpdateResponse.serializer()) {
+            nsUrl("v3", "food", identifier)
+        }
 
     // ---------------------------------------------------------------- profile
 
@@ -282,4 +302,32 @@ internal class NightscoutApi(
                 permanent?.let { encodedParameters.append("permanent", it.toString()) }
             }
         }
+
+    // ---------------------------------------------------------------- authorization (API v2, admin token only)
+
+    // API v2 answers plain JSON, not the `{status, result}` wrapper of API v3.
+
+    suspend fun getAuthRoles() =
+        call(HttpMethod.Get, ListSerializer(NSAuthRole.serializer())) { nsUrl("v2", "authorization", "roles") }
+
+    suspend fun createAuthRole(role: NSAuthRole) =
+        call(HttpMethod.Post, NSAuthRole.serializer()) { nsUrl("v2", "authorization", "roles"); jsonBody(role) }
+
+    /** Replaces the whole stored role that has the same `_id`. */
+    suspend fun updateAuthRole(role: NSAuthRole) =
+        call(HttpMethod.Put, NSAuthRole.serializer()) { nsUrl("v2", "authorization", "roles"); jsonBody(role) }
+
+    suspend fun getAuthSubjects() =
+        call(HttpMethod.Get, ListSerializer(NSAuthSubject.serializer())) { nsUrl("v2", "authorization", "subjects") }
+
+    /** Answers the stored subject with its new `_id`, but without the token: only [getAuthSubjects] lists that. */
+    suspend fun createAuthSubject(subject: NSAuthSubject) =
+        call(HttpMethod.Post, NSAuthSubject.serializer()) { nsUrl("v2", "authorization", "subjects"); jsonBody(subject) }
+
+    suspend fun deleteAuthSubject(id: String) =
+        call(HttpMethod.Delete, JsonObject.serializer()) { nsUrl("v2", "authorization", "subjects", id) }
+
+    /** 200 when the token has [permission], 401 when not. Needs no admin token: any token may ask about itself. */
+    suspend fun checkPermission(permission: String) =
+        call(HttpMethod.Get, JsonObject.serializer()) { nsUrl("v2", "authorization", "debug", "check", permission) }
 }

@@ -1,6 +1,7 @@
 package app.aaps.appshell.navigation
 
 import androidx.navigation.NavController
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
@@ -11,6 +12,7 @@ import app.aaps.core.interfaces.source.DexcomBoyda
 import app.aaps.core.ui.compose.ScreenMode
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.ui.compose.main.MainViewModel
+import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -163,6 +165,19 @@ class ElementNavigatorTest {
         assertThat(navigatedRoutes()).containsExactly(AppRoute.Profile.createRoute(ScreenMode.PLAY))
     }
 
+    /** Bolus protection lets the user start a scene; changing scenes needs settings protection (#5429). */
+    @Test
+    fun `the scene list opens read only with bolus and for editing with preferences`() {
+        grantAuthorization(ProtectionCheck.Protection.BOLUS)
+        sut.handleNavigationRequest(NavigationRequest.Element(ElementType.SCENE_MANAGEMENT))
+        assertThat(navigatedRoutes()).containsExactly(AppRoute.SceneList.createRoute(ScreenMode.PLAY))
+
+        setUp()
+        grantAuthorization(ProtectionCheck.Protection.PREFERENCES)
+        sut.handleNavigationRequest(NavigationRequest.Element(ElementType.SCENE_MANAGEMENT))
+        assertThat(navigatedRoutes()).containsExactly(AppRoute.SceneList.createRoute(ScreenMode.EDIT))
+    }
+
     @Test
     fun `a denied authorization navigates nowhere`() {
         grantAuthorization(null)
@@ -194,6 +209,18 @@ class ElementNavigatorTest {
         assertThat(viewModelCalls()).doesNotContain("executeQuickWizard")
     }
 
+    /**
+     * The view model asks for protection before it starts a scene, so the overview scenes sheet is covered
+     * too. A second check here would ask twice when the protection timeout is 0.
+     */
+    @Test
+    fun `a scene tile leaves the protection check to the view model`() {
+        sut.handleQuickLaunchAction(QuickLaunchAction.SceneAction("scene-1"))
+
+        assertThat(viewModelCalls()).containsExactly("requestSceneConfirmation")
+        assertThat(mockingDetails(protectionCheck).invocations).isEmpty()
+    }
+
     @Test
     fun `a plugin request for a class that is not loaded navigates nowhere`() {
         whenever(activePlugin.getPluginsList()).thenReturn(ArrayList())
@@ -210,6 +237,45 @@ class ElementNavigatorTest {
         sut.handleNavigationRequest(NavigationRequest.PluginPreferences("SomeKey"))
 
         assertThat(navigatedRoutes()).containsExactly(AppRoute.PluginPreferences.createRoute("SomeKey"))
+    }
+
+    // endregion
+
+    // region where the password is asked in Configuration
+
+    /** The levels asked for, in call order. */
+    private fun requestedProtections(): List<Any?> =
+        mockingDetails(protectionCheck).invocations
+            .filter { it.method.name == "requestProtection" }
+            .map { it.arguments.first() }
+
+    /** The list only shows what is active and opens plugin screens, so it asks for nothing. */
+    @Test
+    fun `configuration opens without asking for a password`() {
+        sut.handleNavigationRequest(NavigationRequest.Element(ElementType.CONFIGURATION))
+
+        assertThat(navigatedRoutes()).containsExactly(AppRoute.Configuration.route)
+        assertThat(mockingDetails(protectionCheck).invocations).isEmpty()
+    }
+
+    /** Switching a plugin is a settings change, so the category screen asks for the settings password. */
+    @Test
+    fun `a plugin category request asks for the settings password and opens the category`() {
+        resolveProtection(ProtectionResult.GRANTED)
+
+        sut.handleNavigationRequest(NavigationRequest.PluginCategory(PluginType.PUMP))
+
+        assertThat(requestedProtections()).containsExactly(ProtectionCheck.Protection.PREFERENCES)
+        assertThat(navigatedRoutes()).containsExactly(AppRoute.PluginCategory.createRoute(PluginType.PUMP.ordinal))
+    }
+
+    @Test
+    fun `a plugin category request opens nothing when the password is refused`() {
+        resolveProtection(ProtectionResult.DENIED)
+
+        sut.handleNavigationRequest(NavigationRequest.PluginCategory(PluginType.PUMP))
+
+        assertThat(navigatedRoutes()).isEmpty()
     }
 
     // endregion

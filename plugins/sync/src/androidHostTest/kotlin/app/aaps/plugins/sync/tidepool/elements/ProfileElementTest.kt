@@ -57,8 +57,6 @@ class ProfileElementTest {
             originalCustomizedName = "TestProfile",
             originalTimeshift = 0,
             originalPercentage = 100,
-            originalDuration = 0,
-            originalEnd = 0,
             iCfg = ICfg(insulinLabel = "Fake", insulinEndTime = 9 * 3600 * 1000, insulinPeakTime = 60 * 60 * 1000, concentration = 1.0)
         )
 
@@ -160,12 +158,12 @@ class ProfileElementTest {
     }
 
     @Test
-    fun `deviceId and deviceSerialNumber derive from serialNumber argument`() {
+    fun `deviceSerialNumber comes from the serialNumber argument`() {
         val sut = ProfileElement(buildEps(), serialNumber, dateUtil, profileUtil)
         val o = json(sut)
         assertThat(o.get("deviceSerialNumber").asString).isEqualTo(serialNumber)
-        assertThat(o.get("deviceId").asString).endsWith(serialNumber)
-        assertThat(o.get("deviceId").asString).contains(":$serialNumber")
+        // deviceId is set by UploadChunk for every record, see UploadChunkTest
+        assertThat(o.has("deviceId")).isFalse()
     }
 
     @Test

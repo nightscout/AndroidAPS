@@ -22,7 +22,7 @@ import app.aaps.shared.impl.weardata.ZipWatchfaceFormat
 import app.aaps.wear.R
 import app.aaps.wear.events.EventWearPreferenceChange
 import app.aaps.wear.heartrate.HeartRateListener
-import app.aaps.wear.interaction.ConfigurationActivity
+import app.aaps.wear.interaction.menus.MainMenuActivity
 import app.aaps.wear.watchfaces.WatchFacePushHelper
 import app.aaps.wear.wearStepCount.StepCountListener
 import com.google.android.gms.tasks.Tasks
@@ -127,7 +127,9 @@ class DataLayerListenerServiceWear : WearableListenerService() {
 
         when (messageEvent.path) {
             rxPath     -> {
-                aapsLogger.debug(LTag.WEAR, "onMessageReceived: ${String(messageEvent.data)}")
+                // Size only, like the data path below: the whole payload (GraphData is the big one)
+                // went into the log file on every sync, and the type is logged by its handler anyway.
+                aapsLogger.debug(LTag.WEAR, "onMessageReceived: ${messageEvent.data.size}")
                 val command = EventData.deserialize(String(messageEvent.data))
                 rxBus.send(command.also { it.sourceNodeId = messageEvent.sourceNodeId })
                 // Use this sender
@@ -166,7 +168,10 @@ class DataLayerListenerServiceWear : WearableListenerService() {
 
     private fun startForegroundService() {
         createNotificationChannel()
-        val notificationIntent = Intent(this, ConfigurationActivity::class.java)
+        // A tap opens the main menu, the screen the launcher opens. It opened ConfigurationActivity, which is
+        // the system's watch face editor and needs the editor's intent: started without it, the watch app
+        // crashed with "name is null" (Crashlytics 2026-11).
+        val notificationIntent = Intent(this, MainMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pendingIntent = PendingIntent.getActivity(this, 0, notificationIntent, PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.datalayer_notification_title))
@@ -311,7 +316,10 @@ class DataLayerListenerServiceWear : WearableListenerService() {
         const val FOREGROUND_NOTIF_ID = 3
         const val CHANGE_NOTIF_ID = 556677
 
-        const val AAPS_NOTIFY_CHANNEL_ID_OPEN_LOOP = "AndroidAPS-OpenLoop"
+        // Do not change the ID: Android keeps the user's channel settings by ID. The name shown is set
+        // where the channel is created ("AAPS Open Loop").
+        const val AAPS_NOTIFY_CHANNEL_ID_OPEN_LOOP_OLD = "AndroidAPS-OpenLoop"
+        const val AAPS_NOTIFY_CHANNEL_ID_OPEN_LOOP = "AndroidAPS-OpenLoop-v2"
         const val AAPS_NOTIFY_CHANNEL_ID_BOLUS_PROGRESS = "bolus progress vibration"
         const val AAPS_NOTIFY_CHANNEL_ID_BOLUS_PROGRESS_SILENT = "bolus progress silent"
     }

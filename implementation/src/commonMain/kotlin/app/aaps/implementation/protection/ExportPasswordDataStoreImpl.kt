@@ -6,6 +6,8 @@ import app.aaps.core.interfaces.protection.ExportPasswordDataStore
 import app.aaps.core.interfaces.protection.ExportPasswordPlatform
 import app.aaps.core.interfaces.protection.PasswordHasher
 import app.aaps.core.interfaces.protection.SecureEncrypt
+import app.aaps.core.interfaces.protection.encryptedSecretAlias
+import app.aaps.core.interfaces.protection.reencrypt
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
@@ -35,8 +37,8 @@ import dev.zacsweers.metro.SingleIn
  *
  * - the validity window has passed,
  * - it no longer matches the master password,
- * - it was written by an older version under a different keystore alias. That last one clears the old
- *   key as well, so the next write generates a hardened one.
+ * - it was written under an older keystore alias and cannot be read any more. One that can be read is
+ *   moved to the current key instead, with its time kept. The old key is deleted either way.
  *
  * Storage itself is [ExportPasswordPlatform], because where the envelope is kept is the only part
  * that differs per platform.
@@ -86,7 +88,7 @@ class ExportPasswordDataStoreImpl(
         return clearPassword()
     }
 
-    /** Returns the encrypted secret, or [password] unchanged when the store is off. */
+    /** Returns the encrypted secret, or [password] unchanged when the store is off or cannot encrypt it. */
     override fun putPasswordToDataStore(password: String): String {
         if (!exportPasswordStoreEnabled()) return password
         aapsLogger.debug(LTag.CORE, "$MODULE: putPasswordToDataStore")
@@ -126,27 +128,40 @@ class ExportPasswordDataStoreImpl(
 
     private fun storePassword(password: String): String {
         val secret = secureEncrypt.encrypt(password, KEYSTORE_ALIAS)
+        // Nothing to store. The export goes on with the password itself: an empty secret here made an export with
+        // no password, and a string without cipher text (4.0.0) an export with that string as the password (#5674).
+        if (secret.isEmpty()) {
+            aapsLogger.error(LTag.CORE, "$MODULE: the password cannot be encrypted, it is not stored")
+            return password
+        }
         platform.write(secret, dateUtil.now())
         return secret
     }
 
     /**
-     * What is stored, with its expiry worked out. Clears the store when the password has expired or
-     * was written under an older alias, so the caller sees an empty password and asks the user again.
+     * What is stored, with its expiry worked out. Clears the store when the password has expired, or
+     * was written under an older alias and cannot be read any more, so the caller sees an empty
+     * password and asks the user again.
      */
     private fun retrievePassword(): PasswordData {
-        val stored = platform.read() ?: return PasswordData("", 0L)
-
-        // The envelope is <sha256>:<alias>:<iv>:<cipher>. An alias that is not the current one means
-        // a pre-V2 install, so it is dropped and its key deleted rather than decrypted with it.
-        val aliasInBlob = stored.secret.split(":").getOrNull(1)
-        if (stored.secret.isNotEmpty() && aliasInBlob != null && aliasInBlob != KEYSTORE_ALIAS) {
-            aapsLogger.info(LTag.CORE, "$MODULE: legacy alias '$aliasInBlob' in stored password, clearing for re-entry with hardened key")
-            clearPassword()
-            secureEncrypt.deleteKey(aliasInBlob)
-            return PasswordData("", 0L)
-        }
+        var stored = platform.read() ?: return PasswordData("", 0L)
         if (stored.secret.isEmpty()) return PasswordData("", 0L)
+
+        val aliasInBlob = encryptedSecretAlias(stored.secret)
+        if (aliasInBlob != null && aliasInBlob != KEYSTORE_ALIAS) {
+            val moved = secureEncrypt.reencrypt(stored.secret, KEYSTORE_ALIAS)
+            if (moved == null) {
+                aapsLogger.info(LTag.CORE, "$MODULE: the password stored with alias '$aliasInBlob' cannot be read, clearing for re-entry")
+                clearPassword()
+                secureEncrypt.deleteKey(aliasInBlob)
+                return PasswordData("", 0L)
+            }
+            // Written before the old key is deleted, so the stored password always has its key.
+            stored = ExportPasswordPlatform.Stored(moved, stored.timestamp)
+            platform.write(stored.secret, stored.timestamp)
+            secureEncrypt.deleteKey(aliasInBlob)
+            aapsLogger.info(LTag.CORE, "$MODULE: the password stored with alias '$aliasInBlob' moved to '$KEYSTORE_ALIAS'")
+        }
 
         val (expired, aboutToExpire) = isInValidityWindow(stored.timestamp)
         if (expired) {
@@ -168,10 +183,11 @@ class ExportPasswordDataStoreImpl(
         private const val MODULE = "ExportPasswordDataStore"
 
         /**
-         * Keystore alias for the unattended export password. The V2 bump forces a new key, so that
-         * an existing user moves to the hardened one - StrongBox backed where the device has it.
+         * Keystore alias for the unattended export password. V3 is a key outside StrongBox: the V2 key
+         * was made in StrongBox where the phone has one, and that fails on some phones (#5674). A
+         * password stored with an older alias is moved here when it is read.
          */
-        const val KEYSTORE_ALIAS = "UnattendedExportAliasV2"
+        const val KEYSTORE_ALIAS = "UnattendedExportAliasV3"
 
         /** Five weeks, the grace period included. */
         private const val DEFAULT_VALIDITY_WINDOW = 35 * 24 * 3600 * 1000L

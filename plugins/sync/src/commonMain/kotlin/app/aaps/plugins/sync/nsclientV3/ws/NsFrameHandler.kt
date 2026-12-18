@@ -25,16 +25,17 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.plugins.sync.nsclientV3.NSAlarmObject
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.SettingsIdentifiers
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
+import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientKeyExchange
+import app.aaps.plugins.sync.nsclientV3.clientcontrol.MasterDocVerifier
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
 import app.aaps.plugins.sync.nsclientV3.data.NSDeviceStatusHandler
-import app.aaps.plugins.sync.nsclientV3.extensions.toRunningConfiguration
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -49,9 +50,12 @@ import kotlinx.serialization.json.JsonObject
  * branch is not an error.
  *
  * The split that remains is the one that is real: **who owns the socket**. Android keeps it in a
- * bound service holding a wake lock so it survives doze and backgrounding, which is why its
- * websocket recovers where iOS may not. That is a lifecycle concern and stays per platform. What
- * happens to a frame once it arrives is not, and lives here.
+ * bound service so it survives doze and backgrounding, which is why its websocket recovers where iOS
+ * may not. That is a lifecycle concern and stays per platform. What happens to a frame once it
+ * arrives is not, and lives here.
+ *
+ * Every coroutine started here goes through [NsWorkCounter], so the Android service keeps the CPU
+ * awake until the work for a frame ends. Start new ones the same way.
  *
  * Both callers keep their handler methods as one-line delegates, so the characterization tests that
  * were written against each of them still run - `NSClientV3ServiceHandlersTest` against Android's
@@ -74,12 +78,16 @@ class NsFrameHandler(
     private val nsIncomingDataProcessor: () -> NsIncomingDataProcessor,
     private val runningConfiguration: () -> RunningConfiguration,
     private val orphanDetector: () -> OrphanDetector,
+    private val clientKeyExchange: () -> ClientKeyExchange,
+    private val masterDocVerifier: () -> MasterDocVerifier,
     private val storeDataForDb: StoreDataForDb,
     private val notificationManager: NotificationManager,
     private val nsClientRepository: NSClientRepository,
     private val nsDeviceStatusHandler: NSDeviceStatusHandler,
     private val dateUtil: DateUtil,
-    private val appScope: CoroutineScope
+    private val appScope: CoroutineScope,
+    // Every coroutine started here is counted, so Android keeps the CPU awake until it ends.
+    private val nsWorkCounter: NsWorkCounter
 ) {
 
     fun onDataCreateUpdate(raw: String) {
@@ -87,7 +95,10 @@ class NsFrameHandler(
         val collection = response.str("colName") ?: return drop("create/update", raw)
         val doc = NsWsPayload.document(response) ?: return drop("create/update", raw)
         val docString = doc.toString()
-        aapsLogger.debug(LTag.NSCLIENT, "onDataCreateUpdate: $response")
+        // Identity on the default log. A device status frame carries the whole APS result twice, so the
+        // full frame (several KB, every few minutes) goes only to NSCLIENT_SYNC, which is off by default.
+        aapsLogger.debug(LTag.NSCLIENT, "onDataCreateUpdate: $collection identifier=${doc.str("identifier")} srvModified=${doc.long("srvModified")}")
+        aapsLogger.debug(LTag.NSCLIENT_SYNC) { "onDataCreateUpdate: $response" }
         nsClientRepository.addLog("◄ WS CREATE/UPDATE", collection, doc)
 
         // Mandatory in a Nightscout v3 document. Defaulting it to 0 invents a value for a field that
@@ -104,31 +115,37 @@ class NsFrameHandler(
             nsClientV3Plugin().storeLastLoadedSrvModified()
         }
 
+        // advanceInitialLoadCursor = false below, for the same reason as the guard above: a live
+        // record must not move the first-load cursor either. It carries the time of "now", so
+        // during a first load it would make the REST load start at now and the history behind it -
+        // profile switches included - would never be read.
         when (collection) {
-            "devicestatus" -> nsDeviceStatusHandler.handleNewData(arrayOf(docString.toNSDeviceStatus()), live = true)
+            "devicestatus" -> decode(collection, raw) { docString.toNSDeviceStatus() }?.let {
+                nsDeviceStatusHandler.handleNewData(arrayOf(it), live = true)
+            }
 
             "entries"      -> {
-                docString.toNSSgvV3()?.let {
-                    nsIncomingDataProcessor().processSgvs(listOf(it), doFullSync = false)
-                    storeDataForDb.requestStoreGlucoseValues()
+                decode(collection, raw) { docString.toNSSgvV3() }?.let {
+                    nsIncomingDataProcessor().processSgvs(listOf(it), doFullSync = false, advanceInitialLoadCursor = false)
+                    store { storeGlucoseValuesToDb() }
                 }
                 // The same collection also carries AAPS calibration entries.
-                docString.toCalibrationMbg()?.let {
+                decode(collection, raw) { docString.toCalibrationMbg() }?.let {
                     nsIncomingDataProcessor().processCalibrations(listOf(it), doFullSync = false)
-                    storeDataForDb.requestStoreCalibrationEntries()
+                    store { storeCalibrationEntriesToDb() }
                 }
             }
 
-            "profile"      -> appScope.launch { nsIncomingDataProcessor().processProfile(doc, doFullSync = false) }
+            "profile"      -> nsWorkCounter.launch(appScope) { nsIncomingDataProcessor().processProfile(doc, doFullSync = false) }
 
-            "treatments"   -> docString.toNSTreatment()?.let {
-                nsIncomingDataProcessor().processTreatments(listOf(it), doFullSync = false)
-                storeDataForDb.requestStoreTreatments(fullSync = false)
+            "treatments"   -> decode(collection, raw) { docString.toNSTreatment() }?.let {
+                nsIncomingDataProcessor().processTreatments(listOf(it), doFullSync = false, advanceInitialLoadCursor = false)
+                store { storeTreatmentsToDb(fullSync = false) }
             }
 
-            "foods"        -> docString.toNSFood()?.let {
+            "food"         -> decode(collection, raw) { docString.toNSFood() }?.let {
                 nsIncomingDataProcessor().processFood(listOf(it))
-                storeDataForDb.requestStoreFoods()
+                store { storeFoodsToDb() }
             }
 
             "settings"     -> onSettings(doc, docString, srvModified)
@@ -139,42 +156,51 @@ class NsFrameHandler(
     private fun onSettings(doc: JsonObject, docString: String, srvModified: Long) {
         val identifier = doc.str("identifier") ?: ""
         when {
-            // Client: cold config doc - apply everything except the active scene.
+            // Client: cold config doc - apply everything except the active scene. Only when the master signed it
+            // (MasterDocVerifier): a client token may write to settings too.
             config.AAPSCLIENT && identifier == SettingsIdentifiers.COLD                                   ->
-                docString.toRunningConfiguration()?.let {
-                    runningConfiguration().applyCold(it)
+                masterDocVerifier().open(identifier, doc)?.let { opened ->
+                    runningConfiguration().applyCold(opened.configuration)
                     // Only the orphan bookkeeping is deferred, because onSettingsDoc takes the
                     // repository mutex and this runs on the socket's thread, not in a coroutine.
                     // applyCold and the liveness clock stay inline.
-                    appScope.launch { orphanDetector().onSettingsDoc(it, srvModified) }
-                    // A live config push proves the master is alive now - feed the liveness clock.
-                    nsClientV3Plugin().bumpMasterSignal(srvModified)
+                    nsWorkCounter.launch(appScope) { orphanDetector().onSettingsDoc(opened.configuration, srvModified) }
+                    // A live config push proves the master is alive - at the time it signed it, so a doc put back
+                    // later by somebody else does not make a master that is gone look alive.
+                    nsClientV3Plugin().bumpMasterSignal(opened.signedAt ?: srvModified)
                 }
 
-            // Client: hot state doc - the active scene and runtime flags only. Kept apart from the
+            // Client: hot state doc - the active scene only. Kept apart from the
             // cold branch so this can never clear a running scene.
             config.AAPSCLIENT && identifier == SettingsIdentifiers.STATE                                  ->
-                docString.toRunningConfiguration()?.let {
-                    runningConfiguration().applyHot(it)
-                    nsClientV3Plugin().bumpMasterSignal(srvModified)
+                masterDocVerifier().open(identifier, doc)?.let { opened ->
+                    runningConfiguration().applyHot(opened.configuration)
+                    nsClientV3Plugin().bumpMasterSignal(opened.signedAt ?: srvModified)
                 }
 
             // Client: master->client command ACK. Must be tested BEFORE the generic IDENTIFIER_PREFIX
             // branch, because ack identifiers carry that prefix too and the master receiver would
             // otherwise try to verify an ack as an inbound command.
             config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_ACK_PREFIX)      ->
-                appScope.launch { nsClientV3Plugin().handleClientControlAckEvent(doc) }
+                nsWorkCounter.launch(appScope) { nsClientV3Plugin().handleClientControlAckEvent(doc) }
 
             // Client: master->client live bolus-progress mirror. Same ordering rule as the ACK.
             config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_PROGRESS_PREFIX) ->
-                appScope.launch { nsClientV3Plugin().handleClientControlProgressEvent(doc) }
+                nsWorkCounter.launch(appScope) { nsClientV3Plugin().handleClientControlProgressEvent(doc) }
+
+            // Client: the master's answer to the key exchange in the hello. Same ordering rule as the ACK.
+            config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_KEY_PREFIX)      ->
+                nsWorkCounter.launch(appScope) {
+                    runCatching { clientKeyExchange().onKeyDoc(doc) }
+                        .onFailure { aapsLogger.error(LTag.NSCLIENT, "ClientControl key exchange failed: ${it.message}", it) }
+                }
 
             // Master: inbound client-control envelopes. The plugin gates on the master toggle itself.
             // Guarded by !AAPSCLIENT because Nightscout echoes every write back to its sender, and a
             // client must not process its own outgoing command (an unknown clientId leads to
             // deleteSettings and an HTTP 410 tombstone).
             !config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_PREFIX)         ->
-                appScope.launch { nsClientV3Plugin().handleClientControlSettingsEvent(identifier, doc) }
+                nsWorkCounter.launch(appScope) { nsClientV3Plugin().handleClientControlSettingsEvent(identifier, doc) }
         }
     }
 
@@ -189,12 +215,20 @@ class NsFrameHandler(
         when (collection) {
             "treatments" -> {
                 storeDataForDb.addToDeleteTreatment(identifier)
-                storeDataForDb.requestUpdateDeletedTreatments()
+                store { updateDeletedTreatmentsInDb() }
             }
 
-            "entries"    -> {
+            // Only when BG is taken from Nightscout at all: otherwise anyone who can write there could remove
+            // this phone's readings.
+            "entries"    -> if (nsIncomingDataProcessor().acceptsGlucose(doFullSync = false)) {
                 storeDataForDb.addToDeleteGlucoseValue(identifier)
-                storeDataForDb.requestUpdateDeletedGlucoseValues()
+                store { updateDeletedGlucoseValuesInDb() }
+            }
+
+            // The food database is shared through Nightscout, on a master too: a food removed there goes here as well.
+            "food"       -> {
+                storeDataForDb.addToDeleteFood(identifier)
+                store { updateDeletedFoodsInDb() }
             }
         }
     }
@@ -291,15 +325,44 @@ class NsFrameHandler(
     }
 
     /**
+     * Writes the buffered data to the database in a counted coroutine.
+     *
+     * The frame put its data in a buffer of [StoreDataForDb] already, on the socket thread and in the order
+     * the frames came. The write is not ordered: in a burst of frames the first write stores the data of
+     * all of them, and the others find an empty buffer.
+     */
+    private fun store(write: suspend StoreDataForDb.() -> Unit) {
+        nsWorkCounter.launch(appScope) { storeDataForDb.write() }
+    }
+
+    /**
      * A frame that cannot be read is dropped with a line saying so.
      *
      * Android used to throw here instead - `JSONObject(raw)` and `getLong` both do - out of a bare
      * socket.io listener, which is neither visible nor safe. Silence would be no better: a stream of
      * unreadable frames must not look the same as no frames at all.
      */
-    private fun drop(what: String, raw: String) {
-        aapsLogger.error(LTag.NSCLIENT, "Dropping unreadable $what frame: ${raw.take(200)}")
+    private fun drop(what: String, raw: String, reason: String? = null) {
+        val because = reason?.let { " ($it)" } ?: ""
+        aapsLogger.error(LTag.NSCLIENT, "Dropping unreadable $what frame$because: ${raw.take(200)}")
     }
+
+    /**
+     * Turns a document into its model, or drops the frame when that fails.
+     *
+     * Any uploader can write to Nightscout, so a document in a shape this version does not expect is
+     * normal, not a fault in AAPS. Thrown here, it escaped the socket.io listener and crashed the app,
+     * and again for every such document: a device status with `"uploader":"GG-Host"` did that every
+     * few minutes on 4.0.0-dev-e. Only the decoding is guarded. A failure while processing a document
+     * that did decode is a real fault and still surfaces.
+     */
+    private inline fun <T> decode(collection: String, raw: String, read: () -> T): T? =
+        try {
+            read()
+        } catch (e: Exception) {
+            drop(collection, raw, e.message)
+            null
+        }
 
     // Frame reading lives in NsWsPayload, which is tested on its own.
     private fun parse(raw: String): JsonObject? = NsWsPayload.parse(raw)

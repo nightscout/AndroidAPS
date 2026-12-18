@@ -1,6 +1,5 @@
 package app.aaps.plugins.constraints.objectives
 
-import app.aaps.plugins.constraints.ConstraintsStrings
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.constraints.Objectives
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -11,8 +10,8 @@ import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.implementation.sharedPreferences.PreferencesImpl
+import app.aaps.plugins.constraints.ConstraintsStringsValues
 import app.aaps.plugins.constraints.objectives.objectives.Objective0
-import app.aaps.plugins.constraints.objectives.objectives.PlainDurationText
 import app.aaps.plugins.constraints.objectives.objectives.Objective1
 import app.aaps.plugins.constraints.objectives.objectives.Objective2
 import app.aaps.plugins.constraints.objectives.objectives.Objective3
@@ -22,10 +21,11 @@ import app.aaps.plugins.constraints.objectives.objectives.Objective6
 import app.aaps.plugins.constraints.objectives.objectives.Objective7
 import app.aaps.plugins.constraints.objectives.objectives.Objective8
 import app.aaps.plugins.constraints.objectives.objectives.Objective9
-import app.aaps.pump.virtual.VirtualPumpPlugin
+import app.aaps.plugins.constraints.objectives.objectives.PlainDurationText
 import app.aaps.shared.impl.sharedPreferences.SPImpl
 import app.aaps.shared.tests.SharedPreferencesMock
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -33,17 +33,18 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 
 class ObjectivesPluginTest : TestBaseWithProfile() {
 
-    @Mock lateinit var virtualPumpPlugin: VirtualPumpPlugin
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var loop: Loop
     @Mock lateinit var passwordCheck: PasswordCheck
     @Mock lateinit var profileUtilMock: ProfileUtil
     @Mock lateinit var profileFunctionMock: ProfileFunction
     @Mock lateinit var hardLimitsMock: HardLimits
+
+    /** Real English for the objective reasons, so the sentences asserted below are what the user reads. */
+    private val text = generatedTextResolver("constraints" to ConstraintsStringsValues::textOf)
 
     private lateinit var objectivesPlugin: ObjectivesPlugin
     private lateinit var emulatedPreferences: Preferences
@@ -56,21 +57,19 @@ class ObjectivesPluginTest : TestBaseWithProfile() {
         // Real formatter: pure arithmetic over a duration, and only read for display.
         val durationText = PlainDurationText()
         val objectives = listOf(
-            Objective0(emulatedPreferences, rh, durationText, dateUtil, activePlugin, virtualPumpPlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
-            Objective1(emulatedPreferences, rh, durationText, dateUtil),
-            Objective2(emulatedPreferences, rh, durationText, dateUtil),
-            Objective3(emulatedPreferences, rh, durationText, dateUtil),
-            Objective4(emulatedPreferences, rh, durationText, dateUtil, profileFunction),
-            Objective5(emulatedPreferences, rh, durationText, dateUtil),
-            Objective6(emulatedPreferences, rh, durationText, dateUtil, constraintsChecker, loop),
-            Objective7(emulatedPreferences, rh, durationText, dateUtil),
-            Objective8(emulatedPreferences, rh, durationText, dateUtil),
-            Objective9(emulatedPreferences, rh, durationText, dateUtil)
+            Objective0(emulatedPreferences, text, durationText, dateUtil, activePlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
+            Objective1(emulatedPreferences, text, durationText, dateUtil),
+            Objective2(emulatedPreferences, text, durationText, dateUtil),
+            Objective3(emulatedPreferences, text, durationText, dateUtil),
+            Objective4(emulatedPreferences, text, durationText, dateUtil, profileFunction),
+            Objective5(emulatedPreferences, text, durationText, dateUtil),
+            Objective6(emulatedPreferences, text, durationText, dateUtil, constraintsChecker, loop),
+            Objective7(emulatedPreferences, text, durationText, dateUtil),
+            Objective8(emulatedPreferences, text, durationText, dateUtil),
+            Objective9(emulatedPreferences, text, durationText, dateUtil)
         )
-        objectivesPlugin = ObjectivesPlugin(aapsLogger, rh, emulatedPreferences, config, objectives, mock())
+        objectivesPlugin = ObjectivesPlugin(aapsLogger, text, emulatedPreferences, config, objectives, mock())
         runBlocking { objectivesPlugin.onStart() }
-        whenever(rh.gs(ConstraintsStrings.objectivenotstarted)).thenReturn("Objective %1\$d not started")
-        whenever(rh.gs(ConstraintsStrings.objectivenotfinished)).thenReturn("Objective %1\$d not finished")
     }
 
     @Test fun notStartedObjectivesShouldLimitLoopInvocation() {
