@@ -1408,6 +1408,13 @@ class OmnipodDashPumpPlugin(
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No profile active") // TODO i18n
     }
 
+    /**
+     * The error as the pod link gave it. RxJava's blockingAwait puts a checked exception into a RuntimeException of its
+     * own, and the text for the user is chosen by the type of the error.
+     */
+    private fun Throwable.withoutRxWrapper(): Throwable =
+        cause.takeIf { this::class == RuntimeException::class } ?: this
+
     /** The first part of the activation: pair the pod and prime it. Run by the queue, for the wizard. */
     private fun initializePod(): PumpEnactResult {
         val lowReservoirAlertEnabled = preferences.get(OmnipodBooleanPreferenceKey.LowReservoirAlert)
@@ -1435,7 +1442,7 @@ class OmnipodDashPumpPlugin(
             pumpEnactResultProvider().success(true).enacted(true)
         } catch (throwable: Exception) {
             aapsLogger.error(LTag.PUMP, "Error in Pod activation part 1", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable.withoutRxWrapper(), rh))
         }
     }
 
@@ -1505,7 +1512,7 @@ class OmnipodDashPumpPlugin(
             pumpEnactResultProvider().success(true).enacted(true)
         } catch (throwable: Exception) {
             aapsLogger.error(LTag.PUMP, "Error in Pod activation part 2", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable.withoutRxWrapper(), rh))
         }
     }
 

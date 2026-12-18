@@ -7,6 +7,9 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.NotConnectedException
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanFailFoundTooManyException
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
@@ -22,6 +25,8 @@ import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
 import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
+import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
+import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
 import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
@@ -644,6 +649,52 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
 
         assertThat(expectedTemp).isNotNull()
         verify(manager, never()).stopTempBasal(any())
+    }
+
+    // endregion
+
+    // region an activation that fails tells why
+
+    @Test
+    fun `part 1 of an activation that cannot connect says so`() {
+        whenever(rh.gs(R.string.omnipod_dash_failed_to_connect)).thenReturn("failed to connect")
+        whenever(manager.activatePodPart1(anyOrNull())).thenReturn(flow { throw FailedToConnectException("no answer") })
+
+        val result = plugin.executeCustomCommand(CommandInitializePod())
+
+        assertThat(result?.success).isFalse()
+        assertThat(result?.comment).isEqualTo("failed to connect")
+    }
+
+    @Test
+    fun `part 1 of an activation that finds two pods says so`() {
+        whenever(rh.gs(R.string.omnipod_dash_found_too_many_pods)).thenReturn("too many pods")
+        whenever(manager.activatePodPart1(anyOrNull())).thenReturn(flow { throw ScanFailFoundTooManyException(emptyList()) })
+
+        val result = plugin.executeCustomCommand(CommandInitializePod())
+
+        assertThat(result?.comment).isEqualTo("too many pods")
+    }
+
+    @Test
+    fun `part 2 of an activation that loses the link says so`() {
+        whenever(rh.gs(R.string.omnipod_dash_connection_lost)).thenReturn("connection lost")
+        whenever(manager.activatePodPart2(any(), anyOrNull(), anyOrNull())).thenReturn(flow { throw NotConnectedException("gone") })
+
+        val result = plugin.executeCustomCommand(CommandInsertCannula())
+
+        assertThat(result?.success).isFalse()
+        assertThat(result?.comment).isEqualTo("connection lost")
+    }
+
+    @Test
+    fun `an activation error without a text of its own gives the general text`() {
+        whenever(rh.gs(eq(R.string.omnipod_dash_generic_error), any())).thenReturn("general error")
+        whenever(manager.activatePodPart1(anyOrNull())).thenReturn(flow { throw IllegalStateException("odd") })
+
+        val result = plugin.executeCustomCommand(CommandInitializePod())
+
+        assertThat(result?.comment).isEqualTo("general error")
     }
 
     // endregion
