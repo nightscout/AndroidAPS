@@ -33,9 +33,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
@@ -173,12 +175,12 @@ class OmnipodDashCommandConfirmationTest {
     }
 
     private fun givenHistoryEntry(commandType: OmnipodCommandType) {
-        whenever(history.getById(HISTORY_ID)).thenReturn(
-            HistoryRecord(
+        history.stub {
+            on { getById(HISTORY_ID) } doReturn HistoryRecord(
                 id = HISTORY_ID, createdAt = CREATED_AT, date = CREATED_AT, commandType = commandType, initialResult = InitialResult.SENT,
                 record = null, totalAmountDelivered = null, resolvedResult = null, resolvedAt = null
             )
-        )
+        }
     }
 
     private fun confirmation(success: Boolean) = CommandConfirmed(

@@ -138,7 +138,6 @@ class OmnipodDashAlarmTest {
         // On the thread of the test, as the Rx schedulers of the test had it.
         val manager = OmnipodDashManagerImpl(logger, podState, bleManager).apply { dispatcher = Dispatchers.Unconfined }
         val history: DashHistory = mock()
-        whenever(history.updateFromState(podState)).thenReturn(Completable.complete())
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "2"))
         val rh: ResourceHelper = mock()
         whenever(

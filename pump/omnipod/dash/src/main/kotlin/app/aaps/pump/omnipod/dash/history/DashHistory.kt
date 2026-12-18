@@ -23,9 +23,7 @@ import app.aaps.pump.omnipod.dash.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.dash.history.database.HistoryRecordEntity
 import app.aaps.pump.omnipod.dash.history.mapper.HistoryMapper
 import dev.zacsweers.metro.Inject
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Single
-import java.lang.System.currentTimeMillis
+import kotlin.time.Clock
 
 @Inject
 class DashHistory(
@@ -34,26 +32,27 @@ class DashHistory(
     private val logger: AAPSLogger
 ) {
 
-    private fun markSuccess(id: Long): Completable = dao.markResolved(
+    private fun currentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()
+
+    private suspend fun markSuccess(id: Long) = dao.markResolved(
         id,
         ResolvedResult.SUCCESS,
         currentTimeMillis()
     )
 
-    private fun markFailure(id: Long): Completable = dao.markResolved(
+    private suspend fun markFailure(id: Long) = dao.markResolved(
         id,
         ResolvedResult.FAILURE,
         currentTimeMillis()
     )
 
-    fun getById(id: Long): HistoryRecord {
-        val entry = dao.byIdBlocking(id)
-            ?: throw java.lang.IllegalArgumentException("history entry [$id] not found")
+    suspend fun getById(id: Long): HistoryRecord {
+        val entry = dao.byId(id)
+            ?: throw IllegalArgumentException("history entry [$id] not found")
         return historyMapper.entityToDomain(entry)
     }
 
-    @Suppress("ReturnCount")
-    fun createRecord(
+    suspend fun createRecord(
         commandType: OmnipodCommandType,
         date: Long = currentTimeMillis(),
         initialResult: InitialResult = InitialResult.NOT_SENT,
@@ -63,53 +62,53 @@ class DashHistory(
         totalAmountDeliveredRecord: Double? = null,
         resolveResult: ResolvedResult? = null,
         resolvedAt: Long? = null
-    ): Single<Long> = Single.defer {
+    ): Long {
         var id: Long = 0
         if (dao.first() == null) {
             id = currentTimeMillis()
         }
         when {
             commandType == SET_BOLUS && bolusRecord == null               ->
-                Single.error(IllegalArgumentException("bolusRecord missing on SET_BOLUS"))
+                throw IllegalArgumentException("bolusRecord missing on SET_BOLUS")
 
             commandType == SET_TEMPORARY_BASAL && tempBasalRecord == null ->
-                Single.error(IllegalArgumentException("tempBasalRecord missing on SET_TEMPORARY_BASAL"))
-
-            else                                                          ->
-                dao.save(
-                    HistoryRecordEntity(
-                        id = id,
-                        date = date,
-                        createdAt = currentTimeMillis(),
-                        commandType = commandType,
-                        tempBasalRecord = tempBasalRecord,
-                        bolusRecord = bolusRecord?.let(DashBolusRecord::fromDomain),
-                        basalProfileRecord = basalProfileRecord,
-                        totalAmountDelivered = totalAmountDeliveredRecord,
-                        initialResult = initialResult,
-                        resolvedResult = resolveResult,
-                        resolvedAt = resolvedAt
-                    )
-                )
+                throw IllegalArgumentException("tempBasalRecord missing on SET_TEMPORARY_BASAL")
         }
+        return dao.save(
+            HistoryRecordEntity(
+                id = id,
+                date = date,
+                createdAt = currentTimeMillis(),
+                commandType = commandType,
+                tempBasalRecord = tempBasalRecord,
+                bolusRecord = bolusRecord?.let(DashBolusRecord::fromDomain),
+                basalProfileRecord = basalProfileRecord,
+                totalAmountDelivered = totalAmountDeliveredRecord,
+                initialResult = initialResult,
+                resolvedResult = resolveResult,
+                resolvedAt = resolvedAt
+            )
+        )
     }
 
-    fun getRecords(): Single<List<HistoryRecord>> =
-        dao.all().map { list -> list.map(historyMapper::entityToDomain) }
+    suspend fun getRecords(): List<HistoryRecord> =
+        dao.all().map(historyMapper::entityToDomain)
 
-    fun getRecordsAfter(time: Long): Single<List<HistoryRecord>> =
-        dao.allSince(time).map { list -> list.map(historyMapper::entityToDomain) }
+    suspend fun getRecordsAfter(time: Long): List<HistoryRecord> =
+        dao.allSince(time).map(historyMapper::entityToDomain)
 
-    fun updateFromState(podState: OmnipodDashPodStateManager): Completable = Completable.defer {
+    suspend fun updateFromState(podState: OmnipodDashPodStateManager) {
         val historyId = podState.activeCommand?.historyId
         if (historyId == null) {
             logger.error(LTag.PUMP, "HistoryId not found to for updating from state")
-            return@defer Completable.complete()
+            return
         }
+        // Both are read before the first write, as before.
+        val totalAmountDelivered = podState.pulsesDelivered?.times(POD_PULSE_BOLUS_UNITS)
+        val confirmation = podState.getCommandConfirmationFromState()
 
-        val setTotalAmountDelivered = dao.setTotalAmountDelivered(historyId, podState.pulsesDelivered?.times(POD_PULSE_BOLUS_UNITS))
-
-        val commandConfirmation = when (podState.getCommandConfirmationFromState()) {
+        dao.setTotalAmountDelivered(historyId, totalAmountDelivered)
+        when (confirmation) {
             CommandSendingFailure      ->
                 dao.setInitialResult(historyId, InitialResult.FAILURE_SENDING)
 
@@ -119,14 +118,12 @@ class DashHistory(
             CommandConfirmationDenied  ->
                 markFailure(historyId)
 
-            CommandConfirmationSuccess ->
+            CommandConfirmationSuccess -> {
                 dao.setInitialResult(historyId, InitialResult.SENT)
-                    .andThen(markSuccess(historyId))
+                markSuccess(historyId)
+            }
 
-            NoActiveCommand            ->
-                Completable.complete()
+            NoActiveCommand            -> Unit
         }
-
-        Completable.concat(listOf(setTotalAmountDelivered, commandConfirmation))
     }
 }

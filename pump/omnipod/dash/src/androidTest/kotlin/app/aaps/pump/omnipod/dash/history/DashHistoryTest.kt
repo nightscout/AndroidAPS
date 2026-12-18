@@ -10,6 +10,7 @@ import app.aaps.pump.omnipod.dash.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.dash.history.mapper.HistoryMapper
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -34,21 +35,20 @@ class DashHistoryTest {
     }
 
     @Test
-    fun testInsertionAndConverters() {
-        assertThat(dashHistory.getRecords().blockingGet().isEmpty()).isTrue()
-        assertThat(dashHistory.createRecord(commandType = OmnipodCommandType.CANCEL_BOLUS, 0L).blockingGet()).isNotEqualTo(0L)
-        assertThat(dashHistory.getRecords().blockingGet().size).isEqualTo(1)
+    fun testInsertionAndConverters() = runBlocking {
+        assertThat(dashHistory.getRecords().isEmpty()).isTrue()
+        assertThat(dashHistory.createRecord(commandType = OmnipodCommandType.CANCEL_BOLUS, 0L)).isNotEqualTo(0L)
+        assertThat(dashHistory.getRecords().size).isEqualTo(1)
     }
 
     @Test
-    fun testExceptionOnBolusWithoutRecord() {
-        assertThat(dashHistory.getRecords().blockingGet().isEmpty()).isTrue()
+    fun testExceptionOnBolusWithoutRecord() = runBlocking {
+        assertThat(dashHistory.getRecords().isEmpty()).isTrue()
 
-        dashHistory.createRecord(commandType = OmnipodCommandType.SET_BOLUS, 0L).test().apply {
-            assertError(IllegalArgumentException::class.java)
-        }
+        val error = runCatching { dashHistory.createRecord(commandType = OmnipodCommandType.SET_BOLUS, 0L) }.exceptionOrNull()
+        assertThat(error).isInstanceOf(IllegalArgumentException::class.java)
 
-        assertThat(dashHistory.getRecords().blockingGet().isEmpty()).isTrue()
+        assertThat(dashHistory.getRecords().isEmpty()).isTrue()
     }
 
     @After

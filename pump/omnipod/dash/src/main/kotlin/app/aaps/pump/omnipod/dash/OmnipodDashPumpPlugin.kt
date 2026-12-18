@@ -128,6 +128,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.rx3.asObservable
 import kotlinx.coroutines.rx3.await
 import kotlinx.coroutines.rx3.rxCompletable
+import kotlinx.coroutines.rx3.rxSingle
 import java.time.Duration
 import kotlin.concurrent.thread
 import kotlin.math.ceil
@@ -407,7 +408,7 @@ class OmnipodDashPumpPlugin(
             omnipodManager
                 .getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).asObservable()
                 .ignoreElements(),
-            whenCommandOpen { history.updateFromState(podStateManager) },
+            whenCommandOpen { rxCompletable(Dispatchers.IO) { history.updateFromState(podStateManager) } },
             whenCommandOpen { confirmActiveCommand() },
             verifyPumpState(),
             checkPodKaput(),
@@ -495,10 +496,12 @@ class OmnipodDashPumpPlugin(
                     deliverySuspended = true
                 }
             },
-            historyEntry = history.createRecord(
-                commandType = historyType,
-                basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList())
-            ),
+            historyEntry = rxSingle(Dispatchers.IO) {
+                history.createRecord(
+                    commandType = historyType,
+                    basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList())
+                )
+            },
             activeCommandEntry = { historyId ->
                 podStateManager.createActiveCommand(historyId, basalProgram = basalProgram)
             },
@@ -546,7 +549,7 @@ class OmnipodDashPumpPlugin(
             Completable.complete()
         else
             executeProgrammingCommand(
-                historyEntry = history.createRecord(OmnipodCommandType.SUSPEND_DELIVERY),
+                historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.SUSPEND_DELIVERY) },
                 command = omnipodManager.suspendDelivery(hasBasalBeepEnabled()).asObservable()
                     .filter { podEvent -> podEvent.isCommandSent() }
                     .concatMapCompletable {
@@ -662,13 +665,15 @@ class OmnipodDashPumpPlugin(
             val bolusType = BolusType.BASAL_CORRECTION
             var bolusHistoryId: Long? = null
             return executeProgrammingCommand(
-                historyEntry = history.createRecord(
-                    commandType = OmnipodCommandType.SET_BOLUS,
-                    bolusRecord = BolusRecord(
-                        requestedInsulinAmount,
-                        bolusType
+                historyEntry = rxSingle(Dispatchers.IO) {
+                    history.createRecord(
+                        commandType = OmnipodCommandType.SET_BOLUS,
+                        bolusRecord = BolusRecord(
+                            requestedInsulinAmount,
+                            bolusType
+                        )
                     )
-                ),
+                },
                 activeCommandEntry = { historyId ->
                     bolusHistoryId = historyId
                     podStateManager.createActiveCommand(
@@ -865,13 +870,15 @@ class OmnipodDashPumpPlugin(
             )
             val ret = executeProgrammingCommand(
                 pre = observeDeliveryNotCanceled(),
-                historyEntry = history.createRecord(
-                    commandType = OmnipodCommandType.SET_BOLUS,
-                    bolusRecord = BolusRecord(
-                        requestedBolusAmount,
-                        bolusType
+                historyEntry = rxSingle(Dispatchers.IO) {
+                    history.createRecord(
+                        commandType = OmnipodCommandType.SET_BOLUS,
+                        bolusRecord = BolusRecord(
+                            requestedBolusAmount,
+                            bolusType
+                        )
                     )
-                ),
+                },
                 activeCommandEntry = { historyId ->
                     bolusHistoryId = historyId
                     podStateManager.createActiveCommand(
@@ -1051,7 +1058,7 @@ class OmnipodDashPumpPlugin(
     private fun cancelBolus(): Completable {
         val bolusBeeps = preferences.get(OmnipodBooleanPreferenceKey.BolusBeepsEnabled)
         return executeProgrammingCommand(
-            historyEntry = history.createRecord(commandType = OmnipodCommandType.CANCEL_BOLUS),
+            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(commandType = OmnipodCommandType.CANCEL_BOLUS) },
             command = omnipodManager.stopBolus(bolusBeeps).asObservable().ignoreElements(),
             checkNoActiveCommand = false,
             // The answer says what the pod gave, also when it did not take the stop: a pod with a fault has ended the bolus
@@ -1116,10 +1123,12 @@ class OmnipodDashPumpPlugin(
 
         val ret = executeProgrammingCommand(
             pre = observeNoActiveTempBasal(),
-            historyEntry = history.createRecord(
-                commandType = OmnipodCommandType.SET_TEMPORARY_BASAL,
-                tempBasalRecord = TempBasalRecord(duration = durationInMinutes, rate = absoluteRate)
-            ),
+            historyEntry = rxSingle(Dispatchers.IO) {
+                history.createRecord(
+                    commandType = OmnipodCommandType.SET_TEMPORARY_BASAL,
+                    tempBasalRecord = TempBasalRecord(duration = durationInMinutes, rate = absoluteRate)
+                )
+            },
             activeCommandEntry = { historyId ->
                 podStateManager.createActiveCommand(
                     historyId,
@@ -1216,7 +1225,7 @@ class OmnipodDashPumpPlugin(
                 // enforceNew == true
                 aapsLogger.info(LTag.PUMP, "Canceling existing temp basal")
                 executeProgrammingCommand(
-                    historyEntry = history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL),
+                    historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL) },
                     command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).asObservable().ignoreElements(),
                     // The new temp basal decides: a temp basal that ended by itself meanwhile needs no cancel
                     failWhenNotTaken = false
@@ -1251,7 +1260,7 @@ class OmnipodDashPumpPlugin(
         }
 
         return executeProgrammingCommand(
-            historyEntry = history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL),
+            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL) },
             command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).asObservable().ignoreElements(),
         ).doOnComplete {
             notifyUnconfirmed(TextRef.AndroidRes(R.string.cancel_temp_basal_result_is_uncertain))
@@ -1353,7 +1362,7 @@ class OmnipodDashPumpPlugin(
         val active = podStateManager.activeAlerts ?: emptySet()
         return (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let {
             executeProgrammingCommand(
-                historyEntry = history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS),
+                historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS) },
                 command = omnipodManager.silenceAlerts(it).asObservable().ignoreElements(),
                 post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
             ).toPumpEnactResultImpl()
@@ -1375,7 +1384,7 @@ class OmnipodDashPumpPlugin(
             ),
         )
         val ret = executeProgrammingCommand(
-            historyEntry = history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS),
+            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS) },
             command = omnipodManager.programAlerts(alerts).asObservable().ignoreElements(),
             post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
         ).toPumpEnactResultImpl()
@@ -1389,7 +1398,7 @@ class OmnipodDashPumpPlugin(
         return pumpSync.expectedPumpState().profile?.let {
             executeProgrammingCommand(
                 pre = observeDeliverySuspended(),
-                historyEntry = history.createRecord(OmnipodCommandType.RESUME_DELIVERY, basalProfileRecord = BasalValuesRecord(it.getBasalValues().toList())),
+                historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.RESUME_DELIVERY, basalProfileRecord = BasalValuesRecord(it.getBasalValues().toList())) },
                 command = omnipodManager.setBasalProgram(mapProfileToBasalProgram(it, PumpType.OMNIPOD_DASH), hasBasalBeepEnabled()).asObservable()
                     .ignoreElements(),
                 post = failWhenNotConfirmed(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)),
@@ -1412,12 +1421,14 @@ class OmnipodDashPumpPlugin(
                 .ignoreElements()
                 .andThen(Completable.fromAction { podStateManager.updateLowReservoirAlertSettings(lowReservoirAlertEnabled, lowReservoirAlertUnits) })
                 .andThen(
-                    history.createRecord(
-                        OmnipodCommandType.INITIALIZE_POD,
-                        initialResult = InitialResult.SENT,
-                        resolveResult = ResolvedResult.SUCCESS,
-                        resolvedAt = System.currentTimeMillis(),
-                    ).ignoreElement()
+                    rxSingle(Dispatchers.IO) {
+                        history.createRecord(
+                            OmnipodCommandType.INITIALIZE_POD,
+                            initialResult = InitialResult.SENT,
+                            resolveResult = ResolvedResult.SUCCESS,
+                            resolvedAt = System.currentTimeMillis(),
+                        )
+                    }.ignoreElement()
                 )
                 .blockingAwait()
             aapsLogger.debug(LTag.PUMP, "Pod activation part 1 completed")
@@ -1449,13 +1460,15 @@ class OmnipodDashPumpPlugin(
                 .ignoreElements()
                 .andThen(Completable.fromAction { podStateManager.updateExpirationAlertSettings(expirationReminderEnabled, expirationReminderHours, expirationAlarmEnabled, expirationAlarmHours) })
                 .andThen(
-                    history.createRecord(
-                        OmnipodCommandType.INSERT_CANNULA,
-                        basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList()),
-                        initialResult = InitialResult.SENT,
-                        resolveResult = ResolvedResult.SUCCESS,
-                        resolvedAt = System.currentTimeMillis(),
-                    ).ignoreElement()
+                    rxSingle(Dispatchers.IO) {
+                        history.createRecord(
+                            OmnipodCommandType.INSERT_CANNULA,
+                            basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList()),
+                            initialResult = InitialResult.SENT,
+                            resolveResult = ResolvedResult.SUCCESS,
+                            resolvedAt = System.currentTimeMillis(),
+                        )
+                    }.ignoreElement()
                 )
                 .blockingAwait()
             aapsLogger.debug(LTag.PUMP, "Pod activation part 2 completed")
@@ -1499,7 +1512,7 @@ class OmnipodDashPumpPlugin(
     private fun deactivatePod(): PumpEnactResult {
         var success = true
         val ret = executeProgrammingCommand(
-            historyEntry = history.createRecord(OmnipodCommandType.DEACTIVATE_POD),
+            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.DEACTIVATE_POD) },
             command = omnipodManager.deactivatePod().asObservable().ignoreElements(),
             checkNoActiveCommand = false,
             // No status read first: a pod with a fault answers it with its alarm, and the deactivation must still go out.
@@ -1576,7 +1589,7 @@ class OmnipodDashPumpPlugin(
         )
 
         return executeProgrammingCommand(
-            historyEntry = history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS),
+            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS) },
             command = omnipodManager.programAlerts(alerts).asObservable().ignoreElements(),
             // The settings are stored as the pod's only when the pod confirmed them. Stored without that, they would
             // count as written, and the command would never be sent again.
@@ -1694,7 +1707,7 @@ class OmnipodDashPumpPlugin(
 
     private fun playTestBeep(): PumpEnactResult {
         return executeProgrammingCommand(
-            historyEntry = history.createRecord(OmnipodCommandType.PLAY_TEST_BEEP),
+            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.PLAY_TEST_BEEP) },
             command = omnipodManager.playBeep(BeepType.LONG_SINGLE_BEEP).asObservable().ignoreElements(),
             // A beep the pod did not confirm, or refused, is not a success: the screen then says that it failed.
             post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
@@ -1794,7 +1807,7 @@ class OmnipodDashPumpPlugin(
                     aapsLogger.error(LTag.PUMP, "Error executing command", it)
                 }.onErrorComplete(),
                 // No check for an open command here: the command made one just before, so a missing one is an error.
-                history.updateFromState(podStateManager),
+                rxCompletable(Dispatchers.IO) { history.updateFromState(podStateManager) },
                 confirmActiveCommand(onDenied = { denied = true }),
                 verifyPumpState(),
                 queueStatusReadWhenUnconfirmed(),

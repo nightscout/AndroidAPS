@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.pump.omnipod.common.history.data.HistoryRecord
 import dev.zacsweers.metro.AppScope
@@ -14,6 +13,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import java.util.Calendar
 import java.util.GregorianCalendar
 
@@ -25,7 +25,6 @@ import java.util.GregorianCalendar
 @Inject
 class DashPodHistoryViewModel(
     private val dashHistory: DashHistory,
-    private val aapsSchedulers: AapsSchedulers,
     val rh: ResourceHelper,
     val profileUtil: ProfileUtil
 ) : ViewModel() {
@@ -40,9 +39,7 @@ class DashPodHistoryViewModel(
     private fun loadHistory() {
         val gc = GregorianCalendar()
         gc.add(Calendar.DAY_OF_MONTH, -DAYS_TO_DISPLAY)
-        val records = dashHistory.getRecordsAfter(gc.timeInMillis)
-            .subscribeOn(aapsSchedulers.io)
-            .blockingGet()
+        val records = runBlocking { dashHistory.getRecordsAfter(gc.timeInMillis) }
         _records.value = records
     }
 

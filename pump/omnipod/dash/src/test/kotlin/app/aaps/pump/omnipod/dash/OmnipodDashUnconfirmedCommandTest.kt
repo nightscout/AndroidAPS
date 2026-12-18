@@ -46,6 +46,7 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -153,20 +154,18 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         }
         doAnswer { expirationSettingsStored = true }.whenever(state).updateExpirationAlertSettings(any(), any(), any(), any())
         doAnswer { reservoirSettingsStored = true }.whenever(state).updateLowReservoirAlertSettings(any(), any())
-        whenever(history.updateFromState(any())).thenReturn(Completable.complete())
-        whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
-            .thenAnswer {
+        history.stub {
+            on { createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doAnswer {
                 val commandType = it.getArgument<OmnipodCommandType>(0)
                 // The answer to a bolus command is handled with the amount in its record
                 val bolusRecord = it.getArgument<BolusRecord?>(4)
-                Single.fromCallable {
-                    val id = records.size.toLong() + 1
-                    val now = System.currentTimeMillis()
-                    records[id] = HistoryRecord(id, now, now, commandType, InitialResult.SENT, bolusRecord, null, null, null)
-                    id
-                }
+                val id = records.size.toLong() + 1
+                val now = System.currentTimeMillis()
+                records[id] = HistoryRecord(id, now, now, commandType, InitialResult.SENT, bolusRecord, null, null, null)
+                id
             }
-        whenever(history.getById(any())).thenAnswer { records.getValue(it.getArgument(0)) }
+            on { getById(any()) } doAnswer { records.getValue(it.getArgument(0)) }
+        }
         val profile = mock<PumpProfile>()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))
         whenever(sync.expectedPumpState()).thenAnswer { PumpSync.PumpState(expectedTemp, null, null, profile, "12345") }

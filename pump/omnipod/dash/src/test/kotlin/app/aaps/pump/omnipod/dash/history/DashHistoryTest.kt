@@ -22,15 +22,17 @@ import app.aaps.pump.omnipod.dash.history.database.HistoryRecordEntity
 import app.aaps.pump.omnipod.dash.history.mapper.HistoryMapper
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.stub
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import kotlin.test.assertFailsWith
 
@@ -48,20 +50,20 @@ class DashHistoryTest {
 
     @BeforeEach
     fun setUp() {
-        whenever(dao.save(any())).thenAnswer { invocation ->
-            Single.fromCallable {
+        dao.stub {
+            on { save(any()) } doAnswer { invocation ->
                 saved += invocation.getArgument<HistoryRecordEntity>(0)
                 SAVED_ID
             }
-        }
-        whenever(dao.setTotalAmountDelivered(any(), anyOrNull())).thenAnswer { invocation ->
-            Completable.fromAction { calls += "total ${invocation.arguments[0]} ${invocation.arguments[1]}" }
-        }
-        whenever(dao.setInitialResult(any(), any())).thenAnswer { invocation ->
-            Completable.fromAction { calls += "initial ${invocation.arguments[0]} ${invocation.arguments[1]}" }
-        }
-        whenever(dao.markResolved(any(), any(), any())).thenAnswer { invocation ->
-            Completable.fromAction { calls += "resolved ${invocation.arguments[0]} ${invocation.arguments[1]}" }
+            on { setTotalAmountDelivered(any(), anyOrNull()) } doAnswer { invocation ->
+                calls += "total ${invocation.arguments[0]} ${invocation.arguments[1]}"
+            }
+            on { setInitialResult(any(), any()) } doAnswer { invocation ->
+                calls += "initial ${invocation.arguments[0]} ${invocation.arguments[1]}"
+            }
+            on { markResolved(any(), any(), any()) } doAnswer { invocation ->
+                calls += "resolved ${invocation.arguments[0]} ${invocation.arguments[1]}"
+            }
         }
         sut = DashHistory(dao, HistoryMapper(), mock<AAPSLogger>())
     }
@@ -70,13 +72,17 @@ class DashHistoryTest {
         commandType: OmnipodCommandType,
         tempBasalRecord: TempBasalRecord? = null,
         bolusRecord: BolusRecord? = null
-    ): Long = sut.createRecord(commandType, date = DATE, tempBasalRecord = tempBasalRecord, bolusRecord = bolusRecord).blockingGet()
+    ): Long = runBlocking { sut.createRecord(commandType, date = DATE, tempBasalRecord = tempBasalRecord, bolusRecord = bolusRecord) }
 
-    private fun updateFromState() = sut.updateFromState(podState).blockingAwait()
+    private fun givenFirst(entity: HistoryRecordEntity?) {
+        dao.stub { on { first() } doReturn entity }
+    }
+
+    private fun updateFromState() = runBlocking { sut.updateFromState(podState) }
 
     @Test
     fun `the first record of an empty history takes the time as its id`() {
-        whenever(dao.first()).thenReturn(null)
+        givenFirst(null)
         val before = System.currentTimeMillis()
 
         assertThat(create(OmnipodCommandType.GET_POD_STATUS)).isEqualTo(SAVED_ID)
@@ -87,7 +93,7 @@ class DashHistoryTest {
 
     @Test
     fun `a later record gets its id from the database`() {
-        whenever(dao.first()).thenReturn(entity(1))
+        givenFirst(entity(1))
 
         create(OmnipodCommandType.GET_POD_STATUS)
 
@@ -96,19 +102,21 @@ class DashHistoryTest {
 
     @Test
     fun `a record keeps what it was given`() {
-        whenever(dao.first()).thenReturn(entity(1))
+        givenFirst(entity(1))
         val basal = BasalValuesRecord(listOf(Profile.ProfileValue(0, 1.0)))
 
-        sut.createRecord(
-            OmnipodCommandType.SET_BOLUS,
-            date = DATE,
-            initialResult = InitialResult.SENT,
-            bolusRecord = BolusRecord(1.5, BolusType.SMB),
-            basalProfileRecord = basal,
-            totalAmountDeliveredRecord = 1.25,
-            resolveResult = ResolvedResult.SUCCESS,
-            resolvedAt = DATE + 1
-        ).blockingGet()
+        runBlocking {
+            sut.createRecord(
+                OmnipodCommandType.SET_BOLUS,
+                date = DATE,
+                initialResult = InitialResult.SENT,
+                bolusRecord = BolusRecord(1.5, BolusType.SMB),
+                basalProfileRecord = basal,
+                totalAmountDeliveredRecord = 1.25,
+                resolveResult = ResolvedResult.SUCCESS,
+                resolvedAt = DATE + 1
+            )
+        }
 
         val record = saved.single()
         assertThat(record.date).isEqualTo(DATE)
@@ -124,25 +132,25 @@ class DashHistoryTest {
 
     @Test
     fun `a bolus without its amount is not saved`() {
-        whenever(dao.first()).thenReturn(entity(1))
+        givenFirst(entity(1))
 
         assertFailsWith<IllegalArgumentException> { create(OmnipodCommandType.SET_BOLUS) }
 
-        verify(dao, never()).save(any())
+        verifyBlocking(dao, never()) { save(any()) }
     }
 
     @Test
     fun `a temp basal without its rate is not saved`() {
-        whenever(dao.first()).thenReturn(entity(1))
+        givenFirst(entity(1))
 
         assertFailsWith<IllegalArgumentException> { create(OmnipodCommandType.SET_TEMPORARY_BASAL) }
 
-        verify(dao, never()).save(any())
+        verifyBlocking(dao, never()) { save(any()) }
     }
 
     @Test
     fun `a temp basal with its rate is saved`() {
-        whenever(dao.first()).thenReturn(entity(1))
+        givenFirst(entity(1))
 
         create(OmnipodCommandType.SET_TEMPORARY_BASAL, tempBasalRecord = TempBasalRecord(30, 1.2))
 
@@ -151,9 +159,9 @@ class DashHistoryTest {
 
     @Test
     fun `the records since a time come from the database in its order`() {
-        whenever(dao.allSince(DATE)).thenReturn(Single.just(listOf(entity(2), entity(1))))
+        dao.stub { on { allSince(DATE) } doReturn listOf(entity(2), entity(1)) }
 
-        val records = sut.getRecordsAfter(DATE).blockingGet()
+        val records = runBlocking { sut.getRecordsAfter(DATE) }
 
         assertThat(records.map { it.id }).containsExactly(2L, 1L).inOrder()
     }
