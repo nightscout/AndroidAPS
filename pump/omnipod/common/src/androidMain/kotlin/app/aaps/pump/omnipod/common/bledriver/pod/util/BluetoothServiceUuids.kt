@@ -45,7 +45,7 @@ object BluetoothServiceUuids {
 
     /** Builds the O5 advertisement UUID embedding a specific (already-paired) PDM id. */
     fun o5AdvertisementUuidForPdmId(pdmId: Long): String =
-        "CE1F923D-C539-48EA-7300-0A%08X00".format(pdmId and 0xFFFFFFFFL)
+        "CE1F923D-C539-48EA-7300-0A${(pdmId and 0xFFFFFFFFL).toString(16).uppercase().padStart(8, '0')}00"
 
     /** The data characteristic UUID to use for a given [podType] (Dash or O5). */
     fun dataCharacteristicUuid(podType: PodType): String = when (podType) {

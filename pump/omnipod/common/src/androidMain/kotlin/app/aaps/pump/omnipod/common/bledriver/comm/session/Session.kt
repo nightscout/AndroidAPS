@@ -185,7 +185,7 @@ class Session(
         val expected = MessageUtil.createCrc(data.copyOfRange(0, data.size - 2)).toInt() and 0xffff
         if (actual != expected) {
             throw CouldNotParseResponseException(
-                "Response CRC mismatch: expected %04x, got %04x".format(expected, actual)
+                "Response CRC mismatch: expected ${expected.toString(16).padStart(4, '0')}, got ${actual.toString(16).padStart(4, '0')}"
             )
         }
     }

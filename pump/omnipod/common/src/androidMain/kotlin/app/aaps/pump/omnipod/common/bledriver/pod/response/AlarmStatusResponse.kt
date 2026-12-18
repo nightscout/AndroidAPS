@@ -9,8 +9,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.StatusRe
 import app.aaps.pump.omnipod.common.bledriver.pod.util.AlertUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.EnumSet
-import java.util.Locale
 import kotlin.experimental.and
 
 class AlarmStatusResponse(
@@ -29,7 +27,7 @@ class AlarmStatusResponse(
     val alarmTime: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[11], encoded[12])).getShort()
     val reservoirPulsesRemaining: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[13], encoded[14])).getShort()
     val minutesSinceActivation: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[15], encoded[16])).getShort()
-    val activeAlerts: EnumSet<AlertType> = AlertUtil.decodeAlertSet(encoded[17])
+    val activeAlerts: Set<AlertType> = AlertUtil.decodeAlertSet(encoded[17])
     val occlusionAlarm: Boolean
     val pulseInfoInvalid: Boolean
     val podStatusWhenAlarmOccurred: PodStatus
@@ -73,8 +71,12 @@ class AlarmStatusResponse(
             val iii = (totalPulsesDelivered.toInt() * PodConstants.POD_PULSE_BOLUS_UNITS).toInt()
             val rr = (reservoirPulsesRemaining.toInt() * PodConstants.POD_PULSE_BOLUS_UNITS).toInt()
             val fff = alarmType.value.toInt() and 0xff
-            return String.format(Locale.ROOT, "%02d-%03d%02d-%03d%02d-%03d", tt, vvv, hh, iii, rr, fff)
+            return "${tt.zeroPadded(2)}-${vvv.zeroPadded(3)}${hh.zeroPadded(2)}-${iii.zeroPadded(3)}${rr.zeroPadded(2)}-${fff.zeroPadded(3)}"
         }
+
+    /** The number with zeros in front up to [width] characters, the sign included: what `%0<width>d` writes. */
+    private fun Int.zeroPadded(width: Int): String =
+        if (this < 0) "-" + (-toLong()).toString().padStart(width - 1, '0') else toString().padStart(width, '0')
 
     override fun toString(): String {
         return "AlarmStatusResponse(" +

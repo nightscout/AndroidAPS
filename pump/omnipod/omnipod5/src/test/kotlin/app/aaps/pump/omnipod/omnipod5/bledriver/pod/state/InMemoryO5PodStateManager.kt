@@ -18,7 +18,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
 import java.util.Calendar
-import java.util.EnumSet
 import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -104,7 +103,7 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         private set
     @Volatile override var reservoirPulsesRemaining: Short? = null
         private set
-    @Volatile override var activeAlerts: EnumSet<AlertType>? = null
+    @Volatile override var activeAlerts: Set<AlertType>? = null
         private set
     @Volatile override var minutesSinceActivation: Short? = null
         private set

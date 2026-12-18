@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.common.bledriver.comm.session
 
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
-import java.util.LinkedList
 
 enum class EapAkaAttributeType(val type: Byte) {
     AT_RAND(1),
@@ -30,7 +29,7 @@ sealed class EapAkaAttribute {
 
         fun parseAttributes(payload: ByteArray): List<EapAkaAttribute> {
             var tail = payload
-            val ret = LinkedList<EapAkaAttribute>()
+            val ret = mutableListOf<EapAkaAttribute>()
             while (tail.isNotEmpty()) {
                 if (tail.size < 2) {
                     throw MessageIOException("Could not parse EAP attributes: ${payload.toHex()}")

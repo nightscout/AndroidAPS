@@ -2,6 +2,8 @@ package app.aaps.pump.omnipod.common.bledriver.pod.state
 
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
+import app.aaps.pump.omnipod.common.bledriver.pod.util.AlertUtil
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -117,5 +119,24 @@ class PodStateReloadTest : TestBase() {
 
         assertThat(sut.reloadIfChangedOutside()).isFalse()
         assertThat(sut.bluetoothAddress).isEqualTo("BB:BB")
+    }
+
+    @Test
+    fun `the active alerts that an older build stored are read and written as before`() {
+        // An older build kept the alerts in an EnumSet, which Gson writes in the order of the enum.
+        stored = """{"activeAlerts":["LOW_RESERVOIR","SUSPEND_ENDED"]}"""
+
+        assertThat(sut.activeAlerts).containsExactly(AlertType.LOW_RESERVOIR, AlertType.SUSPEND_ENDED).inOrder()
+
+        sut.bluetoothAddress = "AA:AA"
+        assertThat(stored).contains(""""activeAlerts":["LOW_RESERVOIR","SUSPEND_ENDED"]""")
+    }
+
+    @Test
+    fun `decoded alerts are in the order of the enum, as an EnumSet kept them`() {
+        val both = (AlertType.SUSPEND_ENDED.value.toInt() or AlertType.LOW_RESERVOIR.value.toInt()).toByte()
+
+        assertThat(AlertUtil.decodeAlertSet(both)).containsExactly(AlertType.LOW_RESERVOIR, AlertType.SUSPEND_ENDED).inOrder()
+        assertThat(AlertUtil.encodeAlertSet(AlertUtil.decodeAlertSet(both))).isEqualTo(both)
     }
 }

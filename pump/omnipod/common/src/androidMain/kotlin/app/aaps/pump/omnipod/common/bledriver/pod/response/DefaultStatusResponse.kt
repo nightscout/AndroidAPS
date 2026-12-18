@@ -6,7 +6,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.util.AlertUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.EnumSet
 import kotlin.experimental.and
 
 class DefaultStatusResponse(
@@ -25,7 +24,7 @@ class DefaultStatusResponse(
     val sequenceNumberOfLastProgrammingCommand: Short = (first4bytes ushr 11 and 0X0F).toShort()
     val bolusPulsesRemaining: Short = (first4bytes and 0X7FF).toShort()
 
-    val activeAlerts: EnumSet<AlertType> =
+    val activeAlerts: Set<AlertType> =
         AlertUtil.decodeAlertSet((last4bytes ushr 10 ushr 13 and 0xFF).toByte())
     val minutesSinceActivation: Short = ((last4bytes ushr 10 and 0x1FFF)).toShort()
     val reservoirPulsesRemaining: Short = (last4bytes and 0X3FF).toShort()

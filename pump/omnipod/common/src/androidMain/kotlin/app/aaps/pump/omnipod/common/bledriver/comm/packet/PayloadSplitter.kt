@@ -1,7 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.packet
 
-import java.lang.Integer.min
-import java.util.zip.CRC32
+import app.aaps.core.utils.Crc32
+import kotlin.math.min
+
 
 class PayloadSplitter(private val payload: ByteArray, private val layout: BlePacketLayout = BlePacketLayout.DASH) {
 
@@ -10,7 +11,7 @@ class PayloadSplitter(private val payload: ByteArray, private val layout: BlePac
             return splitInOnePacket()
         }
         val ret = ArrayList<BlePacket>()
-        val crc32 = payload.crc32()
+        val crc32 = Crc32.of(payload)
         val middleFragments = (payload.size - layout.firstPacketCapacityWithMiddlePackets) / layout.middlePacketCapacity
         val rest =
             (payload.size - middleFragments * layout.middlePacketCapacity) -
@@ -64,7 +65,7 @@ class PayloadSplitter(private val payload: ByteArray, private val layout: BlePac
 
     private fun splitInOnePacket(): List<BlePacket> {
         val ret = ArrayList<BlePacket>()
-        val crc32 = payload.crc32()
+        val crc32 = Crc32.of(payload)
         val end = min(layout.firstPacketCapacityWithoutMiddlePackets, payload.size)
         ret.add(
             FirstBlePacket(
@@ -85,10 +86,4 @@ class PayloadSplitter(private val payload: ByteArray, private val layout: BlePac
         }
         return ret
     }
-}
-
-internal fun ByteArray.crc32(): Long {
-    val crc = CRC32()
-    crc.update(this)
-    return crc.value
 }

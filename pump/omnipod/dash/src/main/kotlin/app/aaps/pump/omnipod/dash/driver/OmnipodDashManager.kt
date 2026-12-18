@@ -8,7 +8,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import io.reactivex.rxjava3.core.Observable
-import java.util.EnumSet
 import java.util.concurrent.CountDownLatch
 
 interface OmnipodDashManager {
@@ -42,7 +41,7 @@ interface OmnipodDashManager {
 
     fun programAlerts(alertConfigurations: List<AlertConfiguration>): Observable<PodEvent>
 
-    fun silenceAlerts(alertTypes: EnumSet<AlertType>): Observable<PodEvent>
+    fun silenceAlerts(alertTypes: Set<AlertType>): Observable<PodEvent>
 
     fun deactivatePod(): Observable<PodEvent>
 

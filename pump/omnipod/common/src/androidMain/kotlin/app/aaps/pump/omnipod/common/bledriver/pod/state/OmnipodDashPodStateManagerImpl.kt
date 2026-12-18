@@ -36,7 +36,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
-import java.util.EnumSet
 import java.util.TimeZone
 
 @Inject
@@ -221,7 +220,7 @@ class OmnipodDashPodStateManagerImpl(
     override val minutesSinceActivation: Short?
         get() = podState.minutesSinceActivation
 
-    override val activeAlerts: EnumSet<AlertType>?
+    override val activeAlerts: Set<AlertType>?
         get() = podState.activeAlerts
 
     override val alarmType: AlarmType?
@@ -821,7 +820,7 @@ class OmnipodDashPodStateManagerImpl(
         reservoirPulsesRemaining: Short,
         sequenceNumberOfLastProgrammingCommand: Short,
         minutesSinceActivation: Short,
-        activeAlerts: EnumSet<AlertType>,
+        activeAlerts: Set<AlertType>,
         bolusPulsesRemaining: Short
     ) {
         // Capture current state for tracking calculations
@@ -1114,7 +1113,7 @@ class OmnipodDashPodStateManagerImpl(
         var podStatus: PodStatus? = null,
         var deliveryStatus: DeliveryStatus? = null,
         var minutesSinceActivation: Short? = null,
-        var activeAlerts: EnumSet<AlertType>? = null,
+        var activeAlerts: Set<AlertType>? = null,
         var alarmType: AlarmType? = null,
         var pdmRef: String? = null,
 

@@ -53,7 +53,6 @@ import io.reactivex.rxjava3.functions.Consumer
 import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.Date
-import java.util.EnumSet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -485,7 +484,7 @@ class OmnipodDashManagerImpl(
             )
             val userExpiryReminderEnabled = userConfiguredExpirationReminderHours != null && userConfiguredExpirationReminderHours > 0
             val userExpiryReminderDelay = podLifeLeft.minus(
-                Duration.ofHours(userConfiguredExpirationReminderHours ?: (MAX_POD_LIFETIME.toHours() + 1))
+                Duration.ofHours(userConfiguredExpirationReminderHours ?: (MAX_POD_LIFETIME.inWholeHours + 1))
             )
             if (userExpiryReminderDelay.isNegative) {
                 logger.warn(
@@ -684,7 +683,7 @@ class OmnipodDashManagerImpl(
         ).interceptPodEvents()
     }
 
-    private fun observeSendSilenceAlertsCommand(alertTypes: EnumSet<AlertType>): Observable<PodEvent> {
+    private fun observeSendSilenceAlertsCommand(alertTypes: Set<AlertType>): Observable<PodEvent> {
         return Observable.defer {
             bleManager.sendCommand(
                 SilenceAlertsCommand.Builder()
@@ -698,7 +697,7 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    override fun silenceAlerts(alertTypes: EnumSet<AlertType>): Observable<PodEvent> {
+    override fun silenceAlerts(alertTypes: Set<AlertType>): Observable<PodEvent> {
         return Observable.concat(
             observePodRunning,
             observeConnectToPod,

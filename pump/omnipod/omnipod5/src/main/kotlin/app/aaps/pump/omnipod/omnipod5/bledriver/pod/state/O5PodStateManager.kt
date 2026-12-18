@@ -20,7 +20,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import java.io.Serializable
-import java.util.EnumSet
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
@@ -275,7 +274,7 @@ interface O5PodStateManager {
     val totalPulsesDelivered: Short?
     val bolusPulsesRemaining: Short?
     val reservoirPulsesRemaining: Short?
-    val activeAlerts: EnumSet<AlertType>?
+    val activeAlerts: Set<AlertType>?
     val minutesSinceActivation: Short?
     val sequenceNumberOfLastProgrammingCommand: Short?
 

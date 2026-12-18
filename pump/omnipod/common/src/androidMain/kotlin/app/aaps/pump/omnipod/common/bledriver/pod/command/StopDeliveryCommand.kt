@@ -6,7 +6,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnab
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.Encodable
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.BitSet
 
 class StopDeliveryCommand private constructor(
     uniqueId: Int,
@@ -51,13 +50,7 @@ class StopDeliveryCommand private constructor(
         BASAL(true, false, false), TEMP_BASAL(false, true, false), BOLUS(false, false, true), ALL(true, true, true);
 
         override val encoded: ByteArray
-            get() {
-                val bitSet = BitSet(8)
-                bitSet[0] = basal
-                bitSet[1] = tempBasal
-                bitSet[2] = bolus
-                return bitSet.toByteArray()
-            }
+            get() = byteArrayOf(((if (basal) 1 else 0) or (if (tempBasal) 2 else 0) or (if (bolus) 4 else 0)).toByte())
     }
 
     class Builder : NonceEnabledCommandBuilder<Builder, StopDeliveryCommand>() {

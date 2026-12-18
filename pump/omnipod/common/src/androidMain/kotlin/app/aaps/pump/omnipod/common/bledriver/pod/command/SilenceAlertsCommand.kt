@@ -6,13 +6,12 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnab
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.AlertUtil
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.EnumSet
 
 class SilenceAlertsCommand private constructor(
     uniqueId: Int,
     sequenceNumber: Short,
     multiCommandFlag: Boolean,
-    private val alertTypes: EnumSet<AlertType>,
+    private val alertTypes: Set<AlertType>,
     nonce: Int
 ) : NonceEnabledCommand(CommandType.SILENCE_ALERTS, uniqueId, sequenceNumber, multiCommandFlag, nonce) {
 
@@ -41,9 +40,9 @@ class SilenceAlertsCommand private constructor(
 
     class Builder : NonceEnabledCommandBuilder<Builder, SilenceAlertsCommand>() {
 
-        private var alertTypes: EnumSet<AlertType>? = null
+        private var alertTypes: Set<AlertType>? = null
 
-        fun setAlertTypes(alertTypes: EnumSet<AlertType>): Builder {
+        fun setAlertTypes(alertTypes: Set<AlertType>): Builder {
             this.alertTypes = alertTypes
             return this
         }

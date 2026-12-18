@@ -138,7 +138,6 @@ import kotlinx.coroutines.rx3.rxCompletable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Date
-import java.util.EnumSet
 import java.util.concurrent.CountDownLatch
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -373,7 +372,7 @@ class O5PumpPlugin @Inject constructor(
         pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = now,
             rate = PumpRate(0.0),
-            duration = T.mins(PodConstants.MAX_POD_LIFETIME.toMinutes()).msecs(),
+            duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             pumpId = now, // not used for anything, only has to be unique
@@ -384,7 +383,7 @@ class O5PumpPlugin @Inject constructor(
         if (podStateManager.podId == null) return
         podStateManager.activeTempBasalStartTime = now
         podStateManager.activeTempBasalRate = 0.0
-        podStateManager.activeTempBasalDurationMinutes = PodConstants.MAX_POD_LIFETIME.toMinutes().toShort()
+        podStateManager.activeTempBasalDurationMinutes = PodConstants.MAX_POD_LIFETIME.inWholeMinutes.toShort()
     }
 
     /**
@@ -2091,14 +2090,14 @@ class O5PumpPlugin @Inject constructor(
     private fun silenceAlerts(alertTypes: Set<AlertType>?): PumpEnactResult = runBlocking {
         withDoseLock {
             if (!pendingDoseResolved()) return@withDoseLock unresolvedDoseResult()
-            val active = podStateManager.activeAlerts ?: EnumSet.noneOf(AlertType::class.java)
+            val active = podStateManager.activeAlerts ?: emptySet()
             (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let { alerts ->
                 try {
                     val cmd = SilenceAlertsCommand.Builder()
                         .setUniqueId(requirePodId())
                         .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
                         .setNonce(FIXED_NONCE)
-                        .setAlertTypes(EnumSet.copyOf(alerts))
+                        .setAlertTypes(alerts)
                         .build()
                     bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
                     history.recordSuccess(OmnipodCommandType.ACKNOWLEDGE_ALERTS)

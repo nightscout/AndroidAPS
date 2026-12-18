@@ -25,7 +25,6 @@ import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import com.google.gson.Gson
 import java.io.Serializable
 import java.util.Calendar
-import java.util.EnumSet
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -265,7 +264,7 @@ class PersistedO5PodStateManager @Inject constructor(
     override val totalPulsesDelivered: Short? get() = podState.totalPulsesDelivered
     override val bolusPulsesRemaining: Short? get() = podState.bolusPulsesRemaining
     override val reservoirPulsesRemaining: Short? get() = podState.reservoirPulsesRemaining?.takeIf { it < 1023 }
-    override val activeAlerts: EnumSet<AlertType>? get() = podState.activeAlerts
+    override val activeAlerts: Set<AlertType>? get() = podState.activeAlerts
     override val minutesSinceActivation: Short? get() = podState.minutesSinceActivation
     override val sequenceNumberOfLastProgrammingCommand: Short? get() = podState.sequenceNumberOfLastProgrammingCommand
     override val lastStatusResponseReceived: Long? get() = podState.lastStatusResponseReceived
@@ -400,7 +399,7 @@ class PersistedO5PodStateManager @Inject constructor(
         deliveryStatus: DeliveryStatus,
         bolusPulsesRemaining: Short,
         reservoirPulsesRemaining: Short,
-        activeAlerts: EnumSet<AlertType>,
+        activeAlerts: Set<AlertType>,
         minutesSinceActivation: Short,
         sequenceNumberOfLastProgrammingCommand: Short,
         now: Long
@@ -593,7 +592,7 @@ class PersistedO5PodStateManager @Inject constructor(
         var totalPulsesDelivered: Short? = null,
         var bolusPulsesRemaining: Short? = null,
         var reservoirPulsesRemaining: Short? = null,
-        var activeAlerts: EnumSet<AlertType>? = null,
+        var activeAlerts: Set<AlertType>? = null,
         var minutesSinceActivation: Short? = null,
         var sequenceNumberOfLastProgrammingCommand: Short? = null,
         var lastStatusResponseReceived: Long? = null,

@@ -1,7 +1,5 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io
 
-import java.math.BigInteger
-import java.util.UUID
 
 enum class CharacteristicType(val value: String) {
     CMD("1a7e2441-e3ed-4464-8b7e-751e03d0dc5f"),
@@ -16,12 +14,6 @@ enum class CharacteristicType(val value: String) {
      * more of the working Dash connection path than necessary).
      */
     DATA_O5("1a7e2443-e3ed-4464-8b7e-751e03d0dc5f");
-
-    val uuid: UUID
-        get() = UUID(
-            BigInteger(value.replace("-", "").substring(0, 16), 16).toLong(),
-            BigInteger(value.replace("-", "").substring(16), 16).toLong()
-        )
 
     companion object {
 

@@ -83,7 +83,7 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
 
     val userExpiryReminderEnabled = userConfiguredExpirationReminderHours != null && userConfiguredExpirationReminderHours > 0
     val userExpiryReminderDelay = podLifeLeft.minus(
-        Duration.ofHours(userConfiguredExpirationReminderHours ?: (PodConstants.MAX_POD_LIFETIME.toHours() + 1))
+        Duration.ofHours(userConfiguredExpirationReminderHours ?: (PodConstants.MAX_POD_LIFETIME.inWholeHours + 1))
     )
     // Always include USER_SET_EXPIRATION in the list.
     val reminderActive = userExpiryReminderEnabled && !userExpiryReminderDelay.isNegative

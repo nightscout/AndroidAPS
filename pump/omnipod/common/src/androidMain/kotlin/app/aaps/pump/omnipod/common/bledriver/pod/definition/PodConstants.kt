@@ -1,11 +1,13 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
-import java.time.Duration
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+
 
 class PodConstants {
     companion object {
 
-        val MAX_POD_LIFETIME: Duration = Duration.ofHours(80)
+        val MAX_POD_LIFETIME: Duration = 80.hours
 
         // Expiration alert time in hours before lifetime end
         const val POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT = 7L

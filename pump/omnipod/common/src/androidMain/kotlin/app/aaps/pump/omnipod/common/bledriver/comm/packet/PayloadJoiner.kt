@@ -1,9 +1,9 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.packet
 
+import app.aaps.core.utils.Crc32
 import app.aaps.pump.omnipod.common.bledriver.comm.message.CrcMismatchException
 import app.aaps.pump.omnipod.common.bledriver.comm.message.IncorrectPacketException
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.LinkedList
 
 class PayloadJoiner(firstPacket: ByteArray, private val layout: BlePacketLayout = BlePacketLayout.DASH) {
 
@@ -11,7 +11,7 @@ class PayloadJoiner(firstPacket: ByteArray, private val layout: BlePacketLayout 
     val fullFragments: Int
     var crc: Long = 0
     private var expectedIndex = 0
-    private val fragments: MutableList<BlePacket> = LinkedList<BlePacket>()
+    private val fragments: MutableList<BlePacket> = mutableListOf()
 
     init {
         val firstPacket = FirstBlePacket.parse(firstPacket, layout)
@@ -59,8 +59,8 @@ class PayloadJoiner(firstPacket: ByteArray, private val layout: BlePacketLayout 
         payloads.map { p -> bb.put(p) }
         bb.flip()
         val bytes = bb.array()
-        if (bytes.crc32() != crc) {
-            throw CrcMismatchException(bytes.crc32(), crc, bytes)
+        if (Crc32.of(bytes) != crc) {
+            throw CrcMismatchException(Crc32.of(bytes), crc, bytes)
         }
         return bytes.copyOfRange(0, bytes.size)
     }

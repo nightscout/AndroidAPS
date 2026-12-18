@@ -20,7 +20,6 @@ import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Single
 import java.io.Serializable
 import java.time.ZonedDateTime
-import java.util.EnumSet
 
 sealed class CommandConfirmationFromState
 object CommandSendingFailure : CommandConfirmationFromState()
@@ -77,7 +76,7 @@ interface OmnipodDashPodStateManager {
     val podStatus: PodStatus?
     val deliveryStatus: DeliveryStatus?
     val minutesSinceActivation: Short?
-    val activeAlerts: EnumSet<AlertType>?
+    val activeAlerts: Set<AlertType>?
     val alarmType: AlarmType?
     val pdmRef: String? // PDM-style "Ref: TT-VVVHH-IIIRR-FFF" fault reference, captured at the time the fault occurred
 

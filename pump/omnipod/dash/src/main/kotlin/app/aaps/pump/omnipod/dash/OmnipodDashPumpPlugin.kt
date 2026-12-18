@@ -123,7 +123,6 @@ import kotlinx.coroutines.rx3.await
 import kotlinx.coroutines.rx3.rxCompletable
 import java.time.Duration
 import java.time.ZonedDateTime
-import java.util.EnumSet
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 import kotlin.math.ceil
@@ -223,7 +222,7 @@ class OmnipodDashPumpPlugin(
                 pumpSync.syncTemporaryBasalWithPumpId(
                     timestamp = System.currentTimeMillis(),
                     rate = PumpRate(0.0),
-                    duration = T.mins(PodConstants.MAX_POD_LIFETIME.toMinutes()).msecs(),
+                    duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
                     isAbsolute = true,
                     type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
                     pumpId = System.currentTimeMillis(), // we don't use this, just make sure it's unique
@@ -433,7 +432,7 @@ class OmnipodDashPumpPlugin(
                 pumpSync.syncTemporaryBasalWithPumpId(
                     timestamp = System.currentTimeMillis(),
                     rate = PumpRate(0.0),
-                    duration = T.mins(PodConstants.MAX_POD_LIFETIME.toMinutes()).msecs(),
+                    duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
                     isAbsolute = true,
                     type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
                     pumpId = System.currentTimeMillis(), // we don't use this, just make sure it's unique
@@ -547,7 +546,7 @@ class OmnipodDashPumpPlugin(
                         rxCompletable(Dispatchers.IO) {
                             pumpSyncTempBasal(
                                 0.0,
-                                PodConstants.MAX_POD_LIFETIME.toMinutes(),
+                                PodConstants.MAX_POD_LIFETIME.inWholeMinutes,
                                 PumpSync.TemporaryBasalType.PUMP_SUSPEND
                             )
                         }
@@ -1348,7 +1347,7 @@ class OmnipodDashPumpPlugin(
         return (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let {
             executeProgrammingCommand(
                 historyEntry = history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS),
-                command = omnipodManager.silenceAlerts(EnumSet.copyOf(it)).ignoreElements(),
+                command = omnipodManager.silenceAlerts(it).ignoreElements(),
                 post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
             ).toPumpEnactResultImpl()
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No active alerts") // TODO i18n
