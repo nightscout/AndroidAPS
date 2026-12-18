@@ -2,8 +2,6 @@ package app.aaps.pump.omnipod.omnipod5.bledriver.pod.command.aid
 
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Session
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
-import java.nio.ByteBuffer
-import java.nio.charset.StandardCharsets
 
 /**
  * O5-only "AID setup" command batch - ported from OmnipodKit's O5AidCommands.swift /
@@ -44,7 +42,7 @@ object O5AidSetupCommands {
      *  value: the controller's current wall-clock time. */
     private fun utcCommand(): ByteArray {
         val utcSeconds = nowMillis() / 1000
-        return "SE255.2=$utcSeconds".toByteArray(StandardCharsets.US_ASCII)
+        return "SE255.2=$utcSeconds".encodeToByteArray()
     }
 
     /** Feature 3.2 (therapy delivery info / TDI), SET+GET - fixed 5-byte body:
@@ -52,17 +50,16 @@ object O5AidSetupCommands {
      *  reserved(0x00). Never varies with AAPS's actual profile. */
     private fun tdiCommand(): ByteArray {
         val data = byteArrayOf(0x00, 0x03, 0x00, 0x0E, 0x00)
-        return "S3.2=".toByteArray(StandardCharsets.US_ASCII) + data + ",G3.2".toByteArray(StandardCharsets.US_ASCII)
+        return "S3.2=".encodeToByteArray() + data + ",G3.2".encodeToByteArray()
     }
 
     /** Feature 3.1 (target BG profile), SET+GET - 48 half-hour slots, each a 4-byte
      *  big-endian mg/dL value, all fixed at [DEFAULT_TARGET_MGDL] regardless of AAPS's
      *  real target profile (the pod firmware doesn't use this for dosing). */
     private fun targetBgProfileCommand(): ByteArray {
-        val body = ByteBuffer.allocate(2 + TARGET_SLOT_COUNT * 4)
-        body.putShort((TARGET_SLOT_COUNT * 4).toShort())
-        repeat(TARGET_SLOT_COUNT) { body.putInt(DEFAULT_TARGET_MGDL) }
-        return "S3.1=".toByteArray(StandardCharsets.US_ASCII) + body.array() + ",G3.1".toByteArray(StandardCharsets.US_ASCII)
+        var body = bigEndian(TARGET_SLOT_COUNT * 4L, 2)
+        repeat(TARGET_SLOT_COUNT) { body += bigEndian(DEFAULT_TARGET_MGDL.toLong(), 4) }
+        return "S3.1=".encodeToByteArray() + body + ",G3.1".encodeToByteArray()
     }
 
     /** Feature 3.9 (DIA), SET+GET - fixed ASCII value. OmnipodKit's own comment hedges on
@@ -70,21 +67,24 @@ object O5AidSetupCommands {
      *  value") - ported as the same fixed value regardless, since AAPS's own DIA setting
      *  is what actually governs dosing, not this pod-firmware field. */
     private fun diaCommand(): ByteArray =
-        "S3.9=$DEFAULT_DIA_VALUE,G3.9".toByteArray(StandardCharsets.US_ASCII)
+        "S3.9=$DEFAULT_DIA_VALUE,G3.9".encodeToByteArray()
 
     /** Feature 3.7 (EGV/CGM config), SET+GET - fixed ASCII composite/bitfield value;
      *  OmnipodKit doesn't decode its bit meaning either, it's just replicated verbatim. */
     private fun egvCommand(): ByteArray =
-        "S3.7=$DEFAULT_EGV_CONFIG,G3.7".toByteArray(StandardCharsets.US_ASCII)
+        "S3.7=$DEFAULT_EGV_CONFIG,G3.7".encodeToByteArray()
 
     /** Feature 2.1 (algorithm insulin history), Extended SET - 24 all-zero 7-byte
      *  records (no real delivery history to report; AAPS is the dosing decision-maker,
      *  not the pod). */
     private fun insulinHistoryCommand(): ByteArray {
         val body = ByteArray(INSULIN_HISTORY_RECORD_COUNT * INSULIN_HISTORY_RECORD_SIZE)
-        val header = ByteBuffer.allocate(2).putShort(body.size.toShort()).array()
-        return "SE2.1=".toByteArray(StandardCharsets.US_ASCII) + header + body
+        val header = bigEndian(body.size.toLong(), 2)
+        return "SE2.1=".encodeToByteArray() + header + body
     }
+
+    /** The low [size] bytes of [value], big endian, as `ByteBuffer` wrote a `Short` or an `Int`. */
+    private fun bigEndian(value: Long, size: Int): ByteArray = ByteArray(size) { (value ushr (8 * (size - 1 - it))).toByte() }
 
     private const val TARGET_SLOT_COUNT = 48
     private const val DEFAULT_TARGET_MGDL = 110

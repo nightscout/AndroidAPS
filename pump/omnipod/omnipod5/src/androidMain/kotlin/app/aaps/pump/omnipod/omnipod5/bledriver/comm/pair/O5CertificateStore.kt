@@ -33,7 +33,7 @@ class O5CertificateStore(
 
     val registration: O5RegistrationData =
         O5RegistrationData.get(controllerId)
-            ?: throw PairingException("No O5 registration data found for controller id 0x%08X".format(controllerId))
+            ?: throw PairingException("No O5 registration data found for controller id ${formatControllerId(controllerId)}")
 
     val controllerId: Long get() = registration.controllerId
     val controllerIdData: ByteArray get() = registration.controllerIdData
@@ -51,11 +51,10 @@ class O5CertificateStore(
         if (!EcdsaP256.isKeyPair(signingPrivateKeyRaw, signingPublicKeyRaw)) {
             aapsLogger.error(
                 LTag.PUMPBTCOMM,
-                "O5 signing public key does NOT match expected secondary public key for controller 0x%08X"
-                    .format(controllerId)
+                "O5 signing public key does NOT match expected secondary public key for controller ${formatControllerId(controllerId)}"
             )
             throw PairingException(
-                "O5 signing public key mismatch for controller id 0x%08X".format(controllerId)
+                "O5 signing public key mismatch for controller id ${formatControllerId(controllerId)}"
             )
         }
 
@@ -64,21 +63,15 @@ class O5CertificateStore(
         val tlsSerial = tlsCert?.let { extractSerialNumber(it) }
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
-            "O5CertificateStore initialized for controller 0x%08X (source=%s): tlsCert=%s bytes, intermediateCA=%s bytes, tlsSerial=%s, signingPublicKey=%d bytes"
-                .format(
-                    controllerId,
-                    O5RegistrationData.source(controllerId),
-                    tlsCert?.size?.toString() ?: "null",
-                    intermediateCA?.size?.toString() ?: "null",
-                    tlsSerial?.toHex() ?: "unavailable",
-                    signingPublicKeyRaw.size
-                )
+            "O5CertificateStore initialized for controller ${formatControllerId(controllerId)} " +
+                "(source=${O5RegistrationData.source(controllerId)}): tlsCert=${tlsCert?.size?.toString() ?: "null"} bytes, " +
+                "intermediateCA=${intermediateCA?.size?.toString() ?: "null"} bytes, tlsSerial=${tlsSerial?.toHex() ?: "unavailable"}, " +
+                "signingPublicKey=${signingPublicKeyRaw.size} bytes"
         )
         if (tlsCert != null && extractP256PublicKey(tlsCert) == null) {
             aapsLogger.warn(
                 LTag.PUMPBTCOMM,
-                "O5CertificateStore: could not extract P-256 public key from TLS certificate for controller 0x%08X"
-                    .format(controllerId)
+                "O5CertificateStore: could not extract P-256 public key from TLS certificate for controller ${formatControllerId(controllerId)}"
             )
         }
     }

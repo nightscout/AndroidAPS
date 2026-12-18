@@ -107,9 +107,11 @@ import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
 import app.aaps.pump.omnipod.common.util.OmnipodTimeChange
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.common.util.logDecimals
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.formatControllerId
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.definition.O5_FIXED_NONCE
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
@@ -126,7 +128,6 @@ import app.aaps.pump.omnipod.omnipod5.queue.command.CommandPairNewPod
 import app.aaps.pump.omnipod.omnipod5.ui.O5CertificateStoreScreen
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.pump.omnipod.omnipod5.ui.compose.OmnipodO5ComposeContent
-import app.aaps.pump.omnipod.omnipod5.ui.formatControllerId
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -2427,7 +2428,7 @@ class O5PumpPlugin @Inject constructor(
         val drift = podStateManager.basalDrift
 
         if (drift >= PodConstants.POD_PULSE_BOLUS_UNITS * 2 || drift <= -PodConstants.POD_PULSE_BOLUS_UNITS * 2) {
-            aapsLogger.warn(LTag.PUMP, "Resetting O5 basal drift: drift=${"%.3f".format(drift)}U")
+            aapsLogger.warn(LTag.PUMP, "Resetting O5 basal drift: drift=${logDecimals(drift, 3)}U")
             podStateManager.basalExpected = podStateManager.basalDelivered
             return false
         }

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.formatControllerId
 
 /**
  * Manual certificate import screen: lets the user paste a certificate string and install it.

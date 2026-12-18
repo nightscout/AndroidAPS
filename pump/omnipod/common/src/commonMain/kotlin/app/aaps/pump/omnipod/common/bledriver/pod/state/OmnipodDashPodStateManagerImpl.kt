@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.state
 
-import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.time.systemUtcOffsetAt
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
@@ -29,6 +28,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.common.util.elapsedRealtimeMillis
+import app.aaps.pump.omnipod.common.util.logDecimals
 import dev.zacsweers.metro.Inject
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -348,11 +348,11 @@ class OmnipodDashPodStateManagerImpl(
             
             logger.debug(
                 LTag.PUMP,
-                "  segment ${index + 1}/${boundaries.size - 1}: ${segmentHours * 3600}s @ ${rate}U/h = ${decimals(delivery, 4)}U"
+                "  segment ${index + 1}/${boundaries.size - 1}: ${segmentHours * 3600}s @ ${rate}U/h = ${logDecimals(delivery, 4)}U"
             )
             delivery
         }.sum().also { total ->
-            logger.debug(LTag.PUMP, "  total integrated delivery: ${decimals(total, 4)}U")
+            logger.debug(LTag.PUMP, "  total integrated delivery: ${logDecimals(total, 4)}U")
         }
     }
 
@@ -376,8 +376,8 @@ class OmnipodDashPodStateManagerImpl(
         if (drift >= PodConstants.POD_PULSE_BOLUS_UNITS * 2 || drift <= -PodConstants.POD_PULSE_BOLUS_UNITS * 2) {
             logger.warn(
                 LTag.PUMP,
-                "Resetting basal drift: drift=${decimals(drift, 3)}U, " +
-                    "expected=${decimals(podState.basalExpected ?: 0.0, 3)}U -> actual=${decimals(basalDelivered, 3)}U"
+                "Resetting basal drift: drift=${logDecimals(drift, 3)}U, " +
+                    "expected=${logDecimals(podState.basalExpected ?: 0.0, 3)}U -> actual=${logDecimals(basalDelivered, 3)}U"
             )
             podState.basalExpected = basalDelivered
             store()
@@ -866,12 +866,12 @@ class OmnipodDashPodStateManagerImpl(
         if (isActivationCompleted) {
             logger.info(
                 LTag.PUMP,
-                "PUMP_BASAL act=${decimals(basalDelivered, 2)}U " +
-                    "(tot=${decimals((pulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U " +
-                    "bol=${decimals((bolusPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U) " +
-                    "exp=${decimals(podState.basalExpected ?: 0.0, 4)}U " +
-                    "err=${decimals(basalDrift, 4, signed = true)}U " +
-                    "dErr=${decimals(basalDrift - driftBefore, 4, signed = true)}U"
+                "PUMP_BASAL act=${logDecimals(basalDelivered, 2)}U " +
+                    "(tot=${logDecimals((pulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U " +
+                    "bol=${logDecimals((bolusPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U) " +
+                    "exp=${logDecimals(podState.basalExpected ?: 0.0, 4)}U " +
+                    "err=${logDecimals(basalDrift, 4, signed = true)}U " +
+                    "dErr=${logDecimals(basalDrift - driftBefore, 4, signed = true)}U"
             )
         }
     }
@@ -1110,11 +1110,3 @@ private const val HOUR_MS = 3_600_000L
 
 private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
-/**
- * [value] with [digits] decimals, for the log, as `"%.Nf".format` wrote it. With [signed], a value that is not negative
- * gets a plus sign, as `%+.Nf` gave it.
- */
-private fun decimals(value: Double, digits: Int, signed: Boolean = false): String {
-    val text = NumberFormat(minFractionDigits = digits).format(value)
-    return if (signed && !text.startsWith('-')) "+$text" else text
-}

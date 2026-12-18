@@ -139,7 +139,7 @@ class O5LTKExchanger(
 
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
-            "=== O5 Pairing Complete === address: 0x%08x, seq: %d".format(podId.toLong(), seq)
+            "=== O5 Pairing Complete === address: 0x${podId.toLong().toString(16).padStart(8, '0')}, seq: $seq"
         )
         return PairResult(ltk = keyExchange.ltk, msgSeq = seq)
     }
@@ -186,7 +186,7 @@ class O5LTKExchanger(
         val receivedCrc = ((payload[3].toInt() and 0xFF) shl 8) or (payload[4].toInt() and 0xFF)
         if (expectedCrc != receivedCrc) {
             throw PairingException(
-                "SPS0 CRC mismatch: expected %04x, received %04x".format(expectedCrc, receivedCrc)
+                "SPS0 CRC mismatch: expected ${expectedCrc.toString(16).padStart(4, '0')}, received ${receivedCrc.toString(16).padStart(4, '0')}"
             )
         }
     }
@@ -311,7 +311,7 @@ class O5LTKExchanger(
         val payload = parseKeys(arrayOf(P0), msg.payload)[0]
         if (!payload.contentEquals(EXPECTED_P0_PAYLOAD)) {
             throw PairingException(
-                "Received unexpected P0 payload: ${payload.joinToString("") { "%02x".format(it) }}"
+                "Received unexpected P0 payload: ${payload.toHex()}"
             )
         }
     }

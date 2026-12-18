@@ -23,6 +23,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.formatControllerId
 
 /**
  * Settings screen for viewing/removing Omnipod 5 certificates.

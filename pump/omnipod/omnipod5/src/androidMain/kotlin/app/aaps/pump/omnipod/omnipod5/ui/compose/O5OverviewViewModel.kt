@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -68,7 +69,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -142,7 +142,7 @@ class O5OverviewViewModel @Inject constructor(
         val attempts = podStateManager.connectionAttempts
         val connQuality = if (attempts > 0) {
             val pct = podStateManager.successfulConnections.toDouble() / attempts * 100
-            "${podStateManager.successfulConnections}/$attempts :: ${String.format(Locale.getDefault(), "%.2f %%", pct)}"
+            "${podStateManager.successfulConnections}/$attempts :: ${NumberFormat(minFractionDigits = 2).format(pct)} %"
         } else PLACEHOLDER
         add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_bluetooth_connection_quality), value = connQuality))
 

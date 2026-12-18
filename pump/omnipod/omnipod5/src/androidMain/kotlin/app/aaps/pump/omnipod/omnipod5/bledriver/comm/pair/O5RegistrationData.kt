@@ -1,9 +1,13 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair
 
+import app.aaps.core.utils.toHex
 import java.util.Base64
 import java.util.Random
 import java.util.ServiceLoader
 import java.util.concurrent.ConcurrentHashMap
+
+/** [controllerId] as the user sees it: 0x and eight upper-case hex digits, as `"0x%08X"` wrote an id that is not negative. */
+internal fun formatControllerId(controllerId: Long): String = "0x" + controllerId.toString(16).uppercase().padStart(8, '0')
 
 /**
  * PKI registration material for one Omnipod 5 controller identity: a secondary P-256
@@ -223,7 +227,7 @@ data class O5RegistrationData(
         }
 
         private fun bytesToHex(bytes: ByteArray): String =
-            bytes.joinToString("") { "%02x".format(it) }
+            bytes.toHex()
 
         private fun base64ToHexOrNull(base64: String): String? =
             try {

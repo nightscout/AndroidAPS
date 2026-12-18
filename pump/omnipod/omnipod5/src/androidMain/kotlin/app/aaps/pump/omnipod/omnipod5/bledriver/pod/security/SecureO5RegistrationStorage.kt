@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.formatControllerId
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -60,7 +61,7 @@ class SecureO5RegistrationStorage @Inject constructor(
         if (encrypted.isNullOrEmpty()) return
 
         try {
-            val json = String(cipher.decrypt(encrypted), Charsets.UTF_8)
+            val json = cipher.decrypt(encrypted).decodeToString()
             val entries = parseEntries(json)
             for (entry in entries) {
                 val data = O5RegistrationData(
@@ -103,7 +104,7 @@ class SecureO5RegistrationStorage @Inject constructor(
                 sourceName = source.name
             )
             saveEntries(updated)
-            logger.debug(LTag.PUMPCOMM, "Persisted O5 registration entry for controller 0x%08X".format(data.controllerId))
+            logger.debug(LTag.PUMPCOMM, "Persisted O5 registration entry for controller ${formatControllerId(data.controllerId)}")
             true
         } catch (ex: Exception) {
             logger.error(LTag.PUMPCOMM, "Failed to encrypt/persist O5 registration data", ex)
@@ -126,7 +127,7 @@ class SecureO5RegistrationStorage @Inject constructor(
         val encrypted = preferences.getIfExists(O5StringNonPreferenceKey.RegistrationData)
         if (encrypted.isNullOrEmpty()) return emptyList()
         return try {
-            parseEntries(String(cipher.decrypt(encrypted), Charsets.UTF_8))
+            parseEntries(cipher.decrypt(encrypted).decodeToString())
         } catch (ex: Exception) {
             logger.error(LTag.PUMPCOMM, "Failed to decrypt existing O5 registration data before update", ex)
             emptyList()
@@ -135,7 +136,7 @@ class SecureO5RegistrationStorage @Inject constructor(
 
     private fun saveEntries(entries: List<PersistedEntry>) {
         val json = gson.toJson(entries)
-        val encrypted = cipher.encrypt(json.toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.encrypt(json.encodeToByteArray())
         preferences.put(O5StringNonPreferenceKey.RegistrationData, encrypted)
     }
 

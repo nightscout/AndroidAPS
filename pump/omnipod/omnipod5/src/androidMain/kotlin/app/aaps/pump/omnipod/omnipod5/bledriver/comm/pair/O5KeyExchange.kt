@@ -8,8 +8,6 @@ import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.PairingException
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * Runs the Omnipod 5 pairing key exchange (the "SPS1"/"SPS2" handshake): generates the
@@ -51,7 +49,7 @@ class O5KeyExchange(
         }
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
-            "O5KeyExchange init: controllerId=${controllerIdData.joinToString("") { "%02x".format(it) }}"
+            "O5KeyExchange init: controllerId=${controllerIdData.toHex()}"
         )
     }
 
@@ -133,10 +131,8 @@ class O5KeyExchange(
      * little-endian Apple hardware), wrapping on overflow. Bytes 8+ are preserved as-is.
      */
     private fun incrementNonceInPlace(nonce: ByteArray): ByteArray {
-        val counter = ByteBuffer.wrap(nonce, 0, 8).order(ByteOrder.LITTLE_ENDIAN).long
-        val incremented = counter + 1
         val result = nonce.copyOf()
-        ByteBuffer.wrap(result, 0, 8).order(ByteOrder.LITTLE_ENDIAN).putLong(incremented)
+        writeLongLittleEndian(readLongLittleEndian(nonce) + 1, result)
         return result
     }
 
@@ -146,11 +142,21 @@ class O5KeyExchange(
      * pod's channel-binding transcript variant (see [buildPodChannelBindingTranscript]).
      */
     private fun decrementNonceCopy(nonce: ByteArray): ByteArray {
-        val counter = ByteBuffer.wrap(nonce, 0, 8).order(ByteOrder.LITTLE_ENDIAN).long
-        val decremented = counter - 1
         val result = nonce.copyOf()
-        ByteBuffer.wrap(result, 0, 8).order(ByteOrder.LITTLE_ENDIAN).putLong(decremented)
+        writeLongLittleEndian(readLongLittleEndian(nonce) - 1, result)
         return result
+    }
+
+    /** The first 8 bytes of [bytes] as a little-endian number. */
+    private fun readLongLittleEndian(bytes: ByteArray): Long {
+        var value = 0L
+        for (i in 7 downTo 0) value = (value shl 8) or (bytes[i].toLong() and 0xFF)
+        return value
+    }
+
+    /** Writes [value] little-endian into the first 8 bytes of [into]. */
+    private fun writeLongLittleEndian(value: Long, into: ByteArray) {
+        for (i in 0 until 8) into[i] = (value ushr (8 * i)).toByte()
     }
 
     /**
@@ -214,9 +220,7 @@ class O5KeyExchange(
         /** Appends [value] as an 8-byte big-endian length field (matches Swift's
          *  `UInt64(...).bigEndian` length-prefixing in the KDF input construction). */
         fun appendBigEndianU64Length(value: Int): ByteArrayBuilder {
-            val buffer = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)
-            buffer.putLong(value.toLong())
-            parts.add(buffer.array())
+            parts.add(ByteArray(8) { (value.toLong() ushr (8 * (7 - it))).toByte() })
             return this
         }
 

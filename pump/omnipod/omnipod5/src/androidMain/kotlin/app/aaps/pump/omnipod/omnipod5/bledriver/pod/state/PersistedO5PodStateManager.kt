@@ -28,6 +28,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.state.BasalProgramOrNull
 import app.aaps.pump.omnipod.common.bledriver.pod.state.SoftwareVersionOrNull
 import app.aaps.pump.omnipod.common.bledriver.pod.state.podStateJson
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.common.util.logDecimals
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
@@ -296,14 +297,12 @@ class PersistedO5PodStateManager @Inject constructor(
         if (isActivationCompleted) {
             logger.info(
                 LTag.PUMP,
-                "PUMP_BASAL act=%.2fU (tot=%.2fU bol=%.2fU) exp=%.4fU err=%+.4fU dErr=%+.4fU".format(
-                    basalDelivered,
-                    (podState.totalPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS,
-                    (podState.cumulativeBolusPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS,
-                    podState.basalExpected ?: 0.0,
-                    basalDrift,
-                    basalDrift - driftBefore
-                )
+                "PUMP_BASAL act=${logDecimals(basalDelivered, 2)}U " +
+                    "(tot=${logDecimals((podState.totalPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U " +
+                    "bol=${logDecimals((podState.cumulativeBolusPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U) " +
+                    "exp=${logDecimals(podState.basalExpected ?: 0.0, 4)}U " +
+                    "err=${logDecimals(basalDrift, 4, signed = true)}U " +
+                    "dErr=${logDecimals(basalDrift - driftBefore, 4, signed = true)}U"
             )
         }
     }
