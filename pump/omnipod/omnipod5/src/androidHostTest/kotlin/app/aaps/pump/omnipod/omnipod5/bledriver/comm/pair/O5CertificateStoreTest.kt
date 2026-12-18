@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair
 
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.PairingException
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256Codec
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.Signature
+import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
@@ -51,7 +53,7 @@ class O5CertificateStoreTest {
     @Test
     fun `constructor throws when no registration data is installed`() {
         assertThrows(PairingException::class.java) {
-            O5CertificateStore(aapsLogger, keyGenerator, 0x11223344L)
+            O5CertificateStore(aapsLogger, 0x11223344L)
         }
     }
 
@@ -60,7 +62,7 @@ class O5CertificateStoreTest {
         val controllerId = 0xAABBCCDDL
         val data = installValidRegistration(controllerId)
 
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
 
         assertThat(store.controllerId).isEqualTo(controllerId)
         assertThat(store.signingPublicKeyRaw).isEqualTo(data.publicKey)
@@ -71,7 +73,7 @@ class O5CertificateStoreTest {
         val controllerId = 0x01020304L
         installValidRegistration(controllerId)
 
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
 
         assertThat(store.controllerIdData).isEqualTo(byteArrayOf(0x01, 0x02, 0x03, 0x04))
     }
@@ -94,7 +96,7 @@ class O5CertificateStoreTest {
         )
 
         assertThrows(PairingException::class.java) {
-            O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+            O5CertificateStore(aapsLogger, controllerId)
         }
     }
 
@@ -102,7 +104,7 @@ class O5CertificateStoreTest {
     fun `signRaw produces a signature verifySignature accepts against the matching public key`() {
         val controllerId = 0x12345678L
         val data = installValidRegistration(controllerId)
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
         val message = "the quick brown fox".toByteArray()
 
         val signature = store.signRaw(message)
@@ -115,7 +117,7 @@ class O5CertificateStoreTest {
     fun `verifySignature rejects a signature checked against the wrong public key`() {
         val controllerId = 0x22334455L
         installValidRegistration(controllerId)
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
         val message = "the quick brown fox".toByteArray()
         val signature = store.signRaw(message)
         val wrongPublicKey = keyGenerator.publicFromPrivate(keyGenerator.generatePrivateKey())
@@ -127,40 +129,34 @@ class O5CertificateStoreTest {
     fun `verifySignature rejects a signature over different data`() {
         val controllerId = 0x33445566L
         val data = installValidRegistration(controllerId)
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
         val signature = store.signRaw("original message".toByteArray())
 
         assertThat(O5CertificateStore.verifySignature(signature, "tampered message".toByteArray(), data.publicKey)).isFalse()
     }
 
     @Test
-    fun `derSignatureToRaw and rawSignatureToDer round-trip a real ECDSA signature`() {
+    fun `verifySignature accepts a DER signature that Java made`() {
         val keyPairGenerator = KeyPairGenerator.getInstance("EC")
         keyPairGenerator.initialize(ECGenParameterSpec("secp256r1"))
         val keyPair = keyPairGenerator.generateKeyPair()
-        val message = "round trip me".toByteArray()
+        val publicKey = with(P256Codec) { (keyPair.public as ECPublicKey).w.let { it.affineX.toFixedLengthBytes(32) + it.affineY.toFixedLengthBytes(32) } }
+        val message = "a DER signature".toByteArray()
 
         val signature = Signature.getInstance("SHA256withECDSA")
         signature.initSign(keyPair.private)
         signature.update(message)
         val der = signature.sign()
 
-        val raw = O5CertificateStore.derSignatureToRaw(der)
-        assertThat(raw).hasLength(64)
-
-        val reDer = O5CertificateStore.rawSignatureToDer(raw)
-
-        val verify = Signature.getInstance("SHA256withECDSA")
-        verify.initVerify(keyPair.public)
-        verify.update(message)
-        assertThat(verify.verify(reDer)).isTrue()
+        assertThat(O5CertificateStore.verifySignature(der, message, publicKey)).isTrue()
+        assertThat(O5CertificateStore.verifySignature(der, "another message".toByteArray(), publicKey)).isFalse()
     }
 
     @Test
     fun `verifySignature accepts a raw 64-byte signature directly, not just DER`() {
         val controllerId = 0x44556677L
         val data = installValidRegistration(controllerId)
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
         val message = "raw format check".toByteArray()
 
         val rawSignature = store.signRaw(message)
@@ -288,7 +284,7 @@ class O5CertificateStoreTest {
         )
 
         assertThrows(IllegalArgumentException::class.java) {
-            O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+            O5CertificateStore(aapsLogger, controllerId)
         }
     }
 
@@ -307,7 +303,7 @@ class O5CertificateStoreTest {
             O5RegistrationData.O5RegistrationSource.IMPORTED
         )
 
-        assertThat(O5CertificateStore(aapsLogger, keyGenerator, withKey).controllerId).isEqualTo(withKey)
+        assertThat(O5CertificateStore(aapsLogger, withKey).controllerId).isEqualTo(withKey)
 
         // Without a key the store only logs a warning; the certificate is not used for signing.
         val withoutKey = 0x778899AAL
@@ -317,34 +313,7 @@ class O5CertificateStoreTest {
             O5RegistrationData.O5RegistrationSource.IMPORTED
         )
 
-        assertThat(O5CertificateStore(aapsLogger, keyGenerator, withoutKey).controllerId).isEqualTo(withoutKey)
-    }
-
-    @Test
-    fun `derSignatureToRaw pads short integers and removes the sign byte`() {
-        val longR = ByteArray(32) { 0x80.toByte() }
-        // r = 1 (short), s = 0x80..80 (33 bytes in DER, with a leading 0x00).
-        val der = byteArrayOf(0x30, 0x26, 0x02, 0x01, 0x01, 0x02, 0x21, 0x00) + longR
-
-        val raw = O5CertificateStore.derSignatureToRaw(der)
-
-        assertThat(raw.copyOfRange(0, 32)).isEqualTo(ByteArray(31) + byteArrayOf(0x01))
-        assertThat(raw.copyOfRange(32, 64)).isEqualTo(longR)
-    }
-
-    @Test
-    fun `derSignatureToRaw refuses input that is not a SEQUENCE or has integers that are too long`() {
-        assertThrows(IllegalArgumentException::class.java) { O5CertificateStore.derSignatureToRaw(byteArrayOf()) }
-        assertThrows(IllegalArgumentException::class.java) { O5CertificateStore.derSignatureToRaw(byteArrayOf(0x31, 0x00)) }
-
-        val tooLong = ByteArray(40) { 0x11 }
-        val der = byteArrayOf(0x30, 0x81.toByte(), 0x54, 0x02, 0x28) + tooLong + byteArrayOf(0x02, 0x28) + tooLong
-        assertThrows(IllegalStateException::class.java) { O5CertificateStore.derSignatureToRaw(der) }
-    }
-
-    @Test
-    fun `rawSignatureToDer refuses a signature that is not 64 bytes`() {
-        assertThrows(IllegalArgumentException::class.java) { O5CertificateStore.rawSignatureToDer(ByteArray(63)) }
+        assertThat(O5CertificateStore(aapsLogger, withoutKey).controllerId).isEqualTo(withoutKey)
     }
 
     @Test

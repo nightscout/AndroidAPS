@@ -18,7 +18,6 @@ import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanFailFoundTooManyException
 import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -37,7 +36,7 @@ class O5CentralRadioTest {
     private val central = EmulatedBleCentral(logger)
 
     private val radio = O5CentralRadio(
-        central, logger, mock<Config>(), mock<Preferences>(), mock<O5PodStateManager>(), mock<P256KeyGenerator>(), scanDuration = SCAN_DURATION
+        central, logger, mock<Config>(), mock<Preferences>(), mock<O5PodStateManager>(), scanDuration = SCAN_DURATION
     )
 
     /** A device that advertises [serviceUuids] and does nothing else. */

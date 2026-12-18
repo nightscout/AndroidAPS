@@ -31,7 +31,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.pump.omnipod.omnipod5.di.O5EmulatedPod
 import app.aaps.shared.tests.AAPSLoggerTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -52,7 +51,6 @@ class O5EmulatorLinkTest {
 
     private val aapsLogger = AAPSLoggerTest()
     private val config: Config = mock()
-    private val p256KeyGenerator = P256KeyGenerator()
 
     private lateinit var podState: InMemoryO5PodStateManager
     private lateinit var pod: PodEmulatorPeripheral
@@ -63,11 +61,11 @@ class O5EmulatorLinkTest {
     fun setUp() {
         podState = InMemoryO5PodStateManager()
         // The central of the app's emulator mode: its one device is the emulated pod.
-        val central = O5EmulatedPod.central(aapsLogger, config, PumpEmulators(), p256KeyGenerator)
+        val central = O5EmulatedPod.central(aapsLogger, config, PumpEmulators())
         pod = central.devices.single() as PodEmulatorPeripheral
         // The preferences are a mock: bonding is off, as it is by default.
-        val radio = O5CentralRadio(central, aapsLogger, config, mock<Preferences>(), podState, p256KeyGenerator, scanDuration = SCAN_DURATION)
-        manager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>(), p256KeyGenerator)
+        val radio = O5CentralRadio(central, aapsLogger, config, mock<Preferences>(), podState, scanDuration = SCAN_DURATION)
+        manager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
     }
 
     @Test

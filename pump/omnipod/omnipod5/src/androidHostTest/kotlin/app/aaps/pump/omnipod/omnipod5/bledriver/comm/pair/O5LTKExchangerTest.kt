@@ -100,7 +100,7 @@ class O5LTKExchangerTest {
             ),
             source = O5RegistrationData.O5RegistrationSource.DOWNLOADED,
         )
-        return O5CertificateStore(aapsLogger, p256KeyGenerator, controllerId)
+        return O5CertificateStore(aapsLogger, controllerId)
     }
 
     private fun pairingPacket(key: String, payload: ByteArray, sequenceNumber: Byte): MessagePacket =

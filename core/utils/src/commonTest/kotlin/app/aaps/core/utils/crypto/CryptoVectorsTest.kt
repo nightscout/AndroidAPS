@@ -5,7 +5,9 @@ import app.aaps.core.utils.toHex
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The published test vectors of each algorithm. They run on every target (the JVM, Android and iOS), so they show that
@@ -110,5 +112,48 @@ class CryptoVectorsTest {
     fun randomBytesHaveTheSizeAskedFor() {
         assertEquals(16, CryptoRandom.nextBytes(16).size)
         assertEquals(0, CryptoRandom.nextBytes(0).size)
+    }
+
+    // RFC 6979, appendix A.2.5: the key of P-256 and its signatures with SHA-256. The RFC gives the signatures of its
+    // fixed k, so they check the verification. A signature made here is random and is checked by verifying it.
+    private val rfc6979Private = hex("C9AFA9D845BA75166B5C215767B1D6934E50C3DB36E89B127B8A622B120F6721")
+    private val rfc6979Public = hex(
+        "60FED4BA255A9D31C961EB74C6356D68C049B8923B61FA6CE669622E60F29FB6" +
+            "7903FE1008B8BC99A41AE9E95628BC64F2F1B20C2D7E9F5177A3C294D4462299"
+    )
+    private val rfc6979SampleSignature = hex(
+        "EFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716" +
+            "F7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8"
+    )
+
+    @Test
+    fun ecdsaP256Rfc6979SignatureVerifies() {
+        val sample = "sample".encodeToByteArray()
+        assertTrue(EcdsaP256.verify(rfc6979Public, sample, rfc6979SampleSignature, EcdsaP256.SignatureForm.RAW))
+        assertFalse(EcdsaP256.verify(rfc6979Public, "test".encodeToByteArray(), rfc6979SampleSignature, EcdsaP256.SignatureForm.RAW))
+        val changed = rfc6979SampleSignature.copyOf().also { it[10] = (it[10].toInt() xor 1).toByte() }
+        assertFalse(EcdsaP256.verify(rfc6979Public, sample, changed, EcdsaP256.SignatureForm.RAW))
+    }
+
+    @Test
+    fun ecdsaP256SignsWithTheRfc6979Key() {
+        val data = "AAPS".encodeToByteArray()
+        val signature = EcdsaP256.sign(rfc6979Private, data)
+        assertEquals(EcdsaP256.RAW_SIGNATURE_SIZE, signature.size)
+        assertTrue(EcdsaP256.verify(rfc6979Public, data, signature, EcdsaP256.SignatureForm.RAW))
+        assertTrue(EcdsaP256.isKeyPair(rfc6979Private, rfc6979Public))
+    }
+
+    @Test
+    fun ecdsaP256RefusesWhatIsNotAKeyOrASignature() {
+        val data = "sample".encodeToByteArray()
+        val other = EcdsaP256.generate()
+        assertFalse(EcdsaP256.isKeyPair(rfc6979Private, other.publicKey))
+        assertTrue(EcdsaP256.isKeyPair(other.privateKey, other.publicKey))
+        // Not a point of the curve, a short key, a short signature, and r and s read as DER.
+        assertFalse(EcdsaP256.verify(ByteArray(64) { 5 }, data, rfc6979SampleSignature, EcdsaP256.SignatureForm.RAW))
+        assertFalse(EcdsaP256.verify(rfc6979Public.copyOf(63), data, rfc6979SampleSignature, EcdsaP256.SignatureForm.RAW))
+        assertFalse(EcdsaP256.verify(rfc6979Public, data, rfc6979SampleSignature.copyOf(63), EcdsaP256.SignatureForm.RAW))
+        assertFalse(EcdsaP256.verify(rfc6979Public, data, rfc6979SampleSignature, EcdsaP256.SignatureForm.DER))
     }
 }

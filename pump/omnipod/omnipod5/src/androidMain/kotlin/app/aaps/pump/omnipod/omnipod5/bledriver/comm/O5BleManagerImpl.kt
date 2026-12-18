@@ -28,7 +28,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.command.aid.O5AidSetupCommands
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -43,8 +42,7 @@ class O5BleManagerImpl @Inject constructor(
     private val podState: O5PodStateManager,
     private val config: Config,
     private val radio: O5Radio,
-    secureO5RegistrationStorage: SecureO5RegistrationStorage,
-    private val p256KeyGenerator: P256KeyGenerator
+    secureO5RegistrationStorage: SecureO5RegistrationStorage
 ) : SharedBleManager(aapsLogger, radio.deviceManager), O5BleManager {
 
     init {
@@ -155,7 +153,7 @@ class O5BleManagerImpl @Inject constructor(
         if (controllerId == 0L) {
             throw PairingException("No O5 registration data available")
         }
-        val certStore = O5CertificateStore(aapsLogger, p256KeyGenerator, controllerId)
+        val certStore = O5CertificateStore(aapsLogger, controllerId)
         val address = podState.bluetoothAddress ?: run {
             events.onNext(PodEvent.Scanning)
             radio.scanForNewPod().also { podState.bluetoothAddress = it }

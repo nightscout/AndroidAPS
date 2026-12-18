@@ -2,14 +2,14 @@ package app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.utils.crypto.EcdhP256
+import app.aaps.core.utils.crypto.Sha256
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.PairingException
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 
 /**
  * Runs the Omnipod 5 pairing key exchange (the "SPS1"/"SPS2" handshake): generates the
@@ -22,7 +22,6 @@ import java.security.MessageDigest
  */
 class O5KeyExchange(
     private val aapsLogger: AAPSLogger,
-    private val p256KeyGenerator: P256KeyGenerator,
     randomByteGenerator: RandomByteGenerator,
     /** The certificate-derived controller ID (4 bytes, big-endian). */
     val controllerIdData: ByteArray
@@ -32,8 +31,9 @@ class O5KeyExchange(
 
     var pdmNonce: ByteArray = randomByteGenerator.nextBytes(NONCE_SIZE)
         private set
-    val pdmPrivate: ByteArray = p256KeyGenerator.generatePrivateKey()
-    val pdmPublic: ByteArray = p256KeyGenerator.publicFromPrivate(pdmPrivate)
+    /** The controller's key pair for this pairing only. */
+    private val pdmKeys = EcdhP256.generate()
+    val pdmPublic: ByteArray = pdmKeys.publicKey
 
     var podPublic: ByteArray = ByteArray(PUBLIC_KEY_SIZE)
         private set
@@ -48,9 +48,6 @@ class O5KeyExchange(
     init {
         if (pdmNonce.size != NONCE_SIZE) {
             throw PairingException("pdmNonce size ${pdmNonce.size} != expected $NONCE_SIZE")
-        }
-        if (pdmPublic.size != PUBLIC_KEY_SIZE) {
-            throw PairingException("pdmPublic size ${pdmPublic.size} != expected $PUBLIC_KEY_SIZE")
         }
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
@@ -80,7 +77,7 @@ class O5KeyExchange(
     }
 
     private fun o5GenerateKeys() {
-        val sharedSecret = p256KeyGenerator.computeSharedSecret(pdmPrivate, podPublic)
+        val sharedSecret = pdmKeys.sharedSecret(podPublic)
 
         val data = ByteArrayBuilder()
             .appendBigEndianU64Length(FIRMWARE_ID.size)
@@ -95,7 +92,7 @@ class O5KeyExchange(
             .append(sharedSecret)
             .toByteArray()
 
-        val derivedKey = MessageDigest.getInstance("SHA-256").digest(data)
+        val derivedKey = Sha256.digest(data)
         if (derivedKey.size != 32) {
             throw PairingException("SHA-256 output size ${derivedKey.size} != expected 32")
         }

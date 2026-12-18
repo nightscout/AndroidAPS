@@ -26,9 +26,8 @@ class O5KeyExchangeTest {
     private val controllerIdData = byteArrayOf(0x01, 0x02, 0x03, 0x04)
 
     private fun newExchange(
-        keyGenerator: P256KeyGenerator = P256KeyGenerator(),
         randomByteGenerator: RandomByteGenerator = RandomByteGenerator()
-    ) = O5KeyExchange(aapsLogger, keyGenerator, randomByteGenerator, controllerIdData)
+    ) = O5KeyExchange(aapsLogger, randomByteGenerator, controllerIdData)
 
     /** ECDH requires a genuine point on the curve - a real generated public key, standing in
      *  for the pod's, unlike an arbitrary byte array which fails curve validation. */
@@ -52,16 +51,6 @@ class O5KeyExchangeTest {
 
         assertThrows(PairingException::class.java) {
             newExchange(randomByteGenerator = randomByteGenerator)
-        }
-    }
-
-    @Test
-    fun `constructor throws when the key generator returns a wrong-size public key`() {
-        val keyGenerator = spy(P256KeyGenerator())
-        doReturn(ByteArray(10)).whenever(keyGenerator).publicFromPrivate(org.mockito.kotlin.any())
-
-        assertThrows(PairingException::class.java) {
-            newExchange(keyGenerator = keyGenerator)
         }
     }
 

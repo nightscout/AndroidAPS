@@ -8,7 +8,6 @@ import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
 import java.security.spec.ECPoint
 import javax.crypto.KeyAgreement
-import dev.zacsweers.metro.Inject
 
 /**
  * NIST P-256 (secp256r1) key generation and ECDH key agreement for Omnipod 5 pairing.
@@ -23,8 +22,12 @@ import dev.zacsweers.metro.Inject
  * coordinate of the agreed point), matching CryptoKit's `sharedSecretFromKeyAgreement`,
  * which also returns the raw (un-hashed) agreed secret. Any KDF/hashing on top of this
  * shared secret is the caller's responsibility, same as with the Swift original.
+ *
+ * The driver uses `EcdhP256` and `EcdsaP256` of `:core:utils` now. This code stays in the tests as the reference:
+ * the tests make the keys of a pod and of a controller with it, so the driver is checked against code that is not
+ * its own.
  */
-class P256KeyGenerator @Inject constructor() {
+class P256KeyGenerator {
 
     fun generatePrivateKey(): ByteArray {
         val keyPairGenerator = KeyPairGenerator.getInstance("EC")

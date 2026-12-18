@@ -84,7 +84,7 @@ class SessionSigningTest {
     fun `deactivate command is sent Type-4 signed, with a signature that verifies, when a signer is present`() {
         val controllerId = 0x11112222L
         installValidRegistration(controllerId)
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
         val msgIO = mock<MessageIO>()
         whenever(msgIO.sendMessage(any())).thenReturn(MessageSendSuccess)
         val session = buildSession(msgIO, commandSigner = store)
@@ -106,7 +106,7 @@ class SessionSigningTest {
     fun `a command outside the signed set is sent plain ENCRYPTED even when a signer is present`() {
         val controllerId = 0x33334444L
         installValidRegistration(controllerId)
-        val store = O5CertificateStore(aapsLogger, keyGenerator, controllerId)
+        val store = O5CertificateStore(aapsLogger, controllerId)
         val msgIO = mock<MessageIO>()
         whenever(msgIO.sendMessage(any())).thenReturn(MessageSendSuccess)
         val session = buildSession(msgIO, commandSigner = store)

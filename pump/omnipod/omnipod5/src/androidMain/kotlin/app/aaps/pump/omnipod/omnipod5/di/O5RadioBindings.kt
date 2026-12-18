@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.utils.crypto.EcdsaP256
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.emulator.PodEmulator
@@ -16,7 +17,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5Radio
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -51,12 +51,11 @@ object O5RadioBindings {
         config: Config,
         aapsLogger: AAPSLogger,
         pumpEmulators: PumpEmulators,
-        p256KeyGenerator: P256KeyGenerator,
         phone: BleCentral
     ): BleCentral {
         if (!config.isEnabled(ExternalOptions.EMULATE_OMNIPOD_5)) return phone
         aapsLogger.debug(LTag.PUMPEMULATOR, "Omnipod 5 emulator active - real Bluetooth is not used")
-        return O5EmulatedPod.central(aapsLogger, config, pumpEmulators, p256KeyGenerator)
+        return O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
     }
 
     @Provides
@@ -66,9 +65,8 @@ object O5RadioBindings {
         aapsLogger: AAPSLogger,
         config: Config,
         preferences: Preferences,
-        podState: O5PodStateManager,
-        p256KeyGenerator: P256KeyGenerator
-    ): O5Radio = O5CentralRadio(central, aapsLogger, config, preferences, podState, p256KeyGenerator)
+        podState: O5PodStateManager
+    ): O5Radio = O5CentralRadio(central, aapsLogger, config, preferences, podState)
 }
 
 /** The emulated Omnipod 5 pod as the driver gets it: behind a central with no radio. */
@@ -78,8 +76,8 @@ object O5EmulatedPod {
      * A central whose one device is the emulated pod. It also puts in the controller credentials that the driver needs
      * for a pairing, see [installCredentials].
      */
-    fun central(aapsLogger: AAPSLogger, config: Config, pumpEmulators: PumpEmulators, p256KeyGenerator: P256KeyGenerator): EmulatedBleCentral {
-        installCredentials(p256KeyGenerator)
+    fun central(aapsLogger: AAPSLogger, config: Config, pumpEmulators: PumpEmulators): EmulatedBleCentral {
+        installCredentials()
         val central = EmulatedBleCentral(aapsLogger)
         val emulator = pumpEmulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) { PodEmulator(aapsLogger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) }
         lateinit var pod: PodEmulatorPeripheral
@@ -96,14 +94,14 @@ object O5EmulatedPod {
      * key pair made here stands for them, with a controller id no real controller has. They are kept in memory only,
      * are never stored and never leave the phone, and the vendor is never asked.
      */
-    private fun installCredentials(p256KeyGenerator: P256KeyGenerator) {
+    private fun installCredentials() {
         if (O5RegistrationData.contains(CONTROLLER_ID)) return
-        val privateKey = p256KeyGenerator.generatePrivateKey()
+        val keys = EcdsaP256.generate()
         O5RegistrationData.install(
             O5RegistrationData(
                 controllerId = CONTROLLER_ID,
-                privateKeyHex = privateKey.toHex(),
-                publicKeyHex = p256KeyGenerator.publicFromPrivate(privateKey).toHex(),
+                privateKeyHex = keys.privateKey.toHex(),
+                publicKeyHex = keys.publicKey.toHex(),
                 // The emulated pod reads no certificate. Empty ones are valid input for the driver.
                 intermediateCABase64 = "",
                 tlsCertificateBase64 = ""

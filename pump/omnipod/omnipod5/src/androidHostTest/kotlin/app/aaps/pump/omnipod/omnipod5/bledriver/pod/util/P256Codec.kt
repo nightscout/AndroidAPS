@@ -16,9 +16,8 @@ import java.security.spec.ECPublicKeySpec
  * Apple's CryptoKit, and therefore by Insulet's Omnipod 5 protocol) and the JCE's
  * ECPrivateKey/ECPublicKey types.
  *
- * Used by both [P256KeyGenerator] (ECDH key agreement, for pairing) and O5CertificateStore
- * (ECDSA signing/verification, for pod command authentication) since both operate on raw
- * keys over the same curve and need the same raw-bytes <-> JCE-key-object conversions.
+ * Used by [P256KeyGenerator] and by tests that give Java keys to the driver. Like [P256KeyGenerator], it stays in
+ * the tests as the reference of the code the driver had before.
  *
  * Raw encodings match CryptoKit's `rawRepresentation` for P-256 keys:
  * - Private key: the 32-byte big-endian scalar.

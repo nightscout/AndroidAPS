@@ -1,4 +1,5 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair
+import app.aaps.core.utils.crypto.AesCcm
 import app.aaps.pump.omnipod.common.bledriver.comm.pair.PairMessage
 import app.aaps.pump.omnipod.common.bledriver.comm.pair.PairResult
 
@@ -12,12 +13,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageIO
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessagePacket
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageSendSuccess
 import app.aaps.pump.omnipod.common.bledriver.comm.message.StringLengthPrefixEncoding.Companion.parseKeys
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
-import org.spongycastle.crypto.engines.AESEngine
-import org.spongycastle.crypto.modes.CCMBlockCipher
-import org.spongycastle.crypto.params.AEADParameters
-import org.spongycastle.crypto.params.KeyParameter
 
 /**
  * Drives the Omnipod 5 pairing message sequence over BLE: SP1+SP2, SPS0, SPS1, SPS2.1,
@@ -43,7 +39,6 @@ class O5LTKExchanger(
     private val podAddress: Id = Id.fromLong(PodScanner.POD_ID_NOT_ACTIVATED)
     private val keyExchange: O5KeyExchange = O5KeyExchange(
         aapsLogger,
-        P256KeyGenerator(),
         RandomByteGenerator(),
         certStore.controllerIdData
     )
@@ -322,21 +317,12 @@ class O5LTKExchanger(
     }
 
 
-    private fun aesCcmEncrypt(key: ByteArray, nonce: ByteArray, plaintext: ByteArray): ByteArray {
-        val cipher = CCMBlockCipher(AESEngine())
-        cipher.init(true, AEADParameters(KeyParameter(key), MAC_SIZE_BITS, nonce, ByteArray(0)))
-        val output = ByteArray(plaintext.size + MAC_SIZE_BYTES)
-        cipher.processPacket(plaintext, 0, plaintext.size, output, 0)
-        return output
-    }
+    private fun aesCcmEncrypt(key: ByteArray, nonce: ByteArray, plaintext: ByteArray): ByteArray =
+        AesCcm.seal(key, nonce, ByteArray(0), plaintext, MAC_SIZE_BYTES)
 
-    private fun aesCcmDecrypt(key: ByteArray, nonce: ByteArray, ciphertext: ByteArray): ByteArray {
-        val cipher = CCMBlockCipher(AESEngine())
-        cipher.init(false, AEADParameters(KeyParameter(key), MAC_SIZE_BITS, nonce, ByteArray(0)))
-        val output = ByteArray(ciphertext.size - MAC_SIZE_BYTES)
-        cipher.processPacket(ciphertext, 0, ciphertext.size, output, 0)
-        return output
-    }
+    private fun aesCcmDecrypt(key: ByteArray, nonce: ByteArray, ciphertext: ByteArray): ByteArray =
+        AesCcm.open(key, nonce, ByteArray(0), ciphertext, MAC_SIZE_BYTES)
+            ?: throw PairingException("The pod's message could not be decrypted: its check value does not match")
 
     companion object {
 
@@ -351,7 +337,6 @@ class O5LTKExchanger(
         private val EXPECTED_P0_PAYLOAD = byteArrayOf(0xa5.toByte())
 
         private const val MAC_SIZE_BYTES = 8
-        private const val MAC_SIZE_BITS = MAC_SIZE_BYTES * 8
 
         /**
          * The CRC-16 variant (and 256-entry table) used by OmnipodKit's own Message.swift

@@ -20,7 +20,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
 import app.aaps.pump.omnipod.common.bledriver.pod.util.PodAdvertisement
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5Radio
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import kotlin.time.Duration
 
 /**
@@ -34,7 +33,6 @@ class O5CentralRadio(
     private val config: Config,
     preferences: Preferences,
     private val podState: O5PodStateManager,
-    private val p256KeyGenerator: P256KeyGenerator,
     /** How long a scan listens before it takes what it found. */
     private val scanDuration: Duration = CentralBleDeviceManager.SCAN_DURATION
 ) : O5Radio {
@@ -66,7 +64,7 @@ class O5CentralRadio(
 
     /** The address is the device id of Bluetooth version 2 as it is. */
     override fun createConnection(podAddress: String, controllerId: Long?): BleConnection =
-        O5CentralConnection(central, DeviceId(podAddress), aapsLogger, config, podState, p256KeyGenerator, controllerId)
+        O5CentralConnection(central, DeviceId(podAddress), aapsLogger, config, podState, controllerId)
 
     private companion object {
 

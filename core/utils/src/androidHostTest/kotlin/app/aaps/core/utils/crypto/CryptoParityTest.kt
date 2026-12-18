@@ -11,9 +11,12 @@ import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.Signature
+import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECPoint
+import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
 import javax.crypto.KeyAgreement
 import kotlin.random.Random
@@ -70,6 +73,64 @@ class CryptoParityTest {
             assertWithMessage("round $round").that(LibraryX25519.publicFromPrivate(first)).isEqualTo(TinkX25519.publicFromPrivate(first))
             assertWithMessage("round $round").that(LibraryX25519.sharedSecret(first, secondPublic))
                 .isEqualTo(TinkX25519.computeSharedSecret(first, secondPublic))
+        }
+    }
+
+    /**
+     * P-256 signatures against Java's own "SHA256withECDSA", in both directions: Java checks ours (raw r and s, as the
+     * Omnipod 5 code sends them), and ours checks Java's in both forms. The keys come from Java, so this also checks
+     * the key forms.
+     */
+    @Test
+    fun ecdsaP256MatchesJava() {
+        val random = Random(15)
+        repeat(50) { round ->
+            val java = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+            val privateKey = (java.private as ECPrivateKey).s.to32Bytes()
+            val publicKey = (java.public as ECPublicKey).w.let { it.affineX.to32Bytes() + it.affineY.to32Bytes() }
+            val data = random.nextBytes(random.nextInt(0, 200))
+
+            val ours = EcdsaP256.sign(privateKey, data)
+            val javaChecksOurs = Signature.getInstance("SHA256withECDSAinP1363Format").apply {
+                initVerify(java.public)
+                update(data)
+            }.verify(ours)
+            assertWithMessage("round $round, Java checks ours").that(javaChecksOurs).isTrue()
+
+            val javaDer = Signature.getInstance("SHA256withECDSA").apply {
+                initSign(java.private)
+                update(data)
+            }.sign()
+            val javaRaw = Signature.getInstance("SHA256withECDSAinP1363Format").apply {
+                initSign(java.private)
+                update(data)
+            }.sign()
+            assertWithMessage("round $round, DER").that(EcdsaP256.verify(publicKey, data, javaDer, EcdsaP256.SignatureForm.DER)).isTrue()
+            assertWithMessage("round $round, raw").that(EcdsaP256.verify(publicKey, data, javaRaw, EcdsaP256.SignatureForm.RAW)).isTrue()
+            assertWithMessage("round $round, key pair").that(EcdsaP256.isKeyPair(privateKey, publicKey)).isTrue()
+        }
+    }
+
+    /** The keys that [EcdsaP256.generate] makes are a pair for Java too: Java signs with the private key and checks with the public key. */
+    @Test
+    fun ecdsaP256GeneratedKeysWorkInJava() {
+        repeat(20) { round ->
+            val pair = EcdsaP256.generate()
+            val params = (KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair().public as ECPublicKey).params
+            val javaPublic = KeyFactory.getInstance("EC").generatePublic(
+                ECPublicKeySpec(ECPoint(BigInteger(1, pair.publicKey.copyOfRange(0, 32)), BigInteger(1, pair.publicKey.copyOfRange(32, 64))), params)
+            )
+            val javaPrivate = KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(BigInteger(1, pair.privateKey), params))
+            val data = "round $round".toByteArray()
+            val javaSignature = Signature.getInstance("SHA256withECDSA").apply {
+                initSign(javaPrivate)
+                update(data)
+            }.sign()
+            val verified = Signature.getInstance("SHA256withECDSA").apply {
+                initVerify(javaPublic)
+                update(data)
+            }.verify(javaSignature)
+            assertWithMessage("round $round").that(verified).isTrue()
         }
     }
 

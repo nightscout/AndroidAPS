@@ -11,7 +11,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -40,11 +39,10 @@ class O5BleManagerImplTest {
     private val bleDeviceManager = mock<BleDeviceManager>()
     private val radio = mock<O5Radio> { on { deviceManager } doReturn bleDeviceManager }
     private val secureO5RegistrationStorage = mock<SecureO5RegistrationStorage>()
-    private val p256KeyGenerator = P256KeyGenerator()
 
     private fun newManager() = O5BleManagerImpl(
         aapsLogger, podState, config, radio,
-        secureO5RegistrationStorage, p256KeyGenerator
+        secureO5RegistrationStorage
     )
 
     @BeforeEach

@@ -16,7 +16,6 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.SessionKeys
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5CertificateStore
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -32,7 +31,6 @@ class O5CentralConnection(
     aapsLogger: AAPSLogger,
     config: Config,
     private val podState: O5PodStateManager,
-    private val p256KeyGenerator: P256KeyGenerator,
     /** The controller id for the hello packet during a pairing, when the pod state does not hold it yet. */
     private val pairingControllerId: Long? = null
 ) : CentralBleConnection(central, device, aapsLogger, config) {
@@ -80,7 +78,7 @@ class O5CentralConnection(
             ids,
             sessionKeys = keys,
             enDecrypt = enDecrypt,
-            commandSigner = O5CertificateStore(aapsLogger, p256KeyGenerator, controllerId)
+            commandSigner = O5CertificateStore(aapsLogger, controllerId)
         )
     }
 

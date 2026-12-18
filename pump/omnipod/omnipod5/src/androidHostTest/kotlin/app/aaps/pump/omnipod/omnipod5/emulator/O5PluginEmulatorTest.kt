@@ -33,7 +33,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.pump.omnipod.omnipod5.di.O5EmulatedPod
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
@@ -118,13 +117,12 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         emulator = pumpEmulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) {
             PodEmulator(aapsLogger, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5, now = { podTime.get() })
         }
-        val p256KeyGenerator = P256KeyGenerator()
-        val central = O5EmulatedPod.central(aapsLogger, config, pumpEmulators, p256KeyGenerator)
+        val central = O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
         pod = central.devices.single() as PodEmulatorPeripheral
         podState = InMemoryO5PodStateManager()
         // The real scan listens for 5 s.
-        val radio = O5CentralRadio(central, aapsLogger, config, preferences, podState, p256KeyGenerator, scanDuration = 200.milliseconds)
-        val bleManager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>(), p256KeyGenerator)
+        val radio = O5CentralRadio(central, aapsLogger, config, preferences, podState, scanDuration = 200.milliseconds)
+        val bleManager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
         plugin = O5PumpPlugin(
             aapsLogger, rh, preferences, queue, bleManager, podState, history, sync,
             notificationManager, pumpEnactResultProvider, progress, protection, readyCheck, central, config, historyDatabase,

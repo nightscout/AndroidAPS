@@ -314,6 +314,9 @@ Sweep **every** receiver spelling, not just the obvious one: `rh.gs(R.string.x)`
 `FooR.string.x`. Each of these has been missed once and found only by a failing test.
 
 After the swap, unwrap `TextRef.AndroidRes(XxxStrings.x)` - the argument is already a `TextRef`.
+Two forms need a hand swap, because a name-for-name script does not see them: `TextRef.AndroidRes(when (x) { ... })`,
+where the string id comes out of a `when`, and `app.aaps.core.ui.R.string.x` written out in full (Omnipod 5,
+2026-12-18).
 
 **Tests need the same swap**: `whenever(rh.gs(R.string.x))` becomes `whenever(rh.gs(XxxStrings.x))`,
 and a blanket `rh.gs(anyInt())` stub becomes `doAnswer { ... }.whenever(rh).gs(any<TextRef>())` -
@@ -372,6 +375,16 @@ Two rules when the format is already on the wire:
   whether the GCM tag is appended, hex case. In cryptography-kotlin the plain `encryptBlocking`
   generates and prepends its own nonce; `encryptWithIvBlocking` (behind `@DelicateCryptographyApi`)
   is the one that matches a format storing the IV separately.
+- **Use the shared primitives of `:core:utils`** (`app.aaps.core.utils.crypto`): `AesCcm`, `AesCmac`, `EcdhP256`,
+  `EcdsaP256`, `Sha256`, `X25519`, `CryptoRandom`. They are tested in commonTest (with the published vectors,
+  where a standard has them) and against Java, Spongy Castle or Tink in the host tests. Add a missing one there, with
+  both kinds of test, not in the driver.
+- **On Android, a public key cannot be computed from a raw EC private key.** The JDK provider of
+  cryptography-kotlin needs BouncyCastle for `getPublicKey()` of such a key, and Android has none under that name.
+  The Omnipod 5 driver did the point sum itself with `BigInteger`, only to check that an imported key pair
+  matches. Check it with a signature instead: `EcdsaP256.isKeyPair` signs a fixed text and verifies it.
+- **Keep the old code as the other side in the tests.** Omnipod 5's `P256KeyGenerator` moved to its host tests,
+  where it makes the pod's keys. A whole pairing then runs the new code against the old one.
 
 ### Positional `mock()` constructor arguments hide a wrong wiring
 
@@ -486,6 +499,10 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
 - A `Handler` with delayed messages becomes a small interface (`LinkTimers` in `:pump:equil`) with a coroutine version
   that keeps what the handler did: several messages of one kind can wait, a remove cancels all of that kind, and they
   run one at a time (`limitedParallelism(1)`). A test that mocked the handler gets a fake of the interface.
+- A `Handler` that re-posts a `Runnable` every minute becomes a `while (true) { delay(...) }` loop in the plugin's
+  scope, which `onStop` cancels (`O5PumpPlugin.onStart`). Give the plugin an `internal var dispatcher` for that
+  scope, so a test runs the minutes on a `StandardTestDispatcher`. Then remove the waivers of the old handler from
+  `PluginLifetimeWorkScanTest` in `:app`: a waiver that no longer matches fails that test.
 - Each `@Synchronized` method of one class shares one `AapsLock`, because they all locked the same object. An import
   helper that puts the new import after the last import puts it above `package` in a file with no imports.
 - Each `synchronized(x)` gets its own `AapsLock`, never one on an object that is also saved or replaced.
@@ -640,8 +657,9 @@ accepted unseen). What those tests found is worth knowing before the next move:
   the same (see `adjustDstOffsetForInvalidWallClock` in the SDK source), so a JVM test of it stands for
   Android. kotlinx moves a skipped time on by the gap, which is the same instant, but takes the earlier
   of a twice-run time. Take the second one: `local.toInstant(zone.offsetAt(first + 3.hours))` when it is
-  later and maps back to the same local time (`DiaconnTime.logMillis`, checked against Apache in
-  `DiaconnTimeParityTest` over every 7 minutes of a year in 6 zones).
+  later and maps back to the same local time. `CalendarTime.millis` in `:core:data` does this, for Equil,
+  Diaconn and Omnipod 5: use it, do not write it again. `CalendarTimeParityTest` checks it against
+  `java.util.Calendar`, and `DiaconnTimeParityTest` against Apache over every 7 minutes of a year in 6 zones.
 - **A test that changes the zone with joda only (`DateTimeZone.setDefault`) no longer moves the moved
   code,** which reads the JVM default. Set `java.util.TimeZone` too and call `SystemTimeZone.invalidate()`
   (`DanaRSTestBase.inTimeZone`).

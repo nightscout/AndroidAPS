@@ -30,7 +30,6 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
 import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager.BluetoothConnectionState
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.Flow
@@ -109,7 +108,7 @@ class O5CentralConnectionTest {
     }
 
     private fun connection(link: BleLink?, pairingControllerId: Long? = null) =
-        O5CentralConnection(OneLinkCentral(link), DeviceId(ADDRESS), logger, mock<Config>(), podState, mock<P256KeyGenerator>(), pairingControllerId)
+        O5CentralConnection(OneLinkCentral(link), DeviceId(ADDRESS), logger, mock<Config>(), podState, pairingControllerId)
 
     private fun hello(controllerId: Int) = "write CMD WITHOUT_RESPONSE ${BleCommandHello(controllerId).data.toHex()}"
 
