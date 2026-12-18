@@ -1,5 +1,6 @@
 package app.aaps.pump.omnipod.dash.driver
 
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
 import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.BusyException
@@ -95,7 +96,7 @@ class OmnipodDashBleManagerTest {
             verify(podState).successfulConnections = 4
             verify(podState).commitEapAkaSequenceNumber()
         }
-        assertThat(ids.firstValue.myId.toLong()).isEqualTo(OmnipodDashBleManagerImpl.CONTROLLER_ID.toLong())
+        assertThat(ids.firstValue.myId.toLong()).isEqualTo(DashBleManager.CONTROLLER_ID.toLong())
         assertThat(ids.firstValue.podId.toLong()).isEqualTo(123456L)
         verify(connectionFactory).createConnection(address)
         verify(deviceManager).ensureBondedIfRequired(address)

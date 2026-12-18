@@ -13,7 +13,7 @@ import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.ble.LinkState
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.WriteType
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandCTS
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandRTS
@@ -142,7 +142,7 @@ class PodEmulatorPeripheralTest {
         val pod = pod()
         val link = pod.connect()
         // As the driver: the hello packet, then the two subscriptions.
-        assertThat(link.write(pod.cmd, BleCommandHello(OmnipodDashBleManagerImpl.CONTROLLER_ID).data, WriteType.WITHOUT_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
+        assertThat(link.write(pod.cmd, BleCommandHello(DashBleManager.CONTROLLER_ID).data, WriteType.WITHOUT_RESPONSE)).isEqualTo(BleResult.Ok(Unit))
         assertThat(link.subscribe(pod.cmd)).isEqualTo(BleResult.Ok(Unit))
         assertThat(link.subscribe(pod.data)).isEqualTo(BleResult.Ok(Unit))
 

@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
 import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleDeviceManager
@@ -170,7 +171,7 @@ class DashEmulatorLinkTest {
     private companion object {
 
         /** The id the driver gives a pod: its own controller id plus one. */
-        val POD_ID = Id.fromInt(OmnipodDashBleManagerImpl.CONTROLLER_ID).increment().toLong().toInt()
+        val POD_ID = Id.fromInt(DashBleManager.CONTROLLER_ID).increment().toLong().toInt()
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val SHORT_TIMEOUT_MS = 500L
 

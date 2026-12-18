@@ -21,7 +21,7 @@ import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.Subscription
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.utils.toHex
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
@@ -149,7 +149,7 @@ class O5CentralConnectionTest {
 
         connection(link).connect(ConnectionWaitCondition(timeoutMs = TIMEOUT_MS))
 
-        assertThat(link.did).contains(hello(OmnipodDashBleManagerImpl.CONTROLLER_ID))
+        assertThat(link.did).contains(hello(DashBleManager.CONTROLLER_ID))
     }
 
     /** As the old code: it logged an MTU below 247 and went on. */

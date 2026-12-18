@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.emulator
 
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommand
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandRTS
@@ -91,7 +91,7 @@ internal class PipeCmdIO(link: PodLink, incoming: BlockingQueue<ByteArray>, outg
 
     override fun peekCommand(): ByteArray? = incoming.peek()
 
-    override fun hello(): BleSendResult = sendAndConfirmPacket(BleCommandHello(OmnipodDashBleManagerImpl.CONTROLLER_ID).data)
+    override fun hello(): BleSendResult = sendAndConfirmPacket(BleCommandHello(DashBleManager.CONTROLLER_ID).data)
 
     override fun expectCommandType(expected: BleCommand, timeoutMs: Long): BleConfirmResult {
         val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)

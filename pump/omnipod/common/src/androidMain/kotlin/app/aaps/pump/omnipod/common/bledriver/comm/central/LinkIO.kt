@@ -11,7 +11,7 @@ import app.aaps.core.interfaces.pump.ble.LinkState
 import app.aaps.core.interfaces.pump.ble.Subscription
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.utils.toHex
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommand
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandRTS
@@ -139,10 +139,10 @@ class LinkCmdIO(
 
     override fun peekCommand(): ByteArray? = incoming.peek()
 
-    override fun hello(): BleSendResult = hello(OmnipodDashBleManagerImpl.CONTROLLER_ID)
+    override fun hello(): BleSendResult = hello(DashBleManager.CONTROLLER_ID)
 
     /**
-     * Omnipod 5 sends the controller id of its certificate here, not [OmnipodDashBleManagerImpl.CONTROLLER_ID]. It must
+     * Omnipod 5 sends the controller id of its certificate here, not [DashBleManager.CONTROLLER_ID]. It must
      * be the source id of the pairing messages that follow, or the pod ends the pairing.
      */
     fun hello(controllerId: Int): BleSendResult = sendAndConfirmPacket(BleCommandHello(controllerId).data)

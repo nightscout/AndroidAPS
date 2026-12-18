@@ -13,7 +13,7 @@ import app.aaps.core.interfaces.pump.ble.GattServices
 import app.aaps.core.interfaces.pump.ble.PeripheralLink
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.core.utils.toHex
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
@@ -109,7 +109,7 @@ class DashCentralConnectionTest {
 
         connection.connect(ConnectionWaitCondition(timeoutMs = TIMEOUT_MS))
 
-        val hello = BleCommandHello(OmnipodDashBleManagerImpl.CONTROLLER_ID).data.toHex()
+        val hello = BleCommandHello(DashBleManager.CONTROLLER_ID).data.toHex()
         assertThat(pod.did).containsExactly("write CMD WITHOUT_RESPONSE $hello", "subscribe CMD", "subscribe DATA").inOrder()
         assertThat(connection.connectionState()).isEqualTo(Connected)
         assertThat(connection.msgIO).isNotNull()

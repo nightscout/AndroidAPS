@@ -16,9 +16,9 @@ import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManag
 class Ids private constructor(val myId: Id, val podId: Id) {
 
     constructor(podState: OmnipodDashPodStateManager) : this(
-        myId = Id.fromInt(OmnipodDashBleManagerImpl.CONTROLLER_ID),
+        myId = Id.fromInt(DashBleManager.CONTROLLER_ID),
         podId = podState.uniqueId?.let(Id::fromLong)
-            ?: Id.fromInt(OmnipodDashBleManagerImpl.CONTROLLER_ID).increment()
+            ?: Id.fromInt(DashBleManager.CONTROLLER_ID).increment()
     )
 
     companion object {
