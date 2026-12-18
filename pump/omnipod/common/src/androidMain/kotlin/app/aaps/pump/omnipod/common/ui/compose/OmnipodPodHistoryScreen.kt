@@ -112,7 +112,7 @@ private fun OmnipodPodHistoryContent(
     pumpType: PumpType,
     modifier: Modifier = Modifier
 ) {
-    val groups = remember { PumpHistoryEntryGroup.getTranslatedList(rh) }
+    val groups = remember { PumpHistoryEntryGroup.groupsFor() }
     var selectedGroup by remember { mutableStateOf(PumpHistoryEntryGroup.All) }
 
     val filteredRecords by remember(records, selectedGroup) {
@@ -140,7 +140,7 @@ private fun OmnipodPodHistoryContent(
                 FilterChip(
                     selected = selectedGroup == group,
                     onClick = { selectedGroup = group },
-                    label = { Text(group.translated ?: "") }
+                    label = { Text(stringResource(group.text)) }
                 )
             }
         }

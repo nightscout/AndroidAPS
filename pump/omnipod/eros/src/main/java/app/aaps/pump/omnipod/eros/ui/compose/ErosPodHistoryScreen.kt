@@ -42,6 +42,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalDateUtil
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.omnipod.eros.R
@@ -58,7 +59,7 @@ fun ErosPodHistoryScreen(
     profileUtil: ProfileUtil,
     aapsOmnipodUtil: AapsOmnipodUtil
 ) {
-    val groups = remember { PumpHistoryEntryGroup.getTranslatedList(rh) }
+    val groups = remember { PumpHistoryEntryGroup.groupsFor() }
     var selectedGroup by remember { mutableStateOf(PumpHistoryEntryGroup.All) }
 
     val filteredRecords by remember(records, selectedGroup) {
@@ -87,7 +88,7 @@ fun ErosPodHistoryScreen(
                 FilterChip(
                     selected = selectedGroup == group,
                     onClick = { selectedGroup = group },
-                    label = { Text(group.translated ?: "") }
+                    label = { Text(stringResource(group.text)) }
                 )
             }
         }

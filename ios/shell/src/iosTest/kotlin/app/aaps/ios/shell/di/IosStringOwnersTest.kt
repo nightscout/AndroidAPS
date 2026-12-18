@@ -19,6 +19,7 @@ import app.aaps.plugins.eversense.EversenseStrings
 import app.aaps.plugins.source.SourceStrings
 import app.aaps.plugins.sync.SyncStrings
 import app.aaps.pump.carelevo.CarelevoStrings
+import app.aaps.pump.common.PumpCommonStrings
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.equil.EquilStrings
@@ -108,7 +109,8 @@ class IosStringOwnersTest {
             DiaconnStrings.diaconn_g8_pump,
             EquilStrings.equil_name,
             OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod,
-            OmnipodDashStrings.omnipod_dash_pump_description
+            OmnipodDashStrings.omnipod_dash_pump_description,
+            PumpCommonStrings.history_group_all
         ).forEach { ref ->
             val named = ref as TextRef.Named
             assertNotNull(TextRefValueRegistry.textOf(named), "owner '${named.owner}' has no text, so it is not registered")

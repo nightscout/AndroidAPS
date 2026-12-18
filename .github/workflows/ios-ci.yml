@@ -50,6 +50,7 @@ on:
       - 'pump/omnipod/common/**'
       - 'pump/omnipod/dash/**'
       - 'pump/omnipod/emulator/**'
+      - 'pump/common/**'
       - 'implementation/**'
       - 'ui/**'
       - 'workflow/**'
@@ -74,6 +75,7 @@ on:
       - 'pump/omnipod/common/**'
       - 'pump/omnipod/dash/**'
       - 'pump/omnipod/emulator/**'
+      - 'pump/common/**'
       - 'implementation/**'
       - 'ui/**'
       - 'workflow/**'
@@ -242,6 +244,7 @@ jobs:
             :pump:equil:emulator:iosSimulatorArm64Test \
             :pump:omnipod:common:iosSimulatorArm64Test :pump:omnipod:dash:iosSimulatorArm64Test \
             :pump:omnipod:emulator:iosSimulatorArm64Test \
+            :pump:common:iosSimulatorArm64Test \
             :shared:clientbindings:iosSimulatorArm64Test :shared:impl:iosSimulatorArm64Test \
             :ui:iosSimulatorArm64Test :workflow:iosSimulatorArm64Test \
             | tee test.log
@@ -302,6 +305,7 @@ jobs:
           check ":pump:omnipod:common" pump/omnipod/common
           check ":pump:omnipod:dash" pump/omnipod/dash
           check ":pump:omnipod:emulator" pump/omnipod/emulator
+          check ":pump:common" pump/common
           check ":shared:clientbindings" shared/clientbindings
           check ":shared:impl" shared/impl
           check ":ui" ui
@@ -369,6 +373,7 @@ jobs:
             pump/omnipod/common/build/test-results/iosSimulatorArm64Test/**
             pump/omnipod/dash/build/test-results/iosSimulatorArm64Test/**
             pump/omnipod/emulator/build/test-results/iosSimulatorArm64Test/**
+            pump/common/build/test-results/iosSimulatorArm64Test/**
             shared/*/build/test-results/iosSimulatorArm64Test/**
             ui/build/test-results/iosSimulatorArm64Test/**
             workflow/build/test-results/iosSimulatorArm64Test/**
