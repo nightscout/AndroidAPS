@@ -1,18 +1,11 @@
 plugins {
-    alias(libs.plugins.android.library)
+    id("kmp-android-library")
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose.multiplatform)
+    // Metro builds this module's classes into the graph.
     alias(libs.plugins.metro)
     id("kotlinx-serialization")
-    id("android-module-dependencies")
-    id("test-module-dependencies")
-    // Robolectric and the Compose test artifacts, for the tests of the certificate screens on the JVM.
-    id("compose-test-module-dependencies")
-    id("jacoco-module-dependencies")
-}
-
-android {
-    namespace = "app.aaps.pump.omnipod.omnipod5"
 }
 
 ksp {
@@ -20,22 +13,81 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// The Omnipod 5 driver. Its code moves from androidMain to commonMain step by step.
+kotlin {
+    android {
+        namespace = "app.aaps.pump.omnipod.omnipod5"
+        androidResources { enable = true }
+        withHostTest {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+        // The instrumented test of the Android Keystore cipher. Its source set is src/androidDeviceTest.
+        withDeviceTest {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
+    }
+
+    sourceSets {
+        commonMain {
+            dependencies {
+                implementation(project(":core:data"))
+                implementation(project(":core:interfaces"))
+                implementation(project(":core:keys"))
+                implementation(project(":core:utils"))
+                implementation(project(":core:ui"))
+                implementation(project(":pump:omnipod:common"))
+                implementation(project(":pump:omnipod:emulator"))
+
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
+            }
+        }
+        androidMain {
+            dependencies {
+                // The pod history. It is opened on Android only until the database is common.
+                api(libs.androidx.room.runtime)
+                // The screens that get the certificates of the Insulet account.
+                implementation(libs.androidx.webkit)
+                implementation(libs.jetbrains.compose.ui.tooling)
+            }
+        }
+        // Hand written rather than taken from test-module-dependencies and compose-test-module-dependencies, which
+        // apply com.android.library and so cannot be used here.
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(project(":shared:tests"))
+                implementation(kotlin("test"))
+                implementation(libs.org.junit.jupiter)
+                implementation(libs.org.junit.jupiter.api)
+                implementation(libs.org.mockito.junit.jupiter)
+                implementation(libs.org.mockito.kotlin)
+                implementation(libs.joda.time)
+                implementation(libs.com.google.truth)
+                implementation(libs.org.skyscreamer.jsonassert)
+                implementation(libs.kotlinx.coroutines.test)
+                // The profiles of TestBaseWithProfile are read from JSON, which the Android stub would give as null.
+                implementation(libs.org.json.android)
+                // The tests of the certificate screens run on the JVM with Robolectric. They are JUnit 4 tests; the
+                // vintage engine runs them next to the JUnit 5 ones.
+                implementation(libs.jetbrains.compose.ui.test.junit4)
+                implementation(libs.androidx.compose.ui.test.manifest)
+                implementation(libs.org.robolectric)
+                runtimeOnly(libs.org.junit.vintage.engine)
+                runtimeOnly(libs.org.junit.platform.launcher)
+            }
+        }
+        // Instrumented tests are JUnit 4.
+        getByName("androidDeviceTest") {
+            dependencies {
+                implementation(libs.androidx.test.ext)
+                implementation(libs.androidx.test.rules)
+                implementation(libs.com.google.truth)
+            }
+        }
+    }
+}
+
 dependencies {
-    implementation(project(":core:data"))
-    implementation(project(":core:interfaces"))
-    implementation(project(":core:keys"))
-    implementation(project(":core:utils"))
-    implementation(project(":core:ui"))
-    implementation(project(":pump:omnipod:common"))
-    implementation(project(":pump:omnipod:emulator"))
-
-    api(libs.androidx.room.runtime)
-
-    implementation(libs.jetbrains.compose.ui.tooling.preview)
-    debugImplementation(libs.jetbrains.compose.ui.tooling)
-
-    implementation(libs.androidx.webkit)
-
-    testImplementation(project(":shared:tests"))
-    ksp(libs.androidx.room.compiler)
+    // Room writes the database's code for Android only while the database is in androidMain.
+    add("kspAndroid", libs.androidx.room.compiler)
 }

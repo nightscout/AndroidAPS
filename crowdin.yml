@@ -77,8 +77,8 @@ files:
     translation: /pump/omnipod/common/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/omnipod/dash/src/androidMain/res/values/strings.xml
     translation: /pump/omnipod/dash/src/androidMain/res/values-%android_code%/strings.xml
-  - source: /pump/omnipod/omnipod5/src/main/res/values/strings.xml
-    translation: /pump/omnipod/omnipod5/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/omnipod/omnipod5/src/androidMain/res/values/strings.xml
+    translation: /pump/omnipod/omnipod5/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/omnipod/eros/src/main/res/values/strings.xml
     translation: /pump/omnipod/eros/src/main/res/values-%android_code%/strings.xml
   - source: /pump/common/src/androidMain/res/values/strings.xml
