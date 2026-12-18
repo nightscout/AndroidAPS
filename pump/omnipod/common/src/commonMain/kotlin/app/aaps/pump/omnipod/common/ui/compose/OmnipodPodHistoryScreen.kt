@@ -38,7 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.ProfileUtil
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
@@ -61,7 +61,7 @@ import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
 @Composable
 fun OmnipodPodHistoryScreen(
     records: List<HistoryRecord>,
-    rh: ResourceHelper,
+    rh: TextResolver,
     profileUtil: ProfileUtil,
     pumpType: PumpType,
     onBack: (() -> Unit)? = null,
@@ -107,7 +107,7 @@ fun OmnipodPodHistoryScreen(
 @Composable
 private fun OmnipodPodHistoryContent(
     records: List<HistoryRecord>,
-    rh: ResourceHelper,
+    rh: TextResolver,
     profileUtil: ProfileUtil,
     pumpType: PumpType,
     modifier: Modifier = Modifier
@@ -177,7 +177,7 @@ private fun OmnipodPodHistoryContent(
 @Composable
 private fun OmnipodHistoryCard(
     record: HistoryRecord,
-    rh: ResourceHelper,
+    rh: TextResolver,
     profileUtil: ProfileUtil,
     dateUtil: DateUtil,
     pumpType: PumpType
@@ -260,7 +260,7 @@ internal fun HistoryCardContent(
 
 private fun formatValue(
     record: HistoryRecord,
-    rh: ResourceHelper,
+    rh: TextResolver,
     profileUtil: ProfileUtil,
     pumpType: PumpType
 ): String {

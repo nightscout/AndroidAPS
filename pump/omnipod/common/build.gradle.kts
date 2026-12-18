@@ -33,6 +33,7 @@ kotlin {
                 implementation(project(":core:keys"))
                 implementation(project(":core:ui"))
                 implementation(project(":core:utils"))
+                implementation(project(":pump:common"))
 
                 implementation(libs.jetbrains.compose.ui.tooling.preview)
                 // The pod picture, one copy for every platform (src/commonMain/composeResources).
@@ -42,8 +43,6 @@ kotlin {
 
         androidMain {
             dependencies {
-                // An Android library: the code that uses it stays in androidMain until that module is multiplatform.
-                implementation(project(":pump:common"))
                 implementation(libs.jetbrains.compose.ui.tooling)
             }
         }
