@@ -124,7 +124,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.rx3.await
 import kotlinx.coroutines.rx3.rxCompletable
 import java.time.Duration
-import java.time.ZonedDateTime
 import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.time.Duration.Companion.hours
@@ -1560,7 +1559,7 @@ class OmnipodDashPumpPlugin(
         }
 
         val alerts = alertConfigurations(
-            podLifeLeft = Duration.between(ZonedDateTime.now(), podStateManager.expiry),
+            podLifeLeft = Duration.ofMillis(podStateManager.expiry!! - System.currentTimeMillis()),
             expirationReminderEnabled = expirationReminderEnabled,
             expirationReminderHours = expirationReminderHours,
             expirationAlarmEnabled = expirationAlarmEnabled,

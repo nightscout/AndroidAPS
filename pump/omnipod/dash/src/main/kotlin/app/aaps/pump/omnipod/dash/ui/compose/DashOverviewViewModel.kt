@@ -76,6 +76,8 @@ import java.util.TimeZone
 import app.aaps.core.interfaces.R as InterfacesR
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.pump.omnipod.common.R as CommonR
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @Stable
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
@@ -228,11 +230,11 @@ class DashOverviewViewModel(
             } ?: PLACEHOLDER
 
             val timeOnPodValue = podStateManager.time?.let {
-                rh.gs(CommonR.string.omnipod_common_time_with_timezone, dateUtil.dateAndTimeString(it.toEpochSecond() * 1000), timeZoneStr)
+                rh.gs(CommonR.string.omnipod_common_time_with_timezone, dateUtil.dateAndTimeString(it), timeZoneStr)
             } ?: PLACEHOLDER
 
             val timeDeviationTooBig = podStateManager.timeDrift?.let {
-                Duration.ofMinutes(MAX_TIME_DEVIATION_MINUTES).minus(it.abs()).isNegative
+                it.absoluteValue > MAX_TIME_DEVIATION_MINUTES.minutes
             } == true
             val timeLevel = when {
                 !podStateManager.sameTimeZone -> StatusLevel.CRITICAL  // magenta → critical
@@ -246,8 +248,8 @@ class DashOverviewViewModel(
             addAll(
                 podExpiryRows(
                     rh, dateUtil, dateUtil.now(),
-                    expiresAt = expiresAt?.toInstant()?.toEpochMilli(),
-                    hardEndAt = expiresAt?.plusHours(POD_GRACE_PERIOD_HOURS)?.toInstant()?.toEpochMilli()
+                    expiresAt = expiresAt,
+                    hardEndAt = expiresAt?.let { it + POD_GRACE_PERIOD_HOURS.hours.inWholeMilliseconds }
                 ) { dateUtil.dateAndTimeString(it) }
             )
 

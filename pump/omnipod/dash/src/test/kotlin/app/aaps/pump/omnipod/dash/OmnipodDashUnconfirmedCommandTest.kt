@@ -47,7 +47,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import java.time.ZonedDateTime
 import java.util.EnumSet
 import app.aaps.pump.omnipod.common.R as CommonR
 
@@ -130,7 +129,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(state.isSuspended).thenAnswer { delivery.suspended() }
         whenever(state.tempBasalActive).thenAnswer { delivery.tempBasalActive() }
         whenever(state.activeAlerts).thenReturn(EnumSet.of(AlertType.LOW_RESERVOIR))
-        whenever(state.expiry).thenReturn(ZonedDateTime.now().plusHours(60))
+        whenever(state.expiry).thenReturn(System.currentTimeMillis() + 60 * 3_600_000L)
         whenever(state.activeCommand).thenAnswer { active }
         doAnswer { if (active != null) throw IllegalStateException("Unconfirmed") }.whenever(state).requireNoActiveCommand()
         whenever(state.createActiveCommand(any(), anyOrNull(), anyOrNull(), anyOrNull())).thenAnswer {

@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.state
 
-import android.os.SystemClock
+import app.aaps.core.data.format.NumberFormat
+import app.aaps.core.data.time.systemUtcOffsetAt
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -27,15 +28,13 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.common.util.elapsedRealtimeMillis
 import com.google.gson.Gson
 import dev.zacsweers.metro.Inject
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
-import java.util.TimeZone
 import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 @Inject
 class OmnipodDashPodStateManagerImpl(
@@ -167,9 +166,8 @@ class OmnipodDashPodStateManagerImpl(
 
     override val sameTimeZone: Boolean
         get() {
-            val now = System.currentTimeMillis()
-            val currentTimezone = TimeZone.getDefault()
-            val currentOffset = currentTimezone.getOffset(now)
+            val now = nowMillis()
+            val currentOffset = systemUtcOffsetAt(now).toInt()
             val podOffset = podState.timeZoneOffset
             logger.debug(
                 LTag.PUMPCOMM,
@@ -244,7 +242,7 @@ class OmnipodDashPodStateManagerImpl(
 
     override val tempBasalActive: Boolean
         get() = !isSuspended && tempBasal?.let {
-            it.startTime + it.durationInMinutes * 60 * 1000 > System.currentTimeMillis()
+            it.startTime + it.durationInMinutes * 60 * 1000 > nowMillis()
         } == true
 
     override var basalProgram: BasalProgram?
@@ -351,11 +349,11 @@ class OmnipodDashPodStateManagerImpl(
             
             logger.debug(
                 LTag.PUMP,
-                "  segment ${index + 1}/${boundaries.size - 1}: ${segmentHours * 3600}s @ ${rate}U/h = ${"%.4f".format(delivery)}U"
+                "  segment ${index + 1}/${boundaries.size - 1}: ${segmentHours * 3600}s @ ${rate}U/h = ${decimals(delivery, 4)}U"
             )
             delivery
         }.sum().also { total ->
-            logger.debug(LTag.PUMP, "  total integrated delivery: ${"%.4f".format(total)}U")
+            logger.debug(LTag.PUMP, "  total integrated delivery: ${decimals(total, 4)}U")
         }
     }
 
@@ -367,7 +365,7 @@ class OmnipodDashPodStateManagerImpl(
 
         // Check cooldown: 2 minutes minimum between corrections (prevents rapid corrections while allowing timely response)
         podState.lastBasalCorrectionTime?.let {
-            if (System.currentTimeMillis() - it < 2 * 60 * 1000L) return false
+            if (nowMillis() - it < 2 * 60 * 1000L) return false
         }
 
         // Compute drift once for efficiency
@@ -379,8 +377,8 @@ class OmnipodDashPodStateManagerImpl(
         if (drift >= PodConstants.POD_PULSE_BOLUS_UNITS * 2 || drift <= -PodConstants.POD_PULSE_BOLUS_UNITS * 2) {
             logger.warn(
                 LTag.PUMP,
-                "Resetting basal drift: drift=${"%.3f".format(drift)}U, " +
-                    "expected=${"%.3f".format(podState.basalExpected ?: 0.0)}U -> actual=${"%.3f".format(basalDelivered)}U"
+                "Resetting basal drift: drift=${decimals(drift, 3)}U, " +
+                    "expected=${decimals(podState.basalExpected ?: 0.0, 3)}U -> actual=${decimals(basalDelivered, 3)}U"
             )
             podState.basalExpected = basalDelivered
             store()
@@ -395,7 +393,7 @@ class OmnipodDashPodStateManagerImpl(
         // Safety check: don't correct when TBR = 0 (algorithm explicitly requested zero insulin)
         // Except zero temp due to bolus delivery, allow corrections in that case
         if (tempBasal?.rate == 0.0) {
-            val timeSinceLastBolus = podState.lastBolus?.startTime?.let { System.currentTimeMillis() - it }
+            val timeSinceLastBolus = podState.lastBolus?.startTime?.let { nowMillis() - it }
             if (timeSinceLastBolus == null || timeSinceLastBolus >= 5 * 60 * 1000L) {
                 return false
             }
@@ -421,15 +419,13 @@ class OmnipodDashPodStateManagerImpl(
     override val lastStatusResponseReceived: Long
         get() = podState.lastStatusResponseReceived
 
-    override val time: ZonedDateTime?
+    override val time: Long?
         get() {
             val minutesSinceActivation = podState.minutesSinceActivation
             val activationTime = podState.activationTime
             val timeZoneOffset = podState.timeZoneOffset
             if ((activationTime != null) && (minutesSinceActivation != null) && (timeZoneOffset != null)) {
-                return ZonedDateTime.ofInstant(Instant.ofEpochMilli(activationTime), ZoneId.ofOffset("", ZoneOffset.ofTotalSeconds(timeZoneOffset / 1000)))
-                    .plusMinutes(minutesSinceActivation.toLong())
-                    .plus(Duration.ofMillis(System.currentTimeMillis() - lastUpdatedSystem))
+                return activationTime + minutesSinceActivation * MINUTE_MS + (nowMillis() - lastUpdatedSystem)
             }
             return null
         }
@@ -437,7 +433,7 @@ class OmnipodDashPodStateManagerImpl(
     override val timeDrift: Duration?
         get() {
             return time?.let {
-                return Duration.between(ZonedDateTime.now(), it)
+                return (it - nowMillis()).milliseconds
             }
         }
 
@@ -460,16 +456,17 @@ class OmnipodDashPodStateManagerImpl(
         store()
     }
 
-    override val expiry: ZonedDateTime?
+    override val expiry: Long?
         get() {
             val podLifeInHours = podLifeInHours
             val minutesSinceActivation = podState.minutesSinceActivation
             if (podLifeInHours != null && minutesSinceActivation != null) {
-                return ZonedDateTime.now()
-                    .plusHours(podLifeInHours.toLong())
-                    .minusMinutes(minutesSinceActivation.toLong())
-                    .minus(Duration.ofMillis(System.currentTimeMillis() - lastUpdatedSystem))
-                    .minusHours(8)
+                val now = nowMillis()
+                return now +
+                    podLifeInHours * HOUR_MS -
+                    minutesSinceActivation * MINUTE_MS -
+                    (now - lastUpdatedSystem) -
+                    8 * HOUR_MS
             }
             return null
         }
@@ -517,7 +514,7 @@ class OmnipodDashPodStateManagerImpl(
                 ?.takeIf { it in 0.0..requestedUnits }
                 ?: requestedUnits
             podState.lastBolus = OmnipodDashPodStateManager.LastBolus(
-                startTime = System.currentTimeMillis(),
+                startTime = nowMillis(),
                 requestedUnits = requestedUnits,
                 bolusUnitsRemaining = unitsRemaining,
                 deliveryComplete = unitsRemaining == 0.0, // cancelled, delivered 100% or pod failure
@@ -567,7 +564,7 @@ class OmnipodDashPodStateManagerImpl(
             // Always later than the last status answer: that answer came before this command, so it says
             // nothing about it, also when both fall in the same millisecond. A status read can come right
             // before a command, see `OmnipodDashPumpPlugin.avoidSequenceClash`.
-            createdRealtime = maxOf(SystemClock.elapsedRealtime(), podState.lastStatusResponseReceived + 1),
+            createdRealtime = maxOf(elapsedRealtimeMillis(), podState.lastStatusResponseReceived + 1),
             historyId = historyId,
             sendError = null,
             basalProgram = basalProgram,
@@ -764,7 +761,7 @@ class OmnipodDashPodStateManagerImpl(
     override fun onStart() {
         when (getCommandConfirmationFromState()) {
             CommandConfirmationSuccess, CommandConfirmationDenied -> {
-                val now = SystemClock.elapsedRealtime()
+                val now = elapsedRealtimeMillis()
                 val newCommand = podState.activeCommand?.copy(
                     createdRealtime = now,
                     sentRealtime = now + 1
@@ -774,7 +771,7 @@ class OmnipodDashPodStateManagerImpl(
             }
 
             CommandSendingNotConfirmed                            -> {
-                val now = SystemClock.elapsedRealtime()
+                val now = elapsedRealtimeMillis()
                 val newCommand = podState.activeCommand?.copy(
                     createdRealtime = now,
                     sentRealtime = now + 1
@@ -802,8 +799,8 @@ class OmnipodDashPodStateManagerImpl(
         bolusPulsesRemaining: Short
     ) {
         // Capture current state for tracking calculations
-        val now = System.currentTimeMillis()
-        val nowRealtime = SystemClock.elapsedRealtime()
+        val now = nowMillis()
+        val nowRealtime = elapsedRealtimeMillis()
         val previousBolusPulsesRemaining = podState.lastBolus?.let {
             Round.roundTo(
                 it.bolusUnitsRemaining / PodConstants.POD_PULSE_BOLUS_UNITS,
@@ -870,14 +867,12 @@ class OmnipodDashPodStateManagerImpl(
         if (isActivationCompleted) {
             logger.info(
                 LTag.PUMP,
-                "PUMP_BASAL act=%.2fU (tot=%.2fU bol=%.2fU) exp=%.4fU err=%+.4fU dErr=%+.4fU".format(
-                    basalDelivered,
-                    (pulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS,
-                    (bolusPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS,
-                    podState.basalExpected ?: 0.0,
-                    basalDrift,
-                    basalDrift - driftBefore
-                )
+                "PUMP_BASAL act=${decimals(basalDelivered, 2)}U " +
+                    "(tot=${decimals((pulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U " +
+                    "bol=${decimals((bolusPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS, 2)}U) " +
+                    "exp=${decimals(podState.basalExpected ?: 0.0, 4)}U " +
+                    "err=${decimals(basalDrift, 4, signed = true)}U " +
+                    "dErr=${decimals(basalDrift - driftBefore, 4, signed = true)}U"
             )
         }
     }
@@ -920,7 +915,7 @@ class OmnipodDashPodStateManagerImpl(
         podState.lotNumber = response.lotNumber
         podState.podSequenceNumber = response.podSequenceNumber
 
-        podState.lastUpdatedSystem = System.currentTimeMillis()
+        podState.lastUpdatedSystem = nowMillis()
 
         store()
         rxBus.send(EventOmnipodDashPumpValuesChanged())
@@ -947,7 +942,7 @@ class OmnipodDashPodStateManagerImpl(
         podState.podSequenceNumber = response.podSequenceNumber
         podState.uniqueId = response.uniqueIdReceivedInCommand
 
-        podState.lastUpdatedSystem = System.currentTimeMillis()
+        podState.lastUpdatedSystem = nowMillis()
         store()
         rxBus.send(EventOmnipodDashPumpValuesChanged())
     }
@@ -1108,4 +1103,18 @@ class OmnipodDashPodStateManagerImpl(
         var lastBasalCorrectionTime: Long? = null,  // Timestamp of last basal correction attempt (for cooldown)
         @Transient var basalCorrectionInProgress: Boolean = false  // Transient flag: true while basal correction is delivering
     )
+}
+
+private const val MINUTE_MS = 60_000L
+private const val HOUR_MS = 3_600_000L
+
+private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
+
+/**
+ * [value] with [digits] decimals, for the log, as `"%.Nf".format` wrote it. With [signed], a value that is not negative
+ * gets a plus sign, as `%+.Nf` gave it.
+ */
+private fun decimals(value: Double, digits: Int, signed: Boolean = false): String {
+    val text = NumberFormat(minFractionDigits = digits).format(value)
+    return if (signed && !text.startsWith('-')) "+$text" else text
 }

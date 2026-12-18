@@ -15,7 +15,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
-import java.time.ZonedDateTime
+import kotlin.time.Duration
 
 sealed class CommandConfirmationFromState
 object CommandSendingFailure : CommandConfirmationFromState()
@@ -45,9 +45,15 @@ interface OmnipodDashPodStateManager {
     val sameTimeZone: Boolean // The TimeZone is the same on the phone and on the pod
     val lastUpdatedSystem: Long // System.currentTimeMillis()
     val lastStatusResponseReceived: Long
-    val time: ZonedDateTime?
-    val timeDrift: java.time.Duration?
-    val expiry: ZonedDateTime?
+
+    /** The pod's clock now, in ms since 1970: its time at the last answer and the time since then. */
+    val time: Long?
+
+    /** How much the pod's clock is ahead of the phone's; negative when it is behind. */
+    val timeDrift: Duration?
+
+    /** When the pod expires, in ms since 1970. */
+    val expiry: Long?
 
     val messageSequenceNumber: Short
     val sequenceNumberOfLastProgrammingCommand: Short?

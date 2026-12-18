@@ -52,7 +52,6 @@ import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.functions.Action
 import io.reactivex.rxjava3.functions.Consumer
 import java.time.Duration
-import java.time.ZonedDateTime
 import java.util.Date
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -445,7 +444,7 @@ class OmnipodDashManagerImpl(
             )
         }
         if (podStateManager.activationProgress.isBefore(ActivationProgress.UPDATED_EXPIRATION_ALERTS)) {
-            val podLifeLeft = Duration.between(ZonedDateTime.now(), podStateManager.expiry)
+            val podLifeLeft = Duration.ofMillis(podStateManager.expiry!! - System.currentTimeMillis())
 
             val expirationAlarmEnabled = userConfiguredExpirationAlarmHours != null && userConfiguredExpirationAlarmHours > 0
             val expirationAlarmDelay = podLifeLeft.minus(
