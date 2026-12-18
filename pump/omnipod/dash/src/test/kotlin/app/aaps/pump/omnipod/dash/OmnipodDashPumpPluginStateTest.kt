@@ -13,7 +13,6 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.pump.BleReadyCheck
@@ -41,8 +40,8 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.time.Duration
 import app.aaps.pump.omnipod.common.R as CommonR
+import kotlin.time.Duration.Companion.hours
 
 /**
  * The pump-state answers the command queue and the loop rely on.
@@ -79,7 +78,6 @@ class OmnipodDashPumpPluginStateTest {
             history = mock<DashHistory>(),
             pumpSync = mock<PumpSync>(),
             rxBus = mock<RxBus>(),
-            aapsSchedulers = mock<AapsSchedulers>(),
             omnipodAlerts = omnipodAlerts,
             notificationManager = mock<NotificationManager>(),
             pumpEnactResultProvider = { mock<PumpEnactResult>() },
@@ -415,7 +413,7 @@ class OmnipodDashPumpPluginStateTest {
 
     private fun alertsOfAPodWith(hoursLeft: Long) = sent(
         sut.alertConfigurations(
-            podLifeLeft = Duration.ofHours(hoursLeft),
+            podLifeLeft = hoursLeft.hours,
             expirationReminderEnabled = true, expirationReminderHours = 4,
             expirationAlarmEnabled = true, expirationAlarmHours = 8,
             lowReservoirAlertEnabled = true, lowReservoirAlertUnits = 20

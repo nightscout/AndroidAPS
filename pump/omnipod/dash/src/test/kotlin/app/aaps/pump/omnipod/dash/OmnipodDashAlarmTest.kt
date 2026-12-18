@@ -41,9 +41,7 @@ import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.pump.omnipod.dash.ui.compose.DashPodFaultTexts
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.shared.tests.RecordingAlerts
-import app.aaps.shared.tests.rx.TestAapsSchedulers
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Completable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.test.runTest
@@ -134,8 +132,7 @@ class OmnipodDashAlarmTest {
         whenever(deviceManager.ensureBondedIfRequired(any())).thenReturn(true)
         val bleManager = DashBleManager(logger, podState, mock(), connectionFactory, deviceManager)
         podEventFlow { bleManager.connect(ConnectionWaitCondition(timeoutMs = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS), it) }.collect()
-        val schedulers = TestAapsSchedulers()
-        // On the thread of the test, as the Rx schedulers of the test had it.
+        // On the thread of the test.
         val manager = OmnipodDashManagerImpl(logger, podState, bleManager).apply { dispatcher = Dispatchers.Unconfined }
         val history: DashHistory = mock()
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "2"))
@@ -164,7 +161,6 @@ class OmnipodDashAlarmTest {
             history = history,
             pumpSync = pumpSync,
             rxBus = mock(),
-            aapsSchedulers = schedulers,
             omnipodAlerts = OmnipodAlerts(alerts, preferences, dateUtil, logger),
             notificationManager = notifications,
             pumpEnactResultProvider = { mock() },

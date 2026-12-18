@@ -1,7 +1,5 @@
 package app.aaps.pump.omnipod.dash
 
-import android.os.Handler
-import android.os.HandlerThread
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
@@ -11,6 +9,9 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.PluginConstraints
 import app.aaps.core.interfaces.di.PumpDriver
@@ -41,7 +42,6 @@ import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.queue.CustomCommand
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
@@ -109,31 +109,31 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Maybe
-import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.rx3.asObservable
-import kotlinx.coroutines.rx3.await
-import kotlinx.coroutines.rx3.rxCompletable
-import kotlinx.coroutines.rx3.rxSingle
-import java.time.Duration
-import kotlin.concurrent.thread
 import kotlin.math.ceil
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import app.aaps.pump.omnipod.common.R as CommonR
+import kotlin.time.Duration.Companion.milliseconds
 
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
@@ -150,7 +150,6 @@ class OmnipodDashPumpPlugin(
     private val history: DashHistory,
     private val pumpSync: PumpSync,
     private val rxBus: RxBus,
-    private val aapsSchedulers: AapsSchedulers,
     private val omnipodAlerts: OmnipodAlerts,
     notificationManager: NotificationManager,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
@@ -182,12 +181,16 @@ class OmnipodDashPumpPlugin(
     @Volatile var bolusCanceled = false
     @Volatile var bolusDeliveryInProgress = false
 
-    private var handler: Handler? = null
-    private var statusChecker: Runnable
     private var nextPodWarningCheck: Long = 0
     @Volatile var stopConnecting: StopConnecting? = null
     private val timeChangeHandler = OmnipodTimeChange()
     private var scope: CoroutineScope? = null
+
+    /** Guards [stopConnecting]: one connection at a time. */
+    private val connectLock = AapsLock()
+
+    /** Runs the connections. Never cancelled: a connection ends by [stopConnecting] or when its link ends. */
+    private val connectionScope = CoroutineScope(aapsIoDispatcher + SupervisorJob())
 
     /** How many times in a row the alert settings were sent again by `sendAlertSettingsAgainWhenSettledLate`. */
     @Volatile private var alertSettingsSentAgain = 0
@@ -203,25 +206,30 @@ class OmnipodDashPumpPlugin(
         private val pumpDescription = PumpDescription().fillFor(PumpType.OMNIPOD_DASH)
     }
 
-    init {
-        statusChecker = Runnable {
-            refreshStatusOnUnacknowledgedCommands()
-            updatePodWarnings()
-            scope?.launch { checkTimeChange() }
-            aapsLogger.info(LTag.PUMP, "statusChecker")
+    /** The check that runs every minute while the driver runs, see [onStart]. */
+    private suspend fun checkStatus() {
+        refreshStatusOnUnacknowledgedCommands()
+        updatePodWarnings()
+        scope?.launch { checkTimeChange() }
+        aapsLogger.info(LTag.PUMP, "statusChecker")
 
-            try {
-                createFakeTBRWhenNoActivePod()
-                    .subscribeOn(aapsSchedulers.io)
-                    .blockingAwait()
-            } catch (e: Exception) {
-                aapsLogger.warn(LTag.PUMP, "Error on createFakeTBRWhenNoActivePod=$e")
-            }
-            handler?.postDelayed(statusChecker, STATUS_CHECK_INTERVAL_MS)
+        try {
+            createFakeTBRWhenNoActivePod()
+        } catch (e: Exception) {
+            rethrowIfCancelled(e)
+            aapsLogger.warn(LTag.PUMP, "Error on createFakeTBRWhenNoActivePod=$e")
         }
     }
 
-    private fun createFakeTBRWhenNoActivePod(): Completable = rxCompletable(Dispatchers.IO) {
+    /**
+     * Passes on a cancel of this coroutine. A [CancellationException] of a time limit inside the call is not a cancel:
+     * it is a failure like any other, and the caller handles it as one.
+     */
+    private suspend fun rethrowIfCancelled(e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
+    }
+
+    private suspend fun createFakeTBRWhenNoActivePod() {
         if (!podStateManager.isPodRunning) {
             val expectedState = pumpSync.expectedPumpState()
             val tbr = expectedState.temporaryBasal
@@ -254,7 +262,7 @@ class OmnipodDashPumpPlugin(
         omnipodAlerts.podRemoved()
         pluginScope.launch {
             try {
-                createFakeTBRWhenNoActivePod().await()
+                createFakeTBRWhenNoActivePod()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -331,7 +339,7 @@ class OmnipodDashPumpPlugin(
     override fun connect(reason: String) {
         aapsLogger.info(LTag.PUMP, "connect reason=$reason")
         podStateManager.bluetoothConnectionState = OmnipodDashPodStateManager.BluetoothConnectionState.CONNECTING
-        synchronized(this) {
+        connectLock.withLock {
             stopConnecting?.let {
                 aapsLogger.warn(LTag.PUMP, "Already connecting: $stopConnecting")
                 return
@@ -339,20 +347,16 @@ class OmnipodDashPumpPlugin(
             val stop = StopConnecting()
             stopConnecting = stop
         }
-        thread(
-            start = true,
-            name = "ConnectionThread",
-        ) {
+        connectionScope.launch {
             try {
                 stopConnecting?.let {
-                    omnipodManager.connect(it).asObservable().ignoreElements()
-                        .doOnComplete { podStateManager.incrementSuccessfulConnectionAttemptsAfterRetries() }
-                        .blockingAwait()
+                    omnipodManager.connect(it).collect()
+                    podStateManager.incrementSuccessfulConnectionAttemptsAfterRetries()
                 }
             } catch (e: Exception) {
                 aapsLogger.info(LTag.PUMPCOMM, "connect error=$e")
             } finally {
-                synchronized(this) {
+                connectLock.withLock {
                     stopConnecting = null
                 }
             }
@@ -387,33 +391,28 @@ class OmnipodDashPumpPlugin(
 
         try {
             getPodStatus()
-                .doOnComplete {
-                    aapsLogger.info(LTag.PUMP, "getPumpStatus executed with success")
-                    if (!podStateManager.isActivationCompleted) {
-                        val msg = podStateManager.recoverActivationFromPodStatus()
-                        msg?.let {
-                            // TODO: show dialog with "try again, the pod is busy now"
-                            aapsLogger.info(LTag.PUMP, "recoverActivationFromPodStatus msg=$msg")
-                        }
-                    }
-                }.blockingAwait()
+            aapsLogger.info(LTag.PUMP, "getPumpStatus executed with success")
+            if (!podStateManager.isActivationCompleted) {
+                val msg = podStateManager.recoverActivationFromPodStatus()
+                msg?.let {
+                    // TODO: show dialog with "try again, the pod is busy now"
+                    aapsLogger.info(LTag.PUMP, "recoverActivationFromPodStatus msg=$msg")
+                }
+            }
         } catch (e: Exception) {
+            rethrowIfCancelled(e)
             aapsLogger.error(LTag.PUMP, "Error in getPumpStatus", e)
         }
         syncPumpFlows()
     }
 
-    private fun getPodStatus(): Completable = Completable.concat(
-        listOf(
-            omnipodManager
-                .getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).asObservable()
-                .ignoreElements(),
-            whenCommandOpen { rxCompletable(Dispatchers.IO) { history.updateFromState(podStateManager) } },
-            whenCommandOpen { confirmActiveCommand() },
-            verifyPumpState(),
-            checkPodKaput(),
-        )
-    )
+    private suspend fun getPodStatus() {
+        omnipodManager.getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).collect()
+        whenCommandOpen { history.updateFromState(podStateManager) }
+        whenCommandOpen { confirmActiveCommand() }
+        verifyPumpState()
+        checkPodKaput()
+    }
 
     /**
      * Runs [step] only when a command waits for its confirmation.
@@ -421,19 +420,18 @@ class OmnipodDashPumpPlugin(
      * Most status reads have no open command, and then there is nothing to update. The steps that update the open
      * command log a missing command as an error, because after a programming command it is one.
      */
-    private fun whenCommandOpen(step: () -> Completable): Completable = Completable.defer {
-        if (podStateManager.activeCommand == null) Completable.complete() else step()
+    private suspend fun whenCommandOpen(step: suspend () -> Unit) {
+        if (podStateManager.activeCommand != null) step()
     }
 
     /** @param onDenied called when the pod answered and did not take the command */
-    private fun confirmActiveCommand(onDenied: () -> Unit = {}): Completable =
-        Maybe.defer<CommandConfirmed> { podStateManager.updateActiveCommand()?.let { Maybe.just(it) } ?: Maybe.empty() }
-            .flatMapCompletable { confirmation ->
-                if (!confirmation.success) onDenied()
-                rxCompletable(Dispatchers.IO) { handleCommandConfirmation(confirmation) }
-            }
+    private suspend fun confirmActiveCommand(onDenied: () -> Unit = {}) {
+        val confirmation = podStateManager.updateActiveCommand() ?: return
+        if (!confirmation.success) onDenied()
+        handleCommandConfirmation(confirmation)
+    }
 
-    private fun checkPodKaput(): Completable = rxCompletable(Dispatchers.IO) {
+    private suspend fun checkPodKaput() {
         if (podStateManager.isPodKaput) {
             val tbr = pumpSync.expectedPumpState().temporaryBasal
             if (tbr == null || tbr.rate != 0.0) {
@@ -486,29 +484,32 @@ class OmnipodDashPumpPlugin(
         return setNewBasalProfile(profile, OmnipodCommandType.SET_BASAL_PROFILE).also { queueStatusReadWhenLeftStopped() }
     }
 
-    private fun setNewBasalProfile(profile: Profile, historyType: OmnipodCommandType): PumpEnactResult {
+    private suspend fun setNewBasalProfile(profile: Profile, historyType: OmnipodCommandType): PumpEnactResult {
         var deliverySuspended = false
         val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
-        return executeProgrammingCommand(
-            pre = suspendDeliveryIfActive().doOnComplete {
-                if (podStateManager.activeCommand == null) {
-                    // suspend delivery is confirmed
-                    deliverySuspended = true
-                }
-            },
-            historyEntry = rxSingle(Dispatchers.IO) {
-                history.createRecord(
-                    commandType = historyType,
-                    basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList())
-                )
-            },
-            activeCommandEntry = { historyId ->
-                podStateManager.createActiveCommand(historyId, basalProgram = basalProgram)
-            },
-            command = omnipodManager.setBasalProgram(basalProgram, hasBasalBeepEnabled()).asObservable().ignoreElements(),
-            post = failWhenUnconfirmed(deliverySuspended),
-            // mark as failed even if it worked OK and try again vs. mark ok and deny later
-        ).toPumpEnactResultImpl()
+        return toPumpEnactResult {
+            executeProgrammingCommand(
+                pre = {
+                    suspendDeliveryIfActive()
+                    if (podStateManager.activeCommand == null) {
+                        // suspend delivery is confirmed
+                        deliverySuspended = true
+                    }
+                },
+                historyEntry = {
+                    history.createRecord(
+                        commandType = historyType,
+                        basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList())
+                    )
+                },
+                activeCommandEntry = { historyId ->
+                    podStateManager.createActiveCommand(historyId, basalProgram = basalProgram)
+                },
+                command = omnipodManager.setBasalProgram(basalProgram, hasBasalBeepEnabled()),
+                post = failWhenUnconfirmed(deliverySuspended),
+                // mark as failed even if it worked OK and try again vs. mark ok and deny later
+            )
+        }
     }
 
     /**
@@ -528,53 +529,48 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    private fun failWhenUnconfirmed(deliverySuspended: Boolean): Completable = Completable.defer {
+    /** The last step of a profile write. [deliverySuspended] is taken when the step is made, before the command runs. */
+    private fun failWhenUnconfirmed(deliverySuspended: Boolean): suspend () -> Unit = {
         if (podStateManager.activeCommand != null) {
             // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; carry the specific
             // reason in the exception so result.comment surfaces it there.
-            Completable.error(
-                java.lang.IllegalStateException(
-                    if (deliverySuspended) rh.gs(R.string.failed_to_set_the_new_basal_profile)
-                    else rh.gs(R.string.setting_basal_profile_might_have_failed)
-                )
+            throw IllegalStateException(
+                if (deliverySuspended) rh.gs(R.string.failed_to_set_the_new_basal_profile)
+                else rh.gs(R.string.setting_basal_profile_might_have_failed)
             )
-        } else {
-            // PROFILE_SET_OK posted centrally (onProfileChanged) on success && enacted.
-            Completable.complete()
         }
+        // PROFILE_SET_OK posted centrally (onProfileChanged) on success && enacted.
     }
 
-    private fun suspendDeliveryIfActive(): Completable = Completable.defer {
-        if (podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED)
-            Completable.complete()
-        else
-            executeProgrammingCommand(
-                historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.SUSPEND_DELIVERY) },
-                command = omnipodManager.suspendDelivery(hasBasalBeepEnabled()).asObservable()
-                    .filter { podEvent -> podEvent.isCommandSent() }
-                    .concatMapCompletable {
-                        rxCompletable(Dispatchers.IO) {
-                            pumpSyncTempBasal(
-                                0.0,
-                                PodConstants.MAX_POD_LIFETIME.inWholeMinutes,
-                                PumpSync.TemporaryBasalType.PUMP_SUSPEND
-                            )
-                        }
-                    }
-            ).doOnComplete {
-                notifyUnconfirmed(TextRef.AndroidRes(R.string.suspend_delivery_is_unconfirmed))
-            }
+    private suspend fun suspendDeliveryIfActive() {
+        if (podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED) return
+        executeProgrammingCommand(
+            historyEntry = { history.createRecord(OmnipodCommandType.SUSPEND_DELIVERY) },
+            command = omnipodManager.suspendDelivery(hasBasalBeepEnabled())
+                .filter { podEvent -> podEvent.isCommandSent() }
+                .onEach {
+                    pumpSyncTempBasal(
+                        0.0,
+                        PodConstants.MAX_POD_LIFETIME.inWholeMinutes,
+                        PumpSync.TemporaryBasalType.PUMP_SUSPEND
+                    )
+                }
+        )
+        notifyUnconfirmed(TextRef.AndroidRes(R.string.suspend_delivery_is_unconfirmed))
     }
 
     override suspend fun onStart() {
         super.onStart()
         podStateManager.onStart()
-        // Own handler. PumpPluginBase used to create one for every pump, but this is the only driver
-        // that posted to it, so it lives here now and is torn down in onStop below.
-        handler = Handler(HandlerThread(this::class.simpleName + "Handler").also { it.start() }.looper)
-        handler?.postDelayed(statusChecker, STATUS_CHECK_INTERVAL_MS)
         val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope = newScope
+        // The status check every minute. onStop ends it with the scope.
+        newScope.launch {
+            while (true) {
+                delay(STATUS_CHECK_INTERVAL_MS)
+                checkStatus()
+            }
+        }
         newScope.launch { checkTimeChange() }
         merge(
             preferences.observe(OmnipodBooleanPreferenceKey.ExpirationReminder).drop(1).map {},
@@ -604,9 +600,6 @@ class OmnipodDashPumpPlugin(
         super.onStop()
         scope?.cancel()
         scope = null
-        handler?.removeCallbacksAndMessages(null)
-        handler?.looper?.quit()
-        handler = null
         // The next start trusts nothing of this run: not the link with its session, and not the pod state in memory.
         // First the check for a state stored from outside, so that nothing below writes the old pod over it.
         podStateManager.reloadIfChangedOutside()
@@ -634,7 +627,7 @@ class OmnipodDashPumpPlugin(
         syncPumpFlows()
     }
 
-    private fun deliverBasalCorrection(): PumpEnactResult {
+    private suspend fun deliverBasalCorrection(): PumpEnactResult {
         if (!podStateManager.needsBasalCorrection()) {
             aapsLogger.info(LTag.PUMP, "Basal correction no longer appropriate")
             return pumpEnactResultProvider().success(true).enacted(false).comment("Basal correction no longer appropriate")
@@ -664,37 +657,40 @@ class OmnipodDashPumpPlugin(
 
             val bolusType = BolusType.BASAL_CORRECTION
             var bolusHistoryId: Long? = null
-            return executeProgrammingCommand(
-                historyEntry = rxSingle(Dispatchers.IO) {
-                    history.createRecord(
-                        commandType = OmnipodCommandType.SET_BOLUS,
-                        bolusRecord = BolusRecord(
+            return toPumpEnactResult {
+                try {
+                    executeProgrammingCommand(
+                        historyEntry = {
+                            history.createRecord(
+                                commandType = OmnipodCommandType.SET_BOLUS,
+                                bolusRecord = BolusRecord(
+                                    requestedInsulinAmount,
+                                    bolusType
+                                )
+                            )
+                        },
+                        activeCommandEntry = { historyId ->
+                            bolusHistoryId = historyId
+                            podStateManager.createActiveCommand(
+                                historyId,
+                                requestedBolus = requestedInsulinAmount
+                            )
+                        },
+                        command = omnipodManager.bolus(
                             requestedInsulinAmount,
-                            bolusType
-                        )
+                            confirmationBeeps = false,
+                            completionBeeps = false
+                        ),
+                        post = {
+                            val delivered = waitForBolusDeliveryToComplete(requestedInsulinAmount, bolusType) { bolusHistoryId }
+                            aapsLogger.info(LTag.PUMP, "Basal correction delivered: $delivered U")
+                        }
                     )
-                },
-                activeCommandEntry = { historyId ->
-                    bolusHistoryId = historyId
-                    podStateManager.createActiveCommand(
-                        historyId,
-                        requestedBolus = requestedInsulinAmount
-                    )
-                },
-                command = omnipodManager.bolus(
-                    requestedInsulinAmount,
-                    confirmationBeeps = false,
-                    completionBeeps = false
-                ).asObservable().filter { podEvent -> podEvent.isCommandSent() }
-                    .ignoreElements(),
-                post = waitForBolusDeliveryToComplete(requestedInsulinAmount, bolusType) { bolusHistoryId }
-                    .doOnSuccess { delivered ->
-                        aapsLogger.info(LTag.PUMP, "Basal correction delivered: $delivered U")
-                    }
-                    .ignoreElement()
-            ).doOnError { e ->
-                aapsLogger.error(LTag.PUMP, "Basal correction delivery failed", e)
-            }.toPumpEnactResultImpl()
+                } catch (e: Exception) {
+                    aapsLogger.error(LTag.PUMP, "Basal correction delivery failed", e)
+                    throw e
+                }
+            }
         } finally {
             // A Stop that came during the correction was for it. It must not stop the next bolus.
             bolusCanceled = false
@@ -703,12 +699,8 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    private fun observeDeliverySuspended(): Completable = Completable.defer {
-        if (podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED)
-            Completable.complete()
-        else {
-            Completable.error(java.lang.IllegalStateException("Expected suspended delivery"))
-        }
+    private fun requireDeliverySuspended() {
+        if (podStateManager.deliveryStatus != DeliveryStatus.SUSPENDED) throw IllegalStateException("Expected suspended delivery")
     }
 
     override fun isThisProfileSet(profile: PumpProfile): Boolean {
@@ -868,48 +860,49 @@ class OmnipodDashPumpPlugin(
                 LTag.PUMP,
                 "deliverTreatment: requestedBolusAmount=$requestedBolusAmount"
             )
-            val ret = executeProgrammingCommand(
-                pre = observeDeliveryNotCanceled(),
-                historyEntry = rxSingle(Dispatchers.IO) {
-                    history.createRecord(
-                        commandType = OmnipodCommandType.SET_BOLUS,
-                        bolusRecord = BolusRecord(
-                            requestedBolusAmount,
-                            bolusType
+            val ret = try {
+                try {
+                    executeProgrammingCommand(
+                        pre = { requireBolusNotCanceled() },
+                        historyEntry = {
+                            history.createRecord(
+                                commandType = OmnipodCommandType.SET_BOLUS,
+                                bolusRecord = BolusRecord(
+                                    requestedBolusAmount,
+                                    bolusType
+                                )
+                            )
+                        },
+                        activeCommandEntry = { historyId ->
+                            bolusHistoryId = historyId
+                            podStateManager.createActiveCommand(
+                                historyId,
+                                requestedBolus = requestedBolusAmount
+                            )
+                        },
+                        command = omnipodManager.bolus(
+                            detailedBolusInfo.insulin,
+                            bolusBeeps,
+                            bolusBeeps
+                        ).filter { podEvent -> podEvent.isCommandSent() }
+                            .onEach { pumpSyncBolusStart(requestedBolusAmount, detailedBolusInfo.bolusType) },
+                        post = {
+                            deliveredBolusAmount = waitForBolusDeliveryToComplete(requestedBolusAmount, bolusType) { bolusHistoryId }
+                            aapsLogger.info(LTag.PUMP, "deliverTreatment: deliveredBolusAmount=$deliveredBolusAmount")
+                        }
+                    )
+                } finally {
+                    if (bolusType == BolusType.SMB) {
+                        notifyUnconfirmed(
+                            TextRef.AndroidRes(
+                                R.string.smb_delivery_status_uncertain,
+                                listOf(rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, requestedBolusAmount))
+                            )
                         )
-                    )
-                },
-                activeCommandEntry = { historyId ->
-                    bolusHistoryId = historyId
-                    podStateManager.createActiveCommand(
-                        historyId,
-                        requestedBolus = requestedBolusAmount
-                    )
-                },
-                command = omnipodManager.bolus(
-                    detailedBolusInfo.insulin,
-                    bolusBeeps,
-                    bolusBeeps
-                ).asObservable().filter { podEvent -> podEvent.isCommandSent() }
-                    .concatMapCompletable { rxCompletable(Dispatchers.IO) { pumpSyncBolusStart(requestedBolusAmount, detailedBolusInfo.bolusType) } },
-                post = waitForBolusDeliveryToComplete(requestedBolusAmount, bolusType) { bolusHistoryId }
-                    .map {
-                        deliveredBolusAmount = it
-                        aapsLogger.info(LTag.PUMP, "deliverTreatment: deliveredBolusAmount=$deliveredBolusAmount")
+                    } else {
+                        notifyUnconfirmed(TextRef.AndroidRes(R.string.bolus_delivery_status_uncertain))
                     }
-                    .ignoreElement()
-            ).doFinally {
-                if (bolusType == BolusType.SMB) {
-                    notifyUnconfirmed(
-                        TextRef.AndroidRes(
-                            R.string.smb_delivery_status_uncertain,
-                            listOf(rh.gs(app.aaps.core.interfaces.R.string.format_insulin_units, requestedBolusAmount))
-                        )
-                    )
-                } else {
-                    notifyUnconfirmed(TextRef.AndroidRes(R.string.bolus_delivery_status_uncertain))
                 }
-            }.toSingle {
                 // A pod in alarm that gave less than asked stopped the bolus on its own. What it gave is counted, but
                 // the bolus is not a success. A bolus given in full before the alarm still is.
                 val podStoppedBolus = podStateManager.isPodKaput &&
@@ -917,14 +910,14 @@ class OmnipodDashPumpPlugin(
                 pumpEnactResultProvider().success(!podStoppedBolus).enacted(true).bolusDelivered(deliveredBolusAmount).also {
                     if (podStoppedBolus) it.comment(podFaultText() ?: "")
                 }
-            }.onErrorReturn { error ->
+            } catch (error: Exception) {
+                rethrowIfCancelled(error)
                 // success if canceled
                 pumpEnactResultProvider().success(bolusCanceled).enacted(false).also {
                     // The user is told why: without a reason the alarm has only the general bolus error text.
                     if (error is CommandNotTakenException) it.comment(rh.gs(R.string.omnipod_dash_bolus_not_taken))
                 }
             }
-                .blockingGet()
             aapsLogger.info(
                 LTag.PUMP,
                 "deliverTreatment result: $ret. " +
@@ -939,12 +932,8 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    private fun observeDeliveryNotCanceled(): Completable = Completable.defer {
-        if (bolusCanceled) {
-            Completable.error(java.lang.IllegalStateException("Bolus canceled"))
-        } else {
-            Completable.complete()
-        }
+    private fun requireBolusNotCanceled() {
+        if (bolusCanceled) throw IllegalStateException("Bolus canceled")
     }
 
     private fun updateBolusProgressDialog(msg: String, percent: Int) {
@@ -962,28 +951,29 @@ class OmnipodDashPumpPlugin(
      * @param bolusHistoryId the history entry of the bolus command that was sent. It is read late, because the entry is
      * made when the command runs.
      */
-    private fun waitForBolusDeliveryToComplete(
+    private suspend fun waitForBolusDeliveryToComplete(
         requestedBolusAmount: Double,
         bolusType: BolusType,
         bolusHistoryId: () -> Long?
-    ): Single<Double> = Single.defer {
+    ): Double {
 
         if (bolusCanceled && podStateManager.activeCommand != null) {
             var errorGettingStatus: Throwable? = null
             for (tries in 1..BOLUS_RETRIES) {
                 try {
-                    getPodStatus().blockingAwait()
+                    getPodStatus()
                     break
-                } catch (err: Throwable) {
+                } catch (err: Exception) {
+                    rethrowIfCancelled(err)
                     errorGettingStatus = err
                     aapsLogger.debug(LTag.PUMP, "waitForBolusDeliveryToComplete errorGettingStatus=$errorGettingStatus")
-                    Thread.sleep(BOLUS_RETRY_INTERVAL_MS) // retry every 2 sec
+                    delay(BOLUS_RETRY_INTERVAL_MS) // retry every 2 sec
                 }
             }
             if (errorGettingStatus != null) {
                 // requestedBolusAmount will be updated later, via pumpSync
                 // This state is: cancellation requested and getPodStatus failed 5 times.
-                return@defer Single.just(requestedBolusAmount)
+                return requestedBolusAmount
             }
         }
 
@@ -992,7 +982,7 @@ class OmnipodDashPumpPlugin(
         var waited = 0
         while (waited < estimatedDeliveryTimeSeconds && !bolusCanceled) {
             waited += 1
-            Thread.sleep(1000)
+            delay(1000)
             if (bolusType == BolusType.SMB) {
                 continue
             }
@@ -1009,18 +999,17 @@ class OmnipodDashPumpPlugin(
         (1..BOLUS_RETRIES).forEach { tryNumber ->
             updateBolusProgressDialog(rh.gs(R.string.checking_delivery_status), 100)
 
-            val cmd = if (bolusCanceled)
-                cancelBolus()
-            else
-                getPodStatus()
-
             var errorGettingStatus: Throwable? = null
             try {
-                cmd.blockingAwait()
+                if (bolusCanceled)
+                    cancelBolus()
+                else
+                    getPodStatus()
             } catch (e: Exception) {
+                rethrowIfCancelled(e)
                 errorGettingStatus = e
                 aapsLogger.debug(LTag.PUMP, "waitForBolusDeliveryToComplete errorGettingStatus=$errorGettingStatus")
-                Thread.sleep(BOLUS_RETRY_INTERVAL_MS) // retry every 2 sec
+                delay(BOLUS_RETRY_INTERVAL_MS) // retry every 2 sec
             }
             if (errorGettingStatus != null) {
                 return@forEach
@@ -1036,30 +1025,30 @@ class OmnipodDashPumpPlugin(
                     BOLUS_RETRY_INTERVAL_MS
                 else
                     estimateBolusDeliverySeconds(remainingUnits) * 1000L
-                Thread.sleep(sleepMillis)
+                delay(sleepMillis)
             } else {
                 // delivery is complete. If pod is Kaput, we are handling this in getPodStatus
                 // Only the record of this bolus counts: the last bolus in the pod state can be an earlier one.
                 val bolus = podStateManager.lastBolus?.takeIf { it.historyId == bolusHistoryId() }
                 val deliveredUnits = bolus?.deliveredUnits()
-                if (deliveredUnits != null) return@defer Single.just(deliveredUnits)
+                if (deliveredUnits != null) return deliveredUnits
                 if (bolus == null && podStateManager.activeCommand == null) {
                     // The pod answered, the command waits for no answer any more, and there is no record of this
                     // bolus: the pod never took the command.
-                    return@defer Single.error<Double>(CommandNotTakenException(rh.gs(R.string.omnipod_dash_bolus_not_taken)))
+                    throw CommandNotTakenException(rh.gs(R.string.omnipod_dash_bolus_not_taken))
                 }
                 // The command is not confirmed yet, or the record of this bolus has no amount yet (it was made with a
                 // count of the pod that could not be used, see createLastBolus). The next read settles it.
             }
         }
-        Single.just(requestedBolusAmount) // will be updated later!
+        return requestedBolusAmount // will be updated later!
     }
 
-    private fun cancelBolus(): Completable {
+    private suspend fun cancelBolus() {
         val bolusBeeps = preferences.get(OmnipodBooleanPreferenceKey.BolusBeepsEnabled)
-        return executeProgrammingCommand(
-            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(commandType = OmnipodCommandType.CANCEL_BOLUS) },
-            command = omnipodManager.stopBolus(bolusBeeps).asObservable().ignoreElements(),
+        executeProgrammingCommand(
+            historyEntry = { history.createRecord(commandType = OmnipodCommandType.CANCEL_BOLUS) },
+            command = omnipodManager.stopBolus(bolusBeeps),
             checkNoActiveCommand = false,
             // The answer says what the pod gave, also when it did not take the stop: a pod with a fault has ended the bolus
             failWhenNotTaken = false
@@ -1121,34 +1110,35 @@ class OmnipodDashPumpPlugin(
                 "tbrType=$tbrType"
         )
 
-        val ret = executeProgrammingCommand(
-            pre = observeNoActiveTempBasal(),
-            historyEntry = rxSingle(Dispatchers.IO) {
-                history.createRecord(
-                    commandType = OmnipodCommandType.SET_TEMPORARY_BASAL,
-                    tempBasalRecord = TempBasalRecord(duration = durationInMinutes, rate = absoluteRate)
-                )
-            },
-            activeCommandEntry = { historyId ->
-                podStateManager.createActiveCommand(
-                    historyId,
-                    tempBasal = OmnipodDashPodStateManager.TempBasal(
-                        startTime = System.currentTimeMillis(),
-                        rate = absoluteRate,
-                        durationInMinutes = durationInMinutes.toShort(),
+        val ret = toPumpEnactResult {
+            executeProgrammingCommand(
+                pre = { cancelTempBasalIfActive() },
+                historyEntry = {
+                    history.createRecord(
+                        commandType = OmnipodCommandType.SET_TEMPORARY_BASAL,
+                        tempBasalRecord = TempBasalRecord(duration = durationInMinutes, rate = absoluteRate)
                     )
-                )
-            },
-            command = omnipodManager.setTempBasal(
-                absoluteRate,
-                durationInMinutes.toShort(),
-                tempBasalBeeps
-            ).asObservable()
-                .filter { podEvent -> podEvent.isCommandSent() }
-                .concatMapCompletable { rxCompletable(Dispatchers.IO) { pumpSyncTempBasal(absoluteRate, durationInMinutes.toLong(), tbrType) } },
-        ).doOnComplete {
+                },
+                activeCommandEntry = { historyId ->
+                    podStateManager.createActiveCommand(
+                        historyId,
+                        tempBasal = OmnipodDashPodStateManager.TempBasal(
+                            startTime = System.currentTimeMillis(),
+                            rate = absoluteRate,
+                            durationInMinutes = durationInMinutes.toShort(),
+                        )
+                    )
+                },
+                command = omnipodManager.setTempBasal(
+                    absoluteRate,
+                    durationInMinutes.toShort(),
+                    tempBasalBeeps
+                ).filter { podEvent -> podEvent.isCommandSent() }
+                    .onEach { pumpSyncTempBasal(absoluteRate, durationInMinutes.toLong(), tbrType) },
+            )
             notifyUnconfirmed(TextRef.AndroidRes(R.string.setting_temp_basal_might_have_basal_failed))
-        }.andThen(failTempBasalWhenUnconfirmed()).toPumpEnactResultImpl()
+            failTempBasalWhenUnconfirmed()
+        }
 
         if (ret.success && ret.enacted) {
             ret.isPercent(false).absolute(absoluteRate).duration(durationInMinutes)
@@ -1161,7 +1151,7 @@ class OmnipodDashPumpPlugin(
      * The pod did not confirm the temp basal, so the driver does not know if it runs. That is not a success: the next
      * status read finds out, and the caller may try again. The same rule as for a basal profile, see [failWhenUnconfirmed].
      */
-    private fun failTempBasalWhenUnconfirmed(): Completable =
+    private fun failTempBasalWhenUnconfirmed() =
         failWhenNotConfirmed(rh.gs(R.string.setting_temp_basal_might_have_basal_failed))
 
     /**
@@ -1170,12 +1160,8 @@ class OmnipodDashPumpPlugin(
      *
      * @param message what the result tells the caller
      */
-    private fun failWhenNotConfirmed(message: String): Completable = Completable.defer {
-        if (podStateManager.activeCommand != null) {
-            Completable.error(IllegalStateException(message))
-        } else {
-            Completable.complete()
-        }
+    private fun failWhenNotConfirmed(message: String) {
+        if (podStateManager.activeCommand != null) throw IllegalStateException(message)
     }
 
     private suspend fun pumpSyncTempBasal(
@@ -1215,24 +1201,20 @@ class OmnipodDashPumpPlugin(
         return ret
     }
 
-    private fun observeNoActiveTempBasal(): Completable {
-        return Completable.defer {
-            if (podStateManager.deliveryStatus?.tempBasalActive() == false) {
-                // TODO: what happens if we try to cancel nonexistent temp basal?
-                aapsLogger.info(LTag.PUMP, "No temporary basal to cancel")
-                Completable.complete()
-            } else {
-                // enforceNew == true
-                aapsLogger.info(LTag.PUMP, "Canceling existing temp basal")
-                executeProgrammingCommand(
-                    historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL) },
-                    command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).asObservable().ignoreElements(),
-                    // The new temp basal decides: a temp basal that ended by itself meanwhile needs no cancel
-                    failWhenNotTaken = false
-                ).doOnComplete {
-                    notifyUnconfirmed(TextRef.AndroidRes(R.string.cancelling_temp_basal_might_have_failed))
-                }
-            }
+    private suspend fun cancelTempBasalIfActive() {
+        if (podStateManager.deliveryStatus?.tempBasalActive() == false) {
+            // TODO: what happens if we try to cancel nonexistent temp basal?
+            aapsLogger.info(LTag.PUMP, "No temporary basal to cancel")
+        } else {
+            // enforceNew == true
+            aapsLogger.info(LTag.PUMP, "Canceling existing temp basal")
+            executeProgrammingCommand(
+                historyEntry = { history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL) },
+                command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()),
+                // The new temp basal decides: a temp basal that ended by itself meanwhile needs no cancel
+                failWhenNotTaken = false
+            )
+            notifyUnconfirmed(TextRef.AndroidRes(R.string.cancelling_temp_basal_might_have_failed))
         }
     }
 
@@ -1259,12 +1241,14 @@ class OmnipodDashPumpPlugin(
             return pumpEnactResultProvider().success(true).enacted(false)
         }
 
-        return executeProgrammingCommand(
-            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL) },
-            command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()).asObservable().ignoreElements(),
-        ).doOnComplete {
+        return toPumpEnactResult {
+            executeProgrammingCommand(
+                historyEntry = { history.createRecord(OmnipodCommandType.CANCEL_TEMPORARY_BASAL) },
+                command = omnipodManager.stopTempBasal(hasTempBasalBeepEnabled()),
+            )
             notifyUnconfirmed(TextRef.AndroidRes(R.string.cancel_temp_basal_result_is_uncertain))
-        }.andThen(failWhenNotConfirmed(rh.gs(R.string.cancel_temp_basal_result_is_uncertain))).toPumpEnactResultImpl()
+            failWhenNotConfirmed(rh.gs(R.string.cancel_temp_basal_result_is_uncertain))
+        }
     }
 
     /**
@@ -1278,16 +1262,18 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    private fun Completable.toPumpEnactResultImpl(): PumpEnactResult {
-        return this.toSingleDefault(pumpEnactResultProvider().success(true).enacted(true))
-            .doOnError { throwable ->
-                aapsLogger.error(LTag.PUMP, "toPumpEnactResult, error executing command: $throwable")
-            }
+    /** Runs [block]: a success when it ends, else a failure with the message of its error. */
+    private suspend fun toPumpEnactResult(block: suspend () -> Unit): PumpEnactResult =
+        try {
+            block()
+            pumpEnactResultProvider().success(true).enacted(true)
+        } catch (throwable: Exception) {
+            rethrowIfCancelled(throwable)
+            aapsLogger.error(LTag.PUMP, "toPumpEnactResult, error executing command: $throwable")
             // Carry the failure reason (e.g. failWhenUnconfirmed's specific string) into comment so the central
             // CoreAlert.PROFILE_UPDATE_FAILED handler surfaces it instead of the generic fallback.
-            .onErrorReturn { throwable -> pumpEnactResultProvider().success(false).enacted(false).comment(throwable.message ?: "") }
-            .blockingGet()
-    }
+            pumpEnactResultProvider().success(false).enacted(false).comment(throwable.message ?: "")
+        }
 
     override suspend fun cancelExtendedBolus(): PumpEnactResult {
         // TODO i18n
@@ -1313,13 +1299,13 @@ class OmnipodDashPumpPlugin(
         }
         return value
     }
-    override fun executeCustomCommand(customCommand: CustomCommand): PumpEnactResult {
-        return when (customCommand) {
+    override fun executeCustomCommand(customCommand: CustomCommand): PumpEnactResult = runBlocking {
+        when (customCommand) {
             is CommandSilenceAlerts            ->
                 silenceAlerts(customCommand.alertTypes)
 
             is CommandResumeDelivery           ->
-                runBlocking { resumeDelivery() }.also { queueStatusReadWhenLeftStopped() }
+                resumeDelivery().also { queueStatusReadWhenLeftStopped() }
 
             is CommandDeactivatePod            ->
                 deactivatePod()
@@ -1331,7 +1317,7 @@ class OmnipodDashPumpPlugin(
                 insertCannula()
 
             is CommandHandleTimeChange         ->
-                runBlocking { handleTimeChange(customCommand.requestedByUser) }.also { queueStatusReadWhenLeftStopped() }
+                handleTimeChange(customCommand.requestedByUser).also { queueStatusReadWhenLeftStopped() }
 
             is CommandUpdateAlertConfiguration ->
                 updateAlertConfiguration()
@@ -1358,18 +1344,20 @@ class OmnipodDashPumpPlugin(
     }
 
     /** Silences [alertTypes] on the pod, or every active slot when null. A slot the pod does not hold is left out. */
-    private fun silenceAlerts(alertTypes: Set<AlertType>?): PumpEnactResult {
+    private suspend fun silenceAlerts(alertTypes: Set<AlertType>?): PumpEnactResult {
         val active = podStateManager.activeAlerts ?: emptySet()
-        return (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let {
-            executeProgrammingCommand(
-                historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS) },
-                command = omnipodManager.silenceAlerts(it).asObservable().ignoreElements(),
-                post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
-            ).toPumpEnactResultImpl()
+        return (alertTypes?.intersect(active) ?: active).takeIf { it.isNotEmpty() }?.let { slots ->
+            toPumpEnactResult {
+                executeProgrammingCommand(
+                    historyEntry = { history.createRecord(commandType = OmnipodCommandType.ACKNOWLEDGE_ALERTS) },
+                    command = omnipodManager.silenceAlerts(slots),
+                    post = { failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)) },
+                )
+            }
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No active alerts") // TODO i18n
     }
 
-    private fun disableSuspendAlerts(): PumpEnactResult {
+    private suspend fun disableSuspendAlerts(): PumpEnactResult {
         val alerts = listOf(
             AlertConfiguration(
                 AlertType.SUSPEND_ENDED,
@@ -1383,11 +1371,13 @@ class OmnipodDashPumpPlugin(
                 BeepRepetitionType.EVERY_MINUTE_AND_EVERY_15_MIN
             ),
         )
-        val ret = executeProgrammingCommand(
-            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS) },
-            command = omnipodManager.programAlerts(alerts).asObservable().ignoreElements(),
-            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
-        ).toPumpEnactResultImpl()
+        val ret = toPumpEnactResult {
+            executeProgrammingCommand(
+                historyEntry = { history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS) },
+                command = omnipodManager.programAlerts(alerts),
+                post = { failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)) },
+            )
+        }
         if (ret.success && ret.enacted) {
             podStateManager.suspendAlertsEnabled = false
         }
@@ -1395,28 +1385,25 @@ class OmnipodDashPumpPlugin(
     }
 
     private suspend fun resumeDelivery(): PumpEnactResult {
-        return pumpSync.expectedPumpState().profile?.let {
-            executeProgrammingCommand(
-                pre = observeDeliverySuspended(),
-                historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.RESUME_DELIVERY, basalProfileRecord = BasalValuesRecord(it.getBasalValues().toList())) },
-                command = omnipodManager.setBasalProgram(mapProfileToBasalProgram(it, PumpType.OMNIPOD_DASH), hasBasalBeepEnabled()).asObservable()
-                    .ignoreElements(),
-                post = failWhenNotConfirmed(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)),
-            ).doFinally {
-                notifyUnconfirmed(TextRef.AndroidRes(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status))
-            }.toPumpEnactResultImpl()
+        return pumpSync.expectedPumpState().profile?.let { profile ->
+            val command = omnipodManager.setBasalProgram(mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH), hasBasalBeepEnabled())
+            toPumpEnactResult {
+                try {
+                    executeProgrammingCommand(
+                        pre = { requireDeliverySuspended() },
+                        historyEntry = { history.createRecord(OmnipodCommandType.RESUME_DELIVERY, basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList())) },
+                        command = command,
+                        post = { failWhenNotConfirmed(rh.gs(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status)) },
+                    )
+                } finally {
+                    notifyUnconfirmed(TextRef.AndroidRes(R.string.unconfirmed_resumedelivery_command_please_refresh_pod_status))
+                }
+            }
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No profile active") // TODO i18n
     }
 
-    /**
-     * The error as the pod link gave it. RxJava's blockingAwait puts a checked exception into a RuntimeException of its
-     * own, and the text for the user is chosen by the type of the error.
-     */
-    private fun Throwable.withoutRxWrapper(): Throwable =
-        cause.takeIf { this::class == RuntimeException::class } ?: this
-
     /** The first part of the activation: pair the pod and prime it. Run by the queue, for the wizard. */
-    private fun initializePod(): PumpEnactResult {
+    private suspend fun initializePod(): PumpEnactResult {
         val lowReservoirAlertEnabled = preferences.get(OmnipodBooleanPreferenceKey.LowReservoirAlert)
         val lowReservoirAlertUnits = preferences.get(OmnipodIntPreferenceKey.LowReservoirAlertUnits)
         val lowReservoirAlertTrigger = if (lowReservoirAlertEnabled) {
@@ -1424,25 +1411,20 @@ class OmnipodDashPumpPlugin(
         } else
             null
         return try {
-            omnipodManager.activatePodPart1(lowReservoirAlertTrigger).asObservable()
-                .ignoreElements()
-                .andThen(Completable.fromAction { podStateManager.updateLowReservoirAlertSettings(lowReservoirAlertEnabled, lowReservoirAlertUnits) })
-                .andThen(
-                    rxSingle(Dispatchers.IO) {
-                        history.createRecord(
-                            OmnipodCommandType.INITIALIZE_POD,
-                            initialResult = InitialResult.SENT,
-                            resolveResult = ResolvedResult.SUCCESS,
-                            resolvedAt = System.currentTimeMillis(),
-                        )
-                    }.ignoreElement()
-                )
-                .blockingAwait()
+            omnipodManager.activatePodPart1(lowReservoirAlertTrigger).collect()
+            podStateManager.updateLowReservoirAlertSettings(lowReservoirAlertEnabled, lowReservoirAlertUnits)
+            history.createRecord(
+                OmnipodCommandType.INITIALIZE_POD,
+                initialResult = InitialResult.SENT,
+                resolveResult = ResolvedResult.SUCCESS,
+                resolvedAt = System.currentTimeMillis(),
+            )
             aapsLogger.debug(LTag.PUMP, "Pod activation part 1 completed")
             pumpEnactResultProvider().success(true).enacted(true)
         } catch (throwable: Exception) {
+            rethrowIfCancelled(throwable)
             aapsLogger.error(LTag.PUMP, "Error in Pod activation part 1", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable.withoutRxWrapper(), rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
         }
     }
 
@@ -1450,7 +1432,7 @@ class OmnipodDashPumpPlugin(
      * The second part of the activation: set the basal program and insert the cannula. Run by the queue, for the
      * wizard. When it is done the pod is the pump AAPS counts from.
      */
-    private fun insertCannula(): PumpEnactResult {
+    private suspend fun insertCannula(): PumpEnactResult {
         val expirationReminderEnabled = preferences.get(OmnipodBooleanPreferenceKey.ExpirationReminder)
         val expirationReminderHours = preferences.get(OmnipodIntPreferenceKey.ExpirationReminderHours)
         val expirationReminderHoursBeforeShutdown = if (expirationReminderEnabled) expirationReminderHours.toLong() else null
@@ -1459,48 +1441,40 @@ class OmnipodDashPumpPlugin(
         val expirationAlarmHoursBeforeShutdown = if (expirationAlarmEnabled) expirationAlarmHours.toLong() else null
 
         return try {
-            val profile = runBlocking { pumpSync.expectedPumpState() }.profile
+            val profile = pumpSync.expectedPumpState().profile
                 ?: throw IllegalStateException("No profile set")
             val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
             aapsLogger.debug(LTag.PUMPCOMM, "Mapped profile to basal program. profile=$profile, basalProgram=$basalProgram")
-            omnipodManager.activatePodPart2(basalProgram, expirationReminderHoursBeforeShutdown, expirationAlarmHoursBeforeShutdown).asObservable()
-                .ignoreElements()
-                .andThen(Completable.fromAction { podStateManager.updateExpirationAlertSettings(expirationReminderEnabled, expirationReminderHours, expirationAlarmEnabled, expirationAlarmHours) })
-                .andThen(
-                    rxSingle(Dispatchers.IO) {
-                        history.createRecord(
-                            OmnipodCommandType.INSERT_CANNULA,
-                            basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList()),
-                            initialResult = InitialResult.SENT,
-                            resolveResult = ResolvedResult.SUCCESS,
-                            resolvedAt = System.currentTimeMillis(),
-                        )
-                    }.ignoreElement()
-                )
-                .blockingAwait()
+            omnipodManager.activatePodPart2(basalProgram, expirationReminderHoursBeforeShutdown, expirationAlarmHoursBeforeShutdown).collect()
+            podStateManager.updateExpirationAlertSettings(expirationReminderEnabled, expirationReminderHours, expirationAlarmEnabled, expirationAlarmHours)
+            history.createRecord(
+                OmnipodCommandType.INSERT_CANNULA,
+                basalProfileRecord = BasalValuesRecord(profile.getBasalValues().toList()),
+                initialResult = InitialResult.SENT,
+                resolveResult = ResolvedResult.SUCCESS,
+                resolvedAt = System.currentTimeMillis(),
+            )
             aapsLogger.debug(LTag.PUMP, "Pod activation part 2 completed")
             podStateManager.basalProgram = basalProgram
-            runBlocking {
-                pumpSync.syncStopTemporaryBasalWithPumpId(
-                    timestamp = System.currentTimeMillis(),
-                    endPumpId = System.currentTimeMillis(),
-                    pumpType = PumpType.OMNIPOD_DASH,
-                    pumpSerial = Constants.PUMP_SERIAL_FOR_FAKE_TBR
-                )
-                pumpSync.connectNewPump()
-                pumpSync.insertTherapyEventIfNewWithTimestamp(
-                    timestamp = System.currentTimeMillis(),
-                    type = TE.Type.CANNULA_CHANGE,
-                    pumpType = PumpType.OMNIPOD_DASH,
-                    pumpSerial = podStateManager.uniqueId?.toString() ?: "n/a"
-                )
-                pumpSync.insertTherapyEventIfNewWithTimestamp(
-                    timestamp = System.currentTimeMillis(),
-                    type = TE.Type.INSULIN_CHANGE,
-                    pumpType = PumpType.OMNIPOD_DASH,
-                    pumpSerial = podStateManager.uniqueId?.toString() ?: "n/a"
-                )
-            }
+            pumpSync.syncStopTemporaryBasalWithPumpId(
+                timestamp = System.currentTimeMillis(),
+                endPumpId = System.currentTimeMillis(),
+                pumpType = PumpType.OMNIPOD_DASH,
+                pumpSerial = Constants.PUMP_SERIAL_FOR_FAKE_TBR
+            )
+            pumpSync.connectNewPump()
+            pumpSync.insertTherapyEventIfNewWithTimestamp(
+                timestamp = System.currentTimeMillis(),
+                type = TE.Type.CANNULA_CHANGE,
+                pumpType = PumpType.OMNIPOD_DASH,
+                pumpSerial = podStateManager.uniqueId?.toString() ?: "n/a"
+            )
+            pumpSync.insertTherapyEventIfNewWithTimestamp(
+                timestamp = System.currentTimeMillis(),
+                type = TE.Type.INSULIN_CHANGE,
+                pumpType = PumpType.OMNIPOD_DASH,
+                pumpSerial = podStateManager.uniqueId?.toString() ?: "n/a"
+            )
             notificationManager.dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
             // The pod is active now. A status read takes the reservoir away from its 0.0 start value at once;
             // without it the value stays wrong, also for the bolus and basal checks that read it, until the loop
@@ -1511,28 +1485,30 @@ class OmnipodDashPumpPlugin(
             }
             pumpEnactResultProvider().success(true).enacted(true)
         } catch (throwable: Exception) {
+            rethrowIfCancelled(throwable)
             aapsLogger.error(LTag.PUMP, "Error in Pod activation part 2", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable.withoutRxWrapper(), rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
         }
     }
 
-    private fun deactivatePod(): PumpEnactResult {
+    private suspend fun deactivatePod(): PumpEnactResult {
         var success = true
-        val ret = executeProgrammingCommand(
-            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.DEACTIVATE_POD) },
-            command = omnipodManager.deactivatePod().asObservable().ignoreElements(),
-            checkNoActiveCommand = false,
-            // No status read first: a pod with a fault answers it with its alarm, and the deactivation must still go out.
-            avoidSequenceClash = false,
-            // A pod with a fault can answer with its alarm only. It has stopped for good, and the user takes it off.
-            failWhenNotTaken = false
-        ).doOnComplete {
+        val ret = toPumpEnactResult {
+            executeProgrammingCommand(
+                historyEntry = { history.createRecord(OmnipodCommandType.DEACTIVATE_POD) },
+                command = omnipodManager.deactivatePod(),
+                checkNoActiveCommand = false,
+                // No status read first: a pod with a fault answers it with its alarm, and the deactivation must still go out.
+                avoidSequenceClash = false,
+                // A pod with a fault can answer with its alarm only. It has stopped for good, and the user takes it off.
+                failWhenNotTaken = false
+            )
             if (podStateManager.activeCommand != null) {
                 success = false
             } else {
                 removePod()
             }
-        }.toPumpEnactResultImpl()
+        }
         if (!success) {
             ret.success(false)
         }
@@ -1541,7 +1517,7 @@ class OmnipodDashPumpPlugin(
 
     private suspend fun handleTimeChange(requestedByUser: Boolean): PumpEnactResult {
         if (!requestedByUser) {
-            getPodStatus().await()
+            getPodStatus()
             if (!timeCorrectionNeeded() || !canCorrectTime()) {
                 aapsLogger.info(LTag.PUMP, "Deferring automatic pod time update")
                 return pumpEnactResultProvider().success(true).enacted(false)
@@ -1557,7 +1533,7 @@ class OmnipodDashPumpPlugin(
         } ?: pumpEnactResultProvider().success(false).enacted(false).comment("No profile active")
     }
 
-    private fun updateAlertConfiguration(): PumpEnactResult {
+    private suspend fun updateAlertConfiguration(): PumpEnactResult {
 
         val expirationReminderEnabled = preferences.get(OmnipodBooleanPreferenceKey.ExpirationReminder)
         val expirationReminderHours = preferences.get(OmnipodIntPreferenceKey.ExpirationReminderHours)
@@ -1586,7 +1562,7 @@ class OmnipodDashPumpPlugin(
         }
 
         val alerts = alertConfigurations(
-            podLifeLeft = Duration.ofMillis(podStateManager.expiry!! - System.currentTimeMillis()),
+            podLifeLeft = (podStateManager.expiry!! - System.currentTimeMillis()).milliseconds,
             expirationReminderEnabled = expirationReminderEnabled,
             expirationReminderHours = expirationReminderHours,
             expirationAlarmEnabled = expirationAlarmEnabled,
@@ -1595,29 +1571,28 @@ class OmnipodDashPumpPlugin(
             lowReservoirAlertUnits = lowReservoirAlertUnits
         )
 
-        return executeProgrammingCommand(
-            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS) },
-            command = omnipodManager.programAlerts(alerts).asObservable().ignoreElements(),
-            // The settings are stored as the pod's only when the pod confirmed them. Stored without that, they would
-            // count as written, and the command would never be sent again.
-            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)).andThen(
-                Completable.fromAction {
+        return toPumpEnactResult {
+            executeProgrammingCommand(
+                historyEntry = { history.createRecord(OmnipodCommandType.CONFIGURE_ALERTS) },
+                command = omnipodManager.programAlerts(alerts),
+                // The settings are stored as the pod's only when the pod confirmed them. Stored without that, they would
+                // count as written, and the command would never be sent again.
+                post = {
+                    failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed))
                     podStateManager.updateExpirationAlertSettings(
                         expirationReminderEnabled,
                         expirationReminderHours,
                         expirationAlarmEnabled,
                         expirationAlarmHours
                     )
-                }
-            ).andThen(
-                Completable.fromAction {
                     podStateManager.updateLowReservoirAlertSettings(
                         lowReservoirAlertEnabled,
                         lowReservoirAlertUnits
                     )
+                    alertSettingsSentAgain = 0
                 }
-            ).doOnComplete { alertSettingsSentAgain = 0 }
-        ).toPumpEnactResultImpl()
+            )
+        }
     }
 
     /**
@@ -1659,13 +1634,13 @@ class OmnipodDashPumpPlugin(
         lowReservoirAlertEnabled: Boolean,
         lowReservoirAlertUnits: Int
     ): List<AlertConfiguration> {
-        val expiryReminderDelay = podLifeLeft.minus(Duration.ofHours(expirationReminderHours.toLong()))
+        val expiryReminderDelay = podLifeLeft - expirationReminderHours.hours
         // expiry Alarm Delay, add 8 hours (grace period)
-        val expiryAlarmDelay = podLifeLeft.minus(Duration.ofHours(expirationAlarmHours.toLong())).plus(Duration.ofHours(8))
-        val expiryImminentDelay = podLifeLeft.minus(Duration.ofHours(POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING)).plus(Duration.ofHours(8))
-        val reminderActive = expirationReminderEnabled && !expiryReminderDelay.isNegative
-        val alarmActive = expirationAlarmEnabled && !expiryAlarmDelay.isNegative
-        val imminentActive = expirationAlarmEnabled && !expiryImminentDelay.isNegative
+        val expiryAlarmDelay = podLifeLeft - expirationAlarmHours.hours + 8.hours
+        val expiryImminentDelay = podLifeLeft - POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING.hours + 8.hours
+        val reminderActive = expirationReminderEnabled && !expiryReminderDelay.isNegative()
+        val alarmActive = expirationAlarmEnabled && !expiryAlarmDelay.isNegative()
+        val imminentActive = expirationAlarmEnabled && !expiryImminentDelay.isNegative()
         if (expirationReminderEnabled != reminderActive || expirationAlarmEnabled != (alarmActive && imminentActive)) {
             aapsLogger.warn(
                 LTag.PUMPBTCOMM,
@@ -1687,7 +1662,7 @@ class OmnipodDashPumpPlugin(
                 enabled = reminderActive,
                 durationInMinutes = 0,
                 autoOff = false,
-                AlertTrigger.TimerTrigger(if (reminderActive) expiryReminderDelay.toMinutes().toShort() else 0),
+                AlertTrigger.TimerTrigger(if (reminderActive) expiryReminderDelay.inWholeMinutes.toShort() else 0),
                 BeepType.FOUR_TIMES_BIP_BEEP,
                 BeepRepetitionType.EVERY_MINUTE_AND_EVERY_15_MIN
             ),
@@ -1696,7 +1671,7 @@ class OmnipodDashPumpPlugin(
                 enabled = alarmActive,
                 durationInMinutes = (expirationAlarmHours - 1).toLong().hours.inWholeMinutes.toShort(),
                 autoOff = false,
-                AlertTrigger.TimerTrigger(if (alarmActive) expiryAlarmDelay.toMinutes().toShort() else 0),
+                AlertTrigger.TimerTrigger(if (alarmActive) expiryAlarmDelay.inWholeMinutes.toShort() else 0),
                 BeepType.FOUR_TIMES_BIP_BEEP,
                 BeepRepetitionType.XXX3
             ),
@@ -1705,20 +1680,20 @@ class OmnipodDashPumpPlugin(
                 enabled = imminentActive,
                 durationInMinutes = 0,
                 autoOff = false,
-                AlertTrigger.TimerTrigger(if (imminentActive) expiryImminentDelay.toMinutes().toShort() else 0),
+                AlertTrigger.TimerTrigger(if (imminentActive) expiryImminentDelay.inWholeMinutes.toShort() else 0),
                 BeepType.FOUR_TIMES_BIP_BEEP,
                 BeepRepetitionType.XXX3
             )
         )
     }
 
-    private fun playTestBeep(): PumpEnactResult {
-        return executeProgrammingCommand(
-            historyEntry = rxSingle(Dispatchers.IO) { history.createRecord(OmnipodCommandType.PLAY_TEST_BEEP) },
-            command = omnipodManager.playBeep(BeepType.LONG_SINGLE_BEEP).asObservable().ignoreElements(),
+    private suspend fun playTestBeep(): PumpEnactResult = toPumpEnactResult {
+        executeProgrammingCommand(
+            historyEntry = { history.createRecord(OmnipodCommandType.PLAY_TEST_BEEP) },
+            command = omnipodManager.playBeep(BeepType.LONG_SINGLE_BEEP),
             // A beep the pod did not confirm, or refused, is not a success: the screen then says that it failed.
-            post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)),
-        ).toPumpEnactResultImpl()
+            post = { failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)) },
+        )
     }
 
     override suspend fun timezoneOrDSTChanged(timeChangeType: TimeChangeType) {
@@ -1786,47 +1761,38 @@ class OmnipodDashPumpPlugin(
      * it, and [post] does not run. Without this a pod with a new fault would report a success for what it refused: the
      * command is not open any more, so it does not count as unconfirmed.
      */
-    private fun executeProgrammingCommand(
-        pre: Completable = Completable.complete(),
-        historyEntry: Single<Long>,
+    private suspend fun executeProgrammingCommand(
+        pre: suspend () -> Unit = {},
+        historyEntry: suspend () -> Long,
         activeCommandEntry: (historyId: Long) -> OmnipodDashPodStateManager.ActiveCommand =
             { historyId -> podStateManager.createActiveCommand(historyId) },
-        command: Completable,
-        post: Completable = Completable.complete(),
+        command: Flow<*>,
+        post: suspend () -> Unit = {},
         checkNoActiveCommand: Boolean = true,
         avoidSequenceClash: Boolean = true,
         failWhenNotTaken: Boolean = true
-    ): Completable {
+    ) {
+        pre()
+        if (checkNoActiveCommand) podStateManager.requireNoActiveCommand()
+        if (avoidSequenceClash) avoidSequenceClash()
+        activeCommandEntry(historyEntry())
+        try {
+            command.collect()
+        } catch (e: Exception) {
+            rethrowIfCancelled(e)
+            podStateManager.activeCommand?.sendError = e
+            aapsLogger.error(LTag.PUMP, "Error executing command", e)
+        }
+        // No check for an open command here: the command made one just before, so a missing one is an error.
+        history.updateFromState(podStateManager)
         var denied = false
-        return Completable.concat(
-            listOf(
-                pre,
-                if (checkNoActiveCommand)
-                    Completable.fromAction { podStateManager.requireNoActiveCommand() }
-                else
-                    Completable.complete(),
-                if (avoidSequenceClash) avoidSequenceClash() else Completable.complete(),
-                historyEntry
-                    .map { activeCommandEntry(it) }
-                    .ignoreElement(),
-                command.doOnError {
-                    podStateManager.activeCommand?.sendError = it
-                    aapsLogger.error(LTag.PUMP, "Error executing command", it)
-                }.onErrorComplete(),
-                // No check for an open command here: the command made one just before, so a missing one is an error.
-                rxCompletable(Dispatchers.IO) { history.updateFromState(podStateManager) },
-                confirmActiveCommand(onDenied = { denied = true }),
-                verifyPumpState(),
-                queueStatusReadWhenUnconfirmed(),
-                checkPodKaput(),
-                refreshOverview(),
-                Completable.defer {
-                    if (denied && failWhenNotTaken) Completable.error(CommandNotTakenException(podFaultText() ?: rh.gs(R.string.command_not_taken)))
-                    else Completable.complete()
-                },
-                post,
-            )
-        )
+        confirmActiveCommand(onDenied = { denied = true })
+        verifyPumpState()
+        queueStatusReadWhenUnconfirmed()
+        checkPodKaput()
+        refreshOverview()
+        if (denied && failWhenNotTaken) throw CommandNotTakenException(podFaultText() ?: rh.gs(R.string.command_not_taken))
+        post()
     }
 
     /**
@@ -1841,13 +1807,11 @@ class OmnipodDashPumpPlugin(
      * The read comes before the command is made (`createActiveCommand`): a status answer that comes after that
      * moment counts as the answer about the command, see `getCommandConfirmationFromState`.
      */
-    private fun avoidSequenceClash(): Completable = Completable.defer {
+    private suspend fun avoidSequenceClash() {
         val last = podStateManager.sequenceNumberOfLastProgrammingCommand
-        if (last == null || (podStateManager.messageSequenceNumber.toInt() and 0x0f) != (last.toInt() and 0x0f)) {
-            Completable.complete()
-        } else {
+        if (last != null && (podStateManager.messageSequenceNumber.toInt() and 0x0f) == (last.toInt() and 0x0f)) {
             aapsLogger.info(LTag.PUMPCOMM, "The next command would have the sequence number $last of the last programming command: a status read first")
-            omnipodManager.getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).asObservable().ignoreElements()
+            omnipodManager.getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).collect()
         }
     }
 
@@ -1855,17 +1819,15 @@ class OmnipodDashPumpPlugin(
      * A command the pod did not confirm is checked by a status read. The read is queued here, before this command
      * ends, so the queue is not empty in between. The check every minute stays for a pod that is out of reach longer.
      */
-    private fun queueStatusReadWhenUnconfirmed(): Completable = Completable.defer {
+    private fun queueStatusReadWhenUnconfirmed() {
         if (podStateManager.isPodRunning && podStateManager.activeCommand != null) {
             // Queue-worker deadlock guard — don't unwrap the .launch. See CommandQueue kdoc.
             pluginScope.launch(start = CoroutineStart.UNDISPATCHED) { commandQueue.readStatus(rh.gs(R.string.unconfirmed_command)) }
         }
-        Completable.complete()
     }
 
-    private fun refreshOverview(): Completable = Completable.defer {
+    private fun refreshOverview() {
         rxBus.send(EventRefreshOverview("Dash command", false))
-        Completable.complete()
     }
 
     @VisibleForTesting
@@ -2056,7 +2018,7 @@ class OmnipodDashPumpPlugin(
         podStateManager.timeChangeInProgress = false
     }
 
-    private fun verifyPumpState(): Completable = rxCompletable(Dispatchers.IO) {
+    private suspend fun verifyPumpState() {
         val expectedState = pumpSync.expectedPumpState()
         aapsLogger.debug(LTag.PUMP, "verifyPumpState, AAPS: ${expectedState.temporaryBasal} Pump: ${podStateManager.deliveryStatus}")
         val tbr = expectedState.temporaryBasal
@@ -2092,9 +2054,8 @@ class OmnipodDashPumpPlugin(
 
     /** Cancels the temp basal on the pod, and handles the confirmation of that command. */
     private suspend fun cancelTempBasalThePodRuns() {
-        observeNoActiveTempBasal()
-            .concatWith(whenCommandOpen { confirmActiveCommand() })
-            .await()
+        cancelTempBasalIfActive()
+        whenCommandOpen { confirmActiveCommand() }
     }
 
     /**

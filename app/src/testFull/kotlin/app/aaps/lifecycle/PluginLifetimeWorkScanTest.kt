@@ -49,8 +49,6 @@ class PluginLifetimeWorkScanTest {
         "IntelligoPlugin#onStart" to "same handler, torn down in onStop",
         "RandomBgPlugin#onStart" to "the refresh loop is one job on appScope; onStop cancels it and releases the wake lock (stopLoop), and a second onStart stops the first loop before it starts another",
         "SignatureVerifierPlugin#onStart" to "onStop removes the callbacks, quits the looper and nulls the handler",
-        "OmnipodDashPumpPlugin#scope" to "onStop cancels the scope and tears the handler down",
-        "OmnipodDashPumpPlugin#onStart" to "onStop cancels the scope and tears the handler down",
         "O5PumpPlugin#scope" to "the statusChecker that the init block re-posts is removed in onStop, which also nulls the handler",
         "O5PumpPlugin#armStatusChecker" to "onStop removes the statusChecker callbacks and nulls the handler",
         "O5PumpPlugin#onStart" to "onStop removes the statusChecker callbacks, nulls the handler and cancels the scope",

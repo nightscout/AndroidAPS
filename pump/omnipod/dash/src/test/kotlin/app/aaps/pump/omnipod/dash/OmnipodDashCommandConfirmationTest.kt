@@ -11,7 +11,6 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.keys.interfaces.Preferences
@@ -83,7 +82,6 @@ class OmnipodDashCommandConfirmationTest {
             history = history,
             pumpSync = pumpSync,
             rxBus = rxBus,
-            aapsSchedulers = mock<AapsSchedulers>(),
             omnipodAlerts = mock<OmnipodAlerts>(),
             notificationManager = notificationManager,
             pumpEnactResultProvider = { mock<PumpEnactResult>() },

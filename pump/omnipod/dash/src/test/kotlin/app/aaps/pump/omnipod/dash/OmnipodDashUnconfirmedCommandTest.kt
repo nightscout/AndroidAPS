@@ -36,8 +36,6 @@ import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
@@ -110,7 +108,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     fun setup() = runBlocking<Unit> {
         plugin = OmnipodDashPumpPlugin(
             mock<AAPSLogger>(), rh, preferences, queue, manager, state, history, sync, rxBus,
-            aapsSchedulers, mock(), notificationManager, pumpEnactResultProvider, progress, mock(), mock(), mock(), mock()
+            mock(), notificationManager, pumpEnactResultProvider, progress, mock(), mock(), mock(), mock()
         )
         whenever(rh.gs(R.string.cancel_temp_basal_result_is_uncertain)).thenReturn("cancel uncertain")
         whenever(rh.gs(R.string.command_not_confirmed)).thenReturn("not confirmed")
