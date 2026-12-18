@@ -240,7 +240,7 @@ class OmnipodDashManagerImpl(
                     .setNonce(NONCE)
                     .setProgramReminder(ProgramReminder(atStart = hasBasalBeepEnabled, atEnd = false, atInterval = 0))
                     .setBasalProgram(basalProgram)
-                    .setCurrentTime(currentTime)
+                    .setCurrentTime(currentTime.time)
                     .build(),
                 DefaultStatusResponse::class
             ).doOnComplete {
@@ -270,7 +270,7 @@ class OmnipodDashManagerImpl(
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
                     .setLotNumber(podStateManager.lotNumber!!.toInt())
                     .setPodSequenceNumber(podStateManager.podSequenceNumber!!.toInt())
-                    .setInitializationTime(Date())
+                    .setInitializationTime(System.currentTimeMillis())
                     .build(),
                 SetUniqueIdResponse::class
             )

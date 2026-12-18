@@ -318,7 +318,7 @@ class CommandEncodingTest : TestBase() {
             .setSequenceNumber(sequenceNumber)
             .setLotNumber(lotNumber)
             .setPodSequenceNumber(podSequenceNumber)
-            .setInitializationTime(cal.time)
+            .setInitializationTime(cal.timeInMillis)
             .build()
 
         val encoded = cmd.encoded

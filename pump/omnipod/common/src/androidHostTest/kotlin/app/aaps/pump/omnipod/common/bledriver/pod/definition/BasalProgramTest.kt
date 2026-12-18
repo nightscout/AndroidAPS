@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.util.Calendar
 
@@ -72,12 +71,13 @@ class BasalProgramTest {
     }
 
     @Test
-    fun `segments is unmodifiable from the outside`() {
+    fun `segments cannot be changed from the outside`() {
         val program = BasalProgram(listOf(BasalProgram.Segment(0, 24, 100)))
 
-        assertThrows(UnsupportedOperationException::class.java) {
-            program.segments.add(BasalProgram.Segment(24, 48, 200))
-        }
+        @Suppress("UNCHECKED_CAST")
+        runCatching { (program.segments as MutableList<BasalProgram.Segment>).add(BasalProgram.Segment(24, 48, 200)) }
+
+        assertThat(program.segments).hasSize(1)
     }
 
     @Test

@@ -1,8 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
+import app.aaps.core.data.time.systemUtcOffsetAt
 import com.google.gson.annotations.SerializedName
-import java.util.Collections
-import java.util.TimeZone
 
 class BasalProgram(
     segments: List<Segment>
@@ -15,7 +14,8 @@ class BasalProgram(
     private val mutableSegments: MutableList<Segment>
         get() = mutableSegmentsOrNull ?: mutableListOf<Segment>().also { mutableSegmentsOrNull = it }
 
-    val segments: MutableList<Segment> get() = Collections.unmodifiableList(mutableSegments)
+    /** A copy: a change to it does not change the program. */
+    val segments: List<Segment> get() = mutableSegments.toList()
 
     fun addSegment(segment: Segment) {
         mutableSegments.add(segment)
@@ -25,8 +25,8 @@ class BasalProgram(
 
     /** [podOffset] in milliseconds; falls back to the device's current time zone offset if unknown. */
     fun rateAt(date: Long, podOffset: Int?): Double {
-        val offset = podOffset ?: TimeZone.getDefault().getOffset(date)
-        val localMillis = Math.floorMod(date + offset, 86400000L)
+        val offset = podOffset?.toLong() ?: systemUtcOffsetAt(date)
+        val localMillis = (date + offset).mod(86400000L)
         return rateInHundredthsAtSlot((localMillis / 1800000L).toInt()) / 100.0
     }
 
@@ -38,7 +38,7 @@ class BasalProgram(
         (0 until 24).map { hour -> (rateInHundredthsAtSlot(2 * hour) + rateInHundredthsAtSlot(2 * hour + 1)) / 200.0 }
 
     private fun rateInHundredthsAtSlot(slotIndex: Int): Int =
-        segments.find { it.startSlotIndex <= slotIndex && slotIndex < it.endSlotIndex }?.basalRateInHundredthUnitsPerHour ?: 0
+        mutableSegments.find { it.startSlotIndex <= slotIndex && slotIndex < it.endSlotIndex }?.basalRateInHundredthUnitsPerHour ?: 0
 
     class Segment(
         val startSlotIndex: Short,

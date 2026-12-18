@@ -4,8 +4,8 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.CommandType
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.HeaderEnabledCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.HeaderEnabledCommandBuilder
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.Calendar
-import java.util.Date
+import app.aaps.pump.omnipod.common.util.localDateTimeAt
+import kotlinx.datetime.number
 
 class SetUniqueIdCommand private constructor(
     uniqueId: Int,
@@ -13,7 +13,7 @@ class SetUniqueIdCommand private constructor(
     multiCommandFlag: Boolean,
     private val lotNumber: Int,
     private val podSequenceNumber: Int,
-    private val initializationTime: Date
+    private val initializationTime: Long
 ) : HeaderEnabledCommand(CommandType.SET_UNIQUE_ID, uniqueId, sequenceNumber, multiCommandFlag) {
 
     override val encoded: ByteArray
@@ -35,7 +35,7 @@ class SetUniqueIdCommand private constructor(
         return "SetUniqueIdCommand{" +
             "lotNumber=" + lotNumber +
             ", podSequenceNumber=" + podSequenceNumber +
-            ", initializationTime=" + initializationTime +
+            ", initializationTime=" + localDateTimeAt(initializationTime) +
             ", commandType=" + commandType +
             ", uniqueId=" + uniqueId +
             ", sequenceNumber=" + sequenceNumber +
@@ -47,7 +47,7 @@ class SetUniqueIdCommand private constructor(
 
         private var lotNumber: Int? = null
         private var podSequenceNumber: Int? = null
-        private var initializationTime: Date? = null
+        private var initializationTime: Long? = null
 
         fun setLotNumber(lotNumber: Int): Builder {
             this.lotNumber = lotNumber
@@ -59,7 +59,8 @@ class SetUniqueIdCommand private constructor(
             return this
         }
 
-        fun setInitializationTime(initializationTime: Date): Builder {
+        /** Milliseconds since the epoch. */
+        fun setInitializationTime(initializationTime: Long): Builder {
             this.initializationTime = initializationTime
             return this
         }
@@ -84,15 +85,14 @@ class SetUniqueIdCommand private constructor(
         private const val DEFAULT_UNIQUE_ID = -1
         private const val LENGTH: Short = 21
         private const val BODY_LENGTH: Byte = 19
-        private fun encodeInitializationTime(date: Date): ByteArray {
-            val instance = Calendar.getInstance()
-            instance.time = date
+        private fun encodeInitializationTime(epochMillis: Long): ByteArray {
+            val local = localDateTimeAt(epochMillis)
             return byteArrayOf(
-                (instance[Calendar.MONTH] + 1).toByte(),
-                instance[Calendar.DATE].toByte(),
-                (instance[Calendar.YEAR] % 100).toByte(),
-                instance[Calendar.HOUR_OF_DAY].toByte(),
-                instance[Calendar.MINUTE].toByte()
+                local.month.number.toByte(),
+                local.day.toByte(),
+                (local.year % 100).toByte(),
+                local.hour.toByte(),
+                local.minute.toByte()
             )
         }
     }

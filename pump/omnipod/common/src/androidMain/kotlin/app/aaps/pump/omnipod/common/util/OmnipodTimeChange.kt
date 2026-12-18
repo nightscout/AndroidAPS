@@ -1,16 +1,21 @@
 package app.aaps.pump.omnipod.common.util
 
-import java.util.TimeZone
+import app.aaps.core.data.time.systemUtcOffsetAt
+import kotlinx.datetime.TimeZone
+import kotlin.time.Clock
+
 
 /** The time zone used to build a basal command, not the time zone at a later confirmation. */
 data class PodTimeZone(val id: String, val offset: Int, val updatedAt: Long) {
 
     companion object {
 
-        fun now(timestamp: Long = System.currentTimeMillis()): PodTimeZone {
-            val zone = TimeZone.getDefault()
-            return PodTimeZone(zone.id, zone.getOffset(timestamp), timestamp)
-        }
+        /**
+         * The zone is read fresh, not through the kept `SystemTimeZone`, like the offset: the two must belong to the
+         * same zone. This runs at most once a minute.
+         */
+        fun now(timestamp: Long = Clock.System.now().toEpochMilliseconds()): PodTimeZone =
+            PodTimeZone(TimeZone.currentSystemDefault().id, systemUtcOffsetAt(timestamp).toInt(), timestamp)
     }
 }
 

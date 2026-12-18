@@ -40,7 +40,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.util.Date
 
 /**
  * The emulated pod against the driver's own command builders and answer parsers: each command is built as the driver
@@ -587,7 +586,7 @@ class PodEmulatorTest {
 
     private fun setUniqueId() = SetUniqueIdCommand.Builder().setSequenceNumber(next()).setUniqueId(ID)
         .setLotNumber(emulator.state.lotNumber).setPodSequenceNumber(emulator.state.podSequenceNumber)
-        .setInitializationTime(Date(clock)).build()
+        .setInitializationTime(clock).build()
 
     private fun bolus(units: Double, rate: Byte = BOLUS_RATE) = ProgramBolusCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
         .setNonce(NONCE).setNumberOfUnits(units).setDelayBetweenPulsesInEighthSeconds(rate)
@@ -596,7 +595,7 @@ class PodEmulatorTest {
     private fun basal(hundredths: Int) = ProgramBasalCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
         .setProgramReminder(ProgramReminder(atStart = false, atEnd = false, atInterval = 0))
         .setBasalProgram(BasalProgram(listOf(BasalProgram.Segment(0, 48, hundredths))))
-        .setCurrentTime(Date(clock)).build()
+        .setCurrentTime(clock).build()
 
     private fun tempBasal(rate: Double, minutes: Short) = ProgramTempBasalCommand.Builder().setUniqueId(ID).setSequenceNumber(next())
         .setNonce(NONCE).setProgramReminder(ProgramReminder(atStart = false, atEnd = false, atInterval = 0))

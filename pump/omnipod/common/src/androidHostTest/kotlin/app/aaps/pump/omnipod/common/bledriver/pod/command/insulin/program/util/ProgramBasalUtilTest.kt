@@ -38,7 +38,7 @@ class ProgramBasalUtilTest {
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-        }.time
+        }.timeInMillis
 
         val current = ProgramBasalUtil.calculateCurrentLongInsulinProgramElement(elements, noon)
 

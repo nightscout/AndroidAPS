@@ -8,8 +8,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.ShortI
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.Calendar
-import java.util.Date
+import app.aaps.pump.omnipod.common.util.localDateTimeAt
 
 object ProgramBasalUtil {
 
@@ -190,12 +189,12 @@ object ProgramBasalUtil {
         return pulsesPerSlot
     }
 
-    fun calculateCurrentSlot(pulsesPerSlot: ShortArray?, currentTime: Date): CurrentSlot {
-        val instance = Calendar.getInstance()
-        instance.time = currentTime
-        val hourOfDay = instance[Calendar.HOUR_OF_DAY]
-        val minuteOfHour = instance[Calendar.MINUTE]
-        val secondOfMinute = instance[Calendar.SECOND]
+    /** [currentTime] in milliseconds since the epoch; the slot is the one of the phone's local time. */
+    fun calculateCurrentSlot(pulsesPerSlot: ShortArray?, currentTime: Long): CurrentSlot {
+        val local = localDateTimeAt(currentTime)
+        val hourOfDay = local.hour
+        val minuteOfHour = local.minute
+        val secondOfMinute = local.second
 
         val index = ((hourOfDay * 60 + minuteOfHour) / 30).toByte()
         val secondOfDay = secondOfMinute + hourOfDay * 3600 + minuteOfHour * 60
@@ -206,13 +205,12 @@ object ProgramBasalUtil {
 
     fun calculateCurrentLongInsulinProgramElement(
         elements: List<BasalInsulinProgramElement>,
-        currentTime: Date
+        currentTime: Long
     ): CurrentBasalInsulinProgramElement {
-        val instance = Calendar.getInstance()
-        instance.time = currentTime
-        val hourOfDay = instance[Calendar.HOUR_OF_DAY]
-        val minuteOfHour = instance[Calendar.MINUTE]
-        val secondOfMinute = instance[Calendar.SECOND]
+        val local = localDateTimeAt(currentTime)
+        val hourOfDay = local.hour
+        val minuteOfHour = local.minute
+        val secondOfMinute = local.second
         val secondOfDay = secondOfMinute + hourOfDay * 3600 + minuteOfHour * 60
         var startSlotIndex = 0
         var index: Byte = 0

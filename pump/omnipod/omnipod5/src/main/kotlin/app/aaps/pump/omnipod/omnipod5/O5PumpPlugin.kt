@@ -1227,7 +1227,7 @@ class O5PumpPlugin @Inject constructor(
                 .setNonce(FIXED_NONCE)
                 .setBasalProgram(basalProgram)
                 .setProgramReminder(ProgramReminder(atStart = basalBeeps, atEnd = false, atInterval = 0))
-                .setCurrentTime(currentTime)
+                .setCurrentTime(currentTime.time)
                 .build()
             bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().blockingAwait()
             val accepted = pendingDoseAccepted()

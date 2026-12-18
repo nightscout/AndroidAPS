@@ -9,7 +9,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util.P
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.util.Date
 
 // Always preceded by 0x1a ProgramInsulinCommand
 class ProgramBasalCommand private constructor(
@@ -82,7 +81,7 @@ class ProgramBasalCommand private constructor(
 
         private var basalProgram: BasalProgram? = null
         private var programReminder: ProgramReminder? = null
-        private var currentTime: Date? = null
+        private var currentTime: Long? = null
 
         fun setBasalProgram(basalProgram: BasalProgram): Builder {
             this.basalProgram = basalProgram
@@ -94,7 +93,8 @@ class ProgramBasalCommand private constructor(
             return this
         }
 
-        fun setCurrentTime(currentTime: Date): Builder {
+        /** Milliseconds since the epoch. */
+        fun setCurrentTime(currentTime: Long): Builder {
             this.currentTime = currentTime
             return this
         }

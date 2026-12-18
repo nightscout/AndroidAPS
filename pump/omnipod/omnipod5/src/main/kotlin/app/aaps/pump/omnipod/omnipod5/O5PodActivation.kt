@@ -40,7 +40,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.util.I8n
 import kotlinx.coroutines.rx3.await
-import java.util.Date
 import app.aaps.pump.omnipod.common.R as CommonR
 
 /**
@@ -108,7 +107,7 @@ internal class O5PodActivation(
                     .setSequenceNumber(nextSeq())
                     .setLotNumber(requireNotNull(podStateManager.lotNumber) { "Missing lotNumber" }.toInt())
                     .setPodSequenceNumber(requireNotNull(podStateManager.podSequenceNumber) { "Missing podSequenceNumber" }.toInt())
-                    .setInitializationTime(Date())
+                    .setInitializationTime(System.currentTimeMillis())
                     .build()
                 bleManager.sendCommand(cmd, SetUniqueIdResponse::class).ignoreElements().await()
                 ensureActivationTimeNotExceeded()
@@ -221,7 +220,7 @@ internal class O5PodActivation(
                     .setNonce(O5_FIXED_NONCE)
                     .setBasalProgram(basalProgram)
                     .setProgramReminder(ProgramReminder(atStart = basalBeeps, atEnd = false, atInterval = 0))
-                    .setCurrentTime(Date())
+                    .setCurrentTime(System.currentTimeMillis())
                     .build()
                 bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
                 // Stored at once, with the step. A later part of this step can fail, and the profile can change before

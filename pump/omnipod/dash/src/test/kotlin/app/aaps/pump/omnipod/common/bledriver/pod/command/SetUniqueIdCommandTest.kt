@@ -13,7 +13,7 @@ class SetUniqueIdCommandTest {
             .setSequenceNumber(6.toShort())
             .setLotNumber(135556289)
             .setPodSequenceNumber(681767)
-            .setInitializationTime(Date(2021, 1, 10, 14, 41))
+            .setInitializationTime(Date(2021, 1, 10, 14, 41).time)
             .build()
             .encoded
 
