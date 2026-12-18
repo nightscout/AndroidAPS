@@ -1,5 +1,6 @@
 package app.aaps.pump.omnipod.omnipod5
 
+import app.aaps.core.interfaces.concurrent.sleepBlocking
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -28,5 +29,5 @@ class SystemO5Clock @Inject constructor() : O5Clock {
 
     override fun markNow(): TimeMark = TimeSource.Monotonic.markNow()
 
-    override fun sleep(ms: Long) = Thread.sleep(ms)
+    override fun sleep(ms: Long) = sleepBlocking(ms)
 }

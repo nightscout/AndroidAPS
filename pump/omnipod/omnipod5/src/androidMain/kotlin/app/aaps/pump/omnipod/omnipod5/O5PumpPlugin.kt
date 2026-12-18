@@ -1,12 +1,5 @@
 package app.aaps.pump.omnipod.omnipod5
-import app.aaps.core.interfaces.pump.ble.BleCentral
-import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
-import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.pump.BleReadyCheck
 
-import android.os.Handler
-import android.os.Looper
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
@@ -15,19 +8,23 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.PluginConstraints
+import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.Pump
@@ -37,25 +34,31 @@ import app.aaps.core.interfaces.pump.PumpPluginBase
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.defs.fillFor
-import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.queue.CustomCommand
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.keys.interfaces.withCompose
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposeScreenContent
 import app.aaps.core.ui.compose.icons.IcPluginOmnipod
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.alerts.PodAlertState
+import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
-import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
+import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.DeactivateCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramAlertsCommand
@@ -73,30 +76,19 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
-import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.definition.O5_FIXED_NONCE
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
-import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoActivationTimeResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoTriggeredAlertsResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDrift
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDelivered
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.withPodAcceptance
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
-import app.aaps.pump.omnipod.omnipod5.di.OmnipodO5Central
-import app.aaps.pump.omnipod.omnipod5.history.O5History
-import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
+import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.history.data.BasalValuesRecord
 import app.aaps.pump.omnipod.common.history.data.BolusRecord
-import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
-import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
-import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
 import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
@@ -108,28 +100,48 @@ import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandHandleTimeChange
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
-import app.aaps.pump.omnipod.omnipod5.queue.command.CommandPairNewPod
 import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
 import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
+import app.aaps.pump.omnipod.common.util.OmnipodTimeChange
+import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.definition.O5_FIXED_NONCE
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDelivered
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDrift
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.withPodAcceptance
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
+import app.aaps.pump.omnipod.omnipod5.di.OmnipodO5Central
+import app.aaps.pump.omnipod.omnipod5.history.O5History
+import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
 import app.aaps.pump.omnipod.omnipod5.keys.O5IntentKey
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
+import app.aaps.pump.omnipod.omnipod5.queue.command.CommandPairNewPod
 import app.aaps.pump.omnipod.omnipod5.ui.O5CertificateStoreScreen
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.pump.omnipod.omnipod5.ui.compose.OmnipodO5ComposeContent
 import app.aaps.pump.omnipod.omnipod5.ui.formatControllerId
-import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
-import app.aaps.pump.omnipod.common.util.OmnipodTimeChange
-import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.IntKey
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
@@ -137,19 +149,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
-import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
-import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
-import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.IntKey
-import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
-import kotlin.concurrent.thread
+import kotlin.concurrent.Volatile
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 import kotlin.time.TimeMark
@@ -245,11 +247,22 @@ class O5PumpPlugin @Inject constructor(
     /** Milliseconds of a clock that the user or the network cannot set: for the wait before a time change is tried again. */
     private fun monotonicMillis(): Long = monotonicStart.elapsedNow().inWholeMilliseconds
 
-    private var statusChecker: Runnable
-    private var housekeepingChecker: Runnable
     private var nextPodWarningCheck: Long = 0
 
-    private var handler: Handler? = null
+    /** Guards [stopConnecting] while a connect starts or ends. */
+    private val connectLock = AapsLock()
+
+    /** Runs the connects that [connect] starts. A connect waits on the Bluetooth link, so it runs on the IO dispatcher. */
+    private val connectionScope = CoroutineScope(aapsIoDispatcher + SupervisorJob())
+
+    /** The dispatcher of the scope that [onStart] makes. A test sets a test dispatcher, to run the minute checks in virtual time. */
+    internal var dispatcher: CoroutineDispatcher = aapsIoDispatcher
+
+    /** Guards [statusCheckJob]. */
+    private val statusCheckLock = AapsLock()
+
+    /** The extra status read while a dose is unconfirmed, see [armStatusChecker]. Null when it does not run. */
+    private var statusCheckJob: Job? = null
     private var scope: CoroutineScope? = null
 
     companion object {
@@ -273,35 +286,37 @@ class O5PumpPlugin @Inject constructor(
         private val pumpDescription = PumpDescription().fillFor(PumpType.OMNIPOD_5)
     }
 
-    init {
-        statusChecker = Runnable {
-            refreshStatusOnUnacknowledgedCommands()
-            if (podStateManager.pendingDoseCommand != null) {
-                handler?.postDelayed(statusChecker, STATUS_CHECK_INTERVAL_MS)
+    /**
+     * The check that runs every minute while the driver runs, see [onStart]. It uses stored state only and never
+     * connects to the pod.
+     */
+    private fun housekeeping() {
+        updatePodWarnings()
+        scope?.launch {
+            checkTimeChange()
+            try {
+                createFakeTBRWhenNoActivePod()
+            } catch (e: Exception) {
+                aapsLogger.warn(LTag.PUMP, "O5 error in createFakeTBRWhenNoActivePod: $e")
             }
-        }
-        housekeepingChecker = Runnable {
-            updatePodWarnings()
-            scope?.launch {
-                checkTimeChange()
-                try {
-                    createFakeTBRWhenNoActivePod()
-                } catch (e: Exception) {
-                    aapsLogger.warn(LTag.PUMP, "O5 error in createFakeTBRWhenNoActivePod: $e")
-                }
-            }
-            handler?.postDelayed(housekeepingChecker, STATUS_CHECK_INTERVAL_MS)
         }
     }
 
     /**
-     * (Re)start the 60s [statusChecker] tick. Called whenever a dose-affecting command records a
+     * (Re)start the 60s [statusCheckJob] tick. Called whenever a dose-affecting command records a
      * [O5PodStateManager.pendingDoseCommand], so an unconfirmed dose is reconciled promptly. The
      * tick self-stops once the pending marker is cleared, so it does not run while the pod is idle.
      */
     private fun armStatusChecker() {
-        handler?.removeCallbacks(statusChecker)
-        handler?.postDelayed(statusChecker, STATUS_CHECK_INTERVAL_MS)
+        statusCheckLock.withLock {
+            statusCheckJob?.cancel()
+            statusCheckJob = scope?.launch {
+                do {
+                    delay(STATUS_CHECK_INTERVAL_MS)
+                    refreshStatusOnUnacknowledgedCommands()
+                } while (podStateManager.pendingDoseCommand != null)
+            }
+        }
     }
 
     /**
@@ -443,13 +458,16 @@ class O5PumpPlugin @Inject constructor(
 
     override suspend fun onStart() {
         super.onStart()
-        handler = Handler(Looper.getMainLooper())
-        if (podStateManager.pendingDoseCommand != null) {
-            handler?.postDelayed(statusChecker, STATUS_CHECK_INTERVAL_MS)
-        }
-        handler?.postDelayed(housekeepingChecker, STATUS_CHECK_INTERVAL_MS)
-        val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val newScope = CoroutineScope(dispatcher + SupervisorJob())
         scope = newScope
+        if (podStateManager.pendingDoseCommand != null) armStatusChecker()
+        // The housekeeping every minute. onStop ends it with the scope.
+        newScope.launch {
+            while (true) {
+                delay(STATUS_CHECK_INTERVAL_MS)
+                housekeeping()
+            }
+        }
         newScope.launch { checkTimeChange() }
         merge(
             preferences.observe(OmnipodBooleanPreferenceKey.ExpirationReminder).drop(1).map {},
@@ -470,11 +488,9 @@ class O5PumpPlugin @Inject constructor(
 
     override suspend fun onStop() {
         super.onStop()
-        handler?.removeCallbacks(statusChecker)
-        handler?.removeCallbacks(housekeepingChecker)
-        handler = null
         scope?.cancel()
         scope = null
+        statusCheckLock.withLock { statusCheckJob = null }
         // The next start trusts nothing of this run: not the link with its session, and not the pod state in memory.
         // First the check for a state stored from outside, so that nothing below writes the old pod over it.
         podStateManager.reloadIfChangedOutside()
@@ -540,14 +556,14 @@ class O5PumpPlugin @Inject constructor(
     override fun connect(reason: String) {
         aapsLogger.info(LTag.PUMP, "O5 connect reason=$reason")
         podStateManager.bluetoothConnectionState = O5PodStateManager.BluetoothConnectionState.CONNECTING
-        synchronized(this) {
+        connectLock.withLock {
             stopConnecting?.let {
                 aapsLogger.warn(LTag.PUMP, "O5 already connecting: $it")
                 return
             }
             stopConnecting = StopConnecting()
         }
-        thread(start = true, name = "O5ConnectionThread") {
+        connectionScope.launch {
             try {
                 stopConnecting?.let { stop ->
                     runPodOperation { bleManager.connect(ConnectionWaitCondition(stopConnection = stop), it) }
@@ -555,7 +571,7 @@ class O5PumpPlugin @Inject constructor(
             } catch (e: Exception) {
                 aapsLogger.info(LTag.PUMPCOMM, "O5 connect error=$e")
             } finally {
-                synchronized(this) { stopConnecting = null }
+                connectLock.withLock { stopConnecting = null }
             }
         }
     }
@@ -2001,9 +2017,9 @@ class O5PumpPlugin @Inject constructor(
             is CommandDisableSuspendAlerts     -> disableSuspendAlerts()
             is CommandDeliverBasalCorrection   -> deliverBasalCorrection()
             else                      -> {
-                aapsLogger.warn(LTag.PUMP, "Unsupported custom command: " + customCommand.javaClass.name)
+                aapsLogger.warn(LTag.PUMP, "Unsupported custom command: " + customCommand::class.qualifiedName)
                 pumpEnactResultProvider.get().success(false).enacted(false).comment(
-                    rh.gs(OmnipodCommonStrings.omnipod_common_error_unsupported_custom_command, customCommand.javaClass.name)
+                    rh.gs(OmnipodCommonStrings.omnipod_common_error_unsupported_custom_command, customCommand::class.qualifiedName)
                 )
             }
         }

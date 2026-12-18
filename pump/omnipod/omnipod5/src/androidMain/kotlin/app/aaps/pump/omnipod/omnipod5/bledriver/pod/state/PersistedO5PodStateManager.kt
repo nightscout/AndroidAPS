@@ -2,6 +2,8 @@ package app.aaps.pump.omnipod.omnipod5.bledriver.pod.state
 
 import app.aaps.core.data.json.OrNullSerializer
 import app.aaps.core.data.time.CalendarTime
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
@@ -41,6 +43,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlin.concurrent.Volatile
 
 /**
  * [O5PodStateManager] persisted across app restarts, mirroring
@@ -54,6 +57,9 @@ class PersistedO5PodStateManager @Inject constructor(
     private val preferences: Preferences
 ) : O5PodStateManager {
 
+    /** One lock for the whole object, as its monitor was for `@Synchronized` and `synchronized(this)`. */
+    private val lock = AapsLock()
+
     private var _podState: PodState? = null
 
     /** The stored text this manager last read or wrote. A different text in storage was written by something else. */
@@ -63,9 +69,9 @@ class PersistedO5PodStateManager @Inject constructor(
      *  Lazily read on first access, matching Dash's rationale: keep the JSON
      *  parsing off the main thread during app startup. */
     internal var podState: PodState
-        get() = _podState ?: synchronized(this) { _podState ?: load().also { _podState = it } }
+        get() = _podState ?: lock.withLock { _podState ?: load().also { _podState = it } }
         set(value) {
-            synchronized(this) { _podState = value }
+            lock.withLock { _podState = value }
         }
 
     override var bluetoothConnectionState: O5PodStateManager.BluetoothConnectionState
@@ -379,26 +385,27 @@ class PersistedO5PodStateManager @Inject constructor(
         store()
     }
 
-    @Synchronized
     override fun updateFromDefaultStatusResponse(response: DefaultStatusResponse) {
-        val previousUpdate = podState.lastStatusResponseReceived
-        val now = nowMillis()
-        logger.debug(LTag.PUMPCOMM, "Default status response :$response")
-        logBasalTracking {
-            updatePodState(
-                response.totalPulsesDelivered,
-                response.podStatus,
-                response.deliveryStatus,
-                response.bolusPulsesRemaining,
-                response.reservoirPulsesRemaining,
-                response.activeAlerts,
-                response.minutesSinceActivation,
-                response.sequenceNumberOfLastProgrammingCommand,
-                now
-            )
-            podState.basalExpected = nextBasalExpected(previousUpdate, now)
+        lock.withLock {
+            val previousUpdate = podState.lastStatusResponseReceived
+            val now = nowMillis()
+            logger.debug(LTag.PUMPCOMM, "Default status response :$response")
+            logBasalTracking {
+                updatePodState(
+                    response.totalPulsesDelivered,
+                    response.podStatus,
+                    response.deliveryStatus,
+                    response.bolusPulsesRemaining,
+                    response.reservoirPulsesRemaining,
+                    response.activeAlerts,
+                    response.minutesSinceActivation,
+                    response.sequenceNumberOfLastProgrammingCommand,
+                    now
+                )
+                podState.basalExpected = nextBasalExpected(previousUpdate, now)
+            }
+            store()
         }
-        store()
     }
 
     private fun updatePodState(
@@ -431,30 +438,31 @@ class PersistedO5PodStateManager @Inject constructor(
         podState.lastStatusResponseReceived = now
     }
 
-    @Synchronized
     override fun updateFromAlarmStatusResponse(response: AlarmStatusResponse) {
-        logger.info(LTag.PUMPCOMM, "Received AlarmStatusResponse: $response")
-        logBasalTracking {
-            updatePodState(
-                response.totalPulsesDelivered,
-                response.podStatus,
-                response.deliveryStatus,
-                response.bolusPulsesRemaining,
-                response.reservoirPulsesRemaining,
-                response.activeAlerts,
-                response.minutesSinceActivation,
-                response.sequenceNumberOfLastProgrammingCommand,
-                nowMillis()
-            )
+        lock.withLock {
+            logger.info(LTag.PUMPCOMM, "Received AlarmStatusResponse: $response")
+            logBasalTracking {
+                updatePodState(
+                    response.totalPulsesDelivered,
+                    response.podStatus,
+                    response.deliveryStatus,
+                    response.bolusPulsesRemaining,
+                    response.reservoirPulsesRemaining,
+                    response.activeAlerts,
+                    response.minutesSinceActivation,
+                    response.sequenceNumberOfLastProgrammingCommand,
+                    nowMillis()
+                )
+            }
+            podState.alarmType = response.alarmType
+            podState.alarmTime = response.alarmTime
+            // Keep the first fault snapshot, including across app restarts.
+            if (podState.pdmRef == null) podState.pdmRef = response.pdmRef
+            podState.occlusionAlarm = response.occlusionAlarm
+            podState.podStatusWhenAlarmOccurred = response.podStatusWhenAlarmOccurred
+            podState.rssi = response.rssi
+            store()
         }
-        podState.alarmType = response.alarmType
-        podState.alarmTime = response.alarmTime
-        // Keep the first fault snapshot, including across app restarts.
-        if (podState.pdmRef == null) podState.pdmRef = response.pdmRef
-        podState.occlusionAlarm = response.occlusionAlarm
-        podState.podStatusWhenAlarmOccurred = response.podStatusWhenAlarmOccurred
-        podState.rssi = response.rssi
-        store()
     }
 
     override fun updateFromActivationTimeResponse(response: PodInfoActivationTimeResponse) {
@@ -488,22 +496,23 @@ class PersistedO5PodStateManager @Inject constructor(
         store()
     }
 
-    @Synchronized
     override fun completeBolus(startedAt: Long, requestedUnits: Double, deliveredUnits: Double, deliveredPulses: Short?) {
-        val alreadyCompleted = podState.lastBolusStartTime == startedAt && podState.lastBolusDeliveredUnits != null
-        val pending = podState.pendingDoseCommand?.takeIf { it.startedAt == startedAt }
-        if (!alreadyCompleted && deliveredPulses != null && pending?.isBasalCorrection != true) {
-            val remainder = (deliveredPulses.toInt() - (pending?.accountedBolusPulses ?: 0)).coerceAtLeast(0)
-            podState.cumulativeBolusPulsesDelivered =
-                ((podState.cumulativeBolusPulsesDelivered ?: 0) + remainder).toShort()
+        lock.withLock {
+            val alreadyCompleted = podState.lastBolusStartTime == startedAt && podState.lastBolusDeliveredUnits != null
+            val pending = podState.pendingDoseCommand?.takeIf { it.startedAt == startedAt }
+            if (!alreadyCompleted && deliveredPulses != null && pending?.isBasalCorrection != true) {
+                val remainder = (deliveredPulses.toInt() - (pending?.accountedBolusPulses ?: 0)).coerceAtLeast(0)
+                podState.cumulativeBolusPulsesDelivered =
+                    ((podState.cumulativeBolusPulsesDelivered ?: 0) + remainder).toShort()
+            }
+            podState.lastBolusStartTime = startedAt
+            podState.lastBolusRequestedUnits = requestedUnits
+            podState.lastBolusDeliveredUnits = deliveredUnits
+            if (pending != null) {
+                podState.pendingDoseCommand = null
+            }
+            store()
         }
-        podState.lastBolusStartTime = startedAt
-        podState.lastBolusRequestedUnits = requestedUnits
-        podState.lastBolusDeliveredUnits = deliveredUnits
-        if (pending != null) {
-            podState.pendingDoseCommand = null
-        }
-        store()
     }
 
     override fun reset() {
@@ -521,7 +530,7 @@ class PersistedO5PodStateManager @Inject constructor(
             val serialized = podStateJson.encodeToString(PodState.serializer(), podState)
             // In one step with the check in reloadIfChangedOutside, which must not see the new text in storage
             // before it is known here as our own.
-            synchronized(this) {
+            lock.withLock {
                 lastStored = serialized
                 preferences.put(O5StringNonPreferenceKey.PodState, serialized)
             }
@@ -531,14 +540,14 @@ class PersistedO5PodStateManager @Inject constructor(
     }
 
     override fun onStop() {
-        synchronized(this) {
+        lock.withLock {
             // Not when the stored state is somebody else's by now: that one is the state to keep.
             if (_podState != null && preferences.getIfExists(O5StringNonPreferenceKey.PodState) == lastStored) store()
             _podState = null
         }
     }
 
-    override fun reloadIfChangedOutside(): Boolean = synchronized(this) {
+    override fun reloadIfChangedOutside(): Boolean = lock.withLock {
         if (_podState == null || preferences.getIfExists(O5StringNonPreferenceKey.PodState) == lastStored) return false
         logger.info(LTag.PUMPCOMM, "O5 Pod state was written from outside, loading it again")
         _podState = null

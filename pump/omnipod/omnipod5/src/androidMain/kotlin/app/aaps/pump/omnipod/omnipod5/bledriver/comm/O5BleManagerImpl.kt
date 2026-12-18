@@ -1,5 +1,6 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.comm
 
+import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -33,6 +34,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlin.concurrent.Volatile
 
 @ContributesBinding(AppScope::class, binding = binding<O5BleManager>())
 @SingleIn(AppScope::class)
@@ -118,7 +120,7 @@ class O5BleManagerImpl @Inject constructor(
                 } catch (ex: Exception) {
                     lastError = ex
                     disconnect(true)
-                    if (attempt == 0 && podState.podId != null && !podState.isPodKaput) Thread.sleep(3_000) else break
+                    if (attempt == 0 && podState.podId != null && !podState.isPodKaput) sleepBlocking(3_000) else break
                 }
             }
             throw requireNotNull(lastError)

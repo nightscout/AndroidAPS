@@ -1,5 +1,8 @@
 package app.aaps.pump.omnipod.omnipod5
 import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
+import app.aaps.core.keys.interfaces.IntNonPreferenceKey
+import app.aaps.core.keys.interfaces.StringNonPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 
@@ -23,6 +26,9 @@ import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.generatedTextResolver
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.verification.VerificationMode
@@ -2393,6 +2399,56 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
         verifyBlocking(history, never()) { createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }
+    }
+
+    /** Starts the driver with its scope on [scheduler], so its minute checks run in virtual time. */
+    private suspend fun startInTestTime(scheduler: TestCoroutineScheduler) {
+        whenever(preferences.observe(any<BooleanNonPreferenceKey>())).thenReturn(MutableStateFlow(true))
+        whenever(preferences.observe(any<IntNonPreferenceKey>())).thenReturn(MutableStateFlow(0))
+        whenever(preferences.observe(any<StringNonPreferenceKey>())).thenReturn(MutableStateFlow(""))
+        plugin.dispatcher = StandardTestDispatcher(scheduler)
+        plugin.onStart()
+        scheduler.runCurrent()
+    }
+
+    private fun TestCoroutineScheduler.advanceAndRun(millis: Long) {
+        advanceTimeBy(millis)
+        runCurrent()
+    }
+
+    @Test
+    fun `a dose left unconfirmed at the start gets a status read each minute until it is confirmed`() = runBlocking<Unit> {
+        val reason = rh.gs(Omnipod5Strings.omnipod_5_unconfirmed_command)
+        var pending: O5PodStateManager.PendingDoseCommand? = pendingBolus(sequenceNumber = 4)
+        whenever(podStateManager.pendingDoseCommand).thenAnswer { pending }
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        val scheduler = TestCoroutineScheduler()
+        startInTestTime(scheduler)
+
+        scheduler.advanceAndRun(59_000)
+        verify(commandQueue, after(300).never()).readStatus(reason)
+        scheduler.advanceAndRun(2_000)
+        verify(commandQueue, timeout(2_000).times(1)).readStatus(reason)
+        scheduler.advanceAndRun(60_000)
+        verify(commandQueue, timeout(2_000).times(2)).readStatus(reason)
+        // Confirmed: the next check finds nothing open, and the checks end
+        pending = null
+        scheduler.advanceAndRun(180_000)
+        verify(commandQueue, after(300).times(2)).readStatus(reason)
+        plugin.onStop()
+    }
+
+    @Test
+    fun `while the driver runs its minute check warns when no pod runs`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodRunning).thenReturn(false)
+        val scheduler = TestCoroutineScheduler()
+        startInTestTime(scheduler)
+
+        scheduler.advanceAndRun(59_000)
+        verifyTextRefPosted(NotificationId.OMNIPOD_POD_NOT_ATTACHED, never())
+        scheduler.advanceAndRun(2_000)
+        verifyTextRefPosted(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
+        plugin.onStop()
     }
 
     private fun verifyTextRefPosted(id: NotificationId, mode: VerificationMode = times(1)) {
