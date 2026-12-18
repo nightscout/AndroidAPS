@@ -12,7 +12,6 @@ import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.Event
 import app.aaps.core.interfaces.rx.events.EventShowDialog
@@ -28,7 +27,6 @@ import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.schedulers.Schedulers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,7 +71,6 @@ internal class DashOmnipodWizardViewModelTest {
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var pumpEnactResultProvider: () -> PumpEnactResult
     @Mock private lateinit var logger: AAPSLogger
-    @Mock private lateinit var aapsSchedulers: AapsSchedulers
     @Mock private lateinit var rxBus: RxBus
 
     private lateinit var sut: DashOmnipodWizardViewModel
@@ -86,7 +83,7 @@ internal class DashOmnipodWizardViewModelTest {
         sut = DashOmnipodWizardViewModel(
             omnipodDashPumpPlugin, preferences, rh, commandQueue,
             fabricPrivacy, insulinManager, profileFunction,
-            profileRepository, persistenceLayer, pumpEnactResultProvider, logger, aapsSchedulers, rxBus
+            profileRepository, persistenceLayer, pumpEnactResultProvider, logger, rxBus
         )
     }
 
@@ -233,8 +230,6 @@ internal class DashOmnipodWizardViewModelTest {
     // The wizard does not talk to the pod. Each step that does is one command of the queue.
 
     private fun runStep(step: OmnipodWizardStep) {
-        whenever(aapsSchedulers.io).thenReturn(Schedulers.trampoline())
-        whenever(aapsSchedulers.main).thenReturn(Schedulers.trampoline())
         sut.moveToStep(step)
         sut.executeAction()
     }

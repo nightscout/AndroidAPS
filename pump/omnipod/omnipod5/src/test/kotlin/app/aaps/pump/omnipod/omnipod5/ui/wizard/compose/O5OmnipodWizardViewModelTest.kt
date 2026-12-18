@@ -15,7 +15,6 @@ import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -25,7 +24,6 @@ import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.shared.tests.rx.TestAapsSchedulers
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,7 +73,6 @@ internal class O5OmnipodWizardViewModelTest {
     private val pumpEnactResultProvider: () -> PumpEnactResult = { enactResult }
     @Mock private lateinit var logger: AAPSLogger
     @Mock private lateinit var rxBus: RxBus
-    private val aapsSchedulers: AapsSchedulers = TestAapsSchedulers()
 
     private lateinit var sut: O5OmnipodWizardViewModel
 
@@ -86,7 +83,7 @@ internal class O5OmnipodWizardViewModelTest {
         sut = O5OmnipodWizardViewModel(
             mock<O5PumpPlugin>(), podStateManager, preferences, rh, commandQueue,
             insulinManager, persistenceLayer,
-            profileFunction, profileRepository, pumpEnactResultProvider, logger, aapsSchedulers, rxBus
+            profileFunction, profileRepository, pumpEnactResultProvider, logger, rxBus
         )
     }
 

@@ -8,6 +8,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -16,22 +17,21 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.ProfileGateStepHost
 import app.aaps.core.ui.compose.pump.activateProfileFromGate
 import app.aaps.core.ui.compose.pump.switchToWizardInsulin
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
-import io.reactivex.rxjava3.core.Single
-import io.reactivex.rxjava3.disposables.CompositeDisposable
-import io.reactivex.rxjava3.kotlin.plusAssign
-import io.reactivex.rxjava3.kotlin.subscribeBy
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /**
  * Activation type: LONG (full 5-step) or SHORT (3-step, resume after prime).
@@ -64,13 +64,12 @@ sealed class ActionState {
  * Abstract shared ViewModel for Omnipod activation/deactivation wizard.
  * Used by both Eros and Dash — pump-specific logic is in abstract methods.
  *
- * All RxJava pump communication code (doInitializePod, doInsertCannula, doDeactivatePod)
- * remains untouched. This VM only bridges RxJava to StateFlow for Compose observation.
+ * The pod actions (doInitializePod, doInsertCannula, doDeactivatePod) are suspend functions of the
+ * pump-specific VM. This VM runs them off the main thread and shows their result as a StateFlow.
  */
 @Stable
 abstract class OmnipodWizardViewModel(
     protected val logger: AAPSLogger,
-    private val aapsSchedulers: AapsSchedulers,
     protected val pumpEnactResultProvider: () -> PumpEnactResult,
     protected val profileFunction: ProfileFunction,
     protected val profileRepository: ProfileRepository,
@@ -107,8 +106,6 @@ abstract class OmnipodWizardViewModel(
 
     private val _actionState = MutableStateFlow<ActionState>(ActionState.Idle)
     val actionState: StateFlow<ActionState> = _actionState
-
-    protected val disposable = CompositeDisposable()
 
     // endregion
 
@@ -153,7 +150,7 @@ abstract class OmnipodWizardViewModel(
             val insulins = insulinManager.insulins.map { it.deepClone() }
             loadInsulins(insulins, insulins.labelOfInsulin(profileFunction.getProfile()?.iCfg))
             _siteRotationEntries.value = persistenceLayer.getTherapyEventDataFromTime(
-                System.currentTimeMillis() - T.days(45).msecs(),
+                Clock.System.now().toEpochMilliseconds() - T.days(45).msecs(),
                 false
             ).filter { it.type == TE.Type.CANNULA_CHANGE || it.type == TE.Type.SENSOR_CHANGE }
             resolveProfileGate()
@@ -246,7 +243,7 @@ abstract class OmnipodWizardViewModel(
         val iCfg = fallbackICfg() ?: return
         viewModelScope.launch {
             // A refused switch says why and keeps the gate on screen.
-            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, pumpSource, System.currentTimeMillis())) {
+            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, pumpSource, Clock.System.now().toEpochMilliseconds())) {
                 _needsProfileGate.value = false
                 moveToNext()
             } else logger.error(LTag.PUMP, "ProfileGate: createProfileSwitch failed for $name")
@@ -326,57 +323,48 @@ abstract class OmnipodWizardViewModel(
 
     // endregion
 
-    // region Action execution (RxJava bridge)
+    // region Action execution
 
     /**
      * Execute the action for the current step. Auto-called by action step composables.
-     * Bridges from RxJava Single to StateFlow.
+     * The action runs on the IO dispatcher; the end of the screen cancels it.
      */
     fun executeAction() {
         val step = _currentStep.value ?: return
         _actionState.value = ActionState.Executing
 
-        disposable += getActionForStep(step)
-            .subscribeOn(aapsSchedulers.io)
-            .observeOn(aapsSchedulers.main)
-            .subscribeBy(
-                onSuccess = { result ->
-                    if (result.success) {
-                        _actionState.value = ActionState.Success(result)
-                    } else {
-                        _actionState.value = ActionState.Error(
-                            result.comment
-                        )
-                    }
-                },
-                onError = { throwable ->
-                    logger.error(LTag.PUMP, "Error executing wizard action for step $step", throwable)
-                    _actionState.value = ActionState.Error(
-                        throwable.message ?: "Unexpected error"
-                    )
-                }
-            )
+        viewModelScope.launch(aapsIoDispatcher) {
+            _actionState.value = try {
+                val result = runActionForStep(step)
+                if (result.success) ActionState.Success(result) else ActionState.Error(result.comment)
+            } catch (throwable: Throwable) {
+                // A time limit inside the action is a failure of the action. Only the end of the screen is a cancel.
+                if (throwable is CancellationException) currentCoroutineContext().ensureActive()
+                logger.error(LTag.PUMP, "Error executing wizard action for step $step", throwable)
+                ActionState.Error(throwable.message ?: "Unexpected error")
+            }
+        }
     }
 
-    private fun getActionForStep(step: OmnipodWizardStep): Single<PumpEnactResult> = when (step) {
+    private suspend fun runActionForStep(step: OmnipodWizardStep): PumpEnactResult = when (step) {
         OmnipodWizardStep.INITIALIZE_POD -> doInitializePod()
         OmnipodWizardStep.INSERT_CANNULA -> doInsertCannula()
         OmnipodWizardStep.DEACTIVATE_POD -> doDeactivatePod()
-        else                             -> Single.error(IllegalStateException("Not an action step: $step"))
+        else                             -> throw IllegalStateException("Not an action step: $step")
     }
 
     // endregion
 
     // region Abstract methods — pump-specific
 
-    /** Execute pod initialization (part 1). RxJava Single — DO NOT MODIFY in subclasses, copy-paste existing code. */
-    protected abstract fun doInitializePod(): Single<PumpEnactResult>
+    /** Execute pod initialization (part 1). Runs on the IO dispatcher. */
+    protected abstract suspend fun doInitializePod(): PumpEnactResult
 
-    /** Execute cannula insertion (part 2). RxJava Single — DO NOT MODIFY in subclasses, copy-paste existing code. */
-    protected abstract fun doInsertCannula(): Single<PumpEnactResult>
+    /** Execute cannula insertion (part 2). Runs on the IO dispatcher. */
+    protected abstract suspend fun doInsertCannula(): PumpEnactResult
 
-    /** Execute pod deactivation. RxJava Single — DO NOT MODIFY in subclasses, copy-paste existing code. */
-    protected abstract fun doDeactivatePod(): Single<PumpEnactResult>
+    /** Execute pod deactivation. Runs on the IO dispatcher. */
+    protected abstract suspend fun doDeactivatePod(): PumpEnactResult
 
     /** Discard pod state without deactivation (force reset). */
     abstract fun discardPod()
@@ -414,7 +402,7 @@ abstract class OmnipodWizardViewModel(
         val arrow = getSelectedSiteArrow().takeIf { it != TE.Arrow.NONE }
         viewModelScope.launch {
             try {
-                val now = System.currentTimeMillis()
+                val now = Clock.System.now().toEpochMilliseconds()
                 persistenceLayer.getTherapyEventDataFromToTime(now - 60_000, now)
                     .firstOrNull { it.type == TE.Type.CANNULA_CHANGE }
                     ?.let { persistenceLayer.insertOrUpdateTherapyEvent(it.copy(location = location, arrow = arrow)) }
@@ -425,9 +413,4 @@ abstract class OmnipodWizardViewModel(
     }
 
     // endregion
-
-    override fun onCleared() {
-        super.onCleared()
-        disposable.clear()
-    }
 }

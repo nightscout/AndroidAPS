@@ -15,7 +15,6 @@ import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -32,8 +31,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import io.reactivex.rxjava3.core.Single
-import kotlinx.coroutines.rx3.rxSingle
 import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
@@ -58,11 +55,9 @@ class O5OmnipodWizardViewModel @Inject constructor(
     profileRepository: ProfileRepository,
     pumpEnactResultProvider: () -> PumpEnactResult,
     logger: AAPSLogger,
-    aapsSchedulers: AapsSchedulers,
     rxBus: RxBus
 ) : OmnipodWizardViewModel(
     logger,
-    aapsSchedulers,
     pumpEnactResultProvider,
     profileFunction,
     profileRepository,
@@ -90,17 +85,14 @@ class O5OmnipodWizardViewModel @Inject constructor(
 
     // Each action is a command of the queue: the driver talks to the pod, not this screen.
 
-    override fun doInitializePod(): Single<PumpEnactResult> = rxSingle {
+    override suspend fun doInitializePod(): PumpEnactResult =
         commandQueue.customCommand(CommandInitializePod())
-    }
 
-    override fun doInsertCannula(): Single<PumpEnactResult> = rxSingle {
+    override suspend fun doInsertCannula(): PumpEnactResult =
         commandQueue.customCommand(CommandInsertCannula())
-    }
 
-    override fun doDeactivatePod(): Single<PumpEnactResult> = rxSingle {
+    override suspend fun doDeactivatePod(): PumpEnactResult =
         commandQueue.customCommand(CommandDeactivatePod())
-    }
 
 
 

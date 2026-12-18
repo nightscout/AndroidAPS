@@ -12,7 +12,6 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
@@ -33,9 +32,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import io.reactivex.rxjava3.core.Single
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.rx3.rxSingle
 
 @Stable
 // Registers itself: @ViewModelKey infers the key from the class. Deliberately unscoped, so each screen
@@ -55,12 +51,10 @@ class ErosOmnipodWizardViewModel(
     private val preferences: Preferences,
     pumpEnactResultProvider: () -> PumpEnactResult,
     logger: AAPSLogger,
-    aapsSchedulers: AapsSchedulers,
     rh: ResourceHelper,
     rxBus: RxBus
 ) : OmnipodWizardViewModel(
     logger,
-    aapsSchedulers,
     pumpEnactResultProvider,
     profileFunction,
     profileRepository,
@@ -88,16 +82,14 @@ class ErosOmnipodWizardViewModel(
 
     // region Action implementations — code copied verbatim from existing VMs
 
-    override fun doInitializePod(): Single<PumpEnactResult> =
-        Single.fromCallable { aapsOmnipodManager.initializePod() }
+    override suspend fun doInitializePod(): PumpEnactResult =
+        aapsOmnipodManager.initializePod()
 
-    override fun doInsertCannula(): Single<PumpEnactResult> = rxSingle(Dispatchers.IO) {
+    override suspend fun doInsertCannula(): PumpEnactResult =
         aapsOmnipodManager.insertCannula(pumpSync.expectedPumpState().profile)
-    }
 
-    override fun doDeactivatePod(): Single<PumpEnactResult> = rxSingle {
+    override suspend fun doDeactivatePod(): PumpEnactResult =
         commandQueue.customCommand(CommandDeactivatePod())
-    }
 
     // endregion
 
