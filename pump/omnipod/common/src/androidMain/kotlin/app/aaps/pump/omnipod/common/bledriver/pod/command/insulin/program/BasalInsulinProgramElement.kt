@@ -3,13 +3,12 @@ package app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util.ProgramBasalUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.Encodable
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
-import java.io.Serializable
 
 open class BasalInsulinProgramElement(
     val startSlotIndex: Byte,
     val numberOfSlots: Byte,
     val totalTenthPulses: Int // Unsigned 16-bit on the wire; narrowed only when encoding
-) : Encodable, Serializable {
+) : Encodable {
 
     override val encoded: ByteArray
         get() = BigEndianByteBuffer.allocate(6)

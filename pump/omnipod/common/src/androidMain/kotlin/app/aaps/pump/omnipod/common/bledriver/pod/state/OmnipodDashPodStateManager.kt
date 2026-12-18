@@ -18,7 +18,6 @@ import app.aaps.pump.omnipod.common.util.PodTimeZone
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Single
-import java.io.Serializable
 import java.time.ZonedDateTime
 
 sealed class CommandConfirmationFromState
@@ -179,7 +178,7 @@ interface OmnipodDashPodStateManager {
     )
 
     // TODO: set created to "now" on boot
-    data class TempBasal(val startTime: Long, val rate: Double, val durationInMinutes: Short) : Serializable
+    data class TempBasal(val startTime: Long, val rate: Double, val durationInMinutes: Short)
 
     data class LastBolus(
         val startTime: Long,

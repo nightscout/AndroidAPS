@@ -30,7 +30,6 @@ import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Single
-import java.io.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -1128,5 +1127,5 @@ class OmnipodDashPodStateManagerImpl(
         
         var lastBasalCorrectionTime: Long? = null,  // Timestamp of last basal correction attempt (for cooldown)
         @Transient var basalCorrectionInProgress: Boolean = false  // Transient flag: true while basal correction is delivering
-    ) : Serializable
+    )
 }

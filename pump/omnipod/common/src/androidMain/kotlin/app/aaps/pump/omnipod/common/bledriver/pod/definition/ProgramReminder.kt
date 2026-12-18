@@ -1,13 +1,12 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
-import java.io.Serializable
 import kotlin.experimental.and
 
 class ProgramReminder(
     private val atStart: Boolean,
     private val atEnd: Boolean,
     private val atInterval: Byte
-) : Encodable, Serializable {
+) : Encodable {
 
     override val encoded: ByteArray
         get() = byteArrayOf(
