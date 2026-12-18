@@ -1,5 +1,7 @@
 package app.aaps.pump.omnipod.emulator
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -9,18 +11,17 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedTempBasal
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
+import app.aaps.pump.omnipod.common.util.localDateTimeAt
 import app.aaps.pump.omnipod.emulator.EmulatedPodState.Companion.PULSE_UNITS
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
-import java.nio.ByteBuffer
-import java.util.ArrayDeque
-import java.util.Calendar
+import kotlinx.datetime.number
+import kotlinx.serialization.json.Json
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.random.Random
+import kotlin.time.Clock
 
 /**
  * An Omnipod Dash pod, as far as the driver can see it: it takes the pod commands and answers them, and gives its
@@ -40,13 +41,16 @@ import kotlin.random.Random
 class PodEmulator(
     private val aapsLogger: AAPSLogger? = null,
     state: EmulatedPodState = newPod(),
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     /** What the pod says it is: 4 for a Dash, 5 for an Omnipod 5. See `PodType` in the driver. */
     private val productId: Int = PRODUCT_ID_DASH
 ) {
 
     var state: EmulatedPodState = state
         private set
+
+    /** All that a test or a link changes, one at a time, as `@Synchronized` did. */
+    private val lock = AapsLock()
 
     private val lostCommands = ArrayDeque<EmulatedCommand>()
     private val lostAnswers = ArrayDeque<EmulatedCommand>()
@@ -59,16 +63,16 @@ class PodEmulator(
 
     // ---- Test hooks ----------------------------------------------------------------------------------------------
 
-    @Synchronized fun loseCommand(command: EmulatedCommand): Boolean {
-        if (command !in KNOWN_COMMANDS) return false
+    fun loseCommand(command: EmulatedCommand): Boolean = lock.withLock {
+        if (command !in KNOWN_COMMANDS) return@withLock false
         lostCommands.add(command)
-        return true
+        true
     }
 
-    @Synchronized fun loseAnswer(command: EmulatedCommand): Boolean {
-        if (command !in KNOWN_COMMANDS) return false
+    fun loseAnswer(command: EmulatedCommand): Boolean = lock.withLock {
+        if (command !in KNOWN_COMMANDS) return@withLock false
         lostAnswers.add(command)
-        return true
+        true
     }
 
     /**
@@ -82,9 +86,9 @@ class PodEmulator(
      * status at the alarm and the last two are 0. UNVERIFIED: the bytes of a blockage and of an empty reservoir, which
      * are the two faults raised here, and every fault answer of an Omnipod 5 pod.
      */
-    @Synchronized fun raise(alarm: EmulatedAlarm): Boolean {
+    fun raise(alarm: EmulatedAlarm): Boolean = lock.withLock {
         settle()
-        if (!state.running) return false
+        if (!state.running) return@withLock false
         when (alarm) {
             EmulatedAlarm.OCCLUSION       -> fault(ALARM_OCCLUDED, now())
             EmulatedAlarm.EMPTY_RESERVOIR -> {
@@ -96,15 +100,15 @@ class PodEmulator(
                 state.activeAlerts = state.activeAlerts or ALERT_LOW_RESERVOIR
                 state.alertMinutes[ALERT_LOW_RESERVOIR_SLOT] = minutesSince(now())
             }
-            else                          -> return false
+            else                          -> return@withLock false
         }
-        return true
+        true
     }
 
     /** UNVERIFIED: that a blockage during a bolus is reported as the fault "occluded", with the bolus cut at that pulse. */
-    @Synchronized fun stopNextBolusAt(units: Double): Boolean {
+    fun stopNextBolusAt(units: Double): Boolean = lock.withLock {
         nextBolusFaultAtPulses = (units / PULSE_UNITS).roundToInt()
-        return true
+        true
     }
 
     /**
@@ -118,13 +122,13 @@ class PodEmulator(
      *
      * UNVERIFIED: why, and what the real pod held. Here the pod keeps no key from that pairing.
      */
-    @Synchronized fun loseNextPairingKey(): Boolean {
+    fun loseNextPairingKey(): Boolean = lock.withLock {
         nextPairingKeyLost = true
-        return true
+        true
     }
 
     /** A new pod out of its box: a new address and serial, not paired, nothing running. */
-    @Synchronized fun replaceWithNewPod() {
+    fun replaceWithNewPod() = lock.withLock {
         state = newPod()
         lostCommands.clear()
         lostAnswers.clear()
@@ -132,10 +136,10 @@ class PodEmulator(
         nextPairingKeyLost = false
     }
 
-    @Synchronized fun snapshot(linkUp: Boolean): EmulatedPumpState {
+    fun snapshot(linkUp: Boolean): EmulatedPumpState = lock.withLock {
         settle()
         val s = state
-        return EmulatedPumpState(
+        EmulatedPumpState(
             boluses = s.deliveredBoluses.toList(),
             bolusRunning = s.bolus?.priming == false,
             tempBasal = s.tempBasal?.let { EmulatedTempBasal(absolute = it.pulsesPerHour * PULSE_UNITS, percent = null) },
@@ -147,9 +151,9 @@ class PodEmulator(
         )
     }
 
-    @Synchronized fun saveState(): ByteArray {
+    fun saveState(): ByteArray = lock.withLock {
         settle()
-        return ByteArrayOutputStream().also { bytes -> ObjectOutputStream(bytes).use { it.writeObject(state) } }.toByteArray()
+        Json.encodeToString(EmulatedPodState.serializer(), state).encodeToByteArray()
     }
 
     // ---- Pairing, called by the transport ------------------------------------------------------------------------
@@ -158,11 +162,11 @@ class PodEmulator(
      * The pairing ended: the pod keeps the long term key, the id the controller gave it ([podId]) and the id of the
      * controller ([controllerId]). Not after [loseNextPairingKey], once.
      */
-    @Synchronized fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null) {
+    fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null) = lock.withLock {
         if (nextPairingKeyLost) {
             nextPairingKeyLost = false
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the key of this pairing is lost")
-            return
+            return@withLock
         }
         state.ltk = ltk
         state.pairedPodId = podId?.toInt()
@@ -179,37 +183,37 @@ class PodEmulator(
      * ran the command, and its "last programming command" number says so in the next status. That number is how the Dash
      * driver finds out.
      */
-    @Synchronized fun handleCommand(encoded: ByteArray): ByteArray? {
+    fun handleCommand(encoded: ByteArray): ByteArray? = lock.withLock {
         settle()
         val s = state
-        if (encoded.size < ENVELOPE_SIZE) return null
-        val header = ByteBuffer.wrap(encoded)
-        val podId = header.int
-        val lengthAndSequence = header.short.toInt() and 0xffff
+        if (encoded.size < ENVELOPE_SIZE) return@withLock null
+        val header = BigEndianByteBuffer.wrap(encoded)
+        val podId = header.getInt()
+        val lengthAndSequence = header.getShort().toInt() and 0xffff
         val sequence = (lengthAndSequence shr 10) and 0x0f
         val length = lengthAndSequence and 0x3ff
         val blocks = parseBlocks(encoded, HEADER_SIZE, min(HEADER_SIZE + length, encoded.size - CRC_SIZE))
-        if (blocks.isEmpty()) return null
+        if (blocks.isEmpty()) return@withLock null
         // UNVERIFIED: no answer to other commands after Omnipod 5 deactivation, and to all commands after Dash deactivation.
         if (s.podStatus == EmulatedPodState.STATUS_DEACTIVATED &&
             (productId != PRODUCT_ID_OMNIPOD_5 || blocks[0].type != CMD_GET_STATUS ||
                 blocks[0].body.firstOrNull()?.toInt() != STATUS_PAGE_ALARM)
-        ) return null
+        ) return@withLock null
         s.commands++
 
         val kind = kindOf(blocks)
-        if (kind != null && lostCommands.peek() == kind) {
-            lostCommands.poll()
+        if (kind != null && lostCommands.firstOrNull() == kind) {
+            lostCommands.removeFirst()
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the command $kind is lost: ${encoded.toHex()}")
-            return null
+            return@withLock null
         }
         val answer = run(blocks, sequence)
-        if (kind != null && lostAnswers.peek() == kind) {
-            lostAnswers.poll()
+        if (kind != null && lostAnswers.firstOrNull() == kind) {
+            lostAnswers.removeFirst()
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the answer to $kind is lost")
-            return null
+            return@withLock null
         }
-        return envelope(podId, sequence, answer)
+        envelope(podId, sequence, answer)
     }
 
     private fun run(blocks: List<Block>, sequence: Int): ByteArray {
@@ -334,12 +338,12 @@ class PodEmulator(
 
     private fun setUniqueId(body: ByteArray): ByteArray {
         val s = state
-        if (body.size >= 4) s.uniqueId = ByteBuffer.wrap(body, 0, 4).int
+        if (body.size >= 4) s.uniqueId = BigEndianByteBuffer.wrap(body, 0, 4).getInt()
         s.activatedAt = now()
         s.settledAt = now()
         s.podStatus = EmulatedPodState.STATUS_UID_SET
         // 011B 1388 10 08 34 0A 50 040A00 010300 04 03 <lot> <sequence> <id>, as in SetUniqueIdResponseTest.
-        return ByteBuffer.allocate(SET_UNIQUE_ID_ANSWER_SIZE)
+        return BigEndianByteBuffer.allocate(SET_UNIQUE_ID_ANSWER_SIZE)
             .put(0x01.toByte()).put(0x1b.toByte())
             .putShort(PULSE_VOLUME)
             .put(PULSE_RATE).put(PRIME_PULSE_RATE)
@@ -355,13 +359,13 @@ class PodEmulator(
     private fun versionAnswer(body: ByteArray): ByteArray {
         val s = state
         // 0115 040A00 010300 04 02 <lot> <sequence> 00 <id of the command>, as in VersionResponseTest.
-        return ByteBuffer.allocate(VERSION_ANSWER_SIZE)
+        return BigEndianByteBuffer.allocate(VERSION_ANSWER_SIZE)
             .put(0x01.toByte()).put(0x15.toByte())
             .put(FIRMWARE).put(BLE_FIRMWARE).put(productId.toByte())
             .put(s.podStatus.toByte())
             .putInt(s.lotNumber).putInt(s.podSequenceNumber)
             .put(0.toByte()) // rssi and gain
-            .putInt(if (body.size >= 4) ByteBuffer.wrap(body, 0, 4).int else NO_ID)
+            .putInt(if (body.size >= 4) BigEndianByteBuffer.wrap(body, 0, 4).getInt() else NO_ID)
             .array()
     }
 
@@ -373,9 +377,9 @@ class PodEmulator(
     private fun startBolus(body: ByteArray): Boolean {
         val s = state
         if (s.bolus != null || body.size < BOLUS_BODY_MIN) return false
-        val buffer = ByteBuffer.wrap(body, 1, 6)
-        val pulses = (buffer.short.toInt() and 0xffff) / TENTHS
-        val pulseMs = buffer.int / USEC_OF_TENTH_PULSE_TO_MS_OF_PULSE
+        val buffer = BigEndianByteBuffer.wrap(body, 1, 6)
+        val pulses = (buffer.getShort().toInt() and 0xffff) / TENTHS
+        val pulseMs = buffer.getInt() / USEC_OF_TENTH_PULSE_TO_MS_OF_PULSE
         val priming = !s.running
         s.bolus = RunningPodBolus(now(), pulses, pulseMs.toLong(), priming).also {
             if (!priming) {
@@ -403,9 +407,9 @@ class PodEmulator(
         val s = state
         if (s.tempBasal != null || insulin.size <= SLOT_COUNT_OFFSET || program.size < TEMP_BASAL_BODY_MIN) return false
         val slots = insulin[SLOT_COUNT_OFFSET].toInt() and 0xff
-        val delay = ByteBuffer.wrap(program, TEMP_BASAL_FIRST_ELEMENT + 2, 4).int
+        val delay = BigEndianByteBuffer.wrap(program, TEMP_BASAL_FIRST_ELEMENT + 2, 4).getInt()
         // The top bit marks a rate of zero: then the delay is only the length of a slot.
-        val pulsesPerHour = if (delay < 0) 0.0 else Math.round(USEC_PER_HOUR / TENTHS / delay * 1000.0) / 1000.0
+        val pulsesPerHour = if (delay < 0) 0.0 else (USEC_PER_HOUR / TENTHS / delay * 1000.0).roundToLong() / 1000.0
         s.tempBasal = RunningPodTempBasal(pulsesPerHour, now() + slots * SLOT_MS)
         return true
     }
@@ -418,7 +422,7 @@ class PodEmulator(
         val s = state
         if (insulin.size < BASAL_TABLE_OFFSET) return
         val currentSlot = insulin[SLOT_COUNT_OFFSET].toInt() and 0xff
-        val eighthSecondsLeft = ByteBuffer.wrap(insulin, SLOT_COUNT_OFFSET + 1, 2).short.toInt() and 0xffff
+        val eighthSecondsLeft = BigEndianByteBuffer.wrap(insulin, SLOT_COUNT_OFFSET + 1, 2).getShort().toInt() and 0xffff
         val slots = IntArray(SLOTS_PER_DAY)
         var slot = 0
         var at = BASAL_TABLE_OFFSET
@@ -523,7 +527,7 @@ class PodEmulator(
             return
         }
         while (at < until) {
-            val intoDay = Math.floorMod(at - s.basalDayStart, DAY_MS)
+            val intoDay = (at - s.basalDayStart).mod(DAY_MS)
             var end = min(until, at + (SLOT_MS - intoDay % SLOT_MS))
             val temp = s.tempBasal?.takeIf { at < it.endsAt }
             if (temp != null) end = min(end, temp.endsAt)
@@ -614,7 +618,7 @@ class PodEmulator(
         val s = state
         val first = ((s.totalPulses and 0x1fff) shl 15) or ((s.lastProgrammingSequence and 0x0f) shl 11) or (bolusPulsesLeft() and 0x7ff)
         val last = ((s.activeAlerts and 0xff) shl 23) or ((minutesSince(now()) and 0x1fff) shl 10) or (reportedReservoir() and 0x3ff)
-        return ByteBuffer.allocate(DEFAULT_STATUS_SIZE)
+        return BigEndianByteBuffer.allocate(DEFAULT_STATUS_SIZE)
             .put(0x1d.toByte())
             .put(((deliveryStatus() shl 4) or (s.podStatus and 0x0f)).toByte())
             .putInt(first)
@@ -625,7 +629,7 @@ class PodEmulator(
     /** The 24 byte status with the fault, as `AlarmStatusResponse` reads it. */
     private fun alarmStatus(): ByteArray {
         val s = state
-        return ByteBuffer.allocate(ALARM_STATUS_SIZE)
+        return BigEndianByteBuffer.allocate(ALARM_STATUS_SIZE)
             .put(0x02.toByte()).put((ALARM_STATUS_SIZE - 2).toByte()).put(STATUS_PAGE_ALARM.toByte())
             .put(s.podStatus.toByte())
             .put(deliveryStatus().toByte())
@@ -650,7 +654,7 @@ class PodEmulator(
      * it fired, or 0. UNVERIFIED: the word before the slots. Only the Omnipod 5 driver asks for this page.
      */
     private fun triggeredAlerts(): ByteArray {
-        val buffer = ByteBuffer.allocate(TRIGGERED_ALERTS_SIZE)
+        val buffer = BigEndianByteBuffer.allocate(TRIGGERED_ALERTS_SIZE)
             .put(0x02.toByte()).put((TRIGGERED_ALERTS_SIZE - 2).toByte()).put(STATUS_PAGE_ALERTS.toByte())
             .putShort(0.toShort())
         state.alertMinutes.forEach { buffer.putShort(it.toShort()) }
@@ -663,14 +667,14 @@ class PodEmulator(
      */
     private fun activationTime(): ByteArray {
         val s = state
-        val time = Calendar.getInstance().apply { timeInMillis = s.activatedAt }
-        return ByteBuffer.allocate(ACTIVATION_TIME_SIZE)
+        val time = localDateTimeAt(s.activatedAt)
+        return BigEndianByteBuffer.allocate(ACTIVATION_TIME_SIZE)
             .put(0x02.toByte()).put((ACTIVATION_TIME_SIZE - 2).toByte()).put(STATUS_PAGE_TIME.toByte())
             .put(s.alarmType.toByte())
             .putShort(s.alarmMinutes.toShort())
             .put(ByteArray(8))
-            .put((time[Calendar.MONTH] + 1).toByte()).put(time[Calendar.DATE].toByte()).put((time[Calendar.YEAR] % 100).toByte())
-            .put(time[Calendar.HOUR_OF_DAY].toByte()).put(time[Calendar.MINUTE].toByte())
+            .put(time.month.number.toByte()).put(time.day.toByte()).put((time.year % 100).toByte())
+            .put(time.hour.toByte()).put(time.minute.toByte())
             .array()
     }
 
@@ -684,12 +688,12 @@ class PodEmulator(
      * not the one of the driver (see `Session.validateCrc`), and the Dash driver does not check it.
      */
     private fun envelope(podId: Int, sequence: Int, answer: ByteArray): ByteArray {
-        val body = ByteBuffer.allocate(HEADER_SIZE + answer.size)
+        val body = BigEndianByteBuffer.allocate(HEADER_SIZE + answer.size)
             .putInt(podId)
             .putShort(((((sequence + 1) and 0x0f) shl 10) or answer.size).toShort())
             .put(answer)
             .array()
-        return ByteBuffer.allocate(body.size + CRC_SIZE).put(body).putShort(MessageUtil.createCrc(body)).array()
+        return BigEndianByteBuffer.allocate(body.size + CRC_SIZE).put(body).putShort(MessageUtil.createCrc(body)).array()
     }
 
     private class Block(val type: Int, val body: ByteArray)
@@ -713,11 +717,11 @@ class PodEmulator(
 
         /** The emulator a test saved with [saveState], for the app start after a kill. */
         fun restore(saved: ByteArray, aapsLogger: AAPSLogger? = null, productId: Int = PRODUCT_ID_DASH): PodEmulator =
-            PodEmulator(aapsLogger, ObjectInputStream(ByteArrayInputStream(saved)).use { it.readObject() as EmulatedPodState }, productId = productId)
+            PodEmulator(aapsLogger, Json.decodeFromString(EmulatedPodState.serializer(), saved.decodeToString()), productId = productId)
 
         /** A pod with a random address and serial, so it is never taken for a real pod or for the pod before it. */
         fun newPod(): EmulatedPodState = EmulatedPodState().apply {
-            address = "EE:" + (1..5).joinToString(":") { "%02X".format(Random.nextInt(256)) }
+            address = "EE:" + (1..5).joinToString(":") { Random.nextInt(256).toString(16).uppercase().padStart(2, '0') }
             lotNumber = Random.nextInt(1, Int.MAX_VALUE)
             podSequenceNumber = Random.nextInt(1, Int.MAX_VALUE)
         }

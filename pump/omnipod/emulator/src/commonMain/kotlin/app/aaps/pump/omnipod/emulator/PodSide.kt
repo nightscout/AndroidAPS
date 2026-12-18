@@ -176,7 +176,7 @@ internal class PodSide(
      */
     private fun aidSetup(session: PodEnDecrypt, message: MessagePacket, payload: ByteArray): MessagePacket? {
         val answerPrefix = AID_ANSWERS.firstOrNull { payload.startsWith(it.first) }?.second ?: return null
-        return session.encrypt(answerTo(message, answerPrefix.toByteArray(Charsets.US_ASCII)))
+        return session.encrypt(answerTo(message, answerPrefix.encodeToByteArray()))
     }
 
     private fun answerTo(message: MessagePacket, payload: ByteArray) = MessagePacket(

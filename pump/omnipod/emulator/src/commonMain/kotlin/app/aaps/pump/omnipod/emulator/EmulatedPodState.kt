@@ -1,13 +1,15 @@
 package app.aaps.pump.omnipod.emulator
 
-import java.io.Serializable
+import kotlinx.serialization.Serializable
+
 
 /**
- * All an emulated Omnipod Dash pod holds. Serializable, so a test that kills the app can keep the pod as it was.
+ * All an emulated Omnipod Dash pod holds. Saved as JSON, so a test that kills the app can keep the pod as it was.
  *
  * Insulin is counted in pulses of 0.05 U, as the pod does.
  */
-class EmulatedPodState : Serializable {
+@Serializable
+class EmulatedPodState {
 
     /** The Bluetooth address the scan finds. A new pod has a new one. */
     var address: String = "00:00:00:00:00:00"
@@ -111,8 +113,6 @@ class EmulatedPodState : Serializable {
 
     companion object {
 
-        private const val serialVersionUID = 1L
-
         const val PULSE_UNITS = 0.05
 
         const val STATUS_FILLED = 0x02
@@ -147,25 +147,16 @@ class EmulatedPodState : Serializable {
  * A bolus as the pod gives it: [pulses] pulses, one each [pulseMs]. [priming] is true for the two boluses of the
  * activation, which fill the cannula and are no insulin for the user.
  */
-class RunningPodBolus(val startedAt: Long, val pulses: Int, val pulseMs: Long, val priming: Boolean) : Serializable {
+@Serializable
+class RunningPodBolus(val startedAt: Long, val pulses: Int, val pulseMs: Long, val priming: Boolean) {
 
     /** The pod stops with a fault once it gave this many pulses, or null. */
     var faultAtPulses: Int? = null
 
     /** Pulses given so far, already taken from the reservoir. */
     var givenPulses: Int = 0
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
 }
 
 /** A temp basal: [pulsesPerHour] until [endsAt]. */
-class RunningPodTempBasal(val pulsesPerHour: Double, val endsAt: Long) : Serializable {
-
-    private companion object {
-
-        private const val serialVersionUID = 1L
-    }
-}
+@Serializable
+class RunningPodTempBasal(val pulsesPerHour: Double, val endsAt: Long)

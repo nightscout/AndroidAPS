@@ -32,14 +32,14 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
-import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The emulated pod against the driver's own command builders and answer parsers: each command is built as the driver
@@ -51,7 +51,7 @@ class PodEmulatorTest {
     private var sequence = 0
     private lateinit var emulator: PodEmulator
 
-    @BeforeEach
+    @BeforeTest
     fun setUp() {
         emulator = PodEmulator(now = { clock })
     }
@@ -163,7 +163,7 @@ class PodEmulatorTest {
         val response = send(bolus(10 * 0.05, PRIME_RATE)) as DefaultStatusResponse
 
         // Omnipod 5 R1, firmware 12.0.2, 2026-11-27; the response body excludes the envelope.
-        assertArrayEquals(
+        assertContentEquals(
             byteArrayOf(0x1d, 0x57, 0x00, 0x16, 0xb0.toByte(), 0x0a, 0x00, 0x00, 0x0f, 0xff.toByte()),
             response.encoded
         )
@@ -461,7 +461,7 @@ class PodEmulatorTest {
             .setStatusResponseType(ResponseType.StatusResponseType.ALARM_STATUS).build()
         val answer = send(alarmStatus) as NakResponse
         // Omnipod 5 R1, firmware 12.0.2, 2026-11-30.
-        assertArrayEquals(byteArrayOf(0x06, 0x03, 0x13, 0x00, 0x0f), answer.encoded)
+        assertContentEquals(byteArrayOf(0x06, 0x03, 0x13, 0x00, 0x0f), answer.encoded)
         assertEquals(NakErrorType.ILLEGAL_CMD_STATE, answer.nakErrorType)
         assertEquals(AlarmType.NONE, answer.alarmType)
         assertEquals(PodStatus.DEACTIVATED, answer.podStatus)

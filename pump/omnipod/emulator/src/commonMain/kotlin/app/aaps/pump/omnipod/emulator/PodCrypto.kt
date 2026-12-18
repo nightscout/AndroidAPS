@@ -1,25 +1,14 @@
 package app.aaps.pump.omnipod.emulator
 
+import app.aaps.core.utils.crypto.AesCcm
+import app.aaps.core.utils.crypto.AesCmac
+import app.aaps.core.utils.crypto.EcdhP256
+import app.aaps.core.utils.crypto.Sha256
 import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.Nonce
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessagePacket
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
 import app.aaps.pump.omnipod.common.bledriver.pod.util.X25519KeyGenerator
-import org.spongycastle.crypto.engines.AESEngine
-import org.spongycastle.crypto.macs.CMac
-import org.spongycastle.crypto.modes.CCMBlockCipher
-import org.spongycastle.crypto.params.AEADParameters
-import org.spongycastle.crypto.params.KeyParameter
-import java.math.BigInteger
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.security.KeyFactory
-import java.security.KeyPairGenerator
-import java.security.MessageDigest
-import java.security.interfaces.ECPublicKey
-import java.security.spec.ECGenParameterSpec
-import java.security.spec.ECPoint
-import java.security.spec.ECPublicKeySpec
-import javax.crypto.KeyAgreement
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 /**
  * The pod side of the Dash pairing: the same maths as `KeyExchange` in the driver, with the pod's own private key.
@@ -52,10 +41,7 @@ internal class PodKeyExchange(pdmPublic: ByteArray, pdmNonce: ByteArray) {
     private fun ByteArray.last4() = copyOfRange(size - 4, size)
 
     private fun aesCmac(key: ByteArray, data: ByteArray, result: ByteArray) {
-        val mac = CMac(AESEngine())
-        mac.init(KeyParameter(key))
-        mac.update(data, 0, data.size)
-        mac.doFinal(result, 0)
+        AesCmac.mac(key, data).copyInto(result)
     }
 
     companion object {
@@ -63,9 +49,9 @@ internal class PodKeyExchange(pdmPublic: ByteArray, pdmNonce: ByteArray) {
         const val PUBLIC_KEY_SIZE = 32
         const val NONCE_SIZE = 16
         const val CMAC_SIZE = 16
-        private val MAGIC = "TWIt".toByteArray()
-        private val PDM_CONF_PREFIX = "KC_2_U".toByteArray()
-        private val POD_CONF_PREFIX = "KC_2_V".toByteArray()
+        private val MAGIC = "TWIt".encodeToByteArray()
+        private val PDM_CONF_PREFIX = "KC_2_U".encodeToByteArray()
+        private val POD_CONF_PREFIX = "KC_2_V".encodeToByteArray()
     }
 }
 
@@ -89,16 +75,10 @@ internal class O5PodKeyExchange(pdmPublic: ByteArray, pdmNonce: ByteArray) {
     val sentPodNonce: ByteArray = podNonce.copyOf()
 
     init {
-        val keyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        val own = keyPair.public as ECPublicKey
-        podPublic = own.w.affineX.to32Bytes() + own.w.affineY.to32Bytes()
-        val peerPoint = ECPoint(BigInteger(1, pdmPublic.copyOfRange(0, 32)), BigInteger(1, pdmPublic.copyOfRange(32, 64)))
-        val peer = KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(peerPoint, own.params))
-        val secret = KeyAgreement.getInstance("ECDH").apply {
-            init(keyPair.private)
-            doPhase(peer, true)
-        }.generateSecret()
-        val derived = MessageDigest.getInstance("SHA-256").digest(
+        val keyPair = EcdhP256.generate()
+        podPublic = keyPair.publicKey
+        val secret = keyPair.sharedSecret(pdmPublic)
+        val derived = Sha256.digest(
             length(FIRMWARE_ID.size) + FIRMWARE_ID + length(4) + ByteArray(4) +
                 length(pdmPublic.size) + pdmPublic + length(podPublic.size) + podPublic + length(secret.size) + secret
         )
@@ -114,26 +94,20 @@ internal class O5PodKeyExchange(pdmPublic: ByteArray, pdmNonce: ByteArray) {
     /** One encrypted pairing message of the pod. The pod's nonce counts one up after it. */
     fun encrypt(plain: ByteArray): ByteArray {
         val nonce = byteArrayOf(0x02) + podNonce.copyOfRange(0, 6) + pdmNonce.copyOfRange(0, 6)
-        val cipher = CCMBlockCipher(AESEngine())
-        cipher.init(true, AEADParameters(KeyParameter(conf), MAC_SIZE * 8, nonce, ByteArray(0)))
-        val encrypted = ByteArray(plain.size + MAC_SIZE)
-        cipher.processPacket(plain, 0, plain.size, encrypted, 0)
+        val encrypted = AesCcm.seal(conf, nonce, ByteArray(0), plain, MAC_SIZE)
         podNonce = countUp(podNonce)
         return encrypted
     }
 
     /** The first 8 bytes of a nonce are a little-endian counter. */
     private fun countUp(nonce: ByteArray): ByteArray = nonce.copyOf().also {
-        val counter = ByteBuffer.wrap(it, 0, 8).order(ByteOrder.LITTLE_ENDIAN)
-        counter.putLong(0, counter.getLong(0) + 1)
+        var counter = 0L
+        for (i in 7 downTo 0) counter = (counter shl 8) or (it[i].toLong() and 0xff)
+        counter++
+        for (i in 0 until 8) it[i] = (counter ushr (8 * i)).toByte()
     }
 
-    private fun length(size: Int): ByteArray = ByteBuffer.allocate(8).putLong(size.toLong()).array()
-
-    private fun BigInteger.to32Bytes(): ByteArray {
-        val bytes = toByteArray()
-        return if (bytes.size >= 32) bytes.copyOfRange(bytes.size - 32, bytes.size) else ByteArray(32 - bytes.size) + bytes
-    }
+    private fun length(size: Int): ByteArray = BigEndianByteBuffer.allocate(8).putLong(size.toLong()).array()
 
     companion object {
 
@@ -153,22 +127,15 @@ internal class O5PodKeyExchange(pdmPublic: ByteArray, pdmNonce: ByteArray) {
  */
 internal class PodEnDecrypt(private val nonce: Nonce, private val ck: ByteArray) {
 
-    private val cipher = CCMBlockCipher(AESEngine())
-
     fun decrypt(msg: MessagePacket): MessagePacket {
         val header = msg.asByteArray().copyOfRange(0, HEADER_SIZE)
-        cipher.init(false, AEADParameters(KeyParameter(ck), MAC_SIZE * 8, nonce.increment(true), header))
-        val plain = ByteArray(msg.payload.size - MAC_SIZE)
-        cipher.processPacket(msg.payload, 0, msg.payload.size, plain, 0)
+        val plain = AesCcm.open(ck, nonce.increment(true), header, msg.payload, MAC_SIZE) ?: error("The message is not made with this session's key")
         return msg.copy(payload = plain)
     }
 
     fun encrypt(msg: MessagePacket): MessagePacket {
         val header = msg.asByteArray(true).copyOfRange(0, HEADER_SIZE)
-        cipher.init(true, AEADParameters(KeyParameter(ck), MAC_SIZE * 8, nonce.increment(false), header))
-        val encrypted = ByteArray(msg.payload.size + MAC_SIZE)
-        cipher.processPacket(msg.payload, 0, msg.payload.size, encrypted, 0)
-        return msg.copy(payload = encrypted)
+        return msg.copy(payload = AesCcm.seal(ck, nonce.increment(false), header, msg.payload, MAC_SIZE))
     }
 
     private companion object {

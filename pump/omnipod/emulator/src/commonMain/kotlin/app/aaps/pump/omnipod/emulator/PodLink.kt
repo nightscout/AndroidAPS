@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.emulator
 
 import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
+import app.aaps.pump.omnipod.common.bledriver.comm.central.PacketQueue
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommand
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandRTS
@@ -15,10 +16,9 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.BleSendResult
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.BleSendSuccess
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.CmdBleIO
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.DataBleIO
-import java.util.concurrent.BlockingQueue
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
-import kotlin.math.min
+import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * One Bluetooth link between the phone and the emulated pod: the CMD and the DATA characteristic, each in both
@@ -26,10 +26,10 @@ import kotlin.math.min
  */
 internal class PodLink {
 
-    val cmdToPod: BlockingQueue<ByteArray> = LinkedBlockingQueue()
-    val cmdToPhone: BlockingQueue<ByteArray> = LinkedBlockingQueue()
-    val dataToPod: BlockingQueue<ByteArray> = LinkedBlockingQueue()
-    val dataToPhone: BlockingQueue<ByteArray> = LinkedBlockingQueue()
+    val cmdToPod = PacketQueue()
+    val cmdToPhone = PacketQueue()
+    val dataToPod = PacketQueue()
+    val dataToPhone = PacketQueue()
 
     @Volatile var up = true
 }
@@ -43,28 +43,24 @@ interface EmulatedPodRadio {
 /** One end of one characteristic. A write on a link that is down fails, and a read on it gets nothing. */
 internal open class PipeIO(
     private val link: PodLink,
-    protected val incoming: BlockingQueue<ByteArray>,
-    private val outgoing: BlockingQueue<ByteArray>
+    protected val incoming: PacketQueue,
+    private val outgoing: PacketQueue
 ) : BleCharacteristicIO {
 
     override fun receivePacket(timeoutMs: Long): ByteArray? {
-        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
-        try {
-            while (link.up) {
-                val left = end - System.nanoTime()
-                if (left <= 0) return null
-                // In slices, so a read ends soon after the link went down.
-                incoming.poll(min(left, SLICE_NANOS), TimeUnit.NANOSECONDS)?.let { return it }
-            }
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
+        val end = TimeSource.Monotonic.markNow() + timeoutMs.milliseconds
+        while (link.up) {
+            val left = -end.elapsedNow()
+            if (!left.isPositive()) return null
+            // In slices, so a read ends soon after the link went down.
+            incoming.poll(minOf(left, SLICE))?.let { return it }
         }
         return null
     }
 
     override fun sendAndConfirmPacket(payload: ByteArray): BleSendResult =
         if (link.up) {
-            outgoing.put(payload.copyOf())
+            outgoing.add(payload.copyOf())
             BleSendSuccess
         } else BleSendErrorSending("The link is down")
 
@@ -81,12 +77,12 @@ internal open class PipeIO(
 
     private companion object {
 
-        val SLICE_NANOS = TimeUnit.MILLISECONDS.toNanos(50)
+        val SLICE = 50.milliseconds
     }
 }
 
 /** The CMD characteristic, with the flow control helpers of the driver's own `CmdBleIO`. */
-internal class PipeCmdIO(link: PodLink, incoming: BlockingQueue<ByteArray>, outgoing: BlockingQueue<ByteArray>) :
+internal class PipeCmdIO(link: PodLink, incoming: PacketQueue, outgoing: PacketQueue) :
     PipeIO(link, incoming, outgoing), CmdBleIO {
 
     override fun peekCommand(): ByteArray? = incoming.peek()
@@ -94,9 +90,9 @@ internal class PipeCmdIO(link: PodLink, incoming: BlockingQueue<ByteArray>, outg
     override fun hello(): BleSendResult = sendAndConfirmPacket(BleCommandHello(DashBleManager.CONTROLLER_ID).data)
 
     override fun expectCommandType(expected: BleCommand, timeoutMs: Long): BleConfirmResult {
-        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        val end = TimeSource.Monotonic.markNow() + timeoutMs.milliseconds
         while (true) {
-            val leftMs = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())
+            val leftMs = (-end.elapsedNow()).inWholeMilliseconds
             if (leftMs <= 0) return BleConfirmError("Error reading packet")
             val received = receivePacket(leftMs) ?: return BleConfirmError("Error reading packet")
             when {
@@ -110,5 +106,5 @@ internal class PipeCmdIO(link: PodLink, incoming: BlockingQueue<ByteArray>, outg
 }
 
 /** The DATA characteristic. */
-internal class PipeDataIO(link: PodLink, incoming: BlockingQueue<ByteArray>, outgoing: BlockingQueue<ByteArray>) :
+internal class PipeDataIO(link: PodLink, incoming: PacketQueue, outgoing: PacketQueue) :
     PipeIO(link, incoming, outgoing), DataBleIO

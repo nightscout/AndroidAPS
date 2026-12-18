@@ -1,7 +1,9 @@
 package app.aaps.pump.omnipod.emulator
 
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleResult
@@ -18,11 +20,16 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatedPumpState
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
+import app.aaps.pump.omnipod.common.bledriver.comm.central.PacketQueue
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
-import java.util.concurrent.BlockingQueue
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The emulated pod as a device of Bluetooth version 2: an [EmulatedPeripheral] that `EmulatedBleCentral` finds and
@@ -67,6 +74,14 @@ class PodEmulatorPeripheral(
     /** While true, the pod cannot be reached: it does not advertise and a connect never comes up. */
     @Volatile private var outOfRange = false
 
+    /**
+     * Runs the pod's end of each link: the pod side and the two senders. Never cancelled: each part ends by itself once
+     * its link is down. An exception in one part is logged and ends only that part.
+     */
+    private val scope = CoroutineScope(
+        SupervisorJob() + aapsIoDispatcher + CoroutineExceptionHandler { _, e -> aapsLogger.error(LTag.PUMPEMULATOR, "Pod: a part of the link failed", e) }
+    )
+
     /** The link that is up now, and the pod's end of it. A late end of an older link must not end them. */
     @Volatile private var current: PeripheralLink? = null
     @Volatile private var podLink: PodLink? = null
@@ -94,9 +109,9 @@ class PodEmulatorPeripheral(
         val newLink = PodLink()
         podLink = newLink
         current = link
-        thread(isDaemon = true, name = "omnipod-emulator-pod") { PodSide(emulator, aapsLogger, config, podType, newLink).serve() }
-        thread(isDaemon = true, name = "omnipod-emulator-cmd") { sendToPhone(newLink, link, newLink.cmdToPhone, cmd) }
-        thread(isDaemon = true, name = "omnipod-emulator-data") { sendToPhone(newLink, link, newLink.dataToPhone, data) }
+        scope.launch { PodSide(emulator, aapsLogger, config, podType, newLink).serve() }
+        scope.launch { sendToPhone(newLink, link, newLink.cmdToPhone, cmd) }
+        scope.launch { sendToPhone(newLink, link, newLink.dataToPhone, data) }
         return true
     }
 
@@ -104,8 +119,8 @@ class PodEmulatorPeripheral(
         val pod = podLink
         if (link !== current || pod == null || !pod.up) return BleResult.Failed(BleFailure(BleFailure.Kind.NO_LINK, message = "the link to the pod is down"))
         when (characteristic) {
-            cmd       -> pod.cmdToPod.put(data.copyOf())
-            this.data -> pod.dataToPod.put(data.copyOf())
+            cmd       -> pod.cmdToPod.add(data.copyOf())
+            this.data -> pod.dataToPod.add(data.copyOf())
             else      -> return BleResult.Failed(BleFailure(BleFailure.Kind.NOT_SUPPORTED, message = "the pod has no $characteristic"))
         }
         return BleResult.Ok(Unit)
@@ -123,22 +138,18 @@ class PodEmulatorPeripheral(
      * A packet does not arrive before the phone has subscribed (`PeripheralLink.send`), and the central counts a
      * subscription a moment after the pod took it. So a packet that did not arrive is sent again for a short while.
      */
-    private fun sendToPhone(pod: PodLink, link: PeripheralLink, packets: BlockingQueue<ByteArray>, characteristic: CharacteristicId) {
-        try {
-            while (pod.up && link.isUp) {
-                val packet = packets.poll(POLL_MS, TimeUnit.MILLISECONDS) ?: continue
-                var tries = 0
-                while (pod.up && link.isUp && !link.send(characteristic, packet) && ++tries < SEND_TRIES) Thread.sleep(SEND_AGAIN_MS)
-            }
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
+    private suspend fun sendToPhone(pod: PodLink, link: PeripheralLink, packets: PacketQueue, characteristic: CharacteristicId) {
+        while (pod.up && link.isUp) {
+            val packet = packets.poll(POLL) ?: continue
+            var tries = 0
+            while (pod.up && link.isUp && !link.send(characteristic, packet) && ++tries < SEND_TRIES) delay(SEND_AGAIN_MS)
         }
     }
 
     private fun reachable(pod: EmulatedPodState): Boolean = !outOfRange && pod.podStatus != EmulatedPodState.STATUS_DEACTIVATED
 
     /** A 32-bit number as two short service ids, as a Dash pod advertises its pod id, its lot and its sequence number. */
-    private fun halves(value: Int): List<String> = "%08x".format(value).let { listOf(it.substring(0, 4), it.substring(4)) }
+    private fun halves(value: Int): List<String> = value.toUInt().toString(16).padStart(8, '0').let { listOf(it.substring(0, 4), it.substring(4)) }
 
     // ---- PumpEmulatorControl -------------------------------------------------------------------------------------
 
@@ -199,7 +210,7 @@ class PodEmulatorPeripheral(
         private const val NOT_ACTIVATED = -2
 
         private const val RSSI = -50
-        private const val POLL_MS = 50L
+        private val POLL = 50.milliseconds
         private const val SEND_AGAIN_MS = 5L
         private const val SEND_TRIES = 200
     }

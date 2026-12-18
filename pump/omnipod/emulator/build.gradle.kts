@@ -1,5 +1,7 @@
 plugins {
     id("kmp-android-library")
+    // The emulated pod is saved for a test that kills the app.
+    id("kotlinx-serialization")
 }
 
 // The emulated Omnipod pod (Dash and Omnipod 5): the pod side of the protocol, and its radio on the Bluetooth v2
@@ -21,6 +23,12 @@ kotlin {
                 // The wire format: packets, messages, the pairing and session maths. The emulator is the pod side of
                 // the same code.
                 implementation(project(":pump:omnipod:common"))
+            }
+        }
+        // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator (ios-ci).
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
             }
         }
         // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so
