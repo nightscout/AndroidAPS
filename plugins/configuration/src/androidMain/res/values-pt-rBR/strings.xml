@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">O AAPS precisa de acesso ao armazenamento e de permissões para funcionar corretamente. Conceda as permissões necessárias abaixo.</string>
     <string name="setupwizard_pump_riley_link_status">Status do RileyLink:</string>
     <string name="setupwizard_client_control_title">Controle do cliente</string>
-    <string name="setupwizard_client_control_info">Pareie dispositivos clientes para que possam enviar comandos assinados a este dispositivo principal pelo Nightscout. Esta é a nova forma recomendada de controlar o AAPS remotamente.</string>
-    <string name="setupwizard_ns_receive_info">A aceitação de tratamentos e dados diretamente do Nightscout (forma menos segura) agora está desativada por padrão. Abra as configurações abaixo somente se ainda precisar delas. É necessária se você precisar inserir dados pelo NS ou por apps de terceiros (3rd party).</string>
-    <string name="setupwizard_open_ns_receive_settings">Aceitação de dados do Nightscout</string>
     <string name="setupwizard_pair_with_master_info">Pareie este cliente com o seu AAPS principal para que ele possa enviar comandos por um canal seguro. Depois do pareamento, a configuração está concluída.</string>
     <string name="setupwizard_setup_from_master_title">Configurar a partir do dispositivo principal</string>
     <string name="setupwizard_setup_from_master_info">No dispositivo principal, abra Clientes autorizados e adicione este telefone com um código QR. Ao escanear o código, o Nightscout é configurado com um token próprio, e o telefone também pode ser pareado. Depois de escanear, a configuração está concluída. Sem um código QR, pule esta etapa e configure o Nightscout você mesmo.</string>
     <string name="setupwizard_scan_master_qr">Escaneie o código QR</string>
-    <string name="setupwizard_pairing_ws_warning">A conexão WebSocket do Nightscout é necessária para o pareamento. Volte à etapa anterior e ative-a primeiro.</string>
     <string name="setupwizard_pairing_status_master">Clientes pareados: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Nenhum cliente pareado ainda</string>
     <string name="setupwizard_pairing_status_client_paired">Pareado com um dispositivo principal</string>

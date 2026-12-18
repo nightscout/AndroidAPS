@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Патч-помпа Equil 5.3 або новіша</string>
     <!--  start  -->
     <string name="equil_basal_speed">Базовий базал</string>
     <string name="equil_dressing">Замінити резервуар</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Відновити введення</string>
     <string name="equil_common_wizard_exit_confirmation_text">Ви ще не виконали всі кроки. Ви дійсно хочете вийти?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Вихід</string>
-    <string name="equil_support_error">Версія прошивки застаріла. Не підтримується</string>
-    <string name="equil_password_tips">За бажанням встановіть пароль для спарювання з помпою Equil v5.3. Цей пароль також знадобиться для розпарювання в майбутньому, тому не забудьте його. Правило пароля: рівно 4 символи з набору ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Встановити пароль спарювання</string>
     <string name="equil_hint1">Після встановлення помпи на основу виберіть, чи видаляти повітря з канюлі.</string>
     <string name="equil_unbind">Розпарувати пристрій</string>

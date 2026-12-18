@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 tai uudempi patch-pumppu</string>
     <!--  start  -->
     <string name="equil_basal_speed">Perusbasaali</string>
     <string name="equil_dressing">Vaihda säiliö</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Jatka annostelua</string>
     <string name="equil_common_wizard_exit_confirmation_text">Et ole vielä suorittanut kaikkia vaiheita. Haluatko varmasti poistua?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Poistu</string>
-    <string name="equil_support_error">Laiteohjelmiston versio on liian vanha. Ei tuettu</string>
-    <string name="equil_password_tips">Voit halutessasi asettaa salasanan Equil v5.3 -pumpun pariksi yhdistämistä varten. Samaa salasanaa käytetään myöhemmin myös pariliitoksen purkamiseen, joten muista se. Salasanan sääntö: sen on oltava 4 merkkiä pitkä, ja merkit valitaan joukosta ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Aseta pariksi yhdistämisen salasana</string>
     <string name="equil_hint1">Kun pumppu on asennettu pohjalevyyn, valitse, poistetaanko ilma kanyylista.</string>
     <string name="equil_unbind">Pura laitteen pariliitos</string>
