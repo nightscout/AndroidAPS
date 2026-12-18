@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.PairingException
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceManager
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
@@ -16,6 +17,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -73,9 +75,7 @@ class O5BleManagerImplTest {
     fun `sendCommand fails with FailedToConnectException when there is no established connection`() {
         val manager = newManager()
 
-        val observer = manager.sendCommand(mock<Command>(), DefaultStatusResponse::class).test()
-
-        observer.assertError(FailedToConnectException::class.java)
+        assertThrows<FailedToConnectException> { runPodOperation { manager.sendCommand(mock<Command>(), DefaultStatusResponse::class, it) } }
     }
 
     @Test
@@ -83,9 +83,7 @@ class O5BleManagerImplTest {
         whenever(podState.bluetoothAddress).thenReturn(null)
         val manager = newManager()
 
-        val observer = manager.connect(timeoutMs = 1000).test()
-
-        observer.assertError(FailedToConnectException::class.java)
+        assertThrows<FailedToConnectException> { runPodOperation { manager.connect(ConnectionWaitCondition(timeoutMs = 1000), it) } }
     }
 
     @Test
@@ -94,9 +92,7 @@ class O5BleManagerImplTest {
         whenever(podState.bluetoothAddress).thenReturn(null)
         val manager = newManager()
 
-        val observer = manager.pairNewPod().test()
-
-        observer.assertError(FailedToConnectException::class.java)
+        assertThrows<FailedToConnectException> { runPodOperation { manager.pairNewPod(it) } }
     }
 
     @Test
@@ -104,9 +100,7 @@ class O5BleManagerImplTest {
         whenever(podState.ltk).thenReturn(null)
         val manager = newManager()
 
-        val observer = manager.pairNewPod().test()
-
-        observer.assertError(PairingException::class.java)
+        assertThrows<PairingException> { runPodOperation { manager.pairNewPod(it) } }
     }
 
     @Test

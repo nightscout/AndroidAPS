@@ -12,13 +12,12 @@ import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
 import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordEntity
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 class O5HistoryTest {
@@ -92,16 +91,18 @@ class O5HistoryTest {
     @Test
     fun `history creates a record with the shared bolus type`() {
         val bolus = BolusRecord(0.2, BolusType.BASAL_CORRECTION)
-        whenever(dao.save(any())).thenReturn(Single.just(42L))
+        whenever { dao.save(any()) }.thenReturn(42L)
 
-        val id = history.createRecord(
-            commandType = OmnipodCommandType.SET_BOLUS,
-            date = 900L,
-            bolusRecord = bolus
-        ).blockingGet()
+        val id = runBlocking {
+            history.createRecord(
+                commandType = OmnipodCommandType.SET_BOLUS,
+                date = 900L,
+                bolusRecord = bolus
+            )
+        }
 
         val saved = argumentCaptor<HistoryRecordEntity>()
-        verify(dao).save(saved.capture())
+        verifyBlocking(dao) { save(saved.capture()) }
         assertThat(id).isEqualTo(42L)
         assertThat(saved.firstValue.bolusRecord).isEqualTo(bolus)
         assertThat(saved.firstValue.date).isEqualTo(900L)
@@ -110,30 +111,11 @@ class O5HistoryTest {
     }
 
     @Test
-    fun `history reads shared records by id and in lists`() {
+    fun `history reads the shared records since a time`() {
         val source = entity(bolus = BolusRecord(0.2, BolusType.SMB))
         val expected = mapper.toDomain(source)
-        whenever(dao.byIdBlocking(42L)).thenReturn(source)
-        whenever(dao.all()).thenReturn(Single.just(listOf(source)))
-        whenever(dao.allSince(500L)).thenReturn(Single.just(listOf(source)))
+        whenever { dao.allSince(500L) }.thenReturn(listOf(source))
 
-        assertThat(history.getById(42L)).isEqualTo(expected)
-        assertThat(history.getRecords().blockingGet()).containsExactly(expected)
-        assertThat(history.getRecordsAfter(500L).blockingGet()).containsExactly(expected)
-    }
-
-    @Test
-    fun `history deletes each shared record without changing the entity`() {
-        val sources = listOf(
-            entity(bolus = BolusRecord(0.2, BolusType.BASAL_CORRECTION)),
-            entity(OmnipodCommandType.SET_TEMPORARY_BASAL, tempBasal = TempBasalRecord(30, 0.5)),
-            entity(OmnipodCommandType.SET_BASAL_PROFILE, basal = BasalValuesRecord(listOf(Profile.ProfileValue(0, 0.8))))
-        )
-        whenever(dao.delete(any())).thenReturn(Completable.complete())
-
-        sources.forEach { source ->
-            history.delete(mapper.toDomain(source)).blockingAwait()
-            verify(dao).delete(source)
-        }
+        assertThat(runBlocking { history.getRecordsAfter(500L) }).containsExactly(expected)
     }
 }

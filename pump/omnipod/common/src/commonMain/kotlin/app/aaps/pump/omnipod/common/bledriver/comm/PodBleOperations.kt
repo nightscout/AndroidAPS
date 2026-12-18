@@ -8,7 +8,7 @@ import kotlin.reflect.KClass
 
 /**
  * The link to a pod, for code that waits on a thread. An operation runs on the thread that calls it and reports to its
- * [PodEventSink]. [OmnipodBleManager] puts Rx around it for the drivers that use Rx.
+ * [PodEventSink].
  */
 interface PodBleOperations {
 

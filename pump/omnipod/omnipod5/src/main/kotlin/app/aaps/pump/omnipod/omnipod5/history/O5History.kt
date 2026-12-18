@@ -10,8 +10,6 @@ import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
 import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordEntity
 import dev.zacsweers.metro.Inject
-import io.reactivex.rxjava3.core.Single
-import io.reactivex.rxjava3.core.Completable
 
 @Inject
 class O5History(
@@ -19,7 +17,7 @@ class O5History(
     private val mapper: HistoryMapper
 ) {
 
-    fun recordSuccess(
+    suspend fun recordSuccess(
         commandType: OmnipodCommandType,
         date: Long = System.currentTimeMillis(),
         bolusRecord: BolusRecord? = null,
@@ -40,20 +38,20 @@ class O5History(
             initialResult = initialResult,
             resolvedResult = resolvedResult,
             resolvedAt = resolvedAt
-        ).blockingGet()
+        )
     }
 
-    fun recordFailure(commandType: OmnipodCommandType, date: Long = System.currentTimeMillis()) {
+    suspend fun recordFailure(commandType: OmnipodCommandType, date: Long = System.currentTimeMillis()) {
         createRecord(
             commandType = commandType,
             date = date,
             initialResult = InitialResult.FAILURE_SENDING,
             resolvedResult = ResolvedResult.FAILURE,
             resolvedAt = System.currentTimeMillis()
-        ).blockingGet()
+        )
     }
 
-    fun createRecord(
+    suspend fun createRecord(
         commandType: OmnipodCommandType,
         date: Long = System.currentTimeMillis(),
         initialResult: InitialResult = InitialResult.SENT,
@@ -63,7 +61,7 @@ class O5History(
         totalAmountDelivered: Double? = null,
         resolvedResult: ResolvedResult? = null,
         resolvedAt: Long? = null
-    ): Single<Long> = dao.save(
+    ): Long = dao.save(
         HistoryRecordEntity(
             createdAt = System.currentTimeMillis(),
             date = date,
@@ -78,45 +76,26 @@ class O5History(
         )
     )
 
-    fun getById(id: Long): HistoryRecord =
-        dao.byIdBlocking(id)?.let(mapper::toDomain)
-            ?: throw IllegalArgumentException("history entry [$id] not found")
-
-    fun markSuccess(id: Long): Completable =
+    suspend fun markSuccess(id: Long) {
         dao.markResolved(id, ResolvedResult.SUCCESS, System.currentTimeMillis())
+    }
 
-    fun markFailure(id: Long): Completable =
+    suspend fun markFailure(id: Long) {
         dao.markResolved(id, ResolvedResult.FAILURE, System.currentTimeMillis())
+    }
 
-    fun markSent(id: Long): Completable =
+    suspend fun markSent(id: Long) {
         dao.setInitialResult(id, InitialResult.SENT)
+    }
 
-    fun markSendingFailure(id: Long): Completable =
+    suspend fun markSendingFailure(id: Long) {
         dao.setInitialResult(id, InitialResult.FAILURE_SENDING)
+    }
 
-    fun setTotalAmountDelivered(id: Long, amount: Double?): Completable =
+    suspend fun setTotalAmountDelivered(id: Long, amount: Double?) {
         dao.setTotalAmountDelivered(id, amount)
+    }
 
-    fun delete(record: HistoryRecord): Completable =
-        dao.delete(
-            HistoryRecordEntity(
-                id = record.id,
-                createdAt = record.createdAt,
-                date = record.date,
-                commandType = record.commandType,
-                initialResult = record.initialResult,
-                tempBasalRecord = record.record as? TempBasalRecord,
-                bolusRecord = record.record as? BolusRecord,
-                basalProfileRecord = record.record as? BasalValuesRecord,
-                totalAmountDelivered = record.totalAmountDelivered,
-                resolvedResult = record.resolvedResult,
-                resolvedAt = record.resolvedAt
-            )
-        )
-
-    fun getRecords(): Single<List<HistoryRecord>> =
-        dao.all().map { records -> records.map(mapper::toDomain) }
-
-    fun getRecordsAfter(time: Long): Single<List<HistoryRecord>> =
-        dao.allSince(time).map { records -> records.map(mapper::toDomain) }
+    suspend fun getRecordsAfter(time: Long): List<HistoryRecord> =
+        dao.allSince(time).map(mapper::toDomain)
 }

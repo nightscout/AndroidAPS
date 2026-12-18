@@ -56,9 +56,7 @@ import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Observable
-import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -91,6 +89,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
@@ -139,14 +138,9 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
         doAnswer { raisedAt = it.getArgument(1); null }.whenever(preferences).put(eq(DashStringNonPreferenceKey.AlertsRaisedAt), any<String>())
         plugin = newPlugin()
-        whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
-            .thenReturn(Single.just(7L))
-        whenever(history.markSent(any())).thenReturn(Completable.complete())
-        whenever(history.markSuccess(any())).thenReturn(Completable.complete())
-        whenever(history.markSendingFailure(any())).thenReturn(Completable.complete())
-        whenever(history.markFailure(any())).thenReturn(Completable.complete())
-        whenever(history.setTotalAmountDelivered(any(), anyOrNull())).thenReturn(Completable.complete())
-        whenever(ble.connect()).thenReturn(Observable.empty())
+        whenever { history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }
+            .thenReturn(7L)
+        whenever(ble.connect(any(), any())).thenPlay(Observable.empty())
         whenever(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus outcome unknown")
         whenever(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unknown")
         whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal outcome unknown")
@@ -209,7 +203,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     private fun respondToTimeCommands() {
         var delivery = state.deliveryStatus ?: DeliveryStatus.BASAL_ACTIVE
         var acceptedSequence = state.sequenceNumberOfLastProgrammingCommand?.toInt() ?: 0
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.defer {
                 when (command) {
@@ -241,8 +235,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.sameTimeZone).isTrue()
         assertThat(state.timeChangeInProgress).isFalse()
         assertThat(loopAllowed()).isTrue()
-        verify(ble).sendCommand(argThat { this is ProgramBasalCommand }, any())
-        verify(ble, never()).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        verify(ble).sendCommand(argThat { this is ProgramBasalCommand }, any(), any())
+        verify(ble, never()).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
     }
 
     @ParameterizedTest
@@ -260,7 +254,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
         assertThat(result.success).isTrue()
         assertThat(state.activeTempBasalRate).isNull()
-        verify(ble, never()).sendCommand(argThat { this is ProgramTempBasalCommand }, any())
+        verify(ble, never()).sendCommand(argThat { this is ProgramTempBasalCommand }, any(), any())
         assertThat(state.timeChangeInProgress).isFalse()
     }
 
@@ -288,7 +282,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     fun `a denied time update keeps the loop blocked for a retry`() = runBlocking<Unit> {
         prepareTimeChange()
         respondToTimeCommands()
-        whenever(ble.sendCommand(argThat { this is ProgramBasalCommand }, any())).thenReturn(Observable.error(IllegalStateException("denied")))
+        whenever(ble.sendCommand(argThat { this is ProgramBasalCommand }, any(), any())).thenPlay(Observable.error(IllegalStateException("denied")))
 
         val result = plugin.executeCustomCommand(CommandHandleTimeChange(false))
 
@@ -308,7 +302,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         plugin.executeCustomCommand(CommandHandleTimeChange(false))
 
         assertThat(state.deliverySuspended).isTrue()
-        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand || this is SuspendDeliveryCommand }, any())
+        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand || this is SuspendDeliveryCommand }, any(), any())
     }
 
     @Test
@@ -319,7 +313,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
         plugin.executeCustomCommand(CommandHandleTimeChange(false))
 
-        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand || this is SuspendDeliveryCommand }, any())
+        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand || this is SuspendDeliveryCommand }, any(), any())
     }
 
     @Test
@@ -364,7 +358,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     private fun stubBolusDelivery(beforeSend: () -> Unit = {}, onStatus: () -> Unit = {}) {
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.defer {
                 val pending = requireNotNull(state.pendingDoseCommand)
@@ -459,12 +453,12 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.comment).isEqualTo("Bolus outcome unknown")
         assertThat(state.pendingDoseCommand).isNotNull()
         assertThat(state.lastBolusDeliveredUnits).isNull()
-        verify(history, never()).markSuccess(any())
+        verifyBlocking(history, never()) { markSuccess(any()) }
         verify(progress, atLeastOnce()).updateProgress(
             eq(99), eq(TextRef.AndroidRes(O5R.string.omnipod_5_checking_delivery_status)), eq(PumpInsulin(1.0))
         )
         verify(progress, never()).updateProgress(eq(100))
-        verify(ble, times(5)).sendCommand(argThat { this is GetStatusCommand }, any())
+        verify(ble, times(5)).sendCommand(argThat { this is GetStatusCommand }, any(), any())
     }
 
     @Test
@@ -475,7 +469,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             clock += it.milliseconds
             if (start.elapsedNow() >= 10.seconds) plugin.stopBolusDelivering()
         }
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             val pending = requireNotNull(state.pendingDoseCommand)
             val response = when (command) {
@@ -494,8 +488,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(start.elapsedNow()).isEqualTo(10.seconds)
         assertThat(result.bolusDelivered).isWithin(0.00001).of(0.25)
         assertThat(state.pendingDoseCommand).isNull()
-        verify(ble).sendCommand(argThat { this is StopDeliveryCommand }, any())
-        verify(ble, never()).sendCommand(argThat { this is GetStatusCommand }, any())
+        verify(ble).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
+        verify(ble, never()).sendCommand(argThat { this is GetStatusCommand }, any(), any())
     }
 
     @Test
@@ -546,7 +540,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         var remainingPulses = 0
         var bolusRuns = false
         state.updateFromDefaultStatusResponse(status(lastSequence, DeliveryStatus.BASAL_ACTIVE))
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.defer {
                 sent += command
@@ -586,7 +580,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     @Test
     fun `lost temp response restores original type and delivery once`() = runBlocking<Unit> {
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.just<PodEvent>(PodEvent.CommandSent(command))
                 .concatWith(Observable.error(IllegalStateException("Response lost")))
@@ -609,7 +603,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             eq(pending.startedAt), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
             eq(PumpSync.TemporaryBasalType.EMULATED_PUMP_SUSPEND), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
         )
-        verify(history).markSuccess(7L)
+        verifyBlocking(history) { markSuccess(7L) }
     }
 
     @Test
@@ -638,7 +632,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         state.updateFromDefaultStatusResponse(status(0, DeliveryStatus.SUSPENDED))
         val profile = mock<PumpProfile>()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.7), Profile.ProfileValue(43200, 1.2)))
-        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Response lost")))
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("Response lost")))
         assertThat(plugin.setNewBasalProfile(profile).success).isFalse()
         val pending = state.pendingDoseCommand!!
         val requested = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
@@ -657,10 +651,10 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     private suspend fun profileWriteWithLostSuspendAnswer(profile: PumpProfile): O5PodStateManager.PendingDoseCommand {
         state.activationProgress = ActivationProgress.COMPLETED
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.7)))
-        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Response lost")))
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("Response lost")))
         assertThat(plugin.setNewBasalProfile(profile).success).isFalse()
-        verify(ble).sendCommand(argThat { this is SuspendDeliveryCommand }, any())
-        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand }, any())
+        verify(ble).sendCommand(argThat { this is SuspendDeliveryCommand }, any(), any())
+        verify(ble, never()).sendCommand(argThat { this is ProgramBasalCommand }, any(), any())
         return state.pendingDoseCommand!!
     }
 
@@ -685,7 +679,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(pending.startedAt), eq(PumpType.OMNIPOD_5), eq("12345")
         )
         // The history entry belongs to the profile write, and that write failed.
-        verify(history, never()).markSuccess(any())
+        verifyBlocking(history, never()) { markSuccess(any()) }
 
         // The core asks for the profile again while this is false. That write starts the pod, without a second suspend.
         assertThat(plugin.isThisProfileSet(profile)).isFalse()
@@ -693,7 +687,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(plugin.setNewBasalProfile(profile).success).isTrue()
         assertThat(plugin.isSuspended()).isFalse()
         assertThat(plugin.isThisProfileSet(profile)).isTrue()
-        verify(ble, times(1)).sendCommand(argThat { this is SuspendDeliveryCommand }, any())
+        verify(ble, times(1)).sendCommand(argThat { this is SuspendDeliveryCommand }, any(), any())
     }
 
     @Test
@@ -714,7 +708,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     fun `a suspend on its own whose answer is lost is recorded with its history entry`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
         whenever(rh.gs(R.string.omnipod_common_error_failed_to_suspend_delivery)).thenReturn("Suspend failed")
-        whenever(ble.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Response lost")))
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("Response lost")))
 
         assertThat(plugin.executeCustomCommand(CommandSuspendDelivery()).success).isFalse()
         val pending = state.pendingDoseCommand!!
@@ -726,7 +720,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(plugin.isSuspended()).isTrue()
-        verify(history).markSuccess(7L)
+        verifyBlocking(history) { markSuccess(7L) }
     }
 
     @Test
@@ -742,7 +736,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         plugin.reconcilePendingDose()
         assertThat(state.basalProgram).isEqualTo(old)
         assertThat(state.pendingDoseCommand).isNull()
-        verify(history).markFailure(7L)
+        verifyBlocking(history) { markFailure(7L) }
         verify(sync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
     }
 
@@ -770,7 +764,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(state.activeTempBasalRate).isNull()
         verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
-        verify(history).markFailure(7L)
+        verifyBlocking(history) { markFailure(7L) }
     }
 
     /**
@@ -779,7 +773,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
      */
     private fun loseTempBasalAnswerWithAnActiveAlert() {
         state.updateFromDefaultStatusResponse(status(0, DeliveryStatus.BASAL_ACTIVE, alerts = 0x01))
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             when (val command = it.getArgument<Command>(0)) {
                 // The pod gets the temp basal (sequence 1), but its answer is lost.
                 is ProgramTempBasalCommand -> Observable.just<PodEvent>(PodEvent.CommandSent(command))
@@ -813,7 +807,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             eq(pending.startedAt), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
             eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
         )
-        verify(history).markSuccess(7L)
+        verifyBlocking(history) { markSuccess(7L) }
     }
 
     @Test
@@ -828,7 +822,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(state.activeTempBasalRate).isNull()
         verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
-        verify(history, never()).markSuccess(7L)
+        verifyBlocking(history, never()) { markSuccess(7L) }
     }
 
     /**
@@ -848,7 +842,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.comment).isEqualTo("Earlier dose unknown")
         assertThat(state.pendingDoseCommand).isEqualTo(pending)
-        verify(ble, never()).sendCommand(argThat { this is SilenceAlertsCommand || this is ProgramBeepsCommand }, any())
+        verify(ble, never()).sendCommand(argThat { this is SilenceAlertsCommand || this is ProgramBeepsCommand }, any(), any())
     }
 
     /**
@@ -870,7 +864,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             tempBasalType = PumpSync.TemporaryBasalType.NORMAL
         )
         val sent = mutableListOf<Command>()
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.defer {
                 sent += command
@@ -908,7 +902,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.comment).isEqualTo("Earlier dose unknown")
         assertThat(state.syncedAlertSettings).isNull()
-        verify(ble, never()).sendCommand(any(), any())
+        verify(ble, never()).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -921,7 +915,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.comment).isEqualTo("Earlier dose unknown")
         assertThat(state.suspendAlertsEnabled).isTrue()
-        verify(ble, never()).sendCommand(any(), any())
+        verify(ble, never()).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -933,7 +927,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.25)
         verify(sync, times(1)).syncBolusWithPumpId(eq(1000L), argThat<PumpInsulin> { cU > 0.24 && cU < 0.26 }, eq(BS.Type.SMB), eq(7L), any(), any())
-        verify(history).markSuccess(8L)
+        verifyBlocking(history) { markSuccess(8L) }
     }
 
     @Test
@@ -953,7 +947,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         plugin.reconcilePendingDose()
         assertThat(state.pendingDoseCommand).isNull()
         verify(sync).syncBolusWithPumpId(eq(1000L), argThat<PumpInsulin> { cU == 0.0 }, eq(BS.Type.SMB), eq(7L), any(), any())
-        verify(history).markFailure(7L)
+        verifyBlocking(history) { markFailure(7L) }
     }
 
     @Test
@@ -963,7 +957,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         plugin.reconcilePendingDose()
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(1.0)
-        verify(history, never()).markSuccess(8L)
+        verifyBlocking(history, never()) { markSuccess(8L) }
     }
 
     @Test
@@ -984,7 +978,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         plugin.reconcilePendingDose()
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.4)
-        verify(history).markSuccess(8L)
+        verifyBlocking(history) { markSuccess(8L) }
     }
 
     @ParameterizedTest
@@ -1008,7 +1002,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.cumulativeBolusPulsesDelivered).isEqualTo(8.toShort())
         assertThat(state.pendingDoseCommand).isNull()
         verify(sync).syncBolusWithPumpId(eq(1000L), argThat<PumpInsulin> { cU > 0.39 && cU < 0.41 }, eq(BS.Type.SMB), eq(7L), any(), any())
-        verify(history).markSuccess(8L)
+        verifyBlocking(history) { markSuccess(8L) }
     }
 
     @Test
@@ -1053,8 +1047,9 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         state.updateFromDefaultStatusResponse(status(4, DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, 16))
         state.updateFromDefaultStatusResponse(status(4, DeliveryStatus.BASAL_ACTIVE))
         assertThat(state.cumulativeBolusPulsesDelivered).isEqualTo(20.toShort())
-        whenever(history.setTotalAmountDelivered(eq(7L), anyOrNull()))
-            .thenReturn(Completable.error(IllegalStateException("Store unavailable")), Completable.complete())
+        whenever { history.setTotalAmountDelivered(eq(7L), anyOrNull()) }
+            .thenThrow(IllegalStateException("Store unavailable"))
+            .thenReturn(Unit)
         assertThrows<IllegalStateException> { runBlocking { plugin.reconcilePendingDose() } }
         assertThat(state.pendingDoseCommand!!.accountedBolusPulses).isEqualTo(20)
         state.updateFromDefaultStatusResponse(status(4, DeliveryStatus.BASAL_ACTIVE))
@@ -1074,13 +1069,11 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         val statusStarted = CountDownLatch(1)
         val statusCommandEntered = CountDownLatch(1)
 
-        whenever(history.setTotalAmountDelivered(any(), anyOrNull())).thenReturn(
-            Completable.fromAction {
-                accountingEntered.countDown()
-                check(allowAccounting.await(CONCURRENCY_TIMEOUT_MS, TimeUnit.MILLISECONDS))
-            }
-        )
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever { history.setTotalAmountDelivered(any(), anyOrNull()) }.thenAnswer {
+            accountingEntered.countDown()
+            check(allowAccounting.await(CONCURRENCY_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+        }
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             when (command) {
                 is ProgramBolusCommand -> {
@@ -1146,7 +1139,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         val allowProgram = CountDownLatch(1)
         val statusCommandEntered = CountDownLatch(1)
 
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             when (command) {
                 is ProgramBolusCommand -> {
@@ -1208,7 +1201,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         val scopeJob = SupervisorJob()
         val testScope = CoroutineScope(scopeJob + Dispatchers.IO)
 
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             when (command) {
                 is ProgramBolusCommand -> Observable.defer {
@@ -1272,14 +1265,14 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             assertThat(state.pendingDoseCommand).isNull()
             assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.05)
             assertThat(state.cumulativeBolusPulsesDelivered).isEqualTo(1.toShort())
-            verify(history, times(1)).setTotalAmountDelivered(eq(7L), eq(0.05))
+            verifyBlocking(history, times(1)) { setTotalAmountDelivered(eq(7L), eq(0.05)) }
             // The expected and final amounts update the same pump record; recovery adds neither.
             verify(sync, times(2)).syncBolusWithPumpId(
                 any(), argThat<PumpInsulin> { cU == 0.05 }, any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
             )
-            verify(ble, times(1)).sendCommand(argThat { this is ProgramBolusCommand }, any())
-            verify(ble, times(1)).sendCommand(argThat { this is StopDeliveryCommand }, any())
-            verify(ble, times(2)).sendCommand(argThat { this is GetStatusCommand }, any())
+            verify(ble, times(1)).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
+            verify(ble, times(1)).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
+            verify(ble, times(2)).sendCommand(argThat { this is GetStatusCommand }, any(), any())
         } finally {
             allowResponse.countDown()
             withTimeout(CONCURRENCY_TIMEOUT_MS) {
@@ -1296,7 +1289,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         val allowProgram = CountDownLatch(1)
         val stopCommandEntered = CountDownLatch(1)
 
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             when (command) {
                 is ProgramBolusCommand -> {
@@ -1328,7 +1321,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             allowProgram.countDown()
             withTimeout(CONCURRENCY_TIMEOUT_MS) { bolus.await() }
             assertThat(stopCommandEntered.await(CONCURRENCY_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
-            verify(ble).sendCommand(argThat { this is StopDeliveryCommand }, any())
+            verify(ble).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
         } finally {
             allowProgram.countDown()
         }
@@ -1359,7 +1352,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             }
             queueResult.await().also { queueCallerReturned.complete(it) }
         }
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             when (command) {
                 is ProgramTempBasalCommand -> {
@@ -1413,7 +1406,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             assertThat(state.lastBolusDeliveredUnits).isWithin(0.00001).of(0.05)
             assertThat(state.cumulativeBolusPulsesDelivered).isEqualTo(0.toShort())
             verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
-            verify(ble, times(1)).sendCommand(argThat { this is ProgramBolusCommand }, any())
+            verify(ble, times(1)).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
             verify(queue, times(1)).customCommand(any())
         } finally {
             allowCorrection.countDown()
@@ -1427,7 +1420,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     @ParameterizedTest
     @EnumSource(value = BS.Type::class, names = ["NORMAL", "SMB"])
     fun `normal response saves acceptance before cancellation with lost stop responses`(type: BS.Type) = runBlocking<Unit> {
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBolusCommand) {
                 val response = status(1, DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, 10)
@@ -1456,7 +1449,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     @Test
     fun `successful write without response keeps SMB unknown rather than accepted`() = runBlocking<Unit> {
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.just<PodEvent>(PodEvent.CommandSent(command)).concatWith(Observable.error(IllegalStateException("Response lost")))
         }
@@ -1475,7 +1468,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     @Test
     fun `cancel requested during lost program response sends stops but does not invent acceptance`() = runBlocking<Unit> {
         useBolusClock()
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBolusCommand) {
                 plugin.stopBolusDelivering()
@@ -1491,7 +1484,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         }
         plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.5 })
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
-        verify(ble, times(5)).sendCommand(argThat { this is StopDeliveryCommand }, any())
+        verify(ble, times(5)).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
 
         state.updateFromDefaultStatusResponse(status(3, DeliveryStatus.BASAL_ACTIVE, 4))
         plugin.reconcilePendingDose()
@@ -1504,7 +1497,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     @Test
     fun `normal temp and profile responses use the same confirmation state`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             val delivery = when (command) {
                 is ProgramBasalCommand -> DeliveryStatus.BASAL_ACTIVE
@@ -1596,7 +1589,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         var lastSequence = (state.msgSequenceNumber.toInt() + 15) and 0x0f
         var delivery = deliveryBefore
         state.updateFromDefaultStatusResponse(status(lastSequence, delivery))
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.defer {
                 if (command is GetStatusCommand) {
@@ -1635,8 +1628,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.enacted).isTrue()
         assertThat(result.bolusDelivered).isWithin(0.00001).of(1.0)
         assertThat(state.pendingDoseCommand).isNull()
-        verify(history).markSuccess(7L)
-        verify(history, never()).markFailure(any())
+        verifyBlocking(history) { markSuccess(7L) }
+        verifyBlocking(history, never()) { markFailure(any()) }
     }
 
     @Test
@@ -1650,7 +1643,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         assertThat(state.pendingDoseCommand).isNull()
-        verify(history).markFailure(7L)
+        verifyBlocking(history) { markFailure(7L) }
         verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
     }
 
@@ -1664,7 +1657,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         var running = false
         var remaining = 0
         var toLose = unanswered
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             Observable.defer {
                 sent += command
@@ -1769,7 +1762,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     private fun loseBolusAnswerAndThePod(): Int {
         val sequenceBefore = (state.msgSequenceNumber.toInt() + 15) and 0x0f
         state.updateFromDefaultStatusResponse(status(sequenceBefore, DeliveryStatus.BASAL_ACTIVE))
-        whenever(ble.sendCommand(any(), any())).thenAnswer {
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBolusCommand) {
                 // A lost answer shows only after the wait for it. The record of the bolus is stored in that time.
@@ -1799,7 +1792,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNotNull()
         assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
         verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU > 0.99 && cU < 1.01 }, any(), eq(7L), any(), any())
-        verify(history, never()).markFailure(any())
+        verifyBlocking(history, never()) { markFailure(any()) }
     }
 
     @Test
@@ -1832,7 +1825,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(alerts.activeKinds()).isEmpty()
         verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
-        verify(history).markFailure(7L)
+        verifyBlocking(history) { markFailure(7L) }
     }
 
     @Test
@@ -1847,8 +1840,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.absolute).isEqualTo(0.7)
         assertThat(state.activeTempBasalRate).isEqualTo(0.7)
         assertThat(state.pendingDoseCommand).isNull()
-        verify(history).markSuccess(7L)
-        verify(history, never()).markFailure(any())
+        verifyBlocking(history) { markSuccess(7L) }
+        verifyBlocking(history, never()) { markFailure(any()) }
     }
 
     @Test
@@ -1860,7 +1853,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
         assertThat(result.success).isFalse()
         assertThat(state.pendingDoseCommand).isNull()
-        verify(history).markFailure(7L)
+        verifyBlocking(history) { markFailure(7L) }
         verify(sync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
     }
 
@@ -1890,7 +1883,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(alerts.raised.map { it.kind }).doesNotContain(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
         verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
-        verify(ble, never()).sendCommand(any<ProgramTempBasalCommand>(), any())
+        verify(ble, never()).sendCommand(any<ProgramTempBasalCommand>(), any(), any())
     }
 
     @Test
@@ -1907,7 +1900,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.enacted).isTrue()
         assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5))
         assertThat(state.pendingDoseCommand).isNull()
-        verify(history, never()).markFailure(any())
+        verifyBlocking(history, never()) { markFailure(any()) }
     }
 
     @Test
@@ -1966,7 +1959,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.bolusDelivered).isWithin(0.00001).of(0.35)
         assertThat(state.pendingDoseCommand).isNull()
-        verify(ble).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        verify(ble).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
     }
 
     @Test
@@ -1979,7 +1972,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.comment).isEqualTo("Too small")
         assertThat(state.pendingDoseCommand).isNull()
-        verify(history, never()).createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
-        verify(ble, never()).sendCommand(any(), any())
+        verifyBlocking(history, never()) { createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }
+        verify(ble, never()).sendCommand(any(), any(), any())
     }
 }

@@ -30,8 +30,6 @@ dependencies {
     implementation(project(":pump:omnipod:emulator"))
 
     api(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.rxjava3)
-    implementation(libs.kotlinx.coroutines.rx3)
 
     implementation(libs.jetbrains.compose.ui.tooling.preview)
     debugImplementation(libs.jetbrains.compose.ui.tooling)

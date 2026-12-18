@@ -10,6 +10,9 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
+import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetVersionCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramAlertsCommand
@@ -34,13 +37,15 @@ import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.definition.O5_FIXED_NONCE
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.util.I8n
-import kotlinx.coroutines.rx3.await
 import app.aaps.pump.omnipod.common.R as CommonR
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * The activation of a new pod: pairing and priming, then the basal program and the cannula. [O5PumpPlugin] runs the
@@ -70,6 +75,18 @@ internal class O5PodActivation(
 
     private fun nextSeq(): Short = podStateManager.msgSequenceNumber.toShort()
 
+    /**
+     * Runs one step on the pod link to its end, on this thread. As with the Rx `await()` before, a cancel of the caller
+     * shows only after the step.
+     */
+    private suspend fun podStep(operation: (PodEventSink) -> Unit) {
+        runPodOperation(operation = operation)
+        currentCoroutineContext().ensureActive()
+    }
+
+    private suspend fun connect() =
+        podStep { bleManager.connect(ConnectionWaitCondition(timeoutMs = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS), it) }
+
     /** The first part: pair the pod and prime it. */
     suspend fun initializePod(): PumpEnactResult {
         bleManager.isActivationRunning = true
@@ -83,7 +100,7 @@ internal class O5PodActivation(
                 podStateManager.reset()
             }
             if (podStateManager.ltk == null) {
-                bleManager.pairNewPod().ignoreElements().await()
+                podStep { bleManager.pairNewPod(it) }
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.GOT_POD_VERSION)) {
@@ -91,13 +108,13 @@ internal class O5PodActivation(
                     .setUniqueId(GetVersionCommand.DEFAULT_UNIQUE_ID)
                     .setSequenceNumber(nextSeq())
                     .build()
-                bleManager.sendCommand(cmd, VersionResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, VersionResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 podStateManager.activationProgress = ActivationProgress.GOT_POD_VERSION
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.AID_SETUP)) {
-                bleManager.sendAidSetupCommands().await()
+                podStep { bleManager.sendAidSetupCommands() }
                 podStateManager.activationProgress = ActivationProgress.AID_SETUP
             }
 
@@ -109,7 +126,7 @@ internal class O5PodActivation(
                     .setPodSequenceNumber(requireNotNull(podStateManager.podSequenceNumber) { "Missing podSequenceNumber" }.toInt())
                     .setInitializationTime(System.currentTimeMillis())
                     .build()
-                bleManager.sendCommand(cmd, SetUniqueIdResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, SetUniqueIdResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 podStateManager.activationProgress = ActivationProgress.SET_UNIQUE_ID
             }
@@ -131,7 +148,7 @@ internal class O5PodActivation(
                             )
                         )
                         .build()
-                    bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                    podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                     ensureActivationTimeNotExceeded()
                 }
                 podStateManager.activationProgress = ActivationProgress.PROGRAMMED_LOW_RESERVOIR_ALERTS
@@ -151,13 +168,13 @@ internal class O5PodActivation(
                         )
                     )
                     .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 podStateManager.activationProgress = ActivationProgress.REPROGRAMMED_LUMP_OF_COAL_ALERT
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PRIMING)) {
-                bleManager.connect().ignoreElements().await()
+                connect()
                 val firstPrimeBolusVolume = requireNotNull(podStateManager.firstPrimeBolusVolume) { "Missing firstPrimeBolusVolume" }
                 val primePulseRate = requireNotNull(podStateManager.primePulseRate) { "Missing primePulseRate" }
                 val cmd = ProgramBolusCommand.Builder()
@@ -169,7 +186,7 @@ internal class O5PodActivation(
                     .setProgramReminder(ProgramReminder(atStart = false, atEnd = false, atInterval = 0))
                     .setO5BolusInfo(mealUnits = 0.0, correctionUnits = 0.0)
                     .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 podStateManager.activationProgress = ActivationProgress.PRIMING
             }
@@ -181,13 +198,13 @@ internal class O5PodActivation(
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PRIME_COMPLETED)) {
-                bleManager.connect().ignoreElements().await()
+                connect()
                 val cmd = GetStatusCommand.Builder()
                     .setUniqueId(requirePodId())
                     .setSequenceNumber(nextSeq())
                     .setStatusResponseType(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)
                     .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 check(podStateManager.podStatus == PodStatus.CLUTCH_DRIVE_ENGAGED) {
                     "Unexpected Pod status: got ${podStateManager.podStatus}, expected CLUTCH_DRIVE_ENGAGED"
@@ -222,7 +239,7 @@ internal class O5PodActivation(
                     .setProgramReminder(ProgramReminder(atStart = basalBeeps, atEnd = false, atInterval = 0))
                     .setCurrentTime(System.currentTimeMillis())
                     .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 // Stored at once, with the step. A later part of this step can fail, and the profile can change before
                 // the retry. The retry does not send the program again, so the program of the new profile is not the
                 // one on the pod. When they differ, the profile is written again after the activation.
@@ -240,13 +257,13 @@ internal class O5PodActivation(
                     .setMultiCommandFlag(true)
                     .setAlertConfigurations(buildO5ExpirationAlerts(podStateManager, preferences, aapsLogger))
                     .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 podStateManager.activationProgress = ActivationProgress.UPDATED_EXPIRATION_ALERTS
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.INSERTING_CANNULA)) {
-                bleManager.connect().ignoreElements().await()
+                connect()
                 val secondPrimeBolusVolume = requireNotNull(podStateManager.secondPrimeBolusVolume) { "Missing secondPrimeBolusVolume" }
                 val primePulseRate = requireNotNull(podStateManager.primePulseRate) { "Missing primePulseRate" }
                 val cmd = ProgramBolusCommand.Builder()
@@ -258,7 +275,7 @@ internal class O5PodActivation(
                     .setProgramReminder(ProgramReminder(atStart = false, atEnd = false, atInterval = 0))
                     .setO5BolusInfo(mealUnits = 0.0, correctionUnits = 0.0)
                     .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 podStateManager.activationProgress = ActivationProgress.INSERTING_CANNULA
             }
@@ -270,13 +287,13 @@ internal class O5PodActivation(
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.CANNULA_INSERTED)) {
-                bleManager.connect().ignoreElements().await()
+                connect()
                 val cmd = GetStatusCommand.Builder()
                     .setUniqueId(requirePodId())
                     .setSequenceNumber(nextSeq())
                     .setStatusResponseType(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)
                     .build()
-                bleManager.sendCommand(cmd, DefaultStatusResponse::class).ignoreElements().await()
+                podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 ensureActivationTimeNotExceeded()
                 check(podStateManager.podStatus == PodStatus.RUNNING_ABOVE_MIN_VOLUME) {
                     "Unexpected Pod status: got ${podStateManager.podStatus}, expected RUNNING_ABOVE_MIN_VOLUME"

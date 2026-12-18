@@ -20,6 +20,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.shared.tests.RecordingAlerts
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.verification.VerificationMode
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -63,9 +64,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Observable
-import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
@@ -144,14 +143,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(rh.gs(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Basal profile update is uncertain")
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description)).thenReturn("Pod Fault: %1\$03d %2\$s")
         whenever(rh.gs(R.string.omnipod_common_pdm_ref)).thenReturn("Ref: %1\$s")
-        whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Single.just(1L))
-        whenever(history.markSent(any())).thenReturn(Completable.complete())
-        whenever(history.markSuccess(any())).thenReturn(Completable.complete())
-        whenever(history.markSendingFailure(any())).thenReturn(Completable.complete())
-        whenever(history.markFailure(any())).thenReturn(Completable.complete())
-        whenever(history.setTotalAmountDelivered(any(), anyOrNull())).thenReturn(Completable.complete())
+        whenever { history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }.thenReturn(1L)
         // A command that opens the link itself finds it open.
-        whenever(bleManager.connect()).thenReturn(Observable.empty())
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
     }
 
 
@@ -294,7 +288,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         assertThat(result.bolusDelivered).isEqualTo(0.0)
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -312,7 +306,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
 
@@ -336,20 +330,20 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
 
     @Test
     fun `executeCustomCommand pairs a new pod for CommandPairNewPod`() {
-        whenever(bleManager.pairNewPod()).thenReturn(Observable.empty<PodEvent>())
+        whenever(bleManager.pairNewPod(any())).thenPlay(Observable.empty<PodEvent>())
 
         val result = plugin.executeCustomCommand(CommandPairNewPod())
 
         assertThat(result).isNotNull()
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
-        verify(bleManager).pairNewPod()
+        verify(bleManager).pairNewPod(any())
     }
 
     @Test
@@ -368,13 +362,13 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `executeCustomCommand deactivates the pod for CommandDeactivatePod`() {
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
-        verify(bleManager).sendCommand(any(), any())
+        verify(bleManager).sendCommand(any(), any(), any())
         verify(bleManager).removeBond()
         verify(podStateManager).reset()
     }
@@ -450,7 +444,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         var deactivated = false
         whenever(podStateManager.isPodKaput).thenAnswer { deactivated }
         val sentCommands = mutableListOf<Command>()
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             sentCommands += command
             if (command is DeactivateCommand) deactivated = true
@@ -481,7 +475,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         // The queue counts the deactivation that runs
         whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
         val sentCommands = mutableListOf<Command>()
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             sentCommands += command
             if (command is GetStatusCommand) {
@@ -500,8 +494,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(sentCommands[0]).isInstanceOf(GetStatusCommand::class.java)
         assertThat(sentCommands[1]).isInstanceOf(DeactivateCommand::class.java)
         val order = inOrder(bleManager, podStateManager)
-        order.verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class))
-        order.verify(bleManager).sendCommand(argThat { this is DeactivateCommand }, any())
+        order.verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class), any())
+        order.verify(bleManager).sendCommand(argThat { this is DeactivateCommand }, any(), any())
         order.verify(podStateManager).reset()
         // The user is already changing the pod: no alert, but the history says why insulin stopped
         assertThat(alerts.raised).isEmpty()
@@ -517,7 +511,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podStatus).thenAnswer { if (faulted) PodStatus.ALARM else PodStatus.RUNNING_ABOVE_MIN_VOLUME }
         whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
         val sentCommands = mutableListOf<Command>()
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             sentCommands += command
             if (command is DeactivateCommand) {
@@ -534,7 +528,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(sentCommands).hasSize(2)
         assertThat(sentCommands[0]).isInstanceOf(DeactivateCommand::class.java)
         assertThat(sentCommands[1]).isInstanceOf(GetStatusCommand::class.java)
-        verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class))
+        verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class), any())
         verify(bleManager, never()).removeBond()
         verify(podStateManager, never()).reset()
     }
@@ -555,7 +549,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.alarmType).thenReturn(alarm)
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn("Pod Fault: 049 $alarm")
         whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             if (it.getArgument<Command>(0) is DeactivateCommand) {
                 deactivated = true
                 Observable.error<PodEvent>(MessageIOException("Could not read response: the pod reported a fault"))
@@ -589,7 +583,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             else -> error("Unknown deactivation condition: $condition")
         }
         val sentCommands = mutableListOf<Command>()
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             sentCommands += it.getArgument<Command>(0)
             Observable.empty<PodEvent>()
         }
@@ -606,14 +600,14 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
-        whenever(bleManager.sendCommand(any(), any()))
-            .thenReturn(Observable.error(RuntimeException("cancel all failed")))
+        whenever(bleManager.sendCommand(any(), any(), any()))
+            .thenPlay(Observable.error(RuntimeException("cancel all failed")))
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
         assertThat(result!!.success).isFalse()
-        verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any())
-        verify(bleManager, never()).sendCommand(argThat { this is DeactivateCommand }, any())
+        verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
+        verify(bleManager, never()).sendCommand(argThat { this is DeactivateCommand }, any(), any())
         verify(bleManager, never()).removeBond()
         verify(podStateManager, never()).reset()
     }
@@ -624,9 +618,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
         whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
-        whenever(bleManager.sendCommand(any(), any()))
-            .thenReturn(Observable.empty<PodEvent>())
-            .thenReturn(Observable.error(RuntimeException("deactivation failed")))
+        whenever(bleManager.sendCommand(any(), any(), any()))
+            .thenPlay(Observable.empty<PodEvent>())
+            .thenPlay(Observable.error(RuntimeException("deactivation failed")))
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
@@ -653,13 +647,13 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `executeCustomCommand silences alerts for CommandSilenceAlerts when there are active alerts`() {
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.activeAlerts).thenReturn(java.util.EnumSet.of(AlertType.LOW_RESERVOIR))
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = plugin.executeCustomCommand(CommandSilenceAlerts())
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
-        verify(bleManager).sendCommand(any(), any())
+        verify(bleManager).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -670,32 +664,32 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result!!.success).isFalse()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @Test
     fun `executeCustomCommand suspends delivery for CommandSuspendDelivery`() {
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = plugin.executeCustomCommand(CommandSuspendDelivery())
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
-        verify(bleManager).sendCommand(any(), any())
+        verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).deliverySuspended = true
     }
 
     @Test
     fun `executeCustomCommand plays a test beep for CommandPlayTestBeep`() {
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = plugin.executeCustomCommand(CommandPlayTestBeep())
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
-        verify(bleManager).sendCommand(any(), any())
+        verify(bleManager).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -709,7 +703,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
             assertThat(result!!.success).isFalse()
             assertThat(result.enacted).isFalse()
-            verify(bleManager, never()).sendCommand(any(), any())
+            verify(bleManager, never()).sendCommand(any(), any(), any())
         }
     }
 
@@ -724,7 +718,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
             assertThat(result!!.success).isFalse()
             assertThat(result.enacted).isFalse()
-            verify(bleManager, never()).sendCommand(any(), any())
+            verify(bleManager, never()).sendCommand(any(), any(), any())
         }
     }
 
@@ -874,7 +868,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -885,7 +879,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -896,13 +890,13 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podLifeInHours).thenReturn(80.toShort())
         whenever(podStateManager.minutesSinceActivation).thenReturn(60.toShort())
         whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
-        verify(bleManager).sendCommand(any(), any())
+        verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).syncedAlertSettings = any()
     }
 
@@ -914,20 +908,20 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @Test
     fun `executeCustomCommand silences the pod for CommandDisableSuspendAlerts when armed`() {
         whenever(podStateManager.suspendAlertsEnabled).thenReturn(true)
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh))
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
-        verify(bleManager).sendCommand(any(), any())
+        verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).suspendAlertsEnabled = false
     }
 
@@ -937,19 +931,19 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @Test
     fun `zero temp basal allows a correction within 5 minutes of a bolus - same as Dash`() {
         stubBasalCorrectionDrift(0.0)
         whenever(podStateManager.lastBolusStartTime).thenReturn(System.currentTimeMillis())
-        whenever(bleManager.sendCommand(argThat { this is ProgramBolusCommand }, any()))
-            .thenReturn(Observable.error(IllegalStateException("Correction command not sent")))
+        whenever(bleManager.sendCommand(argThat { this is ProgramBolusCommand }, any(), any()))
+            .thenPlay(Observable.error(IllegalStateException("Correction command not sent")))
 
         plugin.executeCustomCommand(CommandDeliverBasalCorrection())
 
-        verify(bleManager).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        verify(bleManager).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
     }
 
     @Test
@@ -961,7 +955,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
         verify(podStateManager, never()).lastBasalCorrectionTime = anyOrNull()
     }
 
@@ -972,7 +966,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
 
         assertThat(result!!.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -985,8 +979,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         val commands = inOrder(bleManager)
-        commands.verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any())
-        commands.verify(bleManager).sendCommand(argThat { this is ProgramTempBasalCommand }, any())
+        commands.verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
+        commands.verify(bleManager).sendCommand(argThat { this is ProgramTempBasalCommand }, any(), any())
         commands.verifyNoMoreInteractions()
         verify(commandQueue, after(500).never()).customCommand(any())
         verify(podStateManager, never()).lastBasalCorrectionTime = anyOrNull()
@@ -1003,10 +997,10 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         // No wait: the correction is in the queue before the command returns.
         verify(commandQueue).customCommand(argThat { this is CommandDeliverBasalCorrection })
         val commands = inOrder(bleManager, commandQueue)
-        commands.verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any())
-        commands.verify(bleManager).sendCommand(argThat { this is ProgramTempBasalCommand }, any())
+        commands.verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
+        commands.verify(bleManager).sendCommand(argThat { this is ProgramTempBasalCommand }, any(), any())
         commands.verify(commandQueue).customCommand(argThat { this is CommandDeliverBasalCorrection })
-        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
         verify(podStateManager, never()).lastBasalCorrectionTime = anyOrNull()
     }
 
@@ -1027,21 +1021,21 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         stubBasalCorrectionDrift(0.55)
         stubStopTempBasal()
         // The pod takes the cancel, so a status read after it shows no temp basal.
-        whenever(bleManager.sendCommand(argThat { this is StopDeliveryCommand }, any())).thenAnswer {
+        whenever(bleManager.sendCommand(argThat { this is StopDeliveryCommand }, any(), any())).thenPlay {
             whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
             Observable.empty<PodEvent>()
         }
         // The last command the pod took is the cancel, not the temp basal: the sequence numbers differ.
         whenever(podStateManager.msgSequenceNumber).thenReturn(5)
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(4)
-        whenever(bleManager.sendCommand(argThat { this is ProgramTempBasalCommand }, any()))
-            .thenReturn(Observable.error(IllegalStateException("Temp basal command not sent")))
+        whenever(bleManager.sendCommand(argThat { this is ProgramTempBasalCommand }, any(), any()))
+            .thenPlay(Observable.error(IllegalStateException("Temp basal command not sent")))
         whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal failed")
 
         val result = plugin.setTempBasalAbsolute(0.0, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
         assertThat(result.success).isFalse()
-        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
         verify(commandQueue, after(500).never()).customCommand(any())
         verify(podStateManager, never()).lastBasalCorrectionTime = anyOrNull()
     }
@@ -1057,9 +1051,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         // No wait: the correction is in the queue before the command returns.
         verify(commandQueue).customCommand(argThat { this is CommandDeliverBasalCorrection })
         val commands = inOrder(bleManager, commandQueue)
-        commands.verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any())
+        commands.verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
         commands.verify(commandQueue).customCommand(argThat { this is CommandDeliverBasalCorrection })
-        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
     }
 
     @Test
@@ -1076,7 +1070,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.enacted).isFalse()
         verify(podStateManager, never()).basalExpected = any()
         // The open dose is checked on the pod with a status read. What must not go out is a dose.
-        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any())
+        verify(bleManager, never()).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
         verify(podStateManager, never()).lastBasalCorrectionTime = anyOrNull()
     }
 
@@ -1089,7 +1083,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(1000)
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.TEMP_BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
         var activeRate: Double? = initialRate
         whenever(podStateManager.activeTempBasalRate).thenAnswer { activeRate }
         doAnswer {
@@ -1106,7 +1100,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             pending = it.getArgument(0)
             null
         }.whenever(podStateManager).pendingDoseCommand = anyOrNull()
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBasalCommand || command is ProgramTempBasalCommand) {
                 pending = pending?.copy(confirmedByStatus = true)
@@ -1190,7 +1184,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
         whenever(podStateManager.alarmType).thenReturn(null)
         whenever(podStateManager.podId).thenReturn(9999L)
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
             Observable.empty<PodEvent>()
         }
@@ -1198,7 +1192,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         plugin.checkPodFault()
         plugin.updateAlerts()
 
-        verify(bleManager).sendCommand(any(), eq(AlarmStatusResponse::class))
+        verify(bleManager).sendCommand(any(), eq(AlarmStatusResponse::class), any())
         assertThat(alerts.activeKinds()).containsExactly(OmnipodAlertKind.OCCLUSION)
     }
 
@@ -1207,7 +1201,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
         whenever(podStateManager.alarmType).thenReturn(null)
         whenever(podStateManager.podId).thenReturn(9999L)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(RuntimeException("pod unreachable")))
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.error(RuntimeException("pod unreachable")))
 
         plugin.checkPodFault()
         plugin.updateAlerts()
@@ -1224,8 +1218,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
         whenever(podStateManager.podActivatedAt).thenReturn(1L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
-        whenever(bleManager.connect()).thenReturn(Observable.empty())
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         plugin.getPumpStatus("Fault")
         plugin.getPumpStatus("Fault")
@@ -1266,7 +1260,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `a failed status poll still raises the returned alarm and records zero delivery`() = runBlocking {
         stubExpiredPodResponse()
         whenever(podStateManager.ltk).thenReturn(ByteArray(16))
-        whenever(bleManager.connect()).thenReturn(Observable.empty())
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
 
         plugin.getPumpStatus("Fault")
         plugin.getPumpStatus("Fault")
@@ -1322,7 +1316,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `a connection error without a pod fault returns a nonempty cancellation message`() = runBlocking {
         whenever(podStateManager.podId).thenReturn(9999L)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.TEMP_BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(MessageIOException("No response")))
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.error(MessageIOException("No response")))
 
         val result = plugin.cancelTempBasal(false)
 
@@ -1340,7 +1334,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(pumpState()) }
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(fault)
         whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             whenever(podStateManager.alarmType).thenReturn(alarm)
             whenever(podStateManager.pdmRef).thenReturn(ref)
             whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
@@ -1373,7 +1367,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         plugin.updateAlerts()
 
         assertThat(alerts.raised).isEmpty()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     @ParameterizedTest
@@ -1528,8 +1522,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.activeTempBasalRate).thenReturn(0.5)
         whenever(podStateManager.activeTempBasalStartTime).thenReturn(System.currentTimeMillis() - startedMinutesAgo * 60_000L)
         whenever(podStateManager.activeTempBasalDurationMinutes).thenReturn(30)
-        whenever(bleManager.connect()).thenReturn(Observable.empty())
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
     }
 
     @Test
@@ -1798,7 +1792,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(pendingBolus(sequenceNumber = 4))
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = runBlocking {
             plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL)
@@ -1816,7 +1810,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(pendingBolus(sequenceNumber = 4))
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
         whenever(rh.gs(O5R.string.omnipod_5_unconfirmed_command)).thenReturn("Unconfirmed command")
 
         runBlocking { plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL) }
@@ -1886,7 +1880,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.activeAlerts).thenAnswer { slots }
         plugin.updateAlerts()
         assertThat(alerts.active.value.map { it.kind }).containsExactly(OmnipodAlertKind.LOW_RESERVOIR)
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             slots = EnumSet.noneOf(AlertType::class.java)
             Observable.empty<PodEvent>()
         }
@@ -1907,7 +1901,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.SUSPENDED)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.error(IllegalStateException("Command lost")))
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("Command lost")))
         whenever(rh.gs(R.string.omnipod_common_pod_left_stopped)).thenReturn("Pod left stopped")
     }
 
@@ -1939,7 +1933,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(pendingBolus(sequenceNumber = 4))
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = runBlocking {
             plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 2.0; it.carbs = 0.0 })
@@ -1959,12 +1953,12 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             .thenReturn(null)
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE)
-        whenever(bleManager.connect()).thenReturn(Observable.empty())
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         runBlocking { plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL) }
 
-        verify(bleManager, atLeast(2)).sendCommand(any(), any())
+        verify(bleManager, atLeast(2)).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -1973,11 +1967,11 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.pendingDoseCommand).thenReturn(null)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         runBlocking { plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL) }
 
-        verify(bleManager, times(1)).sendCommand(any(), any())
+        verify(bleManager, times(1)).sendCommand(any(), any(), any())
     }
 
     @Test
@@ -2001,9 +1995,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         // Not bolus-active: lets the initial gate pass and the retry loop settle after one cancel.
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
         // Reconnect is a no-op success - simulates the link being brought back up before the stop.
-        whenever(bleManager.connect()).thenReturn(Observable.empty())
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
         // The user presses cancel while the bolus program command is in flight.
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             if (command is ProgramBolusCommand) {
                 pending = pending?.copy(confirmedByStatus = true)
@@ -2019,8 +2013,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result.success).isTrue()
         // The stop must reach the pod, and only after a (re)connect.
-        verify(bleManager).connect()
-        verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any())
+        verify(bleManager).connect(any(), any())
+        verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
     }
 
     @ParameterizedTest
@@ -2047,11 +2041,11 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(2000)
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
-        whenever(bleManager.connect()).thenReturn(Observable.empty())
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
         whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, AlarmType.ALARM_OCCLUDED.code, AlarmType.ALARM_OCCLUDED.toString()))
             .thenReturn(fault)
         whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             val alarmResponse = it.arguments[1] == AlarmStatusResponse::class
             Observable.defer {
@@ -2074,7 +2068,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.bolusDelivered).isEqualTo(0.05)
         verifyZeroTempBasalSynced("12345")
         assertThat(alerts.activeKinds()).contains(OmnipodAlertKind.OCCLUSION)
-        if (cancel) verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any())
+        if (cancel) verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
     }
 
     private fun pumpState(temporaryBasal: PumpSync.PumpState.TemporaryBasal? = null, serial: String = "", profile: PumpProfile? = null) =
@@ -2188,7 +2182,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `deactivation records a zero temp basal under the old pod serial`() = runBlocking<Unit> {
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState(serial = "12345"))
 
         plugin.executeCustomCommand(CommandDeactivatePod())
@@ -2199,7 +2193,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `suspending delivery records a zero temp basal`() = runBlocking<Unit> {
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         plugin.executeCustomCommand(CommandSuspendDelivery())
 
@@ -2212,7 +2206,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.pendingDoseCommand).thenReturn(null)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.TEMP_BASAL_ACTIVE, DeliveryStatus.BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         val result = plugin.cancelTempBasal(false)
 
@@ -2226,7 +2220,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(null)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.SUSPENDED)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND)))
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         plugin.cancelTempBasal(false)
 
@@ -2288,7 +2282,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             suspendAlertsEnabled = it.getArgument(0)
             null
         }.whenever(podStateManager).suspendAlertsEnabled = any()
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         stubAcceptedDoseCommands()
         val result = plugin.setNewBasalProfile(flatProfile())
@@ -2296,10 +2290,10 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         inOrder(bleManager, podStateManager) {
-            verify(bleManager).sendCommand(argThat { this is SuspendDeliveryCommand }, any())
+            verify(bleManager).sendCommand(argThat { this is SuspendDeliveryCommand }, any(), any())
             verify(podStateManager).suspendAlertsEnabled = true
-            verify(bleManager).sendCommand(argThat { this is ProgramBasalCommand }, any())
-            verify(bleManager).sendCommand(argThat { this is ProgramAlertsCommand }, any())
+            verify(bleManager).sendCommand(argThat { this is ProgramBasalCommand }, any(), any())
+            verify(bleManager).sendCommand(argThat { this is ProgramAlertsCommand }, any(), any())
             verify(podStateManager).suspendAlertsEnabled = false
         }
         assertThat(suspendAlertsEnabled).isFalse()
@@ -2312,16 +2306,16 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
-        whenever(bleManager.sendCommand(argThat { this is ProgramBasalCommand }, any()))
-            .thenReturn(Observable.error(IllegalStateException("Profile write failed")))
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
+        whenever(bleManager.sendCommand(argThat { this is ProgramBasalCommand }, any(), any()))
+            .thenPlay(Observable.error(IllegalStateException("Profile write failed")))
 
         val result = plugin.setNewBasalProfile(flatProfile())
 
         assertThat(result.success).isFalse()
         verify(podStateManager).suspendAlertsEnabled = true
         verify(podStateManager, never()).suspendAlertsEnabled = false
-        verify(bleManager, never()).sendCommand(argThat { this is ProgramAlertsCommand }, any())
+        verify(bleManager, never()).sendCommand(argThat { this is ProgramAlertsCommand }, any(), any())
     }
 
     @Test
@@ -2332,7 +2326,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(podStateManager.pendingDoseCommand).thenReturn(null)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BASAL_ACTIVE)
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         stubAcceptedDoseCommands()
         val result = plugin.setNewBasalProfile(flatProfile())
@@ -2355,7 +2349,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.pendingDoseCommand).thenReturn(null)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.SUSPENDED)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState(zeroTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND), profile = profile))
-        whenever(bleManager.sendCommand(any(), any())).thenReturn(Observable.empty())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
 
         stubAcceptedDoseCommands()
         val result = plugin.executeCustomCommand(CommandResumeDelivery())
@@ -2373,7 +2367,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     /**
@@ -2392,8 +2386,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
-        verify(bleManager, never()).sendCommand(any(), any())
-        verify(history, never()).createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
+        verifyBlocking(history, never()) { createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }
     }
 
     private fun verifyTextRefPosted(id: NotificationId, mode: VerificationMode = times(1)) {

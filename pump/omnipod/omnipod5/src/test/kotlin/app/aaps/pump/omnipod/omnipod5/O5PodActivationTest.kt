@@ -58,13 +58,13 @@ internal class O5PodActivationTest {
     @Test
     fun `pairing marks the activation as running and clears it when the pairing fails`() {
         whenever(podStateManager.ltk).thenReturn(null)
-        whenever(bleManager.pairNewPod()).thenReturn(Observable.error(IllegalStateException("pairing failed")))
+        whenever(bleManager.pairNewPod(any())).thenPlay(Observable.error(IllegalStateException("pairing failed")))
 
         runBlocking { sut.initializePod() }
 
         inOrder(bleManager) {
             verify(bleManager).isActivationRunning = true
-            verify(bleManager).pairNewPod()
+            verify(bleManager).pairNewPod(any())
             verify(bleManager).isActivationRunning = false
         }
         verify(enactResult).success(false)
@@ -79,14 +79,14 @@ internal class O5PodActivationTest {
     fun `a pod that is paired but took no command yet is paired again`() {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.NOT_STARTED)
         whenever(podStateManager.ltk).thenReturn(ByteArray(16)).thenReturn(null)
-        whenever(bleManager.pairNewPod()).thenReturn(Observable.error(IllegalStateException("pairing failed")))
+        whenever(bleManager.pairNewPod(any())).thenPlay(Observable.error(IllegalStateException("pairing failed")))
 
         runBlocking { sut.initializePod() }
 
         inOrder(bleManager, podStateManager) {
             verify(bleManager).closeLink()
             verify(podStateManager).reset()
-            verify(bleManager).pairNewPod()
+            verify(bleManager).pairNewPod(any())
         }
     }
 
@@ -99,13 +99,13 @@ internal class O5PodActivationTest {
         runBlocking { sut.initializePod() }
 
         verify(podStateManager, never()).reset()
-        verify(bleManager, never()).pairNewPod()
+        verify(bleManager, never()).pairNewPod(any())
     }
 
     @Test
     fun `pairing clears the running mark when it throws`() {
         whenever(podStateManager.ltk).thenReturn(null)
-        whenever(bleManager.pairNewPod()).doAnswer { throw IllegalStateException("no adapter") }
+        whenever(bleManager.pairNewPod(any())).thenPlay { throw IllegalStateException("no adapter") }
 
         runBlocking { sut.initializePod() }
 
@@ -129,7 +129,7 @@ internal class O5PodActivationTest {
             verify(bleManager).isActivationRunning = false
         }
         verify(enactResult).success(false)
-        verify(bleManager, never()).sendCommand(any(), any())
+        verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
     /**
@@ -145,7 +145,7 @@ internal class O5PodActivationTest {
         val activation = O5PodActivation(
             bleManager, state, mock<Preferences>(), rh, history, pumpSync, mock<NotificationManager>(), { enactResult }, mock<AAPSLogger>(), TestO5Clock()
         )
-        whenever(bleManager.sendCommand(any(), any())).thenAnswer {
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             if (it.getArgument<Command>(0) is ProgramBasalCommand) Observable.empty<PodEvent>()
             else Observable.error(IllegalStateException("Response lost"))
         }
@@ -160,7 +160,7 @@ internal class O5PodActivationTest {
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, second, "12345")) }
         runBlocking { activation.insertCannula() }
         assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(first, PumpType.OMNIPOD_5))
-        verify(bleManager, times(1)).sendCommand(argThat { this is ProgramBasalCommand }, any())
+        verify(bleManager, times(1)).sendCommand(argThat { this is ProgramBasalCommand }, any(), any())
     }
 
     /** The time without a pod is recorded as 0 U/h for the life of a pod. Nothing of it belongs to the new pod. */

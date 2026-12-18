@@ -3,7 +3,9 @@ package app.aaps.pump.omnipod.omnipod5.emulator
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
@@ -25,6 +27,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
@@ -69,7 +72,7 @@ class O5EmulatorLinkTest {
 
     @Test
     fun `the driver pairs a new pod and both sides hold the same key`() {
-        val events = manager.pairNewPod().toList().blockingGet()
+        val events = events { manager.pairNewPod(it) }
 
         assertTrue(events.any { it is PodEvent.Paired })
         assertEquals(PodEvent.Connected, events.last())
@@ -82,42 +85,43 @@ class O5EmulatorLinkTest {
 
     @Test
     fun `a paired pod is not found by a scan for a new pod`() {
-        manager.pairNewPod().blockingSubscribe()
+        events { manager.pairNewPod(it) }
         manager.disconnect(true)
         // As after "Discard Pod": the driver has no pod, but the pod is still paired with its controller.
         podState.reset()
 
-        manager.pairNewPod().test().assertError { it is ScanException && it.message == "No pairable OMNIPOD_5 pod found" }
+        val error = errorOf { manager.pairNewPod(it) }
+        assertTrue(error is ScanException && error.message == "No pairable OMNIPOD_5 pod found", "$error")
     }
 
     @Test
     fun `a pod out of range cannot be connected until it is back`() {
-        manager.pairNewPod().blockingSubscribe()
+        events { manager.pairNewPod(it) }
         manager.disconnect(false)
         assertTrue(pod.setOutOfRange(true))
 
-        manager.connect(SHORT_CONNECT_TIMEOUT_MS).test().assertError(FailedToConnectException::class.java)
+        assertTrue(errorOf { connect(SHORT_CONNECT_TIMEOUT_MS, it) } is FailedToConnectException)
         assertEquals(O5PodStateManager.BluetoothConnectionState.DISCONNECTED, podState.bluetoothConnectionState)
 
         assertTrue(pod.setOutOfRange(false))
-        manager.connect(CONNECT_TIMEOUT_MS).blockingSubscribe()
+        events { connect(CONNECT_TIMEOUT_MS, it) }
         assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
     }
 
     @Test
     fun `the AID setup commands and a plain command get their answers`() {
-        manager.pairNewPod().blockingSubscribe()
+        events { manager.pairNewPod(it) }
 
         val version = send(GetVersionCommand.Builder().setSequenceNumber(next()).setUniqueId(GetVersionCommand.DEFAULT_UNIQUE_ID).build())
         assertEquals(PodStatus.FILLED, (version as VersionResponse).podStatus)
         assertEquals(5, version.productId.toInt())
-        manager.sendAidSetupCommands().blockingAwait()
+        manager.sendAidSetupCommands()
         assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
     }
 
     @Test
     fun `a signed insulin command is taken by the pod`() {
-        manager.pairNewPod().blockingSubscribe()
+        events { manager.pairNewPod(it) }
 
         val answer = send(
             ProgramBolusCommand.Builder().setUniqueId(podId()).setSequenceNumber(next()).setNonce(NONCE)
@@ -130,7 +134,7 @@ class O5EmulatorLinkTest {
 
     @Test
     fun `the two status pages only the Omnipod 5 driver asks for are answered`() {
-        manager.pairNewPod().blockingSubscribe()
+        events { manager.pairNewPod(it) }
 
         assertTrue(send(status(ResponseType.StatusResponseType.STATUS_RESPONSE_PAGE_1)) is PodInfoTriggeredAlertsResponse)
         assertTrue(send(status(ResponseType.StatusResponseType.STATUS_RESPONSE_PAGE_5)) is PodInfoActivationTimeResponse)
@@ -138,29 +142,31 @@ class O5EmulatorLinkTest {
 
     @Test
     fun `the open link returns a rejection for an alarm status read after deactivation`() {
-        manager.pairNewPod().blockingSubscribe()
+        events { manager.pairNewPod(it) }
 
         val answer = send(DeactivateCommand.Builder().setUniqueId(podId()).setSequenceNumber(next()).setNonce(NONCE).build())
         assertEquals(PodStatus.DEACTIVATED, (answer as DefaultStatusResponse).podStatus)
         assertEquals(Connected, manager.getStatus())
 
-        manager.sendCommand(status(ResponseType.StatusResponseType.ALARM_STATUS), Response::class).test().assertError { error ->
+        val error = errorOf { manager.sendCommand(status(ResponseType.StatusResponseType.ALARM_STATUS), Response::class, it) }
+        assertTrue(
             error is MessageIOException &&
                 error.message.orEmpty().contains("nakErrorType=ILLEGAL_CMD_STATE") &&
-                error.message.orEmpty().contains("podStatus=DEACTIVATED")
-        }
+                error.message.orEmpty().contains("podStatus=DEACTIVATED"),
+            "$error"
+        )
     }
 
     @Test
     fun `after a broken link the next connect makes a new session`() {
-        manager.pairNewPod().blockingSubscribe()
+        events { manager.pairNewPod(it) }
 
         assertTrue(pod.breakLink())
         assertEquals(NotConnected, manager.getStatus())
         // The connection learns of the end of its link a moment later, and writes it to the pod state then.
         awaitTrue("the pod state says disconnected") { podState.bluetoothConnectionState == O5PodStateManager.BluetoothConnectionState.DISCONNECTED }
 
-        manager.connect(CONNECT_TIMEOUT_MS).blockingSubscribe()
+        events { connect(CONNECT_TIMEOUT_MS, it) }
         assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
     }
 
@@ -180,8 +186,20 @@ class O5EmulatorLinkTest {
         GetStatusCommand.Builder().setUniqueId(podId()).setSequenceNumber(next()).setStatusResponseType(page).build()
 
     private fun send(command: Command): Response =
-        manager.sendCommand(command, Response::class).toList().blockingGet()
+        events { manager.sendCommand(command, Response::class, it) }
             .filterIsInstance<PodEvent.ResponseReceived>().single().response
+
+    /** Runs one operation of the link to its end and gives its events. Its error is thrown. */
+    private fun events(operation: (PodEventSink) -> Unit): List<PodEvent> {
+        val events = mutableListOf<PodEvent>()
+        runPodOperation(onEvent = { events += it }, operation = operation)
+        return events
+    }
+
+    /** Runs one operation of the link to its end and gives its error, or null when it did not fail. */
+    private fun errorOf(operation: (PodEventSink) -> Unit): Throwable? = runCatching { events(operation) }.exceptionOrNull()
+
+    private fun connect(timeoutMs: Long, events: PodEventSink) = manager.connect(ConnectionWaitCondition(timeoutMs = timeoutMs), events)
 
     private companion object {
 

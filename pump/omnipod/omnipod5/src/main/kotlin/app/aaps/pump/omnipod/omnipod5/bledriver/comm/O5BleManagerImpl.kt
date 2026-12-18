@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
+import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
 import app.aaps.pump.omnipod.common.bledriver.comm.SharedBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
@@ -27,9 +28,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.command.aid.O5AidSetupComman
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.P256KeyGenerator
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Observable
-import io.reactivex.rxjava3.core.ObservableEmitter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -104,7 +102,7 @@ class O5BleManagerImpl @Inject constructor(
         }
     }
 
-    override fun pairNewPod(): Observable<PodEvent> = Observable.create { emitter ->
+    override fun pairNewPod(events: PodEventSink) {
         acquireBusy()
         try {
             if (podState.ltk == null && podState.bluetoothAddress != null) {
@@ -114,9 +112,9 @@ class O5BleManagerImpl @Inject constructor(
             var lastError: Exception? = null
             for (attempt in 0..1) {
                 try {
-                    pairNewPodAttempt(emitter)
-                    emitter.onComplete()
-                    return@create
+                    pairNewPodAttempt(events)
+                    events.onComplete()
+                    return
                 } catch (ex: Exception) {
                     lastError = ex
                     disconnect(true)
@@ -127,25 +125,25 @@ class O5BleManagerImpl @Inject constructor(
         } catch (ex: Exception) {
             aapsLogger.error(LTag.PUMPBTCOMM, "O5 pod activation failed", ex)
             disconnect(true)
-            emitter.tryOnError(ex)
+            events.onError(ex)
         } finally {
             releaseBusy()
         }
     }
 
-    private fun pairNewPodAttempt(emitter: ObservableEmitter<PodEvent>) {
+    private fun pairNewPodAttempt(events: PodEventSink) {
         if (podState.ltk != null) {
-            emitter.onNext(PodEvent.AlreadyPaired)
+            events.onNext(PodEvent.AlreadyPaired)
             val address = podState.bluetoothAddress
                 ?: throw FailedToConnectException("Missing bluetoothAddress, activate the pod first")
-            emitter.onNext(PodEvent.BluetoothConnecting)
+            events.onNext(PodEvent.BluetoothConnecting)
             val conn = createConnection(address)
             connection = conn
             conn.connect(ConnectionWaitCondition(timeoutMs = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS))
-            emitter.onNext(PodEvent.BluetoothConnected(address))
-            emitter.onNext(PodEvent.EstablishingSession)
+            events.onNext(PodEvent.BluetoothConnected(address))
+            events.onNext(PodEvent.EstablishingSession)
             establishSession(podState.msgSequenceNumber)
-            emitter.onNext(PodEvent.Connected)
+            events.onNext(PodEvent.Connected)
             return
         }
 
@@ -157,7 +155,7 @@ class O5BleManagerImpl @Inject constructor(
         }
         val certStore = O5CertificateStore(aapsLogger, p256KeyGenerator, controllerId)
         val address = podState.bluetoothAddress ?: run {
-            emitter.onNext(PodEvent.Scanning)
+            events.onNext(PodEvent.Scanning)
             radio.scanForNewPod().also { podState.bluetoothAddress = it }
         }
         val podIdLong = podState.podId
@@ -169,25 +167,25 @@ class O5BleManagerImpl @Inject constructor(
         podState.podId = podIdLong
         podState.nextPodId = null
 
-        emitter.onNext(PodEvent.BluetoothConnecting)
+        events.onNext(PodEvent.BluetoothConnecting)
         val conn = radio.createConnection(address, controllerId)
         connection = conn
         conn.connect(ConnectionWaitCondition(timeoutMs = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS))
-        emitter.onNext(PodEvent.BluetoothConnected(address))
-        emitter.onNext(PodEvent.Pairing)
+        events.onNext(PodEvent.BluetoothConnected(address))
+        events.onNext(PodEvent.Pairing)
         val messageIO = conn.msgIO ?: throw ConnectException("Connection lost")
         val myId = Id.fromLong(certStore.controllerId)
         val podId = Id.fromLong(podIdLong)
         val pairResult = O5LTKExchanger(aapsLogger, messageIO, certStore, myId, podId).o5NegotiateLTK()
-        emitter.onNext(PodEvent.Paired(podId))
+        events.onNext(PodEvent.Paired(podId))
         podState.updateFromPairing(certStore.controllerId, podId.toLong(), pairResult)
         if (config.DEBUG) aapsLogger.info(LTag.PUMPCOMM, "Got O5 LTK: ${pairResult.ltk.toHex()}")
-        emitter.onNext(PodEvent.EstablishingSession)
+        events.onNext(PodEvent.EstablishingSession)
         establishSession(pairResult.msgSeq)
-        emitter.onNext(PodEvent.Connected)
+        events.onNext(PodEvent.Connected)
     }
 
-    override fun sendAidSetupCommands(): Completable = Completable.fromAction {
+    override fun sendAidSetupCommands() {
         acquireBusy()
         try {
             O5AidSetupCommands.send(assertSessionEstablished())

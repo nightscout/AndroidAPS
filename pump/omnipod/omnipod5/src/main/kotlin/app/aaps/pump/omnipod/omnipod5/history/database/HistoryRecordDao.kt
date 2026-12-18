@@ -4,39 +4,24 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Delete
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.ResolvedResult
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Single
 
 @Dao
 abstract class HistoryRecordDao {
 
-    @Query("SELECT * FROM historyrecords ORDER BY createdAt DESC")
-    abstract fun all(): Single<List<HistoryRecordEntity>>
-
     @Query("SELECT * FROM historyrecords WHERE createdAt >= :since ORDER BY createdAt DESC")
-    abstract fun allSince(since: Long): Single<List<HistoryRecordEntity>>
-
-    @Query("SELECT * FROM historyrecords ORDER BY id LIMIT 1")
-    abstract fun first(): HistoryRecordEntity?
-
-    @Query("SELECT * FROM historyrecords WHERE id = :id LIMIT 1")
-    abstract fun byIdBlocking(id: Long): HistoryRecordEntity?
+    abstract suspend fun allSince(since: Long): List<HistoryRecordEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract fun save(record: HistoryRecordEntity): Single<Long>
-
-    @Delete
-    abstract fun delete(record: HistoryRecordEntity): Completable
+    abstract suspend fun save(record: HistoryRecordEntity): Long
 
     @Query("UPDATE historyrecords SET resolvedResult = :resolvedResult, resolvedAt = :resolvedAt WHERE id = :id")
-    abstract fun markResolved(id: Long, resolvedResult: ResolvedResult, resolvedAt: Long): Completable
+    abstract suspend fun markResolved(id: Long, resolvedResult: ResolvedResult, resolvedAt: Long)
 
     @Query("UPDATE historyrecords SET initialResult = :initialResult WHERE id = :id")
-    abstract fun setInitialResult(id: Long, initialResult: InitialResult): Completable
+    abstract suspend fun setInitialResult(id: Long, initialResult: InitialResult)
 
     @Query("UPDATE historyrecords SET totalAmountDelivered = :totalAmountDelivered WHERE id = :id")
-    abstract fun setTotalAmountDelivered(id: Long, totalAmountDelivered: Double?): Completable
+    abstract suspend fun setTotalAmountDelivered(id: Long, totalAmountDelivered: Double?)
 }

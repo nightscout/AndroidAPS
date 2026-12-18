@@ -37,8 +37,6 @@ import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -97,13 +95,8 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         var raisedAt = ""
         whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
         doAnswer { raisedAt = it.getArgument(1); null }.whenever(preferences).put(eq(DashStringNonPreferenceKey.AlertsRaisedAt), any<String>())
-        whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
-            .thenReturn(Single.just(7L))
-        whenever(history.markSent(any())).thenReturn(Completable.complete())
-        whenever(history.markSuccess(any())).thenReturn(Completable.complete())
-        whenever(history.markSendingFailure(any())).thenReturn(Completable.complete())
-        whenever(history.markFailure(any())).thenReturn(Completable.complete())
-        whenever(history.setTotalAmountDelivered(any(), anyOrNull())).thenReturn(Completable.complete())
+        whenever { history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }
+            .thenReturn(7L)
         val profile = oneUnitAnHour()
         runBlocking {
             whenever(sync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, profile, "n/a"))

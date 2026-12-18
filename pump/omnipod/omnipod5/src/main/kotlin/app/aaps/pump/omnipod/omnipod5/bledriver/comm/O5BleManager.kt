@@ -1,12 +1,12 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.comm
 
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodBleManager
-import io.reactivex.rxjava3.core.Completable
+import app.aaps.pump.omnipod.common.bledriver.comm.PodBleOperations
+import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
 
 /**
  * Omnipod 5 BLE manager with support for the O5-only AID setup command batch.
  */
-interface O5BleManager : OmnipodBleManager {
+interface O5BleManager : PodBleOperations {
 
     /**
      * True while the activation wizard runs a step (pairing, prime, cannula insertion). The wizard
@@ -15,9 +15,14 @@ interface O5BleManager : OmnipodBleManager {
      */
     var isActivationRunning: Boolean
 
-    /** Sends the O5-only AID setup command batch (see [app.aaps.pump.omnipod.common
-     *  .bledriver.pod.command.aid.O5AidSetupCommands]) over the already-established
-     *  session. Must be called after [pairNewPod] completes and before any other
-     *  activation command - see that object's class doc for why. */
-    fun sendAidSetupCommands(): Completable
+    /** Pairs a new pod, or connects to the pod already paired, and reports each step to [events]. */
+    fun pairNewPod(events: PodEventSink)
+
+    /**
+     * Sends the O5-only AID setup command batch (see
+     * [app.aaps.pump.omnipod.omnipod5.bledriver.pod.command.aid.O5AidSetupCommands]) over the already-established
+     * session. Must be called after [pairNewPod] completes and before any other activation command - see that object's
+     * class doc for why. Throws when it fails.
+     */
+    fun sendAidSetupCommands()
 }
