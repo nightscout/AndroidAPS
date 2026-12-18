@@ -80,6 +80,11 @@ with resources, Compose and Robolectric.
   The JaCoCo Robolectric setting and `jvmTarget` come from the root build file; do not restate them.
 - `androidResources { enable = true }` - off by default here, unlike a plain Android library.
 - There are **no product flavours and no build types**, so `debugImplementation` does not exist.
+- A project dependency that is still a plain Android library (`:pump:common`) goes in the `androidMain`
+  dependencies: the iOS and JVM targets of commonMain cannot use it. The code that uses it stays in androidMain
+  until that module is multiplatform too.
+- The full gate does not build the instrumented tests of the modules that use the flipped one. Build them:
+  `:<user>:assembleDebugAndroidTest` (Omnipod: Dash, Eros and Omnipod 5).
 
 ### Flavours are no longer a problem
 

@@ -55,6 +55,7 @@ val migratedModules = listOf(
     ":pump:equil",
     ":pump:equil:emulator",
     ":pump:equil:protocol",
+    ":pump:omnipod:common",
     ":pump:virtual",
     ":shared:clientbindings",
     ":shared:impl",
