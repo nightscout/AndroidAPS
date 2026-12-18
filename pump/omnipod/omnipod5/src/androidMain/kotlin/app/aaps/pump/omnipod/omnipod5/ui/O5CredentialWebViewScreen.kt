@@ -23,16 +23,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import java.io.IOException
 import kotlin.math.max
-import app.aaps.core.ui.R as CoreUiR
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * Name the web page uses to reach the app bridge: the page calls
@@ -84,7 +84,7 @@ fun O5CredentialWebViewScreen(
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = stringResource(O5R.string.omnipod_5_certificate_bridge_unsupported),
+                text = stringResource(Omnipod5Strings.omnipod_5_certificate_bridge_unsupported),
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -148,7 +148,7 @@ fun O5CredentialWebViewScreen(
                     )
                     Text(
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = AapsSpacing.small),
-                        text = stringResource(CoreUiR.string.loading)
+                        text = stringResource(CoreUiStrings.loading)
                     )
                 }
             }

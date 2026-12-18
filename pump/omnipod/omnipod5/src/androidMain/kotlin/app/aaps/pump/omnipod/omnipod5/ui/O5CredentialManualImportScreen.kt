@@ -17,8 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.pump.omnipod.omnipod5.R as O5R
+import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 
 /**
  * Manual certificate import screen: lets the user paste a certificate string and install it.
@@ -29,7 +30,7 @@ import app.aaps.pump.omnipod.omnipod5.R as O5R
 @Composable
 fun O5CredentialManualImportScreen(
     viewModel: O5CredentialImportViewModel,
-    rh: ResourceHelper
+    rh: TextResolver
 ) {
     val inputText by viewModel.inputText.collectAsState()
     val importResult by viewModel.importResult.collectAsState()
@@ -49,7 +50,7 @@ private fun O5CredentialManualImportContent(
     inputChanged: (String) -> Unit,
     importInput: () -> Unit,
     importResult: ImportResult,
-    rh: ResourceHelper,
+    rh: TextResolver,
 ) {
     Column(
         modifier = Modifier
@@ -59,19 +60,19 @@ private fun O5CredentialManualImportContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = rh.gs(O5R.string.omnipod_5_certificate_manual_import_title),
+            text = rh.gs(Omnipod5Strings.omnipod_5_certificate_manual_import_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = rh.gs(O5R.string.omnipod_5_certificate_manual_import_description),
+            text = rh.gs(Omnipod5Strings.omnipod_5_certificate_manual_import_description),
             style = MaterialTheme.typography.bodySmall
         )
 
         OutlinedTextField(
             value = inputText,
             onValueChange = inputChanged,
-            label = { Text(rh.gs(O5R.string.omnipod_5_certificate_manual_import_label)) },
+            label = { Text(rh.gs(Omnipod5Strings.omnipod_5_certificate_manual_import_label)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 180.dp),
@@ -82,12 +83,12 @@ private fun O5CredentialManualImportContent(
             onClick = importInput,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(rh.gs(app.aaps.core.ui.R.string.import_btn))
+            Text(rh.gs(CoreUiStrings.import_btn))
         }
 
         when (importResult) {
             is ImportResult.Success -> Text(
-                text = rh.gs(O5R.string.omnipod_5_certificate_store_imported, formatControllerId(importResult.controllerId)),
+                text = rh.gs(Omnipod5Strings.omnipod_5_certificate_store_imported, formatControllerId(importResult.controllerId)),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge
             )

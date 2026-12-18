@@ -1,11 +1,12 @@
 package app.aaps.pump.omnipod.omnipod5
 import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.pump.BleReadyCheck
-import app.aaps.pump.omnipod.common.R
 
 import android.os.Handler
 import android.os.Looper
-import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
@@ -41,7 +42,6 @@ import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.queue.CustomCommand
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
@@ -51,6 +51,7 @@ import app.aaps.core.ui.compose.ComposeScreenContent
 import app.aaps.core.ui.compose.icons.IcPluginOmnipod
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.alerts.PodAlertState
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
@@ -152,8 +153,6 @@ import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 import kotlin.time.TimeMark
-import app.aaps.pump.omnipod.omnipod5.R as O5R
-import app.aaps.core.ui.R as CoreUiR
 
 private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
 
@@ -190,7 +189,7 @@ private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
 @SingleIn(AppScope::class)
 class O5PumpPlugin @Inject constructor(
     aapsLogger: AAPSLogger,
-    override val rh: ResourceHelper,
+    override val rh: TextResolver,
     preferences: Preferences,
     commandQueue: CommandQueue,
     private val bleManager: O5BleManager,
@@ -212,7 +211,7 @@ class O5PumpPlugin @Inject constructor(
         .mainType(PluginType.PUMP)
         .composeContent { _ ->
             OmnipodO5ComposeContent(
-                pluginName = rh.gs(O5R.string.omnipod_5_name),
+                pluginName = rh.gs(Omnipod5Strings.omnipod_5_name),
                 protectionCheck = protectionCheck,
                 bleReadyCheck = bleReadyCheck,
                 central = central,
@@ -220,8 +219,8 @@ class O5PumpPlugin @Inject constructor(
             )
         }
         .icon(IcPluginOmnipod)
-        .pluginName(TextRef.AndroidRes(O5R.string.omnipod_5_name))
-        .description(TextRef.AndroidRes(O5R.string.omnipod_5_pump_description)),
+        .pluginName(Omnipod5Strings.omnipod_5_name)
+        .description(Omnipod5Strings.omnipod_5_pump_description),
     // A settings export holds only the keys listed here. The pod state must be in it, as on Dash: without it a restore
     // on a new phone loses the running pod. The registration data is listed too, but it is not exportable.
     ownPreferences = OmnipodBooleanPreferenceKey.entries + OmnipodIntPreferenceKey.entries +
@@ -313,7 +312,7 @@ class O5PumpPlugin @Inject constructor(
             commandQueue.size() == 0 &&
             commandQueue.performing() == null
         ) {
-            pluginScope.launch { commandQueue.readStatus(rh.gs(O5R.string.omnipod_5_unconfirmed_command)) }
+            pluginScope.launch { commandQueue.readStatus(rh.gs(Omnipod5Strings.omnipod_5_unconfirmed_command)) }
         }
     }
 
@@ -419,7 +418,7 @@ class O5PumpPlugin @Inject constructor(
         if (!podStateManager.isPodRunning) {
             notificationManager.post(
                 NotificationId.OMNIPOD_POD_NOT_ATTACHED,
-                TextRef.AndroidRes(R.string.omnipod_common_pod_status_no_active_pod)
+                OmnipodCommonStrings.omnipod_common_pod_status_no_active_pod
             )
         } else {
             notificationManager.dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
@@ -427,7 +426,7 @@ class O5PumpPlugin @Inject constructor(
             if (!podStateManager.isSuspended && !podStateManager.sameTimeZone) {
                 notificationManager.post(
                     NotificationId.OMNIPOD_TIME_OUT_OF_SYNC,
-                    TextRef.AndroidRes(R.string.timezone_on_pod_is_different_from_the_timezone),
+                    OmnipodCommonStrings.timezone_on_pod_is_different_from_the_timezone,
                     level = NotificationLevel.NORMAL
                 )
             }
@@ -627,11 +626,11 @@ class O5PumpPlugin @Inject constructor(
     private fun podFaultDescription(): String? =
         podStateManager.alarmType?.let { alarm ->
             listOfNotNull(
-                rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()),
-                podStateManager.pdmRef?.let { rh.gs(R.string.omnipod_common_pdm_ref, it) }
+                rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()),
+                podStateManager.pdmRef?.let { rh.gs(OmnipodCommonStrings.omnipod_common_pdm_ref, it) }
             ).joinToString("\n")
         } ?: if (podStateManager.isPodActivationTimeExceeded) {
-            rh.gs(R.string.omnipod_common_error_pod_fault_activation_time_exceeded)
+            rh.gs(OmnipodCommonStrings.omnipod_common_error_pod_fault_activation_time_exceeded)
         } else {
             null
         }
@@ -646,7 +645,7 @@ class O5PumpPlugin @Inject constructor(
         return podFaultDescription()
     }
 
-    private fun handleCommandFailure(@StringRes fallbackMessage: Int): PumpEnactResult {
+    private fun handleCommandFailure(fallbackMessage: TextRef): PumpEnactResult {
         val faultDescription = reportPodFault()
         return pumpEnactResultProvider.get().success(false).enacted(false)
             .comment(faultDescription ?: rh.gs(fallbackMessage))
@@ -1074,7 +1073,7 @@ class O5PumpPlugin @Inject constructor(
 
     private fun unresolvedDoseResult(): PumpEnactResult =
         pumpEnactResultProvider.get().success(false).enacted(false)
-            .comment(podFaultDescription() ?: rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending))
+            .comment(podFaultDescription() ?: rh.gs(Omnipod5Strings.omnipod_5_error_unresolved_dose_pending))
 
     /**
      * Whether a dose command waits for its confirmation. Then no other command is sent to the pod, also none that
@@ -1188,9 +1187,9 @@ class O5PumpPlugin @Inject constructor(
     private fun queueStatusReadAfterDoseCommand() {
         if (podStateManager.activationProgress != ActivationProgress.COMPLETED) return
         val reason = when {
-            podStateManager.pendingDoseCommand != null -> O5R.string.omnipod_5_unconfirmed_command
+            podStateManager.pendingDoseCommand != null -> Omnipod5Strings.omnipod_5_unconfirmed_command
             !podStateManager.isPodKaput && omnipodAlerts.suspendedNotRaised(podStateManager.deliveryStatus == DeliveryStatus.SUSPENDED) ->
-                R.string.omnipod_common_pod_left_stopped
+                OmnipodCommonStrings.omnipod_common_pod_left_stopped
             else                                       -> return
         }
         // Queue-worker deadlock guard - don't unwrap the .launch. See CommandQueue kdoc.
@@ -1260,7 +1259,7 @@ class O5PumpPlugin @Inject constructor(
                 history.markFailure(historyId)
             }
             // The failed result raises CoreAlert.PROFILE_UPDATE_FAILED in the core, with this text
-            handleCommandFailure(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)
+            handleCommandFailure(Omnipod5Strings.omnipod_5_error_setting_basal_profile_might_have_failed)
         }
     }
 
@@ -1356,7 +1355,7 @@ class O5PumpPlugin @Inject constructor(
         val missing = if (fault == null) missingCertificate() else null // a pod with a fault has stopped and goes out
         omnipodAlerts.certificateMissing(
             active = missing != null,
-            text = missing?.let { TextRef.AndroidRes(O5R.string.omnipod_5_alert_certificate_missing, listOf(formatControllerId(it))) }
+            text = missing?.let { Omnipod5Strings.omnipod_5_alert_certificate_missing.withArgs(formatControllerId(it)) }
         )
     }
 
@@ -1396,7 +1395,7 @@ class O5PumpPlugin @Inject constructor(
 
         if (!pendingDoseResolved()) {
             return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
-                .comment(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending))
+                .comment(rh.gs(Omnipod5Strings.omnipod_5_error_unresolved_dose_pending))
         }
         try {
             bolusDeliveryInProgress = true
@@ -1407,15 +1406,15 @@ class O5PumpPlugin @Inject constructor(
             val requestedUnits = Round.floorTo(detailedBolusInfo.insulin, PodConstants.POD_PULSE_BOLUS_UNITS)
             if (requestedUnits <= 0.0) {
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
-                    .comment(rh.gs(O5R.string.omnipod_5_error_bolus_too_small))
+                    .comment(rh.gs(Omnipod5Strings.omnipod_5_error_bolus_too_small))
             }
             if (requestedUnits > reservoirLevel.value.cU) {
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
-                    .comment(rh.gs(O5R.string.omnipod_5_error_not_enough_insulin))
+                    .comment(rh.gs(Omnipod5Strings.omnipod_5_error_not_enough_insulin))
             }
             if (podStateManager.deliveryStatus?.bolusDeliveringActive() == true) {
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
-                    .comment(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress))
+                    .comment(rh.gs(Omnipod5Strings.omnipod_5_error_bolus_already_in_progress))
             }
 
             try {
@@ -1425,7 +1424,7 @@ class O5PumpPlugin @Inject constructor(
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMP, "O5 the status read before the bolus failed, the bolus is not sent", e)
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
-                    .comment(reportPodFault() ?: rh.gs(CoreUiR.string.pump_unreachable))
+                    .comment(reportPodFault() ?: rh.gs(CoreUiStrings.pump_unreachable))
             }
             val bolusBeepsKey = if (detailedBolusInfo.bolusType == BS.Type.SMB) OmnipodBooleanPreferenceKey.SmbBeepsEnabled
             else OmnipodBooleanPreferenceKey.BolusBeepsEnabled
@@ -1493,9 +1492,9 @@ class O5PumpPlugin @Inject constructor(
             }
 
             if (detailedBolusInfo.bolusType == BS.Type.SMB && podStateManager.pendingDoseCommand != null) {
-                notifyUnconfirmed(TextRef.AndroidRes(O5R.string.omnipod_5_error_uncertain_smb, listOf(requestedUnits)))
+                notifyUnconfirmed(Omnipod5Strings.omnipod_5_error_uncertain_smb.withArgs(requestedUnits))
             } else if (podStateManager.pendingDoseCommand != null && podFaultDescription() == null) {
-                notifyUnconfirmed(TextRef.AndroidRes(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
+                notifyUnconfirmed(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain)
             }
             return ret
         } finally {
@@ -1525,7 +1524,7 @@ class O5PumpPlugin @Inject constructor(
             }
         } else {
             pumpEnactResultProvider.get().success(true).enacted(true).bolusDelivered(requestedUnits)
-                .comment(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
+                .comment(rh.gs(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain))
         }
     }
 
@@ -1594,10 +1593,10 @@ class O5PumpPlugin @Inject constructor(
             podStateManager.pendingDoseCommand?.startedAt == pendingDose.startedAt
         if (notKnownYet) {
             return pumpEnactResultProvider.get().success(true).enacted(true).bolusDelivered(pendingDose.requestedUnits ?: 0.0)
-                .comment(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
+                .comment(rh.gs(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain))
         }
         return pumpEnactResultProvider.get().success(bolusCanceled).enacted(false)
-            .comment(faultDescription ?: rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
+            .comment(faultDescription ?: rh.gs(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain))
     }
 
     /**
@@ -1648,7 +1647,7 @@ class O5PumpPlugin @Inject constructor(
             } else {
                 bolusProgressData.updateProgress(
                     percent = 99,
-                    status = TextRef.AndroidRes(O5R.string.omnipod_5_checking_delivery_status),
+                    status = Omnipod5Strings.omnipod_5_checking_delivery_status,
                     delivered = delivered
                 )
             }
@@ -1881,8 +1880,8 @@ class O5PumpPlugin @Inject constructor(
                 history.markSendingFailure(it)
                 history.markFailure(it)
             }
-            notifyUnconfirmed(TextRef.AndroidRes(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed))
-            handleCommandFailure(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)
+            notifyUnconfirmed(Omnipod5Strings.omnipod_5_error_setting_temp_basal_might_have_failed)
+            handleCommandFailure(Omnipod5Strings.omnipod_5_error_setting_temp_basal_might_have_failed)
         }
     }
 
@@ -1916,8 +1915,8 @@ class O5PumpPlugin @Inject constructor(
                 queueBasalCorrectionIfNeeded()
                 return pumpEnactResultProvider.get().success(true).enacted(true)
             }
-            notifyUnconfirmed(TextRef.AndroidRes(O5R.string.omnipod_5_error_cancel_temp_basal_result_is_uncertain))
-            handleCommandFailure(O5R.string.omnipod_5_error_cancel_temp_basal_result_is_uncertain)
+            notifyUnconfirmed(Omnipod5Strings.omnipod_5_error_cancel_temp_basal_result_is_uncertain)
+            handleCommandFailure(Omnipod5Strings.omnipod_5_error_cancel_temp_basal_result_is_uncertain)
         }
     }
 
@@ -1954,11 +1953,11 @@ class O5PumpPlugin @Inject constructor(
 
     override suspend fun setExtendedBolus(insulin: Double, durationInMinutes: Int): PumpEnactResult =
         pumpEnactResultProvider.get().success(false).enacted(false)
-            .comment(rh.gs(O5R.string.omnipod_5_error_extended_bolus_not_supported))
+            .comment(rh.gs(Omnipod5Strings.omnipod_5_error_extended_bolus_not_supported))
 
     override suspend fun cancelExtendedBolus(): PumpEnactResult =
         pumpEnactResultProvider.get().success(false).enacted(false)
-            .comment(rh.gs(O5R.string.omnipod_5_error_extended_bolus_not_supported))
+            .comment(rh.gs(Omnipod5Strings.omnipod_5_error_extended_bolus_not_supported))
 
     override val pumpDescription: PumpDescription = Companion.pumpDescription
     override fun manufacturer(): ManufacturerType = ManufacturerType.Insulet
@@ -1968,13 +1967,13 @@ class O5PumpPlugin @Inject constructor(
 
     override suspend fun loadTDDs(): PumpEnactResult =
         pumpEnactResultProvider.get().success(false).enacted(false)
-            .comment(rh.gs(O5R.string.omnipod_5_error_tdd_not_supported))
+            .comment(rh.gs(Omnipod5Strings.omnipod_5_error_tdd_not_supported))
 
     override fun canHandleDST(): Boolean = !isInitialized() || podStateManager.timeZoneOffset != null
 
     override fun isLoopInvocationAllowed(value: Constraint<Boolean>): Constraint<Boolean> {
         if (isInitialized() && (timeCorrectionNeeded() || timeChangeHandler.isInProgress())) {
-            value.set(false, rh.gs(R.string.omnipod_common_loop_waiting_for_time_update), this)
+            value.set(false, rh.gs(OmnipodCommonStrings.omnipod_common_loop_waiting_for_time_update), this)
         }
         return value
     }
@@ -1997,7 +1996,7 @@ class O5PumpPlugin @Inject constructor(
             else                      -> {
                 aapsLogger.warn(LTag.PUMP, "Unsupported custom command: " + customCommand.javaClass.name)
                 pumpEnactResultProvider.get().success(false).enacted(false).comment(
-                    rh.gs(R.string.omnipod_common_error_unsupported_custom_command, customCommand.javaClass.name)
+                    rh.gs(OmnipodCommonStrings.omnipod_common_error_unsupported_custom_command, customCommand.javaClass.name)
                 )
             }
         }
@@ -2009,7 +2008,7 @@ class O5PumpPlugin @Inject constructor(
                 // Queued here, before this command ends.
                 // Queue-worker deadlock guard - don't unwrap the .launch. See CommandQueue kdoc.
                 pluginScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    commandQueue.readStatus(rh.gs(R.string.omnipod_common_pod_activation_wizard_pod_activated_title))
+                    commandQueue.readStatus(rh.gs(OmnipodCommonStrings.omnipod_common_pod_activation_wizard_pod_activated_title))
                 }
             }
         }
@@ -2022,7 +2021,7 @@ class O5PumpPlugin @Inject constructor(
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "Error pairing new O5 pod", e)
             runBlocking { history.recordFailure(OmnipodCommandType.INITIALIZE_POD) }
-            handleCommandFailure(R.string.omnipod_common_error_failed_to_initialize_pod)
+            handleCommandFailure(OmnipodCommonStrings.omnipod_common_error_failed_to_initialize_pod)
         }
 
     private fun shouldCancelDeliveryBeforeDeactivation(): Boolean =
@@ -2095,7 +2094,7 @@ class O5PumpPlugin @Inject constructor(
             throw e
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "Error deactivating O5 pod", e)
-            handleCommandFailure(O5R.string.omnipod_5_error_failed_to_deactivate_pod)
+            handleCommandFailure(Omnipod5Strings.omnipod_5_error_failed_to_deactivate_pod)
         }
 
     /**
@@ -2121,9 +2120,9 @@ class O5PumpPlugin @Inject constructor(
                     pumpEnactResultProvider.get().success(true).enacted(true)
                 } catch (e: Exception) {
                     aapsLogger.error(LTag.PUMP, "Error silencing O5 alerts", e)
-                    handleCommandFailure(R.string.omnipod_common_error_failed_to_silence_alerts)
+                    handleCommandFailure(OmnipodCommonStrings.omnipod_common_error_failed_to_silence_alerts)
                 }
-            } ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(O5R.string.omnipod_5_error_no_active_alerts))
+            } ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(Omnipod5Strings.omnipod_5_error_no_active_alerts))
         }
     }
 
@@ -2142,7 +2141,7 @@ class O5PumpPlugin @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMP, "Error suspending O5 delivery", e)
-                handleCommandFailure(R.string.omnipod_common_error_failed_to_suspend_delivery)
+                handleCommandFailure(OmnipodCommonStrings.omnipod_common_error_failed_to_suspend_delivery)
             }
         }
     }
@@ -2201,7 +2200,7 @@ class O5PumpPlugin @Inject constructor(
                 pumpEnactResultProvider.get().success(true).enacted(true)
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMP, "Error playing O5 test beep", e)
-                handleCommandFailure(R.string.omnipod_common_error_failed_to_play_test_beep)
+                handleCommandFailure(OmnipodCommonStrings.omnipod_common_error_failed_to_play_test_beep)
             }
         }
     }
@@ -2209,7 +2208,7 @@ class O5PumpPlugin @Inject constructor(
     /** Resuming sends the current basal program, which also sets the pod's local time. */
     private suspend fun resumeOrHandleTimeChange(): PumpEnactResult =
         pumpSync.expectedPumpState().profile?.let { setNewBasalProfile(it, OmnipodCommandType.RESUME_DELIVERY) }
-            ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(O5R.string.omnipod_5_error_no_active_profile))
+            ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(Omnipod5Strings.omnipod_5_error_no_active_profile))
 
     private suspend fun handleTimeChange(requestedByUser: Boolean): PumpEnactResult = withDoseLock {
         if (!requestedByUser) {
@@ -2227,7 +2226,7 @@ class O5PumpPlugin @Inject constructor(
             // new one next cycle, this driver does not reconstruct the old one.
             podStateManager.timeChangeInProgress = true
             setNewBasalProfileLocked(it, OmnipodCommandType.SET_TIME)
-        } ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(O5R.string.omnipod_5_error_no_active_profile))
+        } ?: pumpEnactResultProvider.get().success(false).enacted(false).comment(rh.gs(Omnipod5Strings.omnipod_5_error_no_active_profile))
     }
 
     override suspend fun timezoneOrDSTChanged(timeChangeType: TimeChangeType) {
@@ -2268,7 +2267,7 @@ class O5PumpPlugin @Inject constructor(
                 omnipodAlerts.timeDifference(false)
                 notificationManager.post(
                     NotificationId.TIME_OR_TIMEZONE_CHANGE,
-                    TextRef.AndroidRes(R.string.omnipod_common_confirmation_time_on_pod_updated),
+                    OmnipodCommonStrings.omnipod_common_confirmation_time_on_pod_updated,
                     validMinutes = 60
                 )
             }
@@ -2346,7 +2345,7 @@ class O5PumpPlugin @Inject constructor(
             pumpEnactResultProvider.get().success(true).enacted(true)
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "Error updating O5 alert configuration", e)
-            handleCommandFailure(O5R.string.omnipod_5_error_failed_to_update_alert_configuration)
+            handleCommandFailure(Omnipod5Strings.omnipod_5_error_failed_to_update_alert_configuration)
         }
     }
 
@@ -2379,7 +2378,7 @@ class O5PumpPlugin @Inject constructor(
             pumpEnactResultProvider.get().success(true).enacted(true)
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "Error disabling O5 suspend alerts", e)
-            handleCommandFailure(O5R.string.omnipod_5_error_failed_to_update_alert_configuration)
+            handleCommandFailure(Omnipod5Strings.omnipod_5_error_failed_to_update_alert_configuration)
         }
     }
 
@@ -2516,7 +2515,7 @@ class O5PumpPlugin @Inject constructor(
                 pumpEnactResultProvider.get().success(true).enacted(true).bolusDelivered(deliveredUnits)
             } else {
                 pumpEnactResultProvider.get().success(true).enacted(true).bolusDelivered(requestedInsulinAmount)
-                    .comment(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain))
+                    .comment(rh.gs(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain))
             }
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "O5 basal correction delivery failed", e)
@@ -2526,7 +2525,7 @@ class O5PumpPlugin @Inject constructor(
             } else {
                 armStatusChecker()
             }
-            handleCommandFailure(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)
+            handleCommandFailure(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain)
         } finally {
             // A Stop that came during the correction was for it. It must not stop the next bolus.
             bolusCanceled = false
@@ -2537,11 +2536,11 @@ class O5PumpPlugin @Inject constructor(
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "omnipod_5_settings",
-        titleResId = O5R.string.omnipod_5_name,
+        title = Omnipod5Strings.omnipod_5_name,
         items = listOfNotNull(
             PreferenceSubScreenDef(
                 key = "omnipod_5_beeps",
-                titleResId = R.string.omnipod_common_preferences_category_confirmation_beeps,
+                title = OmnipodCommonStrings.omnipod_common_preferences_category_confirmation_beeps,
                 items = listOf(
                     OmnipodBooleanPreferenceKey.BolusBeepsEnabled,
                     OmnipodBooleanPreferenceKey.BasalBeepsEnabled,
@@ -2551,7 +2550,7 @@ class O5PumpPlugin @Inject constructor(
             ),
             PreferenceSubScreenDef(
                 key = "omnipod_5_alerts",
-                titleResId = R.string.omnipod_common_preferences_category_alerts,
+                title = OmnipodCommonStrings.omnipod_common_preferences_category_alerts,
                 items = listOf(
                     OmnipodBooleanPreferenceKey.ExpirationReminder,
                     OmnipodIntPreferenceKey.ExpirationReminderHours,

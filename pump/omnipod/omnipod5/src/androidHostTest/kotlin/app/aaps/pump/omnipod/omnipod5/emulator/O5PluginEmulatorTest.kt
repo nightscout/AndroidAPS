@@ -10,8 +10,10 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
+import app.aaps.pump.omnipod.common.OmnipodCommonStringsValues
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
@@ -24,7 +26,8 @@ import app.aaps.pump.omnipod.emulator.EmulatedPodState
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
-import app.aaps.pump.omnipod.omnipod5.R as O5R
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
+import app.aaps.pump.omnipod.omnipod5.Omnipod5StringsValues
 import app.aaps.pump.omnipod.omnipod5.TestO5Clock
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
@@ -36,6 +39,7 @@ import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
@@ -44,6 +48,7 @@ import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -91,6 +96,9 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setUp() {
+        // The real English text of every string no test stubs. The stubs below and in the tests answer first.
+        val texts = generatedTextResolver("omnipod5" to Omnipod5StringsValues::textOf, "omnipodCommon" to OmnipodCommonStringsValues::textOf)
+        doAnswer { texts.gs(it.getArgument<TextRef>(0)) }.whenever(rh).gs(any<TextRef>())
         // The raise times OmnipodAlerts keeps between app starts
         var raisedAt = ""
         whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
@@ -188,8 +196,8 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
     fun `a pod with a fault is deactivated`() = runBlocking<Unit> {
         activate()
         // The test base formats the text of a string id with its arguments.
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description)).thenReturn("Pod Fault: %1\$s %2\$s")
-        whenever(rh.gs(R.string.omnipod_common_pdm_ref)).thenReturn("Ref: %1\$s")
+        doReturn("Pod Fault: %1\$s %2\$s").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description)
+        doReturn("Ref: %1\$s").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pdm_ref)
         assertThat(pod.raise(EmulatedAlarm.OCCLUSION)).isTrue()
         plugin.getPumpStatus("test")
         assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
@@ -211,7 +219,7 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         activate()
         readUntilTheNextNumberIsTheLastProgrammingNumber()
         assertThat(pod.loseCommand(EmulatedCommand.TEMP_BASAL_START)).isTrue()
-        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal might have failed")
+        doReturn("Temp basal might have failed").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_setting_temp_basal_might_have_failed)
 
         val result = plugin.setTempBasalAbsolute(1.5, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 

@@ -1,4 +1,5 @@
 package app.aaps.pump.omnipod.omnipod5.ui.wizard.compose
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
@@ -14,7 +15,6 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -61,7 +61,7 @@ internal class O5OmnipodWizardViewModelTest {
 
     @Mock private lateinit var podStateManager: O5PodStateManager
     @Mock private lateinit var preferences: Preferences
-    @Mock private lateinit var rh: ResourceHelper
+    @Mock private lateinit var rh: TextResolver
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var insulinManager: InsulinManager
     @Mock private lateinit var profileFunction: ProfileFunction

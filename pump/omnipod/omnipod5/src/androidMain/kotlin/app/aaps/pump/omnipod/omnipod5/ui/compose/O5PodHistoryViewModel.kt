@@ -4,7 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.interfaces.profile.ProfileUtil
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.common.history.data.HistoryRecord
 import dev.zacsweers.metro.AppScope
@@ -25,7 +25,7 @@ import kotlin.time.Clock
 @Inject
 class O5PodHistoryViewModel(
     private val o5History: O5History,
-    val rh: ResourceHelper,
+    val rh: TextResolver,
     val profileUtil: ProfileUtil
 ) : ViewModel() {
 

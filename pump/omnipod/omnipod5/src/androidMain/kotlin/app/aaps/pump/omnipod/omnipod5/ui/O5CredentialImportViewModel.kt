@@ -2,9 +2,10 @@ package app.aaps.pump.omnipod.omnipod5.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.stateIn
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Locale
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 internal fun formatControllerId(controllerId: Long): String = String.format(Locale.US, "0x%08X", controllerId)
 
@@ -61,7 +61,7 @@ class O5CredentialImportViewModel @Inject constructor(
     private val secureO5RegistrationStorage: SecureO5RegistrationStorage,
     private val podStateManager: O5PodStateManager,
     private val preferences: Preferences,
-    private val rh: ResourceHelper
+    private val rh: TextResolver
 ) : ViewModel() {
 
     private val _inputText = MutableStateFlow("")
@@ -104,7 +104,7 @@ class O5CredentialImportViewModel @Inject constructor(
     fun importCurrentInput() {
         val text = _inputText.value.trim()
         if (text.isEmpty()) {
-            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_paste_first))
+            _importResult.value = ImportResult.Failure(rh.gs(Omnipod5Strings.omnipod_5_certificate_import_paste_first))
             return
         }
 
@@ -119,7 +119,7 @@ class O5CredentialImportViewModel @Inject constructor(
     fun importFromWebMessage(text: String): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
-            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_empty))
+            _importResult.value = ImportResult.Failure(rh.gs(Omnipod5Strings.omnipod_5_certificate_import_empty))
             return false
         }
         importText(trimmed)
@@ -127,17 +127,17 @@ class O5CredentialImportViewModel @Inject constructor(
     }
 
     fun importError(throwable: Throwable) {
-        _importResult.value = ImportResult.Failure(throwable.message ?: rh.gs(O5R.string.omnipod_5_certificate_import_failed))
+        _importResult.value = ImportResult.Failure(throwable.message ?: rh.gs(Omnipod5Strings.omnipod_5_certificate_import_failed))
     }
 
     private fun importText(text: String) {
         val data = if (text.startsWith("{")) parseJsonCredential(text) else O5RegistrationData.fromPacked(text)
         if (data == null) {
-            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_parse_error))
+            _importResult.value = ImportResult.Failure(rh.gs(Omnipod5Strings.omnipod_5_certificate_import_parse_error))
             return
         }
         if (replacesCertificateOfPod(data)) {
-            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_pod_in_use))
+            _importResult.value = ImportResult.Failure(rh.gs(Omnipod5Strings.omnipod_5_certificate_import_pod_in_use))
             return
         }
 
@@ -149,7 +149,7 @@ class O5CredentialImportViewModel @Inject constructor(
             // Not kept in memory either: a pod paired with it could not be reached after the next app start
             if (previous != null && previousSource != null) O5RegistrationData.install(previous, previousSource)
             else O5RegistrationData.remove(data.controllerId)
-            _importResult.value = ImportResult.Failure(rh.gs(O5R.string.omnipod_5_certificate_import_not_saved))
+            _importResult.value = ImportResult.Failure(rh.gs(Omnipod5Strings.omnipod_5_certificate_import_not_saved))
             return
         }
         _importResult.value = ImportResult.Success(data.controllerId)

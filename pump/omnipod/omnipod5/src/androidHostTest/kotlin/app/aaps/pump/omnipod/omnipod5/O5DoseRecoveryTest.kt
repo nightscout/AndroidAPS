@@ -16,7 +16,8 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
-import app.aaps.pump.omnipod.common.R
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
+import app.aaps.pump.omnipod.common.OmnipodCommonStringsValues
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
@@ -55,6 +56,7 @@ import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Observable
 import kotlinx.coroutines.CompletableDeferred
@@ -82,6 +84,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
@@ -99,7 +102,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 import kotlin.time.TestTimeSource
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 @OptIn(ExperimentalTime::class)
 class O5DoseRecoveryTest : TestBaseWithProfile() {
@@ -127,6 +129,9 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setup() {
+        // The real English text of every string no test stubs. The stubs below and in the tests answer first.
+        val texts = generatedTextResolver("omnipod5" to Omnipod5StringsValues::textOf, "omnipodCommon" to OmnipodCommonStringsValues::textOf)
+        doAnswer { texts.gs(it.getArgument<TextRef>(0)) }.whenever(rh).gs(any<TextRef>())
         state = InMemoryO5PodStateManager().also {
             it.podId = 12345L
             it.ltk = ByteArray(16)
@@ -141,11 +146,11 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         whenever { history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }
             .thenReturn(7L)
         whenever(ble.connect(any(), any())).thenPlay(Observable.empty())
-        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus outcome unknown")
-        whenever(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unknown")
-        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal outcome unknown")
-        whenever(rh.gs(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Profile outcome unknown")
-        whenever(rh.gs(O5R.string.omnipod_5_error_uncertain_smb)).thenReturn("SMB outcome unknown: %s")
+        doReturn("Bolus outcome unknown").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain)
+        doReturn("Earlier dose unknown").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_unresolved_dose_pending)
+        doReturn("Temp basal outcome unknown").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_setting_temp_basal_might_have_failed)
+        doReturn("Profile outcome unknown").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_setting_basal_profile_might_have_failed)
+        doReturn("SMB outcome unknown: %s").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_uncertain_smb)
         runBlocking {
             whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenReturn(true)
             whenever(sync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(true)
@@ -411,7 +416,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(confirmationAt).isAtLeast(deliveryDurationMs + 3000L)
         assertThat(confirmationAt).isAtMost(deliveryDurationMs + 3125L)
         verify(progress, atLeastOnce()).updateProgress(
-            eq(99), eq(TextRef.AndroidRes(O5R.string.omnipod_5_checking_delivery_status)), eq(PumpInsulin(amount))
+            eq(99), eq(Omnipod5Strings.omnipod_5_checking_delivery_status), eq(PumpInsulin(amount))
         )
         assertThat(state.pendingDoseCommand).isNull()
     }
@@ -455,7 +460,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.lastBolusDeliveredUnits).isNull()
         verifyBlocking(history, never()) { markSuccess(any()) }
         verify(progress, atLeastOnce()).updateProgress(
-            eq(99), eq(TextRef.AndroidRes(O5R.string.omnipod_5_checking_delivery_status)), eq(PumpInsulin(1.0))
+            eq(99), eq(Omnipod5Strings.omnipod_5_checking_delivery_status), eq(PumpInsulin(1.0))
         )
         verify(progress, never()).updateProgress(eq(100))
         verify(ble, times(5)).sendCommand(argThat { this is GetStatusCommand }, any(), any())
@@ -707,7 +712,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     @Test
     fun `a suspend on its own whose answer is lost is recorded with its history entry`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
-        whenever(rh.gs(R.string.omnipod_common_error_failed_to_suspend_delivery)).thenReturn("Suspend failed")
+        doReturn("Suspend failed").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_error_failed_to_suspend_delivery)
         whenever(ble.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("Response lost")))
 
         assertThat(plugin.executeCustomCommand(CommandSuspendDelivery()).success).isFalse()
@@ -1964,7 +1969,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
     @Test
     fun `a bolus smaller than one pulse stores nothing and sends nothing`() = runBlocking<Unit> {
-        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_too_small)).thenReturn("Too small")
+        doReturn("Too small").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_bolus_too_small)
 
         // 0.03 U is nearer to one pulse than to none, and was rounded up to 0.05 U before. It is refused now.
         val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 0.03 })

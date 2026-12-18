@@ -8,8 +8,9 @@ import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
@@ -43,7 +44,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.util.I8n
-import app.aaps.pump.omnipod.common.R as CommonR
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -61,7 +61,7 @@ internal class O5PodActivation(
     private val bleManager: O5BleManager,
     private val podStateManager: O5PodStateManager,
     private val preferences: Preferences,
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val history: O5History,
     private val pumpSync: PumpSync,
     private val notificationManager: NotificationManager,
@@ -332,7 +332,7 @@ internal class O5PodActivation(
 
     private fun ensureActivationTimeNotExceeded() {
         if (podStateManager.isPodActivationTimeExceeded) {
-            throw IllegalStateException(rh.gs(CommonR.string.omnipod_common_error_pod_fault_activation_time_exceeded))
+            throw IllegalStateException(rh.gs(OmnipodCommonStrings.omnipod_common_error_pod_fault_activation_time_exceeded))
         }
     }
 }

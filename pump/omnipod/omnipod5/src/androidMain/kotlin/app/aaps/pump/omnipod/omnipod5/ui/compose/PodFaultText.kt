@@ -1,11 +1,12 @@
 package app.aaps.pump.omnipod.omnipod5.ui.compose
 
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.PodFaultTexts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
-import app.aaps.pump.omnipod.omnipod5.R
-import app.aaps.pump.omnipod.common.R as CommonR
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 
 /**
  * A pod fault in the words of the Omnipod 5 app, for the pump alert and the overview. Like the app, only "Pod Expired"
@@ -17,32 +18,30 @@ import app.aaps.pump.omnipod.common.R as CommonR
  */
 object O5PodFaultTexts : PodFaultTexts {
 
-    override fun title(category: PdmFaultCategory): TextRef = TextRef.AndroidRes(
-        when (category) {
-            PdmFaultCategory.RESERVOIR_EMPTY -> R.string.omnipod_o5_fault_title_reservoir_empty
-            PdmFaultCategory.AUTO_OFF        -> R.string.omnipod_o5_fault_title_auto_off
-            PdmFaultCategory.POD_EXPIRED     -> R.string.omnipod_o5_fault_title_pod_expired
-            PdmFaultCategory.OCCLUDED        -> R.string.omnipod_o5_fault_title_occluded
-            PdmFaultCategory.POD_ERROR       -> R.string.omnipod_o5_fault_title_pod_error
-        }
-    )
+    override fun title(category: PdmFaultCategory): TextRef = when (category) {
+        PdmFaultCategory.RESERVOIR_EMPTY -> Omnipod5Strings.omnipod_o5_fault_title_reservoir_empty
+        PdmFaultCategory.AUTO_OFF        -> Omnipod5Strings.omnipod_o5_fault_title_auto_off
+        PdmFaultCategory.POD_EXPIRED     -> Omnipod5Strings.omnipod_o5_fault_title_pod_expired
+        PdmFaultCategory.OCCLUDED        -> Omnipod5Strings.omnipod_o5_fault_title_occluded
+        PdmFaultCategory.POD_ERROR       -> Omnipod5Strings.omnipod_o5_fault_title_pod_error
+    }
 
     override fun text(category: PdmFaultCategory, ref: String?): TextRef = when (category) {
         PdmFaultCategory.RESERVOIR_EMPTY,
         PdmFaultCategory.OCCLUDED,
-        PdmFaultCategory.AUTO_OFF        -> TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text)
+        PdmFaultCategory.AUTO_OFF        -> OmnipodCommonStrings.omnipod_common_fault_text
 
         PdmFaultCategory.POD_EXPIRED,
         PdmFaultCategory.POD_ERROR       ->
-            if (ref == null) TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text)
-            else TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text_ref, listOf(ref))
+            if (ref == null) OmnipodCommonStrings.omnipod_common_fault_text
+            else OmnipodCommonStrings.omnipod_common_fault_text_ref.withArgs(ref)
     }
 }
 
 /** The fault the way the Omnipod 5 app shows it: heading, what to do and, for some faults, the Ref code. */
-fun PdmFaultCategory.notificationText(rh: ResourceHelper, ref: String): String =
+fun PdmFaultCategory.notificationText(rh: TextResolver, ref: String): String =
     rh.gs(
-        CommonR.string.omnipod_common_pdm_notification_format,
+        OmnipodCommonStrings.omnipod_common_pdm_notification_format,
         rh.gs(O5PodFaultTexts.title(this)),
         rh.gs(O5PodFaultTexts.text(this, ref))
     )

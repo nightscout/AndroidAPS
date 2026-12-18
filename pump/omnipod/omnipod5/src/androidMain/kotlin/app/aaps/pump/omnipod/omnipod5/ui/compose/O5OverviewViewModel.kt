@@ -21,20 +21,24 @@ import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.queue.CustomCommand
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.tickerFlow
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
+import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.common.ui.compose.podExpiryRows
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.expiry
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.time
@@ -66,9 +70,6 @@ import java.time.Duration
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import app.aaps.core.ui.R as CoreUiR
-import app.aaps.pump.omnipod.common.R as CommonR
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * O5's pod-status display screen, mirroring
@@ -84,14 +85,15 @@ import app.aaps.pump.omnipod.omnipod5.R as O5R
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
 class O5OverviewViewModel @Inject constructor(
-    private val rh: ResourceHelper,
+    private val rh: TextResolver,
     private val o5PumpPlugin: O5PumpPlugin,
     private val podStateManager: O5PodStateManager,
     private val commandQueue: CommandQueue,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
     private val config: Config,
-    private val ch: ConcentrationHelper
+    private val ch: ConcentrationHelper,
+    private val timeAgo: OmnipodTimeAgo
 ) : ViewModel() {
 
     companion object {
@@ -132,7 +134,7 @@ class O5OverviewViewModel @Inject constructor(
 
         add(
             PumpInfoRow(
-                label = rh.gs(CommonR.string.omnipod_common_overview_bluetooth_address),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_bluetooth_address),
                 value = podStateManager.bluetoothAddress ?: PLACEHOLDER
             )
         )
@@ -141,37 +143,37 @@ class O5OverviewViewModel @Inject constructor(
             val pct = podStateManager.successfulConnections.toDouble() / attempts * 100
             "${podStateManager.successfulConnections}/$attempts :: ${String.format(Locale.getDefault(), "%.2f %%", pct)}"
         } else PLACEHOLDER
-        add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_bluetooth_connection_quality), value = connQuality))
+        add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_bluetooth_connection_quality), value = connQuality))
 
         if (config.isEngineeringMode()) {
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_delivery_status), value = podStateManager.deliveryStatus?.toString() ?: PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_delivery_status), value = podStateManager.deliveryStatus?.toString() ?: PLACEHOLDER))
         }
 
         if (!activated) {
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_unique_id), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_lot_number), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_sequence_number), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_firmware_version), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_time_on_pod), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_expiry_date), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_hard_end_date), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_status), value = buildPodStatusText(), level = buildPodStatusLevel()))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_last_connection), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_last_bolus), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_base_basal_rate), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_temp_basal_rate), value = PLACEHOLDER, visible = false))
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.reservoir_label), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_total_delivered), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_active_alerts), value = PLACEHOLDER))
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.errors), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_unique_id), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_lot_number), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_sequence_number), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_firmware_version), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_time_on_pod), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_expiry_date), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_hard_end_date), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_status), value = buildPodStatusText(), level = buildPodStatusLevel()))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_last_connection), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_last_bolus), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_base_basal_rate), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_temp_basal_rate), value = PLACEHOLDER, visible = false))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.reservoir_label), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_total_delivered), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_active_alerts), value = PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.errors), value = PLACEHOLDER))
         } else {
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_unique_id), value = podStateManager.podId.toString()))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_lot_number), value = podStateManager.lotNumber.toString()))
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_sequence_number), value = podStateManager.podSequenceNumber.toString()))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_unique_id), value = podStateManager.podId.toString()))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_lot_number), value = podStateManager.lotNumber.toString()))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_sequence_number), value = podStateManager.podSequenceNumber.toString()))
             add(
                 PumpInfoRow(
-                    label = rh.gs(CommonR.string.omnipod_common_overview_firmware_version),
-                    value = rh.gs(CommonR.string.omnipod_common_overview_firmware_version_value, podStateManager.firmwareVersion.toString(), podStateManager.bleVersion.toString())
+                    label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_firmware_version),
+                    value = rh.gs(OmnipodCommonStrings.omnipod_common_overview_firmware_version_value, podStateManager.firmwareVersion.toString(), podStateManager.bleVersion.toString())
                 )
             )
 
@@ -184,7 +186,7 @@ class O5OverviewViewModel @Inject constructor(
             } ?: PLACEHOLDER
 
             val timeOnPodValue = podStateManager.time?.let {
-                rh.gs(CommonR.string.omnipod_common_time_with_timezone, dateUtil.dateAndTimeString(it.toEpochSecond() * 1000), timeZoneStr)
+                rh.gs(OmnipodCommonStrings.omnipod_common_time_with_timezone, dateUtil.dateAndTimeString(it.toEpochSecond() * 1000), timeZoneStr)
             } ?: PLACEHOLDER
 
             val timeDeviationTooBig = podStateManager.timeDrift?.let {
@@ -195,10 +197,10 @@ class O5OverviewViewModel @Inject constructor(
                 timeDeviationTooBig           -> StatusLevel.WARNING
                 else                          -> StatusLevel.NORMAL
             }
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_time_on_pod), value = timeOnPodValue, level = timeLevel))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_time_on_pod), value = timeOnPodValue, level = timeLevel))
 
             podStateManager.podActivatedAt?.let {
-                add(PumpInfoRow(label = rh.gs(O5R.string.omnipod_5_overview_pod_activated_at), value = dateUtil.dateAndTimeString(it)))
+                add(PumpInfoRow(label = rh.gs(Omnipod5Strings.omnipod_5_overview_pod_activated_at), value = dateUtil.dateAndTimeString(it)))
             }
 
             val expiresAt = podStateManager.expiry
@@ -210,15 +212,15 @@ class O5OverviewViewModel @Inject constructor(
                 ) { dateUtil.dateAndTimeString(it) }
             )
 
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_status), value = buildPodStatusText(), level = buildPodStatusLevel()))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_status), value = buildPodStatusText(), level = buildPodStatusLevel()))
 
             val lastConnValue = podStateManager.lastStatusResponseReceived?.let {
-                readableDuration(Duration.ofMillis(System.currentTimeMillis() - it))
+                timeAgo.timeAgo(System.currentTimeMillis() - it)
             } ?: PLACEHOLDER
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_last_connection), value = lastConnValue))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_last_connection), value = lastConnValue))
 
             val (lastBolusText, lastBolusLevel) = buildLastBolus()
-            lastBolusText?.let { add(PumpInfoRow(label = rh.gs(CoreUiR.string.last_bolus_label), value = it, level = lastBolusLevel)) }
+            lastBolusText?.let { add(PumpInfoRow(label = rh.gs(CoreUiStrings.last_bolus_label), value = it, level = lastBolusLevel)) }
 
             val basalText = if (podStateManager.basalProgram != null && !podStateManager.deliverySuspended) {
                 ch.basalRateString(
@@ -226,35 +228,35 @@ class O5OverviewViewModel @Inject constructor(
                     isAbsolute = true
                 )
             } else PLACEHOLDER
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_base_basal_rate), value = basalText))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_base_basal_rate), value = basalText))
 
             val tempBasalText = buildTempBasalText()
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_temp_basal_rate), value = tempBasalText, visible = tempBasalText != PLACEHOLDER))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_temp_basal_rate), value = tempBasalText, visible = tempBasalText != PLACEHOLDER))
 
             val (reservoirText, reservoirLevel) = buildReservoir()
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.reservoir_label), value = reservoirText, level = reservoirLevel))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.reservoir_label), value = reservoirText, level = reservoirLevel))
 
             val totalDelivered = podStateManager.totalPulsesDelivered?.let {
                 ch.insulinAmountString(PumpInsulin(it * PodConstants.POD_PULSE_BOLUS_UNITS))
             } ?: PLACEHOLDER
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_total_delivered), value = totalDelivered))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_total_delivered), value = totalDelivered))
 
             val alertsText = podStateManager.activeAlerts?.let { alerts ->
                 alerts.joinToString("\n") { t -> translatedActiveAlert(t) + (triggeredAlertTimeSuffix(t) ?: "") }
             } ?: PLACEHOLDER
-            add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_overview_pod_active_alerts), value = alertsText))
+            add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_active_alerts), value = alertsText))
 
             val errors = buildList {
                 podStateManager.alarmType?.let { alarm ->
-                    add(rh.gs(CommonR.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()))
-                    faultTimeText()?.let { add(rh.gs(CommonR.string.omnipod_common_two_strings_concatenated_by_colon, rh.gs(O5R.string.omnipod_5_pod_fault_time_label), it)) }
+                    add(rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()))
+                    faultTimeText()?.let { add(rh.gs(OmnipodCommonStrings.omnipod_common_two_strings_concatenated_by_colon, rh.gs(Omnipod5Strings.omnipod_5_pod_fault_time_label), it)) }
                 }
             }
             val errorsText = if (errors.isEmpty()) PLACEHOLDER else errors.joinToString("\n")
-            add(PumpInfoRow(label = rh.gs(CoreUiR.string.errors), value = errorsText, level = if (errors.isEmpty()) StatusLevel.NORMAL else StatusLevel.CRITICAL))
+            add(PumpInfoRow(label = rh.gs(CoreUiStrings.errors), value = errorsText, level = if (errors.isEmpty()) StatusLevel.NORMAL else StatusLevel.CRITICAL))
             podStateManager.alarmType?.pdmFaultCategory?.let { category ->
                 podStateManager.pdmRef?.let { ref ->
-                    add(PumpInfoRow(label = rh.gs(CommonR.string.omnipod_common_pdm_notification_label), value = category.notificationText(rh, ref)))
+                    add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_pdm_notification_label), value = category.notificationText(rh, ref)))
                 }
             }
         }
@@ -269,31 +271,31 @@ class O5OverviewViewModel @Inject constructor(
 
         return listOf(
             ScreenAction(
-                label = rh.gs(CoreUiR.string.refresh),
+                label = rh.gs(CoreUiStrings.refresh),
                 icon = Icons.Filled.Refresh,
                 enabled = podStateManager.activationProgress.isAtLeast(ActivationProgress.SET_UNIQUE_ID) && queueEmpty,
-                onClick = { viewModelScope.launch { commandQueue.readStatus(rh.gs(CoreUiR.string.refresh)) } }
+                onClick = { viewModelScope.launch { commandQueue.readStatus(rh.gs(CoreUiStrings.refresh)) } }
             ),
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_overview_button_silence_alerts),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_silence_alerts),
                 icon = Icons.Filled.NotificationsOff,
                 enabled = queueEmpty,
                 visible = podRunning && (podStateManager.activeAlerts?.isNotEmpty() == true || commandQueue.isCustomCommandInQueue(CommandSilenceAlerts::class)),
-                onClick = { runCustomCommandWithErrorDialog(CommandSilenceAlerts(), rh.gs(CommonR.string.omnipod_common_error_failed_to_silence_alerts)) }
+                onClick = { runCustomCommandWithErrorDialog(CommandSilenceAlerts(), rh.gs(OmnipodCommonStrings.omnipod_common_error_failed_to_silence_alerts)) }
             ),
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_overview_button_resume_delivery),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_resume_delivery),
                 icon = Icons.Filled.PlayArrow,
                 enabled = queueEmpty,
                 visible = podRunning && (podStateManager.deliverySuspended || commandQueue.isCustomCommandInQueue(CommandResumeDelivery::class)),
-                onClick = { runCustomCommandWithErrorDialog(CommandResumeDelivery(), rh.gs(CommonR.string.omnipod_common_error_failed_to_resume_delivery)) }
+                onClick = { runCustomCommandWithErrorDialog(CommandResumeDelivery(), rh.gs(OmnipodCommonStrings.omnipod_common_error_failed_to_resume_delivery)) }
             ),
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_overview_button_set_time),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_set_time),
                 icon = Icons.Filled.Schedule,
                 enabled = !podStateManager.deliverySuspended && queueEmpty,
                 visible = false,
-                onClick = { runCustomCommandWithErrorDialog(CommandHandleTimeChange(true), rh.gs(CommonR.string.omnipod_common_error_failed_to_set_time)) }
+                onClick = { runCustomCommandWithErrorDialog(CommandHandleTimeChange(true), rh.gs(OmnipodCommonStrings.omnipod_common_error_failed_to_set_time)) }
             )
         )
     }
@@ -304,32 +306,32 @@ class O5OverviewViewModel @Inject constructor(
 
         return listOf(
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_pod_management_button_activate_pod),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod),
                 icon = Icons.Filled.PlayArrow,
                 visible = !activated,
                 onClick = { onActivatePodClicked() }
             ),
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_pod_management_button_deactivate_pod),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod),
                 icon = Icons.Filled.Pause,
                 visible = activated,
                 enabled = podStateManager.bluetoothAddress != null || podStateManager.ltk != null,
                 onClick = { _events.tryEmit(OmnipodOverviewEvent.StartDeactivation) }
             ),
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_pod_management_button_play_test_beep),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_play_test_beep),
                 icon = Icons.AutoMirrored.Filled.VolumeUp,
                 enabled = podStateManager.activationProgress.isAtLeast(ActivationProgress.PHASE_1_COMPLETED) && !commandQueue.isCustomCommandInQueue(CommandPlayTestBeep::class),
                 visible = podStateManager.activationProgress.isAtLeast(ActivationProgress.PHASE_1_COMPLETED),
-                onClick = { runCustomCommandWithErrorDialog(CommandPlayTestBeep(), rh.gs(CommonR.string.omnipod_common_error_failed_to_play_test_beep)) }
+                onClick = { runCustomCommandWithErrorDialog(CommandPlayTestBeep(), rh.gs(OmnipodCommonStrings.omnipod_common_error_failed_to_play_test_beep)) }
             ),
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_pod_management_button_pod_history),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_pod_history),
                 icon = Icons.Filled.History,
                 onClick = { _events.tryEmit(OmnipodOverviewEvent.ShowHistory) }
             ),
             ScreenAction(
-                label = rh.gs(CommonR.string.omnipod_common_pod_management_button_discard_pod),
+                label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_discard_pod),
                 icon = Icons.Filled.Delete,
                 visible = podStateManager.podId != null && podStateManager.activationProgress.isBefore(ActivationProgress.SET_UNIQUE_ID),
                 onClick = { onDiscardPodClicked() }
@@ -353,8 +355,8 @@ class O5OverviewViewModel @Inject constructor(
     private fun onDiscardPodClicked() {
         _events.tryEmit(
             OmnipodOverviewEvent.ShowDialog(
-                rh.gs(CommonR.string.omnipod_common_pod_management_button_discard_pod),
-                rh.gs(CommonR.string.omnipod_common_pod_management_discard_pod_confirmation)
+                rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_discard_pod),
+                rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_discard_pod_confirmation)
             )
         )
     }
@@ -367,19 +369,19 @@ class O5OverviewViewModel @Inject constructor(
 
     private fun buildPodStatusText(): String =
         when {
-            podStateManager.activationProgress == ActivationProgress.NOT_STARTED       -> rh.gs(CommonR.string.omnipod_common_pod_status_no_active_pod)
+            podStateManager.activationProgress == ActivationProgress.NOT_STARTED       -> rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_no_active_pod)
             podStateManager.activationProgress != ActivationProgress.COMPLETED         ->
                 if (podStateManager.activationProgress.isBefore(ActivationProgress.SET_UNIQUE_ID)) {
-                    rh.gs(CommonR.string.omnipod_common_pod_status_waiting_for_activation)
+                    rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_waiting_for_activation)
                 } else if (podStateManager.activationProgress.isBefore(ActivationProgress.PRIME_COMPLETED)) {
-                    rh.gs(CommonR.string.omnipod_common_pod_status_waiting_for_activation)
+                    rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_waiting_for_activation)
                 } else {
-                    rh.gs(CommonR.string.omnipod_common_pod_status_waiting_for_cannula_insertion)
+                    rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_waiting_for_cannula_insertion)
                 }
 
             podStateManager.podStatus?.isRunning() == true                             ->
-                if (podStateManager.deliverySuspended) rh.gs(CommonR.string.omnipod_common_pod_status_suspended)
-                else rh.gs(CommonR.string.omnipod_common_pod_status_running)
+                if (podStateManager.deliverySuspended) rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_suspended)
+                else rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_running)
 
             else                                                                       -> podStateManager.podStatus.toString()
         }
@@ -396,7 +398,7 @@ class O5OverviewViewModel @Inject constructor(
         if (pending != null && pending.type == O5PodStateManager.PendingDoseType.BOLUS) {
             val requested = pending.requestedUnits ?: return null to StatusLevel.NORMAL
             var text = ch.insulinAmountAgoString(PumpInsulin(PumpType.OMNIPOD_5.determineCorrectBolusSize(requested)), pending.startedAt)
-            text += " (${rh.gs(CommonR.string.omnipod_common_uncertain)})"
+            text += " (${rh.gs(OmnipodCommonStrings.omnipod_common_uncertain)})"
             return text to StatusLevel.CRITICAL
         }
         val startTime = podStateManager.lastBolusStartTime ?: return null to StatusLevel.NORMAL
@@ -423,19 +425,19 @@ class O5OverviewViewModel @Inject constructor(
             val text = ch.insulinAmountString(it)
             val level = if (ch.fromPump(it) < lowThreshold) StatusLevel.CRITICAL else StatusLevel.NORMAL
             text to level
-        } ?: (rh.gs(CoreUiR.string.overview_reservoir_concentration_value_over, ch.insulinAmountString(PumpInsulin(50.0))) to StatusLevel.NORMAL)
+        } ?: (rh.gs(CoreUiStrings.overview_reservoir_concentration_value_over, ch.insulinAmountString(PumpInsulin(50.0))) to StatusLevel.NORMAL)
     }
 
     private fun translatedActiveAlert(alert: AlertType): String {
         val id = when (alert) {
-            AlertType.LOW_RESERVOIR       -> CommonR.string.omnipod_common_alert_low_reservoir
-            AlertType.EXPIRATION          -> CommonR.string.omnipod_common_alert_expiration_advisory
-            AlertType.EXPIRATION_IMMINENT -> CommonR.string.omnipod_common_alert_expiration
-            AlertType.USER_SET_EXPIRATION -> CommonR.string.omnipod_common_alert_expiration_advisory
-            AlertType.AUTO_OFF            -> CommonR.string.omnipod_common_alert_shutdown_imminent
-            AlertType.SUSPEND_IN_PROGRESS -> CommonR.string.omnipod_common_alert_delivery_suspended
-            AlertType.SUSPEND_ENDED       -> CommonR.string.omnipod_common_alert_delivery_suspended
-            else                          -> CommonR.string.omnipod_common_alert_unknown_alert
+            AlertType.LOW_RESERVOIR       -> OmnipodCommonStrings.omnipod_common_alert_low_reservoir
+            AlertType.EXPIRATION          -> OmnipodCommonStrings.omnipod_common_alert_expiration_advisory
+            AlertType.EXPIRATION_IMMINENT -> OmnipodCommonStrings.omnipod_common_alert_expiration
+            AlertType.USER_SET_EXPIRATION -> OmnipodCommonStrings.omnipod_common_alert_expiration_advisory
+            AlertType.AUTO_OFF            -> OmnipodCommonStrings.omnipod_common_alert_shutdown_imminent
+            AlertType.SUSPEND_IN_PROGRESS -> OmnipodCommonStrings.omnipod_common_alert_delivery_suspended
+            AlertType.SUSPEND_ENDED       -> OmnipodCommonStrings.omnipod_common_alert_delivery_suspended
+            else                          -> OmnipodCommonStrings.omnipod_common_alert_unknown_alert
         }
         return rh.gs(id)
     }
@@ -446,7 +448,7 @@ class O5OverviewViewModel @Inject constructor(
         val triggered = podStateManager.triggeredAlertTimes?.get(alert) ?: return null
         val minutesSince = podStateManager.minutesSinceActivation ?: return null
         val elapsed = (minutesSince - triggered).coerceAtLeast(0)
-        return " (${readableDuration(Duration.ofMinutes(elapsed.toLong()))})"
+        return " (${timeAgo.timeAgo(elapsed.toLong() * 60_000L)})"
     }
 
     /** Elapsed-since-fault text derived from [O5PodStateManager.alarmTime] (a
@@ -456,35 +458,7 @@ class O5OverviewViewModel @Inject constructor(
         val alarmTime = podStateManager.alarmTime ?: return null
         val minutesSince = podStateManager.minutesSinceActivation ?: return null
         val elapsed = (minutesSince - alarmTime).coerceAtLeast(0)
-        return readableDuration(Duration.ofMinutes(elapsed.toLong()))
-    }
-
-    private fun readableDuration(duration: Duration): String {
-        val hours = duration.toHours().toInt()
-        val minutes = duration.toMinutes().toInt()
-        val seconds = duration.seconds
-        return when {
-            seconds < 10           -> rh.gs(CommonR.string.omnipod_common_moments_ago)
-            seconds < 60           -> rh.gs(CommonR.string.omnipod_common_less_than_a_minute_ago)
-            seconds < 60 * 60      -> rh.gs(CommonR.string.omnipod_common_time_ago, rh.gq(CommonR.plurals.omnipod_common_minutes, minutes, minutes))
-
-            seconds < 24 * 60 * 60 -> {
-                val minutesLeft = minutes % 60
-                if (minutesLeft > 0)
-                    rh.gs(CommonR.string.omnipod_common_time_ago, rh.gs(CommonR.string.omnipod_common_composite_time, rh.gq(CommonR.plurals.omnipod_common_hours, hours, hours), rh.gq(CommonR.plurals.omnipod_common_minutes, minutesLeft, minutesLeft)))
-                else
-                    rh.gs(CommonR.string.omnipod_common_time_ago, rh.gq(CommonR.plurals.omnipod_common_hours, hours, hours))
-            }
-
-            else                   -> {
-                val days = hours / 24
-                val hoursLeft = hours % 24
-                if (hoursLeft > 0)
-                    rh.gs(CommonR.string.omnipod_common_time_ago, rh.gs(CommonR.string.omnipod_common_composite_time, rh.gq(CommonR.plurals.omnipod_common_days, days, days), rh.gq(CommonR.plurals.omnipod_common_hours, hoursLeft, hoursLeft)))
-                else
-                    rh.gs(CommonR.string.omnipod_common_time_ago, rh.gq(CommonR.plurals.omnipod_common_days, days, days))
-            }
-        }
+        return timeAgo.timeAgo(elapsed.toLong() * 60_000L)
     }
 
     private fun isQueueEmpty(): Boolean = commandQueue.size() == 0 && commandQueue.performing() == null
@@ -496,8 +470,8 @@ class O5OverviewViewModel @Inject constructor(
             if (!result.success) {
                 _events.tryEmit(
                     OmnipodOverviewEvent.ShowErrorDialog(
-                        rh.gs(CoreUiR.string.warning),
-                        rh.gs(CommonR.string.omnipod_common_two_strings_concatenated_by_colon, errorMessagePrefix, result.comment)
+                        rh.gs(CoreUiStrings.warning),
+                        rh.gs(OmnipodCommonStrings.omnipod_common_two_strings_concatenated_by_colon, errorMessagePrefix, result.comment)
                     )
                 )
             }

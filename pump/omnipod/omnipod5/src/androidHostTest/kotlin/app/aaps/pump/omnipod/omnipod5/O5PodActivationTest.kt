@@ -7,7 +7,7 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBasalCommand
@@ -47,7 +47,7 @@ internal class O5PodActivationTest {
     private val podStateManager: O5PodStateManager = mock()
     private val history: O5History = mock()
     private val pumpSync: PumpSync = mock()
-    private val rh: ResourceHelper = mock()
+    private val rh: TextResolver = mock()
     private val enactResult: PumpEnactResult = mock(defaultAnswer = Answers.RETURNS_SELF)
 
     private val sut = O5PodActivation(

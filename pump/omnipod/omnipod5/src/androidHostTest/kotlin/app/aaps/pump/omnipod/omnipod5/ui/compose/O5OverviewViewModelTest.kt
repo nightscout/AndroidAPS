@@ -4,12 +4,13 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
@@ -18,8 +19,9 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
-import app.aaps.pump.omnipod.omnipod5.R
+import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import org.mockito.kotlin.mock
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import com.google.common.truth.Truth.assertThat
@@ -41,8 +43,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import java.time.Duration
-import app.aaps.core.ui.R as CoreUiR
-import app.aaps.pump.omnipod.common.R as CommonR
 
 /**
  * Mirrors `DashOverviewViewModelTest`'s pattern for
@@ -53,13 +53,16 @@ import app.aaps.pump.omnipod.common.R as CommonR
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class O5OverviewViewModelTest {
 
-    @Mock private lateinit var rh: ResourceHelper
+    @Mock private lateinit var rh: TextResolver
     @Mock private lateinit var podStateManager: O5PodStateManager
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var rxBus: RxBus
     @Mock private lateinit var dateUtil: DateUtil
     @Mock private lateinit var config: Config
     @Mock private lateinit var ch: ConcentrationHelper
+
+    /** The platform text of a time ago, as the Android port gives it for these two cases. */
+    private val timeAgo = OmnipodTimeAgo { millis -> if (millis < 10_000) "moments ago" else "$millis ms ago" }
     @BeforeEach
     fun setUp() {
         MockitoAnnotations.openMocks(this)
@@ -70,8 +73,6 @@ internal class O5OverviewViewModelTest {
 
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.NOT_STARTED)
 
-        whenever(rh.gs(any<Int>())).thenReturn("label")
-        whenever(rh.gs(any<Int>(), any(), any())).thenReturn("label")
         whenever(rh.gs(any<TextRef>())).thenReturn("label")
         whenever(rh.gs(any<TextRef>(), any(), any())).thenReturn("label")
         whenever(dateUtil.dateAndTimeString(any())).thenReturn("date")
@@ -83,7 +84,7 @@ internal class O5OverviewViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel() = O5OverviewViewModel(rh, mock<O5PumpPlugin>(), podStateManager, commandQueue, rxBus, dateUtil, config, ch)
+    private fun createViewModel() = O5OverviewViewModel(rh, mock<O5PumpPlugin>(), podStateManager, commandQueue, rxBus, dateUtil, config, ch, timeAgo)
 
     @ParameterizedTest
     @CsvSource(
@@ -98,11 +99,11 @@ internal class O5OverviewViewModelTest {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.alarmType).thenReturn(alarm)
         whenever(podStateManager.pdmRef).thenReturn(ref)
-        whenever(rh.gs(any<Int>())).thenAnswer { invocation ->
-            if (invocation.getArgument<Int>(0) == CommonR.string.omnipod_common_pdm_notification_label) "PDM Notification" else "label"
+        whenever(rh.gs(any<TextRef>())).thenAnswer { invocation ->
+            val text = invocation.getArgument<TextRef>(0)
+            if (text == OmnipodCommonStrings.omnipod_common_pdm_notification_label) "PDM Notification" else text.toString()
         }
-        whenever(rh.gs(any<TextRef>())).thenAnswer { it.getArgument<TextRef>(0).toString() }
-        whenever(rh.gs(eq(CommonR.string.omnipod_common_pdm_notification_format), any(), any())).thenAnswer { "${it.arguments[1]}|${it.arguments[2]}" }
+        whenever(rh.gs(eq(OmnipodCommonStrings.omnipod_common_pdm_notification_format), any(), any())).thenAnswer { "${it.arguments[1]}|${it.arguments[2]}" }
 
         val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "PDM Notification" }
 
@@ -114,7 +115,7 @@ internal class O5OverviewViewModelTest {
     fun missingReference_doesNotShowPdmRow(alarm: AlarmType) {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.alarmType).thenReturn(alarm)
-        whenever(rh.gs(CommonR.string.omnipod_common_pdm_notification_label)).thenReturn("PDM Notification")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pdm_notification_label)).thenReturn("PDM Notification")
 
         val rows = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>()
 
@@ -128,11 +129,10 @@ internal class O5OverviewViewModelTest {
         whenever(podStateManager.alarmType).thenReturn(alarm)
         whenever(podStateManager.alarmTime).thenReturn(100)
         whenever(podStateManager.minutesSinceActivation).thenReturn(100)
-        whenever(rh.gs(CoreUiR.string.errors)).thenReturn("Errors")
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_status_pod_fault_description, 152, alarm.toString())).thenReturn("Pod Fault: 152 $alarm")
-        whenever(rh.gs(CommonR.string.omnipod_common_moments_ago)).thenReturn("moments ago")
-        whenever(rh.gs(R.string.omnipod_5_pod_fault_time_label)).thenReturn("Fault Occurred")
-        whenever(rh.gs(CommonR.string.omnipod_common_two_strings_concatenated_by_colon, "Fault Occurred", "moments ago")).thenReturn("Fault Occurred: moments ago")
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, 152, alarm.toString())).thenReturn("Pod Fault: 152 $alarm")
+        whenever(rh.gs(Omnipod5Strings.omnipod_5_pod_fault_time_label)).thenReturn("Fault Occurred")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_two_strings_concatenated_by_colon, "Fault Occurred", "moments ago")).thenReturn("Fault Occurred: moments ago")
 
         val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
 
@@ -142,11 +142,11 @@ internal class O5OverviewViewModelTest {
 
     @Test
     fun preActivation_buildsPlaceholderRows_criticalPodStatus_andOffersActivate() {
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_pod_status)).thenReturn("Pod status")
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_pod_expiry_date)).thenReturn("Pod expires")
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_pod_hard_end_date)).thenReturn("Pod hard end")
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
-        whenever(rh.gs(CoreUiR.string.refresh)).thenReturn("Refresh")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_status)).thenReturn("Pod status")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_expiry_date)).thenReturn("Pod expires")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_hard_end_date)).thenReturn("Pod hard end")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(CoreUiStrings.refresh)).thenReturn("Refresh")
 
         val state = createViewModel().uiState.value
 
@@ -187,7 +187,7 @@ internal class O5OverviewViewModelTest {
 
     @Test
     fun noConnectionAttemptsYet_showsPlaceholderBluetoothQuality() {
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_bluetooth_connection_quality)).thenReturn("BT quality")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_bluetooth_connection_quality)).thenReturn("BT quality")
         whenever(podStateManager.connectionAttempts).thenReturn(0)
 
         val state = createViewModel().uiState.value
@@ -198,7 +198,7 @@ internal class O5OverviewViewModelTest {
 
     @Test
     fun connectionQuality_reportsSuccessfulOverAttemptedRatio() {
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_bluetooth_connection_quality)).thenReturn("BT quality")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_bluetooth_connection_quality)).thenReturn("BT quality")
         whenever(podStateManager.connectionAttempts).thenReturn(10)
         whenever(podStateManager.successfulConnections).thenReturn(8)
 
@@ -211,8 +211,8 @@ internal class O5OverviewViewModelTest {
     @Test
     fun activatedPod_offersDeactivateNotActivate() {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
-        whenever(rh.gs(CommonR.string.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
 
         val state = createViewModel().uiState.value
 
@@ -227,8 +227,8 @@ internal class O5OverviewViewModelTest {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.podStatus).thenReturn(PodStatus.RUNNING_ABOVE_MIN_VOLUME)
         whenever(podStateManager.deliverySuspended).thenReturn(true)
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_button_suspend_delivery)).thenReturn("Suspend")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_suspend_delivery)).thenReturn("Suspend")
 
         val state = createViewModel().uiState.value
 
@@ -243,8 +243,8 @@ internal class O5OverviewViewModelTest {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.podStatus).thenReturn(PodStatus.RUNNING_ABOVE_MIN_VOLUME)
         whenever(podStateManager.deliverySuspended).thenReturn(false)
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_button_suspend_delivery)).thenReturn("Suspend")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_suspend_delivery)).thenReturn("Suspend")
 
         val state = createViewModel().uiState.value
 
@@ -258,7 +258,7 @@ internal class O5OverviewViewModelTest {
         whenever(podStateManager.podStatus).thenReturn(PodStatus.RUNNING_ABOVE_MIN_VOLUME)
         whenever(podStateManager.deliverySuspended).thenReturn(true)
         whenever(commandQueue.size()).thenReturn(1)
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
 
         val resume = createViewModel().uiState.value.primaryActions.first { it.label == "Resume" }
 
@@ -273,7 +273,7 @@ internal class O5OverviewViewModelTest {
         whenever(podStateManager.deliverySuspended).thenReturn(false)
         whenever(commandQueue.isCustomCommandInQueue(CommandResumeDelivery::class)).thenReturn(true)
         whenever(commandQueue.size()).thenReturn(1)
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
 
         val resume = createViewModel().uiState.value.primaryActions.first { it.label == "Resume" }
 
@@ -284,7 +284,7 @@ internal class O5OverviewViewModelTest {
     @Test
     fun preActivation_suspendedState_doesNotOfferResume() {
         whenever(podStateManager.deliverySuspended).thenReturn(true)
-        whenever(rh.gs(CommonR.string.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_button_resume_delivery)).thenReturn("Resume")
 
         val resume = createViewModel().uiState.value.primaryActions.first { it.label == "Resume" }
 
@@ -295,8 +295,8 @@ internal class O5OverviewViewModelTest {
     fun above50Reservoir_showsOver50RatherThanAnExactAmount() {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(null)
-        whenever(rh.gs(CoreUiR.string.reservoir_label)).thenReturn("Reservoir")
-        whenever(rh.gs(eq(CoreUiR.string.overview_reservoir_concentration_value_over), eq("0 U"))).thenReturn(">50 U")
+        whenever(rh.gs(CoreUiStrings.reservoir_label)).thenReturn("Reservoir")
+        whenever(rh.gs(eq(CoreUiStrings.overview_reservoir_concentration_value_over), eq("0 U"))).thenReturn(">50 U")
 
         val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().first { it.label == "Reservoir" }
 
@@ -308,7 +308,7 @@ internal class O5OverviewViewModelTest {
     fun measuredReservoir_showsMeasuredAmount() {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.reservoirPulsesRemaining).thenReturn(250)
-        whenever(rh.gs(CoreUiR.string.reservoir_label)).thenReturn("Reservoir")
+        whenever(rh.gs(CoreUiStrings.reservoir_label)).thenReturn("Reservoir")
         whenever(ch.insulinAmountString(any())).thenReturn("12.5 U")
         whenever(ch.fromPump(any<PumpInsulin>(), eq(false))).thenReturn(12.5)
 

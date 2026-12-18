@@ -1,26 +1,26 @@
 package app.aaps.pump.omnipod.omnipod5.ui.compose
 
-import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
-import app.aaps.pump.omnipod.omnipod5.R
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
-import app.aaps.pump.omnipod.common.R as CommonR
 
 internal class PodFaultTextTest {
 
     private val titles = mapOf(
-        PdmFaultCategory.RESERVOIR_EMPTY to R.string.omnipod_o5_fault_title_reservoir_empty,
-        PdmFaultCategory.AUTO_OFF to R.string.omnipod_o5_fault_title_auto_off,
-        PdmFaultCategory.POD_EXPIRED to R.string.omnipod_o5_fault_title_pod_expired,
-        PdmFaultCategory.OCCLUDED to R.string.omnipod_o5_fault_title_occluded,
-        PdmFaultCategory.POD_ERROR to R.string.omnipod_o5_fault_title_pod_error
+        PdmFaultCategory.RESERVOIR_EMPTY to Omnipod5Strings.omnipod_o5_fault_title_reservoir_empty,
+        PdmFaultCategory.AUTO_OFF to Omnipod5Strings.omnipod_o5_fault_title_auto_off,
+        PdmFaultCategory.POD_EXPIRED to Omnipod5Strings.omnipod_o5_fault_title_pod_expired,
+        PdmFaultCategory.OCCLUDED to Omnipod5Strings.omnipod_o5_fault_title_occluded,
+        PdmFaultCategory.POD_ERROR to Omnipod5Strings.omnipod_o5_fault_title_pod_error
     )
 
     @Test
     fun eachFaultCategoryHasItsOwnTitle() {
         titles.forEach { (category, title) ->
-            assertThat(O5PodFaultTexts.title(category)).isEqualTo(TextRef.AndroidRes(title))
+            assertThat(O5PodFaultTexts.title(category)).isEqualTo(title)
         }
     }
 
@@ -34,14 +34,14 @@ internal class PodFaultTextTest {
         PdmFaultCategory.entries.forEach { category ->
             val withRef = category == PdmFaultCategory.POD_EXPIRED || category == PdmFaultCategory.POD_ERROR
             val expected =
-                if (withRef) TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text_ref, listOf("ref"))
-                else TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text)
+                if (withRef) OmnipodCommonStrings.omnipod_common_fault_text_ref.withArgs("ref")
+                else OmnipodCommonStrings.omnipod_common_fault_text
             assertThat(O5PodFaultTexts.text(category, "ref")).isEqualTo(expected)
         }
     }
 
     @Test
     fun aFaultWithoutARefHasTheTextWithoutIt() {
-        assertThat(O5PodFaultTexts.text(PdmFaultCategory.POD_ERROR, null)).isEqualTo(TextRef.AndroidRes(CommonR.string.omnipod_common_fault_text))
+        assertThat(O5PodFaultTexts.text(PdmFaultCategory.POD_ERROR, null)).isEqualTo(OmnipodCommonStrings.omnipod_common_fault_text)
     }
 }

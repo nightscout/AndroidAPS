@@ -12,31 +12,31 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.ble.BleCentral
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.pump.BleReadyCheck
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodComposeHost
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodPodHistoryScreen
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.ui.O5CredentialImportViewModel
 import app.aaps.pump.omnipod.omnipod5.ui.O5CredentialImportWebViewScreen
 import app.aaps.pump.omnipod.omnipod5.ui.wizard.compose.O5OmnipodWizardViewModel
-import app.aaps.core.ui.R as CoreUiR
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 class OmnipodO5ComposeContent(
     private val pluginName: String,
     private val protectionCheck: ProtectionCheck,
     private val bleReadyCheck: BleReadyCheck,
     private val central: BleCentral,
-    private val rh: ResourceHelper
+    private val rh: TextResolver
 ) : ComposablePluginContent {
 
     @Composable
@@ -65,16 +65,16 @@ class OmnipodO5ComposeContent(
             showExtraContentForHistory = true,
             credentialImportContent = { onImported, onBack ->
                 val context = LocalContext.current
-                val title = stringResource(O5R.string.omnipod_5_certificate_store_import)
-                val importedMessage = stringResource(O5R.string.omnipod_5_certificate_imported)
-                val importErrorMessage = stringResource(O5R.string.omnipod_5_certificate_import_error)
+                val title = stringResource(Omnipod5Strings.omnipod_5_certificate_store_import)
+                val importedMessage = stringResource(Omnipod5Strings.omnipod_5_certificate_imported)
+                val importErrorMessage = stringResource(Omnipod5Strings.omnipod_5_certificate_import_error)
                 LaunchedEffect(Unit) {
                     setToolbarConfig(
                         ToolbarConfig(
                             title = title,
                             navigationIcon = {
                                 IconButton(onClick = onBack) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiR.string.back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
                                 }
                             },
                             actions = {}
@@ -82,7 +82,7 @@ class OmnipodO5ComposeContent(
                     )
                 }
                 O5CredentialImportWebViewScreen(
-                    url = stringResource(O5R.string.omnipod_5_login),
+                    url = stringResource(Omnipod5Strings.omnipod_5_login),
                     onImportCredential = credentialViewModel::importFromWebMessage,
                     onImported = {
                         Toast.makeText(context, importedMessage, Toast.LENGTH_LONG).show()
@@ -95,14 +95,14 @@ class OmnipodO5ComposeContent(
                 )
             },
             extraContent = { onBack ->
-                val title = stringResource(O5R.string.omnipod_5_name)
+                val title = stringResource(Omnipod5Strings.omnipod_5_name)
                 LaunchedEffect(title) {
                     setToolbarConfig(
                         ToolbarConfig(
                             title = title,
                             navigationIcon = {
                                 IconButton(onClick = { onBack.invoke() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiR.string.back))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(CoreUiStrings.back))
                                 }
                             },
                             actions = {}

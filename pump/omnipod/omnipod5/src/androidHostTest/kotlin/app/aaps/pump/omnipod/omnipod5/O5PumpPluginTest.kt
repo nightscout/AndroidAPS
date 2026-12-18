@@ -1,7 +1,7 @@
 package app.aaps.pump.omnipod.omnipod5
 import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.compose.pump.BleReadyCheck
-import app.aaps.pump.omnipod.common.R
 
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.model.BS
@@ -14,12 +14,16 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.omnipod.common.OmnipodCommonStrings
+import app.aaps.pump.omnipod.common.OmnipodCommonStringsValues
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.shared.tests.RecordingAlerts
+import app.aaps.shared.tests.generatedTextResolver
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.verification.VerificationMode
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -87,7 +91,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.EnumSet
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * Covers the safety-relevant gating logic and simple property surface of [O5PumpPlugin] -
@@ -117,6 +120,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setup() {
+        // The real English text of every string no test stubs. The stubs below and in the tests answer first.
+        val texts = generatedTextResolver("omnipod5" to Omnipod5StringsValues::textOf, "omnipodCommon" to OmnipodCommonStringsValues::textOf)
+        doAnswer { texts.gs(it.getArgument<TextRef>(0)) }.whenever(rh).gs(any<TextRef>())
         // The raise times OmnipodAlerts keeps between app starts
         var raisedAt = ""
         whenever(preferences.get(DashStringNonPreferenceKey.AlertsRaisedAt)).thenAnswer { raisedAt }
@@ -131,18 +137,18 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
         // A mock would give 0, a controller this phone has no certificate of
         whenever(podStateManager.controllerId).thenReturn(null)
-        whenever(rh.gs(O5R.string.omnipod_5_error_not_enough_insulin)).thenReturn("Not enough insulin")
-        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_already_in_progress)).thenReturn("Bolus already in progress")
-        whenever(rh.gs(O5R.string.omnipod_5_error_extended_bolus_not_supported)).thenReturn("Extended bolus not supported")
-        whenever(rh.gs(R.string.omnipod_common_error_unsupported_custom_command)).thenReturn("Unsupported custom command: %1\$s")
-        whenever(rh.gs(O5R.string.omnipod_5_error_no_active_profile)).thenReturn("No active profile")
-        whenever(rh.gs(O5R.string.omnipod_5_error_no_active_alerts)).thenReturn("No active alerts")
-        whenever(rh.gs(O5R.string.omnipod_5_error_unresolved_dose_pending)).thenReturn("Earlier dose unconfirmed")
-        whenever(rh.gs(O5R.string.omnipod_5_error_cancel_temp_basal_result_is_uncertain)).thenReturn("Temp basal cancellation is uncertain")
-        whenever(rh.gs(O5R.string.omnipod_5_error_bolus_delivery_status_uncertain)).thenReturn("Bolus delivery is uncertain")
-        whenever(rh.gs(O5R.string.omnipod_5_error_setting_basal_profile_might_have_failed)).thenReturn("Basal profile update is uncertain")
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description)).thenReturn("Pod Fault: %1\$03d %2\$s")
-        whenever(rh.gs(R.string.omnipod_common_pdm_ref)).thenReturn("Ref: %1\$s")
+        doReturn("Not enough insulin").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_not_enough_insulin)
+        doReturn("Bolus already in progress").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_bolus_already_in_progress)
+        doReturn("Extended bolus not supported").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_extended_bolus_not_supported)
+        doReturn("Unsupported custom command: %1\$s").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_error_unsupported_custom_command)
+        doReturn("No active profile").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_no_active_profile)
+        doReturn("No active alerts").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_no_active_alerts)
+        doReturn("Earlier dose unconfirmed").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_unresolved_dose_pending)
+        doReturn("Temp basal cancellation is uncertain").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_cancel_temp_basal_result_is_uncertain)
+        doReturn("Bolus delivery is uncertain").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_bolus_delivery_status_uncertain)
+        doReturn("Basal profile update is uncertain").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_setting_basal_profile_might_have_failed)
+        doReturn("Pod Fault: %1\$03d %2\$s").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description)
+        doReturn("Ref: %1\$s").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pdm_ref)
         whenever { history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) }.thenReturn(1L)
         // A command that opens the link itself finds it open.
         whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
@@ -471,7 +477,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.isPodKaput).thenReturn(true)
         whenever(podStateManager.podStatus).thenAnswer { if (deactivated) PodStatus.DEACTIVATED else PodStatus.ALARM }
         whenever(podStateManager.alarmType).thenAnswer { if (faultRead) alarm else null }
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(description)
+        doReturn(description).whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())
         // The queue counts the deactivation that runs
         whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
         val sentCommands = mutableListOf<Command>()
@@ -509,7 +515,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         var faulted = false
         whenever(podStateManager.isPodKaput).thenAnswer { faulted }
         whenever(podStateManager.podStatus).thenAnswer { if (faulted) PodStatus.ALARM else PodStatus.RUNNING_ABOVE_MIN_VOLUME }
-        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        doReturn("Failed to deactivate pod").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_failed_to_deactivate_pod)
         val sentCommands = mutableListOf<Command>()
         whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
@@ -547,7 +553,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.isPodKaput).thenReturn(true)
         whenever(podStateManager.podStatus).thenAnswer { if (deactivated) PodStatus.DEACTIVATED else PodStatus.ALARM }
         whenever(podStateManager.alarmType).thenReturn(alarm)
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn("Pod Fault: 049 $alarm")
+        doReturn("Pod Fault: 049 $alarm").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())
         whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
         whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             if (it.getArgument<Command>(0) is DeactivateCommand) {
@@ -599,7 +605,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `deactivation does not continue when cancel all fails`() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
-        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        doReturn("Failed to deactivate pod").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_failed_to_deactivate_pod)
         whenever(bleManager.sendCommand(any(), any(), any()))
             .thenPlay(Observable.error(RuntimeException("cancel all failed")))
 
@@ -617,7 +623,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         stubPodReadyForPreDeactivationCancel()
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
-        whenever(rh.gs(O5R.string.omnipod_5_error_failed_to_deactivate_pod)).thenReturn("Failed to deactivate pod")
+        doReturn("Failed to deactivate pod").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_failed_to_deactivate_pod)
         whenever(bleManager.sendCommand(any(), any(), any()))
             .thenPlay(Observable.empty<PodEvent>())
             .thenPlay(Observable.error(RuntimeException("deactivation failed")))
@@ -1030,7 +1036,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(4)
         whenever(bleManager.sendCommand(argThat { this is ProgramTempBasalCommand }, any(), any()))
             .thenPlay(Observable.error(IllegalStateException("Temp basal command not sent")))
-        whenever(rh.gs(O5R.string.omnipod_5_error_setting_temp_basal_might_have_failed)).thenReturn("Temp basal failed")
+        doReturn("Temp basal failed").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_setting_temp_basal_might_have_failed)
 
         val result = plugin.setTempBasalAbsolute(0.0, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
@@ -1129,7 +1135,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val alert = alerts.active.value.single()
         assertThat(alert.kind).isEqualTo(OmnipodAlertKind.CERTIFICATE_MISSING)
-        assertThat(alert.text).isEqualTo(TextRef.AndroidRes(O5R.string.omnipod_5_alert_certificate_missing, listOf("0x00ABCDE0")))
+        assertThat(alert.text).isEqualTo(Omnipod5Strings.omnipod_5_alert_certificate_missing.withArgs("0x00ABCDE0"))
 
         O5RegistrationData.install(O5RegistrationData(CONTROLLER_ID, "01", "02", "", ""), O5RegistrationData.O5RegistrationSource.IMPORTED)
         try {
@@ -1332,8 +1338,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val ref = "16-00000-00000-028"
         whenever(podStateManager.podId).thenReturn(9999L)
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(pumpState()) }
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())).thenReturn(fault)
-        whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
+        doReturn(fault).whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString())
+        doReturn("Ref: $ref").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pdm_ref, ref)
         whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             whenever(podStateManager.alarmType).thenReturn(alarm)
             whenever(podStateManager.pdmRef).thenReturn(ref)
@@ -1381,8 +1387,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.pdmRef).thenReturn(ref.takeIf { hasRef })
         whenever(podStateManager.podId).thenReturn(9999L)
         whenever(commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class)).thenReturn(true)
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, 152, alarm.toString())).thenReturn(fault)
-        whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
+        doReturn(fault).whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, 152, alarm.toString())
+        doReturn("Ref: $ref").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pdm_ref, ref)
 
         plugin.updateAlerts()
 
@@ -1811,7 +1817,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(9)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE)
         whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
-        whenever(rh.gs(O5R.string.omnipod_5_unconfirmed_command)).thenReturn("Unconfirmed command")
+        doReturn("Unconfirmed command").whenever(rh).gs(Omnipod5Strings.omnipod_5_unconfirmed_command)
 
         runBlocking { plugin.setTempBasalAbsolute(1.0, 30, false, PumpSync.TemporaryBasalType.NORMAL) }
 
@@ -1902,7 +1908,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
         whenever(podStateManager.deliveryStatus).thenReturn(DeliveryStatus.SUSPENDED)
         whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("Command lost")))
-        whenever(rh.gs(R.string.omnipod_common_pod_left_stopped)).thenReturn("Pod left stopped")
+        doReturn("Pod left stopped").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_left_stopped)
     }
 
     @Test
@@ -2042,9 +2048,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.podId).thenReturn(12345L)
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
         whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty())
-        whenever(rh.gs(R.string.omnipod_common_pod_status_pod_fault_description, AlarmType.ALARM_OCCLUDED.code, AlarmType.ALARM_OCCLUDED.toString()))
-            .thenReturn(fault)
-        whenever(rh.gs(R.string.omnipod_common_pdm_ref, ref)).thenReturn("Ref: $ref")
+        doReturn(fault).whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, AlarmType.ALARM_OCCLUDED.code, AlarmType.ALARM_OCCLUDED.toString())
+        doReturn("Ref: $ref").whenever(rh).gs(OmnipodCommonStrings.omnipod_common_pdm_ref, ref)
         whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
             val command = it.getArgument<Command>(0)
             val alarmResponse = it.arguments[1] == AlarmStatusResponse::class

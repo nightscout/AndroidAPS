@@ -1,4 +1,5 @@
 package app.aaps.pump.omnipod.omnipod5.ui.wizard.compose
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
@@ -14,12 +15,12 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
@@ -31,7 +32,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * The pod wizard of Omnipod 5: activation (pairing, priming, cannula) and deactivation.
@@ -47,7 +47,7 @@ class O5OmnipodWizardViewModel @Inject constructor(
     private val o5PumpPlugin: O5PumpPlugin,
     private val podStateManager: O5PodStateManager,
     private val preferences: Preferences,
-    rh: ResourceHelper,
+    rh: TextResolver,
     private val commandQueue: CommandQueue,
     insulinManager: InsulinManager,
     persistenceLayer: PersistenceLayer,
@@ -126,9 +126,9 @@ class O5OmnipodWizardViewModel @Inject constructor(
 
     override fun getTextForStep(step: OmnipodWizardStep): TextRef = when (step) {
         OmnipodWizardStep.PROFILE_GATE           -> TextRef.Literal("")
-        OmnipodWizardStep.START_POD_ACTIVATION   -> TextRef.AndroidRes(O5R.string.omnipod_5_pod_activation_wizard_start_pod_activation_text)
+        OmnipodWizardStep.START_POD_ACTIVATION   -> Omnipod5Strings.omnipod_5_pod_activation_wizard_start_pod_activation_text
         OmnipodWizardStep.SELECT_INSULIN         -> CoreUiStrings.select_insulin_description
-        OmnipodWizardStep.INITIALIZE_POD         -> TextRef.AndroidRes(O5R.string.omnipod_5_pod_activation_wizard_initialize_pod_text)
+        OmnipodWizardStep.INITIALIZE_POD         -> Omnipod5Strings.omnipod_5_pod_activation_wizard_initialize_pod_text
         OmnipodWizardStep.SITE_LOCATION          -> CoreUiStrings.select_site_location
         OmnipodWizardStep.ATTACH_POD             -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_attach_pod_text
         OmnipodWizardStep.INSERT_CANNULA         -> OmnipodCommonStrings.omnipod_common_pod_activation_wizard_insert_cannula_text

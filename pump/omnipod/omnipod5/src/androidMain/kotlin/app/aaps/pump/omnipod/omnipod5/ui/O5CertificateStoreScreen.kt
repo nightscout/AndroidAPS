@@ -16,15 +16,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.metroViewModel
-import app.aaps.pump.omnipod.omnipod5.R as O5R
+import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 
 @Composable
 fun O5CertificateStoreScreen(
-    rh: ResourceHelper,
+    rh: TextResolver,
     onBack: () -> Unit,
 ) {
     val viewModel: O5CredentialImportViewModel = metroViewModel()
@@ -35,8 +36,8 @@ fun O5CertificateStoreScreen(
                 title = {
                     Text(
                         stringResource(
-                            if (showManualImport) O5R.string.omnipod_5_certificate_store_import
-                            else O5R.string.omnipod_5_certificate_store
+                            if (showManualImport) Omnipod5Strings.omnipod_5_certificate_store_import
+                            else Omnipod5Strings.omnipod_5_certificate_store
                         )
                     )
                 },
@@ -44,7 +45,7 @@ fun O5CertificateStoreScreen(
                     IconButton(onClick = { if (showManualImport) showManualImport = false else onBack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(app.aaps.core.ui.R.string.back)
+                            contentDescription = stringResource(CoreUiStrings.back)
                         )
                     }
                 },
@@ -52,7 +53,7 @@ fun O5CertificateStoreScreen(
                     if (!showManualImport) {
                         TextButton(onClick = { showManualImport = true }) {
                             Text(
-                                text = stringResource(app.aaps.core.ui.R.string.import_btn)
+                                text = stringResource(CoreUiStrings.import_btn)
                             )
                         }
                     }

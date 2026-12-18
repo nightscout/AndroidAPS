@@ -10,9 +10,15 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.resources.TextRefIdRegistry
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStringIds
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.omnipod5.Omnipod5StringIds
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
@@ -26,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -35,8 +42,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Base64
-import app.aaps.core.ui.R as CoreUiR
-import app.aaps.pump.omnipod.omnipod5.R as O5R
 
 /**
  * The two settings screens for the Omnipod 5 certificates that have no web page in them, each with its real view
@@ -62,30 +67,34 @@ class O5CredentialScreensTest {
     private val preferences = mock<Preferences>()
 
     /** Gives the real texts of the app, so a test reads what the user reads. */
-    private val rh = mock<ResourceHelper>()
+    private val rh = mock<TextResolver>()
 
     /** The pod state in the preferences. A new value makes the view model look at the pod again. */
     private val podStateUpdates = MutableStateFlow("")
 
     private val context: Context get() = RuntimeEnvironment.getApplication()
-    private val listTitle: String get() = context.getString(O5R.string.omnipod_5_certificate_store_installed_certificates)
-    private val controllerRow: String get() = context.getString(O5R.string.omnipod_5_certificate_store_controller_id, CONTROLLER_ID_TEXT)
-    private val imported: String get() = context.getString(O5R.string.omnipod_5_certificate_store_imported, CONTROLLER_ID_TEXT)
-    private val removeBlocked: String get() = context.getString(O5R.string.omnipod_5_certificate_store_remove_blocked)
-    private val remove: String get() = context.getString(CoreUiR.string.remove)
-    private val importButton: String get() = context.getString(CoreUiR.string.import_btn)
-    private val pasteFirst: String get() = context.getString(O5R.string.omnipod_5_certificate_import_paste_first)
-    private val parseError: String get() = context.getString(O5R.string.omnipod_5_certificate_import_parse_error)
+    private val listTitle: String get() = text(Omnipod5Strings.omnipod_5_certificate_store_installed_certificates)
+    private val controllerRow: String get() = text(Omnipod5Strings.omnipod_5_certificate_store_controller_id, CONTROLLER_ID_TEXT)
+    private val imported: String get() = text(Omnipod5Strings.omnipod_5_certificate_store_imported, CONTROLLER_ID_TEXT)
+    private val removeBlocked: String get() = text(Omnipod5Strings.omnipod_5_certificate_store_remove_blocked)
+    private val remove: String get() = text(CoreUiStrings.remove)
+    private val importButton: String get() = text(CoreUiStrings.import_btn)
+    private val pasteFirst: String get() = text(Omnipod5Strings.omnipod_5_certificate_import_paste_first)
+    private val parseError: String get() = text(Omnipod5Strings.omnipod_5_certificate_import_parse_error)
+
+    /** The app's text of [ref], the way the phone shows it. */
+    private fun text(ref: TextRef, vararg args: Any?): String =
+        context.getString(checkNotNull(TextRefIdRegistry.idOf(ref as TextRef.Named)) { "no id for $ref" }, *args)
 
     @Before
     fun setUp() {
         clearCertificates()
         whenever(preferences.observe(O5StringNonPreferenceKey.PodState)).thenReturn(podStateUpdates)
         whenever(storage.persistEntry(any(), any())).thenReturn(true)
-        whenever(rh.gs(any<Int>())).thenAnswer { context.getString(it.getArgument(0)) }
-        whenever(rh.gs(any<Int>(), anyVararg())).thenAnswer {
-            context.getString(it.getArgument(0), *it.arguments.drop(1).toTypedArray())
-        }
+        TextRefIdRegistry.register("omnipod5") { name -> Omnipod5StringIds.idOf(name) }
+        TextRefIdRegistry.register("coreUi") { name -> CoreUiStringIds.idOf(name) }
+        doAnswer { text(it.getArgument(0)) }.whenever(rh).gs(any<TextRef>())
+        doAnswer { text(it.getArgument(0), *it.arguments.drop(1).toTypedArray()) }.whenever(rh).gs(any<TextRef>(), anyVararg())
     }
 
     @After
@@ -212,9 +221,9 @@ class O5CredentialScreensTest {
     fun theImportScreenSaysWhatToPasteAndOffersImport() {
         showManualImport()
 
-        compose.onNodeWithText(context.getString(O5R.string.omnipod_5_certificate_manual_import_title)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(O5R.string.omnipod_5_certificate_manual_import_description)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(O5R.string.omnipod_5_certificate_manual_import_label)).assertIsDisplayed()
+        compose.onNodeWithText(text(Omnipod5Strings.omnipod_5_certificate_manual_import_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(Omnipod5Strings.omnipod_5_certificate_manual_import_description)).assertIsDisplayed()
+        compose.onNodeWithText(text(Omnipod5Strings.omnipod_5_certificate_manual_import_label)).assertIsDisplayed()
         compose.onNodeWithText(importButton).assertIsEnabled()
     }
 
