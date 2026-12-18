@@ -2,8 +2,8 @@ package app.aaps.pump.omnipod.common.bledriver.comm.message
 
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.CouldNotParseMessageException
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import app.aaps.pump.omnipod.common.bledriver.util.Flag
-import java.nio.ByteBuffer
 
 /***
  * MessagePacket contains header and raw payload for a message
@@ -33,7 +33,7 @@ data class MessagePacket(
 ) {
 
     fun asByteArray(forEncryption: Boolean = false): ByteArray {
-        val bb = ByteBuffer.allocate(16 + payload.size + (signatureData?.size ?: 0))
+        val bb = BigEndianByteBuffer.allocate(16 + payload.size + (signatureData?.size ?: 0))
         bb.put(MAGIC_PATTERN.toByteArray())
 
         val f1 = Flag()

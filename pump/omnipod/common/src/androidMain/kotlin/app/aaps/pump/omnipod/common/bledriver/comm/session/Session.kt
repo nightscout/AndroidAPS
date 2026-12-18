@@ -23,7 +23,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.NakResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 sealed class CommandSendResult
 object CommandSendSuccess : CommandSendResult()
@@ -181,7 +181,7 @@ class Session(
      */
     @Throws(CouldNotParseResponseException::class)
     internal fun validateCrc(data: ByteArray) {
-        val actual = ByteBuffer.wrap(data, data.size - 2, 2).short.toInt() and 0xffff
+        val actual = BigEndianByteBuffer.wrap(data, data.size - 2, 2).getShort().toInt() and 0xffff
         val expected = MessageUtil.createCrc(data.copyOfRange(0, data.size - 2)).toInt() and 0xffff
         if (actual != expected) {
             throw CouldNotParseResponseException(
@@ -214,7 +214,7 @@ class Session(
      */
     @Throws(CouldNotParseResponseException::class)
     internal fun validateSequenceNumber(lengthAndSequenceNumber: ByteArray, sentSequenceNumber: Short) {
-        val packed = ByteBuffer.wrap(lengthAndSequenceNumber).short.toInt()
+        val packed = BigEndianByteBuffer.wrap(lengthAndSequenceNumber).getShort().toInt()
         val actual = (packed shr 10) and 0x0f
         val expected = (sentSequenceNumber.toInt() + 1) and 0x0f
         if (actual != expected) {

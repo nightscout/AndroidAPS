@@ -8,7 +8,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.StatusResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.AlertUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.util.EnumSet
 import java.util.Locale
 import kotlin.experimental.and
@@ -22,13 +22,13 @@ class AlarmStatusResponse(
     val additionalStatusResponseType: Byte = encoded[2]
     val podStatus: PodStatus = byValue((encoded[3] and 0x0f), PodStatus.UNKNOWN)
     val deliveryStatus: DeliveryStatus = byValue((encoded[4] and 0x0f), DeliveryStatus.UNKNOWN)
-    val bolusPulsesRemaining: Short = (ByteBuffer.wrap(byteArrayOf(encoded[5], encoded[6])).short and 2047)
+    val bolusPulsesRemaining: Short = (BigEndianByteBuffer.wrap(byteArrayOf(encoded[5], encoded[6])).getShort() and 2047)
     val sequenceNumberOfLastProgrammingCommand: Short = (encoded[7] and 0x0f).toShort()
-    val totalPulsesDelivered: Short = ByteBuffer.wrap(byteArrayOf(encoded[8], encoded[9])).short
+    val totalPulsesDelivered: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[8], encoded[9])).getShort()
     val alarmType: AlarmType = byValue(encoded[10], AlarmType.UNKNOWN)
-    val alarmTime: Short = ByteBuffer.wrap(byteArrayOf(encoded[11], encoded[12])).short
-    val reservoirPulsesRemaining: Short = ByteBuffer.wrap(byteArrayOf(encoded[13], encoded[14])).short
-    val minutesSinceActivation: Short = ByteBuffer.wrap(byteArrayOf(encoded[15], encoded[16])).short
+    val alarmTime: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[11], encoded[12])).getShort()
+    val reservoirPulsesRemaining: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[13], encoded[14])).getShort()
+    val minutesSinceActivation: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[15], encoded[16])).getShort()
     val activeAlerts: EnumSet<AlertType> = AlertUtil.decodeAlertSet(encoded[17])
     val occlusionAlarm: Boolean
     val pulseInfoInvalid: Boolean
@@ -57,7 +57,7 @@ class AlarmStatusResponse(
         rssi = (byte20 and 0x3f).toShort()
         receiverLowerGain = ((byte20 shr 6 and 0x03).toShort())
         podStatusWhenAlarmOccurred2 = byValue((encoded[21] and 0x0f), PodStatus.UNKNOWN)
-        returnAddressOfPodAlarmHandlerCaller = ByteBuffer.wrap(byteArrayOf(encoded[22], encoded[23])).short
+        returnAddressOfPodAlarmHandlerCaller = BigEndianByteBuffer.wrap(byteArrayOf(encoded[22], encoded[23])).getShort()
     }
 
     // PDM-style "Ref: TT-VVVHH-IIIRR-FFF" fault reference, ported from OmnipodKit's DetailedStatus.dashPdmRef

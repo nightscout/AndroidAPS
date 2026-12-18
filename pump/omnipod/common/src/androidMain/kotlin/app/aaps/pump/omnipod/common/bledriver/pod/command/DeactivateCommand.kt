@@ -3,7 +3,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.command
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.CommandType
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.NonceEnabledCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnabledCommandBuilder
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 class DeactivateCommand private constructor(
     uniqueId: Int,
@@ -14,7 +14,7 @@ class DeactivateCommand private constructor(
 
     override val encoded: ByteArray
         get() = appendCrc(
-            ByteBuffer.allocate(LENGTH + HEADER_LENGTH)
+            BigEndianByteBuffer.allocate(LENGTH + HEADER_LENGTH)
                 .put(encodeHeader(uniqueId, sequenceNumber, LENGTH, multiCommandFlag))
                 .put(commandType.value)
                 .put(BODY_LENGTH)

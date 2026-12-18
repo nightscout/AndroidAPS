@@ -6,7 +6,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnab
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.BolusShortInsulinProgramElement
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import kotlin.math.roundToInt
 
 // NOT SUPPORTED: extended bolus
@@ -34,7 +34,7 @@ class ProgramBolusCommand private constructor(
         get() {
             val length = if (o5BolusInfo != null) O5_LENGTH else LENGTH
             val bodyLength = if (o5BolusInfo != null) O5_BODY_LENGTH else BODY_LENGTH
-            val bolusCommandBuffer = ByteBuffer.allocate(length.toInt())
+            val bolusCommandBuffer = BigEndianByteBuffer.allocate(length.toInt())
                 .put(commandType.value)
                 .put(bodyLength)
                 .put(programReminder.encoded)
@@ -57,7 +57,7 @@ class ProgramBolusCommand private constructor(
                 multiCommandFlag
             )
             return appendCrc(
-                ByteBuffer.allocate(header.size + interlockCommand.size + bolusCommand.size)
+                BigEndianByteBuffer.allocate(header.size + interlockCommand.size + bolusCommand.size)
                     .put(header)
                     .put(interlockCommand)
                     .put(bolusCommand)
@@ -163,7 +163,7 @@ class ProgramBolusCommand private constructor(
 
         private fun calculateChecksum(numberOfSlots: Byte, byte10And11: Short, numberOfPulses: Short): Short {
             return MessageUtil.calculateChecksum(
-                ByteBuffer.allocate(7)
+                BigEndianByteBuffer.allocate(7)
                     .put(numberOfSlots)
                     .putShort(byte10And11)
                     .putShort(numberOfPulses)

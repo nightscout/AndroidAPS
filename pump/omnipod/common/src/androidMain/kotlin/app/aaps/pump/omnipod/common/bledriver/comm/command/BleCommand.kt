@@ -1,7 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.command
 
 import app.aaps.core.utils.toHex
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 object BleCommandRTS : BleCommand(BleCommandType.RTS)
 
@@ -35,7 +35,7 @@ data class BleCommandNack(val idx: Byte) : BleCommand(BleCommandType.NACK, byteA
 
 data class BleCommandHello(private val controllerId: Int) : BleCommand(
     BleCommandType.HELLO,
-    ByteBuffer.allocate(6)
+    BigEndianByteBuffer.allocate(6)
         .put(1.toByte()) // TODO find the meaning of this constant
         .put(4.toByte()) // TODO find the meaning of this constant
         .putInt(controllerId).array()

@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import kotlin.experimental.or
 
 class AlertConfiguration(
@@ -26,7 +26,7 @@ class AlertConfiguration(
                 firstByte = (firstByte.toInt() or (1 shl 1)).toByte()
             }
             firstByte = firstByte or ((durationInMinutes.toInt() shr 8 and 0x01).toByte())
-            return ByteBuffer.allocate(6)
+            return BigEndianByteBuffer.allocate(6)
                 .put(firstByte)
                 .put(durationInMinutes.toByte())
                 .putShort(

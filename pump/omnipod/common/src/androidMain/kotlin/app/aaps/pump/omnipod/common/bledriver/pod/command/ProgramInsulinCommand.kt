@@ -3,7 +3,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.command
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.CommandType
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.NonceEnabledCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.ShortInsulinProgramElement
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 // Always followed by one of: 0x13, 0x16, 0x17
 class ProgramInsulinCommand internal constructor(
@@ -36,7 +36,7 @@ class ProgramInsulinCommand internal constructor(
 
     override val encoded: ByteArray
         get() {
-            val buffer = ByteBuffer.allocate(getLength().toInt())
+            val buffer = BigEndianByteBuffer.allocate(getLength().toInt())
                 .put(commandType.value)
                 .put(getBodyLength())
                 .putInt(nonce)

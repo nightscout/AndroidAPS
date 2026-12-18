@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program
 
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import kotlin.experimental.and
 
 class BasalShortInsulinProgramElement(
@@ -16,7 +16,7 @@ class BasalShortInsulinProgramElement(
                     or ((if (extraAlternatePulse) 1 else 0) shl 3)
                     or (pulsesPerSlot.toInt() ushr 8 and 0x03)
                 ).toByte()
-            return ByteBuffer.allocate(2)
+            return BigEndianByteBuffer.allocate(2)
                 .put(firstByte)
                 .put((pulsesPerSlot and 0xff).toByte())
                 .array()

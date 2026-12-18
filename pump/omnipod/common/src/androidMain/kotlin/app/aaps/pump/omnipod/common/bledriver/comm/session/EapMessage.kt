@@ -4,7 +4,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 @Suppress("unused")
 enum class EapCode(val code: Byte) {
@@ -40,7 +40,7 @@ class EapMessage(
         }
         val totalSize = HEADER_SIZE + attrSize
 
-        val bb = ByteBuffer
+        val bb = BigEndianByteBuffer
             .allocate(totalSize)
             .put(code.code)
             .put(identifier)

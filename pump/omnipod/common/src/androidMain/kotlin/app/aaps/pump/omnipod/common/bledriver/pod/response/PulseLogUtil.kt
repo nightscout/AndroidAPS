@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.response
 
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 /** Parses a trailing run of big-endian 32-bit pulse-log entries, shared by the
  *  status-page responses that carry one (types 3/80/81) - each entry is opaque,
@@ -9,5 +9,5 @@ import java.nio.ByteBuffer
 internal fun parsePulseLog(encoded: ByteArray, startOffset: Int, entryCount: Int): List<Int> =
     (0 until entryCount).map { i ->
         val base = startOffset + i * 4
-        ByteBuffer.wrap(byteArrayOf(encoded[base], encoded[base + 1], encoded[base + 2], encoded[base + 3])).int
+        BigEndianByteBuffer.wrap(byteArrayOf(encoded[base], encoded[base + 1], encoded[base + 2], encoded[base + 3])).getInt()
     }

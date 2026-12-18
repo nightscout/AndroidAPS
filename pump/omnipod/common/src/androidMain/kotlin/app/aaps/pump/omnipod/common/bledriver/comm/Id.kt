@@ -1,7 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.comm
 
 import app.aaps.core.utils.toHex
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 data class Id(val address: ByteArray) {
     init {
@@ -21,12 +21,12 @@ data class Id(val address: ByteArray) {
     }
 
     override fun toString(): String {
-        val asInt = ByteBuffer.wrap(address).int
+        val asInt = BigEndianByteBuffer.wrap(address).getInt()
         return "$asInt/${address.toHex()}"
     }
 
     fun toLong(): Long {
-        return ByteBuffer.wrap(address).int.toLong() and 0xffffffffL
+        return BigEndianByteBuffer.wrap(address).getInt().toLong() and 0xffffffffL
     }
 
     override fun equals(other: Any?): Boolean {
@@ -47,11 +47,11 @@ data class Id(val address: ByteArray) {
         private const val PERIPHERAL_NODE_INDEX = 1
 
         fun fromInt(v: Int): Id {
-            return Id(ByteBuffer.allocate(4).putInt(v).array())
+            return Id(BigEndianByteBuffer.allocate(4).putInt(v).array())
         }
 
         fun fromLong(v: Long): Id {
-            return Id(ByteBuffer.allocate(8).putLong(v).array().copyOfRange(4, 8))
+            return Id(BigEndianByteBuffer.allocate(8).putLong(v).array().copyOfRange(4, 8))
         }
     }
 }

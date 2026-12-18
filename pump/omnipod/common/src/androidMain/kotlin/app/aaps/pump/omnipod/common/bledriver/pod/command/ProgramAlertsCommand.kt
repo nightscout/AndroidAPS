@@ -4,7 +4,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.CommandType
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.NonceEnabledCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnabledCommandBuilder
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 class ProgramAlertsCommand private constructor(
     uniqueId: Int,
@@ -26,7 +26,7 @@ class ProgramAlertsCommand private constructor(
 
     override val encoded: ByteArray
         get() {
-            val byteBuffer: ByteBuffer = ByteBuffer.allocate(getLength() + HEADER_LENGTH)
+            val byteBuffer: BigEndianByteBuffer = BigEndianByteBuffer.allocate(getLength() + HEADER_LENGTH)
                 .put(encodeHeader(uniqueId, sequenceNumber, getLength(), multiCommandFlag))
                 .put(commandType.value)
                 .put(getBodyLength())
@@ -39,7 +39,7 @@ class ProgramAlertsCommand private constructor(
 
     val encodedWithoutHeaderAndCRC32: ByteArray
         get() {
-            val byteBuffer: ByteBuffer = ByteBuffer.allocate(getLength().toInt())
+            val byteBuffer: BigEndianByteBuffer = BigEndianByteBuffer.allocate(getLength().toInt())
                 .put(commandType.value)
                 .put(getBodyLength())
                 .putInt(nonce)

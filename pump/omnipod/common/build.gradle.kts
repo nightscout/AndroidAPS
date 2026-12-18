@@ -38,6 +38,13 @@ kotlin {
             }
         }
 
+        // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator (ios-ci).
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
         // Hand written rather than taken from test-module-dependencies, which applies com.android.library and so
         // cannot be used here.
         getByName("androidHostTest") {

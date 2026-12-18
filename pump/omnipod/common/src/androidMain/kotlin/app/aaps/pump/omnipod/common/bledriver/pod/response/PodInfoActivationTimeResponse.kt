@@ -3,7 +3,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.response
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.StatusResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 /**
  * Status page 5 - pod activation date/time plus fault event code & fault time (same
@@ -22,7 +22,7 @@ class PodInfoActivationTimeResponse(
     val messageLength: Short = (encoded[1].toInt() and 0xff).toShort()
     val additionalStatusResponseType: Byte = encoded[2]
     val faultEventCode: AlarmType = byValue(encoded[3], AlarmType.UNKNOWN)
-    val faultTime: Short = ByteBuffer.wrap(byteArrayOf(encoded[4], encoded[5])).short
+    val faultTime: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[4], encoded[5])).getShort()
     val month: Int = encoded[14].toInt() and 0xff
     val day: Int = encoded[15].toInt() and 0xff
     val year: Int = encoded[16].toInt() and 0xff

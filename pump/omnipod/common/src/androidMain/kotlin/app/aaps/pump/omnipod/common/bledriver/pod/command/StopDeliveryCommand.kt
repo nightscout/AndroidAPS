@@ -5,7 +5,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.NonceEnabledComma
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnabledCommandBuilder
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.Encodable
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.util.BitSet
 
 class StopDeliveryCommand private constructor(
@@ -20,7 +20,7 @@ class StopDeliveryCommand private constructor(
     override val encoded: ByteArray
         get() {
             return appendCrc(
-                ByteBuffer.allocate(LENGTH + HEADER_LENGTH)
+                BigEndianByteBuffer.allocate(LENGTH + HEADER_LENGTH)
                     .put(encodeHeader(uniqueId, sequenceNumber, LENGTH, multiCommandFlag))
                     .put(commandType.value)
                     .put(BODY_LENGTH)

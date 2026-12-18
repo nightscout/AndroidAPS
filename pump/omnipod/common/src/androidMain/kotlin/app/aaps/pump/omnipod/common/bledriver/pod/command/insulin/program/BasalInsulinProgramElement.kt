@@ -2,8 +2,8 @@ package app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program
 
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util.ProgramBasalUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.Encodable
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.io.Serializable
-import java.nio.ByteBuffer
 
 open class BasalInsulinProgramElement(
     val startSlotIndex: Byte,
@@ -12,7 +12,7 @@ open class BasalInsulinProgramElement(
 ) : Encodable, Serializable {
 
     override val encoded: ByteArray
-        get() = ByteBuffer.allocate(6)
+        get() = BigEndianByteBuffer.allocate(6)
             .putShort(totalTenthPulses.toShort())
             .putInt(if (totalTenthPulses == 0) Int.MIN_VALUE or delayBetweenTenthPulsesInUsec else delayBetweenTenthPulsesInUsec)
             .array()

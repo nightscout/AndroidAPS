@@ -5,7 +5,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.HeaderEnabledComm
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.HeaderEnabledCommandBuilder
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 class ProgramBeepsCommand private constructor(
     uniqueId: Int,
@@ -19,7 +19,7 @@ class ProgramBeepsCommand private constructor(
 
     override val encoded: ByteArray
         get() = appendCrc(
-            ByteBuffer.allocate(LENGTH + HEADER_LENGTH)
+            BigEndianByteBuffer.allocate(LENGTH + HEADER_LENGTH)
                 .put(encodeHeader(uniqueId, sequenceNumber, LENGTH, multiCommandFlag))
                 .put(commandType.value)
                 .put(BODY_LENGTH)

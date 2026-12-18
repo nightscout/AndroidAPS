@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.endecrypt
 
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 data class Nonce(val prefix: ByteArray, var sqn: Long) {
     init {
@@ -9,7 +9,7 @@ data class Nonce(val prefix: ByteArray, var sqn: Long) {
 
     fun increment(podReceiving: Boolean): ByteArray {
         sqn++
-        val ret = ByteBuffer.allocate(8)
+        val ret = BigEndianByteBuffer.allocate(8)
             .putLong(sqn)
             .array()
             .copyOfRange(3, 8)

@@ -7,7 +7,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.BasalI
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util.ProgramBasalUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util.ProgramTempBasalUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 // NOT SUPPORTED: percentage temp basal
 class ProgramTempBasalCommand private constructor(
@@ -102,7 +102,7 @@ class ProgramTempBasalCommand private constructor(
                 delayUntilNextTenthPulseInUsec =
                     (firstProgramElement.numberOfSlots.toLong() * 1800.0 / remainingTenthPulsesInFirstElement * 1000000).toInt()
             }
-            val buffer = ByteBuffer.allocate(getLength().toInt())
+            val buffer = BigEndianByteBuffer.allocate(getLength().toInt())
                 .put(commandType.value)
                 .put(getBodyLength())
                 .put(programReminder.encoded)
@@ -121,7 +121,7 @@ class ProgramTempBasalCommand private constructor(
                 multiCommandFlag
             )
             return appendCrc(
-                ByteBuffer.allocate(header.size + interlockCommand.size + tempBasalCommand.size)
+                BigEndianByteBuffer.allocate(header.size + interlockCommand.size + tempBasalCommand.size)
                     .put(header)
                     .put(interlockCommand)
                     .put(tempBasalCommand)

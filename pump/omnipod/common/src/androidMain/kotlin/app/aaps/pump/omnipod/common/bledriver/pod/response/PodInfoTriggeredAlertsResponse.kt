@@ -2,7 +2,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.response
 
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.StatusResponseType
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 /**
  * Status page 1 - unacknowledged triggered-alert values, one per [AlertType] slot
@@ -20,13 +20,13 @@ class PodInfoTriggeredAlertsResponse(
     val messageType: Byte = encoded[0]
     val messageLength: Short = (encoded[1].toInt() and 0xff).toShort()
     val additionalStatusResponseType: Byte = encoded[2]
-    val unknownWord: Short = ByteBuffer.wrap(byteArrayOf(encoded[3], encoded[4])).short
+    val unknownWord: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[3], encoded[4])).getShort()
     val alertActivations: Map<AlertType, Short> = AlertType.entries
         .filter { it != AlertType.UNKNOWN }
         .sortedBy { it.index }
         .mapIndexed { i, slot ->
             val offset = 5 + 2 * i
-            slot to ByteBuffer.wrap(byteArrayOf(encoded[offset], encoded[offset + 1])).short
+            slot to BigEndianByteBuffer.wrap(byteArrayOf(encoded[offset], encoded[offset + 1])).getShort()
         }.toMap()
 
     override fun toString(): String {

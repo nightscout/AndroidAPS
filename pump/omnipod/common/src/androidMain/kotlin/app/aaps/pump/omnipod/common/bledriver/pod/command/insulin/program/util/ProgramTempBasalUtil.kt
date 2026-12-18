@@ -4,7 +4,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.BasalI
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.ShortInsulinProgramElement
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.TempBasalInsulinProgramElement
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import kotlin.math.roundToInt
 
 object ProgramTempBasalUtil {
@@ -58,7 +58,7 @@ object ProgramTempBasalUtil {
     }
 
     fun calculateChecksum(totalNumberOfSlots: Byte, pulsesInFirstSlot: Short, pulsesPerSlot: ShortArray?): Short {
-        val buffer = ByteBuffer.allocate(1 + 2 + 2 + 2 * pulsesPerSlot!!.size)
+        val buffer = BigEndianByteBuffer.allocate(1 + 2 + 2 + 2 * pulsesPerSlot!!.size)
             .put(totalNumberOfSlots)
             .putShort(0x3840.toShort())
             .putShort(pulsesInFirstSlot)

@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program
 
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 class TempBasalInsulinProgramElement(
     startSlotIndex: Byte,
@@ -10,7 +10,7 @@ class TempBasalInsulinProgramElement(
 
     override val encoded: ByteArray
         get() {
-            val buffer = ByteBuffer.allocate(6)
+            val buffer = BigEndianByteBuffer.allocate(6)
             if (totalTenthPulses == 0) {
                 val i = (durationInSeconds.toDouble() * 1000000.0 / numberOfSlots.toDouble()).toInt() or Int.MIN_VALUE
                 buffer.putShort(numberOfSlots.toShort())

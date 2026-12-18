@@ -2,7 +2,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.response
 
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PulseLogEntry
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.StatusResponseType
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 /**
  * Status page 80 (0x50) - the most recent (up to) 50 pulse-log entries. Byte layout
@@ -16,7 +16,7 @@ class PodInfoPulseLogRecentResponse(
     val messageType: Byte = encoded[0]
     val messageLength: Short = (encoded[1].toInt() and 0xff).toShort()
     val additionalStatusResponseType: Byte = encoded[2]
-    val indexLastEntry: Int = ByteBuffer.wrap(byteArrayOf(encoded[3], encoded[4])).short.toInt() and 0xffff
+    val indexLastEntry: Int = BigEndianByteBuffer.wrap(byteArrayOf(encoded[3], encoded[4])).getShort().toInt() and 0xffff
     val pulseLog: List<Int>
 
     /** [pulseLog] decoded per-entry - see [PulseLogEntry]'s doc comment for what's confirmed

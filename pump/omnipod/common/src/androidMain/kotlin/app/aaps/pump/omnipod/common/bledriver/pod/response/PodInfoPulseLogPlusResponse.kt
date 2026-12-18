@@ -4,7 +4,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PulseLogEntry
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.StatusResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 /**
  * Status page 3 - up to the last 60 pulse-log entries plus fault/activation-time
@@ -19,8 +19,8 @@ class PodInfoPulseLogPlusResponse(
     val messageLength: Short = (encoded[1].toInt() and 0xff).toShort()
     val additionalStatusResponseType: Byte = encoded[2]
     val faultEventCode: AlarmType = byValue(encoded[3], AlarmType.UNKNOWN)
-    val faultTime: Short = ByteBuffer.wrap(byteArrayOf(encoded[4], encoded[5])).short
-    val activationTime: Short = ByteBuffer.wrap(byteArrayOf(encoded[6], encoded[7])).short
+    val faultTime: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[4], encoded[5])).getShort()
+    val activationTime: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[6], encoded[7])).getShort()
     val entrySize: Int = encoded[8].toInt() and 0xff
     val maxEntries: Int = encoded[9].toInt() and 0xff
     val pulseLog: List<Int>

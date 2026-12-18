@@ -1,7 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command.base
 
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 abstract class HeaderEnabledCommand protected constructor(
     override val commandType: CommandType,
@@ -13,7 +13,7 @@ abstract class HeaderEnabledCommand protected constructor(
     companion object {
 
         internal fun appendCrc(command: ByteArray): ByteArray =
-            ByteBuffer.allocate(command.size + 2)
+            BigEndianByteBuffer.allocate(command.size + 2)
                 .put(command)
                 .putShort(MessageUtil.createCrc(command))
                 .array()
@@ -24,7 +24,7 @@ abstract class HeaderEnabledCommand protected constructor(
             length: Short,
             multiCommandFlag: Boolean
         ): ByteArray =
-            ByteBuffer.allocate(6)
+            BigEndianByteBuffer.allocate(6)
                 .putInt(uniqueId)
                 .putShort((sequenceNumber.toInt() and 0x0f shl 10 or length.toInt() or ((if (multiCommandFlag) 1 else 0) shl 15)).toShort())
                 .array()

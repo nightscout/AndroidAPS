@@ -2,7 +2,7 @@ package app.aaps.pump.omnipod.common.bledriver.comm.message
 
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 /***
  *  String prefix and length encoding and decoding. Example message:
@@ -41,7 +41,7 @@ class StringLengthPrefixEncoding private constructor() {
             val keyTotalSize = keys.fold(0) { acc, i -> acc + i.length }
             val zeros = payloads.fold(0) { acc, i -> acc + if (i.isEmpty()) 1 else 0 }
 
-            val bb = ByteBuffer.allocate(2 * (keys.size - zeros) + keyTotalSize + payloadTotalSize)
+            val bb = BigEndianByteBuffer.allocate(2 * (keys.size - zeros) + keyTotalSize + payloadTotalSize)
             for (idx in keys.indices) {
                 val k = keys[idx]
                 val payload = payloads[idx]

@@ -5,7 +5,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.util.AlertUtil
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.util.EnumSet
 import kotlin.experimental.and
 
@@ -15,8 +15,8 @@ class DefaultStatusResponse(
 
     val messageType: Byte = encoded[0]
 
-    private var first4bytes = ByteBuffer.wrap(byteArrayOf(encoded[2], encoded[3], encoded[4], encoded[5])).int
-    private var last4bytes = ByteBuffer.wrap(byteArrayOf(encoded[6], encoded[7], encoded[8], encoded[9])).int
+    private var first4bytes = BigEndianByteBuffer.wrap(byteArrayOf(encoded[2], encoded[3], encoded[4], encoded[5])).getInt()
+    private var last4bytes = BigEndianByteBuffer.wrap(byteArrayOf(encoded[6], encoded[7], encoded[8], encoded[9])).getInt()
 
     val podStatus: PodStatus = byValue((encoded[1] and 0x0f), PodStatus.UNKNOWN)
     val deliveryStatus: DeliveryStatus = byValue(((encoded[1].toInt() and 0xff) shr 4 and 0x0f).toByte(), DeliveryStatus.UNKNOWN)

@@ -7,7 +7,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.Curren
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.ShortInsulinProgramElement
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.util.Calendar
 import java.util.Date
 
@@ -249,7 +249,7 @@ object ProgramBasalUtil {
     }
 
     fun calculateChecksum(pulsesPerSlot: ShortArray?, currentSlot: CurrentSlot): Short {
-        val buffer = ByteBuffer.allocate(1 + 2 + 2 + NUMBER_OF_BASAL_SLOTS * 2)
+        val buffer = BigEndianByteBuffer.allocate(1 + 2 + 2 + NUMBER_OF_BASAL_SLOTS * 2)
             .put(currentSlot.index)
             .putShort(currentSlot.pulsesRemaining)
             .putShort(currentSlot.eighthSecondsRemaining)

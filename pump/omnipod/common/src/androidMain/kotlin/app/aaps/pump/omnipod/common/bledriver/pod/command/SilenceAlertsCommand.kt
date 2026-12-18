@@ -5,7 +5,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.NonceEnabledComma
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnabledCommandBuilder
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.AlertUtil
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.util.EnumSet
 
 class SilenceAlertsCommand private constructor(
@@ -19,7 +19,7 @@ class SilenceAlertsCommand private constructor(
     override val encoded: ByteArray
         get() =
             appendCrc(
-                ByteBuffer.allocate(LENGTH + HEADER_LENGTH)
+                BigEndianByteBuffer.allocate(LENGTH + HEADER_LENGTH)
                     .put(encodeHeader(uniqueId, sequenceNumber, LENGTH, multiCommandFlag))
                     .put(commandType.value)
                     .put(BODY_LENGTH)

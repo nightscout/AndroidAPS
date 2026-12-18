@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.session
 
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 class EapSqn(val value: ByteArray) {
     constructor(v: Long) : this(fromLong(v))
@@ -14,10 +14,10 @@ class EapSqn(val value: ByteArray) {
     }
 
     fun toLong(): Long {
-        return ByteBuffer.wrap(
+        return BigEndianByteBuffer.wrap(
             byteArrayOf(0x00, 0x00) +
                 value
-        ).long
+        ).getLong()
     }
 
     override fun toString(): String {
@@ -28,7 +28,7 @@ class EapSqn(val value: ByteArray) {
 
         private const val SIZE = 6
         private fun fromLong(v: Long): ByteArray {
-            return ByteBuffer.allocate(8).putLong(v).array().copyOfRange(2, 8)
+            return BigEndianByteBuffer.allocate(8).putLong(v).array().copyOfRange(2, 8)
         }
     }
 }

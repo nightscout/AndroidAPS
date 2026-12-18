@@ -9,7 +9,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.Encodable
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.util.BitSet
 
 // StopDelivery.ALL followed by ProgramAlerts
@@ -45,7 +45,7 @@ class SuspendDeliveryCommand private constructor(
                 .build()
                 .encodedWithoutHeaderAndCRC32
 
-            val byteBuffer = ByteBuffer.allocate(LENGTH + HEADER_LENGTH + programAlerts.size)
+            val byteBuffer = BigEndianByteBuffer.allocate(LENGTH + HEADER_LENGTH + programAlerts.size)
                 .put(encodeHeader(uniqueId, sequenceNumber, (LENGTH + programAlerts.size).toShort(), multiCommandFlag))
                 .put(commandType.value)
                 .put(BODY_LENGTH)

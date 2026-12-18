@@ -3,7 +3,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.response
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.ActivationResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 class SetUniqueIdResponse(
     encoded: ByteArray
@@ -11,7 +11,7 @@ class SetUniqueIdResponse(
 
     val messageType: Byte = encoded[0]
     val messageLength: Short = (encoded[1].toInt() and 0xff).toShort()
-    val pulseVolumeInTenThousandthMicroLiter: Short = ByteBuffer.wrap(byteArrayOf(encoded[2], encoded[3])).short
+    val pulseVolumeInTenThousandthMicroLiter: Short = BigEndianByteBuffer.wrap(byteArrayOf(encoded[2], encoded[3])).getShort()
     val pumpRate: Short = (encoded[4].toInt() and 0xff).toShort()
     val primePumpRate: Short = (encoded[5].toInt() and 0xff).toShort()
     val numberOfEngagingClutchDrivePulses: Short = (encoded[6].toInt() and 0xff).toShort()
@@ -25,7 +25,7 @@ class SetUniqueIdResponse(
     val bleVersionInterim: Short = (encoded[14].toInt() and 0xff).toShort()
     val productId: Short = (encoded[15].toInt() and 0xff).toShort()
     val podStatus: PodStatus = byValue(encoded[16], PodStatus.UNKNOWN)
-    val lotNumber: Long = ByteBuffer.wrap(
+    val lotNumber: Long = BigEndianByteBuffer.wrap(
         byteArrayOf(
             0,
             0,
@@ -36,8 +36,8 @@ class SetUniqueIdResponse(
             encoded[19],
             encoded[20]
         )
-    ).long
-    val podSequenceNumber: Long = ByteBuffer.wrap(
+    ).getLong()
+    val podSequenceNumber: Long = BigEndianByteBuffer.wrap(
         byteArrayOf(
             0,
             0,
@@ -48,8 +48,8 @@ class SetUniqueIdResponse(
             encoded[23],
             encoded[24]
         )
-    ).long
-    val uniqueIdReceivedInCommand: Long = ByteBuffer.wrap(
+    ).getLong()
+    val uniqueIdReceivedInCommand: Long = BigEndianByteBuffer.wrap(
         byteArrayOf(
             0,
             0,
@@ -60,7 +60,7 @@ class SetUniqueIdResponse(
             encoded[27],
             encoded[28]
         )
-    ).long
+    ).getLong()
 
     override fun toString(): String {
         return "SetUniqueIdResponse{" +

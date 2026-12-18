@@ -8,7 +8,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util.P
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.util.ProgramTempBasalUtil.mapTenthPulsesPerSlotToLongInsulinProgramElements
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import java.util.Date
 
 // Always preceded by 0x1a ProgramInsulinCommand
@@ -36,7 +36,7 @@ class ProgramBasalCommand private constructor(
 
     override val encoded: ByteArray
         get() {
-            val buffer = ByteBuffer.allocate(length.toInt())
+            val buffer = BigEndianByteBuffer.allocate(length.toInt())
                 .put(commandType.value)
                 .put(bodyLength)
                 .put(programReminder.encoded)
@@ -55,7 +55,7 @@ class ProgramBasalCommand private constructor(
                 multiCommandFlag
             )
             return appendCrc(
-                ByteBuffer.allocate(basalCommand.size + interlockCommand.size + header.size)
+                BigEndianByteBuffer.allocate(basalCommand.size + interlockCommand.size + header.size)
                     .put(header)
                     .put(interlockCommand)
                     .put(basalCommand)

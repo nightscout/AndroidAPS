@@ -1,7 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.packet
 
 import app.aaps.pump.omnipod.common.bledriver.comm.message.IncorrectPacketException
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 sealed class BlePacket {
 
@@ -18,7 +18,7 @@ data class FirstBlePacket(
 ) : BlePacket() {
 
     override fun toByteArray(layout: BlePacketLayout): ByteArray {
-        val bb = ByteBuffer
+        val bb = BigEndianByteBuffer
             .allocate(layout.maxPayloadSize)
             .put(0) // index
             .put(fullFragments.toByte()) // # of fragments except FirstBlePacket and LastOptionalPlusOneBlePacket
@@ -62,7 +62,7 @@ data class FirstBlePacket(
                     FirstBlePacket(
                         fullFragments = fullFragments,
                         payload = payload.copyOfRange(HEADER_SIZE_WITHOUT_MIDDLE_PACKETS, end),
-                        crc32 = ByteBuffer.wrap(payload.copyOfRange(2, 6)).int.toUnsignedLong(),
+                        crc32 = BigEndianByteBuffer.wrap(payload.copyOfRange(2, 6)).getInt().toUnsignedLong(),
                         size = rest,
                         oneExtraPacket = restUnsigned + HEADER_SIZE_WITHOUT_MIDDLE_PACKETS > end
                     )
@@ -113,7 +113,7 @@ data class LastBlePacket(
 ) : BlePacket() {
 
     override fun toByteArray(layout: BlePacketLayout): ByteArray {
-        val bb = ByteBuffer
+        val bb = BigEndianByteBuffer
             .allocate(layout.maxPayloadSize)
             .put(index)
             .put(size)
@@ -139,7 +139,7 @@ data class LastBlePacket(
 
             return LastBlePacket(
                 index = payload[0],
-                crc32 = ByteBuffer.wrap(payload.copyOfRange(2, 6)).int.toUnsignedLong(),
+                crc32 = BigEndianByteBuffer.wrap(payload.copyOfRange(2, 6)).getInt().toUnsignedLong(),
                 oneExtraPacket = restUnsigned + HEADER_SIZE > end,
                 size = rest,
                 payload = payload.copyOfRange(HEADER_SIZE, end)

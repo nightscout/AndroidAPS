@@ -3,7 +3,7 @@ package app.aaps.pump.omnipod.common.bledriver.pod.response
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType.ActivationResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.byValue
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import kotlin.experimental.and
 
 class VersionResponse(
@@ -20,7 +20,7 @@ class VersionResponse(
     val bleVersionInterim: Short = (encoded[7].toInt() and 0xff).toShort()
     val productId: Short = (encoded[8].toInt() and 0xff).toShort()
     val podStatus: PodStatus = byValue((encoded[9] and 0xf), PodStatus.UNKNOWN)
-    val lotNumber: Long = ByteBuffer.wrap(
+    val lotNumber: Long = BigEndianByteBuffer.wrap(
         byteArrayOf(
             0,
             0,
@@ -31,8 +31,8 @@ class VersionResponse(
             encoded[12],
             encoded[13]
         )
-    ).long
-    val podSequenceNumber: Long = ByteBuffer.wrap(
+    ).getLong()
+    val podSequenceNumber: Long = BigEndianByteBuffer.wrap(
         byteArrayOf(
             0,
             0,
@@ -43,10 +43,10 @@ class VersionResponse(
             encoded[16],
             encoded[17]
         )
-    ).long
+    ).getLong()
     val rssi: Byte = (encoded[18] and 0x3f)
     val receiverLowerGain: Byte = ((encoded[18].toInt() shr 6 and 0x03).toByte())
-    val uniqueIdReceivedInCommand: Long = ByteBuffer.wrap(
+    val uniqueIdReceivedInCommand: Long = BigEndianByteBuffer.wrap(
         byteArrayOf(
             0,
             0,
@@ -57,7 +57,7 @@ class VersionResponse(
             encoded[21],
             encoded[22]
         )
-    ).long
+    ).getLong()
 
     override fun toString(): String {
         return "VersionResponse{" +

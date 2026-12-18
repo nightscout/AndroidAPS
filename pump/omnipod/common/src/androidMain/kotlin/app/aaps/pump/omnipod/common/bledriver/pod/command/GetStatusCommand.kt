@@ -4,7 +4,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.CommandType
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.HeaderEnabledCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.HeaderEnabledCommandBuilder
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
-import java.nio.ByteBuffer
+import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 
 class GetStatusCommand private constructor(
     uniqueId: Int,
@@ -15,7 +15,7 @@ class GetStatusCommand private constructor(
 
     override val encoded: ByteArray
         get() = appendCrc(
-            ByteBuffer.allocate(LENGTH + HEADER_LENGTH)
+            BigEndianByteBuffer.allocate(LENGTH + HEADER_LENGTH)
                 .put(encodeHeader(uniqueId, sequenceNumber, LENGTH, multiCommandFlag))
                 .put(commandType.value)
                 .put(BODY_LENGTH)
