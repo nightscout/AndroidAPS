@@ -37,6 +37,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.common.ui.compose.podExpiryRows
+import app.aaps.pump.omnipod.common.util.timeZoneShortName
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
@@ -50,6 +51,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodOverviewEvent
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -66,10 +68,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Duration
-import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * O5's pod-status display screen, mirroring
@@ -179,18 +180,16 @@ class O5OverviewViewModel @Inject constructor(
 
             val timeZoneStr = podStateManager.timeZoneId?.let { tzId ->
                 podStateManager.timeZoneUpdated?.let { tzUpdated ->
-                    val tz = TimeZone.getTimeZone(tzId)
-                    val inDST = tz.inDaylightTime(Date(tzUpdated))
-                    tz.getDisplayName(inDST, TimeZone.SHORT, Locale.getDefault())
+                    timeZoneShortName(tzId, tzUpdated)
                 } ?: PLACEHOLDER
             } ?: PLACEHOLDER
 
             val timeOnPodValue = podStateManager.time?.let {
-                rh.gs(OmnipodCommonStrings.omnipod_common_time_with_timezone, dateUtil.dateAndTimeString(it.toEpochSecond() * 1000), timeZoneStr)
+                rh.gs(OmnipodCommonStrings.omnipod_common_time_with_timezone, dateUtil.dateAndTimeString(it), timeZoneStr)
             } ?: PLACEHOLDER
 
             val timeDeviationTooBig = podStateManager.timeDrift?.let {
-                Duration.ofMinutes(MAX_TIME_DEVIATION_MINUTES).minus(it.abs()).isNegative
+                it.absoluteValue > MAX_TIME_DEVIATION_MINUTES.minutes
             } == true
             val timeLevel = when {
                 !podStateManager.sameTimeZone -> StatusLevel.CRITICAL
@@ -207,15 +206,15 @@ class O5OverviewViewModel @Inject constructor(
             addAll(
                 podExpiryRows(
                     rh, dateUtil, dateUtil.now(),
-                    expiresAt = expiresAt?.toInstant()?.toEpochMilli(),
-                    hardEndAt = expiresAt?.plusHours(POD_GRACE_PERIOD_HOURS)?.toInstant()?.toEpochMilli()
+                    expiresAt = expiresAt,
+                    hardEndAt = expiresAt?.let { it + POD_GRACE_PERIOD_HOURS.hours.inWholeMilliseconds }
                 ) { dateUtil.dateAndTimeString(it) }
             )
 
             add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_status), value = buildPodStatusText(), level = buildPodStatusLevel()))
 
             val lastConnValue = podStateManager.lastStatusResponseReceived?.let {
-                timeAgo.timeAgo(System.currentTimeMillis() - it)
+                timeAgo.timeAgo(nowMillis() - it)
             } ?: PLACEHOLDER
             add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_last_connection), value = lastConnValue))
 
@@ -224,7 +223,7 @@ class O5OverviewViewModel @Inject constructor(
 
             val basalText = if (podStateManager.basalProgram != null && !podStateManager.deliverySuspended) {
                 ch.basalRateString(
-                    rate = PumpRate(PumpType.OMNIPOD_5.determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(System.currentTimeMillis(), podStateManager.timeZoneOffset))),
+                    rate = PumpRate(PumpType.OMNIPOD_5.determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(nowMillis(), podStateManager.timeZoneOffset))),
                     isAbsolute = true
                 )
             } else PLACEHOLDER

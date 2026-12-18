@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.pod.command.aid
 
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Session
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 
@@ -42,7 +43,7 @@ object O5AidSetupCommands {
     /** Feature 255.2, Extended SET - the only AID command carrying a real (non-fixed)
      *  value: the controller's current wall-clock time. */
     private fun utcCommand(): ByteArray {
-        val utcSeconds = System.currentTimeMillis() / 1000
+        val utcSeconds = nowMillis() / 1000
         return "SE255.2=$utcSeconds".toByteArray(StandardCharsets.US_ASCII)
     }
 

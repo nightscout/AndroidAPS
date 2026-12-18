@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.pod.state
 
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.time.systemUtcOffsetAt
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.pump.omnipod.common.bledriver.comm.pair.PairResult
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
@@ -19,8 +20,8 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoTriggeredAlert
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import kotlinx.serialization.Serializable
-import java.util.TimeZone
 import kotlin.math.roundToInt
 
 
@@ -122,7 +123,7 @@ interface O5PodStateManager {
     val sameTimeZone: Boolean
         get() {
             val podOffset = timeZoneOffset ?: return true
-            return TimeZone.getDefault().getOffset(System.currentTimeMillis()) == podOffset
+            return systemUtcOffsetAt(nowMillis()).toInt() == podOffset
         }
 
     /** True while the pod's delivery is suspended (no basal/temp basal delivery). */
@@ -279,7 +280,7 @@ interface O5PodStateManager {
     val minutesSinceActivation: Short?
     val sequenceNumberOfLastProgrammingCommand: Short?
 
-    /** System.currentTimeMillis() when the last status was received, or null if never. */
+    /** The phone clock (epoch milliseconds) when the last status was received, or null if never. */
     val lastStatusResponseReceived: Long?
 
 

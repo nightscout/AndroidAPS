@@ -44,6 +44,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.util.I8n
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -124,7 +125,7 @@ internal class O5PodActivation(
                     .setSequenceNumber(nextSeq())
                     .setLotNumber(requireNotNull(podStateManager.lotNumber) { "Missing lotNumber" }.toInt())
                     .setPodSequenceNumber(requireNotNull(podStateManager.podSequenceNumber) { "Missing podSequenceNumber" }.toInt())
-                    .setInitializationTime(System.currentTimeMillis())
+                    .setInitializationTime(nowMillis())
                     .build()
                 podStep { bleManager.sendCommand(cmd, SetUniqueIdResponse::class, it) }
                 ensureActivationTimeNotExceeded()
@@ -237,7 +238,7 @@ internal class O5PodActivation(
                     .setNonce(O5_FIXED_NONCE)
                     .setBasalProgram(basalProgram)
                     .setProgramReminder(ProgramReminder(atStart = basalBeeps, atEnd = false, atInterval = 0))
-                    .setCurrentTime(System.currentTimeMillis())
+                    .setCurrentTime(nowMillis())
                     .build()
                 podStep { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
                 // Stored at once, with the step. A later part of this step can fail, and the profile can change before
@@ -307,10 +308,10 @@ internal class O5PodActivation(
             pumpSync.connectNewPump()
             val serial = podStateManager.podId?.toString() ?: "n/a"
             pumpSync.insertTherapyEventIfNewWithTimestamp(
-                timestamp = System.currentTimeMillis(), type = TE.Type.CANNULA_CHANGE, pumpType = PumpType.OMNIPOD_5, pumpSerial = serial
+                timestamp = nowMillis(), type = TE.Type.CANNULA_CHANGE, pumpType = PumpType.OMNIPOD_5, pumpSerial = serial
             )
             pumpSync.insertTherapyEventIfNewWithTimestamp(
-                timestamp = System.currentTimeMillis(), type = TE.Type.INSULIN_CHANGE, pumpType = PumpType.OMNIPOD_5, pumpSerial = serial
+                timestamp = nowMillis(), type = TE.Type.INSULIN_CHANGE, pumpType = PumpType.OMNIPOD_5, pumpSerial = serial
             )
             notificationManager.dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
             // The pod runs its basal program. The 0 U/h of the time before it can be in the pod state as well, for up to

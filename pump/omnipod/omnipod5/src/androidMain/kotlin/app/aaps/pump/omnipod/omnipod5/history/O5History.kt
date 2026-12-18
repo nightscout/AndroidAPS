@@ -9,6 +9,7 @@ import app.aaps.pump.omnipod.common.history.data.ResolvedResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
 import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordEntity
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import dev.zacsweers.metro.Inject
 
 @Inject
@@ -19,14 +20,14 @@ class O5History(
 
     suspend fun recordSuccess(
         commandType: OmnipodCommandType,
-        date: Long = System.currentTimeMillis(),
+        date: Long = nowMillis(),
         bolusRecord: BolusRecord? = null,
         tempBasalRecord: TempBasalRecord? = null,
         basalProfileRecord: BasalValuesRecord? = null,
         totalAmountDelivered: Double? = null,
         initialResult: InitialResult = InitialResult.SENT,
         resolvedResult: ResolvedResult? = ResolvedResult.SUCCESS,
-        resolvedAt: Long? = System.currentTimeMillis()
+        resolvedAt: Long? = nowMillis()
     ) {
         createRecord(
             commandType = commandType,
@@ -41,19 +42,19 @@ class O5History(
         )
     }
 
-    suspend fun recordFailure(commandType: OmnipodCommandType, date: Long = System.currentTimeMillis()) {
+    suspend fun recordFailure(commandType: OmnipodCommandType, date: Long = nowMillis()) {
         createRecord(
             commandType = commandType,
             date = date,
             initialResult = InitialResult.FAILURE_SENDING,
             resolvedResult = ResolvedResult.FAILURE,
-            resolvedAt = System.currentTimeMillis()
+            resolvedAt = nowMillis()
         )
     }
 
     suspend fun createRecord(
         commandType: OmnipodCommandType,
-        date: Long = System.currentTimeMillis(),
+        date: Long = nowMillis(),
         initialResult: InitialResult = InitialResult.SENT,
         bolusRecord: BolusRecord? = null,
         tempBasalRecord: TempBasalRecord? = null,
@@ -63,7 +64,7 @@ class O5History(
         resolvedAt: Long? = null
     ): Long = dao.save(
         HistoryRecordEntity(
-            createdAt = System.currentTimeMillis(),
+            createdAt = nowMillis(),
             date = date,
             commandType = commandType,
             initialResult = initialResult,
@@ -77,11 +78,11 @@ class O5History(
     )
 
     suspend fun markSuccess(id: Long) {
-        dao.markResolved(id, ResolvedResult.SUCCESS, System.currentTimeMillis())
+        dao.markResolved(id, ResolvedResult.SUCCESS, nowMillis())
     }
 
     suspend fun markFailure(id: Long) {
-        dao.markResolved(id, ResolvedResult.FAILURE, System.currentTimeMillis())
+        dao.markResolved(id, ResolvedResult.FAILURE, nowMillis())
     }
 
     suspend fun markSent(id: Long) {

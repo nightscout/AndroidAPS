@@ -13,9 +13,9 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.expiry
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import app.aaps.core.keys.interfaces.Preferences
-import java.time.Duration
-import java.time.ZonedDateTime
-import java.util.concurrent.TimeUnit
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Builds the expiration/expiration-imminent/user-set-expiration [AlertConfiguration]s from
@@ -41,21 +41,17 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
             if (enabled) preferences.get(OmnipodIntPreferenceKey.ExpirationAlarmHours).toLong() else null
         }
 
-    val podLifeLeft = Duration.between(ZonedDateTime.now(), requireNotNull(podStateManager.expiry) { "Missing pod expiry" })
+    val podLifeLeft = (requireNotNull(podStateManager.expiry) { "Missing pod expiry" } - nowMillis()).milliseconds
 
     val expirationAlarmEnabled = userConfiguredExpirationAlarmHours != null && userConfiguredExpirationAlarmHours > 0
-    val expirationAlarmDelay = podLifeLeft.minus(
-        Duration.ofHours(userConfiguredExpirationAlarmHours ?: PodConstants.POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT)
-    ).plus(Duration.ofHours(8))
+    val expirationAlarmDelay = podLifeLeft - (userConfiguredExpirationAlarmHours ?: PodConstants.POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT).hours + 8.hours
 
-    val expirationImminentDelay = podLifeLeft.minus(
-        Duration.ofHours(PodConstants.POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING)
-    ).plus(Duration.ofHours(8))
+    val expirationImminentDelay = podLifeLeft - PodConstants.POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING.hours + 8.hours
 
     // An alert whose time is over cannot be set: its timer would be a negative number. It goes to the pod as off,
     // as the reminder below, and the other alerts of the same command are still saved.
-    val alarmActive = expirationAlarmEnabled && !expirationAlarmDelay.isNegative
-    val imminentActive = expirationAlarmEnabled && !expirationImminentDelay.isNegative
+    val alarmActive = expirationAlarmEnabled && !expirationAlarmDelay.isNegative()
+    val imminentActive = expirationAlarmEnabled && !expirationImminentDelay.isNegative()
     if (expirationAlarmEnabled && !(alarmActive && imminentActive)) {
         aapsLogger.warn(LTag.PUMPBTCOMM, "buildO5ExpirationAlerts negative expiryAlarmDuration=$expirationAlarmDelay expiryImminentDuration=$expirationImminentDelay")
     }
@@ -64,9 +60,9 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
         AlertConfiguration(
             AlertType.EXPIRATION,
             enabled = alarmActive,
-            durationInMinutes = (TimeUnit.HOURS.toMinutes(userConfiguredExpirationAlarmHours ?: PodConstants.POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT) - 60).toShort(),
+            durationInMinutes = ((userConfiguredExpirationAlarmHours ?: PodConstants.POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT) * 60 - 60).toShort(),
             autoOff = false,
-            AlertTrigger.TimerTrigger(if (alarmActive) expirationAlarmDelay.toMinutes().toShort() else 0),
+            AlertTrigger.TimerTrigger(if (alarmActive) expirationAlarmDelay.inWholeMinutes.toShort() else 0),
             BeepType.FOUR_TIMES_BIP_BEEP,
             BeepRepetitionType.XXX3
         ),
@@ -75,19 +71,17 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
             enabled = imminentActive,
             durationInMinutes = 0,
             autoOff = false,
-            AlertTrigger.TimerTrigger(if (imminentActive) expirationImminentDelay.toMinutes().toShort() else 0),
+            AlertTrigger.TimerTrigger(if (imminentActive) expirationImminentDelay.inWholeMinutes.toShort() else 0),
             BeepType.FOUR_TIMES_BIP_BEEP,
             BeepRepetitionType.XXX4
         )
     )
 
     val userExpiryReminderEnabled = userConfiguredExpirationReminderHours != null && userConfiguredExpirationReminderHours > 0
-    val userExpiryReminderDelay = podLifeLeft.minus(
-        Duration.ofHours(userConfiguredExpirationReminderHours ?: (PodConstants.MAX_POD_LIFETIME.inWholeHours + 1))
-    )
+    val userExpiryReminderDelay = podLifeLeft - (userConfiguredExpirationReminderHours ?: (PodConstants.MAX_POD_LIFETIME.inWholeHours + 1)).hours
     // Always include USER_SET_EXPIRATION in the list.
-    val reminderActive = userExpiryReminderEnabled && !userExpiryReminderDelay.isNegative
-    if (userExpiryReminderEnabled && userExpiryReminderDelay.isNegative) {
+    val reminderActive = userExpiryReminderEnabled && !userExpiryReminderDelay.isNegative()
+    if (userExpiryReminderEnabled && userExpiryReminderDelay.isNegative()) {
         aapsLogger.warn(LTag.PUMPBTCOMM, "buildO5ExpirationAlerts negative expiryAlertDuration=$userExpiryReminderDelay")
     }
     alerts.add(
@@ -96,7 +90,7 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
             enabled = reminderActive,
             durationInMinutes = 0,
             autoOff = false,
-            AlertTrigger.TimerTrigger(if (reminderActive) userExpiryReminderDelay.toMinutes().toShort() else 0),
+            AlertTrigger.TimerTrigger(if (reminderActive) userExpiryReminderDelay.inWholeMinutes.toShort() else 0),
             BeepType.FOUR_TIMES_BIP_BEEP,
             BeepRepetitionType.EVERY_MINUTE_AND_EVERY_15_MIN
         )

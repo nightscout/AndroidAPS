@@ -1,5 +1,6 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.pod.state
 
+import app.aaps.core.data.time.CalendarTime
 import app.aaps.pump.omnipod.common.bledriver.comm.pair.PairResult
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
@@ -17,7 +18,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
-import java.util.Calendar
 import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -213,10 +213,7 @@ class InMemoryO5PodStateManager : O5PodStateManager {
     }
 
     override fun updateFromActivationTimeResponse(response: PodInfoActivationTimeResponse) {
-        val calendar = Calendar.getInstance()
-        calendar.set(2000 + response.year, response.month - 1, response.day, response.hour, response.minute, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        podActivatedAt = calendar.timeInMillis
+        podActivatedAt = CalendarTime.millis(2000 + response.year, response.month, response.day, response.hour, response.minute, 0)
         alarmType = response.faultEventCode
         alarmTime = response.faultTime
     }

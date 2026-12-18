@@ -8,11 +8,12 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.time.Duration
-import java.time.ZonedDateTime
 import java.util.TimeZone
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.minutes
 
 /**
- * [expiry] reads wall-clock time directly ([ZonedDateTime.now]/[System.currentTimeMillis])
+ * [expiry] reads the wall clock directly (`nowMillis`)
  * rather than an injectable clock, so these tests assert against a tolerance window instead
  * of an exact instant - tight enough to catch a wrong formula (wrong sign, wrong field) but
  * not flaky on slow CI. The `.minusHours(8)` term is copied verbatim from
@@ -61,8 +62,8 @@ class O5PodStateManagerExtensionsTest : TestBase() {
 
         val expiresAt = requireNotNull(state.expiry)
 
-        val expected = ZonedDateTime.now().plusHours(64)
-        val diffSeconds = Duration.between(expected, expiresAt).abs().seconds
+        val expected = System.currentTimeMillis() + Duration.ofHours(64).toMillis()
+        val diffSeconds = abs(expiresAt - expected) / 1000
         assertThat(diffSeconds).isLessThan(10)
     }
 
@@ -72,8 +73,8 @@ class O5PodStateManagerExtensionsTest : TestBase() {
 
         val expiresAt = requireNotNull(state.expiry)
 
-        val expected = ZonedDateTime.now().plusHours(63)
-        val diffSeconds = Duration.between(expected, expiresAt).abs().seconds
+        val expected = System.currentTimeMillis() + Duration.ofHours(63).toMillis()
+        val diffSeconds = abs(expiresAt - expected) / 1000
         assertThat(diffSeconds).isLessThan(10)
     }
 
@@ -87,8 +88,8 @@ class O5PodStateManagerExtensionsTest : TestBase() {
 
         val expiresAt = requireNotNull(state.expiry)
 
-        val expected = ZonedDateTime.now().plusHours(63).plusMinutes(30)
-        val diffSeconds = Duration.between(expected, expiresAt).abs().seconds
+        val expected = System.currentTimeMillis() + Duration.ofHours(63).plusMinutes(30).toMillis()
+        val diffSeconds = abs(expiresAt - expected) / 1000
         assertThat(diffSeconds).isLessThan(10)
     }
 
@@ -156,8 +157,8 @@ class O5PodStateManagerExtensionsTest : TestBase() {
 
         val podTime = requireNotNull(state.time)
 
-        assertThat(Duration.between(ZonedDateTime.now(), podTime).abs().seconds).isLessThan(10)
-        assertThat(requireNotNull(state.timeDrift).abs().seconds).isLessThan(10)
+        assertThat(abs(podTime - System.currentTimeMillis()) / 1000).isLessThan(10)
+        assertThat(requireNotNull(state.timeDrift).absoluteValue.inWholeSeconds).isLessThan(10)
     }
 
     @Test
@@ -173,7 +174,7 @@ class O5PodStateManagerExtensionsTest : TestBase() {
 
         val podTime = requireNotNull(state.time)
 
-        assertThat(Duration.between(ZonedDateTime.now(), podTime).abs().seconds).isLessThan(10)
+        assertThat(abs(podTime - System.currentTimeMillis()) / 1000).isLessThan(10)
     }
 
     @Test
@@ -188,7 +189,7 @@ class O5PodStateManagerExtensionsTest : TestBase() {
 
         val drift = requireNotNull(state.timeDrift)
 
-        assertThat(drift.minusMinutes(30).abs().seconds).isLessThan(10)
+        assertThat((drift - 30.minutes).absoluteValue.inWholeSeconds).isLessThan(10)
     }
 
     @Test
@@ -204,8 +205,7 @@ class O5PodStateManagerExtensionsTest : TestBase() {
 
         val podTime = requireNotNull(state.time)
 
-        assertThat(podTime.offset.totalSeconds).isEqualTo(phoneOffset / 1000 - 2 * 3600)
-        assertThat(Duration.between(ZonedDateTime.now(), podTime).abs().seconds).isLessThan(10)
+        assertThat(abs(podTime - System.currentTimeMillis()) / 1000).isLessThan(10)
     }
 
     private fun mockDriftState(

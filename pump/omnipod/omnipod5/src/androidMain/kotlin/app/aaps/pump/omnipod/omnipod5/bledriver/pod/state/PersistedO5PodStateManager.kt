@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.pod.state
 
 import app.aaps.core.data.json.OrNullSerializer
+import app.aaps.core.data.time.CalendarTime
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.keys.interfaces.Preferences
@@ -27,6 +28,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.state.podStateJson
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -34,7 +36,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
-import java.util.Calendar
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -374,14 +375,14 @@ class PersistedO5PodStateManager @Inject constructor(
         )
         podState.lotNumber = response.lotNumber
         podState.podSequenceNumber = response.podSequenceNumber
-        podState.lastStatusResponseReceived = System.currentTimeMillis()
+        podState.lastStatusResponseReceived = nowMillis()
         store()
     }
 
     @Synchronized
     override fun updateFromDefaultStatusResponse(response: DefaultStatusResponse) {
         val previousUpdate = podState.lastStatusResponseReceived
-        val now = System.currentTimeMillis()
+        val now = nowMillis()
         logger.debug(LTag.PUMPCOMM, "Default status response :$response")
         logBasalTracking {
             updatePodState(
@@ -443,7 +444,7 @@ class PersistedO5PodStateManager @Inject constructor(
                 response.activeAlerts,
                 response.minutesSinceActivation,
                 response.sequenceNumberOfLastProgrammingCommand,
-                System.currentTimeMillis()
+                nowMillis()
             )
         }
         podState.alarmType = response.alarmType
@@ -457,10 +458,8 @@ class PersistedO5PodStateManager @Inject constructor(
     }
 
     override fun updateFromActivationTimeResponse(response: PodInfoActivationTimeResponse) {
-        val calendar = Calendar.getInstance()
-        calendar.set(2000 + response.year, response.month - 1, response.day, response.hour, response.minute, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        podState.podActivatedAt = calendar.timeInMillis
+        // The pod sends its local clock without a zone, read in the phone zone as java.util.Calendar did
+        podState.podActivatedAt = CalendarTime.millis(2000 + response.year, response.month, response.day, response.hour, response.minute, 0)
         podState.alarmType = response.faultEventCode
         podState.alarmTime = response.faultTime
         store()
@@ -485,7 +484,7 @@ class PersistedO5PodStateManager @Inject constructor(
         podState.podStatus = response.podStatus
         podState.lotNumber = response.lotNumber
         podState.podSequenceNumber = response.podSequenceNumber
-        podState.lastStatusResponseReceived = System.currentTimeMillis()
+        podState.lastStatusResponseReceived = nowMillis()
         store()
     }
 

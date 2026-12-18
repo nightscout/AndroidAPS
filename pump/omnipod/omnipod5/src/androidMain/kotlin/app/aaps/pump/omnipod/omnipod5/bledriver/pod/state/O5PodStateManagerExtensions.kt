@@ -1,15 +1,13 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.pod.state
 
+import app.aaps.core.data.time.systemUtcOffsetAt
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
-import java.util.TimeZone
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Estimated pod expiration time, mirroring
@@ -19,16 +17,13 @@ import java.util.TimeZone
  * are known (i.e. before [app.aaps.pump.omnipod.common.bledriver.pod.response
  * .SetUniqueIdResponse] has been received during activation).
  */
-val O5PodStateManager.expiry: ZonedDateTime?
+val O5PodStateManager.expiry: Long?
     get() {
         val hours = podLifeInHours ?: return null
         val minutes = minutesSinceActivation ?: return null
         val lastUpdated = lastStatusResponseReceived ?: return null
-        return ZonedDateTime.now()
-            .plusHours(hours.toLong())
-            .minusMinutes(minutes.toLong())
-            .minus(Duration.ofMillis(System.currentTimeMillis() - lastUpdated))
-            .minusHours(8)
+        val now = nowMillis()
+        return now + hours * HOUR_MS - minutes * MINUTE_MS - (now - lastUpdated) - 8 * HOUR_MS
     }
 
 
@@ -46,27 +41,26 @@ val O5PodStateManager.activationTime: Long?
     }
 
 /**
- * The current time on the pod's own clock, in the time zone the pod was last set to.
+ * The current time on the pod's own clock, in epoch milliseconds. The time zone the pod was last set to changes only
+ * how it is shown, not the instant.
  * The pod has no wall clock, so this is rebuilt the same way
  * [app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManagerImpl.time]
  * does it: activation instant, plus the elapsed minutes the pod reported, plus the time
  * that has passed since that report arrived. Null until the pod clock's time zone is
  * known, which happens the first time a basal program is sent.
  */
-val O5PodStateManager.time: ZonedDateTime?
+val O5PodStateManager.time: Long?
     get() {
         val activatedAt = activationTime ?: return null
         val minutes = minutesSinceActivation ?: return null
-        val offset = timeZoneOffset ?: return null
+        if (timeZoneOffset == null) return null
         val lastUpdated = lastStatusResponseReceived ?: return null
-        return ZonedDateTime.ofInstant(Instant.ofEpochMilli(activatedAt), ZoneId.ofOffset("", ZoneOffset.ofTotalSeconds(offset / 1000)))
-            .plusMinutes(minutes.toLong())
-            .plus(Duration.ofMillis(System.currentTimeMillis() - lastUpdated))
+        return activatedAt + minutes * MINUTE_MS + (nowMillis() - lastUpdated)
     }
 
 /** How far [time] runs ahead (positive) or behind (negative) the phone clock. */
 val O5PodStateManager.timeDrift: Duration?
-    get() = time?.let { Duration.between(ZonedDateTime.now(), it) }
+    get() = time?.let { (it - nowMillis()).milliseconds }
 
 
 /** [O5PodStateManager.totalPulsesDelivered] minus pulses already attributed to boluses -
@@ -114,7 +108,7 @@ fun integrateO5ExpectedDelivery(
         if (tempBasalEnd in startTime until endTime) boundaries.add(tempBasalEnd)
     }
     basalProgram?.segments?.forEach { segment ->
-        val offset = podOffset ?: TimeZone.getDefault().getOffset(startTime)
+        val offset = podOffset ?: systemUtcOffsetAt(startTime).toInt()
         val dayStartLocal = ((startTime + offset) / 86400_000L) * 86400_000L - offset
         var segmentStart = dayStartLocal + segment.startSlotIndex.toLong() * 30 * 60_000L
         if (segmentStart <= startTime) segmentStart += 86400_000L
@@ -161,3 +155,6 @@ internal fun O5PodStateManager.PendingDoseCommand.withPodAcceptance(
     val bolusActive = type == O5PodStateManager.PendingDoseType.BOLUS && status.bolusDeliveringActive()
     return if (!confirmedByStatus && (isLastOnPod(podSequence) || bolusActive)) copy(confirmedByStatus = true) else this
 }
+
+private const val MINUTE_MS = 60_000L
+private const val HOUR_MS = 3_600_000L

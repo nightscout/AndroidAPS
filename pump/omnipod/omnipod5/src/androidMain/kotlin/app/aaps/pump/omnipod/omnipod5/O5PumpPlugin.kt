@@ -123,6 +123,7 @@ import app.aaps.pump.omnipod.omnipod5.ui.formatControllerId
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.common.util.OmnipodTimeChange
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CancellationException
@@ -142,7 +143,6 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitConditi
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.Date
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -153,6 +153,7 @@ import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
 
@@ -237,6 +238,12 @@ class O5PumpPlugin @Inject constructor(
     @Volatile private var stopConnecting: StopConnecting? = null
     private val doseMutex = Mutex()
     private val timeChangeHandler = OmnipodTimeChange()
+
+    /** The start of the clock of [monotonicMillis]. */
+    private val monotonicStart = TimeSource.Monotonic.markNow()
+
+    /** Milliseconds of a clock that the user or the network cannot set: for the wait before a time change is tried again. */
+    private fun monotonicMillis(): Long = monotonicStart.elapsedNow().inWholeMilliseconds
 
     private var statusChecker: Runnable
     private var housekeepingChecker: Runnable
@@ -372,7 +379,7 @@ class O5PumpPlugin @Inject constructor(
     }
 
     /** @param now the start of the record. A suspend that is confirmed late gives the time it was sent. */
-    private suspend fun syncZeroTempBasal(pumpSerial: String, now: Long = System.currentTimeMillis()) {
+    private suspend fun syncZeroTempBasal(pumpSerial: String, now: Long = nowMillis()) {
         pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = now,
             rate = PumpRate(0.0),
@@ -413,7 +420,7 @@ class O5PumpPlugin @Inject constructor(
      * Internal (rather than private) to allow unit testing within this module.
      */
     internal fun updatePodWarnings() {
-        val now = System.currentTimeMillis()
+        val now = nowMillis()
         if (now <= nextPodWarningCheck) return
         if (!podStateManager.isPodRunning) {
             notificationManager.post(
@@ -934,7 +941,7 @@ class O5PumpPlugin @Inject constructor(
             podStateManager.activeTempBasalRate = null
             podStateManager.activeTempBasalDurationMinutes = null
         }
-        val now = System.currentTimeMillis()
+        val now = nowMillis()
         syncTempBasalStopped(now, now)
     }
 
@@ -949,7 +956,7 @@ class O5PumpPlugin @Inject constructor(
         val rate = podStateManager.activeTempBasalRate ?: return
         val start = podStateManager.activeTempBasalStartTime ?: return
         val minutes = podStateManager.activeTempBasalDurationMinutes ?: return
-        val now = System.currentTimeMillis()
+        val now = nowMillis()
         val remaining = start + T.mins(minutes.toLong()).msecs() - now
         if (remaining <= 0) return
         if (pumpSync.expectedPumpState().temporaryBasal != null) return
@@ -973,7 +980,7 @@ class O5PumpPlugin @Inject constructor(
     private suspend fun confirmTempBasal(pending: O5PodStateManager.PendingDoseCommand) {
         val rate = pending.requestedRate ?: return
         val duration = pending.requestedDurationMinutes ?: return
-        val running = pending.startedAt + duration * 60_000L > System.currentTimeMillis() &&
+        val running = pending.startedAt + duration * 60_000L > nowMillis() &&
             podStateManager.deliveryStatus?.tempBasalActive() == true
         pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = pending.startedAt,
@@ -1219,14 +1226,14 @@ class O5PumpPlugin @Inject constructor(
             if (podStateManager.deliveryStatus?.suspended() != true) suspendDeliveryLocked(historyId = null)
 
             avoidSequenceClash()
-            val currentTime = Date()
+            val currentTime = nowMillis()
             podStateManager.pendingDoseCommand = O5PodStateManager.PendingDoseCommand(
                 type = O5PodStateManager.PendingDoseType.BASAL_PROGRAM,
-                startedAt = System.currentTimeMillis(),
+                startedAt = nowMillis(),
                 sequenceNumber = podStateManager.msgSequenceNumber.toShort(),
                 historyId = historyId,
                 requestedBasalProgram = basalProgram,
-                basalTimeZone = PodTimeZone.now(currentTime.time)
+                basalTimeZone = PodTimeZone.now(currentTime)
             )
             armStatusChecker()
             val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
@@ -1236,7 +1243,7 @@ class O5PumpPlugin @Inject constructor(
                 .setNonce(FIXED_NONCE)
                 .setBasalProgram(basalProgram)
                 .setProgramReminder(ProgramReminder(atStart = basalBeeps, atEnd = false, atInterval = 0))
-                .setCurrentTime(currentTime.time)
+                .setCurrentTime(currentTime)
                 .build()
             runPodOperation { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
             val accepted = pendingDoseAccepted()
@@ -1295,7 +1302,7 @@ class O5PumpPlugin @Inject constructor(
     override val baseBasalRate: PumpRate
         get() {
             val rate = if (podStateManager.alarmType != null) 0.0
-            else podStateManager.basalProgram?.rateAt(System.currentTimeMillis(), podStateManager.timeZoneOffset) ?: 0.0
+            else podStateManager.basalProgram?.rateAt(nowMillis(), podStateManager.timeZoneOffset) ?: 0.0
             return PumpRate(rate)
         }
 
@@ -1343,7 +1350,7 @@ class O5PumpPlugin @Inject constructor(
             val serial = serialNumber()
             pluginScope.launch {
                 try {
-                    pumpSync.insertAnnouncement(error = text, pumpId = System.currentTimeMillis(), pumpType = PumpType.OMNIPOD_5, pumpSerial = serial)
+                    pumpSync.insertAnnouncement(error = text, pumpId = nowMillis(), pumpType = PumpType.OMNIPOD_5, pumpSerial = serial)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1439,7 +1446,7 @@ class O5PumpPlugin @Inject constructor(
                 .setProgramReminder(ProgramReminder(atStart = bolusBeeps, atEnd = bolusBeeps, atInterval = 0))
                 .setO5BolusInfo(mealUnits = 0.0, correctionUnits = requestedUnits)
                 .build()
-            val startedAt = System.currentTimeMillis()
+            val startedAt = nowMillis()
             val historyId = history.createRecord(
                 commandType = OmnipodCommandType.SET_BOLUS,
                 date = startedAt,
@@ -1841,7 +1848,7 @@ class O5PumpPlugin @Inject constructor(
                 .setRateInUnitsPerHour(podRate)
                 .setDurationInMinutes(durationInMinutes.toShort())
                 .build()
-            val startedAt = System.currentTimeMillis()
+            val startedAt = nowMillis()
             historyId = history.createRecord(
                 commandType = OmnipodCommandType.SET_TEMPORARY_BASAL,
                 date = startedAt,
@@ -1922,7 +1929,7 @@ class O5PumpPlugin @Inject constructor(
 
     private suspend fun cancelActiveTempBasal() {
         avoidSequenceClash()
-        val startedAt = System.currentTimeMillis()
+        val startedAt = nowMillis()
         val historyId = history.createRecord(
             commandType = OmnipodCommandType.CANCEL_TEMPORARY_BASAL,
             date = startedAt,
@@ -2168,7 +2175,7 @@ class O5PumpPlugin @Inject constructor(
             .build()
         val pending = O5PodStateManager.PendingDoseCommand(
             type = O5PodStateManager.PendingDoseType.SUSPEND,
-            startedAt = System.currentTimeMillis(),
+            startedAt = nowMillis(),
             sequenceNumber = sequenceNumber,
             historyId = historyId
         )
@@ -2257,7 +2264,7 @@ class O5PumpPlugin @Inject constructor(
             commandQueue.isCustomCommandInQueue(CommandHandleTimeChange::class) ||
             commandQueue.isCustomCommandInQueue(CommandSuspendDelivery::class) ||
             commandQueue.isCustomCommandInQueue(CommandDeactivatePod::class) ||
-            !timeChangeHandler.tryStart(System.nanoTime() / 1000000)
+            !timeChangeHandler.tryStart(monotonicMillis())
         ) return
         try {
             val result = commandQueue.customCommand(CommandHandleTimeChange(false))
@@ -2276,7 +2283,7 @@ class O5PumpPlugin @Inject constructor(
         } catch (e: Exception) {
             notifyTimeChangeFailure(e.message)
         } finally {
-            timeChangeHandler.finish(System.nanoTime() / 1000000)
+            timeChangeHandler.finish(monotonicMillis())
         }
     }
 
@@ -2398,7 +2405,7 @@ class O5PumpPlugin @Inject constructor(
         if (podStateManager.pendingDoseCommand != null) return false
 
         podStateManager.lastBasalCorrectionTime?.let {
-            if (System.currentTimeMillis() - it < 2 * 60 * 1000L) return false
+            if (nowMillis() - it < 2 * 60 * 1000L) return false
         }
 
         val drift = podStateManager.basalDrift
@@ -2412,7 +2419,7 @@ class O5PumpPlugin @Inject constructor(
         if (drift > correctionThreshold) return false
 
         if (podStateManager.activeTempBasalRate == 0.0) {
-            val timeSinceLastBolus = podStateManager.lastBolusStartTime?.let { System.currentTimeMillis() - it }
+            val timeSinceLastBolus = podStateManager.lastBolusStartTime?.let { nowMillis() - it }
             if (timeSinceLastBolus == null || timeSinceLastBolus >= 5 * 60 * 1000L) return false
         }
 
@@ -2447,7 +2454,7 @@ class O5PumpPlugin @Inject constructor(
             aapsLogger.info(LTag.PUMP, "O5 basal correction no longer appropriate")
             return pumpEnactResultProvider.get().success(true).enacted(false)
         }
-        podStateManager.lastBasalCorrectionTime = System.currentTimeMillis()
+        podStateManager.lastBasalCorrectionTime = nowMillis()
 
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
         syncPumpFlows()
@@ -2467,7 +2474,7 @@ class O5PumpPlugin @Inject constructor(
             podStateManager.basalCorrectionInProgress = true
             aapsLogger.info(LTag.PUMP, "Delivering O5 basal correction")
 
-            val startedAt = System.currentTimeMillis()
+            val startedAt = nowMillis()
             historyId = runBlocking { history.createRecord(
                 commandType = OmnipodCommandType.SET_BOLUS,
                 date = startedAt,
