@@ -10,7 +10,6 @@ import app.aaps.core.interfaces.pump.PumpRate
 import kotlinx.coroutines.runBlocking
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.objects.constraints.ConstraintObject
-import org.joda.time.DateTime
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -29,15 +28,8 @@ class MsgTempBasalHistory(
             aapsLogger.debug(LTag.PUMPCOMM, "Remaining insulin response is empty")
             return
         }
-
-        val time = DateTime(
-                2000+intFromBuff(bytes, 1, 1),  // year
-                intFromBuff(bytes, 2, 1),  // month
-                intFromBuff(bytes, 3, 1),  // day
-                intFromBuff(bytes, 4, 1),  // hours
-                intFromBuff(bytes, 5, 1),  // minutes
-                intFromBuff(bytes, 6, 1),  // seconds
-        ).millis
+        // dateTimeSecFromBuff 含 DST gap 处理
+        val time = dateTimeSecFromBuff(bytes, 1)
         var value = intFromBuff(bytes, 7, 2)/1000.0
 
         // DCN18及以上临时基础率持续时间为秒，换算成毫秒

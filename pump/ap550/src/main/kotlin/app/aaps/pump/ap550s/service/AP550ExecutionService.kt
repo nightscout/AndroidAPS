@@ -1529,10 +1529,22 @@ class AP550ExecutionService : MetroService() {
                 }
             aapsLogger!!.debug(LTag.PUMPBTCOMM, "Test_ble_connect <<<<< " + message.messageName + " " + MessageBase.toHexString(extractedBuff))
 
-            // process the message content
+            // process the message content. A corrupted frame must not take down the app:
+            // handleMessage runs on the BLE callback thread, so any parse error is contained
+            // here and the frame is dropped. Frames are already length/CRC validated in
+            // cutMessageFromBuffer(); a variant shorter than the parser expects surfaces as
+            // IndexOutOfBoundsException and is logged as a warning. notify() must still run in
+            // every case, otherwise the sender thread blocks in waitMillis() for the timeout.
             message.isReceived = true
-            message.handleMessage(extractedBuff)
-            synchronized(message) { message.notify() }
+            try {
+                message.handleMessage(extractedBuff)
+            } catch (e: IndexOutOfBoundsException) {
+                aapsLogger!!.warn(LTag.PUMPBTCOMM, "Frame too short for ${message.messageName} (${extractedBuff.size} bytes), dropped")
+            } catch (e: Exception) {
+                aapsLogger!!.error(LTag.PUMPBTCOMM, "handleMessage threw for ${message.messageName}", e)
+            } finally {
+                synchronized(message) { message.notify() }
+            }
         }
     }
 

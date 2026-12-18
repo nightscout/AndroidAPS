@@ -5,7 +5,6 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.pump.ap550s.keys.Ap550IntNonKey
 import kotlinx.coroutines.runBlocking
-import org.joda.time.DateTime
 
 
 class MsgResetVentRecordSync(
@@ -38,14 +37,8 @@ class MsgResetVentRecordSync(
                 aapsLogger.debug(LTag.PUMPCOMM,"record sync over")
             }
             else {
-                val time = DateTime(
-                    2000+intFromBuff(bytes, 0, 1),  // year
-                    intFromBuff(bytes, 1, 1),  // month
-                    intFromBuff(bytes, 2, 1),  // day
-                    intFromBuff(bytes, 3, 1),  // hours
-                    intFromBuff(bytes, 4, 1),  // minutes
-                    intFromBuff(bytes, 5, 1),  // seconds
-                ).millis
+                // dateTimeSecFromBuff 含 DST gap 处理
+                val time = dateTimeSecFromBuff(bytes, 0)
                 aapsLogger.debug(LTag.PUMPCOMM, "reset vent record[${index}]: ${year}/${month}/${day} ${hour}:${minute}:${second} type:${type} value:${value}")
                 // 更新复位充盈历史记录索引
                 ap550Pump.ventIndex = index + 1

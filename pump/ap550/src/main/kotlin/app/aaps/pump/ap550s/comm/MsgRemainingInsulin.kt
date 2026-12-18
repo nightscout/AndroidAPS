@@ -8,7 +8,6 @@ import app.aaps.pump.ap550s.keys.Ap550BooleanNonKey
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import kotlinx.coroutines.runBlocking
-import org.joda.time.DateTime
 
 class MsgRemainingInsulin(
     deps: Ap550MessageDeps,
@@ -48,14 +47,7 @@ class MsgRemainingInsulin(
                 }
             }
 
-            val time = DateTime(
-                2000+intFromBuff(bytes, 1, 1),  // year
-                intFromBuff(bytes, 2, 1),  // month
-                intFromBuff(bytes, 3, 1),  // day
-                intFromBuff(bytes, 4, 1),  // hours
-                intFromBuff(bytes, 5, 1),  // minutes
-                intFromBuff(bytes, 6, 1),  // seconds
-            ).millis
+            val time = dateTimeSecFromBuff(bytes, 1)
 
             val value = intFromBuff(bytes, 10, 2)/1000.0
 

@@ -177,51 +177,52 @@ open class MessageBase(val deps: Ap550MessageDeps) {
         return (byteFromRawBuff(buff, offset) shl 24) + (byteFromRawBuff(buff, offset + 1) shl 16) + (byteFromRawBuff(buff, offset + 2) shl 8) + byteFromRawBuff(buff, offset + 3)
     }
 
+    // Pump timestamps are local wall-clock fields. A record written during a DST
+    // spring-forward gap has no valid local instant and would throw
+    // IllegalInstantException inside the BLE callback; shift one hour forward to
+    // land on an existing instant (same behavior as the original SDK). Any other
+    // invalid field (corrupted frame) still throws and is contained by the
+    // try/catch around the dispatch in AP550ExecutionService.
+    fun pumpTimestamp(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): Long {
+        return try {
+            DateTime(year, month, day, hour, minute, second).millis
+        } catch (e: IllegalInstantException) {
+            aapsLogger.warn(LTag.PUMPBTCOMM, "Timestamp falls in DST gap: y=$year m=$month d=$day h=$hour min=$minute s=$second, shifting 1h")
+            DateTime(year, month, day, hour + 1, minute, second).millis
+        }
+    }
+
     fun dateTimeFromBuff(buff: ByteArray, offset: Int): Long {
-        return DateTime(
+        return pumpTimestamp(
             2000 + intFromBuff(buff, offset, 1),
             intFromBuff(buff, offset + 1, 1),
             intFromBuff(buff, offset + 2, 1),
             intFromBuff(buff, offset + 3, 1),
             intFromBuff(buff, offset + 4, 1),
             0
-        ).millis
+        )
     }
 
     fun dateTimeFromBuffBolus(buff: ByteArray, offset: Int): Long {
-        return DateTime(
+        return pumpTimestamp(
             2000 + intFromBuff(buff, offset, 1),
             intFromBuff(buff, offset + 1, 1),
             intFromBuff(buff, offset + 2, 1),
             intFromBuff(buff, offset + 3, 1),
             intFromBuff(buff, offset + 4, 1),
-            intFromBuff(buff, offset + 9, 1), // 由于泵上上传bolus历史记录时增加了秒，为了减小对AAPS代码的修改，修改了泵上历史记录上传的格式，将秒记录于偏移量为9的位置
-        ).millis
+            intFromBuff(buff, offset + 9, 1) // 由于泵上上传bolus历史记录时增加了秒，为了减小对AAPS代码的修改，修改了泵上历史记录上传的格式，将秒记录于偏移量为9的位置
+        )
     }
 
     @Synchronized fun dateTimeSecFromBuff(buff: ByteArray, offset: Int): Long {
-        return try {
-            DateTime(
-                2000 + intFromBuff(buff, offset, 1),
-                intFromBuff(buff, offset + 1, 1),
-                intFromBuff(buff, offset + 2, 1),
-                intFromBuff(buff, offset + 3, 1),
-                intFromBuff(buff, offset + 4, 1),
-                intFromBuff(buff, offset + 5, 1)
-            ).millis
-        } catch (e: IllegalInstantException) {
-            // expect
-            // org.joda.time.IllegalInstantException: Illegal instant due to time zone offset transition (daylight savings time 'gap')
-            // add 1 hour
-            DateTime(
-                2000 + intFromBuff(buff, offset, 1),
-                intFromBuff(buff, offset + 1, 1),
-                intFromBuff(buff, offset + 2, 1),
-                intFromBuff(buff, offset + 3, 1) + 1,
-                intFromBuff(buff, offset + 4, 1),
-                intFromBuff(buff, offset + 5, 1)
-            ).millis
-        }
+        return pumpTimestamp(
+            2000 + intFromBuff(buff, offset, 1),
+            intFromBuff(buff, offset + 1, 1),
+            intFromBuff(buff, offset + 2, 1),
+            intFromBuff(buff, offset + 3, 1),
+            intFromBuff(buff, offset + 4, 1),
+            intFromBuff(buff, offset + 5, 1)
+        )
     }
 
     open fun addParamPairingCode(pairingCode: Int) {
@@ -249,13 +250,14 @@ open class MessageBase(val deps: Ap550MessageDeps) {
     }
 
     fun dateFromBuff(buff: ByteArray, offset: Int): Long {
-        return DateTime(
+        return pumpTimestamp(
             2000 + intFromBuff(buff, offset, 1),
             intFromBuff(buff, offset + 1, 1),
             intFromBuff(buff, offset + 2, 1),
             0,
+            0,
             0
-        ).millis
+        )
     }
 
     companion object {
