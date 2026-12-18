@@ -4,6 +4,8 @@ import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
@@ -64,6 +66,9 @@ class OmnipodAlerts(
     private val aapsLogger: AAPSLogger
 ) {
 
+    /** One lock for the whole object, as its monitor was for `@Synchronized` and `synchronized(this)`. */
+    private val lock = AapsLock()
+
     /** The pod of the last [update]. The driver's own alerts are stored under it. */
     @Volatile private var podId: Long? = null
 
@@ -79,64 +84,68 @@ class OmnipodAlerts(
      * Returns the fault the driver must write as an announcement itself: a fault first found while
      * [PodAlertState.deactivating]. It does not ring then, so the alert core does not record it. Once per pod; else null.
      */
-    @Synchronized
     fun update(state: PodAlertState, faultTexts: PodFaultTexts, silence: suspend (Set<AlertType>) -> Boolean): AlarmType? {
-        if (state.podId == null) {
-            podRemoved()
-            return null
-        }
-        podId = state.podId
-        val wanted = podAlerts(state)
-        var unannouncedFault: AlarmType? = null
-        OmnipodAlertKind.entries.filter { it.fromPod }.forEach { kind ->
-            val slots = wanted[kind]
-            when {
-                slots == null                              -> end(kind)
+        lock.withLock {
+            if (state.podId == null) {
+                podRemoved()
+                return null
+            }
+            podId = state.podId
+            val wanted = podAlerts(state)
+            var unannouncedFault: AlarmType? = null
+            OmnipodAlertKind.entries.filter { it.fromPod }.forEach { kind ->
+                val slots = wanted[kind]
+                when {
+                    slots == null                              -> end(kind)
 
-                state.deactivating && active(kind) == null ->
-                    if (kind.isFault() && faultAnnouncedFor != state.podId) {
-                        faultAnnouncedFor = state.podId
-                        unannouncedFault = state.fault
+                    state.deactivating && active(kind) == null ->
+                        if (kind.isFault() && faultAnnouncedFor != state.podId) {
+                            faultAnnouncedFor = state.podId
+                            unannouncedFault = state.fault
+                        }
+
+                    kind.isFault()                             -> {
+                        // UNKNOWN has no PDM category: it is a pod error
+                        val category = state.fault?.pdmFaultCategory ?: PdmFaultCategory.POD_ERROR
+                        raise(kind, title = faultTexts.title(category), text = faultTexts.text(category, state.faultRef), action = null)
                     }
 
-                kind.isFault()                             -> {
-                    // UNKNOWN has no PDM category: it is a pod error
-                    val category = state.fault?.pdmFaultCategory ?: PdmFaultCategory.POD_ERROR
-                    raise(kind, title = faultTexts.title(category), text = faultTexts.text(category, state.faultRef), action = null)
+                    else                                       -> raise(kind, text = null, action = silenceAction(slots, silence))
                 }
-
-                else                                       -> raise(kind, text = null, action = silenceAction(slots, silence))
             }
+            if (unannouncedFault != null) aapsLogger.debug(LTag.PUMP, "Pod fault found during deactivation, not raised: $unannouncedFault")
+            return unannouncedFault
         }
-        if (unannouncedFault != null) aapsLogger.debug(LTag.PUMP, "Pod fault found during deactivation, not raised: $unannouncedFault")
-        return unannouncedFault
     }
 
     /**
      * The result of a dose command is not known, or is known again. [text] says which command, with its amount. While
      * [active], the alert stays; the driver ends it when a status read settled the command.
      */
-    @Synchronized
     fun deliveryNotConfirmed(active: Boolean, text: TextRef? = null) {
-        if (active) raise(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED, text, action = null)
-        else end(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+        lock.withLock {
+            if (active) raise(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED, text, action = null)
+            else end(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+        }
     }
 
     /**
      * The pod time is wrong and AAPS could not set it, or it is right again. The text says that the loop waits for the
      * time update, as the loop is not allowed to run until then.
      */
-    @Synchronized
     fun timeDifference(active: Boolean) {
-        if (active) raise(OmnipodAlertKind.TIME_DIFFERENCE, OmnipodCommonStrings.omnipod_common_automatic_time_update_failed, action = null)
-        else end(OmnipodAlertKind.TIME_DIFFERENCE)
+        lock.withLock {
+            if (active) raise(OmnipodAlertKind.TIME_DIFFERENCE, OmnipodCommonStrings.omnipod_common_automatic_time_update_failed, action = null)
+            else end(OmnipodAlertKind.TIME_DIFFERENCE)
+        }
     }
 
     /** This phone has no certificate of the pod in use, or it has one again. [text] says which one, and what to do. */
-    @Synchronized
     fun certificateMissing(active: Boolean, text: TextRef? = null) {
-        if (active) raise(OmnipodAlertKind.CERTIFICATE_MISSING, text, action = null)
-        else end(OmnipodAlertKind.CERTIFICATE_MISSING)
+        lock.withLock {
+            if (active) raise(OmnipodAlertKind.CERTIFICATE_MISSING, text, action = null)
+            else end(OmnipodAlertKind.CERTIFICATE_MISSING)
+        }
     }
 
     /**
@@ -145,21 +154,20 @@ class OmnipodAlerts(
      * status read in that command came while the command still ran, and then a stop is a step of the change, not an
      * alert. Without one more read after the command, the alert would wait for the next read of the loop.
      */
-    @Synchronized
-    fun suspendedNotRaised(podSuspended: Boolean): Boolean = podSuspended && active(OmnipodAlertKind.DELIVERY_SUSPENDED) == null
+    fun suspendedNotRaised(podSuspended: Boolean): Boolean = lock.withLock { podSuspended && active(OmnipodAlertKind.DELIVERY_SUSPENDED) == null }
 
     /** The driver stops: none of its alerts is left. They come back with the stored pod state at the next start. */
-    @Synchronized
-    fun resolveAll() = alerts.resolveAll(OmnipodAlertKind.SOURCE)
+    fun resolveAll() = lock.withLock { alerts.resolveAll(OmnipodAlertKind.SOURCE) }
 
     /** The pod was deactivated or discarded: nothing of it is left. */
-    @Synchronized
     fun podRemoved() {
-        if (alerts.active.value.any { it.source == OmnipodAlertKind.SOURCE }) aapsLogger.debug(LTag.PUMP, "Pod removed: its alerts are resolved")
-        alerts.resolveAll(OmnipodAlertKind.SOURCE)
-        preferences.put(DashStringNonPreferenceKey.AlertsRaisedAt, "")
-        podId = null
-        faultAnnouncedFor = null
+        lock.withLock {
+            if (alerts.active.value.any { it.source == OmnipodAlertKind.SOURCE }) aapsLogger.debug(LTag.PUMP, "Pod removed: its alerts are resolved")
+            alerts.resolveAll(OmnipodAlertKind.SOURCE)
+            preferences.put(DashStringNonPreferenceKey.AlertsRaisedAt, "")
+            podId = null
+            faultAnnouncedFor = null
+        }
     }
 
     /** The kinds the pod's state asks for, with the slots behind each. A fault has none. */

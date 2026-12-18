@@ -1,6 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.state
 
 import android.os.SystemClock
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -44,6 +46,9 @@ class OmnipodDashPodStateManagerImpl(
     private val preferences: Preferences
 ) : OmnipodDashPodStateManager {
 
+    /** One lock for the whole object, as its monitor was for `@Synchronized` and `synchronized(this)`. */
+    private val lock = AapsLock()
+
     private val gson = Gson()
 
     private var _podState: PodState? = null
@@ -55,9 +60,9 @@ class OmnipodDashPodStateManagerImpl(
      *  Lazily deserialized on first access to keep Gson reflection off the main thread
      *  during app startup. */
     internal var podState: PodState
-        get() = _podState ?: synchronized(this) { _podState ?: load().also { _podState = it } }
+        get() = _podState ?: lock.withLock { _podState ?: load().also { _podState = it } }
         set(value) {
-            synchronized(this) { _podState = value }
+            lock.withLock { _podState = value }
         }
 
     override var activationProgress: ActivationProgress
@@ -117,33 +122,32 @@ class OmnipodDashPodStateManagerImpl(
         }
 
     override var connectionAttempts: Int
-        @Synchronized
-        get() = podState.connectionAttempts
-        @Synchronized
+        get() = lock.withLock { podState.connectionAttempts }
         set(value) {
-            podState.connectionAttempts = value
+            lock.withLock {
+                podState.connectionAttempts = value
+            }
         }
 
     override var successfulConnections: Int
-        @Synchronized
-        get() = podState.successfulConnections
-        @Synchronized
+        get() = lock.withLock { podState.successfulConnections }
         set(value) {
-            podState.successfulConnections = value
+            lock.withLock {
+                podState.successfulConnections = value
+            }
         }
 
     override val successfulConnectionAttemptsAfterRetries: Int
-        @Synchronized
-        get() = podState.successfulConnectionAttemptsAfterRetries
+        get() = lock.withLock { podState.successfulConnectionAttemptsAfterRetries }
 
-    @Synchronized
     override fun incrementSuccessfulConnectionAttemptsAfterRetries() {
-        podState.successfulConnectionAttemptsAfterRetries++
+        lock.withLock {
+            podState.successfulConnectionAttemptsAfterRetries++
+        }
     }
 
     override val failedConnectionsAfterRetries: Int
-        @Synchronized
-        get() = podState.failedConnectionsAfterRetries
+        get() = lock.withLock { podState.failedConnectionsAfterRetries }
 
     override fun incrementFailedConnectionsAfterRetries() {
         podState.failedConnectionsAfterRetries++
@@ -237,8 +241,7 @@ class OmnipodDashPodStateManagerImpl(
         }
 
     override val lastBolus: OmnipodDashPodStateManager.LastBolus?
-        @Synchronized
-        get() = podState.lastBolus
+        get() = lock.withLock { podState.lastBolus }
 
     override val tempBasalActive: Boolean
         get() = !isSuspended && tempBasal?.let {
@@ -473,13 +476,13 @@ class OmnipodDashPodStateManagerImpl(
         }
 
     override var bluetoothConnectionState: OmnipodDashPodStateManager.BluetoothConnectionState
-        @Synchronized
-        get() = podState.bluetoothConnectionState
-        @Synchronized
+        get() = lock.withLock { podState.bluetoothConnectionState }
         set(bluetoothConnectionState) {
-            podState.bluetoothConnectionState = bluetoothConnectionState
-            rxBus.send(EventOmnipodDashPumpValuesChanged())
-            // do not store
+            lock.withLock {
+                podState.bluetoothConnectionState = bluetoothConnectionState
+                rxBus.send(EventOmnipodDashPumpValuesChanged())
+                // do not store
+            }
         }
 
     override fun increaseMessageSequenceNumber() {
@@ -504,36 +507,38 @@ class OmnipodDashPodStateManagerImpl(
     override val activeCommand: OmnipodDashPodStateManager.ActiveCommand?
         get() = podState.activeCommand
 
-    @Synchronized
     override fun createLastBolus(requestedUnits: Double, historyId: Long, bolusType: BolusType) {
-        // The record is made after the answer that confirmed the bolus was read, so that answer is not in it. Mostly
-        // it is the answer to the bolus command, and all of the bolus is left. When that answer was lost, a later
-        // status confirms the bolus, and the pod may have given a part or all of it by then. Without this a pod that
-        // stopped with a fault before that status had its bolus counted as 0 U.
-        val unitsRemaining = podState.bolusPulsesRemaining
-            ?.let { Round.roundTo(it * PodConstants.POD_PULSE_BOLUS_UNITS, PodConstants.POD_PULSE_BOLUS_UNITS) }
-            ?.takeIf { it in 0.0..requestedUnits }
-            ?: requestedUnits
-        podState.lastBolus = OmnipodDashPodStateManager.LastBolus(
-            startTime = System.currentTimeMillis(),
-            requestedUnits = requestedUnits,
-            bolusUnitsRemaining = unitsRemaining,
-            deliveryComplete = unitsRemaining == 0.0, // cancelled, delivered 100% or pod failure
-            historyId = historyId,
-            bolusType = bolusType
-        )
+        lock.withLock {
+            // The record is made after the answer that confirmed the bolus was read, so that answer is not in it. Mostly
+            // it is the answer to the bolus command, and all of the bolus is left. When that answer was lost, a later
+            // status confirms the bolus, and the pod may have given a part or all of it by then. Without this a pod that
+            // stopped with a fault before that status had its bolus counted as 0 U.
+            val unitsRemaining = podState.bolusPulsesRemaining
+                ?.let { Round.roundTo(it * PodConstants.POD_PULSE_BOLUS_UNITS, PodConstants.POD_PULSE_BOLUS_UNITS) }
+                ?.takeIf { it in 0.0..requestedUnits }
+                ?: requestedUnits
+            podState.lastBolus = OmnipodDashPodStateManager.LastBolus(
+                startTime = System.currentTimeMillis(),
+                requestedUnits = requestedUnits,
+                bolusUnitsRemaining = unitsRemaining,
+                deliveryComplete = unitsRemaining == 0.0, // cancelled, delivered 100% or pod failure
+                historyId = historyId,
+                bolusType = bolusType
+            )
+        }
     }
 
-    @Synchronized
     override fun markLastBolusComplete(): OmnipodDashPodStateManager.LastBolus? {
-        val lastBolus = podState.lastBolus
+        lock.withLock {
+            val lastBolus = podState.lastBolus
 
-        lastBolus?.run {
-            this.deliveryComplete = true
+            lastBolus?.run {
+                this.deliveryComplete = true
+            }
+                ?: logger.error(LTag.PUMP, "Trying to mark null bolus as complete")
+
+            return lastBolus
         }
-            ?: logger.error(LTag.PUMP, "Trying to mark null bolus as complete")
-
-        return lastBolus
     }
 
     private fun updateLastBolusFromResponse(bolusPulsesRemaining: Short) {
@@ -546,7 +551,6 @@ class OmnipodDashPodStateManagerImpl(
         }
     }
 
-    @Synchronized
     override fun createActiveCommand(
         historyId: Long,
         basalProgram: BasalProgram?,
@@ -554,46 +558,49 @@ class OmnipodDashPodStateManagerImpl(
         requestedBolus: Double?
     ):
         Single<OmnipodDashPodStateManager.ActiveCommand> {
-        return Single.create { source ->
-            if (activeCommand == null) {
-                val command = OmnipodDashPodStateManager.ActiveCommand(
-                    podState.messageSequenceNumber,
-                    // Always later than the last status answer: that answer came before this command, so it says
-                    // nothing about it, also when both fall in the same millisecond. A status read can come right
-                    // before a command, see `OmnipodDashPumpPlugin.avoidSequenceClash`.
-                    createdRealtime = maxOf(SystemClock.elapsedRealtime(), podState.lastStatusResponseReceived + 1),
-                    historyId = historyId,
-                    sendError = null,
-                    basalProgram = basalProgram,
-                    tempBasal = tempBasal,
-                    requestedBolus = requestedBolus
-                )
-                podState.activeCommand = command
-                source.onSuccess(command)
-            } else {
-                source.onError(
-                    java.lang.IllegalStateException(
-                        "Trying to send a command " +
-                            "and the last command was not confirmed"
+        lock.withLock {
+            return Single.create { source ->
+                if (activeCommand == null) {
+                    val command = OmnipodDashPodStateManager.ActiveCommand(
+                        podState.messageSequenceNumber,
+                        // Always later than the last status answer: that answer came before this command, so it says
+                        // nothing about it, also when both fall in the same millisecond. A status read can come right
+                        // before a command, see `OmnipodDashPumpPlugin.avoidSequenceClash`.
+                        createdRealtime = maxOf(SystemClock.elapsedRealtime(), podState.lastStatusResponseReceived + 1),
+                        historyId = historyId,
+                        sendError = null,
+                        basalProgram = basalProgram,
+                        tempBasal = tempBasal,
+                        requestedBolus = requestedBolus
                     )
-                )
+                    podState.activeCommand = command
+                    source.onSuccess(command)
+                } else {
+                    source.onError(
+                        java.lang.IllegalStateException(
+                            "Trying to send a command " +
+                                "and the last command was not confirmed"
+                        )
+                    )
+                }
             }
         }
     }
 
-    @Synchronized
     override fun observeNoActiveCommand(): Completable {
-        return Completable.defer {
-            if (activeCommand == null) {
-                Completable.complete()
-            } else {
-                logger.warn(LTag.PUMPCOMM, "Active command already existing: $activeCommand")
-                Completable.error(
-                    java.lang.IllegalStateException(
-                        "Trying to send a command " +
-                            "and the last command was not confirmed"
+        lock.withLock {
+            return Completable.defer {
+                if (activeCommand == null) {
+                    Completable.complete()
+                } else {
+                    logger.warn(LTag.PUMPCOMM, "Active command already existing: $activeCommand")
+                    Completable.error(
+                        java.lang.IllegalStateException(
+                            "Trying to send a command " +
+                                "and the last command was not confirmed"
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -627,46 +634,47 @@ class OmnipodDashPodStateManagerImpl(
         return null
     }
 
-    @Synchronized
-    override fun updateActiveCommand(): Maybe<CommandConfirmed> = Maybe.create { source ->
-        val activeCommand = podState.activeCommand
-        if (activeCommand == null) {
-            logger.error(LTag.PUMPCOMM, "No active command to update")
-            source.onComplete()
-            return@create
-        }
-        val cmdConfirmation = getCommandConfirmationFromState()
-        logger.info(LTag.PUMPCOMM, "Update active command with confirmation: $cmdConfirmation")
-        when (cmdConfirmation) {
-            CommandSendingFailure      -> {
-                podState.activeCommand = null
-                source.onError(
-                    activeCommand.sendError
-                        ?: java.lang.IllegalStateException(
-                            "Could not send command and sendError is " +
-                                "missing"
-                        )
-                )
-            }
-
-            CommandSendingNotConfirmed -> {
-                // we did not receive a valid response yet
+    override fun updateActiveCommand(): Maybe<CommandConfirmed> = lock.withLock {
+        Maybe.create { source ->
+            val activeCommand = podState.activeCommand
+            if (activeCommand == null) {
+                logger.error(LTag.PUMPCOMM, "No active command to update")
                 source.onComplete()
+                return@create
             }
+            val cmdConfirmation = getCommandConfirmationFromState()
+            logger.info(LTag.PUMPCOMM, "Update active command with confirmation: $cmdConfirmation")
+            when (cmdConfirmation) {
+                CommandSendingFailure      -> {
+                    podState.activeCommand = null
+                    source.onError(
+                        activeCommand.sendError
+                            ?: java.lang.IllegalStateException(
+                                "Could not send command and sendError is " +
+                                    "missing"
+                            )
+                    )
+                }
 
-            CommandConfirmationDenied  -> {
-                podState.activeCommand = null
-                source.onSuccess(CommandConfirmed(activeCommand, false))
-            }
+                CommandSendingNotConfirmed -> {
+                    // we did not receive a valid response yet
+                    source.onComplete()
+                }
 
-            CommandConfirmationSuccess -> {
-                podState.activeCommand = null
+                CommandConfirmationDenied  -> {
+                    podState.activeCommand = null
+                    source.onSuccess(CommandConfirmed(activeCommand, false))
+                }
 
-                source.onSuccess(CommandConfirmed(activeCommand, true))
-            }
+                CommandConfirmationSuccess -> {
+                    podState.activeCommand = null
 
-            NoActiveCommand            -> {
-                source.onComplete()
+                    source.onSuccess(CommandConfirmed(activeCommand, true))
+                }
+
+                NoActiveCommand            -> {
+                    source.onComplete()
+                }
             }
         }
     }
@@ -707,34 +715,35 @@ class OmnipodDashPodStateManagerImpl(
         Completable.complete()
     }
 
-    @Synchronized
     override fun getCommandConfirmationFromState(): CommandConfirmationFromState {
-        return podState.activeCommand?.run {
-            logger.debug(
-                LTag.PUMPCOMM,
-                "Getting command state with parameters: $activeCommand " +
-                    "lastResponse=$lastStatusResponseReceived " +
-                    "$sequenceNumberOfLastProgrammingCommand $historyId"
-            )
-            when {
-                createdRealtime <= podState.lastStatusResponseReceived &&
-                    sequence == podState.sequenceNumberOfLastProgrammingCommand ->
-                    CommandConfirmationSuccess
+        lock.withLock {
+            return podState.activeCommand?.run {
+                logger.debug(
+                    LTag.PUMPCOMM,
+                    "Getting command state with parameters: $activeCommand " +
+                        "lastResponse=$lastStatusResponseReceived " +
+                        "$sequenceNumberOfLastProgrammingCommand $historyId"
+                )
+                when {
+                    createdRealtime <= podState.lastStatusResponseReceived &&
+                        sequence == podState.sequenceNumberOfLastProgrammingCommand ->
+                        CommandConfirmationSuccess
 
-                createdRealtime <= podState.lastStatusResponseReceived &&
-                    sequence != podState.sequenceNumberOfLastProgrammingCommand ->
-                    CommandConfirmationDenied
-                // no response received after this point
-                createdRealtime <= sentRealtime                                 ->
-                    CommandSendingNotConfirmed
+                    createdRealtime <= podState.lastStatusResponseReceived &&
+                        sequence != podState.sequenceNumberOfLastProgrammingCommand ->
+                        CommandConfirmationDenied
+                    // no response received after this point
+                    createdRealtime <= sentRealtime                                 ->
+                        CommandSendingNotConfirmed
 
-                createdRealtime > sentRealtime                                  ->
-                    CommandSendingFailure
+                    createdRealtime > sentRealtime                                  ->
+                        CommandSendingFailure
 
-                else                                                            -> // this can't happen, see the previous two conditions
-                    NoActiveCommand
-            }
-        } ?: NoActiveCommand
+                    else                                                            -> // this can't happen, see the previous two conditions
+                        NoActiveCommand
+                }
+            } ?: NoActiveCommand
+        }
     }
 
     override fun increaseEapAkaSequenceNumber(): ByteArray {
@@ -865,23 +874,24 @@ class OmnipodDashPodStateManagerImpl(
         updateLastBolusFromResponse(bolusPulsesRemaining)
     }
 
-    @Synchronized
     override fun updateBasalExpected(now: Long) {
-        val start = podState.basalExpectedUpdatedAt ?: podState.lastUpdatedSystem
-        val end = maxOf(start, now)
-        if (end != now) {
-            logger.warn(LTag.PUMP, "Expected basal already counted to $end; requested update time was $now")
+        lock.withLock {
+            val start = podState.basalExpectedUpdatedAt ?: podState.lastUpdatedSystem
+            val end = maxOf(start, now)
+            if (end != now) {
+                logger.warn(LTag.PUMP, "Expected basal already counted to $end; requested update time was $now")
+            }
+            podState.basalExpected = podState.basalExpected?.let {
+                integrateExpectedDelivery(
+                    startTime = start,
+                    endTime = end,
+                    timeZoneOffset = podState.timeZoneOffset,
+                    tempBasal = tempBasal,
+                    basalProgram = basalProgram
+                )?.let { delta -> it + delta }
+            } ?: basalDelivered.takeIf { isActivationCompleted }
+            podState.basalExpectedUpdatedAt = end
         }
-        podState.basalExpected = podState.basalExpected?.let {
-            integrateExpectedDelivery(
-                startTime = start,
-                endTime = end,
-                timeZoneOffset = podState.timeZoneOffset,
-                tempBasal = tempBasal,
-                basalProgram = basalProgram
-            )?.let { delta -> it + delta }
-        } ?: basalDelivered.takeIf { isActivationCompleted }
-        podState.basalExpectedUpdatedAt = end
     }
 
     private inline fun logBasalTracking(block: () -> Unit) {
@@ -1027,7 +1037,7 @@ class OmnipodDashPodStateManagerImpl(
             val serialized = gson.toJson(podState)
             // In one step with the check in reloadIfChangedOutside, which must not see the new text in storage
             // before it is known here as our own.
-            synchronized(this) {
+            lock.withLock {
                 lastStored = serialized
                 preferences.put(DashStringNonPreferenceKey.PodState, serialized)
             }
@@ -1037,7 +1047,7 @@ class OmnipodDashPodStateManagerImpl(
     }
 
     override fun onStop() {
-        synchronized(this) {
+        lock.withLock {
             // Some counters are only stored with the next change. Not when the stored state is somebody else's
             // by now: that one is the state to keep.
             if (_podState != null && preferences.getIfExists(DashStringNonPreferenceKey.PodState) == lastStored) store()
@@ -1045,7 +1055,7 @@ class OmnipodDashPodStateManagerImpl(
         }
     }
 
-    override fun reloadIfChangedOutside(): Boolean = synchronized(this) {
+    override fun reloadIfChangedOutside(): Boolean = lock.withLock {
         if (_podState == null || preferences.getIfExists(DashStringNonPreferenceKey.PodState) == lastStored) return false
         logger.info(LTag.PUMPCOMM, "Pod state was written from outside, loading it again")
         _podState = null

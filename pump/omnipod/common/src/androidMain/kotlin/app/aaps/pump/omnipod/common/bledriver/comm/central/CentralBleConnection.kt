@@ -1,5 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.central
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -65,6 +67,9 @@ abstract class CentralBleConnection(
     protected val config: Config
 ) : BleConnection {
 
+    /** One lock for the whole object, as its monitor was for `@Synchronized` and `synchronized(this)`. */
+    private val lock = AapsLock()
+
     protected abstract val podType: PodType
 
     /** The readers of a link run here. They end with their link. */
@@ -90,39 +95,40 @@ abstract class CentralBleConnection(
     protected abstract fun hello(cmdIO: LinkCmdIO)
     protected abstract fun createSession(messageIO: MessageIO, ids: Ids, keys: SessionKeys, enDecrypt: EnDecrypt): Session
 
-    @Synchronized
     final override fun connect(connectionWaitCond: ConnectionWaitCondition) {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "Connecting $podType connectionWaitCond=$connectionWaitCond")
-        connectionWaitCondition = connectionWaitCond
-        recordConnectionAttempt()
-        updateConnectionState(LifecycleState.CONNECTING)
-        closeLink()
-        val cmd = CharacteristicId(SERVICE, BleUuid.of(CharacteristicType.CMD.value))
-        val dataType = if (podType == PodType.OMNIPOD_5) CharacteristicType.DATA_O5 else CharacteristicType.DATA
-        val data = CharacteristicId(SERVICE, BleUuid.of(dataType.value))
-        val newLink = try {
-            openLinkToThePod(connectionWaitCond, listOf(cmd to CharacteristicType.CMD.value, data to dataType.value))
-        } catch (e: Exception) {
-            updateConnectionState(LifecycleState.DISCONNECTED)
+        lock.withLock {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "Connecting $podType connectionWaitCond=$connectionWaitCond")
+            connectionWaitCondition = connectionWaitCond
+            recordConnectionAttempt()
+            updateConnectionState(LifecycleState.CONNECTING)
+            closeLink()
+            val cmd = CharacteristicId(SERVICE, BleUuid.of(CharacteristicType.CMD.value))
+            val dataType = if (podType == PodType.OMNIPOD_5) CharacteristicType.DATA_O5 else CharacteristicType.DATA
+            val data = CharacteristicId(SERVICE, BleUuid.of(dataType.value))
+            val newLink = try {
+                openLinkToThePod(connectionWaitCond, listOf(cmd to CharacteristicType.CMD.value, data to dataType.value))
+            } catch (e: Exception) {
+                updateConnectionState(LifecycleState.DISCONNECTED)
+                connectionWaitCondition = null
+                throw e
+            }
+            link = newLink
+            updateConnectionState(LifecycleState.CONNECTED)
+
+            // New queues for each link, so nothing of an old link is read on a new one.
+            val cmdPackets = LinkedBlockingQueue<ByteArray>()
+            val dataPackets = LinkedBlockingQueue<ByteArray>()
+            read(newLink, cmd, cmdPackets, data, dataPackets)
+
+            prepareLink(newLink)
+            val cmdIO = LinkCmdIO(aapsLogger, newLink, cmd, cmdPackets)
+            val dataIO = LinkDataIO(aapsLogger, newLink, data, dataPackets, dataType)
+            msgIO = MessageIO(aapsLogger, cmdIO, dataIO, podType)
+            hello(cmdIO)
+            cmdIO.readyToRead()
+            dataIO.readyToRead()
             connectionWaitCondition = null
-            throw e
         }
-        link = newLink
-        updateConnectionState(LifecycleState.CONNECTED)
-
-        // New queues for each link, so nothing of an old link is read on a new one.
-        val cmdPackets = LinkedBlockingQueue<ByteArray>()
-        val dataPackets = LinkedBlockingQueue<ByteArray>()
-        read(newLink, cmd, cmdPackets, data, dataPackets)
-
-        prepareLink(newLink)
-        val cmdIO = LinkCmdIO(aapsLogger, newLink, cmd, cmdPackets)
-        val dataIO = LinkDataIO(aapsLogger, newLink, data, dataPackets, dataType)
-        msgIO = MessageIO(aapsLogger, cmdIO, dataIO, podType)
-        hello(cmdIO)
-        cmdIO.readyToRead()
-        dataIO.readyToRead()
-        connectionWaitCondition = null
     }
 
     /**
@@ -205,11 +211,12 @@ abstract class CentralBleConnection(
      * A link went down by itself. Checked under the lock of [connect] and [disconnect]: when a new link is up by then,
      * the end of the old one must not close it.
      */
-    @Synchronized
     private fun linkEnded(ended: BleLink, end: LinkState) {
-        if (link !== ended) return
-        aapsLogger.info(LTag.PUMPBTCOMM, "Lost $podType connection: $end")
-        disconnect(true)
+        lock.withLock {
+            if (link !== ended) return
+            aapsLogger.info(LTag.PUMPBTCOMM, "Lost $podType connection: $end")
+            disconnect(true)
+        }
     }
 
     private fun closeLink() {
@@ -218,13 +225,14 @@ abstract class CentralBleConnection(
         runBlocking { old.close() }
     }
 
-    @Synchronized
     final override fun disconnect(closeGatt: Boolean) {
-        aapsLogger.debug(LTag.PUMPBTCOMM, "Disconnecting $podType closeGatt=$closeGatt")
-        closeLink()
-        session = null
-        msgIO = null
-        updateConnectionState(LifecycleState.DISCONNECTED)
+        lock.withLock {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "Disconnecting $podType closeGatt=$closeGatt")
+            closeLink()
+            session = null
+            msgIO = null
+            updateConnectionState(LifecycleState.DISCONNECTED)
+        }
     }
 
     final override fun connectionState(): ConnectionState = if (link?.state?.value == LinkState.Up) Connected else NotConnected

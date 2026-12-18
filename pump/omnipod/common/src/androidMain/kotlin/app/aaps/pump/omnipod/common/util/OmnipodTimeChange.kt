@@ -1,6 +1,8 @@
 package app.aaps.pump.omnipod.common.util
 
 import app.aaps.core.data.time.systemUtcOffsetAt
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 
@@ -32,30 +34,35 @@ data class PodTimeZone(val id: String, val offset: Int, val updatedAt: Long) {
  */
 class OmnipodTimeChange {
 
+    /** One lock for the whole object, as its monitor was for `@Synchronized` and `synchronized(this)`. */
+    private val lock = AapsLock()
+
     private var inProgress = false
     private var retryAt = Long.MIN_VALUE
 
-    @Synchronized
-    fun isInProgress(): Boolean = inProgress
+    fun isInProgress(): Boolean = lock.withLock { inProgress }
 
-    @Synchronized
     fun tryStart(now: Long): Boolean {
-        if (inProgress || now < retryAt) return false
-        inProgress = true
-        return true
+        lock.withLock {
+            if (inProgress || now < retryAt) return false
+            inProgress = true
+            return true
+        }
     }
 
-    @Synchronized
     fun finish(now: Long) {
-        inProgress = false
-        retryAt = now + 60000
+        lock.withLock {
+            inProgress = false
+            retryAt = now + 60000
+        }
     }
 
     /** Back to the state of a new start. For a driver that stops. */
-    @Synchronized
     fun reset() {
-        inProgress = false
-        retryAt = Long.MIN_VALUE
+        lock.withLock {
+            inProgress = false
+            retryAt = Long.MIN_VALUE
+        }
     }
 
     companion object {
