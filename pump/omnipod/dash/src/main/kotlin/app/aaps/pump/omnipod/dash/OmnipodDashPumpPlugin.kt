@@ -52,6 +52,7 @@ import app.aaps.core.utils.DateTimeUtil
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.alerts.PodAlertState
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
@@ -123,7 +124,6 @@ import kotlinx.coroutines.rx3.await
 import kotlinx.coroutines.rx3.rxCompletable
 import java.time.Duration
 import java.time.ZonedDateTime
-import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.time.Duration.Companion.hours
@@ -177,7 +177,7 @@ class OmnipodDashPumpPlugin(
     private var handler: Handler? = null
     private var statusChecker: Runnable
     private var nextPodWarningCheck: Long = 0
-    @Volatile var stopConnecting: CountDownLatch? = null
+    @Volatile var stopConnecting: StopConnecting? = null
     private val timeChangeHandler = OmnipodTimeChange()
     private var scope: CoroutineScope? = null
 
@@ -328,7 +328,7 @@ class OmnipodDashPumpPlugin(
                 aapsLogger.warn(LTag.PUMP, "Already connecting: $stopConnecting")
                 return
             }
-            val stop = CountDownLatch(1)
+            val stop = StopConnecting()
             stopConnecting = stop
         }
         thread(
@@ -359,14 +359,14 @@ class OmnipodDashPumpPlugin(
             aapsLogger.info(LTag.PUMP, "disconnect ignored, pod activation is running")
             return
         }
-        stopConnecting?.countDown()
+        stopConnecting?.stop()
         omnipodManager.disconnect(false)
     }
 
     override fun stopConnecting() {
         aapsLogger.info(LTag.PUMP, "stopConnecting")
         podStateManager.incrementFailedConnectionsAfterRetries()
-        stopConnecting?.countDown()
+        stopConnecting?.stop()
         omnipodManager.disconnect(true)
     }
 
@@ -610,7 +610,7 @@ class OmnipodDashPumpPlugin(
     }
 
     private fun forgetLink() {
-        stopConnecting?.countDown()
+        stopConnecting?.stop()
         omnipodManager.closeLink()
         podStateManager.bluetoothConnectionState = OmnipodDashPodStateManager.BluetoothConnectionState.DISCONNECTED
     }

@@ -53,9 +53,9 @@ class CentralBleDeviceManagerTest {
 
     private fun inRange(address: String, ids: Array<String>) = central.add(Advertiser(address, ids))
 
-    private fun manager(bonding: Boolean = false, androidVersion: Int = ANDROID_15): CentralBleDeviceManager {
+    private fun manager(bonding: Boolean = false, bondingSupported: Boolean = true): CentralBleDeviceManager {
         whenever(preferences.get(DashBooleanPreferenceKey.UseBonding)).thenReturn(bonding)
-        return CentralBleDeviceManager(central, logger, preferences, scanDuration = 200.milliseconds, androidVersion = androidVersion)
+        return CentralBleDeviceManager(central, logger, preferences, scanDuration = 200.milliseconds, bondingSupported = bondingSupported)
     }
 
     private fun scan(podId: Long = PodScanner.POD_ID_NOT_ACTIVATED): String =
@@ -129,7 +129,7 @@ class CentralBleDeviceManagerTest {
         inRange(NEW_ADDRESS, NEW_POD)
 
         assertThat(manager(bonding = false).ensureBondedIfRequired(NEW_ADDRESS)).isTrue()
-        assertThat(manager(bonding = true, androidVersion = ANDROID_15 - 1).ensureBondedIfRequired(NEW_ADDRESS)).isTrue()
+        assertThat(manager(bonding = true, bondingSupported = false).ensureBondedIfRequired(NEW_ADDRESS)).isTrue()
 
         assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
     }
@@ -190,7 +190,5 @@ class CentralBleDeviceManagerTest {
         const val NEW_ADDRESS = "AA:AA:AA:AA:AA:01"
         const val PAIRED_ADDRESS = "AA:AA:AA:AA:AA:02"
         const val OTHER_ADDRESS = "AA:AA:AA:AA:AA:03"
-
-        const val ANDROID_15 = 35
     }
 }

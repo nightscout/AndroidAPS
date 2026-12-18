@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
@@ -40,7 +41,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Duration
-import java.util.concurrent.CountDownLatch
 import app.aaps.pump.omnipod.common.R as CommonR
 
 /**
@@ -473,12 +473,12 @@ class OmnipodDashPumpPluginStateTest {
 
     @Test
     fun `a stop releases a connect that still waits`() = runTest {
-        val waiting = CountDownLatch(1)
+        val waiting = StopConnecting()
         sut.stopConnecting = waiting
 
         sut.onStop()
 
-        assertThat(waiting.count).isEqualTo(0)
+        assertThat(waiting.isStopped).isTrue()
     }
 
     // endregion

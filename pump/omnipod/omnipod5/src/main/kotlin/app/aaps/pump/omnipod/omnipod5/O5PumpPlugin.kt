@@ -52,6 +52,7 @@ import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.alerts.PodAlertState
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
 import app.aaps.pump.omnipod.common.bledriver.pod.command.DeactivateCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
@@ -138,7 +139,6 @@ import kotlinx.coroutines.rx3.rxCompletable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Date
-import java.util.concurrent.CountDownLatch
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -230,7 +230,7 @@ class O5PumpPlugin @Inject constructor(
 
     @Volatile private var bolusCanceled = false
     @Volatile private var bolusDeliveryInProgress = false
-    @Volatile private var stopConnecting: CountDownLatch? = null
+    @Volatile private var stopConnecting: StopConnecting? = null
     private val doseMutex = Mutex()
     private val timeChangeHandler = OmnipodTimeChange()
 
@@ -477,7 +477,7 @@ class O5PumpPlugin @Inject constructor(
     }
 
     private fun forgetLink() {
-        stopConnecting?.countDown()
+        stopConnecting?.stop()
         bleManager.closeLink()
         podStateManager.bluetoothConnectionState = O5PodStateManager.BluetoothConnectionState.DISCONNECTED
     }
@@ -534,12 +534,12 @@ class O5PumpPlugin @Inject constructor(
                 aapsLogger.warn(LTag.PUMP, "O5 already connecting: $it")
                 return
             }
-            stopConnecting = CountDownLatch(1)
+            stopConnecting = StopConnecting()
         }
         thread(start = true, name = "O5ConnectionThread") {
             try {
-                stopConnecting?.let { latch ->
-                    bleManager.connect(latch).ignoreElements().blockingAwait()
+                stopConnecting?.let { stop ->
+                    bleManager.connect(stop).ignoreElements().blockingAwait()
                 }
             } catch (e: Exception) {
                 aapsLogger.info(LTag.PUMPCOMM, "O5 connect error=$e")
@@ -557,13 +557,13 @@ class O5PumpPlugin @Inject constructor(
             aapsLogger.info(LTag.PUMP, "O5 disconnect ignored, pod activation is running")
             return
         }
-        stopConnecting?.countDown()
+        stopConnecting?.stop()
         bleManager.disconnect(false)
     }
 
     override fun stopConnecting() {
         aapsLogger.info(LTag.PUMP, "O5 stopConnecting")
-        stopConnecting?.countDown()
+        stopConnecting?.stop()
         bleManager.disconnect(true)
     }
 

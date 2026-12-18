@@ -21,11 +21,11 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionState
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import io.reactivex.rxjava3.core.Observable
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.reflect.KClass
 
@@ -132,8 +132,8 @@ abstract class SharedBleManager(
     final override fun connect(timeoutMs: Long): Observable<PodEvent> =
         connect(ConnectionWaitCondition(timeoutMs = timeoutMs))
 
-    final override fun connect(stopConnectionLatch: CountDownLatch): Observable<PodEvent> =
-        connect(ConnectionWaitCondition(stopConnection = stopConnectionLatch))
+    final override fun connect(stop: StopConnecting): Observable<PodEvent> =
+        connect(ConnectionWaitCondition(stopConnection = stop))
 
     private fun connect(connectionWaitCond: ConnectionWaitCondition): Observable<PodEvent> =
         Observable.create { emitter ->

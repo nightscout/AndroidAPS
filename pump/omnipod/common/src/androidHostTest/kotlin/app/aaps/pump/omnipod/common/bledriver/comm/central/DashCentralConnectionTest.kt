@@ -21,6 +21,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnect
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager.BluetoothConnectionState
 import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
@@ -33,7 +34,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -135,13 +135,13 @@ class DashCentralConnectionTest {
     }
 
     @Test
-    fun `a counted down latch ends a connect that waits`() {
+    fun `a stop ends a connect that waits`() {
         val pod = RecordingPod().apply { answers = false }
         val connection = connection(pod)
-        val stop = CountDownLatch(1)
+        val stop = StopConnecting()
         thread {
             Thread.sleep(100)
-            stop.countDown()
+            stop.stop()
         }
 
         val started = System.currentTimeMillis()

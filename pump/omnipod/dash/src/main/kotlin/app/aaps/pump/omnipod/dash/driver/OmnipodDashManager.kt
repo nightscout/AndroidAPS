@@ -1,5 +1,6 @@
 package app.aaps.pump.omnipod.dash.driver
 
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
@@ -8,7 +9,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import io.reactivex.rxjava3.core.Observable
-import java.util.concurrent.CountDownLatch
 
 interface OmnipodDashManager {
 
@@ -56,5 +56,5 @@ interface OmnipodDashManager {
      */
     fun removeBond()
 
-    fun connect(stop: CountDownLatch): Observable<PodEvent>
+    fun connect(stop: StopConnecting): Observable<PodEvent>
 }

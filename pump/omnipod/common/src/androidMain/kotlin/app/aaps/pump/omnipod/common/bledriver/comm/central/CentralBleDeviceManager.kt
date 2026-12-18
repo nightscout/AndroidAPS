@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.central
 
-import android.os.Build
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.AdapterState
@@ -40,11 +39,12 @@ class CentralBleDeviceManager(
     private val preferences: Preferences,
     /** How long a scan listens before it takes what it found. */
     private val scanDuration: Duration = SCAN_DURATION,
-    private val androidVersion: Int = Build.VERSION.SDK_INT
+    /** Whether this phone can bond with a pod at all ([podBondingSupported]). */
+    private val bondingSupported: Boolean = podBondingSupported()
 ) : BleDeviceManager {
 
     private val bondingWanted: Boolean
-        get() = preferences.get(DashBooleanPreferenceKey.UseBonding) && androidVersion >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+        get() = preferences.get(DashBooleanPreferenceKey.UseBonding) && bondingSupported
 
     /**
      * Bonds with the pod when bonding is wanted and there is no bond yet, and waits for its end, at most [BOND_TIMEOUT].

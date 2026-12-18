@@ -24,6 +24,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitConditi
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
 import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Session
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
@@ -46,7 +47,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import java.util.concurrent.CountDownLatch
 
 /**
  * Tests the concrete DASH manager through its public API, with mocked BLE and session boundaries.
@@ -102,12 +102,12 @@ class OmnipodDashBleManagerTest {
     }
 
     @Test
-    fun `connect passes the stop latch to the connection`() {
-        val latch = CountDownLatch(1)
+    fun `connect passes the stop signal to the connection`() {
+        val stop = StopConnecting()
 
-        assertConnected(manager.connect(latch).test())
+        assertConnected(manager.connect(stop).test())
 
-        verify(connection).connect(ConnectionWaitCondition(stopConnection = latch))
+        verify(connection).connect(ConnectionWaitCondition(stopConnection = stop))
     }
 
     @Test

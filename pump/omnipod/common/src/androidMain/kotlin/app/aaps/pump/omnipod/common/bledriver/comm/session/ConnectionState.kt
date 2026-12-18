@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.session
 
-import java.util.concurrent.CountDownLatch
 
 /** Interval (ms) for polling when waiting to stop connecting. Used by `CentralBleConnection`. */
 const val STOP_CONNECTING_CHECK_INTERVAL_MS = 500L
@@ -11,7 +10,7 @@ object Connecting : ConnectionState()
 object Connected : ConnectionState()
 object NotConnected : ConnectionState()
 
-data class ConnectionWaitCondition(var timeoutMs: Long? = null, val stopConnection: CountDownLatch? = null) {
+data class ConnectionWaitCondition(var timeoutMs: Long? = null, val stopConnection: StopConnecting? = null) {
     init {
         if (timeoutMs == null && stopConnection == null) {
             throw IllegalArgumentException("One of timeoutMs or stopConnection has to be non null")

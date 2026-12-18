@@ -2,11 +2,11 @@ package app.aaps.pump.omnipod.common.bledriver.comm
 
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionState
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import io.reactivex.rxjava3.core.Observable
-import java.util.concurrent.CountDownLatch
 import kotlin.reflect.KClass
 
 interface OmnipodBleManager {
@@ -19,7 +19,7 @@ interface OmnipodBleManager {
     fun connect(timeoutMs: Long = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS): Observable<PodEvent>
 
     // used for async connections
-    fun connect(stopConnectionLatch: CountDownLatch): Observable<PodEvent>
+    fun connect(stop: StopConnecting): Observable<PodEvent>
 
     fun pairNewPod(): Observable<PodEvent>
 

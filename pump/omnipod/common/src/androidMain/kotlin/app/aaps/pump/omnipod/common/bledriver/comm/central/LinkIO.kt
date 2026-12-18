@@ -30,10 +30,9 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.CharacteristicT
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.CmdBleIO
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.DataBleIO
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.BlockingQueue
-import java.util.concurrent.TimeUnit
-import kotlin.math.min
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * One characteristic of a pod on a [BleLink] of Bluetooth version 2: the CMD or the DATA characteristic.
@@ -50,7 +49,7 @@ open class LinkIO(
     private val aapsLogger: AAPSLogger,
     private val link: BleLink,
     private val characteristic: CharacteristicId,
-    protected val incoming: BlockingQueue<ByteArray>,
+    protected val incoming: PacketQueue,
     private val type: CharacteristicType
 ) : BleCharacteristicIO {
 
@@ -64,19 +63,20 @@ open class LinkIO(
 
     /** A packet from the pod, or null when none came in [timeoutMs]. On a dead link it ends at once. */
     override fun receivePacket(timeoutMs: Long): ByteArray? {
-        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        val end = TimeSource.Monotonic.markNow() + timeoutMs.milliseconds
         try {
             while (true) {
-                val left = end - System.nanoTime()
+                val left = -end.elapsedNow()
                 // In slices, so a read ends soon after the link went down.
-                incoming.poll(min(left, SLICE_NANOS).coerceAtLeast(0), TimeUnit.NANOSECONDS)?.let { return it }
-                if (left <= 0) {
+                incoming.poll(minOf(left, SLICE).coerceAtLeast(Duration.ZERO))?.let { return it }
+                if (!left.isPositive()) {
                     aapsLogger.debug(LTag.PUMPBTCOMM, "Timeout reading $type packet")
                     return null
                 }
                 if (link.state.value != LinkState.Up) return null
             }
-        } catch (e: InterruptedException) {
+        } catch (e: Exception) {
+            if (!e.isThreadInterruption()) throw e
             aapsLogger.debug(LTag.PUMPBTCOMM, "Interrupted while reading packet: $e")
             return null
         }
@@ -125,7 +125,7 @@ open class LinkIO(
     companion object {
 
         private val IO_TIMEOUT = BleCharacteristicIO.DEFAULT_IO_TIMEOUT_MS.milliseconds
-        private val SLICE_NANOS = TimeUnit.MILLISECONDS.toNanos(50)
+        private val SLICE = 50.milliseconds
     }
 }
 
@@ -134,7 +134,7 @@ class LinkCmdIO(
     private val aapsLogger: AAPSLogger,
     link: BleLink,
     characteristic: CharacteristicId,
-    incoming: BlockingQueue<ByteArray>
+    incoming: PacketQueue
 ) : LinkIO(aapsLogger, link, characteristic, incoming, CharacteristicType.CMD), CmdBleIO {
 
     override fun peekCommand(): ByteArray? = incoming.peek()
@@ -148,9 +148,9 @@ class LinkCmdIO(
     fun hello(controllerId: Int): BleSendResult = sendAndConfirmPacket(BleCommandHello(controllerId).data)
 
     override fun expectCommandType(expected: BleCommand, timeoutMs: Long): BleConfirmResult {
-        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        val end = TimeSource.Monotonic.markNow() + timeoutMs.milliseconds
         while (true) {
-            val leftMs = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())
+            val leftMs = (-end.elapsedNow()).inWholeMilliseconds
             if (leftMs <= 0) return BleConfirmError("Error reading packet")
             val received = receivePacket(leftMs) ?: return BleConfirmError("Error reading packet")
             when {
@@ -171,6 +171,6 @@ class LinkDataIO(
     aapsLogger: AAPSLogger,
     link: BleLink,
     characteristic: CharacteristicId,
-    incoming: BlockingQueue<ByteArray>,
+    incoming: PacketQueue,
     type: CharacteristicType
 ) : LinkIO(aapsLogger, link, characteristic, incoming, type), DataBleIO

@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
+import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.DeactivateCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
@@ -53,7 +54,6 @@ import io.reactivex.rxjava3.functions.Consumer
 import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.Date
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.hours
@@ -132,12 +132,12 @@ class OmnipodDashManagerImpl(
         bleManager.removeBond()
     }
 
-    override fun connect(stop: CountDownLatch): Observable<PodEvent> {
+    override fun connect(stop: StopConnecting): Observable<PodEvent> {
         return observeConnectToPodWithStop(stop)
             .interceptPodEvents()
     }
 
-    private fun observeConnectToPodWithStop(stop: CountDownLatch): Observable<PodEvent> {
+    private fun observeConnectToPodWithStop(stop: StopConnecting): Observable<PodEvent> {
         return Observable.defer {
             bleManager.connect(stop)
                 .doOnError { throwable -> logger.warn(LTag.PUMPBTCOMM, "observeConnectToPodWithStop error=$throwable") }

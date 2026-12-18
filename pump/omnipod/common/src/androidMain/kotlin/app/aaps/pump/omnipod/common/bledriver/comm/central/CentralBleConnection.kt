@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.central
 
 import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -43,9 +44,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.BlockingQueue
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -116,8 +114,8 @@ abstract class CentralBleConnection(
             updateConnectionState(LifecycleState.CONNECTED)
 
             // New queues for each link, so nothing of an old link is read on a new one.
-            val cmdPackets = LinkedBlockingQueue<ByteArray>()
-            val dataPackets = LinkedBlockingQueue<ByteArray>()
+            val cmdPackets = PacketQueue()
+            val dataPackets = PacketQueue()
             read(newLink, cmd, cmdPackets, data, dataPackets)
 
             prepareLink(newLink)
@@ -151,8 +149,8 @@ abstract class CentralBleConnection(
 
     /**
      * Waits for the link. A pod that is not near does not answer: the wait ends after the time of the condition, or
-     * after [CONNECT_TIMEOUT] for a condition with a latch. That is how long Android itself tried in the old code.
-     * A latch that is counted down ends the wait at once.
+     * after [CONNECT_TIMEOUT] for a condition with a stop signal. That is how long Android itself tried in the old code.
+     * A stop ends the wait within [STOP_CONNECTING_CHECK_INTERVAL_MS].
      */
     private fun openLink(condition: ConnectionWaitCondition): BleLink {
         val stop = condition.stopConnection
@@ -161,7 +159,7 @@ abstract class CentralBleConnection(
             val connecting = async(Dispatchers.IO) { central.connect(device, options) }
             val stopCheck = stop?.let {
                 launch {
-                    while (it.count > 0L) delay(STOP_CONNECTING_CHECK_INTERVAL_MS)
+                    while (!it.isStopped) delay(STOP_CONNECTING_CHECK_INTERVAL_MS)
                     connecting.cancel()
                 }
             }
@@ -181,7 +179,7 @@ abstract class CentralBleConnection(
                 aapsLogger.debug(LTag.PUMPBTCOMM, "Connecting $podType failed: ${result.failure}")
                 // Bluetooth cannot be used at all. The old code waited here too, so the queue does not ask again at once.
                 if (result.failure.kind in CANNOT_CONNECT_NOW) {
-                    if (stop != null) stop.await(SLEEP_WHEN_FAILING_TO_CONNECT_MS, TimeUnit.MILLISECONDS) else Thread.sleep(SLEEP_WHEN_FAILING_TO_CONNECT_MS)
+                    if (stop != null) stop.await(SLEEP_WHEN_FAILING_TO_CONNECT_MS.milliseconds) else sleepBlocking(SLEEP_WHEN_FAILING_TO_CONNECT_MS)
                 }
                 // The user reads this message, so it has the address only, as with the old link. The failure is logged above.
                 throw FailedToConnectException(device.value)
@@ -190,7 +188,7 @@ abstract class CentralBleConnection(
     }
 
     /** One reader of what the pod sends, sorted by characteristic, and one watcher of the end of the link. */
-    private fun read(link: BleLink, cmd: CharacteristicId, cmdPackets: BlockingQueue<ByteArray>, data: CharacteristicId, dataPackets: BlockingQueue<ByteArray>) {
+    private fun read(link: BleLink, cmd: CharacteristicId, cmdPackets: PacketQueue, data: CharacteristicId, dataPackets: PacketQueue) {
         scope.launch {
             link.incoming.collect { incoming ->
                 when (incoming.characteristic) {
@@ -259,13 +257,11 @@ abstract class CentralBleConnection(
 
     /**
      * For a caller that knows the link is lost. This class finds the end of its link by itself (`linkEnded`), so
-     * nothing in the driver calls it today. A connect that still waits on a latch is ended, as the old code did.
+     * nothing in the driver calls it today. A connect that still waits on a stop signal is ended, as the old code did.
      */
     final override fun onConnectionLost(status: Int) {
         aapsLogger.info(LTag.PUMPBTCOMM, "Lost $podType connection with status: $status")
-        connectionWaitCondition?.stopConnection?.let {
-            if (it.count > 0) it.countDown()
-        }
+        connectionWaitCondition?.stopConnection?.stop()
         disconnect(true)
     }
 
