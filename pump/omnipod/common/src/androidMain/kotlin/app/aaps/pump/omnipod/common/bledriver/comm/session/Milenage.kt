@@ -1,14 +1,12 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.session
 
-import android.annotation.SuppressLint
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.utils.crypto.AesBlock
+import app.aaps.core.utils.crypto.CryptoRandom
+import app.aaps.core.utils.hexStringToByteArray
 import app.aaps.core.utils.toHex
-import org.spongycastle.util.encoders.Hex
-import java.security.SecureRandom
-import javax.crypto.Cipher
-import javax.crypto.spec.SecretKeySpec
 
 class Milenage(
     aapsLogger: AAPSLogger,
@@ -30,26 +28,12 @@ class Milenage(
         }
     }
 
-    private val secretKeySpec = SecretKeySpec(k, "AES")
+    private val aes = AesBlock(k)
 
-    @SuppressLint("GetInstance")
-    private val cipher: Cipher = Cipher.getInstance("AES/ECB/NoPadding")
+    val rand = randParam ?: CryptoRandom.nextBytes(KEY_SIZE)
 
-    init {
-        cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec)
-    }
-
-    val rand = randParam ?: ByteArray(KEY_SIZE)
-
-    init {
-        if (randParam == null) {
-            val random = SecureRandom()
-            random.nextBytes(rand)
-        }
-    }
-
-    private val opc = cipher.doFinal(MILENAGE_OP) xor MILENAGE_OP
-    private val randOpcEncrypted = cipher.doFinal(rand xor opc)
+    private val opc = aes.encrypt(MILENAGE_OP) xor MILENAGE_OP
+    private val randOpcEncrypted = aes.encrypt(rand xor opc)
     private val randOpcEncryptedXorOpc = randOpcEncrypted xor opc
     private val resAkInput = randOpcEncryptedXorOpc.copyOfRange(0, KEY_SIZE)
 
@@ -57,7 +41,7 @@ class Milenage(
         resAkInput[15] = (resAkInput[15].toInt() xor 1).toByte()
     }
 
-    private val resAk = cipher.doFinal(resAkInput) xor opc
+    private val resAk = aes.encrypt(resAkInput) xor opc
 
     val res = resAk.copyOfRange(8, 16)
     private val ak = resAk.copyOfRange(0, 6)
@@ -71,7 +55,7 @@ class Milenage(
         ckInput[15] = (ckInput[15].toInt() xor 2).toByte()
     }
 
-    val ck = cipher.doFinal(ckInput) xor opc
+    val ck = aes.encrypt(ckInput) xor opc
 
     private val sqnAmf = sqn + amf + sqn + amf
     private val sqnAmfXorOpc = sqnAmf xor opc
@@ -83,7 +67,7 @@ class Milenage(
         }
     }
 
-    private val macAFull = cipher.doFinal(macAInput xor randOpcEncrypted) xor opc
+    private val macAFull = aes.encrypt(macAInput xor randOpcEncrypted) xor opc
     private val macA = macAFull.copyOfRange(0, 8)
     val macS = macAFull.copyOfRange(8, 16)
 
@@ -99,7 +83,7 @@ class Milenage(
         akStarInput[15] = (akStarInput[15].toInt() xor 8).toByte()
     }
 
-    private val akStarFull = cipher.doFinal(akStarInput) xor opc
+    private val akStarFull = aes.encrypt(akStarInput) xor opc
     private val akStar = akStarFull.copyOfRange(0, 6)
 
     private val seqXorAkStar = auts.copyOfRange(0, 6)
@@ -129,9 +113,9 @@ class Milenage(
     @Suppress("SpellCheckingInspection")
     companion object {
 
-        val RESYNC_AMF: ByteArray = Hex.decode("0000")
-        private val MILENAGE_OP = Hex.decode("cdc202d5123e20f62b6d676ac72cb318")
-        private val MILENAGE_AMF = Hex.decode("b9b9")
+        val RESYNC_AMF: ByteArray = "0000".hexStringToByteArray()
+        private val MILENAGE_OP = "cdc202d5123e20f62b6d676ac72cb318".hexStringToByteArray()
+        private val MILENAGE_AMF = "b9b9".hexStringToByteArray()
         const val KEY_SIZE = 16
         const val AUTS_SIZE = 14
         private const val SQN = 6

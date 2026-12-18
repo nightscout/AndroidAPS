@@ -3,6 +3,7 @@ package app.aaps.pump.omnipod.common.bledriver.comm.session
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.utils.crypto.CryptoRandom
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
 import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.Nonce
@@ -11,7 +12,6 @@ import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageIO
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessagePacket
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageSendSuccess
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageType
-import java.security.SecureRandom
 
 class SessionEstablisher(
     private val aapsLogger: AAPSLogger,
@@ -25,7 +25,7 @@ class SessionEstablisher(
 
     private val controllerIV = ByteArray(IV_SIZE)
     private var nodeIV = ByteArray(IV_SIZE)
-    private val identifier = SecureRandom().nextInt().toByte()
+    private val identifier = CryptoRandom.nextInt().toByte()
     private val milenage = Milenage(aapsLogger, config, ltk, eapSqn)
 
     init {
@@ -33,8 +33,7 @@ class SessionEstablisher(
         require(ltk.size == 16) { "LTK has to be 16 bytes long" }
 
         aapsLogger.debug(LTag.PUMPBTCOMM, "Starting EAP-AKA")
-        val random = SecureRandom()
-        random.nextBytes(controllerIV)
+        CryptoRandom.nextBytes(IV_SIZE).copyInto(controllerIV)
     }
 
     fun negotiateSessionKeys(): SessionNegotiationResponse {

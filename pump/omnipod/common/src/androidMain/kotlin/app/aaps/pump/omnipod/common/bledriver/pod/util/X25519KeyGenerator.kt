@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.util
 
-import com.google.crypto.tink.subtle.X25519
+import app.aaps.core.utils.crypto.X25519
+
 
 class X25519KeyGenerator {
 

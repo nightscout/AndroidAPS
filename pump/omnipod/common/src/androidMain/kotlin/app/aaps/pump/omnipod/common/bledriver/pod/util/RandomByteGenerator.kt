@@ -1,10 +1,9 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.util
 
-import java.security.SecureRandom
+import app.aaps.core.utils.crypto.CryptoRandom
+
 
 class RandomByteGenerator {
 
-    private val secureRandom = SecureRandom()
-
-    fun nextBytes(length: Int): ByteArray = ByteArray(length).also(secureRandom::nextBytes)
+    fun nextBytes(length: Int): ByteArray = CryptoRandom.nextBytes(length)
 }

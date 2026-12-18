@@ -3,13 +3,11 @@ package app.aaps.pump.omnipod.common.bledriver.comm.pair
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.utils.crypto.AesCmac
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
 import app.aaps.pump.omnipod.common.bledriver.pod.util.X25519KeyGenerator
-import org.spongycastle.crypto.engines.AESEngine
-import org.spongycastle.crypto.macs.CMac
-import org.spongycastle.crypto.params.KeyParameter
 
 class KeyExchange(
     private val aapsLogger: AAPSLogger,
@@ -107,16 +105,12 @@ class KeyExchange(
 
         const val CMAC_SIZE = 16
 
-        private val INTERMEDIARY_KEY_MAGIC_STRING = "TWIt".toByteArray()
-        private val PDM_CONF_MAGIC_PREFIX = "KC_2_U".toByteArray()
-        private val POD_CONF_MAGIC_PREFIX = "KC_2_V".toByteArray()
+        private val INTERMEDIARY_KEY_MAGIC_STRING = "TWIt".encodeToByteArray()
+        private val PDM_CONF_MAGIC_PREFIX = "KC_2_U".encodeToByteArray()
+        private val POD_CONF_MAGIC_PREFIX = "KC_2_V".encodeToByteArray()
     }
 }
 
 private fun aesCmac(key: ByteArray, data: ByteArray, result: ByteArray) {
-    val aesEngine = AESEngine()
-    val mac = CMac(aesEngine)
-    mac.init(KeyParameter(key))
-    mac.update(data, 0, data.size)
-    mac.doFinal(result, 0)
+    AesCmac.mac(key, data).copyInto(result)
 }
