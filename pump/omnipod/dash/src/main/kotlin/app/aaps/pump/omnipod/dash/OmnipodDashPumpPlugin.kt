@@ -106,6 +106,7 @@ import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.reactivex.rxjava3.core.Completable
+import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -419,7 +420,7 @@ class OmnipodDashPumpPlugin(
 
     /** @param onDenied called when the pod answered and did not take the command */
     private fun confirmActiveCommand(onDenied: () -> Unit = {}): Completable =
-        podStateManager.updateActiveCommand()
+        Maybe.defer<CommandConfirmed> { podStateManager.updateActiveCommand()?.let { Maybe.just(it) } ?: Maybe.empty() }
             .flatMapCompletable { confirmation ->
                 if (!confirmation.success) onDenied()
                 rxCompletable(Dispatchers.IO) { handleCommandConfirmation(confirmation) }
@@ -1403,7 +1404,7 @@ class OmnipodDashPumpPlugin(
         return try {
             omnipodManager.activatePodPart1(lowReservoirAlertTrigger)
                 .ignoreElements()
-                .andThen(podStateManager.updateLowReservoirAlertSettings(lowReservoirAlertEnabled, lowReservoirAlertUnits))
+                .andThen(Completable.fromAction { podStateManager.updateLowReservoirAlertSettings(lowReservoirAlertEnabled, lowReservoirAlertUnits) })
                 .andThen(
                     history.createRecord(
                         OmnipodCommandType.INITIALIZE_POD,
@@ -1440,7 +1441,7 @@ class OmnipodDashPumpPlugin(
             aapsLogger.debug(LTag.PUMPCOMM, "Mapped profile to basal program. profile=$profile, basalProgram=$basalProgram")
             omnipodManager.activatePodPart2(basalProgram, expirationReminderHoursBeforeShutdown, expirationAlarmHoursBeforeShutdown)
                 .ignoreElements()
-                .andThen(podStateManager.updateExpirationAlertSettings(expirationReminderEnabled, expirationReminderHours, expirationAlarmEnabled, expirationAlarmHours))
+                .andThen(Completable.fromAction { podStateManager.updateExpirationAlertSettings(expirationReminderEnabled, expirationReminderHours, expirationAlarmEnabled, expirationAlarmHours) })
                 .andThen(
                     history.createRecord(
                         OmnipodCommandType.INSERT_CANNULA,
@@ -1574,17 +1575,21 @@ class OmnipodDashPumpPlugin(
             // The settings are stored as the pod's only when the pod confirmed them. Stored without that, they would
             // count as written, and the command would never be sent again.
             post = failWhenNotConfirmed(rh.gs(R.string.command_not_confirmed)).andThen(
-                podStateManager.updateExpirationAlertSettings(
-                    expirationReminderEnabled,
-                    expirationReminderHours,
-                    expirationAlarmEnabled,
-                    expirationAlarmHours
-                )
+                Completable.fromAction {
+                    podStateManager.updateExpirationAlertSettings(
+                        expirationReminderEnabled,
+                        expirationReminderHours,
+                        expirationAlarmEnabled,
+                        expirationAlarmHours
+                    )
+                }
             ).andThen(
-                podStateManager.updateLowReservoirAlertSettings(
-                    lowReservoirAlertEnabled,
-                    lowReservoirAlertUnits
-                )
+                Completable.fromAction {
+                    podStateManager.updateLowReservoirAlertSettings(
+                        lowReservoirAlertEnabled,
+                        lowReservoirAlertUnits
+                    )
+                }
             ).doOnComplete { alertSettingsSentAgain = 0 }
         ).toPumpEnactResultImpl()
     }
@@ -1758,7 +1763,7 @@ class OmnipodDashPumpPlugin(
     private fun executeProgrammingCommand(
         pre: Completable = Completable.complete(),
         historyEntry: Single<Long>,
-        activeCommandEntry: (historyId: Long) -> Single<OmnipodDashPodStateManager.ActiveCommand> =
+        activeCommandEntry: (historyId: Long) -> OmnipodDashPodStateManager.ActiveCommand =
             { historyId -> podStateManager.createActiveCommand(historyId) },
         command: Completable,
         post: Completable = Completable.complete(),
@@ -1771,12 +1776,12 @@ class OmnipodDashPumpPlugin(
             listOf(
                 pre,
                 if (checkNoActiveCommand)
-                    podStateManager.observeNoActiveCommand()
+                    Completable.fromAction { podStateManager.requireNoActiveCommand() }
                 else
                     Completable.complete(),
                 if (avoidSequenceClash) avoidSequenceClash() else Completable.complete(),
                 historyEntry
-                    .flatMap { activeCommandEntry(it) }
+                    .map { activeCommandEntry(it) }
                     .ignoreElement(),
                 command.doOnError {
                     podStateManager.activeCommand?.sendError = it

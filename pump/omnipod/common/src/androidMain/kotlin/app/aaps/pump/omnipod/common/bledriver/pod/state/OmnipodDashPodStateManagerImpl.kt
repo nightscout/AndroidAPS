@@ -29,9 +29,6 @@ import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import com.google.gson.Gson
 import dev.zacsweers.metro.Inject
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Maybe
-import io.reactivex.rxjava3.core.Single
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -558,52 +555,36 @@ class OmnipodDashPodStateManagerImpl(
         basalProgram: BasalProgram?,
         tempBasal: OmnipodDashPodStateManager.TempBasal?,
         requestedBolus: Double?
-    ):
-        Single<OmnipodDashPodStateManager.ActiveCommand> {
-        lock.withLock {
-            return Single.create { source ->
-                if (activeCommand == null) {
-                    val command = OmnipodDashPodStateManager.ActiveCommand(
-                        podState.messageSequenceNumber,
-                        // Always later than the last status answer: that answer came before this command, so it says
-                        // nothing about it, also when both fall in the same millisecond. A status read can come right
-                        // before a command, see `OmnipodDashPumpPlugin.avoidSequenceClash`.
-                        createdRealtime = maxOf(SystemClock.elapsedRealtime(), podState.lastStatusResponseReceived + 1),
-                        historyId = historyId,
-                        sendError = null,
-                        basalProgram = basalProgram,
-                        tempBasal = tempBasal,
-                        requestedBolus = requestedBolus
-                    )
-                    podState.activeCommand = command
-                    source.onSuccess(command)
-                } else {
-                    source.onError(
-                        java.lang.IllegalStateException(
-                            "Trying to send a command " +
-                                "and the last command was not confirmed"
-                        )
-                    )
-                }
-            }
+    ): OmnipodDashPodStateManager.ActiveCommand {
+        if (activeCommand != null) {
+            throw IllegalStateException(
+                "Trying to send a command " +
+                    "and the last command was not confirmed"
+            )
         }
+        val command = OmnipodDashPodStateManager.ActiveCommand(
+            podState.messageSequenceNumber,
+            // Always later than the last status answer: that answer came before this command, so it says
+            // nothing about it, also when both fall in the same millisecond. A status read can come right
+            // before a command, see `OmnipodDashPumpPlugin.avoidSequenceClash`.
+            createdRealtime = maxOf(SystemClock.elapsedRealtime(), podState.lastStatusResponseReceived + 1),
+            historyId = historyId,
+            sendError = null,
+            basalProgram = basalProgram,
+            tempBasal = tempBasal,
+            requestedBolus = requestedBolus
+        )
+        podState.activeCommand = command
+        return command
     }
 
-    override fun observeNoActiveCommand(): Completable {
-        lock.withLock {
-            return Completable.defer {
-                if (activeCommand == null) {
-                    Completable.complete()
-                } else {
-                    logger.warn(LTag.PUMPCOMM, "Active command already existing: $activeCommand")
-                    Completable.error(
-                        java.lang.IllegalStateException(
-                            "Trying to send a command " +
-                                "and the last command was not confirmed"
-                        )
-                    )
-                }
-            }
+    override fun requireNoActiveCommand() {
+        if (activeCommand != null) {
+            logger.warn(LTag.PUMPCOMM, "Active command already existing: $activeCommand")
+            throw IllegalStateException(
+                "Trying to send a command " +
+                    "and the last command was not confirmed"
+            )
         }
     }
 
@@ -636,48 +617,38 @@ class OmnipodDashPodStateManagerImpl(
         return null
     }
 
-    override fun updateActiveCommand(): Maybe<CommandConfirmed> = lock.withLock {
-        Maybe.create { source ->
-            val activeCommand = podState.activeCommand
-            if (activeCommand == null) {
-                logger.error(LTag.PUMPCOMM, "No active command to update")
-                source.onComplete()
-                return@create
-            }
-            val cmdConfirmation = getCommandConfirmationFromState()
-            logger.info(LTag.PUMPCOMM, "Update active command with confirmation: $cmdConfirmation")
-            when (cmdConfirmation) {
-                CommandSendingFailure      -> {
-                    podState.activeCommand = null
-                    source.onError(
-                        activeCommand.sendError
-                            ?: java.lang.IllegalStateException(
-                                "Could not send command and sendError is " +
-                                    "missing"
-                            )
+    override fun updateActiveCommand(): CommandConfirmed? {
+        val activeCommand = podState.activeCommand
+        if (activeCommand == null) {
+            logger.error(LTag.PUMPCOMM, "No active command to update")
+            return null
+        }
+        val cmdConfirmation = getCommandConfirmationFromState()
+        logger.info(LTag.PUMPCOMM, "Update active command with confirmation: $cmdConfirmation")
+        return when (cmdConfirmation) {
+            CommandSendingFailure      -> {
+                podState.activeCommand = null
+                throw activeCommand.sendError
+                    ?: IllegalStateException(
+                        "Could not send command and sendError is " +
+                            "missing"
                     )
-                }
-
-                CommandSendingNotConfirmed -> {
-                    // we did not receive a valid response yet
-                    source.onComplete()
-                }
-
-                CommandConfirmationDenied  -> {
-                    podState.activeCommand = null
-                    source.onSuccess(CommandConfirmed(activeCommand, false))
-                }
-
-                CommandConfirmationSuccess -> {
-                    podState.activeCommand = null
-
-                    source.onSuccess(CommandConfirmed(activeCommand, true))
-                }
-
-                NoActiveCommand            -> {
-                    source.onComplete()
-                }
             }
+
+            // we did not receive a valid response yet
+            CommandSendingNotConfirmed -> null
+
+            CommandConfirmationDenied  -> {
+                podState.activeCommand = null
+                CommandConfirmed(activeCommand, false)
+            }
+
+            CommandConfirmationSuccess -> {
+                podState.activeCommand = null
+                CommandConfirmed(activeCommand, true)
+            }
+
+            NoActiveCommand            -> null
         }
     }
 
@@ -702,19 +673,16 @@ class OmnipodDashPodStateManagerImpl(
         expirationReminderHours: Int,
         expirationAlarmEnabled: Boolean,
         expirationAlarmHours: Int
-    ): Completable = Completable.defer {
+    ) {
         podState.expirationReminderEnabled = expirationReminderEnabled
         podState.expirationReminderHours = expirationReminderHours
         podState.expirationAlarmEnabled = expirationAlarmEnabled
         podState.expirationAlarmHours = expirationAlarmHours
-        Completable.complete()
     }
 
-    override fun updateLowReservoirAlertSettings(lowReservoirAlertEnabled: Boolean, lowReservoirAlertUnits: Int):
-        Completable = Completable.defer {
+    override fun updateLowReservoirAlertSettings(lowReservoirAlertEnabled: Boolean, lowReservoirAlertUnits: Int) {
         podState.lowReservoirAlertEnabled = lowReservoirAlertEnabled
         podState.lowReservoirAlertUnits = lowReservoirAlertUnits
-        Completable.complete()
     }
 
     override fun getCommandConfirmationFromState(): CommandConfirmationFromState {

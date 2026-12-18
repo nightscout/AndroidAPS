@@ -23,7 +23,6 @@ import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.runBlocking
@@ -90,23 +89,19 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
         whenever(state.activeCommand).thenAnswer { active }
         whenever(state.basalProgram).thenAnswer { basal }
         doAnswer { basal = it.getArgument(0); Unit }.whenever(state).basalProgram = anyOrNull()
-        whenever(state.observeNoActiveCommand()).thenReturn(Completable.defer {
-            if (active == null) Completable.complete() else Completable.error(IllegalStateException("Unconfirmed"))
-        })
+        doAnswer { if (active != null) throw IllegalStateException("Unconfirmed") }.whenever(state).requireNoActiveCommand()
         whenever(state.createActiveCommand(any(), anyOrNull(), anyOrNull(), anyOrNull())).thenAnswer {
             val id = it.getArgument<Long>(0)
             val basal = it.getArgument<BasalProgram?>(1)
             val newTemp = it.getArgument<OmnipodDashPodStateManager.TempBasal?>(2)
-            Single.fromCallable {
-                OmnipodDashPodStateManager.ActiveCommand(1, 0, historyId = id, sendError = null,
-                    basalProgram = basal, tempBasal = newTemp, requestedBolus = null).also { command -> active = command }
-            }
+            OmnipodDashPodStateManager.ActiveCommand(1, 0, historyId = id, sendError = null,
+                basalProgram = basal, tempBasal = newTemp, requestedBolus = null).also { command -> active = command }
         }
-        whenever(state.updateActiveCommand()).thenReturn(Maybe.defer {
+        whenever(state.updateActiveCommand()).thenAnswer {
             val command = active
             active = null
-            if (command == null) Maybe.empty() else Maybe.just(CommandConfirmed(command, confirmSuccess))
-        })
+            if (command == null) null else CommandConfirmed(command, confirmSuccess)
+        }
         whenever(history.updateFromState(any())).thenReturn(Completable.complete())
         whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer {
@@ -204,7 +199,7 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
 
     @Test
     fun `a nonzero suspend rate also updates the expected basal at the reported start`() = runBlocking<Unit> {
-        whenever(state.updateActiveCommand()).thenReturn(Maybe.empty())
+        whenever(state.updateActiveCommand()).thenReturn(null)
 
         plugin.setTempBasalAbsolute(1.0, 30, true, PumpSync.TemporaryBasalType.PUMP_SUSPEND)
 

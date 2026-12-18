@@ -15,9 +15,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
-import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Maybe
-import io.reactivex.rxjava3.core.Single
 import java.time.ZonedDateTime
 
 sealed class CommandConfirmationFromState
@@ -105,15 +102,29 @@ interface OmnipodDashPodStateManager {
     fun confirmTimeZone(timeZone: PodTimeZone)
     fun recordBasalProgramTimeZone(timeZone: PodTimeZone)
 
+    /**
+     * Makes the command that is sent now the active command, which waits for the pod's confirmation.
+     *
+     * @throws IllegalStateException when the last command is not confirmed yet
+     */
     fun createActiveCommand(
         historyId: Long,
         basalProgram: BasalProgram? = null,
         tempBasal: TempBasal? = null,
         requestedBolus: Double? = null
-    ): Single<ActiveCommand>
+    ): ActiveCommand
 
-    fun updateActiveCommand(): Maybe<CommandConfirmed>
-    fun observeNoActiveCommand(): Completable
+    /**
+     * Reads the confirmation of the active command from the pod's last answer. When the answer says how it went, the
+     * command is not active any more.
+     *
+     * @return the confirmation, or null when it is not known yet or when there is no active command
+     * @throws Throwable the error of the send, when the command could not be sent
+     */
+    fun updateActiveCommand(): CommandConfirmed?
+
+    /** @throws IllegalStateException when the last command is not confirmed yet */
+    fun requireNoActiveCommand()
     fun getCommandConfirmationFromState(): CommandConfirmationFromState
 
     fun createLastBolus(requestedUnits: Double, historyId: Long, bolusType: BolusType)
@@ -153,9 +164,9 @@ interface OmnipodDashPodStateManager {
         expirationReminderHours: Int,
         expirationAlarmEnabled: Boolean,
         expirationAlarmHours: Int
-    ): Completable
+    )
 
-    fun updateLowReservoirAlertSettings(lowReservoirAlertEnabled: Boolean, lowReservoirAlertUnits: Int): Completable
+    fun updateLowReservoirAlertSettings(lowReservoirAlertEnabled: Boolean, lowReservoirAlertUnits: Int)
 
     var lastBasalCorrectionTime: Long?
     var basalCorrectionInProgress: Boolean

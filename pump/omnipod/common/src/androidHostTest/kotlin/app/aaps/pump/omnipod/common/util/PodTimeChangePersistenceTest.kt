@@ -28,7 +28,7 @@ class PodTimeChangePersistenceTest {
         val sentZone = oldZone.copy(offset = 7200000, updatedAt = 2000)
         writer.confirmTimeZone(oldZone)
         writer.timeChangeInProgress = true
-        writer.createActiveCommand(7, BasalProgram(listOf(BasalProgram.Segment(0, 48, 100)))).blockingGet()
+        writer.createActiveCommand(7, BasalProgram(listOf(BasalProgram.Segment(0, 48, 100))))
         writer.recordBasalProgramTimeZone(sentZone)
 
         val reader = OmnipodDashPodStateManagerImpl(mock(), mock(), storage)

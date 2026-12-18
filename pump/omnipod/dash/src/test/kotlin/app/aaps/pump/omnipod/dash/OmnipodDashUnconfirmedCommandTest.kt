@@ -32,7 +32,6 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Maybe
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.runBlocking
@@ -40,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -132,32 +132,26 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(state.activeAlerts).thenReturn(EnumSet.of(AlertType.LOW_RESERVOIR))
         whenever(state.expiry).thenReturn(ZonedDateTime.now().plusHours(60))
         whenever(state.activeCommand).thenAnswer { active }
-        whenever(state.observeNoActiveCommand()).thenReturn(Completable.defer {
-            if (active == null) Completable.complete() else Completable.error(IllegalStateException("Unconfirmed"))
-        })
+        doAnswer { if (active != null) throw IllegalStateException("Unconfirmed") }.whenever(state).requireNoActiveCommand()
         whenever(state.createActiveCommand(any(), anyOrNull(), anyOrNull(), anyOrNull())).thenAnswer {
             val id = it.getArgument<Long>(0)
-            Single.fromCallable {
-                steps += "command made"
-                OmnipodDashPodStateManager.ActiveCommand(
-                    1, 0, historyId = id, sendError = null,
-                    basalProgram = null, tempBasal = null, requestedBolus = null
-                ).also { command -> active = command }
-            }
+            steps += "command made"
+            OmnipodDashPodStateManager.ActiveCommand(
+                1, 0, historyId = id, sendError = null,
+                basalProgram = null, tempBasal = null, requestedBolus = null
+            ).also { command -> active = command }
         }
-        whenever(state.updateActiveCommand()).thenReturn(Maybe.defer {
+        whenever(state.updateActiveCommand()).thenAnswer {
             val command = active
             if (command == null || !podAnswers) {
-                Maybe.empty()
+                null
             } else {
                 active = null
-                Maybe.just(CommandConfirmed(command, podTakes))
+                CommandConfirmed(command, podTakes)
             }
-        })
-        whenever(state.updateExpirationAlertSettings(any(), any(), any(), any()))
-            .thenReturn(Completable.fromAction { expirationSettingsStored = true })
-        whenever(state.updateLowReservoirAlertSettings(any(), any()))
-            .thenReturn(Completable.fromAction { reservoirSettingsStored = true })
+        }
+        doAnswer { expirationSettingsStored = true }.whenever(state).updateExpirationAlertSettings(any(), any(), any(), any())
+        doAnswer { reservoirSettingsStored = true }.whenever(state).updateLowReservoirAlertSettings(any(), any())
         whenever(history.updateFromState(any())).thenReturn(Completable.complete())
         whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer {

@@ -1074,7 +1074,7 @@ class O5PumpPlugin @Inject constructor(
      * a test beep (firmware 4.10.0, 2026-12-09, `RealDashPodResponseTest`). That number is the proof that the pod took
      * the waiting dose command, and for a small bolus, which ends before the next status read, the only proof. With
      * another number in its place a bolus the pod gave would be recorded as not given. Dash refuses these commands in
-     * the same way (`observeNoActiveCommand`).
+     * the same way (`requireNoActiveCommand`).
      */
     private fun doseWaits(): Boolean = podStateManager.pendingDoseCommand != null
 
