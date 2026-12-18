@@ -45,7 +45,7 @@ class StringLengthPrefixEncoding private constructor() {
             for (idx in keys.indices) {
                 val k = keys[idx]
                 val payload = payloads[idx]
-                bb.put(k.toByteArray())
+                bb.put(k.encodeToByteArray())
                 if (payload.isNotEmpty()) {
                     bb.putShort(payload.size.toShort())
                     bb.put(payload)

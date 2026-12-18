@@ -19,6 +19,7 @@ import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
 
 /**
  * What the alerts need to know of the pod. The driver makes it from its pod state after each answer of the pod, and

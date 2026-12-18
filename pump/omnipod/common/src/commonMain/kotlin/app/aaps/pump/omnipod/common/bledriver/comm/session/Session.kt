@@ -336,7 +336,8 @@ class Session(
             throw MessageIOException("Could not ACK AID setup response: $ackResult")
         }
 
-        val prefixBytes = expectedResponsePrefix.toByteArray(Charsets.US_ASCII)
+        // The prefixes are ASCII ("3.2="), so UTF-8 gives the same bytes as US-ASCII did
+        val prefixBytes = expectedResponsePrefix.encodeToByteArray()
         if (decrypted.payload.size < prefixBytes.size ||
             !decrypted.payload.copyOfRange(0, prefixBytes.size).contentEquals(prefixBytes)
         ) {

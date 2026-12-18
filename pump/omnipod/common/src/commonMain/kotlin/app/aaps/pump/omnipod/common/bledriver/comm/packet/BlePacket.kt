@@ -57,7 +57,7 @@ data class FirstBlePacket(
                 fullFragments == 0      -> {
                     val rest = payload[6]
                     val restUnsigned = rest.toUnsignedInt()
-                    val end = Integer.min(restUnsigned + HEADER_SIZE_WITHOUT_MIDDLE_PACKETS, payload.size)
+                    val end = minOf(restUnsigned + HEADER_SIZE_WITHOUT_MIDDLE_PACKETS, payload.size)
                     payload.assertSizeAtLeast(end, 0)
                     FirstBlePacket(
                         fullFragments = fullFragments,
@@ -133,7 +133,7 @@ data class LastBlePacket(
 
             val rest = payload[1]
             val restUnsigned = rest.toUnsignedInt()
-            val end = Integer.min(restUnsigned + HEADER_SIZE, payload.size)
+            val end = minOf(restUnsigned + HEADER_SIZE, payload.size)
 
             payload.assertSizeAtLeast(end)
 

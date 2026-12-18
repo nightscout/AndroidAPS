@@ -34,7 +34,7 @@ data class MessagePacket(
 
     fun asByteArray(forEncryption: Boolean = false): ByteArray {
         val bb = BigEndianByteBuffer.allocate(16 + payload.size + (signatureData?.size ?: 0))
-        bb.put(MAGIC_PATTERN.toByteArray())
+        bb.put(MAGIC_PATTERN.encodeToByteArray())
 
         val f1 = Flag()
         f1.set(0, this.version.toInt() and 4 != 0)

@@ -6,6 +6,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.base.builder.NonceEnab
 import app.aaps.pump.omnipod.common.bledriver.pod.command.insulin.program.BolusShortInsulinProgramElement
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.pod.util.MessageUtil
+import app.aaps.pump.omnipod.common.bledriver.pod.util.roundHalfUp
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
 import kotlin.math.roundToInt
 
@@ -118,7 +119,7 @@ class ProgramBolusCommand private constructor(
             requireNotNull(delayBetweenPulsesInEighthSeconds) { "delayBetweenPulsesInEighthSeconds can not be null" }
             requireNotNull(programReminder) { "programReminder can not be null" }
 
-            val numberOfPulses = Math.round(numberOfUnits!! * 20).toShort()
+            val numberOfPulses = roundHalfUp(numberOfUnits!! * 20).toShort()
             val byte10And11 = (numberOfPulses * delayBetweenPulsesInEighthSeconds!!).toShort()
             val interlockCommand = ProgramInsulinCommand(
                 uniqueId!!,
@@ -136,8 +137,8 @@ class ProgramBolusCommand private constructor(
             val o5BolusInfo = mealUnits?.let { meal ->
                 O5BolusInfo(
                     bolusSource = O5_BOLUS_SOURCE,
-                    mealUnitsTenthPulses = Math.round(meal * 200).toShort(),
-                    correctionUnitsTenthPulses = Math.round((correctionUnits ?: 0.0) * 200).toShort()
+                    mealUnitsTenthPulses = roundHalfUp(meal * 200).toShort(),
+                    correctionUnitsTenthPulses = roundHalfUp((correctionUnits ?: 0.0) * 200).toShort()
                 )
             }
             return ProgramBolusCommand(
