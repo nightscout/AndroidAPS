@@ -544,6 +544,24 @@ RxJava has no Kotlin/Native artifact, so a module that uses it must move to coro
 - **Never sort imports with PowerShell `Sort-Object -Unique`.** It is case-insensitive and drops `flow.Flow` when
   `flow.flow` is there too.
 
+The Omnipod 5 driver (December 2026) used Rx only as a blocking call, and found these:
+
+- **A chain with no `subscribeOn` runs on the calling thread.** `blockingAwait()` on it is a plain blocking call.
+  Keep it one: a helper that runs the operation to its end and then throws its error (`runPodOperation` in
+  `:pump:omnipod:omnipod5`). Do not move such a chain to a flow that a cancel interrupts: that changes what a
+  stopped command leaves on the pod.
+- **`await()` of `kotlinx-coroutines-rx3` shows a cancel only after the step.** A blocking call in a suspend
+  function shows none. Call `currentCoroutineContext().ensureActive()` after it to keep the old behaviour
+  (`O5PodActivation.podStep`).
+- **`concatMapCompletable { rxCompletable(IO) { ... } }` ran the inner work in parallel with the rest of the
+  chain**, and an error of the chain cancelled it. A direct call runs it in order. Say so in the report.
+- **`a.andThen(b)` calls the function that makes `b` when the chain is built.** A mock counted that call also when
+  `a` failed and `b` never ran. After the move a `verify` of `b` can count one less.
+- **Tests with many Rx stubs: keep the `Observable` as the script of the reply.** Play it into the new event sink
+  with one helper (`thenPlay` in the Omnipod 5 tests), so no test changes its meaning. A sink must not throw from
+  `onError`: Rx gives an exception thrown in an `onError` callback to `RxJavaPlugins`, and a failed assertion in a
+  reply then no longer fails the test. Keep the error and throw it after the operation.
+
 ### Pin what the code writes and shows before you move it
 
 The safe order is: tests that pin the current output first, green on the old code, then the move,
