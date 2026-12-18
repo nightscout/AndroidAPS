@@ -20,7 +20,7 @@ open class DashBleManager(
     private val config: Config,
     private val bleConnectionFactory: BleConnectionFactory,
     bleDeviceManager: BleDeviceManager,
-) : SharedBleManager(aapsLogger, bleDeviceManager) {
+) : SharedBleManager(aapsLogger, bleDeviceManager), DashBleOperations {
 
     override val bluetoothAddress: String?
         get() = podState.bluetoothAddress
@@ -46,7 +46,7 @@ open class DashBleManager(
         podState.successfulConnections++
     }
 
-    fun pairNewPod(events: PodEventSink) {
+    override fun pairNewPod(events: PodEventSink) {
         acquireBusy()
         try {
             if (podState.ltk != null) {

@@ -1,12 +1,15 @@
 package app.aaps.pump.omnipod.dash.driver
 
-import android.os.SystemClock
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.utils.Round
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodBleManager
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleOperations
+import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
+import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
+import app.aaps.pump.omnipod.common.bledriver.comm.podEventFlow
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.DeactivateCommand
@@ -22,6 +25,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.SetUniqueIdCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.SilenceAlertsCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.StopDeliveryCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.SuspendDeliveryCommand
+import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
@@ -43,28 +47,41 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.util.PodTimeZone
+import app.aaps.pump.omnipod.common.util.elapsedRealtimeMillis
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import io.reactivex.rxjava3.core.Observable
-import io.reactivex.rxjava3.functions.Action
-import io.reactivex.rxjava3.functions.Consumer
-import java.time.Duration
-import java.util.Date
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retry
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.reflect.KClass
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
+@OptIn(ExperimentalAtomicApi::class)
 @ContributesBinding(AppScope::class, binding = binding<OmnipodDashManager>())
 @SingleIn(AppScope::class)
 @Inject
 class OmnipodDashManagerImpl(
     private val logger: AAPSLogger,
     private val podStateManager: OmnipodDashPodStateManager,
-    private val bleManager: OmnipodBleManager,
-    private val aapsSchedulers: AapsSchedulers
+    private val bleManager: DashBleOperations
 ) : OmnipodDashManager {
 
     companion object {
@@ -72,50 +89,56 @@ class OmnipodDashManagerImpl(
         const val NONCE = 1229869870 // The Omnipod Dash seems to use a fixed nonce
     }
 
+    /** Where the operations run. A test can set another dispatcher. */
+    internal var dispatcher: CoroutineDispatcher = aapsIoDispatcher
+
+    /** The waits of the activation for the priming and for the cannula. A test can wait by its own clock. */
+    internal var wait: suspend (Duration) -> Unit = { delay(it) }
+
     private val activationRunning = AtomicBoolean(false)
 
     override val isActivationRunning: Boolean
-        get() = activationRunning.get()
+        get() = activationRunning.load()
 
-    private val observePodReadyForActivationPart1: Observable<PodEvent>
-        get() = Observable.defer {
+    private val observePodReadyForActivationPart1: Flow<PodEvent>
+        get() = defer {
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PHASE_1_COMPLETED)) {
-                Observable.empty()
+                emptyFlow()
             } else {
                 // TODO introduce specialized Exception
-                Observable.error(IllegalStateException("Pod is in an incorrect state"))
+                throw IllegalStateException("Pod is in an incorrect state")
             }
         }
 
-    private val observePodReadyForActivationPart2: Observable<PodEvent>
-        get() = Observable.defer {
+    private val observePodReadyForActivationPart2: Flow<PodEvent>
+        get() = defer {
             if (podStateManager.activationProgress.isAtLeast(ActivationProgress.PHASE_1_COMPLETED) &&
                 podStateManager.activationProgress.isBefore(ActivationProgress.COMPLETED)
             ) {
-                Observable.empty()
+                emptyFlow()
             } else {
                 // TODO introduce specialized Exception
-                Observable.error(IllegalStateException("Pod is in an incorrect state"))
+                throw IllegalStateException("Pod is in an incorrect state")
             }
         }
 
-    private val observeUniqueIdSet: Observable<PodEvent>
-        get() = Observable.defer {
+    private val observeUniqueIdSet: Flow<PodEvent>
+        get() = defer {
             if (podStateManager.activationProgress.isAtLeast(ActivationProgress.SET_UNIQUE_ID)) {
-                Observable.empty()
+                emptyFlow()
             } else {
                 // TODO introduce specialized Exception
-                Observable.error(IllegalStateException("Pod is in an incorrect state"))
+                throw IllegalStateException("Pod is in an incorrect state")
             }
         }
 
-    private val observePodRunning: Observable<PodEvent>
-        get() = Observable.defer {
+    private val observePodRunning: Flow<PodEvent>
+        get() = defer {
             if (podStateManager.activationProgress == ActivationProgress.COMPLETED && podStateManager.podStatus!!.isRunning()) {
-                Observable.empty()
+                emptyFlow()
             } else {
                 // TODO introduce specialized Exception
-                Observable.error(IllegalStateException("Pod is in an incorrect state"))
+                throw IllegalStateException("Pod is in an incorrect state")
             }
         }
 
@@ -131,37 +154,31 @@ class OmnipodDashManagerImpl(
         bleManager.removeBond()
     }
 
-    override fun connect(stop: StopConnecting): Observable<PodEvent> {
+    override fun connect(stop: StopConnecting): Flow<PodEvent> {
         return observeConnectToPodWithStop(stop)
             .interceptPodEvents()
     }
 
-    private fun observeConnectToPodWithStop(stop: StopConnecting): Observable<PodEvent> {
-        return Observable.defer {
-            bleManager.connect(stop)
-                .doOnError { throwable -> logger.warn(LTag.PUMPBTCOMM, "observeConnectToPodWithStop error=$throwable") }
-        }
+    private fun observeConnectToPodWithStop(stop: StopConnecting): Flow<PodEvent> {
+        return bleOperation { bleManager.connect(ConnectionWaitCondition(stopConnection = stop), it) }
+            .doOnError { throwable -> logger.warn(LTag.PUMPBTCOMM, "observeConnectToPodWithStop error=$throwable") }
     }
 
-    private val observeConnectToPod: Observable<PodEvent>
-        get() = Observable.defer {
-            bleManager.connect()
-                .doOnError { throwable -> logger.warn(LTag.PUMPBTCOMM, "observeConnectToPod error=$throwable") }
-        }
+    private val observeConnectToPod: Flow<PodEvent>
+        get() = bleOperation { bleManager.connect(ConnectionWaitCondition(timeoutMs = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS), it) }
+            .doOnError { throwable -> logger.warn(LTag.PUMPBTCOMM, "observeConnectToPod error=$throwable") }
 
-    private val observePairNewPod: Observable<PodEvent>
-        get() = Observable.defer {
-            bleManager.pairNewPod()
-        }
+    private val observePairNewPod: Flow<PodEvent>
+        get() = bleOperation { bleManager.pairNewPod(it) }
 
     private fun observeSendProgramBolusCommand(
         units: Double,
         rateInEighthPulsesPerSeconds: Byte,
         confirmationBeeps: Boolean,
         completionBeeps: Boolean
-    ): Observable<PodEvent> {
-        return Observable.defer {
-            bleManager.sendCommand(
+    ): Flow<PodEvent> {
+        return defer {
+            sendCommand(
                 ProgramBolusCommand.Builder()
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
@@ -175,17 +192,17 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    private fun observeSendGetPodStatusCommand(type: ResponseType.StatusResponseType = ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE): Observable<PodEvent> {
+    private fun observeSendGetPodStatusCommand(type: ResponseType.StatusResponseType = ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE): Flow<PodEvent> {
         // TODO move somewhere else
         val expectedResponseType = when (type) {
             ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE -> DefaultStatusResponse::class
             ResponseType.StatusResponseType.ALARM_STATUS            -> AlarmStatusResponse::class
 
-            else                                                    -> return Observable.error(UnsupportedOperationException("No response type to class mapping for ${type.name}"))
+            else                                                    -> return flow { throw UnsupportedOperationException("No response type to class mapping for ${type.name}") }
         }
 
-        return Observable.defer {
-            bleManager.sendCommand(
+        return defer {
+            sendCommand(
                 GetStatusCommand.Builder()
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
@@ -196,14 +213,14 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    private val observeVerifyCannulaInsertion: Observable<PodEvent>
-        get() = Observable.concat(
+    private val observeVerifyCannulaInsertion: Flow<PodEvent>
+        get() = concat(
             observeSendGetPodStatusCommand(),
-            Observable.defer {
+            defer {
                 if (podStateManager.podStatus == PodStatus.RUNNING_ABOVE_MIN_VOLUME) {
-                    Observable.empty()
+                    emptyFlow()
                 } else {
-                    Observable.error(IllegalStateException("Unexpected Pod status"))
+                    throw IllegalStateException("Unexpected Pod status")
                 }
             }
         )
@@ -211,9 +228,9 @@ class OmnipodDashManagerImpl(
     private fun observeSendProgramAlertsCommand(
         alertConfigurations: List<AlertConfiguration>,
         multiCommandFlag: Boolean = false
-    ): Observable<PodEvent> {
-        return Observable.defer {
-            bleManager.sendCommand(
+    ): Flow<PodEvent> {
+        return defer {
+            sendCommand(
                 ProgramAlertsCommand.Builder()
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
@@ -226,20 +243,20 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    private fun observeSendProgramBasalCommand(basalProgram: BasalProgram, hasBasalBeepEnabled: Boolean): Observable<PodEvent> {
-        return Observable.defer {
-            val currentTime = Date()
-            val timeZone = PodTimeZone.now(currentTime.time)
+    private fun observeSendProgramBasalCommand(basalProgram: BasalProgram, hasBasalBeepEnabled: Boolean): Flow<PodEvent> {
+        return defer {
+            val currentTime = Clock.System.now().toEpochMilliseconds()
+            val timeZone = PodTimeZone.now(currentTime)
             podStateManager.recordBasalProgramTimeZone(timeZone)
-            logger.debug(LTag.PUMPCOMM, "Programming basal. currentTime={}, basalProgram={}", currentTime, basalProgram)
-            bleManager.sendCommand(
+            logger.debug(LTag.PUMPCOMM, "Programming basal. currentTime={}, basalProgram={}", Instant.fromEpochMilliseconds(currentTime), basalProgram)
+            sendCommand(
                 ProgramBasalCommand.Builder()
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setNonce(NONCE)
                     .setProgramReminder(ProgramReminder(atStart = hasBasalBeepEnabled, atEnd = false, atInterval = 0))
                     .setBasalProgram(basalProgram)
-                    .setCurrentTime(currentTime.time)
+                    .setCurrentTime(currentTime)
                     .build(),
                 DefaultStatusResponse::class
             ).doOnComplete {
@@ -249,35 +266,35 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    private val observeVerifyPrime: Observable<PodEvent>
-        get() = Observable.concat(
+    private val observeVerifyPrime: Flow<PodEvent>
+        get() = concat(
             observeSendGetPodStatusCommand(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE),
-            Observable.defer {
+            defer {
                 if (podStateManager.podStatus == PodStatus.CLUTCH_DRIVE_ENGAGED) {
-                    Observable.empty()
+                    emptyFlow()
                 } else {
-                    Observable.error(IllegalStateException("Unexpected Pod status: got ${podStateManager.podStatus}, expected CLUTCH_DRIVE_ENGAGED"))
+                    throw IllegalStateException("Unexpected Pod status: got ${podStateManager.podStatus}, expected CLUTCH_DRIVE_ENGAGED")
                 }
             }
         )
 
-    private val observeSendSetUniqueIdCommand: Observable<PodEvent>
-        get() = Observable.defer {
-            bleManager.sendCommand(
+    private val observeSendSetUniqueIdCommand: Flow<PodEvent>
+        get() = defer {
+            sendCommand(
                 SetUniqueIdCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
                     .setLotNumber(podStateManager.lotNumber!!.toInt())
                     .setPodSequenceNumber(podStateManager.podSequenceNumber!!.toInt())
-                    .setInitializationTime(System.currentTimeMillis())
+                    .setInitializationTime(Clock.System.now().toEpochMilliseconds())
                     .build(),
                 SetUniqueIdResponse::class
             )
         }
 
-    private val observeSendGetVersionCommand: Observable<PodEvent>
-        get() = Observable.defer {
-            bleManager.sendCommand(
+    private val observeSendGetVersionCommand: Flow<PodEvent>
+        get() = defer {
+            sendCommand(
                 GetVersionCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(DEFAULT_UNIQUE_ID)
@@ -286,8 +303,8 @@ class OmnipodDashManagerImpl(
             )
         }
 
-    override fun activatePodPart1(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): Observable<PodEvent> {
-        return Observable.concat(
+    override fun activatePodPart1(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): Flow<PodEvent> {
+        return concat(
             observePodReadyForActivationPart1,
             observePairNewPod,
             observeConnectToPod,
@@ -297,18 +314,18 @@ class OmnipodDashManagerImpl(
             .markActivationRunning()
     }
 
-    private fun observeActivationPart1Commands(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): Observable<PodEvent> {
+    private fun observeActivationPart1Commands(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): Flow<PodEvent> {
         val observables = createActivationPart1Observables(lowReservoirAlertTrigger)
 
         return if (observables.isEmpty()) {
-            Observable.empty()
+            emptyFlow()
         } else {
-            Observable.concat(observables)
+            concat(observables)
         }
     }
 
-    private fun createActivationPart1Observables(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): List<Observable<PodEvent>> {
-        val observables = ArrayList<Observable<PodEvent>>()
+    private fun createActivationPart1Observables(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): List<Flow<PodEvent>> {
+        val observables = ArrayList<Flow<PodEvent>>()
 
         if (podStateManager.activationProgress.isBefore(ActivationProgress.PRIME_COMPLETED)) {
             observables.add(
@@ -319,14 +336,13 @@ class OmnipodDashManagerImpl(
         if (podStateManager.activationProgress.isBefore(ActivationProgress.PRIMING)) {
             observables.add(observeConnectToPod) // connection can time out while waiting
             observables.add(
-                Observable.defer {
-                    Observable.timer(podStateManager.firstPrimeBolusVolume!!.toLong(), TimeUnit.SECONDS)
-                        .flatMap { Observable.empty() }
+                flow {
+                    wait(podStateManager.firstPrimeBolusVolume!!.toLong().seconds)
                 }
             )
             observables.add(
-                Observable.defer {
-                    bleManager.sendCommand(
+                defer {
+                    sendCommand(
                         ProgramBolusCommand.Builder()
                             .setUniqueId(podStateManager.uniqueId!!.toInt())
                             .setSequenceNumber(podStateManager.messageSequenceNumber)
@@ -391,8 +407,8 @@ class OmnipodDashManagerImpl(
     }
 
     override fun activatePodPart2(basalProgram: BasalProgram, userConfiguredExpirationReminderHours: Long?, userConfiguredExpirationAlarmHours: Long?):
-        Observable<PodEvent> {
-        return Observable.concat(
+        Flow<PodEvent> {
+        return concat(
             observePodReadyForActivationPart2,
             observeConnectToPod,
             observeActivationPart2Commands(basalProgram, userConfiguredExpirationReminderHours, userConfiguredExpirationAlarmHours)
@@ -402,13 +418,13 @@ class OmnipodDashManagerImpl(
     }
 
     private fun observeActivationPart2Commands(basalProgram: BasalProgram, userConfiguredExpirationReminderHours: Long?, userConfiguredExpirationAlarmHours: Long?):
-        Observable<PodEvent> {
+        Flow<PodEvent> {
         val observables = createActivationPart2Observables(basalProgram, userConfiguredExpirationReminderHours, userConfiguredExpirationAlarmHours)
 
         return if (observables.isEmpty()) {
-            Observable.empty()
+            emptyFlow()
         } else {
-            Observable.concat(observables)
+            concat(observables)
         }
     }
 
@@ -417,8 +433,8 @@ class OmnipodDashManagerImpl(
         userConfiguredExpirationReminderHours: Long?,
         userConfiguredExpirationAlarmHours: Long?
     ):
-        List<Observable<PodEvent>> {
-        val observables = ArrayList<Observable<PodEvent>>()
+        List<Flow<PodEvent>> {
+        val observables = ArrayList<Flow<PodEvent>>()
 
         if (podStateManager.activationProgress.isBefore(ActivationProgress.CANNULA_INSERTED)) {
             observables.add(
@@ -429,9 +445,8 @@ class OmnipodDashManagerImpl(
         if (podStateManager.activationProgress.isBefore(ActivationProgress.INSERTING_CANNULA)) {
             observables.add(observeConnectToPod) // connection can time out while waiting
             observables.add(
-                Observable.defer {
-                    Observable.timer(podStateManager.secondPrimeBolusVolume!!.toLong(), TimeUnit.SECONDS)
-                        .flatMap { Observable.empty() }
+                flow {
+                    wait(podStateManager.secondPrimeBolusVolume!!.toLong().seconds)
                 }
             )
             observables.add(
@@ -444,16 +459,16 @@ class OmnipodDashManagerImpl(
             )
         }
         if (podStateManager.activationProgress.isBefore(ActivationProgress.UPDATED_EXPIRATION_ALERTS)) {
-            val podLifeLeft = Duration.ofMillis(podStateManager.expiry!! - System.currentTimeMillis())
+            val podLifeLeft = (podStateManager.expiry!! - Clock.System.now().toEpochMilliseconds()).milliseconds
 
             val expirationAlarmEnabled = userConfiguredExpirationAlarmHours != null && userConfiguredExpirationAlarmHours > 0
-            val expirationAlarmDelay = podLifeLeft.minus(
-                Duration.ofHours(userConfiguredExpirationAlarmHours ?: POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT)
-            ).plus(Duration.ofHours(8)) // Add 8 hours for grace period
+            val expirationAlarmDelay = podLifeLeft -
+                (userConfiguredExpirationAlarmHours ?: POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT).hours +
+                8.hours // Add 8 hours for grace period
 
-            val expirationImminentDelay = podLifeLeft.minus(
-                Duration.ofHours(POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING)
-            ).plus(Duration.ofHours(8)) // Add 8 hours for grace period
+            val expirationImminentDelay = podLifeLeft -
+                POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING.hours +
+                8.hours // Add 8 hours for grace period
 
             val alerts = mutableListOf(
                 AlertConfiguration(
@@ -464,7 +479,7 @@ class OmnipodDashManagerImpl(
                         ).hours.inWholeMinutes - 60).toShort(),
                     autoOff = false,
                     AlertTrigger.TimerTrigger(
-                        expirationAlarmDelay.toMinutes().toShort()
+                        expirationAlarmDelay.toJavaMinutes().toShort()
                     ),
                     BeepType.FOUR_TIMES_BIP_BEEP,
                     BeepRepetitionType.XXX3
@@ -475,17 +490,16 @@ class OmnipodDashManagerImpl(
                     durationInMinutes = 0,
                     autoOff = false,
                     AlertTrigger.TimerTrigger(
-                        expirationImminentDelay.toMinutes().toShort()
+                        expirationImminentDelay.toJavaMinutes().toShort()
                     ),
                     BeepType.FOUR_TIMES_BIP_BEEP,
                     BeepRepetitionType.XXX4
                 )
             )
             val userExpiryReminderEnabled = userConfiguredExpirationReminderHours != null && userConfiguredExpirationReminderHours > 0
-            val userExpiryReminderDelay = podLifeLeft.minus(
-                Duration.ofHours(userConfiguredExpirationReminderHours ?: (MAX_POD_LIFETIME.inWholeHours + 1))
-            )
-            if (userExpiryReminderDelay.isNegative) {
+            val userExpiryReminderDelay = podLifeLeft -
+                (userConfiguredExpirationReminderHours ?: (MAX_POD_LIFETIME.inWholeHours + 1)).hours
+            if (userExpiryReminderDelay.isNegative()) {
                 logger.warn(
                     LTag.PUMPBTCOMM,
                     "createActivationPart2Observables negative " +
@@ -499,7 +513,7 @@ class OmnipodDashManagerImpl(
                         durationInMinutes = 0,
                         autoOff = false,
                         AlertTrigger.TimerTrigger(
-                            userExpiryReminderDelay.toMinutes().toShort()
+                            userExpiryReminderDelay.toJavaMinutes().toShort()
                         ),
                         BeepType.FOUR_TIMES_BIP_BEEP,
                         BeepRepetitionType.EVERY_MINUTE_AND_EVERY_15_MIN
@@ -524,16 +538,16 @@ class OmnipodDashManagerImpl(
         return observables.reversed()
     }
 
-    override fun getStatus(type: ResponseType.StatusResponseType): Observable<PodEvent> {
-        return Observable.concat(
+    override fun getStatus(type: ResponseType.StatusResponseType): Flow<PodEvent> {
+        return concat(
             observeUniqueIdSet,
             observeConnectToPod,
             observeSendGetPodStatusCommand(type)
         ).interceptPodEvents()
     }
 
-    override fun setBasalProgram(basalProgram: BasalProgram, hasBasalBeepEnabled: Boolean): Observable<PodEvent> {
-        return Observable.concat(
+    override fun setBasalProgram(basalProgram: BasalProgram, hasBasalBeepEnabled: Boolean): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendProgramBasalCommand(basalProgram, hasBasalBeepEnabled)
@@ -543,14 +557,14 @@ class OmnipodDashManagerImpl(
     private fun observeSendStopDeliveryCommand(
         deliveryType: StopDeliveryCommand.DeliveryType,
         beepEnabled: Boolean
-    ): Observable<PodEvent> {
-        return Observable.defer {
+    ): Flow<PodEvent> {
+        return defer {
             val beepType = if (!beepEnabled)
                 BeepType.SILENT
             else
                 BeepType.LONG_SINGLE_BEEP
 
-            bleManager.sendCommand(
+            sendCommand(
                 StopDeliveryCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
@@ -563,8 +577,8 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    override fun suspendDelivery(hasBasalBeepEnabled: Boolean): Observable<PodEvent> {
-        return Observable.concat(
+    override fun suspendDelivery(hasBasalBeepEnabled: Boolean): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSuspendDeliveryCommand(hasBasalBeepEnabled)
@@ -573,14 +587,14 @@ class OmnipodDashManagerImpl(
         }.interceptPodEvents()
     }
 
-    private fun observeSuspendDeliveryCommand(hasBasalBeepEnabled: Boolean): Observable<PodEvent> {
-        return Observable.defer {
+    private fun observeSuspendDeliveryCommand(hasBasalBeepEnabled: Boolean): Flow<PodEvent> {
+        return defer {
             val beepType = if (!hasBasalBeepEnabled)
                 BeepType.SILENT
             else
                 BeepType.LONG_SINGLE_BEEP
 
-            bleManager.sendCommand(
+            sendCommand(
                 SuspendDeliveryCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
@@ -592,9 +606,9 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    private fun observeSendProgramTempBasalCommand(rate: Double, durationInMinutes: Short, tempBasalBeeps: Boolean): Observable<PodEvent> {
-        return Observable.defer {
-            bleManager.sendCommand(
+    private fun observeSendProgramTempBasalCommand(rate: Double, durationInMinutes: Short, tempBasalBeeps: Boolean): Flow<PodEvent> {
+        return defer {
+            sendCommand(
                 ProgramTempBasalCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
@@ -608,24 +622,24 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    override fun setTempBasal(rate: Double, durationInMinutes: Short, tempBasalBeeps: Boolean): Observable<PodEvent> {
-        return Observable.concat(
+    override fun setTempBasal(rate: Double, durationInMinutes: Short, tempBasalBeeps: Boolean): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendProgramTempBasalCommand(rate, durationInMinutes, tempBasalBeeps)
         ).interceptPodEvents()
     }
 
-    override fun stopTempBasal(hasTempBasalBeepEnabled: Boolean): Observable<PodEvent> {
-        return Observable.concat(
+    override fun stopTempBasal(hasTempBasalBeepEnabled: Boolean): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendStopDeliveryCommand(StopDeliveryCommand.DeliveryType.TEMP_BASAL, hasTempBasalBeepEnabled)
         ).interceptPodEvents()
     }
 
-    override fun bolus(units: Double, confirmationBeeps: Boolean, completionBeeps: Boolean): Observable<PodEvent> {
-        return Observable.concat(
+    override fun bolus(units: Double, confirmationBeeps: Boolean, completionBeeps: Boolean): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendProgramBolusCommand(
@@ -637,8 +651,8 @@ class OmnipodDashManagerImpl(
         ).interceptPodEvents()
     }
 
-    override fun stopBolus(beep: Boolean): Observable<PodEvent> {
-        return Observable.concat(
+    override fun stopBolus(beep: Boolean): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendStopDeliveryCommand(StopDeliveryCommand.DeliveryType.BOLUS, beep)
@@ -650,9 +664,9 @@ class OmnipodDashManagerImpl(
         tempBasalReminder: ProgramReminder = ProgramReminder(atStart = false, atEnd = false, atInterval = 0),
         bolusReminder: ProgramReminder = ProgramReminder(atStart = false, atEnd = false, atInterval = 0),
         immediateBeepType: BeepType = BeepType.SILENT
-    ): Observable<PodEvent> {
-        return Observable.defer {
-            bleManager.sendCommand(
+    ): Flow<PodEvent> {
+        return defer {
+            sendCommand(
                 ProgramBeepsCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
@@ -666,25 +680,25 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    override fun playBeep(beepType: BeepType): Observable<PodEvent> {
-        return Observable.concat(
+    override fun playBeep(beepType: BeepType): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendConfigureBeepsCommand(immediateBeepType = beepType)
         ).interceptPodEvents()
     }
 
-    override fun programAlerts(alertConfigurations: List<AlertConfiguration>): Observable<PodEvent> {
-        return Observable.concat(
+    override fun programAlerts(alertConfigurations: List<AlertConfiguration>): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendProgramAlertsCommand(alertConfigurations)
         ).interceptPodEvents()
     }
 
-    private fun observeSendSilenceAlertsCommand(alertTypes: Set<AlertType>): Observable<PodEvent> {
-        return Observable.defer {
-            bleManager.sendCommand(
+    private fun observeSendSilenceAlertsCommand(alertTypes: Set<AlertType>): Flow<PodEvent> {
+        return defer {
+            sendCommand(
                 SilenceAlertsCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
@@ -696,17 +710,17 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    override fun silenceAlerts(alertTypes: Set<AlertType>): Observable<PodEvent> {
-        return Observable.concat(
+    override fun silenceAlerts(alertTypes: Set<AlertType>): Flow<PodEvent> {
+        return concat(
             observePodRunning,
             observeConnectToPod,
             observeSendSilenceAlertsCommand(alertTypes)
         ).interceptPodEvents()
     }
 
-    private val observeSendDeactivateCommand: Observable<PodEvent>
-        get() = Observable.defer {
-            bleManager.sendCommand(
+    private val observeSendDeactivateCommand: Flow<PodEvent>
+        get() = defer {
+            sendCommand(
                 DeactivateCommand.Builder()
                     .setSequenceNumber(podStateManager.messageSequenceNumber)
                     .setUniqueId(podStateManager.uniqueId!!.toInt())
@@ -716,8 +730,8 @@ class OmnipodDashManagerImpl(
             )
         }
 
-    override fun deactivatePod(): Observable<PodEvent> {
-        return Observable.concat(
+    override fun deactivatePod(): Flow<PodEvent> {
+        return concat(
             // The command queue does not connect to a pod that does not run, so this is the only connect for a pod
             // that has stopped. It tries once more, because a first connect fails now and then.
             observeConnectToPod.retry(1) { it is FailedToConnectException },
@@ -725,10 +739,10 @@ class OmnipodDashManagerImpl(
         ).interceptPodEvents()
     }
 
-    inner class PodEventInterceptor : Consumer<PodEvent> {
+    inner class PodEventInterceptor : (PodEvent) -> Unit {
 
-        override fun accept(event: PodEvent) {
-            logger.debug(LTag.PUMP, "Intercepted PodEvent in OmnipodDashManagerImpl: ${event.javaClass.simpleName}")
+        override fun invoke(event: PodEvent) {
+            logger.debug(LTag.PUMP, "Intercepted PodEvent in OmnipodDashManagerImpl: ${event::class.simpleName}")
 
             when (event) {
                 is PodEvent.AlreadyConnected        -> {
@@ -744,7 +758,7 @@ class OmnipodDashManagerImpl(
                     logger.debug(LTag.PUMP, "Command sent: ${event.command.commandType}")
                     podStateManager.activeCommand?.let {
                         if (it.sequence == event.command.sequenceNumber) {
-                            it.sentRealtime = SystemClock.elapsedRealtime()
+                            it.sentRealtime = elapsedRealtimeMillis()
                         }
                     }
                     podStateManager.increaseMessageSequenceNumber()
@@ -753,7 +767,7 @@ class OmnipodDashManagerImpl(
                 is PodEvent.CommandSendNotConfirmed -> {
                     podStateManager.activeCommand?.let {
                         if (it.sequence == event.command.sequenceNumber) {
-                            it.sentRealtime = SystemClock.elapsedRealtime()
+                            it.sentRealtime = elapsedRealtimeMillis()
                         }
                     }
                     podStateManager.increaseMessageSequenceNumber()
@@ -795,29 +809,66 @@ class OmnipodDashManagerImpl(
         }
     }
 
-    private fun Observable<PodEvent>.interceptPodEvents(): Observable<PodEvent> {
-        return this.doOnNext(PodEventInterceptor())
-            .doOnError(ErrorInterceptor())
-            .subscribeOn(aapsSchedulers.io)
+    /**
+     * An operation on the pod link. The pod state takes each event on the thread of the operation, as soon as the link
+     * reports it and before the operation goes on, as `doOnNext` did in the Rx chain. Once nobody collects the flow any
+     * more, the events are dropped and the state does not take them either, as before.
+     */
+    private fun bleOperation(operation: (PodEventSink) -> Unit): Flow<PodEvent> =
+        podEventFlow(PodEventInterceptor(), operation)
+
+    /** Sends [command] on the link. Call it inside [defer], so the command is built with the state at that time. */
+    private fun sendCommand(command: Command, responseType: KClass<out Response>): Flow<PodEvent> =
+        bleOperation { bleManager.sendCommand(command, responseType, it) }
+
+    private fun Flow<PodEvent>.interceptPodEvents(): Flow<PodEvent> {
+        return this.doOnError(ErrorInterceptor())
+            .flowOn(dispatcher)
     }
 
-    // Placed after subscribeOn, so the flag is set on the subscribing thread before any BLE work starts.
-    private fun Observable<PodEvent>.markActivationRunning(): Observable<PodEvent> {
-        return this.doOnSubscribe { activationRunning.set(true) }
-            .doFinally { activationRunning.set(false) }
+    // Placed after flowOn, so the flag is set in the collecting coroutine before any BLE work starts.
+    private fun Flow<PodEvent>.markActivationRunning(): Flow<PodEvent> {
+        return this.onStart { activationRunning.store(true) }
+            .onCompletion { activationRunning.store(false) }
     }
 
-    inner class ErrorInterceptor : Consumer<Throwable> {
+    inner class ErrorInterceptor : (Throwable) -> Unit {
 
-        override fun accept(throwable: Throwable) {
+        override fun invoke(throwable: Throwable) {
             logger.debug(LTag.PUMP, "Intercepted error in OmnipodDashManagerImpl: $throwable")
         }
     }
 
-    inner class ActivationProgressUpdater(private val value: ActivationProgress) : Action {
+    inner class ActivationProgressUpdater(private val value: ActivationProgress) : () -> Unit {
 
-        override fun run() {
+        override fun invoke() {
             podStateManager.activationProgress = value
         }
     }
 }
+
+/** Builds the flow when it is collected, as `Observable.defer` did. */
+private fun defer(block: suspend () -> Flow<PodEvent>): Flow<PodEvent> = flow { emitAll(block()) }
+
+/** The flows one after the other, each when the one before has completed, as `Observable.concat` did. */
+private fun concat(vararg flows: Flow<PodEvent>): Flow<PodEvent> = concat(flows.asList())
+
+private fun concat(flows: List<Flow<PodEvent>>): Flow<PodEvent> = flow { flows.forEach { emitAll(it) } }
+
+/** Runs [action] when the flow has completed without an error, as `doOnComplete` did. */
+private fun Flow<PodEvent>.doOnComplete(action: () -> Unit): Flow<PodEvent> = flow {
+    emitAll(this@doOnComplete)
+    action()
+}
+
+/** Runs [action] when the flow ends with an error and passes the error on, as `doOnError` did. A cancel is no error. */
+private fun Flow<PodEvent>.doOnError(action: (Throwable) -> Unit): Flow<PodEvent> = catch {
+    action(it)
+    throw it
+}
+
+/**
+ * Whole minutes as `java.time.Duration.toMinutes()` counted them: the seconds rounded down, then divided by 60 with
+ * the rest dropped. It differs from [Duration.inWholeMinutes] only for a negative time with a part of a second.
+ */
+private fun Duration.toJavaMinutes(): Long = inWholeMilliseconds.floorDiv(1000L) / 60

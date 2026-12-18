@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.dash.driver
 
 import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.BusyException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.CouldNotSendCommandException
@@ -65,7 +64,7 @@ class OmnipodDashBleManagerTest {
     private val address = "00:11:22:33:44:55"
     private val ltk = ByteArray(16) { it.toByte() }
     private val firstSqn = EapSqn(1).value
-    private lateinit var manager: OmnipodDashBleManagerImpl
+    private lateinit var manager: RxDashBleManager
 
     @BeforeEach
     fun setUp() {
@@ -81,7 +80,7 @@ class OmnipodDashBleManagerTest {
         whenever(connection.session).thenReturn(session)
         whenever(session.sendCommand(command)).thenReturn(CommandSendSuccess)
         whenever(session.readAndAckResponse()).thenReturn(CommandReceiveSuccess(response))
-        manager = OmnipodDashBleManagerImpl(mock(), podState, mock(), connectionFactory, deviceManager)
+        manager = RxDashBleManager(mock(), podState, mock(), connectionFactory, deviceManager)
     }
 
     @Test

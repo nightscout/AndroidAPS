@@ -23,8 +23,9 @@ import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -125,19 +126,18 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
             true
         }
         whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { expectedTemp = null; true }
-        whenever(manager.getStatus(any())).thenReturn(Observable.empty())
-        whenever(manager.suspendDelivery(any())).thenReturn(Observable.defer {
+        whenever(manager.getStatus(any())).thenReturn(emptyFlow())
+        whenever(manager.suspendDelivery(any())).thenReturn(flow {
             delivery = DeliveryStatus.SUSPENDED
-            Observable.just(PodEvent.CommandSent(mock()))
+            emit(PodEvent.CommandSent(mock()))
         })
-        whenever(manager.setBasalProgram(any(), any())).thenReturn(Observable.defer {
+        whenever(manager.setBasalProgram(any(), any())).thenReturn(flow {
             active?.basalTimeZone = PodTimeZone.now()
             delivery = DeliveryStatus.BASAL_ACTIVE
-            Observable.empty()
         })
-        whenever(manager.setTempBasal(any(), any(), any())).thenReturn(Observable.defer {
+        whenever(manager.setTempBasal(any(), any(), any())).thenReturn(flow {
             delivery = DeliveryStatus.TEMP_BASAL_ACTIVE
-            Observable.just(PodEvent.CommandSent(mock()))
+            emit(PodEvent.CommandSent(mock()))
         })
     }
 
@@ -176,11 +176,10 @@ class OmnipodDashTimeChangeTest : TestBaseWithProfile() {
     fun `reported suspend counts the old rate then keeps the same zero inside and outside`() = runBlocking<Unit> {
         var zeroAtResume: OmnipodDashPodStateManager.TempBasal? = null
         var reportedAtResume: PumpSync.PumpState.TemporaryBasal? = null
-        whenever(manager.setBasalProgram(any(), any())).thenReturn(Observable.defer {
+        whenever(manager.setBasalProgram(any(), any())).thenReturn(flow {
             zeroAtResume = temp
             reportedAtResume = expectedTemp
             delivery = DeliveryStatus.BASAL_ACTIVE
-            Observable.empty()
         })
 
         val result = plugin.executeCustomCommand(CommandHandleTimeChange(false))

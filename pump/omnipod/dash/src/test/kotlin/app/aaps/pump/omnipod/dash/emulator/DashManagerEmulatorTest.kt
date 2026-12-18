@@ -3,9 +3,10 @@ package app.aaps.pump.omnipod.dash.emulator
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleDeviceManager
 import app.aaps.pump.omnipod.common.bledriver.comm.central.DashCentralConnectionFactory
+import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
@@ -19,10 +20,11 @@ import app.aaps.pump.omnipod.emulator.EmulatedPodState
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.shared.tests.TestBase
-import app.aaps.shared.tests.rx.TestAapsSchedulers
 import com.google.common.truth.Truth.assertThat
-import io.reactivex.rxjava3.plugins.RxJavaPlugins
-import io.reactivex.rxjava3.schedulers.TestScheduler
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -31,8 +33,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -41,7 +44,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * that answers as the driver expects. Nothing is a mock but the preferences, which are one text in memory.
  *
  * An activation waits 52 seconds for the priming and 10 seconds for the cannula, by the clock of the manager, and the
- * pod gives its pulses by its own clock. Both read one test clock here, the time of the timers, which runs about 500
+ * pod gives its pulses by its own clock. Both read one test clock here, which runs about 500
  * times faster in steps of 5 ms, so the waits are real waits in the code and take a moment in the test.
  */
 class DashManagerEmulatorTest : TestBase() {
@@ -52,11 +55,11 @@ class DashManagerEmulatorTest : TestBase() {
     private var stored: String? = null
 
     /**
-     * The timers of the manager. Their time is also the time of the pod, so the two cannot differ. With a clock of its
+     * The test clock, in ms: the waits of the manager and the time of the pod, so the two cannot differ. With a clock of its
      * own, moved in a step of its own, the pod is one step behind for a command that comes between the two steps, and
      * is then not done with its priming when the wait of the manager ends.
      */
-    private val timers = TestScheduler()
+    private val clockMs = AtomicLong()
     @Volatile private var ticking = true
     private lateinit var ticker: Thread
 
@@ -74,8 +77,7 @@ class DashManagerEmulatorTest : TestBase() {
         }
         whenever(preferences.getIfExists(DashStringNonPreferenceKey.PodState)).thenAnswer { stored }
 
-        RxJavaPlugins.setComputationSchedulerHandler { timers }
-        emulator = PodEmulator(aapsLogger, now = { START_MS + timers.now(TimeUnit.MILLISECONDS) })
+        emulator = PodEmulator(aapsLogger, now = { START_MS + clockMs.get() })
         // A full pod. The pod of the emulator has exactly 50 U left after its priming, and it counts its basal from the
         // basal program on. The test clock goes on while a command is on its way, so on a busy machine three minutes
         // of the pod passed before the cannula check and the pod gave a basal pulse. It then reported "below 50 U",
@@ -88,16 +90,17 @@ class DashManagerEmulatorTest : TestBase() {
         }
         central.add(pod)
         podState = OmnipodDashPodStateManagerImpl(aapsLogger, rxBus, preferences)
-        val bleManager = OmnipodDashBleManagerImpl(
+        val bleManager = DashBleManager(
             aapsLogger, podState, config,
             DashCentralConnectionFactory(central, aapsLogger, config, podState),
             // The real scan listens for 5 s.
             CentralBleDeviceManager(central, aapsLogger, preferences, scanDuration = 200.milliseconds)
         )
-        manager = OmnipodDashManagerImpl(aapsLogger, podState, bleManager, TestAapsSchedulers())
+        manager = OmnipodDashManagerImpl(aapsLogger, podState, bleManager)
+        manager.wait = { waitByTestClock(it) }
         ticker = thread(name = "test clock") {
             while (ticking) {
-                timers.advanceTimeBy(TICK_MS, TimeUnit.MILLISECONDS)
+                clockMs.addAndGet(TICK_MS)
                 Thread.sleep(TICK_SLEEP_MS)
             }
         }
@@ -107,7 +110,17 @@ class DashManagerEmulatorTest : TestBase() {
     fun tearDown() {
         ticking = false
         ticker.join(5_000)
-        RxJavaPlugins.reset()
+    }
+
+    /** Waits until the test clock has moved on by [duration]: a real wait in the code, a short one in the test. */
+    private suspend fun waitByTestClock(duration: Duration) {
+        val end = clockMs.get() + duration.inWholeMilliseconds
+        while (clockMs.get() < end) delay(1)
+    }
+
+    /** Runs an operation of the manager to its end. */
+    private fun Flow<PodEvent>.runToEnd() {
+        runBlocking { collect() }
     }
 
     private fun awaitTrue(what: String, condition: () -> Boolean) {
@@ -119,11 +132,11 @@ class DashManagerEmulatorTest : TestBase() {
     }
 
     private fun activate() {
-        manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).blockingSubscribe()
-        manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).blockingSubscribe()
+        manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
+        manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).runToEnd()
     }
 
-    private fun readStatus() = manager.getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).blockingSubscribe()
+    private fun readStatus() = manager.getStatus(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE).runToEnd()
 
     /**
      * The whole activation, part by part. Each test pairs a pod once: a pairing is the heaviest thing the emulated link
@@ -131,7 +144,7 @@ class DashManagerEmulatorTest : TestBase() {
      */
     @Test
     fun `the activation pairs the pod, primes it and leaves it running its basal program`() {
-        manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).blockingSubscribe()
+        manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
 
         assertThat(podState.activationProgress).isEqualTo(ActivationProgress.PHASE_1_COMPLETED)
         assertThat(podState.ltk).isEqualTo(emulator.state.ltk)
@@ -139,7 +152,7 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED)
         assertThat(podState.podStatus).isEqualTo(PodStatus.CLUTCH_DRIVE_ENGAGED)
 
-        manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).blockingSubscribe()
+        manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).runToEnd()
 
         assertThat(podState.activationProgress).isEqualTo(ActivationProgress.COMPLETED)
         assertThat(emulator.state.running).isTrue()
@@ -154,7 +167,7 @@ class DashManagerEmulatorTest : TestBase() {
         activate()
 
         // A bolus.
-        manager.bolus(0.1, confirmationBeeps = false, completionBeeps = false).blockingSubscribe()
+        manager.bolus(0.1, confirmationBeeps = false, completionBeeps = false).runToEnd()
         // Waits for what the driver read, not for the pod: the pod can end the bolus just after it answered a read.
         awaitTrue("a status read shows the bolus as done") {
             readStatus()
@@ -163,23 +176,23 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(pod.state().boluses).containsExactly(0.1)
 
         // A temp basal, set and cancelled.
-        manager.setTempBasal(1.0, 30, tempBasalBeeps = false).blockingSubscribe()
+        manager.setTempBasal(1.0, 30, tempBasalBeeps = false).runToEnd()
         assertThat(pod.state().tempBasal?.absolute).isEqualTo(1.0)
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.TEMP_BASAL_ACTIVE)
-        manager.stopTempBasal(false).blockingSubscribe()
+        manager.stopTempBasal(false).runToEnd()
         assertThat(pod.state().tempBasal).isNull()
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
 
         // The delivery stopped, and a basal program starts it again.
-        manager.suspendDelivery(false).blockingSubscribe()
+        manager.suspendDelivery(false).runToEnd()
         assertThat(pod.state().suspended).isTrue()
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
-        manager.setBasalProgram(BASAL_PROGRAM, false).blockingSubscribe()
+        manager.setBasalProgram(BASAL_PROGRAM, false).runToEnd()
         assertThat(pod.state().suspended).isFalse()
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
 
         // The deactivation.
-        manager.deactivatePod().blockingSubscribe()
+        manager.deactivatePod().runToEnd()
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
         assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
     }

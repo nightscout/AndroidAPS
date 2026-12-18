@@ -11,9 +11,9 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
 import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.EnDecrypt
 import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.Nonce
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceManager
@@ -23,7 +23,9 @@ import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageIO
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessagePacket
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageSendSuccess
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageType
+import app.aaps.pump.omnipod.common.bledriver.comm.podEventFlow
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Session
 import app.aaps.pump.omnipod.common.bledriver.comm.session.SessionKeys
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
@@ -42,6 +44,8 @@ import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.rx.TestAapsSchedulers
 import com.google.common.truth.Truth.assertThat
 import io.reactivex.rxjava3.core.Completable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -128,10 +132,11 @@ class OmnipodDashAlarmTest {
         val deviceManager: BleDeviceManager = mock()
         whenever(deviceManager.isBluetoothAvailable()).thenReturn(true)
         whenever(deviceManager.ensureBondedIfRequired(any())).thenReturn(true)
-        val bleManager = OmnipodDashBleManagerImpl(logger, podState, mock(), connectionFactory, deviceManager)
-        bleManager.connect().test().assertComplete().assertNoErrors()
+        val bleManager = DashBleManager(logger, podState, mock(), connectionFactory, deviceManager)
+        podEventFlow { bleManager.connect(ConnectionWaitCondition(timeoutMs = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS), it) }.collect()
         val schedulers = TestAapsSchedulers()
-        val manager = OmnipodDashManagerImpl(logger, podState, bleManager, schedulers)
+        // On the thread of the test, as the Rx schedulers of the test had it.
+        val manager = OmnipodDashManagerImpl(logger, podState, bleManager).apply { dispatcher = Dispatchers.Unconfined }
         val history: DashHistory = mock()
         whenever(history.updateFromState(podState)).thenReturn(Completable.complete())
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "2"))

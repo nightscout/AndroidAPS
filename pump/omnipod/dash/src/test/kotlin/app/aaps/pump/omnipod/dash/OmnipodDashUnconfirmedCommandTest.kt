@@ -32,8 +32,11 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.reactivex.rxjava3.core.Completable
-import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -93,8 +96,8 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     /** What the plugin did, in its order. */
     private val steps = mutableListOf<String>()
 
-    private fun podAnswer(): Observable<PodEvent> = Observable.defer {
-        if (podAnswers) Observable.empty() else Observable.error(IllegalStateException("no answer"))
+    private fun podAnswer(): Flow<PodEvent> = flow {
+        if (!podAnswers) throw IllegalStateException("no answer")
     }
 
     @BeforeEach
@@ -114,13 +117,12 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(state.sequenceNumberOfLastProgrammingCommand).thenAnswer { lastProgrammingNumber }
         whenever(state.messageSequenceNumber).thenAnswer { nextNumber }
         whenever(manager.getStatus(any())).thenAnswer {
-            Observable.defer<PodEvent> {
+            flow<PodEvent> {
                 steps += "status read"
                 if (statusReadAnswers) {
                     nextNumber = (nextNumber + 2).toShort()
-                    Observable.empty()
                 } else {
-                    Observable.error(IllegalStateException("no answer to the status read"))
+                    throw IllegalStateException("no answer to the status read")
                 }
             }
         }
@@ -170,7 +172,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(sync.expectedPumpState()).thenAnswer { PumpSync.PumpState(expectedTemp, null, null, profile, "12345") }
         whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { expectedTemp = null; true }
         whenever(manager.stopTempBasal(any())).thenAnswer {
-            podAnswer().doOnSubscribe { steps += "command sent" }.doOnComplete { if (podTakes) delivery = DeliveryStatus.BASAL_ACTIVE }
+            podAnswer().onStart { steps += "command sent" }.onCompletion { if (it == null && podTakes) delivery = DeliveryStatus.BASAL_ACTIVE }
         }
         whenever(manager.silenceAlerts(any())).thenAnswer { podAnswer() }
         whenever(manager.playBeep(any())).thenAnswer { podAnswer() }
@@ -321,7 +323,7 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         var bolusCommands = 0
         whenever(manager.bolus(any(), any(), any())).thenAnswer {
             val units = it.getArgument<Double>(0)
-            podAnswer().doOnSubscribe {
+            podAnswer().onStart {
                 bolusCommands++
                 // The first one is the basal correction
                 if (bolusCommands == 1) plugin.stopBolusDelivering()

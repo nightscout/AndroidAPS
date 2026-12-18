@@ -8,42 +8,42 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
-import io.reactivex.rxjava3.core.Observable
+import kotlinx.coroutines.flow.Flow
 
 interface OmnipodDashManager {
 
     /**
-     * True from the moment [activatePodPart1] or [activatePodPart2] is subscribed until it completes,
-     * fails or is disposed. The activation talks to the pod outside the command queue, so the queue
+     * True from the moment [activatePodPart1] or [activatePodPart2] is collected until it completes,
+     * fails or is cancelled. The activation talks to the pod outside the command queue, so the queue
      * must not use or close the BLE link during this time.
      */
     val isActivationRunning: Boolean
 
-    fun activatePodPart1(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): Observable<PodEvent>
+    fun activatePodPart1(lowReservoirAlertTrigger: AlertTrigger.ReservoirVolumeTrigger?): Flow<PodEvent>
 
-    fun activatePodPart2(basalProgram: BasalProgram, userConfiguredExpirationReminderHours: Long?, userConfiguredExpirationAlarmHours: Long?): Observable<PodEvent>
+    fun activatePodPart2(basalProgram: BasalProgram, userConfiguredExpirationReminderHours: Long?, userConfiguredExpirationAlarmHours: Long?): Flow<PodEvent>
 
-    fun getStatus(type: ResponseType.StatusResponseType): Observable<PodEvent>
+    fun getStatus(type: ResponseType.StatusResponseType): Flow<PodEvent>
 
-    fun setBasalProgram(basalProgram: BasalProgram, hasBasalBeepEnabled: Boolean): Observable<PodEvent>
+    fun setBasalProgram(basalProgram: BasalProgram, hasBasalBeepEnabled: Boolean): Flow<PodEvent>
 
-    fun suspendDelivery(hasBasalBeepEnabled: Boolean): Observable<PodEvent>
+    fun suspendDelivery(hasBasalBeepEnabled: Boolean): Flow<PodEvent>
 
-    fun setTempBasal(rate: Double, durationInMinutes: Short, tempBasalBeeps: Boolean): Observable<PodEvent>
+    fun setTempBasal(rate: Double, durationInMinutes: Short, tempBasalBeeps: Boolean): Flow<PodEvent>
 
-    fun stopTempBasal(hasTempBasalBeepEnabled: Boolean): Observable<PodEvent>
+    fun stopTempBasal(hasTempBasalBeepEnabled: Boolean): Flow<PodEvent>
 
-    fun bolus(units: Double, confirmationBeeps: Boolean, completionBeeps: Boolean): Observable<PodEvent>
+    fun bolus(units: Double, confirmationBeeps: Boolean, completionBeeps: Boolean): Flow<PodEvent>
 
-    fun stopBolus(beep: Boolean): Observable<PodEvent>
+    fun stopBolus(beep: Boolean): Flow<PodEvent>
 
-    fun playBeep(beepType: BeepType): Observable<PodEvent>
+    fun playBeep(beepType: BeepType): Flow<PodEvent>
 
-    fun programAlerts(alertConfigurations: List<AlertConfiguration>): Observable<PodEvent>
+    fun programAlerts(alertConfigurations: List<AlertConfiguration>): Flow<PodEvent>
 
-    fun silenceAlerts(alertTypes: Set<AlertType>): Observable<PodEvent>
+    fun silenceAlerts(alertTypes: Set<AlertType>): Flow<PodEvent>
 
-    fun deactivatePod(): Observable<PodEvent>
+    fun deactivatePod(): Flow<PodEvent>
 
     fun disconnect(closeGatt: Boolean = false)
 
@@ -56,5 +56,5 @@ interface OmnipodDashManager {
      */
     fun removeBond()
 
-    fun connect(stop: StopConnecting): Observable<PodEvent>
+    fun connect(stop: StopConnecting): Flow<PodEvent>
 }

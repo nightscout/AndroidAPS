@@ -9,8 +9,8 @@ import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodBleManager
-import app.aaps.pump.omnipod.common.bledriver.comm.OmnipodDashBleManagerImpl
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
+import app.aaps.pump.omnipod.common.bledriver.comm.DashBleOperations
 import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleDeviceManager
 import app.aaps.pump.omnipod.common.bledriver.comm.central.DashCentralConnectionFactory
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceManager
@@ -97,11 +97,11 @@ object OmnipodDashBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideOmnipodBleManager(
+    fun provideDashBleOperations(
         aapsLogger: AAPSLogger,
         podState: OmnipodDashPodStateManager,
         config: Config,
         bleConnectionFactory: BleConnectionFactory,
         bleDeviceManager: BleDeviceManager
-    ): OmnipodBleManager = OmnipodDashBleManagerImpl(aapsLogger, podState, config, bleConnectionFactory, bleDeviceManager)
+    ): DashBleOperations = DashBleManager(aapsLogger, podState, config, bleConnectionFactory, bleDeviceManager)
 }
