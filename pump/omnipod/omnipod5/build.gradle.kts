@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.metro)
+    id("kotlinx-serialization")
     id("android-module-dependencies")
     id("test-module-dependencies")
     // Robolectric and the Compose test artifacts, for the tests of the certificate screens on the JVM.

@@ -35,7 +35,7 @@ import org.mockito.kotlin.whenever
 import java.nio.ByteBuffer
 
 /**
- * Gson+[Preferences] persistence round-trip for [PersistedO5PodStateManager], with a
+ * JSON + [Preferences] persistence round-trip for [PersistedO5PodStateManager], with a
  * particular focus on [BasalProgram] - it has a custom `segments` property getter
  * (`Collections.unmodifiableList` wrapper), and no other class in this file's persisted
  * state had needed to serialize something with a custom getter before, so this is the
@@ -43,7 +43,7 @@ import java.nio.ByteBuffer
  *
  * [Preferences] is backed here by a single in-memory [String] var rather than individual
  * stubbed return values, so `store()` followed by a fresh manager's `load()` exercises the
- * real Gson serialize/deserialize round trip, not just mock plumbing.
+ * real JSON write and read round trip, not just mock plumbing.
  */
 class PersistedO5PodStateManagerTest : TestBase() {
 
@@ -78,7 +78,7 @@ class PersistedO5PodStateManagerTest : TestBase() {
     }
 
     @Test
-    fun `basalProgram round-trips through Gson via a fresh manager instance`() {
+    fun `basalProgram round-trips through the saved JSON via a fresh manager instance`() {
         val program = BasalProgram(
             listOf(
                 BasalProgram.Segment(0, 24, 100),
@@ -627,7 +627,7 @@ class PersistedO5PodStateManagerTest : TestBase() {
     }
 
     @Test
-    fun `updateFromTriggeredAlertsResponse persists the AlertType-to-Short map through Gson`() {
+    fun `updateFromTriggeredAlertsResponse persists the AlertType-to-Short map in the saved JSON`() {
         val bytes = byteArrayOf(
             0x02, 0x13, 0x01,
             0x00, 0x00,

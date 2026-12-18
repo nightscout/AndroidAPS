@@ -193,6 +193,29 @@ class O5PodStateJsonTest : TestBase() {
     }
 
     @Test
+    fun `a part that cannot be read does not lose the pod`() {
+        val state = read(
+            """
+            {"activationProgress":"COMPLETED","podId":1551035,"ltk":[1,2],
+            "pendingDoseCommand":{"type":"A_TYPE_THAT_IS_NEW","startedAt":1765999500000},
+            "syncedAlertSettings":{"expirationReminderEnabled":"not a boolean"},
+            "triggeredAlertTimes":{"LOW_RESERVOIR":100,"AN_ALERT_THAT_IS_NEW":5},
+            "basalProgram":{"segments":[{"startSlotIndex":0,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":100}]},
+            "activeAlerts":["LOW_RESERVOIR","AN_ALERT_THAT_IS_NEW"],"podStatus":"A_STATUS_THAT_IS_NEW"}
+            """.trimIndent()
+        )
+
+        assertThat(state.podId).isEqualTo(1_551_035L)
+        assertThat(state.ltk).isEqualTo(byteArrayOf(1, 2))
+        assertThat(state.basalProgram!!.segments).containsExactly(BasalProgram.Segment(0, 48, 100))
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(state.syncedAlertSettings).isNull()
+        assertThat(state.triggeredAlertTimes).isNull()
+        assertThat(state.activeAlerts).isNull()
+        assertThat(state.podStatus).isNull()
+    }
+
+    @Test
     fun `an empty state is the state of no pod`() {
         val state = read("{}")
         assertThat(state.activationProgress).isEqualTo(ActivationProgress.NOT_STARTED)

@@ -19,7 +19,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoTriggeredAlert
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
-import java.io.Serializable
+import kotlinx.serialization.Serializable
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
@@ -153,6 +153,7 @@ interface O5PodStateManager {
     /** [SUSPEND] is a stop of all delivery: the one sent before a basal program, or one on its own. */
     enum class PendingDoseType { BOLUS, TEMP_BASAL_START, TEMP_BASAL_CANCEL, BASAL_PROGRAM, SUSPEND }
 
+    @Serializable
     data class PendingDoseCommand(
         val type: PendingDoseType,
         val requestedUnits: Double? = null,
@@ -203,7 +204,7 @@ interface O5PodStateManager {
         /** Ordinary bolus pulses already included in [cumulativeBolusPulsesDelivered].
          *  Saved with each status; completion adds only the remainder. Older files start at zero. */
         val accountedBolusPulses: Int = 0
-    ) : Serializable {
+    ) {
 
         /** Whether this command is the last programming command the pod took. The pod gives 4 bits of the number, so a
          *  stop with the same 4 bits makes it unknown. */
@@ -312,6 +313,7 @@ interface O5PodStateManager {
      *  suspend/resume the user/algorithm caused intentionally). */
     var suspendAlertsEnabled: Boolean
 
+    @Serializable
     data class SyncedAlertSettings(
         val expirationReminderEnabled: Boolean,
         val expirationReminderHours: Int,
@@ -319,7 +321,7 @@ interface O5PodStateManager {
         val expirationAlarmHours: Int,
         val lowReservoirAlertEnabled: Boolean,
         val lowReservoirAlertUnits: Int
-    ) : Serializable
+    )
 
     /** The alert preference values last successfully pushed to the pod - null until
      *  [app.aaps.pump.omnipod.omnipod5.O5PumpPlugin]'s updateAlertConfiguration() first

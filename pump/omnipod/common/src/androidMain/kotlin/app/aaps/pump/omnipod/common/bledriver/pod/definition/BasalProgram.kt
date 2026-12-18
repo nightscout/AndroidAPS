@@ -1,7 +1,6 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.definition
 
 import app.aaps.core.data.time.systemUtcOffsetAt
-import com.google.gson.annotations.SerializedName
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -13,12 +12,7 @@ class BasalProgram(
     segments: List<Segment>
 ) {
 
-    // For O5, which still saves its pod state with Gson: keeps the JSON key "segments" across this field's rename.
-    // Alternate can be removed once all users have upgraded from the O5 beta builds.
-    @SerializedName(value = "segments", alternate = ["mutableSegmentsOrNull"])
-    private var mutableSegmentsOrNull: MutableList<Segment>? = segments.toMutableList()
-    private val mutableSegments: MutableList<Segment>
-        get() = mutableSegmentsOrNull ?: mutableListOf<Segment>().also { mutableSegmentsOrNull = it }
+    private val mutableSegments: MutableList<Segment> = segments.toMutableList()
 
     /** A copy: a change to it does not change the program. */
     val segments: List<Segment> get() = mutableSegments.toList()
