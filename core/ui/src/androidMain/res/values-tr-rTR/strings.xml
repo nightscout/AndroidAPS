@@ -1096,6 +1096,7 @@
     <string name="label_fat_g">Yağ (g)</string>
     <string name="label_protein_g">Protein (g)</string>
     <string name="label_energy_kj">Enerji (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Elinde %1$s yiyeceği yok.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Günlük ayarları</string>
     <string name="resettodefaults">Varsayılanlara sıfırla</string>
