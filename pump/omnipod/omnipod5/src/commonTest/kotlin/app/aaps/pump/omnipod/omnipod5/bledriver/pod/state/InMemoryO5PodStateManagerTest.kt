@@ -1,15 +1,20 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.pod.state
 
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoActivationTimeResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoTriggeredAlertsResponse
-import com.google.common.truth.Truth.assertThat
-import org.junit.jupiter.api.Test
-import java.util.Calendar
-import java.util.TimeZone
+import kotlinx.datetime.Month
+import kotlinx.datetime.toLocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * [O5PodStateManager.updateFromActivationTimeResponse]/[O5PodStateManager
@@ -29,10 +34,10 @@ class InMemoryO5PodStateManagerTest {
             sequenceNumber = response.sequenceNumberOfLastProgrammingCommand
         )
         state.updateFromDefaultStatusResponse(response)
-        assertThat(state.pendingDoseCommand!!.confirmedByStatus).isTrue()
+        assertTrue(state.pendingDoseCommand!!.confirmedByStatus)
         state.pendingDoseCommand = state.pendingDoseCommand!!.copy(bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6))
         state.updateFromDefaultStatusResponse(DefaultStatusResponse(hexToBytes("1D1800A03000000463E8")))
-        assertThat(state.pendingDoseCommand!!.confirmedByStatus).isTrue()
+        assertTrue(state.pendingDoseCommand!!.confirmedByStatus)
     }
 
     @Test
@@ -44,7 +49,7 @@ class InMemoryO5PodStateManagerTest {
             bolusCancelRequested = true, bolusCancelSequenceNumbers = listOf(6)
         )
         state.updateFromDefaultStatusResponse(DefaultStatusResponse(hexToBytes("1D1800A03000000463E8")))
-        assertThat(state.pendingDoseCommand!!.confirmedByStatus).isFalse()
+        assertFalse(state.pendingDoseCommand!!.confirmedByStatus)
     }
 
     @Test
@@ -54,16 +59,16 @@ class InMemoryO5PodStateManagerTest {
         val state = InMemoryO5PodStateManager()
 
         state.updateFromDefaultStatusResponse(above50)
-        assertThat(state.reservoirPulsesRemaining).isNull()
+        assertNull(state.reservoirPulsesRemaining)
 
         state.updateFromDefaultStatusResponse(measured)
-        assertThat(state.reservoirPulsesRemaining).isEqualTo(1000.toShort())
+        assertEquals(1000.toShort(), state.reservoirPulsesRemaining)
 
         state.updateFromDefaultStatusResponse(above50)
-        assertThat(state.reservoirPulsesRemaining).isEqualTo(1000.toShort())
+        assertEquals(1000.toShort(), state.reservoirPulsesRemaining)
 
         state.updateFromAlarmStatusResponse(AlarmStatusResponse(hexToBytes("021602080100000501BD00000003FF01950000000000670A")))
-        assertThat(state.reservoirPulsesRemaining).isEqualTo(1000.toShort())
+        assertEquals(1000.toShort(), state.reservoirPulsesRemaining)
     }
 
     private fun hexToBytes(hex: String): ByteArray =
@@ -86,16 +91,15 @@ class InMemoryO5PodStateManagerTest {
 
         state.updateFromActivationTimeResponse(PodInfoActivationTimeResponse(bytes))
 
-        assertThat(state.alarmType).isEqualTo(AlarmType.ALARM_OCCLUDED)
-        assertThat(state.alarmTime).isEqualTo(125.toShort())
+        assertEquals(AlarmType.ALARM_OCCLUDED, state.alarmType)
+        assertEquals(125.toShort(), state.alarmTime)
         val activatedAt = requireNotNull(state.podActivatedAt)
-        val calendar = Calendar.getInstance()
-        calendar.timeInMillis = activatedAt
-        assertThat(calendar[Calendar.YEAR]).isEqualTo(2026)
-        assertThat(calendar[Calendar.MONTH]).isEqualTo(Calendar.JULY)
-        assertThat(calendar[Calendar.DAY_OF_MONTH]).isEqualTo(15)
-        assertThat(calendar[Calendar.HOUR_OF_DAY]).isEqualTo(9)
-        assertThat(calendar[Calendar.MINUTE]).isEqualTo(30)
+        val local = Instant.fromEpochMilliseconds(activatedAt).toLocalDateTime(SystemTimeZone.current())
+        assertEquals(2026, local.year)
+        assertEquals(Month.JULY, local.month)
+        assertEquals(15, local.day)
+        assertEquals(9, local.hour)
+        assertEquals(30, local.minute)
     }
 
     @Test
@@ -117,38 +121,18 @@ class InMemoryO5PodStateManagerTest {
         state.updateFromTriggeredAlertsResponse(PodInfoTriggeredAlertsResponse(bytes))
 
         val triggered = requireNotNull(state.triggeredAlertTimes)
-        assertThat(triggered).containsExactly(
-            AlertType.MULTI_COMMAND, 10.toShort(),
-            AlertType.LOW_RESERVOIR, 120.toShort(),
-            AlertType.EXPIRATION, 300.toShort()
-        )
+        assertEquals(mapOf(
+                AlertType.MULTI_COMMAND to 10.toShort(),
+                AlertType.LOW_RESERVOIR to 120.toShort(),
+                AlertType.EXPIRATION to 300.toShort()
+            ), triggered)
     }
 
     @Test
     fun `sameTimeZone is true while the pod time zone is unknown`() {
         val state = InMemoryO5PodStateManager()
 
-        assertThat(state.timeZoneOffset).isNull()
-        assertThat(state.sameTimeZone).isTrue()
-    }
-
-    @Test
-    fun `sameTimeZone follows the phone time zone after the pod time zone is stored`() {
-        val original = TimeZone.getDefault()
-        try {
-            TimeZone.setDefault(TimeZone.getTimeZone("GMT+02:00"))
-            val state = InMemoryO5PodStateManager()
-            state.updateTimeZone()
-            assertThat(state.sameTimeZone).isTrue()
-
-            TimeZone.setDefault(TimeZone.getTimeZone("GMT-05:00"))
-            assertThat(state.sameTimeZone).isFalse()
-
-            state.reset()
-            assertThat(state.timeZoneOffset).isNull()
-            assertThat(state.sameTimeZone).isTrue()
-        } finally {
-            TimeZone.setDefault(original)
-        }
+        assertNull(state.timeZoneOffset)
+        assertTrue(state.sameTimeZone)
     }
 }

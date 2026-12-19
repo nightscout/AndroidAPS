@@ -50,6 +50,7 @@ on:
       - 'pump/omnipod/common/**'
       - 'pump/omnipod/dash/**'
       - 'pump/omnipod/emulator/**'
+      - 'pump/omnipod/omnipod5/**'
       - 'pump/common/**'
       - 'implementation/**'
       - 'ui/**'
@@ -75,6 +76,7 @@ on:
       - 'pump/omnipod/common/**'
       - 'pump/omnipod/dash/**'
       - 'pump/omnipod/emulator/**'
+      - 'pump/omnipod/omnipod5/**'
       - 'pump/common/**'
       - 'implementation/**'
       - 'ui/**'
@@ -243,7 +245,7 @@ jobs:
             :pump:equil:iosSimulatorArm64Test :pump:equil:protocol:iosSimulatorArm64Test \
             :pump:equil:emulator:iosSimulatorArm64Test \
             :pump:omnipod:common:iosSimulatorArm64Test :pump:omnipod:dash:iosSimulatorArm64Test \
-            :pump:omnipod:emulator:iosSimulatorArm64Test \
+            :pump:omnipod:emulator:iosSimulatorArm64Test :pump:omnipod:omnipod5:iosSimulatorArm64Test \
             :pump:common:iosSimulatorArm64Test \
             :shared:clientbindings:iosSimulatorArm64Test :shared:impl:iosSimulatorArm64Test \
             :ui:iosSimulatorArm64Test :workflow:iosSimulatorArm64Test \
@@ -305,6 +307,7 @@ jobs:
           check ":pump:omnipod:common" pump/omnipod/common
           check ":pump:omnipod:dash" pump/omnipod/dash
           check ":pump:omnipod:emulator" pump/omnipod/emulator
+          check ":pump:omnipod:omnipod5" pump/omnipod/omnipod5
           check ":pump:common" pump/common
           check ":shared:clientbindings" shared/clientbindings
           check ":shared:impl" shared/impl
@@ -373,6 +376,7 @@ jobs:
             pump/omnipod/common/build/test-results/iosSimulatorArm64Test/**
             pump/omnipod/dash/build/test-results/iosSimulatorArm64Test/**
             pump/omnipod/emulator/build/test-results/iosSimulatorArm64Test/**
+            pump/omnipod/omnipod5/build/test-results/iosSimulatorArm64Test/**
             pump/common/build/test-results/iosSimulatorArm64Test/**
             shared/*/build/test-results/iosSimulatorArm64Test/**
             ui/build/test-results/iosSimulatorArm64Test/**

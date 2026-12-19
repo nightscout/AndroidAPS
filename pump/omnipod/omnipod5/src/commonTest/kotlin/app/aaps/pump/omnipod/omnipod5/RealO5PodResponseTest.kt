@@ -12,8 +12,10 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.NakResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoTriggeredAlertsResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
-import com.google.common.truth.Truth.assertThat
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * The answers of two real Omnipod 5 pods, parsed the way the driver parses them.
@@ -50,15 +52,15 @@ class RealO5PodResponseTest {
         minutes: Int,
         bolusPulsesRemaining: Int = 0
     ) {
-        assertThat(deliveryStatus).isEqualTo(delivery)
-        assertThat(podStatus).isEqualTo(pod)
-        assertThat(totalPulsesDelivered.toInt()).isEqualTo(totalPulses)
-        assertThat(sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(lastProgrammingSequence)
-        assertThat(this.bolusPulsesRemaining.toInt()).isEqualTo(bolusPulsesRemaining)
-        assertThat(minutesSinceActivation.toInt()).isEqualTo(minutes)
-        assertThat(activeAlerts).isEmpty()
+        assertEquals(delivery, deliveryStatus)
+        assertEquals(pod, podStatus)
+        assertEquals(totalPulses, totalPulsesDelivered.toInt())
+        assertEquals(lastProgrammingSequence, sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(bolusPulsesRemaining, this.bolusPulsesRemaining.toInt())
+        assertEquals(minutes, minutesSinceActivation.toInt())
+        assertTrue(activeAlerts.isEmpty())
         // A pod reports its reservoir only below 50 U. Above that it is 1023 pulses.
-        assertThat(reservoirPulsesRemaining.toInt()).isEqualTo(RESERVOIR_ABOVE_50_UNITS)
+        assertEquals(RESERVOIR_ABOVE_50_UNITS, reservoirPulsesRemaining.toInt())
     }
 
     // ---- Pod B, firmware 7.5.1: the activation ---------------------------------------------------------------------
@@ -68,17 +70,17 @@ class RealO5PodResponseTest {
         // The answer to "get version". Its last four bytes, the id the pod got in the command, are set to zero.
         val response = ResponseUtil.parseResponse(bytes("011507050102000305020e993e910001fc940000000000")) as VersionResponse
 
-        assertThat(response.messageLength.toInt()).isEqualTo(21)
-        assertThat(response.firmwareVersionMajor.toInt()).isEqualTo(7)
-        assertThat(response.firmwareVersionMinor.toInt()).isEqualTo(5)
-        assertThat(response.firmwareVersionInterim.toInt()).isEqualTo(1)
-        assertThat(response.bleVersionMajor.toInt()).isEqualTo(2)
-        assertThat(response.bleVersionMinor.toInt()).isEqualTo(0)
-        assertThat(response.bleVersionInterim.toInt()).isEqualTo(3)
-        assertThat(response.productId.toInt()).isEqualTo(5)
-        assertThat(response.podStatus).isEqualTo(PodStatus.FILLED)
-        assertThat(response.lotNumber).isEqualTo(244924049L)
-        assertThat(response.podSequenceNumber).isEqualTo(130196L)
+        assertEquals(21, response.messageLength.toInt())
+        assertEquals(7, response.firmwareVersionMajor.toInt())
+        assertEquals(5, response.firmwareVersionMinor.toInt())
+        assertEquals(1, response.firmwareVersionInterim.toInt())
+        assertEquals(2, response.bleVersionMajor.toInt())
+        assertEquals(0, response.bleVersionMinor.toInt())
+        assertEquals(3, response.bleVersionInterim.toInt())
+        assertEquals(5, response.productId.toInt())
+        assertEquals(PodStatus.FILLED, response.podStatus)
+        assertEquals(244924049L, response.lotNumber)
+        assertEquals(130196L, response.podSequenceNumber)
     }
 
     @Test
@@ -86,27 +88,27 @@ class RealO5PodResponseTest {
         // The answer to "set unique id". Its last four bytes, the new pod id, are set to zero.
         val response = ResponseUtil.parseResponse(bytes("011b13881008340a5007050102000305030e993e910001fc9400000000")) as SetUniqueIdResponse
 
-        assertThat(response.messageLength.toInt()).isEqualTo(27)
-        assertThat(response.pulseVolumeInTenThousandthMicroLiter.toInt()).isEqualTo(5000)
-        assertThat(response.pumpRate.toInt()).isEqualTo(16)
-        assertThat(response.primePumpRate.toInt()).isEqualTo(8)
-        assertThat(response.numberOfEngagingClutchDrivePulses.toInt()).isEqualTo(52)
-        assertThat(response.numberOfPrimePulses.toInt()).isEqualTo(10)
-        assertThat(response.podExpirationTimeInHours.toInt()).isEqualTo(80)
-        assertThat(response.firmwareVersionMajor.toInt()).isEqualTo(7)
-        assertThat(response.firmwareVersionMinor.toInt()).isEqualTo(5)
-        assertThat(response.firmwareVersionInterim.toInt()).isEqualTo(1)
-        assertThat(response.bleVersionMajor.toInt()).isEqualTo(2)
-        assertThat(response.bleVersionMinor.toInt()).isEqualTo(0)
-        assertThat(response.bleVersionInterim.toInt()).isEqualTo(3)
-        assertThat(response.productId.toInt()).isEqualTo(5)
-        assertThat(response.podStatus).isEqualTo(PodStatus.UID_SET)
-        assertThat(response.lotNumber).isEqualTo(244924049L)
-        assertThat(response.podSequenceNumber).isEqualTo(130196L)
+        assertEquals(27, response.messageLength.toInt())
+        assertEquals(5000, response.pulseVolumeInTenThousandthMicroLiter.toInt())
+        assertEquals(16, response.pumpRate.toInt())
+        assertEquals(8, response.primePumpRate.toInt())
+        assertEquals(52, response.numberOfEngagingClutchDrivePulses.toInt())
+        assertEquals(10, response.numberOfPrimePulses.toInt())
+        assertEquals(80, response.podExpirationTimeInHours.toInt())
+        assertEquals(7, response.firmwareVersionMajor.toInt())
+        assertEquals(5, response.firmwareVersionMinor.toInt())
+        assertEquals(1, response.firmwareVersionInterim.toInt())
+        assertEquals(2, response.bleVersionMajor.toInt())
+        assertEquals(0, response.bleVersionMinor.toInt())
+        assertEquals(3, response.bleVersionInterim.toInt())
+        assertEquals(5, response.productId.toInt())
+        assertEquals(PodStatus.UID_SET, response.podStatus)
+        assertEquals(244924049L, response.lotNumber)
+        assertEquals(130196L, response.podSequenceNumber)
     }
 
     @Test
-    fun `a new pod with its id, before the priming`() {
+    fun `a new pod with its id before the priming`() {
         // The answers to the two alert settings of the first part of the activation. Each one moves the sequence of
         // the last programming command.
         status("1d0300005000000003ff").shows(DeliveryStatus.SUSPENDED, PodStatus.UID_SET, totalPulses = 0, lastProgrammingSequence = 10, minutes = 0)
@@ -114,7 +116,7 @@ class RealO5PodResponseTest {
     }
 
     @Test
-    fun `the priming runs, and its end`() {
+    fun `the priming runs and then ends`() {
         // The answer to the priming bolus: 52 pulses to give.
         status("1d4400007034000003ff").shows(
             DeliveryStatus.PRIMING, PodStatus.ENGAGING_CLUTCH_DRIVE, totalPulses = 0, lastProgrammingSequence = 14, minutes = 0, bolusPulsesRemaining = 52
@@ -127,7 +129,7 @@ class RealO5PodResponseTest {
     }
 
     @Test
-    fun `the basal program is set, and the cannula is filled`() {
+    fun `the basal program is set and the cannula is filled`() {
         // The answers to the basal program and to the alert setting of the second part of the activation.
         status("1d1600169000000007ff").shows(DeliveryStatus.BASAL_ACTIVE, PodStatus.BASAL_PROGRAM_SET, totalPulses = 45, lastProgrammingSequence = 2, minutes = 1)
         status("1d160016a000000007ff").shows(DeliveryStatus.BASAL_ACTIVE, PodStatus.BASAL_PROGRAM_SET, totalPulses = 45, lastProgrammingSequence = 4, minutes = 1)
@@ -159,7 +161,7 @@ class RealO5PodResponseTest {
     }
 
     @Test
-    fun `a bolus during a temp basal, and its end`() {
+    fun `a bolus during a temp basal and its end`() {
         // The answer to a bolus of 0.35 U: 7 pulses to give.
         status("1d6800e6e007001463ff").shows(
             DeliveryStatus.BOLUS_AND_TEMP_BASAL_ACTIVE, PodStatus.RUNNING_ABOVE_MIN_VOLUME, totalPulses = 461, lastProgrammingSequence = 12, minutes = 1304,
@@ -188,14 +190,14 @@ class RealO5PodResponseTest {
         // its reservoir.
         val response = status("1d2901c440000440d7ab")
 
-        assertThat(response.deliveryStatus).isEqualTo(DeliveryStatus.TEMP_BASAL_ACTIVE)
-        assertThat(response.podStatus).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
-        assertThat(response.totalPulsesDelivered.toInt()).isEqualTo(904)
-        assertThat(response.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(8)
-        assertThat(response.bolusPulsesRemaining.toInt()).isEqualTo(0)
-        assertThat(response.activeAlerts).containsExactly(AlertType.USER_SET_EXPIRATION)
-        assertThat(response.minutesSinceActivation.toInt()).isEqualTo(4149)
-        assertThat(response.reservoirPulsesRemaining.toInt()).isEqualTo(939)
+        assertEquals(DeliveryStatus.TEMP_BASAL_ACTIVE, response.deliveryStatus)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, response.podStatus)
+        assertEquals(904, response.totalPulsesDelivered.toInt())
+        assertEquals(8, response.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(0, response.bolusPulsesRemaining.toInt())
+        assertEquals(listOf(AlertType.USER_SET_EXPIRATION), response.activeAlerts.toList())
+        assertEquals(4149, response.minutesSinceActivation.toInt())
+        assertEquals(939, response.reservoirPulsesRemaining.toInt())
     }
 
     @Test
@@ -204,9 +206,9 @@ class RealO5PodResponseTest {
         // reminder has a time: 4139 minutes, which is 3 hours before the pod is 72 hours old, as the user had set it.
         val response = ResponseUtil.parseResponse(bytes("0213010000000000000000102b0000000000000000")) as PodInfoTriggeredAlertsResponse
 
-        assertThat(response.messageLength.toInt()).isEqualTo(19)
-        assertThat(response.alertActivations[AlertType.USER_SET_EXPIRATION]?.toInt()).isEqualTo(4139)
-        assertThat(response.alertActivations.filterKeys { it != AlertType.USER_SET_EXPIRATION }.values.map { it.toInt() }.toSet()).containsExactly(0)
+        assertEquals(19, response.messageLength.toInt())
+        assertEquals(4139, response.alertActivations[AlertType.USER_SET_EXPIRATION]?.toInt())
+        assertEquals(listOf(0), (response.alertActivations.filterKeys { it != AlertType.USER_SET_EXPIRATION }.values.map { it.toInt() }.toSet()).toList())
     }
 
     @Test
@@ -215,40 +217,40 @@ class RealO5PodResponseTest {
         // pod. The pod went on as before.
         val response = ResponseUtil.parseResponse(bytes("0603070009")) as NakResponse
 
-        assertThat(response.messageLength.toInt()).isEqualTo(3)
-        assertThat(response.nakErrorType).isEqualTo(NakErrorType.ILLEGAL_PARAM)
-        assertThat(response.alarmType).isEqualTo(AlarmType.NONE)
-        assertThat(response.podStatus).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
-        assertThat(response.securityNakSyncCount.toInt()).isEqualTo(0)
+        assertEquals(3, response.messageLength.toInt())
+        assertEquals(NakErrorType.ILLEGAL_PARAM, response.nakErrorType)
+        assertEquals(AlarmType.NONE, response.alarmType)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, response.podStatus)
+        assertEquals(0, response.securityNakSyncCount.toInt())
     }
 
     @Test
-    fun `a temp basal sent while another one runs is a fault, not a NAK`() {
+    fun `a temp basal sent while another one runs is a fault and no NAK`() {
         // The driver cancels a running temp basal before it sends a new one. A test build left the cancel out: the pod
         // did not refuse the command, it stopped for good with fault 0x31. The last status answer before it:
         val before = status("1d2901dc780004440b7b")
-        assertThat(before.deliveryStatus).isEqualTo(DeliveryStatus.TEMP_BASAL_ACTIVE)
-        assertThat(before.totalPulsesDelivered.toInt()).isEqualTo(952)
-        assertThat(before.minutesSinceActivation.toInt()).isEqualTo(4354)
+        assertEquals(DeliveryStatus.TEMP_BASAL_ACTIVE, before.deliveryStatus)
+        assertEquals(952, before.totalPulsesDelivered.toInt())
+        assertEquals(4354, before.minutesSinceActivation.toInt())
 
         // The answer to the second temp basal, 10 minutes later.
         val fault = ResponseUtil.parseResponse(bytes("0216020d0000000903ba31110c0379110c0800090000fc8a")) as AlarmStatusResponse
 
-        assertThat(fault.messageLength.toInt()).isEqualTo(22)
-        assertThat(fault.podStatus).isEqualTo(PodStatus.ALARM)
-        assertThat(fault.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
-        assertThat(fault.alarmType).isEqualTo(AlarmType.ALARM_ILLEGAL_PUMP_STATE)
-        assertThat(fault.alarmTime.toInt()).isEqualTo(4364)
-        assertThat(fault.minutesSinceActivation.toInt()).isEqualTo(4364)
-        assertThat(fault.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(9)
-        assertThat(fault.totalPulsesDelivered.toInt()).isEqualTo(954)
-        assertThat(fault.bolusPulsesRemaining.toInt()).isEqualTo(0)
-        assertThat(fault.reservoirPulsesRemaining.toInt()).isEqualTo(889)
-        assertThat(fault.activeAlerts).containsExactly(AlertType.USER_SET_EXPIRATION)
-        assertThat(fault.occlusionAlarm).isFalse()
-        assertThat(fault.podStatusWhenAlarmOccurred).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
+        assertEquals(22, fault.messageLength.toInt())
+        assertEquals(PodStatus.ALARM, fault.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, fault.deliveryStatus)
+        assertEquals(AlarmType.ALARM_ILLEGAL_PUMP_STATE, fault.alarmType)
+        assertEquals(4364, fault.alarmTime.toInt())
+        assertEquals(4364, fault.minutesSinceActivation.toInt())
+        assertEquals(9, fault.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(954, fault.totalPulsesDelivered.toInt())
+        assertEquals(0, fault.bolusPulsesRemaining.toInt())
+        assertEquals(889, fault.reservoirPulsesRemaining.toInt())
+        assertEquals(listOf(AlertType.USER_SET_EXPIRATION), fault.activeAlerts.toList())
+        assertFalse(fault.occlusionAlarm)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, fault.podStatusWhenAlarmOccurred)
         // The reference the alarm screen showed for this fault.
-        assertThat(fault.pdmRef).isEqualTo("19-00972-04744-049")
+        assertEquals("19-00972-04744-049", fault.pdmRef)
     }
 
     @Test
@@ -257,13 +259,13 @@ class RealO5PodResponseTest {
         // answers with its alarm status, and that answer says the pod is deactivated.
         val response = ResponseUtil.parseResponse(bytes("0216020f0000000103ba31110c037911190800090000fc8a")) as AlarmStatusResponse
 
-        assertThat(response.podStatus).isEqualTo(PodStatus.DEACTIVATED)
-        assertThat(response.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
-        assertThat(response.alarmType).isEqualTo(AlarmType.ALARM_ILLEGAL_PUMP_STATE)
-        assertThat(response.alarmTime.toInt()).isEqualTo(4364)
-        assertThat(response.minutesSinceActivation.toInt()).isEqualTo(4377)
-        assertThat(response.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(1)
-        assertThat(response.totalPulsesDelivered.toInt()).isEqualTo(954)
+        assertEquals(PodStatus.DEACTIVATED, response.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, response.deliveryStatus)
+        assertEquals(AlarmType.ALARM_ILLEGAL_PUMP_STATE, response.alarmType)
+        assertEquals(4364, response.alarmTime.toInt())
+        assertEquals(4377, response.minutesSinceActivation.toInt())
+        assertEquals(1, response.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(954, response.totalPulsesDelivered.toInt())
     }
 
     private companion object {

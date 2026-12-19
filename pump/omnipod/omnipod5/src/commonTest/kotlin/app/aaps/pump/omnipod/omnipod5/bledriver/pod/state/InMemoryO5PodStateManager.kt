@@ -1,6 +1,8 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.pod.state
 
 import app.aaps.core.data.time.CalendarTime
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.pump.omnipod.common.bledriver.comm.pair.PairResult
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
@@ -18,8 +20,8 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
-import java.util.TimeZone
-import java.util.concurrent.atomic.AtomicInteger
+import app.aaps.pump.omnipod.omnipod5.util.nowMillis
+import kotlin.concurrent.Volatile
 
 /**
  * A pod state in memory, for tests. The app uses [PersistedO5PodStateManager]. It is in the test sources, so the driver
@@ -30,15 +32,11 @@ class InMemoryO5PodStateManager : O5PodStateManager {
     @Volatile override var bluetoothConnectionState: O5PodStateManager.BluetoothConnectionState =
         O5PodStateManager.BluetoothConnectionState.DISCONNECTED
 
-    private val connectionAttemptsCounter = AtomicInteger(0)
-    override var connectionAttempts: Int
-        get() = connectionAttemptsCounter.get()
-        set(value) { connectionAttemptsCounter.set(value) }
+    /** One lock for the object, as its monitor was for `@Synchronized`. */
+    private val lock = AapsLock()
 
-    private val successfulConnectionsCounter = AtomicInteger(0)
-    override var successfulConnections: Int
-        get() = successfulConnectionsCounter.get()
-        set(value) { successfulConnectionsCounter.set(value) }
+    @Volatile override var connectionAttempts: Int = 0
+    @Volatile override var successfulConnections: Int = 0
 
     @Volatile override var bluetoothAddress: String? = null
     @Volatile override var controllerId: Long? = null
@@ -159,49 +157,51 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         bleVersion = SoftwareVersion(response.bleVersionMajor, response.bleVersionMinor, response.bleVersionInterim)
         lotNumber = response.lotNumber
         podSequenceNumber = response.podSequenceNumber
-        lastStatusResponseReceived = System.currentTimeMillis()
+        lastStatusResponseReceived = nowMillis()
     }
 
-    @Synchronized
     override fun updateFromDefaultStatusResponse(response: DefaultStatusResponse) {
-        val previousUpdate = lastStatusResponseReceived
-        val now = System.currentTimeMillis()
-        totalPulsesDelivered = response.totalPulsesDelivered
-        updatePendingBolus(response.sequenceNumberOfLastProgrammingCommand, response.deliveryStatus, response.bolusPulsesRemaining)
-        basalExpected = nextBasalExpected(previousUpdate, now)
-        podStatus = response.podStatus
-        deliveryStatus = response.deliveryStatus
-        bolusPulsesRemaining = response.bolusPulsesRemaining
-        if (response.reservoirPulsesRemaining < 1023) {
-            reservoirPulsesRemaining = response.reservoirPulsesRemaining
+        lock.withLock {
+            val previousUpdate = lastStatusResponseReceived
+            val now = nowMillis()
+            totalPulsesDelivered = response.totalPulsesDelivered
+            updatePendingBolus(response.sequenceNumberOfLastProgrammingCommand, response.deliveryStatus, response.bolusPulsesRemaining)
+            basalExpected = nextBasalExpected(previousUpdate, now)
+            podStatus = response.podStatus
+            deliveryStatus = response.deliveryStatus
+            bolusPulsesRemaining = response.bolusPulsesRemaining
+            if (response.reservoirPulsesRemaining < 1023) {
+                reservoirPulsesRemaining = response.reservoirPulsesRemaining
+            }
+            activeAlerts = response.activeAlerts
+            minutesSinceActivation = response.minutesSinceActivation
+            sequenceNumberOfLastProgrammingCommand = response.sequenceNumberOfLastProgrammingCommand
+            lastStatusResponseReceived = now
         }
-        activeAlerts = response.activeAlerts
-        minutesSinceActivation = response.minutesSinceActivation
-        sequenceNumberOfLastProgrammingCommand = response.sequenceNumberOfLastProgrammingCommand
-        lastStatusResponseReceived = now
     }
 
-    @Synchronized
     override fun updateFromAlarmStatusResponse(response: AlarmStatusResponse) {
-        podStatus = response.podStatus
-        deliveryStatus = response.deliveryStatus
-        totalPulsesDelivered = response.totalPulsesDelivered
-        bolusPulsesRemaining = response.bolusPulsesRemaining
-        if (response.reservoirPulsesRemaining < 1023) {
-            reservoirPulsesRemaining = response.reservoirPulsesRemaining
+        lock.withLock {
+            podStatus = response.podStatus
+            deliveryStatus = response.deliveryStatus
+            totalPulsesDelivered = response.totalPulsesDelivered
+            bolusPulsesRemaining = response.bolusPulsesRemaining
+            if (response.reservoirPulsesRemaining < 1023) {
+                reservoirPulsesRemaining = response.reservoirPulsesRemaining
+            }
+            activeAlerts = response.activeAlerts
+            minutesSinceActivation = response.minutesSinceActivation
+            sequenceNumberOfLastProgrammingCommand = response.sequenceNumberOfLastProgrammingCommand
+            updatePendingBolus(response.sequenceNumberOfLastProgrammingCommand, response.deliveryStatus, response.bolusPulsesRemaining)
+            alarmType = response.alarmType
+            alarmTime = response.alarmTime
+            // Later responses can change the diagnostic snapshot used in the reference.
+            if (pdmRef == null) pdmRef = response.pdmRef
+            occlusionAlarm = response.occlusionAlarm
+            podStatusWhenAlarmOccurred = response.podStatusWhenAlarmOccurred
+            rssi = response.rssi
+            lastStatusResponseReceived = nowMillis()
         }
-        activeAlerts = response.activeAlerts
-        minutesSinceActivation = response.minutesSinceActivation
-        sequenceNumberOfLastProgrammingCommand = response.sequenceNumberOfLastProgrammingCommand
-        updatePendingBolus(response.sequenceNumberOfLastProgrammingCommand, response.deliveryStatus, response.bolusPulsesRemaining)
-        alarmType = response.alarmType
-        alarmTime = response.alarmTime
-        // Later responses can change the diagnostic snapshot used in the reference.
-        if (pdmRef == null) pdmRef = response.pdmRef
-        occlusionAlarm = response.occlusionAlarm
-        podStatusWhenAlarmOccurred = response.podStatusWhenAlarmOccurred
-        rssi = response.rssi
-        lastStatusResponseReceived = System.currentTimeMillis()
     }
 
     private fun updatePendingBolus(sequence: Short, status: DeliveryStatus, remaining: Short) {
@@ -232,22 +232,23 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         podStatus = response.podStatus
         lotNumber = response.lotNumber
         podSequenceNumber = response.podSequenceNumber
-        lastStatusResponseReceived = System.currentTimeMillis()
+        lastStatusResponseReceived = nowMillis()
     }
 
-    @Synchronized
     override fun completeBolus(startedAt: Long, requestedUnits: Double, deliveredUnits: Double, deliveredPulses: Short?) {
-        val alreadyCompleted = lastBolusStartTime == startedAt && lastBolusDeliveredUnits != null
-        val pending = pendingDoseCommand?.takeIf { it.startedAt == startedAt }
-        if (!alreadyCompleted && deliveredPulses != null && pending?.isBasalCorrection != true) {
-            val remainder = (deliveredPulses.toInt() - (pending?.accountedBolusPulses ?: 0)).coerceAtLeast(0)
-            cumulativeBolusPulsesDelivered = ((cumulativeBolusPulsesDelivered ?: 0) + remainder).toShort()
-        }
-        lastBolusStartTime = startedAt
-        lastBolusRequestedUnits = requestedUnits
-        lastBolusDeliveredUnits = deliveredUnits
-        if (pendingDoseCommand?.startedAt == startedAt) {
-            pendingDoseCommand = null
+        lock.withLock {
+            val alreadyCompleted = lastBolusStartTime == startedAt && lastBolusDeliveredUnits != null
+            val pending = pendingDoseCommand?.takeIf { it.startedAt == startedAt }
+            if (!alreadyCompleted && deliveredPulses != null && pending?.isBasalCorrection != true) {
+                val remainder = (deliveredPulses.toInt() - (pending?.accountedBolusPulses ?: 0)).coerceAtLeast(0)
+                cumulativeBolusPulsesDelivered = ((cumulativeBolusPulsesDelivered ?: 0) + remainder).toShort()
+            }
+            lastBolusStartTime = startedAt
+            lastBolusRequestedUnits = requestedUnits
+            lastBolusDeliveredUnits = deliveredUnits
+            if (pendingDoseCommand?.startedAt == startedAt) {
+                pendingDoseCommand = null
+            }
         }
     }
 
@@ -255,8 +256,8 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         val retainedControllerId = controllerId
         val retainedNextPodId = podId?.let(O5IdRotation::nextPodId) ?: nextPodId
         bluetoothConnectionState = O5PodStateManager.BluetoothConnectionState.DISCONNECTED
-        connectionAttemptsCounter.set(0)
-        successfulConnectionsCounter.set(0)
+        connectionAttempts = 0
+        successfulConnections = 0
         bluetoothAddress = null
         controllerId = retainedControllerId
         podId = null

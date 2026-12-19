@@ -55,6 +55,12 @@ kotlin {
                 implementation(libs.jetbrains.compose.ui.tooling)
             }
         }
+        // The tests that run on every target, also on the iOS simulator (ios-ci).
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         // Hand written rather than taken from test-module-dependencies and compose-test-module-dependencies, which
         // apply com.android.library and so cannot be used here.
         getByName("androidHostTest") {
