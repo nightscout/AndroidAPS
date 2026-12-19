@@ -14,14 +14,12 @@ import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.PluginConstraints
-import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
-import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
@@ -130,11 +128,8 @@ import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.pump.omnipod.omnipod5.ui.compose.OmnipodO5ComposeContent
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -187,9 +182,6 @@ private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
  * recoverable instead of silently lost; see [O5PodStateManager]'s class doc for why this
  * doesn't need a Dash-style persisted command ledger to do so.
  */
-@ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
-@PumpDriver
-@IntKey(1085)
 @SingleIn(AppScope::class)
 class O5PumpPlugin @Inject constructor(
     aapsLogger: AAPSLogger,

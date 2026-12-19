@@ -27,11 +27,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import androidx.lifecycle.ViewModel
 import app.aaps.core.interfaces.rx.bus.RxBus
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
 
 /**
  * The pod wizard of Omnipod 5: activation (pairing, priming, cannula) and deactivation.
@@ -41,8 +37,6 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
  * took.
  */
 @Stable
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-@ViewModelKey
 class O5OmnipodWizardViewModel @Inject constructor(
     private val o5PumpPlugin: O5PumpPlugin,
     private val podStateManager: O5PodStateManager,

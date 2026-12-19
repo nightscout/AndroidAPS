@@ -19,7 +19,6 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
@@ -36,7 +35,6 @@ annotation class OmnipodO5Central
  * The radio of the Omnipod 5 driver. It talks through Bluetooth version 2 ([BleCentral]). With the emulator on, only
  * the central is another one, so the driver cannot tell an emulated pod from a real one.
  */
-@ContributesTo(AppScope::class)
 @BindingContainer
 object O5RadioBindings {
 
