@@ -170,11 +170,11 @@ private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
  * part of the persisted pod state) and [reconcilePendingDose] - run at the end of every
  * [getPumpStatus] call - resolves it on the next successful status read. Regular status
  * reads are driven by the loop cycle and `KeepAliveWorker` (like Dash), so the pod stays
- * disconnected between cycles. Two timers run on top of that:
- *  - [statusChecker] only queues an extra read when a
+ * disconnected between cycles. Two loops run on top of that:
+ *  - [armStatusChecker] only queues an extra read when a
  *    [O5PodStateManager.pendingDoseCommand] is still outstanding (see
  *    [refreshStatusOnUnacknowledgedCommands]), and stops itself once the marker is cleared.
- *  - [housekeepingChecker] runs every minute while the plugin runs, but uses stored state
+ *  - [housekeeping] runs every minute while the plugin runs, but uses stored state
  *    only and never connects to the pod. It tells AAPS that no insulin is going in while no
  *    pod is running ([createFakeTBRWhenNoActivePod]) and posts the periodic pod warnings
  *    ([updatePodWarnings]), like the Dash status tick does.
@@ -1296,7 +1296,7 @@ class O5PumpPlugin @Inject constructor(
         if (!podStateManager.isActivationCompleted) null
         else podStateManager.basalProgram?.hourlyRates()?.mapIndexed { hour, rate -> Profile.ProfileValue(T.hours(hour.toLong()).secs().toInt(), rate) }
 
-    override fun clearAllTables() = o5HistoryDatabase.clearAllTables()
+    override fun clearAllTables() = runBlocking { o5HistoryDatabase.historyRecordDao().deleteAll() }
 
 
     private val _lastDataTime = MutableStateFlow(0L)

@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.omnipod5.ui.compose
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -11,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
@@ -28,7 +26,7 @@ import app.aaps.pump.omnipod.common.ui.compose.OmnipodPodHistoryScreen
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.ui.O5CredentialImportViewModel
-import app.aaps.pump.omnipod.omnipod5.ui.O5CredentialImportWebViewScreen
+import app.aaps.pump.omnipod.omnipod5.ui.O5CredentialWebImport
 import app.aaps.pump.omnipod.omnipod5.ui.wizard.compose.O5OmnipodWizardViewModel
 
 class OmnipodO5ComposeContent(
@@ -64,10 +62,7 @@ class OmnipodO5ComposeContent(
             activationNeedsExtraContent = { O5RegistrationData.pickControllerId == 0L },
             showExtraContentForHistory = true,
             credentialImportContent = { onImported, onBack ->
-                val context = LocalContext.current
                 val title = stringResource(Omnipod5Strings.omnipod_5_certificate_store_import)
-                val importedMessage = stringResource(Omnipod5Strings.omnipod_5_certificate_imported)
-                val importErrorMessage = stringResource(Omnipod5Strings.omnipod_5_certificate_import_error)
                 LaunchedEffect(Unit) {
                     setToolbarConfig(
                         ToolbarConfig(
@@ -81,17 +76,11 @@ class OmnipodO5ComposeContent(
                         )
                     )
                 }
-                O5CredentialImportWebViewScreen(
+                O5CredentialWebImport(
                     url = stringResource(Omnipod5Strings.omnipod_5_login),
                     onImportCredential = credentialViewModel::importFromWebMessage,
-                    onImported = {
-                        Toast.makeText(context, importedMessage, Toast.LENGTH_LONG).show()
-                        onImported()
-                    },
-                    onFailed = { throwable ->
-                        credentialViewModel.importError(throwable)
-                        Toast.makeText(context, importErrorMessage, Toast.LENGTH_LONG).show()
-                    }
+                    onImported = onImported,
+                    onFailed = credentialViewModel::importError
                 )
             },
             extraContent = { onBack ->

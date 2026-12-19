@@ -23,6 +23,7 @@ import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
+import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.generatedTextResolver
@@ -858,10 +859,12 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `database reset clears the O5 history through OwnDatabasePlugin`() {
         val databasePlugin: OwnDatabasePlugin = plugin
+        val dao = mock<HistoryRecordDao>()
+        whenever(historyDatabase.historyRecordDao()).thenReturn(dao)
 
         databasePlugin.clearAllTables()
 
-        verify(historyDatabase).clearAllTables()
+        verifyBlocking(dao) { deleteAll() }
     }
 
 

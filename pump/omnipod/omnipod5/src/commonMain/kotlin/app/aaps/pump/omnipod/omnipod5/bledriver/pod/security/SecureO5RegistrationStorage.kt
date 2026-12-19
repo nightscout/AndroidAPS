@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonNull
 
 /**
  * Persists O5 registration (credential) data across app restarts, encrypted at rest via
- * [AndroidKeystoreAesCipher] - the persistence-layer counterpart to
+ * the platform's [O5RegistrationCipher] (Android: `AndroidKeystoreAesCipher`) - the persistence-layer counterpart to
  * [app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData]'s in-memory
  * registry, mirroring OmnipodKit's O5CertificateKeychain.swift.
  *

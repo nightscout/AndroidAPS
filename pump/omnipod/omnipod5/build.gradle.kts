@@ -15,7 +15,8 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// The Omnipod 5 driver. Its code moves from androidMain to commonMain step by step.
+// The Omnipod 5 driver. Its code is in commonMain. androidMain holds the Android ports: the Keystore, the web view
+// of the certificate import, the history file and the Android registration (O5AndroidRegistration).
 kotlin {
     android {
         namespace = "app.aaps.pump.omnipod.omnipod5"

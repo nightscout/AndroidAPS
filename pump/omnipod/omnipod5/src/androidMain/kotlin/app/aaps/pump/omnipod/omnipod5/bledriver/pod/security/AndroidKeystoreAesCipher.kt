@@ -34,17 +34,6 @@ import dev.zacsweers.metro.binding
  * caveat that applies to compiled-but-unexecuted code applies doubly here - please verify
  * this actually round-trips correctly on a real device/emulator before relying on it.
  */
-/**
- * Narrow encrypt/decrypt contract, extracted purely so [SecureO5RegistrationStorage]'s
- * surrounding logic (serialization, entry merging, install orchestration) can be tested
- * against a fake implementation - [AndroidKeystoreAesCipher] itself can't be exercised
- * outside a real Android device/emulator (see its own class doc).
- */
-interface O5RegistrationCipher {
-    fun encrypt(plaintext: ByteArray): String
-    fun decrypt(encoded: String): ByteArray
-}
-
 @ContributesBinding(AppScope::class, binding = binding<O5RegistrationCipher>())
 class AndroidKeystoreAesCipher @Inject constructor() : O5RegistrationCipher {
 

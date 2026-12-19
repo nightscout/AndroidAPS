@@ -24,4 +24,8 @@ abstract class HistoryRecordDao {
 
     @Query("UPDATE historyrecords SET totalAmountDelivered = :totalAmountDelivered WHERE id = :id")
     abstract suspend fun setTotalAmountDelivered(id: Long, totalAmountDelivered: Double?)
+
+    /** Every record. Room on iOS has no clearAllTables of the database, so the plugin clears the history here. */
+    @Query("DELETE FROM historyrecords")
+    abstract suspend fun deleteAll()
 }
