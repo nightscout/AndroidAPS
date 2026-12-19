@@ -1,8 +1,9 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.message
 
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
-import com.google.common.truth.Truth.assertThat
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 
 /**
  * [MessagePacket.signatureData] (O5 Type-4/ENCRYPTED_SIGNED commands, see
@@ -29,9 +30,9 @@ class MessagePacketTest {
 
         val bytes = packet(payload, signature).asByteArray()
 
-        assertThat(bytes.size).isEqualTo(16 + payload.size + signature.size)
-        assertThat(bytes.copyOfRange(16, 16 + payload.size)).isEqualTo(payload)
-        assertThat(bytes.copyOfRange(16 + payload.size, bytes.size)).isEqualTo(signature)
+        assertEquals(16 + payload.size + signature.size, bytes.size)
+        assertContentEquals(payload, bytes.copyOfRange(16, 16 + payload.size))
+        assertContentEquals(signature, bytes.copyOfRange(16 + payload.size, bytes.size))
     }
 
     @Test
@@ -42,8 +43,8 @@ class MessagePacketTest {
         val unsigned = packet(payload, signatureData = null).asByteArray()
         val signed = packet(payload, signatureData = signature).asByteArray()
 
-        assertThat(signed.copyOfRange(6, 8)).isEqualTo(unsigned.copyOfRange(6, 8))
-        assertThat(signed.copyOfRange(0, 16)).isEqualTo(unsigned.copyOfRange(0, 16))
+        assertContentEquals(unsigned.copyOfRange(6, 8), signed.copyOfRange(6, 8))
+        assertContentEquals(unsigned.copyOfRange(0, 16), signed.copyOfRange(0, 16))
     }
 
     @Test
@@ -52,6 +53,6 @@ class MessagePacketTest {
 
         val bytes = packet(payload, signatureData = null).asByteArray()
 
-        assertThat(bytes.size).isEqualTo(16 + payload.size)
+        assertEquals(16 + payload.size, bytes.size)
     }
 }

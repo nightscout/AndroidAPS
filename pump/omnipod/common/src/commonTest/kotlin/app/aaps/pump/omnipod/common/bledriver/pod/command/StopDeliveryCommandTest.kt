@@ -1,9 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command
 
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
-import com.google.common.truth.Truth.assertThat
-import org.apache.commons.codec.binary.Hex
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
 
 class StopDeliveryCommandTest {
 
@@ -17,7 +16,7 @@ class StopDeliveryCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("0242000300071F05494E532E6201B1").asList()).inOrder()
+        assertContentEquals("0242000300071F05494E532E6201B1".hexToByteArray(), encoded)
     }
 
     @Test fun testSuspendDelivery() {
@@ -30,7 +29,7 @@ class StopDeliveryCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("0242000308071F05494E532E078287").asList()).inOrder()
+        assertContentEquals("0242000308071F05494E532E078287".hexToByteArray(), encoded)
     }
 
     @Test fun `the stop of a temp basal a real pod got`() {
@@ -45,7 +44,7 @@ class StopDeliveryCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("0000109108071f05494e532e028151").asList()).inOrder()
+        assertContentEquals("0000109108071f05494e532e028151".hexToByteArray(), encoded)
     }
 
     // TODO test cancel bolus

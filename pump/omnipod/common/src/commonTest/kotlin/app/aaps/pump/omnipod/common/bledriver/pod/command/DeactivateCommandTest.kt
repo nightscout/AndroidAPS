@@ -1,8 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command
 
-import com.google.common.truth.Truth.assertThat
-import org.apache.commons.codec.binary.Hex
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+
 
 class DeactivateCommandTest {
 
@@ -14,6 +14,6 @@ class DeactivateCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("0242000114061C04494E532E001C").asList()).inOrder()
+        assertContentEquals("0242000114061C04494E532E001C".hexToByteArray(), encoded)
     }
 }

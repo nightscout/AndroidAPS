@@ -6,9 +6,9 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.NakErrorType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
-import com.google.common.truth.Truth.assertThat
-import org.apache.commons.codec.binary.Hex
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * The answers of one real Omnipod Dash pod, parsed the way the driver parses them.
@@ -29,7 +29,7 @@ class RealDashPodResponseTest {
 
     private class Answer(hex: String) {
 
-        private val bytes = Hex.decodeHex(hex)
+        private val bytes = hex.hexToByteArray()
         private val sequenceAndLength = ((bytes[4].toInt() and 0xff) shl 8) or (bytes[5].toInt() and 0xff)
 
         /** The 4 bit number of the answer. A pod answers with the number of the command plus one. */
@@ -40,7 +40,7 @@ class RealDashPodResponseTest {
 
     private fun status(hex: String): DefaultStatusResponse {
         val answer = Answer(hex)
-        assertThat(answer.length).isEqualTo(answer.body.size)
+        assertEquals(answer.body.size, answer.length)
         return ResponseUtil.parseResponse(answer.body) as DefaultStatusResponse
     }
 
@@ -54,14 +54,14 @@ class RealDashPodResponseTest {
         reservoirPulses: Int = RESERVOIR_ABOVE_50_UNITS,
         alerts: Set<AlertType> = emptySet()
     ) {
-        assertThat(deliveryStatus).isEqualTo(delivery)
-        assertThat(podStatus).isEqualTo(pod)
-        assertThat(totalPulsesDelivered.toInt()).isEqualTo(totalPulses)
-        assertThat(sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(lastProgrammingSequence)
-        assertThat(this.bolusPulsesRemaining.toInt()).isEqualTo(bolusPulsesRemaining)
-        assertThat(minutesSinceActivation.toInt()).isEqualTo(minutes)
-        assertThat(activeAlerts).containsExactlyElementsIn(alerts)
-        assertThat(reservoirPulsesRemaining.toInt()).isEqualTo(reservoirPulses)
+        assertEquals(delivery, deliveryStatus)
+        assertEquals(pod, podStatus)
+        assertEquals(totalPulses, totalPulsesDelivered.toInt())
+        assertEquals(lastProgrammingSequence, sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(bolusPulsesRemaining, this.bolusPulsesRemaining.toInt())
+        assertEquals(minutes, minutesSinceActivation.toInt())
+        assertEquals(alerts, activeAlerts)
+        assertEquals(reservoirPulses, reservoirPulsesRemaining.toInt())
     }
 
     // ---- Activation ----------------------------------------------------------------------------------------------
@@ -71,21 +71,21 @@ class RealDashPodResponseTest {
         // The answer to "get version" (ffffffff00060704ffffffff82b2). The pod has no id yet, so the pod id is ffffffff.
         val answer = Answer("ffffffff04170115040a000104000402085a04420022097500ffffffff0295")
 
-        assertThat(answer.sequence).isEqualTo(1)
-        assertThat(answer.length).isEqualTo(answer.body.size)
+        assertEquals(1, answer.sequence)
+        assertEquals(answer.body.size, answer.length)
         val response = ResponseUtil.parseResponse(answer.body) as VersionResponse
-        assertThat(response.messageLength.toInt()).isEqualTo(21)
-        assertThat(response.firmwareVersionMajor.toInt()).isEqualTo(4)
-        assertThat(response.firmwareVersionMinor.toInt()).isEqualTo(10)
-        assertThat(response.firmwareVersionInterim.toInt()).isEqualTo(0)
-        assertThat(response.bleVersionMajor.toInt()).isEqualTo(1)
-        assertThat(response.bleVersionMinor.toInt()).isEqualTo(4)
-        assertThat(response.bleVersionInterim.toInt()).isEqualTo(0)
-        assertThat(response.productId.toInt()).isEqualTo(4)
-        assertThat(response.podStatus).isEqualTo(PodStatus.FILLED)
-        assertThat(response.lotNumber).isEqualTo(140117058L)
-        assertThat(response.podSequenceNumber).isEqualTo(2230645L)
-        assertThat(response.uniqueIdReceivedInCommand).isEqualTo(0xffffffffL)
+        assertEquals(21, response.messageLength.toInt())
+        assertEquals(4, response.firmwareVersionMajor.toInt())
+        assertEquals(10, response.firmwareVersionMinor.toInt())
+        assertEquals(0, response.firmwareVersionInterim.toInt())
+        assertEquals(1, response.bleVersionMajor.toInt())
+        assertEquals(4, response.bleVersionMinor.toInt())
+        assertEquals(0, response.bleVersionInterim.toInt())
+        assertEquals(4, response.productId.toInt())
+        assertEquals(PodStatus.FILLED, response.podStatus)
+        assertEquals(140117058L, response.lotNumber)
+        assertEquals(2230645L, response.podSequenceNumber)
+        assertEquals(0xffffffffL, response.uniqueIdReceivedInCommand)
     }
 
     @Test
@@ -93,29 +93,29 @@ class RealDashPodResponseTest {
         // The answer to "set unique id" with the id 00001091. It also comes with the pod id ffffffff.
         val answer = Answer("ffffffff0c1d011b13881008340a50040a000104000403085a0442002209750000109102a8")
 
-        assertThat(answer.sequence).isEqualTo(3)
-        assertThat(answer.length).isEqualTo(answer.body.size)
+        assertEquals(3, answer.sequence)
+        assertEquals(answer.body.size, answer.length)
         val response = ResponseUtil.parseResponse(answer.body) as SetUniqueIdResponse
-        assertThat(response.messageLength.toInt()).isEqualTo(27)
-        assertThat(response.pulseVolumeInTenThousandthMicroLiter.toInt()).isEqualTo(5000)
-        assertThat(response.pumpRate.toInt()).isEqualTo(16)
-        assertThat(response.primePumpRate.toInt()).isEqualTo(8)
-        assertThat(response.numberOfEngagingClutchDrivePulses.toInt()).isEqualTo(52)
-        assertThat(response.numberOfPrimePulses.toInt()).isEqualTo(10)
-        assertThat(response.podExpirationTimeInHours.toInt()).isEqualTo(80)
-        assertThat(response.firmwareVersionMajor.toInt()).isEqualTo(4)
-        assertThat(response.firmwareVersionMinor.toInt()).isEqualTo(10)
-        assertThat(response.bleVersionMajor.toInt()).isEqualTo(1)
-        assertThat(response.bleVersionMinor.toInt()).isEqualTo(4)
-        assertThat(response.productId.toInt()).isEqualTo(4)
-        assertThat(response.podStatus).isEqualTo(PodStatus.UID_SET)
-        assertThat(response.lotNumber).isEqualTo(140117058L)
-        assertThat(response.podSequenceNumber).isEqualTo(2230645L)
-        assertThat(response.uniqueIdReceivedInCommand).isEqualTo(0x1091L)
+        assertEquals(27, response.messageLength.toInt())
+        assertEquals(5000, response.pulseVolumeInTenThousandthMicroLiter.toInt())
+        assertEquals(16, response.pumpRate.toInt())
+        assertEquals(8, response.primePumpRate.toInt())
+        assertEquals(52, response.numberOfEngagingClutchDrivePulses.toInt())
+        assertEquals(10, response.numberOfPrimePulses.toInt())
+        assertEquals(80, response.podExpirationTimeInHours.toInt())
+        assertEquals(4, response.firmwareVersionMajor.toInt())
+        assertEquals(10, response.firmwareVersionMinor.toInt())
+        assertEquals(1, response.bleVersionMajor.toInt())
+        assertEquals(4, response.bleVersionMinor.toInt())
+        assertEquals(4, response.productId.toInt())
+        assertEquals(PodStatus.UID_SET, response.podStatus)
+        assertEquals(140117058L, response.lotNumber)
+        assertEquals(2230645L, response.podSequenceNumber)
+        assertEquals(0x1091L, response.uniqueIdReceivedInCommand)
     }
 
     @Test
-    fun `the status after the first alert setting, before priming`() {
+    fun `the status after the first alert setting and before priming`() {
         // The answer to "program alerts" with the sequence number 4.
         status("00001091140a1d0300002000000003ff813d").shows(
             delivery = DeliveryStatus.SUSPENDED,
@@ -484,28 +484,28 @@ class RealDashPodResponseTest {
         // minutes after the pod stopped. The pod did not run the command: it answered with the alarm status.
         val answer = Answer("000010910c180216020d0000000e0dc21c12c0007412c3840009000009228323")
 
-        assertThat(answer.sequence).isEqualTo(3)
-        assertThat(answer.length).isEqualTo(answer.body.size)
+        assertEquals(3, answer.sequence)
+        assertEquals(answer.body.size, answer.length)
         val response = ResponseUtil.parseResponse(answer.body) as AlarmStatusResponse
-        assertThat(response.messageLength.toInt()).isEqualTo(22)
-        assertThat(response.podStatus).isEqualTo(PodStatus.ALARM)
-        assertThat(response.deliveryStatus).isEqualTo(DeliveryStatus.SUSPENDED)
-        assertThat(response.bolusPulsesRemaining.toInt()).isEqualTo(0)
-        assertThat(response.sequenceNumberOfLastProgrammingCommand.toInt()).isEqualTo(14)
-        assertThat(response.totalPulsesDelivered.toInt()).isEqualTo(3522)
-        assertThat(response.alarmType).isEqualTo(AlarmType.ALARM_PUMP_EXPIRED)
+        assertEquals(22, response.messageLength.toInt())
+        assertEquals(PodStatus.ALARM, response.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, response.deliveryStatus)
+        assertEquals(0, response.bolusPulsesRemaining.toInt())
+        assertEquals(14, response.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(3522, response.totalPulsesDelivered.toInt())
+        assertEquals(AlarmType.ALARM_PUMP_EXPIRED, response.alarmType)
         // 80 hours, to the minute
-        assertThat(response.alarmTime.toInt()).isEqualTo(4800)
-        assertThat(response.reservoirPulsesRemaining.toInt()).isEqualTo(116)
-        assertThat(response.minutesSinceActivation.toInt()).isEqualTo(4803)
+        assertEquals(4800, response.alarmTime.toInt())
+        assertEquals(116, response.reservoirPulsesRemaining.toInt())
+        assertEquals(4803, response.minutesSinceActivation.toInt())
         // The alerts of the last hour stay in the answer; the driver ends them when it raises the fault
-        assertThat(response.activeAlerts).containsExactly(AlertType.EXPIRATION_IMMINENT, AlertType.EXPIRATION)
-        assertThat(response.occlusionAlarm).isFalse()
-        assertThat(response.pulseInfoInvalid).isFalse()
-        assertThat(response.podStatusWhenAlarmOccurred).isEqualTo(PodStatus.RUNNING_BELOW_MIN_VOLUME)
-        assertThat(response.immediateBolusWhenAlarmOccurred).isFalse()
+        assertEquals(setOf(AlertType.EXPIRATION_IMMINENT, AlertType.EXPIRATION), response.activeAlerts)
+        assertFalse(response.occlusionAlarm)
+        assertFalse(response.pulseInfoInvalid)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, response.podStatusWhenAlarmOccurred)
+        assertFalse(response.immediateBolusWhenAlarmOccurred)
         // The reference AAPS showed on the alarm card
-        assertThat(response.pdmRef).isEqualTo("16-00980-17605-028")
+        assertEquals("16-00980-17605-028", response.pdmRef)
     }
 
     // ---- A command the pod refuses, 2026-12-17 (the second pod) --------------------------------------------------
@@ -530,14 +530,14 @@ class RealDashPodResponseTest {
         // sequence number 0, to see a NAK of a real pod.
         val answer = Answer("00001091040506030700088152")
 
-        assertThat(answer.sequence).isEqualTo(1)
-        assertThat(answer.length).isEqualTo(answer.body.size)
+        assertEquals(1, answer.sequence)
+        assertEquals(answer.body.size, answer.length)
         val response = ResponseUtil.parseResponse(answer.body) as NakResponse
-        assertThat(response.messageLength.toInt()).isEqualTo(3)
-        assertThat(response.nakErrorType).isEqualTo(NakErrorType.ILLEGAL_PARAM)
-        assertThat(response.alarmType).isEqualTo(AlarmType.NONE)
-        assertThat(response.podStatus).isEqualTo(PodStatus.RUNNING_ABOVE_MIN_VOLUME)
-        assertThat(response.securityNakSyncCount.toInt()).isEqualTo(0)
+        assertEquals(3, response.messageLength.toInt())
+        assertEquals(NakErrorType.ILLEGAL_PARAM, response.nakErrorType)
+        assertEquals(AlarmType.NONE, response.alarmType)
+        assertEquals(PodStatus.RUNNING_ABOVE_MIN_VOLUME, response.podStatus)
+        assertEquals(0, response.securityNakSyncCount.toInt())
     }
 
     @Test
@@ -547,7 +547,7 @@ class RealDashPodResponseTest {
         // refused command did not move the sequence number of the last programming command.
         val hex = "00001091080a1d2800f0500000420bff812b"
 
-        assertThat(Answer(hex).sequence).isEqualTo(2)
+        assertEquals(2, Answer(hex).sequence)
         status(hex).shows(
             delivery = DeliveryStatus.TEMP_BASAL_ACTIVE,
             pod = PodStatus.RUNNING_ABOVE_MIN_VOLUME,
@@ -581,7 +581,7 @@ class RealDashPodResponseTest {
         )
 
         for ((commandSequence, hex) in commandsAndAnswers) {
-            assertThat(Answer(hex).sequence).isEqualTo((commandSequence + 1) and 0x0f)
+            assertEquals((commandSequence + 1) and 0x0f, Answer(hex).sequence)
         }
     }
 

@@ -1,9 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command
 
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
-import com.google.common.truth.Truth.assertThat
-import org.apache.commons.codec.binary.Hex
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
 
 class GetStatusCommandTest {
 
@@ -15,6 +14,6 @@ class GetStatusCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("024200023C030E0100024C").asList()).inOrder()
+        assertContentEquals("024200023C030E0100024C".hexToByteArray(), encoded)
     }
 }

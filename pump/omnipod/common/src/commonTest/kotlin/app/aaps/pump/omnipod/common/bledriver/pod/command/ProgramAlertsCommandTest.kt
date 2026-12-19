@@ -5,9 +5,8 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
-import com.google.common.truth.Truth.assertThat
-import org.apache.commons.codec.binary.Hex
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
 
 class ProgramAlertsCommandTest {
 
@@ -45,7 +44,7 @@ class ProgramAlertsCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("024200038C121910494E532E79A410D1050228001275060280F5").asList()).inOrder()
+        assertContentEquals("024200038C121910494E532E79A410D1050228001275060280F5".hexToByteArray(), encoded)
     }
 
     @Test fun testLowReservoirAlert() {
@@ -70,7 +69,7 @@ class ProgramAlertsCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("02420003200C190A494E532E4C0000C801020149").asList()).inOrder()
+        assertContentEquals("02420003200C190A494E532E4C0000C801020149".hexToByteArray(), encoded)
     }
 
     @Test fun testUserExpirationAlert() {
@@ -95,7 +94,7 @@ class ProgramAlertsCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("024200033C0C190A494E532E38000FEF030203E2").asList()).inOrder()
+        assertContentEquals("024200033C0C190A494E532E38000FEF030203E2".hexToByteArray(), encoded)
     }
 
     @Test fun testLumpOfCoalAlert() {
@@ -121,6 +120,6 @@ class ProgramAlertsCommandTest {
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("02420003280C190A494E532E7837000508020356").asList()).inOrder()
+        assertContentEquals("02420003280C190A494E532E7837000508020356".hexToByteArray(), encoded)
     }
 }

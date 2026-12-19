@@ -2,8 +2,11 @@ package app.aaps.pump.omnipod.common.bledriver.pod.util
 
 import app.aaps.core.interfaces.pump.ble.BleUuid
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
-import com.google.common.truth.Truth.assertThat
-import org.junit.jupiter.api.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * What the driver reads from the service ids a pod advertises.
@@ -25,21 +28,21 @@ class PodAdvertisementTest {
     fun `the advertisement of a new real Dash pod is read`() {
         val advertisement = PodAdvertisement.parse(ids(*NEW_DASH_POD), PodType.DASH)!!
 
-        assertThat(advertisement.podType).isEqualTo(PodType.DASH)
-        assertThat(advertisement.podId).isEqualTo(0xFFFFFFFEL)
-        assertThat(advertisement.pairable).isTrue()
+        assertEquals(PodType.DASH, advertisement.podType)
+        assertEquals(0xFFFFFFFEL, advertisement.podId)
+        assertTrue(advertisement.pairable)
         // The same two numbers as in the version answer of this pod, see RealDashPodResponseTest.
-        assertThat(advertisement.lotNo).isEqualTo(140117058L)
-        assertThat(advertisement.sequenceNo).isEqualTo(2230645)
-        assertThat(advertisement.pdmId).isNull()
+        assertEquals(140117058L, advertisement.lotNo)
+        assertEquals(2230645, advertisement.sequenceNo)
+        assertNull(advertisement.pdmId)
     }
 
     @Test
     fun `a paired Dash pod gives its pod id and is not pairable`() {
         val advertisement = PodAdvertisement.parse(ids(*PAIRED_DASH_POD), PodType.DASH)!!
 
-        assertThat(advertisement.podId).isEqualTo(0x1091L)
-        assertThat(advertisement.pairable).isFalse()
+        assertEquals(0x1091L, advertisement.podId)
+        assertFalse(advertisement.pairable)
     }
 
     @Test
@@ -48,24 +51,24 @@ class PodAdvertisementTest {
         val wrongFirst = ids("4025", *NEW_DASH_POD.copyOfRange(1, 9))
         val wrongThird = ids(NEW_DASH_POD[0], NEW_DASH_POD[1], "000b", *NEW_DASH_POD.copyOfRange(3, 9))
 
-        assertThat(PodAdvertisement.parse(eightIds, PodType.DASH)).isNull()
-        assertThat(PodAdvertisement.parse(wrongFirst, PodType.DASH)).isNull()
-        assertThat(PodAdvertisement.parse(wrongThird, PodType.DASH)).isNull()
+        assertNull(PodAdvertisement.parse(eightIds, PodType.DASH))
+        assertNull(PodAdvertisement.parse(wrongFirst, PodType.DASH))
+        assertNull(PodAdvertisement.parse(wrongThird, PodType.DASH))
     }
 
     @Test
     fun `the advertisement of a new real Omnipod 5 pod is read`() {
         val advertisement = PodAdvertisement.parse(ids(NEW_OMNIPOD_5_POD), PodType.OMNIPOD_5)!!
 
-        assertThat(advertisement.podType).isEqualTo(PodType.OMNIPOD_5)
-        assertThat(advertisement.pdmId).isEqualTo(0xFFFFFFFEL)
-        assertThat(advertisement.pairable).isTrue()
-        assertThat(advertisement.podId).isNull()
+        assertEquals(PodType.OMNIPOD_5, advertisement.podType)
+        assertEquals(0xFFFFFFFEL, advertisement.pdmId)
+        assertTrue(advertisement.pairable)
+        assertNull(advertisement.podId)
     }
 
     @Test
     fun `the id the driver scans for is the one a new real Omnipod 5 pod advertises`() {
-        assertThat(BluetoothServiceUuids.unpairedAdvertisementUuid(PodType.OMNIPOD_5).lowercase()).isEqualTo(NEW_OMNIPOD_5_POD)
+        assertEquals(NEW_OMNIPOD_5_POD, BluetoothServiceUuids.unpairedAdvertisementUuid(PodType.OMNIPOD_5).lowercase())
     }
 
     /** Not from a real pod: the id is built by the driver's own function for a paired pod. */
@@ -75,22 +78,22 @@ class PodAdvertisementTest {
 
         val advertisement = PodAdvertisement.parse(ids(pairedId), PodType.OMNIPOD_5)!!
 
-        assertThat(advertisement.pdmId).isEqualTo(0x1092L)
-        assertThat(advertisement.pairable).isFalse()
+        assertEquals(0x1092L, advertisement.pdmId)
+        assertFalse(advertisement.pairable)
     }
 
     @Test
     fun `an Omnipod 5 advertisement has one id`() {
-        assertThat(PodAdvertisement.parse(ids(NEW_OMNIPOD_5_POD, NEW_OMNIPOD_5_POD), PodType.OMNIPOD_5)).isNull()
-        assertThat(PodAdvertisement.parse(emptyList(), PodType.OMNIPOD_5)).isNull()
+        assertNull(PodAdvertisement.parse(ids(NEW_OMNIPOD_5_POD, NEW_OMNIPOD_5_POD), PodType.OMNIPOD_5))
+        assertNull(PodAdvertisement.parse(emptyList(), PodType.OMNIPOD_5))
     }
 
     @Test
     fun `each pod type reads only its own advertisement`() {
-        assertThat(PodAdvertisement.parse(ids(*NEW_DASH_POD), PodType.OMNIPOD_5)).isNull()
-        assertThat(PodAdvertisement.parse(ids(NEW_OMNIPOD_5_POD), PodType.DASH)).isNull()
-        assertThat(PodAdvertisement.parse(ids(*NEW_DASH_POD), PodType.EROS)).isNull()
-        assertThat(PodAdvertisement.parse(ids(*NEW_DASH_POD), PodType.UNKNOWN)).isNull()
+        assertNull(PodAdvertisement.parse(ids(*NEW_DASH_POD), PodType.OMNIPOD_5))
+        assertNull(PodAdvertisement.parse(ids(NEW_OMNIPOD_5_POD), PodType.DASH))
+        assertNull(PodAdvertisement.parse(ids(*NEW_DASH_POD), PodType.EROS))
+        assertNull(PodAdvertisement.parse(ids(*NEW_DASH_POD), PodType.UNKNOWN))
     }
 
     private companion object {

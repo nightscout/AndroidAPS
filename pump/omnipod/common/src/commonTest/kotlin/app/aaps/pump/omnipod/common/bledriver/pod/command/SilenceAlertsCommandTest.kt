@@ -1,10 +1,10 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.command
 
+import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
-import com.google.common.truth.Truth.assertThat
-import org.apache.commons.codec.binary.Hex
-import org.junit.jupiter.api.Test
-import java.util.EnumSet
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 
 class SilenceAlertsCommandTest {
 
@@ -13,11 +13,11 @@ class SilenceAlertsCommandTest {
             .setUniqueId(37879811)
             .setSequenceNumber(1.toShort())
             .setNonce(1229869870)
-            .setAlertTypes(EnumSet.of(AlertType.LOW_RESERVOIR))
+            .setAlertTypes(setOf(AlertType.LOW_RESERVOIR))
             .build()
             .encoded
 
-        assertThat(encoded).asList().containsExactlyElementsIn(Hex.decodeHex("0242000304071105494E532E1081CE").asList()).inOrder()
+        assertContentEquals("0242000304071105494E532E1081CE".hexToByteArray(), encoded)
     }
 
     // The three commands below are the ones the driver sent to a real Dash pod on 2026-12-11 (firmware 4.10.0, the pod
@@ -25,27 +25,25 @@ class SilenceAlertsCommandTest {
     // answers are in that test.
 
     @Test fun `the silence of low reservoir that a real pod took`() {
-        assertThat(silence(sequence = 2, AlertType.LOW_RESERVOIR)).isEqualTo("0000109108071105494e532e1001ae")
+        assertEquals("0000109108071105494e532e1001ae", silence(sequence = 2, AlertType.LOW_RESERVOIR))
     }
 
     @Test fun `the silence of the pod change reminder that a real pod took`() {
-        assertThat(silence(sequence = 2, AlertType.USER_SET_EXPIRATION)).isEqualTo("0000109108071105494e532e0801fe")
+        assertEquals("0000109108071105494e532e0801fe", silence(sequence = 2, AlertType.USER_SET_EXPIRATION))
     }
 
     @Test fun `the silence of low reservoir with another sequence number that a real pod took`() {
-        assertThat(silence(sequence = 8, AlertType.LOW_RESERVOIR)).isEqualTo("0000109120071105494e532e1082de")
+        assertEquals("0000109120071105494e532e1082de", silence(sequence = 8, AlertType.LOW_RESERVOIR))
     }
 
     private fun silence(sequence: Int, alert: AlertType): String =
-        Hex.encodeHexString(
-            SilenceAlertsCommand.Builder()
+        (SilenceAlertsCommand.Builder()
                 .setUniqueId(REAL_POD_ID)
                 .setSequenceNumber(sequence.toShort())
                 .setNonce(1229869870)
-                .setAlertTypes(EnumSet.of(alert))
+                .setAlertTypes(setOf(alert))
                 .build()
-                .encoded
-        )
+                .encoded).toHex()
 
     private companion object {
 
