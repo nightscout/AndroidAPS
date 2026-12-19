@@ -776,7 +776,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isTrue()
-        verify(notificationManager).post(eq(NotificationId.BOLUS_DELIVERY_FAILED), any<String>(), any(), any(), eq(AlarmSound.BOLUS_ERROR), any(), anyOrNull())
+        verify(notificationManager).post(eq(NotificationId.TANDEM_BOLUS_DELIVERY_FAILED), any<String>(), any(), any(), eq(AlarmSound.BOLUS_ERROR), any(), anyOrNull())
     }
 
     @Test
