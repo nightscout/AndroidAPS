@@ -212,7 +212,7 @@ class O5LTKExchanger(
         val nonce = keyExchange.getSPSNonce(O5KeyExchange.Direction.WRITE)
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
-            "Encrypting SPS2.1: key=${keyExchange.conf.toHex()}, nonce=${nonce.toHex()}, plaintext=${certDER.size} bytes"
+            "Encrypting SPS2.1: nonce=${nonce.toHex()}, plaintext=${certDER.size} bytes"
         )
         val encrypted = aesCcmEncrypt(keyExchange.conf, nonce, certDER)
         keyExchange.incrementNonce(O5KeyExchange.Direction.WRITE)
@@ -228,7 +228,7 @@ class O5LTKExchanger(
         val nonce = keyExchange.getSPSNonce(O5KeyExchange.Direction.READ)
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
-            "Decrypting pod SPS2.1: key=${keyExchange.conf.toHex()}, nonce=${nonce.toHex()}, ciphertext=${payload.size} bytes"
+            "Decrypting pod SPS2.1: nonce=${nonce.toHex()}, ciphertext=${payload.size} bytes"
         )
         val podCertDER = aesCcmDecrypt(keyExchange.conf, nonce, payload)
         keyExchange.incrementNonce(O5KeyExchange.Direction.READ)
@@ -267,7 +267,7 @@ class O5LTKExchanger(
         val nonce = keyExchange.getSPSNonce(O5KeyExchange.Direction.WRITE)
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
-            "Encrypting SPS2: key=${keyExchange.conf.toHex()}, nonce=${nonce.toHex()}, plaintext=${plaintext.size} bytes"
+            "Encrypting SPS2: nonce=${nonce.toHex()}, plaintext=${plaintext.size} bytes"
         )
         val encrypted = aesCcmEncrypt(keyExchange.conf, nonce, plaintext)
         keyExchange.incrementNonce(O5KeyExchange.Direction.WRITE)
@@ -286,7 +286,7 @@ class O5LTKExchanger(
         val nonce = keyExchange.getSPSNonce(O5KeyExchange.Direction.READ)
         aapsLogger.debug(
             LTag.PUMPBTCOMM,
-            "Decrypting pod SPS2: key=${keyExchange.conf.toHex()}, nonce=${nonce.toHex()}, ciphertext=${payload.size} bytes"
+            "Decrypting pod SPS2: nonce=${nonce.toHex()}, ciphertext=${payload.size} bytes"
         )
         val decrypted = aesCcmDecrypt(keyExchange.conf, nonce, payload)
         keyExchange.incrementNonce(O5KeyExchange.Direction.READ)
