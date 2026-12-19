@@ -42,10 +42,11 @@ NOW_X, NOW_Y = (FACE - NOW_W) // 2, 385
 
 # The side bars, out at the edge as on Samsung's own faces: a thick arc filled from the bottom up, the icon just
 # above its top end and the value along the edge under its bottom end. Angles clockwise from 12 o'clock, as Watch
-# Face Format counts them. About as much of the edge as Samsung's faces take: the arc 38° long around 3 and
-# 9 o'clock (right 66° to 104°, left 256° to 294°), the icon and the value close to its ends.
-BAR_R, BAR_THICK = 209, 13
-RIGHT_BAR, LEFT_BAR = (66, 104), (256, 294)
+# Face Format counts them. A little shorter and thinner than the bars of Samsung's faces: the arc 32° long around
+# 3 and 9 o'clock (right 69° to 101°, left 259° to 291°) and 16 px thick, its outer side 215.5 px from the centre.
+# The icon and the value are close to its ends.
+BAR_R, BAR_THICK = 207.5, 16
+RIGHT_BAR, LEFT_BAR = (69, 101), (259, 291)
 # The icon's outer side 220 px from the centre, 5 px inside the screen: further out a round screen cuts it
 BAR_ICON, BAR_ICON_R, BAR_ICON_GAP = 24, 208, 8.5
 BAR_TEXT_R, BAR_TEXT_SPAN, BAR_TEXT_GAP = 208, 36, 5.5
@@ -258,7 +259,7 @@ def side_bar_arc(bottom, top, share):
     """The edge arc: a dark track and the fill, from the bottom end up by [share] (an expression from 0 to 1)."""
     lo, hi = min(bottom, top), max(bottom, top)
     span = hi - lo
-    d = 2 * BAR_R
+    d = round(2 * BAR_R)
     if bottom < top:
         # Left side: the arc runs clockwise from the bottom, so the fill's end moves up
         fill = f'''<Arc centerX="{CX}" centerY="{FACE // 2}" width="{d}" height="{d}" startAngle="{bottom}" endAngle="{bottom}">

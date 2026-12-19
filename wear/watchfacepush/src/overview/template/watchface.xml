@@ -408,15 +408,15 @@
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="214.5" endAngle="311.0" />
+            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="217.5" endAngle="308.0" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="294">
-                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="291">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
                     </Arc>
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="256">
-                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
-                        <Transform target="endAngle" value="256 + 38 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="259">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="endAngle" value="259 + 32 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
                     </Arc>
                 </PartDraw>
                 <Condition>
@@ -424,13 +424,13 @@
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="38" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                        <PartImage x="32" y="111" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
                 <PartText x="0" y="0" width="450" height="450">
-                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="250.5" endAngle="214.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="253.5" endAngle="217.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
@@ -439,12 +439,12 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="294">
-                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="291">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
                     </Arc>
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="256" endAngle="256">
-                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
-                        <Transform target="endAngle" value="256 + 38 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="259">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="endAngle" value="259 + 32 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
                     </Arc>
                 </PartDraw>
                 <Condition>
@@ -452,13 +452,13 @@
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="38" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                        <PartImage x="32" y="111" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
                 <PartText x="0" y="0" width="450" height="450">
-                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="250.5" endAngle="214.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="253.5" endAngle="217.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
@@ -471,13 +471,13 @@
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="38" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                        <PartImage x="32" y="111" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
                 <PartText x="0" y="0" width="450" height="450">
-                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="250.5" endAngle="214.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="253.5" endAngle="217.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
@@ -496,15 +496,15 @@
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="49.0" endAngle="145.5" />
+            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="52.0" endAngle="142.5" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="66" endAngle="104">
-                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="69" endAngle="101">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
                     </Arc>
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="104" endAngle="104">
-                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
-                        <Transform target="startAngle" value="104 - 38 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="101" endAngle="101">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="startAngle" value="101 - 32 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
                     </Arc>
                 </PartDraw>
                 <Condition>
@@ -512,13 +512,13 @@
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="388" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                        <PartImage x="394" y="111" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
                 <PartText x="0" y="0" width="450" height="450">
-                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="145.5" endAngle="109.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="142.5" endAngle="106.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
@@ -527,12 +527,12 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="66" endAngle="104">
-                        <Stroke color="#ff262626" thickness="13" cap="ROUND" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="69" endAngle="101">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
                     </Arc>
-                    <Arc centerX="225" centerY="225" width="418" height="418" startAngle="104" endAngle="104">
-                        <Stroke color="#ffbdbdbd" thickness="13" cap="ROUND" />
-                        <Transform target="startAngle" value="104 - 38 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="101" endAngle="101">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="startAngle" value="101 - 32 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
                     </Arc>
                 </PartDraw>
                 <Condition>
@@ -540,13 +540,13 @@
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="388" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                        <PartImage x="394" y="111" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
                 <PartText x="0" y="0" width="450" height="450">
-                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="145.5" endAngle="109.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="142.5" endAngle="106.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
@@ -559,13 +559,13 @@
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasIcon">
-                        <PartImage x="388" y="101" width="24" height="24" tintColor="#ffa8a8a8">
+                        <PartImage x="394" y="111" width="24" height="24" tintColor="#ffa8a8a8">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
                 <PartText x="0" y="0" width="450" height="450">
-                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="145.5" endAngle="109.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="142.5" endAngle="106.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                         </Font>
