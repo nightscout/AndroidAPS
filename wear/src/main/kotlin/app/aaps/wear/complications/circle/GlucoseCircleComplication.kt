@@ -12,7 +12,6 @@ import androidx.wear.watchface.complications.data.SmallImageType
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
-import app.aaps.wear.R
 import app.aaps.wear.complications.ComplicationAction
 import app.aaps.wear.complications.ModernBaseComplicationProviderService
 import app.aaps.wear.complications.OverviewFace
@@ -24,6 +23,9 @@ import app.aaps.wear.interaction.utils.Constants
 /**
  * The overview's glucose circle as a picture, for the overview face. Watch Face Format cannot
  * draw an arc from data, so the wear app draws it. A tap opens the BG graph.
+ *
+ * The picture has the ring, the reading and the delta. The age of the reading is not in it: the face writes it
+ * under the reading, from the count of [GlucoseCircleAmbientComplication], see there.
  */
 class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
 
@@ -64,7 +66,6 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
                 trendArrow = bg.trendArrow(),
                 hasBg = bg.timeStamp != 0L,
                 deltaText = "",
-                timeAgoText = "",
                 mode = shownMode(data.statusData.loopMode, modeKnown),
                 smbState = shownSmbState(data.statusData.smbState, modeKnown)
             )
@@ -102,7 +103,7 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         }
         val input = input(data, modeKnown)
         val sizePx = pictureSizePx(resources.displayMetrics.widthPixels)
-        val description = listOf(input.bgText, input.deltaText, input.timeAgoText).filter { it.isNotEmpty() }.joinToString(", ")
+        val description = listOf(input.bgText, input.deltaText).filter { it.isNotEmpty() }.joinToString(", ")
         return SmallImageComplicationData.Builder(
             smallImage = SmallImage.Builder(
                 image = Icon.createWithBitmap(GlucoseCircleRenderer.render(sizePx, input)),
@@ -116,15 +117,10 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
 
     private fun input(data: ComplicationStore, modeKnown: Boolean): GlucoseCircleInput {
         val bg = data.bgData
-        val ring = ringInput(data, modeKnown)
-        val age = System.currentTimeMillis() - bg.timeStamp
-        return ring.copy(
+        return ringInput(data, modeKnown).copy(
             bgText = bg.sgvString,
             strikeThrough = isOld(bg.timeStamp, System.currentTimeMillis()),
-            deltaText = bg.delta,
-            timeAgoText = if (!ring.hasBg) ""
-            else if (age < Constants.HOUR_IN_MS) getString(R.string.glucose_circle_min_ago, (age / Constants.MINUTE_IN_MS).toInt().coerceAtLeast(0))
-            else displayFormat.shortTimeSince(bg.timeStamp)
+            deltaText = bg.delta
         )
     }
 

@@ -116,8 +116,8 @@ class GlucoseCircleTest {
         assertThat(ring.trendArrow).isEqualTo(TrendArrow.SINGLE_UP)
         assertThat(ring.mode).isEqualTo(LoopStatusData.LoopMode.CLOSED)
         assertThat(ring.smbState).isEqualTo(SmbState.ON)
-        // The face writes the reading and its age itself: an age in a picture stops when the wear app sleeps
-        assertThat(ring.bgText + ring.deltaText + ring.timeAgoText).isEmpty()
+        // The face writes the reading itself; the complication adds the delta
+        assertThat(ring.bgText + ring.deltaText).isEmpty()
         assertThat(ring.strikeThrough).isFalse()
     }
 

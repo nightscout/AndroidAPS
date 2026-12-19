@@ -270,8 +270,10 @@ abstract class ModernBaseComplicationProviderService : ComplicationDataSourceSer
      *
      * @param timeStamp Epoch millis the count-up is measured from (typically the BG reading time)
      * @param text Text containing the `^1` placeholder, e.g. `"^1 +0.1"` or `"120↗ ^1 +2.5"`
+     * @param displayAsNow What the system writes before the first whole minute: the word "Now" in the language
+     * of the watch, or with false the number, "0m". False for a text with more words, as "0m ago".
      */
-    fun buildCountUpText(timeStamp: Long, text: String): TimeDifferenceComplicationText =
+    fun buildCountUpText(timeStamp: Long, text: String, displayAsNow: Boolean = true): TimeDifferenceComplicationText =
         // SHORT_SINGLE_UNIT rounds up to the next whole minute (`TimeDifferenceText.roundUpToUnit`). A count that
         // starts one minute later is therefore the age in whole minutes, rounded down, as CWF, the AAPS overview
         // and BgGraphActivity show it. With 30 s the count was half a minute ahead of them: "3m" at 2 min 30 s.
@@ -281,6 +283,7 @@ abstract class ModernBaseComplicationProviderService : ComplicationDataSourceSer
             countUpTimeReference = CountUpTimeReference(Instant.ofEpochMilli(timeStamp + COUNT_UP_SHIFT_MS))
         )
             .setMinimumTimeUnit(TimeUnit.MINUTES)
+            .apply { if (!displayAsNow) setDisplayAsNow(false) }
             .setText(text)
             .build()
 

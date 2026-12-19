@@ -29,7 +29,11 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Input for [GlucoseCircleRenderer]. The texts are formatted by the phone. */
+/**
+ * Input for [GlucoseCircleRenderer]. The texts are formatted by the phone. The age of the reading is not here:
+ * the face writes it, from a count the watch keeps, so it is right at the moment the watch wakes. An age in the
+ * picture was as old as the picture.
+ */
 data class GlucoseCircleInput(
     val bgText: String,
     @ColorInt val bgColor: Int,
@@ -37,7 +41,6 @@ data class GlucoseCircleInput(
     val trendArrow: TrendArrow?,
     val hasBg: Boolean,
     val deltaText: String,
-    val timeAgoText: String,
     /** The running mode, drawn as the arrow in the left of the ring; null or UNKNOWN: no arrow, the ring is whole */
     val mode: LoopStatusData.LoopMode? = null,
     /** SMB as the overview shows it; drawn only in the normal closed loop */
@@ -114,14 +117,13 @@ object GlucoseCircleRenderer {
         val centre = sizePx / 2f
 
         if (input.hasBg) drawRing(canvas, centre, unit, input)
-        drawTexts(canvas, centre, unit, input)
+        drawTexts(canvas, centre, unit, input, withValue = true)
         return bitmap
     }
 
     /**
-     * Only the ring of [render], with the trend mark, the running-mode arrow and the SMB mark: the same size and
-     * places, and no text. For the always-on screen, where the face writes the reading and its age itself, because
-     * the wear app does not run there and an age in a picture would stop.
+     * The ring of [render], with the trend mark, the running-mode arrow, the SMB mark and the delta: the same size
+     * and places, and no reading. For the always-on screen, where the face writes the reading itself, in white.
      *
      * An old reading ([GlucoseCircleInput.strikeThrough]) gets a line through it, as in the awake circle. The face
      * cannot change how it writes the reading, so the line is in this picture, at the place of [GlucoseCircleInput.bgText]
@@ -131,7 +133,9 @@ object GlucoseCircleRenderer {
         val bitmap = createBitmap(sizePx, sizePx)
         if (!input.hasBg) return bitmap
         val canvas = Canvas(bitmap)
-        drawRing(canvas, sizePx / 2f, sizePx / (CIRCLE_DP + 2 * MARGIN_DP), input)
+        val unit = sizePx / (CIRCLE_DP + 2 * MARGIN_DP)
+        drawRing(canvas, sizePx / 2f, unit, input)
+        drawTexts(canvas, sizePx / 2f, unit, input, withValue = false)
         if (input.strikeThrough) drawAmbientStrike(canvas, sizePx, input.bgText)
         return bitmap
     }
@@ -180,27 +184,31 @@ object GlucoseCircleRenderer {
     /** The widest the BG value may be: a share of the hole inside the ring, so it does not touch it */
     internal fun valueMaxWidth(unit: Float): Float = (CIRCLE_DP - 2 * RING_DP) * VALUE_MAX_SHARE * unit
 
-    private fun drawTexts(canvas: Canvas, centre: Float, unit: Float, input: GlucoseCircleInput) {
+    /**
+     * The delta and, with [withValue], the reading under it: the first two of the overview's three lines. The third
+     * line is the age, which the face writes (see [GlucoseCircleInput]). It keeps its room here, and the lines do
+     * not move with what they hold, so the face can write the age at one fixed place: `AGE_Y` in the generator.
+     */
+    private fun drawTexts(canvas: Canvas, centre: Float, unit: Float, input: GlucoseCircleInput, withValue: Boolean) {
         val value = textPaint(VALUE_SP * unit, input.bgColor, bold = true).apply { isStrikeThruText = input.strikeThrough }
+        val valueHeight = value.descent() - value.ascent()
         // A long value, as 10.4 in mmol/L, shrinks so it stays clear of the ring, as the phone's scaleToFit does
         val widest = valueMaxWidth(unit)
         val width = value.measureText(input.bgText)
         if (width > widest) value.textSize *= widest / width
         if (!input.hasBg) {
-            canvas.drawText(input.bgText, centre, centre - (value.ascent() + value.descent()) / 2, value.also { it.color = MUTED })
+            if (withValue) canvas.drawText(input.bgText, centre, centre - (value.ascent() + value.descent()) / 2, value.also { it.color = MUTED })
             return
         }
-        val delta = textPaint(SMALL_SP * unit, MUTED, bold = true)
-        val time = textPaint(SMALL_SP * unit, MUTED, bold = false)
-        val lines = listOf(input.deltaText to delta, input.bgText to value, input.timeAgoText to time).filter { it.first.isNotEmpty() }
+        val small = textPaint(SMALL_SP * unit, MUTED, bold = true)
+        val smallHeight = small.descent() - small.ascent()
         // Matches the overview's negative line spacing and bottom padding.
         val gap = LINE_GAP_DP * unit
-        val heights = lines.map { (_, paint) -> paint.descent() - paint.ascent() }
-        var top = centre - (heights.sum() + gap * (lines.size - 1)) / 2f - LIFT_DP * unit
-        lines.forEachIndexed { i, (text, paint) ->
-            canvas.drawText(text, centre, top - paint.ascent(), paint)
-            top += heights[i] + gap
-        }
+        val top = centre - (2 * smallHeight + valueHeight + 2 * gap) / 2f - LIFT_DP * unit
+        if (input.deltaText.isNotEmpty()) canvas.drawText(input.deltaText, centre, top - small.ascent(), small)
+        // A value that shrank stays in the middle of its line
+        val valueMiddle = top + smallHeight + gap + valueHeight / 2f
+        if (withValue) canvas.drawText(input.bgText, centre, valueMiddle - (value.ascent() + value.descent()) / 2f, value)
     }
 
     private fun textPaint(sizePx: Float, @ColorInt colour: Int, bold: Boolean) = Paint(Paint.ANTI_ALIAS_FLAG).apply {

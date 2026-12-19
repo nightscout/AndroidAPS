@@ -10,11 +10,17 @@ python3 wear/watchfacepush/tools/overview/gen_watchface_xml.py wear/watchfacepus
 The BG circle itself is not in the face: the wear app draws it as a picture (`GlucoseCircleRenderer`,
 with the running-mode arrow and the SMB mark of the overview's `RunningModeRing`).
 
-On the always-on screen the wear app does not run, so an age in a picture would stop. There the face
-writes the reading and its age itself, and the wear app sends only the ring as a picture with no text:
-the same ring, trend mark, running-mode arrow and SMB mark (`GlucoseCircleAmbientComplication`). It is
-a long text complication with a small image. A short text gives a face only a one-colour icon. The
-data also has the ring as its icon: a Galaxy Watch5 drew the small image only then.
+The age of the reading ("3m ago") is not in the picture. The wear app does not run while the watch
+sleeps, so an age in a picture is as old as the picture: it was wrong for a moment each time the watch
+woke. The face writes the age itself, in both modes, from a count that the watch keeps
+(`GlucoseCircleAmbientComplication` sends it as its title). The picture keeps the room of that line
+free, and its lines do not move with what they hold.
+
+On the always-on screen the face also writes the reading itself, in white, and the wear app sends the
+ring as a picture without the reading: the same ring, trend mark, running-mode arrow, SMB mark and
+delta (`GlucoseCircleAmbientComplication`). It is a long text complication with a small image. A short
+text gives a face only a one-colour icon. The data also has the ring as its icon: a Galaxy Watch5 drew
+the small image only then.
 
 ## Preview picture
 

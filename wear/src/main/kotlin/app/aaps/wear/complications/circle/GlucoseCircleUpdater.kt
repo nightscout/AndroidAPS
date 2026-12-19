@@ -27,9 +27,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Asks for a new circle picture each time the age in it ("2 min ago") changes. The system's own
- * update period is too slow for that. The insulin now line is asked for with it: the time left of a
- * stopped loop goes on by the minute too.
+ * Asks for the pictures of the overview face once a minute while the watch is awake. The system's own
+ * update period is too slow for what changes in them with time: the circle gets its line through a
+ * reading that turned old, and the insulin now line has the time left of a stopped loop. The age of the
+ * reading is not in the circle picture: the watch counts it, see [GlucoseCircleAmbientComplication].
  *
  * Also asks for new pictures when the watch wakes, and for new ambient text on every mode change,
  * because the tap action of that text depends on the mode. The pictures are not asked for when the

@@ -67,8 +67,23 @@ class OverviewFaceTemplateTest {
             val middle = part.getAttribute("y").toFloat() + part.getAttribute("height").toFloat() / 2
             assertThat(middle).isWithin(1f).of(OverviewFace.AMBIENT_READING_MIDDLE_Y)
         }
-        val shortRule = elements(slot("GlucoseCircleAmbient"), "Expression").single().textContent
+        val shortRule = elements(slot("GlucoseCircleAmbient"), "Expression").single { it.getAttribute("name") == "shortReading" }.textContent
         assertThat(shortRule).contains("<= ${OverviewFace.AMBIENT_READING_SHORT_MAX_LENGTH}")
+    }
+
+    @Test
+    fun `the face writes the age of the reading in both modes`() {
+        // The age is the title of the ambient complication, counted by the watch. The ring and the reading of
+        // that slot are only for ambient mode, in a group that is hidden while awake. The age must not be in it:
+        // the awake circle picture has no age of its own.
+        val slot = slot("GlucoseCircleAmbient")
+        assertThat(slot.hasAttribute("alpha")).isFalse()
+        val ages = elements(slot, "PartText").filter { part -> elements(part, "Parameter").any { it.getAttribute("expression") == "[COMPLICATION.TITLE]" } }
+        assertThat(ages).hasSize(1)
+        val ambientOnly = elements(slot, "Group").single { it.getAttribute("alpha") == "0" }
+        assertThat(elements(ambientOnly, "PartText")).containsNoneIn(ages)
+        // The reading is in that group
+        assertThat(elements(ambientOnly, "PartText")).hasSize(2)
     }
 
     private fun slot(name: String): Element = elements(template, "ComplicationSlot").single { it.getAttribute("name") == name }

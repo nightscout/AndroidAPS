@@ -43,16 +43,15 @@
             <Complication type="EMPTY" />
         </ComplicationSlot>
 
-        <!-- The ambient reading. Invisible while awake, but it gets the taps on the circle. -->
+        <!-- The age of the reading in both modes, and the ambient reading with its ring. It also gets the taps on
+             the circle. After the circle picture, so the age is drawn over it. -->
         <ComplicationSlot
             name="GlucoseCircleAmbient"
             slotId="1"
             displayName="Glucose circle always-on"
             isCustomizable="FALSE"
             supportedTypes="LONG_TEXT EMPTY"
-            alpha="0"
             x="95" y="62" width="260" height="260">
-            <Variant mode="AMBIENT" target="alpha" value="255" />
             <DefaultProviderPolicy
                 primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.circle.GlucoseCircleAmbientComplication"
                 primaryProviderType="LONG_TEXT"
@@ -60,11 +59,14 @@
                 defaultSystemProviderType="EMPTY" />
             <BoundingOval x="0" y="0" width="260" height="260" />
             <Complication type="LONG_TEXT">
-                <!-- The ring of the circle as a picture with no text: the same ring, trend mark, running-mode arrow
-                     and SMB mark as while awake. It comes with the reading, as the complication's small image.
-                     A long text, not a short one: Watch Face Format gives a face the small image of a long text,
-                     and of a short text only a one-colour icon. The icon is named here too: a Galaxy Watch5 drew
-                     the small image only in the build that had both, and it draws the picture, not the icon. -->
+                <!-- Only in ambient mode: the ring and the reading. -->
+                <Group name="ambientCircle" x="0" y="0" width="260" height="260" alpha="0">
+                <Variant mode="AMBIENT" target="alpha" value="255" />
+                <!-- The ring of the circle as a picture without the reading: the same ring, trend mark, running-mode
+                     arrow, SMB mark and delta as while awake. It comes with the reading, as the complication's small
+                     image. A long text, not a short one: Watch Face Format gives a face the small image of a long
+                     text, and of a short text only a one-colour icon. The icon is named here too: a Galaxy Watch5
+                     drew the small image only in the build that had both, and it draws the picture, not the icon. -->
                 <PartImage x="0" y="0" width="260" height="260" tintColor="#ffbdbdbd">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                 </PartImage>
@@ -79,7 +81,7 @@
                         <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 3]]></Expression>
                     </Expressions>
                     <Compare expression="shortReading">
-                <PartText x="25" y="78" width="210" height="82">
+                <PartText x="25" y="86" width="210" height="82">
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="70" weight="BOLD" slant="NORMAL" color="#ffffffff">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
@@ -88,7 +90,7 @@
                 </PartText>
                     </Compare>
                     <Default>
-                <PartText x="30" y="82" width="200" height="76">
+                <PartText x="30" y="90" width="200" height="76">
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="62" weight="BOLD" slant="NORMAL" color="#ffffffff">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
@@ -97,13 +99,22 @@
                 </PartText>
                     </Default>
                 </Condition>
-                <PartText x="40" y="160" width="180" height="34">
+                </Group>
+                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading. -->
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasAge">
+                <PartText x="40" y="171" width="180" height="34">
                     <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" weight="NORMAL" slant="NORMAL" color="#ffbdbdbd">
+                        <Font family="SYNC_TO_DEVICE" size="29" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
                             <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
                         </Font>
                     </Text>
                 </PartText>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="EMPTY" />
         </ComplicationSlot>

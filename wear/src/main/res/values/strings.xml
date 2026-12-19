@@ -341,7 +341,7 @@
     <string name="complication_cwf_ambient_bg">Custom Watchface ambient glucose</string>
     <string name="complication_glucose_circle">Glucose circle</string>
     <string name="complication_glucose_circle_ambient">Glucose circle ambient glucose</string>
-    <string name="glucose_circle_min_ago" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$d = minutes. Example: 4m ago">%1$dm ago</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">%1$s ago</string>
     <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
     <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
     <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
