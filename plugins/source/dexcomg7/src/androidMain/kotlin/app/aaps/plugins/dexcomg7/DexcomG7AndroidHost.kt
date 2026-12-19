@@ -85,7 +85,8 @@ class DexcomG7AndroidHost(
 
     override fun emulatedSensors(): List<DexcomG7Host.EmulatedSensor> {
         val sensors = emulated?.sensors?.all ?: return emptyList()
-        return G7SensorKind.entries.mapNotNull { kind -> sensors.firstOrNull { it.kind == kind && !it.paired } }
+        // The start wizard offers the new and the running sensor. The expired one is for the emulator's own tests.
+        return listOf(G7SensorKind.NEW, G7SensorKind.RUNNING).mapNotNull { kind -> sensors.firstOrNull { it.kind == kind && !it.paired } }
             .map { DexcomG7Host.EmulatedSensor(name = it.name, isNew = it.kind == G7SensorKind.NEW, applicatorCode = it.applicatorCode) }
     }
 
