@@ -29,6 +29,13 @@ interface PumpUnderTest {
      */
     val bolusOvercount: Double get() = 0.0
 
+    /**
+     * The driver keeps its link to the pump open when the queue is empty, by design, as the Tandem driver keeps its
+     * pumpX2 link. Then [PumpScenario.checkLinkClosed] checks nothing, and a "status read on a new link" reads the
+     * status on the open link.
+     */
+    val keepsLinkOpen: Boolean get() = false
+
     /** The test hooks of the emulator in the graph now. After an app restart this is a new object for the same pump. */
     fun control(): PumpEmulatorControl
 

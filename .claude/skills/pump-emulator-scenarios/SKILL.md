@@ -287,3 +287,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
   answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
   before the new pairing.
+- A driver may keep its link open by design: the Tandem driver keeps its pumpX2 link. Its adapter sets
+  `keepsLinkOpen = true`, and `checkLinkClosed` then checks nothing. Do not `@Ignore` the tests that check the link: seven
+  shared tests call it (`fullRun` among them, which is not `open`), and they test much more than the link.
+- A pump that only another app can stop, and only while AAPS does not run (a Tandem Mobi with ControlX2): skip the
+  shared `aSuspendOnThePumpIsRecorded` and test the stop in `switchPumpAwayAndBack { ... }`, whose `whileAway` step runs
+  while the driver is stopped. The emulator's `suspendOnPump` then returns false while a link is up.

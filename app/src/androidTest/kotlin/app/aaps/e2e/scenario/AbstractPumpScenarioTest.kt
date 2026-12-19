@@ -674,11 +674,17 @@ abstract class AbstractPumpScenarioTest {
         } else {
             scenario.resumeAfterKill()
             scenario.awaitTrue("the pump ended the bolus", PumpScenario.BOLUS_TIMEOUT) { !scenario.control.state().bolusRunning }
-            assertWithMessage("status read after the restart").that(scenario.readStatus().success).isTrue()
+            assertWithMessage("status read after the restart").that(readStatusAfterRestart().success).isTrue()
             assertWithMessage("the pump gave the bolus").that(scenario.control.state().boluses).hasSize(1)
             scenario.checkBolusRecords()
         }
     }
+
+    /**
+     * The read after the restart of [appKilledDuringABolus], once the pump ended the bolus. A driver that gets a bolus
+     * it did not see end only from the pump history overrides it with the read that reads the history.
+     */
+    protected open fun readStatusAfterRestart(): PumpEnactResult = scenario.readStatus()
 
     private companion object {
 
