@@ -336,7 +336,7 @@ class MobiOverviewViewModelTest {
         assertThat(row(state, Rco.string.battery_label)?.level).isEqualTo(StatusLevel.NORMAL)
         assertThat(value(state, Rco.string.reservoir_label)).isEqualTo("150.0 U")
         assertThat(row(state, Rco.string.reservoir_label)?.level).isEqualTo(StatusLevel.NORMAL)
-        assertThat(value(state, Rco.string.last_connection_label)).isEqualTo(text(Rci.string.now))
+        assertThat(value(state, Rco.string.last_connection_label)).isEqualTo(text(Rc.string.time_now))
         assertThat(value(state, Rco.string.last_bolus_label)).isEqualTo("-")
         assertThat(row(state, Rc.string.active_bolus_label)).isNull()
         assertThat(value(state, Rco.string.base_basal_rate_label)).isEqualTo("1.2 U/h")
@@ -477,7 +477,7 @@ class MobiOverviewViewModelTest {
         setRunningPump()
         val row = row(createViewModel().uiState.value, Rco.string.last_connection_label)!!
 
-        assertThat(row.value).isEqualTo(text(Rci.string.now))
+        assertThat(row.value).isEqualTo(text(Rc.string.time_now))
         assertThat(row.level).isEqualTo(StatusLevel.NORMAL)
     }
 
