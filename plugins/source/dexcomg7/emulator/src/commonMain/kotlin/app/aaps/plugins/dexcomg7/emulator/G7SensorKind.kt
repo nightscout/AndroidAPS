@@ -28,7 +28,8 @@ enum class G7SensorKind(val letter: Char, val codeBase: Int, val ageAtPairing: D
     /**
      * A 10-day sensor whose session ended weeks ago. Seen on 2026-12-18 on four expired G7 sensors, 14 to 34 days old:
      * each still advertised every 5 minutes, took a pairing with its code, and answered the glucose request with no
-     * value and the state 0x19 (`SensorFailed7`). One of them said 0x18 (`SensorExpired`) once. Unlike a sensor that expires while a phone uses it, it is never taken away.
+     * value and the state 0x19 (`SensorFailed7`). One of them said 0x18 (`SensorExpired`) once. Unlike a sensor that
+     * expires while a phone uses it, it is never taken away.
      */
     EXPIRED(letter = 'X', codeBase = 3000, ageAtPairing = 30.days, warmupSeconds = 1_620, sessionSeconds = 907_200),
 }

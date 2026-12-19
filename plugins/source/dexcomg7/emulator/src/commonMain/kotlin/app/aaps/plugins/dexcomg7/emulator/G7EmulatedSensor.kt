@@ -131,8 +131,9 @@ class G7EmulatedSensor internal constructor(
     /**
      * The sensor loses the keys and the bond of every phone, and the phone does not know it. This is the stale bond of
      * the field logs in the driver's `G7BondRepair`: the link works again only after the phone's bond is removed.
+     *
+     * UNVERIFIED that a sensor which forgot the phone also gives it any slot again: not seen on a real sensor.
      */
-    /** UNVERIFIED that a sensor which forgot the phone also gives it any slot again: not seen on a real sensor. */
     fun forgetPhone() = lock.withLock { change { it.copy(keys = emptyMap(), bonded = false, phoneSlot = null) } }
 
     // ---------------- what the radio asks. Called with the lock held ----------------
