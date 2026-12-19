@@ -156,4 +156,47 @@ class CryptoVectorsTest {
         assertFalse(EcdsaP256.verify(rfc6979Public, data, rfc6979SampleSignature.copyOf(63), EcdsaP256.SignatureForm.RAW))
         assertFalse(EcdsaP256.verify(rfc6979Public, data, rfc6979SampleSignature, EcdsaP256.SignatureForm.DER))
     }
+
+    /** The RFC 6979 sample signature in DER: r and s both start with a byte of 0x80 or more, so each has a 0 byte first. */
+    private val rfc6979SampleSignatureDer = hex(
+        "3046" +
+            "022100EFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716" +
+            "022100F7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8"
+    )
+
+    @Test
+    fun ecdsaP256ReadsADerSignature() {
+        assertContentEquals(rfc6979SampleSignature, EcdsaP256.derToRaw(rfc6979SampleSignatureDer))
+        assertTrue(EcdsaP256.verify(rfc6979Public, "sample".encodeToByteArray(), rfc6979SampleSignatureDer, EcdsaP256.SignatureForm.DER))
+        // Short numbers are put at the end of their 32 bytes.
+        val small = EcdsaP256.derToRaw(hex("3006 020101 020102"))
+        assertContentEquals(ByteArray(31) + byteArrayOf(1) + ByteArray(31) + byteArrayOf(2), small)
+    }
+
+    /**
+     * The Apple provider stopped the iOS test process for DER that it could not read (the raw r and s, 2026-12-19). Now
+     * no DER goes to the provider, and each of these is only false, on every platform.
+     */
+    @Test
+    fun ecdsaP256RefusesWhatIsNotStrictDer() {
+        val data = "sample".encodeToByteArray()
+        val notDer = listOf(
+            "empty" to ByteArray(0),
+            "raw r and s" to rfc6979SampleSignature,
+            "one byte short" to rfc6979SampleSignatureDer.copyOf(rfc6979SampleSignatureDer.size - 1),
+            "one byte after the sequence" to rfc6979SampleSignatureDer + byteArrayOf(0),
+            "one byte after s, inside the sequence" to hex("3047") + rfc6979SampleSignatureDer.copyOfRange(2, rfc6979SampleSignatureDer.size) + byteArrayOf(0),
+            "not a sequence" to hex("31") + rfc6979SampleSignatureDer.copyOfRange(1, rfc6979SampleSignatureDer.size),
+            "a long length" to hex("308146") + rfc6979SampleSignatureDer.copyOfRange(2, rfc6979SampleSignatureDer.size),
+            "a negative r" to hex("3006 020181 020102"),
+            "a 0 byte that is not necessary" to hex("3007 02020001 020102"),
+            "r is 0" to hex("3006 020100 020102"),
+            "r has 33 bytes" to hex("3026 022101") + ByteArray(32) { 1 } + hex("020102"),
+            "s is missing" to hex("3003 020101")
+        )
+        for ((case, signature) in notDer) {
+            assertNull(EcdsaP256.derToRaw(signature), case)
+            assertFalse(EcdsaP256.verify(rfc6979Public, data, signature, EcdsaP256.SignatureForm.DER), case)
+        }
+    }
 }

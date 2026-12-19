@@ -20,6 +20,9 @@ object EcdsaP256 {
     const val RAW_SIGNATURE_SIZE = 64
 
     private const val UNCOMPRESSED: Byte = 0x04
+    private const val DER_SEQUENCE: Byte = 0x30
+    private const val DER_INTEGER: Byte = 0x02
+    private const val NUMBER_SIZE = 32
 
     /** How the two numbers r and s of a signature are written. */
     enum class SignatureForm {
@@ -58,20 +61,49 @@ object EcdsaP256 {
     /**
      * True when [signature], written in [form], is a signature of [data] by the owner of [publicKey]. False for a wrong
      * signature, and also when [signature] is not written in [form] or [publicKey] is not a point of the curve.
+     *
+     * The provider gets only the [SignatureForm.RAW] form. A DER signature is read here first ([derToRaw]), because the
+     * Apple provider stops the app on DER that it cannot read, where the JVM throws.
      */
     fun verify(publicKey: ByteArray, data: ByteArray, signature: ByteArray, form: SignatureForm): Boolean {
         if (publicKey.size != PUBLIC_KEY_SIZE) return false
-        if (form == SignatureForm.RAW && signature.size != RAW_SIGNATURE_SIZE) return false
+        val raw = when (form) {
+            SignatureForm.RAW -> signature.takeIf { it.size == RAW_SIGNATURE_SIZE }
+            SignatureForm.DER -> derToRaw(signature)
+        } ?: return false
         return try {
             val key = ecdsa().publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.RAW, byteArrayOf(UNCOMPRESSED) + publicKey)
-            val format = when (form) {
-                SignatureForm.RAW -> ECDSA.SignatureFormat.RAW
-                SignatureForm.DER -> ECDSA.SignatureFormat.DER
-            }
-            key.signatureVerifier(SHA256, format).tryVerifySignatureBlocking(data, signature)
+            key.signatureVerifier(SHA256, ECDSA.SignatureFormat.RAW).tryVerifySignatureBlocking(data, raw)
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * r and s of the DER `SEQUENCE { INTEGER r, INTEGER s }` in [der] as the 64 bytes of the [SignatureForm.RAW] form.
+     * Null when [der] is not that, written in strict DER, with r and s above 0 and at most 32 bytes each. Strict as Java:
+     * a long length, a negative number, a 0 byte that is not necessary or bytes after the sequence make it null.
+     */
+    internal fun derToRaw(der: ByteArray): ByteArray? {
+        // The content of a P-256 signature is at most 70 bytes, so the length of the sequence is always one byte.
+        if (der.size < 2 || der[0] != DER_SEQUENCE || der[1] < 0 || der[1].toInt() != der.size - 2) return null
+        val raw = ByteArray(RAW_SIGNATURE_SIZE)
+        var at = 2
+        for (half in 0..1) {
+            if (at + 2 > der.size || der[at] != DER_INTEGER) return null
+            val length = der[at + 1].toInt()
+            at += 2
+            if (length !in 1..NUMBER_SIZE + 1 || at + length > der.size) return null
+            val first = der[at].toInt() and 0xFF
+            if (first >= 0x80) return null // a negative number
+            val leadingZero = first == 0 && length > 1
+            if (leadingZero && der[at + 1].toInt() and 0x80 == 0) return null // a 0 byte that is not necessary
+            val number = der.copyOfRange(if (leadingZero) at + 1 else at, at + length)
+            if (number.size > NUMBER_SIZE || number.all { it == 0.toByte() }) return null
+            number.copyInto(raw, half * NUMBER_SIZE + NUMBER_SIZE - number.size)
+            at += length
+        }
+        return if (at == der.size) raw else null
     }
 
     /**
