@@ -40,14 +40,15 @@ kotlin {
                 implementation(project(":core:ui"))
                 implementation(project(":pump:omnipod:common"))
                 implementation(project(":pump:omnipod:emulator"))
+                // The pod history. The entity, the DAO and the database class are common; each platform opens its own
+                // file (Android: openO5HistoryDatabase).
+                api(libs.androidx.room.runtime)
 
                 implementation(libs.jetbrains.compose.ui.tooling.preview)
             }
         }
         androidMain {
             dependencies {
-                // The pod history. It is opened on Android only until the database is common.
-                api(libs.androidx.room.runtime)
                 // The screens that get the certificates of the Insulet account.
                 implementation(libs.androidx.webkit)
                 implementation(libs.jetbrains.compose.ui.tooling)
@@ -90,6 +91,9 @@ kotlin {
 }
 
 dependencies {
-    // Room writes the database's code for Android only while the database is in androidMain.
+    // Room writes the database's code for each target.
     add("kspAndroid", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
+    add("kspJvm", libs.androidx.room.compiler)
 }
