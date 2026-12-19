@@ -29,6 +29,9 @@ import java.time.Instant
 import java.util.concurrent.TimeUnit
 import app.aaps.wear.data.ComplicationData as ComplicationStore
 
+/** How much later than the reading a count-up text starts, so that it shows whole minutes rounded down. */
+internal const val COUNT_UP_SHIFT_MS = 60_000L
+
 /**
  * Modern base class for complications using DataStore and AndroidX Wear APIs
  *
@@ -269,11 +272,13 @@ abstract class ModernBaseComplicationProviderService : ComplicationDataSourceSer
      * @param text Text containing the `^1` placeholder, e.g. `"^1 +0.1"` or `"120↗ ^1 +2.5"`
      */
     fun buildCountUpText(timeStamp: Long, text: String): TimeDifferenceComplicationText =
-        // SHORT_SINGLE_UNIT rounds to nearest; adding 30_000ms makes it round down instead,
-        // matching CWF, AAPS overview, and BgGraphActivity
+        // SHORT_SINGLE_UNIT rounds up to the next whole minute (`TimeDifferenceText.roundUpToUnit`). A count that
+        // starts one minute later is therefore the age in whole minutes, rounded down, as CWF, the AAPS overview
+        // and BgGraphActivity show it. With 30 s the count was half a minute ahead of them: "3m" at 2 min 30 s.
+        // Rounded down, a 5 minute sensor reads "6m" only when its next reading is a full minute late.
         TimeDifferenceComplicationText.Builder(
             style = TimeDifferenceStyle.SHORT_SINGLE_UNIT,
-            countUpTimeReference = CountUpTimeReference(Instant.ofEpochMilli(timeStamp + 30_000L))
+            countUpTimeReference = CountUpTimeReference(Instant.ofEpochMilli(timeStamp + COUNT_UP_SHIFT_MS))
         )
             .setMinimumTimeUnit(TimeUnit.MINUTES)
             .setText(text)
