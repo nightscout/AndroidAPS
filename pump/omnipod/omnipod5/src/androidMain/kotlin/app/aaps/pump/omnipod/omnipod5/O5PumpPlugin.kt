@@ -1776,7 +1776,7 @@ class O5PumpPlugin @Inject constructor(
         val deliveredPulses = if (pending.isBasalCorrection) {
             null
         } else {
-            Math.round(finalUnits / PodConstants.POD_PULSE_BOLUS_UNITS).toShort()
+            (finalUnits / PodConstants.POD_PULSE_BOLUS_UNITS).roundToLong().toShort()
         }
         podStateManager.completeBolus(
             startedAt = pending.startedAt,

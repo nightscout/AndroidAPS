@@ -57,6 +57,14 @@ class O5RegistrationDataTest {
     }
 
     @Test
+    fun `a certificate without the padding at its end is read, as Java's decoder read it`() {
+        val d = data().copy(intermediateCABase64 = "CQg", tlsCertificateBase64 = "CQg=")
+
+        assertThat(d.intermediateCA).isEqualTo(byteArrayOf(9, 8))
+        assertThat(d.tlsCertificate).isEqualTo(byteArrayOf(9, 8))
+    }
+
+    @Test
     fun `a hex key with an odd length is refused`() {
         val d = data().copy(privateKeyHex = "abc")
 

@@ -1,10 +1,10 @@
 package app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair
 
+import app.aaps.core.interfaces.concurrent.AapsLock
+import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.utils.toHex
-import java.util.Base64
-import java.util.Random
-import java.util.ServiceLoader
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
 
 /** [controllerId] as the user sees it: 0x and eight upper-case hex digits, as `"0x%08X"` wrote an id that is not negative. */
 internal fun formatControllerId(controllerId: Long): String = "0x" + controllerId.toString(16).uppercase().padStart(8, '0')
@@ -16,7 +16,7 @@ internal fun formatControllerId(controllerId: Long): String = "0x" + controllerI
  * This is deliberately just a data holder + in-memory registry - this open-source project
  * doesn't ship real Insulet-issued PKI material. Real registration data can be added at
  * runtime three ways, mirroring OmnipodKit's own [O5RegistrationSource] distinction:
- * - [Installer] discovered via [ServiceLoader] ([O5RegistrationSource.BUILT_IN])
+ * - [Installer] discovered via `ServiceLoader` on Android ([O5RegistrationSource.BUILT_IN])
  * - [installPacked] / [fromJson] ([O5RegistrationSource.IMPORTED]) - for a user pasting a
  *   credential string or importing a keypair file through some future settings UI
  * - [install] called directly by other code, e.g. after a network fetch
@@ -26,7 +26,7 @@ internal fun formatControllerId(controllerId: Long): String = "0x" + controllerI
  *
  * Ported from OmnipodKit's O5RegistrationData.swift (loopandlearn/OmnipodKit). The Swift
  * original's built-in loading uses a `dlsym`-based dynamic symbol lookup, which has no
- * portable JVM equivalent; [ServiceLoader] is the idiomatic JVM analogue.
+ * portable JVM equivalent; `ServiceLoader` is the idiomatic JVM analogue.
  */
 data class O5RegistrationData(
     /** The 32-bit controller id this registration applies to (kept as Long to avoid
@@ -82,55 +82,65 @@ data class O5RegistrationData(
 
     companion object {
 
-        private val registry = ConcurrentHashMap<Long, O5RegistrationData>()
-        private val sources = ConcurrentHashMap<Long, O5RegistrationSource>()
-        private val random = Random()
+        /** Guards [registry] and [sources]. */
+        private val lock = AapsLock()
+        private val registry = mutableMapOf<Long, O5RegistrationData>()
+        private val sources = mutableMapOf<Long, O5RegistrationSource>()
+
+        /** Runs the lookup of the optional installers once. An installer that calls [install] takes [lock] after it. */
+        private val loadLock = AapsLock()
+
+        /** As Java's `Base64.getDecoder()`: the padding at the end may be left out. Encoding writes it. */
+        private val base64 = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
 
         @Volatile
         private var optionalDataLoaded = false
 
         fun install(value: O5RegistrationData, source: O5RegistrationSource) {
-            registry[value.controllerId] = value
-            sources[value.controllerId] = source
+            lock.withLock {
+                registry[value.controllerId] = value
+                sources[value.controllerId] = source
+            }
         }
 
         fun markSource(controllerId: Long, source: O5RegistrationSource) {
-            sources[controllerId] = source
+            lock.withLock { sources[controllerId] = source }
         }
 
         fun source(forControllerId: Long): O5RegistrationSource? {
             loadOptionalRegistrationDataOnce()
-            return sources[forControllerId]
+            return lock.withLock { sources[forControllerId] }
         }
 
         fun get(controllerId: Long): O5RegistrationData? {
             loadOptionalRegistrationDataOnce()
-            return registry[controllerId]
+            return lock.withLock { registry[controllerId] }
         }
 
         fun getRandom(): O5RegistrationData? {
             loadOptionalRegistrationDataOnce()
-            val values = registry.values.toList()
-            return if (values.isEmpty()) null else values[random.nextInt(values.size)]
+            return lock.withLock { registry.values.toList() }.randomOrNull()
         }
 
         val allValues: List<O5RegistrationData>
             get() {
                 loadOptionalRegistrationDataOnce()
-                return registry.values.toList()
+                return lock.withLock { registry.values.toList() }
             }
 
         val isEmpty: Boolean
             get() {
                 loadOptionalRegistrationDataOnce()
-                return registry.isEmpty()
+                return lock.withLock { registry.isEmpty() }
             }
 
         fun contains(controllerId: Long): Boolean = get(controllerId) != null
 
         fun remove(controllerId: Long) {
-            registry.remove(controllerId)
-            sources.remove(controllerId)
+            lock.withLock {
+                registry.remove(controllerId)
+                sources.remove(controllerId)
+            }
         }
 
         /** Randomly picks an available O5 controllerId, or 0 if none is available. */
@@ -170,8 +180,8 @@ data class O5RegistrationData(
          * for exporting/backing up an installed credential.
          */
         fun toPacked(data: O5RegistrationData): String {
-            val privB64 = Base64.getEncoder().encodeToString(data.privateKey)
-            val pubB64 = Base64.getEncoder().encodeToString(data.publicKey)
+            val privB64 = base64.encode(data.privateKey)
+            val pubB64 = base64.encode(data.publicKey)
             return "${data.controllerId}|$privB64|$pubB64|${data.intermediateCABase64}|${data.tlsCertificateBase64}"
         }
 
@@ -206,10 +216,10 @@ data class O5RegistrationData(
 
         private fun loadOptionalRegistrationDataOnce() {
             if (optionalDataLoaded) return
-            synchronized(this) {
+            loadLock.withLock {
                 if (optionalDataLoaded) return
                 try {
-                    ServiceLoader.load(Installer::class.java).forEach {
+                    optionalRegistrationInstallers().forEach {
                         it.install()
                     }
                 } catch (_: Throwable) {
@@ -231,14 +241,14 @@ data class O5RegistrationData(
 
         private fun base64ToHexOrNull(base64: String): String? =
             try {
-                bytesToHex(Base64.getDecoder().decode(base64))
+                bytesToHex(this.base64.decode(base64))
             } catch (_: IllegalArgumentException) {
                 null
             }
 
         private fun decodeBase64OrNull(value: String): ByteArray? =
             try {
-                Base64.getDecoder().decode(value)
+                base64.decode(value)
             } catch (_: IllegalArgumentException) {
                 null
             }
