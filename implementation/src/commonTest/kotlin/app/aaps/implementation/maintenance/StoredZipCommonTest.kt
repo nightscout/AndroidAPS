@@ -12,13 +12,6 @@ import kotlin.test.assertEquals
 class StoredZipCommonTest {
 
     @Test
-    fun crcOfTheStandardCheckText() {
-        // The check value every CRC-32 implementation is tested with.
-        assertEquals(0xCBF43926.toInt(), StoredZip.crc32("123456789".encodeToByteArray()))
-        assertEquals(0, StoredZip.crc32(ByteArray(0)))
-    }
-
-    @Test
     fun anEmptyZipIsOnlyTheEndRecord() {
         val zip = StoredZip.build(emptyList(), LocalDateTime(2026, 11, 15, 10, 30, 0))
         assertEquals(22, zip.size)

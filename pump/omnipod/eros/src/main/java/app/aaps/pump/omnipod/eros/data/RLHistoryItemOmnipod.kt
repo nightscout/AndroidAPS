@@ -10,7 +10,7 @@ class RLHistoryItemOmnipod(private val omnipodCommandType: OmnipodCommandType) :
 
     override fun getDescription(rh: ResourceHelper): String {
         if (RLHistoryItemSource.OmnipodCommand == source) {
-            return rh.gs(omnipodCommandType.resourceId)
+            return rh.gs(omnipodCommandType.text)
         }
         return super.getDescription(rh)
     }

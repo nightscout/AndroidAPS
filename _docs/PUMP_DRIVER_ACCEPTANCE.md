@@ -33,19 +33,29 @@ says what has to pass, not how.
 - **D7 The answer of the pump is checked.** A setting is done only when the pump said so. A command whose answer was
   lost is checked on the pump before it is reported as done or failed.
 - **D8 What the user is told.** A bolus the pump stopped or did not give in full is reported as not given, with an
-  alarm. A refused setting is reported as failed, a done one as done.
+  alarm. A refused setting is reported as failed, a done one as done. The result of a dose command says what the pump
+  did, as the records do, also when its answer was lost: a bolus the pump gave is reported as given, and one the pump
+  never took as not given, also on a pump that gave a bolus before. A wrong "failed" makes the user give the bolus
+  again.
 - **D9 A pump that does not answer can be removed.** Unpairing or discarding tries the pump first. When the queue gives
   up on the link, the pump is removed from AAPS anyway, and the user is told that the pump was not reached, so they take
   it off: a pump that is only out of range still gives its basal. AAPS then counts nothing more from that pump: its
   temp basal and extended bolus end with the removal (`PumpSync.connectNewPump`), or a 0 U/h stop starts. The removal
   does not depend on the screen that started it. When the same pump is paired again, with no other pump in between,
   AAPS counts again what it still runs: the history read puts it back. So the status read after it must end a temp basal
-  or extended bolus that the pump no longer runs, also when its history has no stop record for it.
+  or extended bolus that the pump no longer runs, also when its history has no stop record for it. After the removal
+  nothing of the old pump is shown: its reservoir, its battery, its last bolus and its last connection are cleared at
+  once, not at the next status read.
 - **D10 Unpairing.** Unpair leaves no link: when the pump is no longer set up, the queue closes the link it opened. A
   pump that is still connected does not advertise, and the next pairing would not find it. Unpair also removes the
   phone's bond where the platform can (Android). Where it cannot (iOS), the user is told to forget the pump in the
   Bluetooth settings before pairing again. A new pairing first removes a bond the phone still has with that pump: a
   pump that has lost its side of the bond does not answer the old one.
+- **D11 Settings export and import.** A settings export holds what the driver needs to find its pump again: the driver
+  lists every key of its own in `ownPreferences`, because the export holds only keys that a plugin lists. A key that
+  must not leave the phone is marked `exportable = false`. An import with the pump settings brings the same pump back,
+  also into a driver that runs (D1), and the status read after it makes AAPS count what the pump runs: it ends a record
+  that the pump does not run, as in D9.
 
 ## A. Pump alerts (checked in review)
 
@@ -201,12 +211,18 @@ A requirement left out silently counts as not passed.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Diaconn G8 and Equil, the link parts of D1 and D2, D10 and R15:** added on 2026-12-11, after a real Diaconn
-  G8 stayed connected after its unpair and could not be found again. The other drivers are checked against them when
-  they move next.
-- **Every driver but Carelevo, the Dana drivers, Diaconn G8 and Equil, A1-A10 and T4:** they still raise alarms on their
-  own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil and the virtual pump, K1-K3:** Android only. Each moves when
+- **Every driver but Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
+  2026-12-11, after a real Diaconn G8 stayed connected after its unpair and could not be found again. The other drivers
+  are checked against them when they move next.
+- **Every driver but Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal in
+  D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
+  delivered, the reservoir of a removed pod still on the overview) and from a real Omnipod 5 pod (its state was not in
+  a settings export, and a 0 U/h record stayed after an import). The other drivers are checked against them when they
+  move next.
+- **Every driver but Carelevo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:** they
+  still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil, Omnipod Dash, Omnipod 5 and the virtual pump, K1-K3:**
+  Android only. Each moves when
   it is next reworked.
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
   2026-12-13, and iOS registers it (`EquilIosRegistration`). **The pairing with a real Equil on an iPhone passed on
@@ -295,6 +311,66 @@ Known exceptions in drivers that are in the tree now:
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsSilencedOrDismissed`). When a real
   Dana-i sends an alarm, at once or only at the next connection, is still not known.
 
+- **Omnipod Dash and Omnipod 5, R7, R9 and the Refresh of U2:** a pod has no buttons and keeps no history that AAPS can
+  read. Every bolus starts in AAPS. Each status answer has the pulse count and the pulses left of a bolus, and a dose
+  command whose answer was lost is settled against the next status (D7, D8). The drivers offer no stop of the insulin: a
+  pod is stopped only as a step of a profile write or a time change, and the pod confirmed those on real pods (R6, R8).
+  A pod that is left stopped raises `DELIVERY_SUSPENDED`, and "Resume Delivery" starts it again. "Pod History" shows the
+  commands the driver stored, so there is nothing to read again. The scenarios for a bolus and a stop on the pump are
+  `@Ignore`d with the reason.
+- **Omnipod Dash and Omnipod 5, R15:** the unpair of a pod is its deactivation, which stops it for good, and a pod can be
+  activated only once. After "Discard Pod" AAPS has dropped the keys of the pod. Only a settings import brings it back
+  (D11, seen on real pods of both kinds). `aPumpPairedAgainKeepsWhatItRuns` is `@Ignore`d with the reason.
+- **Omnipod Dash and Omnipod 5, T1 for the pairing:** the messages that pair a pod and start a session carry the keys of
+  the pod, and for Omnipod 5 also data made from the certificates of the phone. They have no test with real bytes. The
+  pairing code is tested against the emulator (`DashEmulatorLinkTest`, `O5EmulatorLinkTest`) and on each real pod that
+  was activated.
+- **Omnipod Dash and Omnipod 5, K2 and K3:** their code is shared code since 2026-12-19, but only Android registers
+  them (`DashAndroidRegistration`, `O5AndroidRegistration`). iOS needs an `OmnipodTimeAgo` (the plural texts) for both,
+  and for Omnipod 5 a Keychain `O5RegistrationCipher` and the web import of the certificate (`O5CredentialWebImport`
+  shows "not supported" on iOS), before it can register them. On the iOS simulator, the iOS CI opens the Dash history
+  database (`DashHistoryIosBindingsTest`) and runs the shared tests of `:pump:omnipod:common` (32 classes, 144 tests:
+  the packets, the pod commands, the pod answers with bytes of real pods, the alert kinds, the advertisement, the time
+  change) and of Omnipod 5 (6 classes, 50 tests: the pod answers, the id rotation, the pod faults, the certificate
+  list, the in-memory pod state, the basal segments). The tests that need Mockito, the Rx bus, Gson, the JVM time zone
+  or a JVM reference run on the JVM only. The move has not run on a real pod: the R tests run on real pods once, after
+  the whole move (decided 2026-12-18), together with the changes in the next item. What an update must keep is in the
+  `pump-driver-v2` skill.
+- **Omnipod Dash and Omnipod 5, changes not run on a real pod yet:** they are tested on the JVM only. Run them on real
+  pods after the K1-K3 move (decided 2026-12-18):
+  - Omnipod 5: a bolus stopped by the user, also when the answer to the bolus was lost. The next bolus goes out
+    (`d286d80703`).
+  - Omnipod 5: a new pod after a time with no pod has no temp basal from that time. The loop sets its first temp basal
+    (`addf649f01`).
+  - Omnipod Dash: each command that the pod takes still ends as a success: a bolus, a temp basal and its cancel, a
+    profile write, a time change, a deactivation. A bolus that the pod refuses ends at once (`caf72c7988`).
+  - Omnipod 5: the certificate screen does not remove or replace the certificate of a pod in use, and an import that is
+    not saved says so (`40ada712b8`).
+  - Omnipod 5: the alert "The certificate of the Pod is missing" comes for a pod whose certificate is not on the
+    phone, for example after a settings import on a new phone. It ends when the certificate is imported (`659ac1b07c`).
+  - Both: a basal correction, then a bolus. The bolus is given in full (`063773672d`).
+- **Omnipod Dash and Omnipod 5, E2 and E6:** what the emulator does at the places marked `UNVERIFIED` (`PodEmulator`)
+  was not seen on a real pod, for example a blockage during a bolus or a session after a lost pairing key.
+- **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
+  - Omnipod 5, the last hour of a pod: the two alerts at 79 hours and "Pod Expired" at 80 hours. They were seen on a pod
+    simulator (2026-12-16), and on a real Dash pod.
+  - Omnipod 5, D10: that the bond goes with the pod. No Omnipod 5 pod had a bond. Seen on a real Dash pod (2026-12-13).
+  - A dose command whose answer is lost (D7, D8): it cannot be made on a real pod. The emulator and the unit tests cover
+    it.
+  - The second connect of a deactivation when the first one fails, and the second connect when the service list is empty
+    (#5219).
+- **Omnipod Dash and Omnipod 5, C3:** 82 % of the lines of each driver were covered in a local run with the instrumented
+  results (2026-12-15). To be confirmed on Codecov.
+- **Omnipod Dash and Omnipod 5, left for later on purpose.** The same in `master`, each a change of its own:
+  - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired
+    (`statusChecker`).
+  - With "Use bonding" on, the driver waits 10 s for a bond and Android 30 s. A bond request that is still open can end
+    the link during a later command. Bonding is off unless the user turns it on.
+  - After the deactivation of a pod that had stopped, the loop changes from "suspended by the pump" to running, with no
+    pod.
+  - To check: the result of a command that a pod with a fault refuses with its alarm status.
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and
-  Omnipod 5 drivers moved these steps to queue commands in #5591; Eros can use the same ones.
+  Omnipod 5 drivers moved these steps to queue commands in #5591; Eros can use the same ones. The code, keys and strings
+  that only Eros used moved from `:pump:omnipod:common` to Eros (`ad10234f2a`); this was not run with an Eros pod, only
+  its unit tests.

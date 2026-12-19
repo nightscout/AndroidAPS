@@ -47,6 +47,11 @@ on:
       - 'pump/dana/danars/**'
       - 'pump/diaconn/**'
       - 'pump/equil/**'
+      - 'pump/omnipod/common/**'
+      - 'pump/omnipod/dash/**'
+      - 'pump/omnipod/emulator/**'
+      - 'pump/omnipod/omnipod5/**'
+      - 'pump/common/**'
       - 'implementation/**'
       - 'ui/**'
       - 'workflow/**'
@@ -68,6 +73,11 @@ on:
       - 'pump/dana/danars/**'
       - 'pump/diaconn/**'
       - 'pump/equil/**'
+      - 'pump/omnipod/common/**'
+      - 'pump/omnipod/dash/**'
+      - 'pump/omnipod/emulator/**'
+      - 'pump/omnipod/omnipod5/**'
+      - 'pump/common/**'
       - 'implementation/**'
       - 'ui/**'
       - 'workflow/**'
@@ -234,6 +244,9 @@ jobs:
             :pump:diaconn:iosSimulatorArm64Test :pump:diaconn:emulator:iosSimulatorArm64Test \
             :pump:equil:iosSimulatorArm64Test :pump:equil:protocol:iosSimulatorArm64Test \
             :pump:equil:emulator:iosSimulatorArm64Test \
+            :pump:omnipod:common:iosSimulatorArm64Test :pump:omnipod:dash:iosSimulatorArm64Test \
+            :pump:omnipod:emulator:iosSimulatorArm64Test :pump:omnipod:omnipod5:iosSimulatorArm64Test \
+            :pump:common:iosSimulatorArm64Test \
             :shared:clientbindings:iosSimulatorArm64Test :shared:impl:iosSimulatorArm64Test \
             :ui:iosSimulatorArm64Test :workflow:iosSimulatorArm64Test \
             | tee test.log
@@ -291,6 +304,11 @@ jobs:
           check ":pump:equil" pump/equil
           check ":pump:equil:protocol" pump/equil/protocol
           check ":pump:equil:emulator" pump/equil/emulator
+          check ":pump:omnipod:common" pump/omnipod/common
+          check ":pump:omnipod:dash" pump/omnipod/dash
+          check ":pump:omnipod:emulator" pump/omnipod/emulator
+          check ":pump:omnipod:omnipod5" pump/omnipod/omnipod5
+          check ":pump:common" pump/common
           check ":shared:clientbindings" shared/clientbindings
           check ":shared:impl" shared/impl
           check ":ui" ui
@@ -355,6 +373,11 @@ jobs:
             pump/equil/build/test-results/iosSimulatorArm64Test/**
             pump/equil/protocol/build/test-results/iosSimulatorArm64Test/**
             pump/equil/emulator/build/test-results/iosSimulatorArm64Test/**
+            pump/omnipod/common/build/test-results/iosSimulatorArm64Test/**
+            pump/omnipod/dash/build/test-results/iosSimulatorArm64Test/**
+            pump/omnipod/emulator/build/test-results/iosSimulatorArm64Test/**
+            pump/omnipod/omnipod5/build/test-results/iosSimulatorArm64Test/**
+            pump/common/build/test-results/iosSimulatorArm64Test/**
             shared/*/build/test-results/iosSimulatorArm64Test/**
             ui/build/test-results/iosSimulatorArm64Test/**
             workflow/build/test-results/iosSimulatorArm64Test/**

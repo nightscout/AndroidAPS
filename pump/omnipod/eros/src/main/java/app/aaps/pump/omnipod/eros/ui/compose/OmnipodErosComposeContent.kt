@@ -139,10 +139,6 @@ class OmnipodErosComposeContent(
                         showErrorDialog = true
                     }
 
-                    is OmnipodOverviewEvent.StartActivity           -> {
-                        context.startActivity(event.intent)
-                    }
-
                     is OmnipodOverviewEvent.ShowRileyLinkPairWizard -> {
                         showRileyLinkPairWizard = true
                     }
