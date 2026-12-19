@@ -33,8 +33,12 @@ SX, SY = CX - CIRCLE // 2, CY - CIRCLE // 2
 AMBIENT_RING_ALPHA = 200
 # The reading the face writes inside the ring in ambient mode: the font size for a short reading and for a longer
 # one, and the middle of its line from the top of the circle slot. OverviewFace in the wear app has the same numbers.
-# The middle is where the picture has the reading while the watch is awake.
-READING_SHORT_MAX, READING_SHORT_SIZE, READING_LONG_SIZE, READING_MIDDLE_Y = 3, 70, 62, 127
+# The middle is where the picture has the reading while the watch is awake, and the sizes are the picture's: its
+# reading is 50 overview dp (87 px here), and a reading of four signs, as 10.4, shrinks to about 75 px to stay
+# clear of the ring.
+READING_SHORT_MAX, READING_SHORT_SIZE, READING_LONG_SIZE, READING_MIDDLE_Y = 3, 87, 75, 127
+# Half the height of the reading's line, for a font size
+READING_HALF = lambda size: round(size * 0.59)
 # The age of the reading, written by the face in both modes: the third line of the circle, under the reading. The
 # picture keeps this room free (GlucoseCircleRenderer.drawTexts): its lines are 17 overview dp, and one dp is
 # CIRCLE / 150 px. The colour is the renderer's MUTED.
@@ -426,7 +430,8 @@ def face():
                 <PartImage x="0" y="0" width="{CIRCLE}" height="{CIRCLE}" alpha="{AMBIENT_RING_ALPHA}">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
-                <!-- A short reading (6.6, 120) larger; a long one (10.6) at the size that still fits the ring. The
+                <!-- A short reading (6.6, 120) as large as in the awake picture; a long one (10.6) at the size
+                     the picture shrinks it to, so it still fits the ring. The
                      wear app draws the line through an old reading into the ring picture, at this place and for
                      these sizes: OverviewFace in the wear app has the same numbers. -->
                 <Condition>
@@ -434,10 +439,10 @@ def face():
                         <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= {READING_SHORT_MAX}]]></Expression>
                     </Expressions>
                     <Compare expression="shortReading">
-{text(25, READING_MIDDLE_Y - 41, CIRCLE - 50, 82, READING_SHORT_SIZE, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
+{text(25, READING_MIDDLE_Y - READING_HALF(READING_SHORT_SIZE), CIRCLE - 50, 2 * READING_HALF(READING_SHORT_SIZE), READING_SHORT_SIZE, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
                     </Compare>
                     <Default>
-{text(30, READING_MIDDLE_Y - 37, CIRCLE - 60, 76, READING_LONG_SIZE, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
+{text(30, READING_MIDDLE_Y - READING_HALF(READING_LONG_SIZE), CIRCLE - 60, 2 * READING_HALF(READING_LONG_SIZE), READING_LONG_SIZE, TEXT, "[COMPLICATION.TEXT]", weight="BOLD")}
                     </Default>
                 </Condition>
                 </Group>
