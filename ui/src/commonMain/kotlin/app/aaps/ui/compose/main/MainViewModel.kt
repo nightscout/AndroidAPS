@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.ActiveSceneState
-import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneLifecycle
@@ -18,7 +17,6 @@ import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.aps.Loop
-import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.bolus.BatchAction
@@ -30,11 +28,10 @@ import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
-import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.ProfileDisplayData
 import app.aaps.core.interfaces.overview.graph.RunningModeDisplayData
@@ -82,9 +79,7 @@ import app.aaps.core.ui.compose.navigation.icon
 import app.aaps.core.ui.extensions.toStringFull
 import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.aboutDialog.AboutDialogData
-import app.aaps.ui.compose.overview.SmbState
 import app.aaps.ui.compose.overview.chips.InsulinNowUiState
-import app.aaps.ui.compose.overview.chips.insulinDirection
 import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
 import app.aaps.ui.compose.quickLaunch.QuickLaunchResolver
 import app.aaps.ui.compose.quickLaunch.QuickLaunchSerializer
@@ -152,9 +147,8 @@ class MainViewModel(
     private val appScope: CoroutineScope,
     private val eatReminder: EatReminder,
     private val clientControlDispatcher: ClientControlActionDispatcher,
-    private val constraintsChecker: ConstraintsChecker,
-    private val processedDeviceStatusData: ProcessedDeviceStatusData,
-    private val smbSwitch: SmbSwitch
+    private val smbSwitch: SmbSwitch,
+    private val insulinNowProvider: InsulinNowProvider
 ) : ViewModel() {
 
     // Event-driven state (drawer, dialogs, simple-mode preference). Imperative .update{} calls
@@ -263,22 +257,9 @@ class MainViewModel(
             runningModeRemaining = chip.runningModeRemaining,
             runningModeRecordId = chip.runningModeRecordId,
             insulinNow = chip.insulinNow,
-            smbState = smbState(ev.smbEnabled)
+            smbState = insulinNowProvider.smbState(ev.smbEnabled)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainUiState())
-
-    /**
-     * SMB as the overview shows it. Switched on is not enough: a constraint can stop it, for example an
-     * objective not reached yet, open loop or a pump without SMB, and then the triangle is only an outline.
-     * Asked again with every chip update, so also every 30 seconds. A client does not loop, so its own
-     * constraints say nothing about the master: there only the switch counts.
-     */
-    private suspend fun smbState(switchedOn: Boolean): SmbState = when {
-        !switchedOn                                   -> SmbState.OFF
-        !config.APS                                   -> SmbState.ON
-        constraintsChecker.isSMBModeEnabled().value() -> SmbState.ON
-        else                                          -> SmbState.BLOCKED
-    }
 
     init {
         preferences.observe(BooleanKey.GeneralSimpleMode)
@@ -322,19 +303,10 @@ class MainViewModel(
         val tbrExpired = tbrData != null && tbrData.state != TbrState.NONE && tbrData.duration > 0
             && now >= tbrData.timestamp + tbrData.duration
         if (tbrExpired) overviewDataCache.refreshTbr()
-        val tbrRunning = tbrData != null && tbrData.state != TbrState.NONE && !tbrExpired
-        // Insulin now: the temp basal as a share of the profile, 100 % with none, and the last loop run
-        val tbrPercent = if (tbrRunning) tbrData.percent ?: FULL_PERCENT else FULL_PERCENT
-        val loopRun = lastLoopRun(now)
-        val smb = loopRun?.let { run ->
-            // The SMB of that run: given after it, so not older than the run (with a little room for the clocks)
-            persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.amount > 0.0 && it.timestamp >= run.at - SMB_CLOCK_SLACK_MS }
+        // Insulin now: from the one source the watch uses too
+        val insulinNow = insulinNowProvider.insulinNow(tbrData, now).let {
+            InsulinNowUiState(direction = it.direction, rateText = it.rateText, smbText = it.smbText)
         }
-        val insulinNow = InsulinNowUiState(
-            direction = insulinDirection(insulinReq = loopRun?.insulinReq, smbGiven = smb != null, tbr = if (tbrRunning) tbrData.state else TbrState.NONE),
-            rateText = rh.gs(CoreUiStrings.formatPercent, tbrPercent.toDouble()),
-            smbText = smb?.let { rh.gs(InterfacesStrings.format_insulin_units, it.amount) } ?: ""
-        )
 
         // TT progress and display text
         val ttProgress = if (ttIsFinite && !ttExpired) {
@@ -390,20 +362,6 @@ class MainViewModel(
             runningModeRecordId = if (rmExpired) 0 else rmData?.recordId ?: 0,
             insulinNow = insulinNow
         )
-    }
-
-    /**
-     * The last loop run, as the insulin-now chip needs it: on the master its own, on a client the master's from
-     * its device status. Null when there is none, or it is older than [LOOP_RESULT_VALID_MINUTES]: then the chip
-     * goes by the temp basal alone.
-     */
-    private fun lastLoopRun(now: Long): LoopRunInfo? {
-        val run = when {
-            config.APS        -> loop.lastRun?.let { LoopRunInfo(at = it.lastAPSRun, insulinReq = (it.request?.rawData() as? RT)?.insulinReq) }
-            config.AAPSCLIENT -> processedDeviceStatusData.openAPSData.let { data -> data.suggested?.let { LoopRunInfo(at = data.clockSuggested, insulinReq = it.insulinReq) } }
-            else              -> null
-        }
-        return run?.takeIf { now - it.at <= T.mins(LOOP_RESULT_VALID_MINUTES).msecs() }
     }
 
     /**
@@ -993,15 +951,3 @@ private data class ChipState(
     val runningModeRecordId: Long = 0,
     val insulinNow: InsulinNowUiState = InsulinNowUiState()
 )
-
-/** The last loop run as the insulin-now chip needs it: when it ran and its insulin required, if any. */
-private data class LoopRunInfo(val at: Long, val insulinReq: Double?)
-
-/** The temp basal shown with none running: the profile's basal. */
-private const val FULL_PERCENT = 100
-
-/** How old the last loop run may be for the insulin-now chip to go by it: two runs missed. */
-private const val LOOP_RESULT_VALID_MINUTES = 10L
-
-/** An SMB may be stamped this much before its loop run, as the clocks of a master and a client can differ. */
-private const val SMB_CLOCK_SLACK_MS = 60_000L

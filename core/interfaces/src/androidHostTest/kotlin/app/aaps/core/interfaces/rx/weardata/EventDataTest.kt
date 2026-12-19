@@ -171,6 +171,15 @@ class EventDataTest {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
+        EventData.WatchFacePushStatus(supported = true, installedFace = "overview", knownFaces = listOf("wfs", "cwf", "overview")).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        // From a wear app that does not send its faces yet: the list is empty, and the phone knows what that means
+        EventData.WatchFacePushStatus(supported = true, installedFace = "wfs").serialize().let { old ->
+            assertThat(old).doesNotContain("knownFaces")
+            assertThat((EventData.deserialize(old) as EventData.WatchFacePushStatus).knownFaces).isEmpty()
+        }
         EventData.Status(
             dataset = 0, externalStatus = "st", iobSum = "1", iobDetail = "2", cob = "3", currentBasal = "4",
             battery = "5", rigBattery = "6", openApsStatus = 7L, bgi = "8", batteryLevel = 9, patientName = "p",
@@ -334,6 +343,23 @@ class EventDataTest {
         assertThat(legacyJson).doesNotContain("loopMode")
         val restored = EventData.deserialize(legacyJson) as EventData.Status
         assertThat(restored.loopMode).isEqualTo(LoopStatusData.LoopMode.UNKNOWN)
+    }
+
+    @Test
+    fun statusFromOlderPeerHasNoTempTargetLength() {
+        // A phone older than the field sends Status without it. The watch then knows no full length, and draws
+        // no share of the temp target's time.
+        val status = EventData.Status(
+            dataset = 0, externalStatus = "st", iobSum = "1", iobDetail = "2", cob = "3", currentBasal = "4",
+            battery = "5", rigBattery = "6", openApsStatus = 7L, bgi = "8", batteryLevel = 9, patientName = "p",
+            tempTarget = "t", tempTargetLevel = 1, tempTargetDuration = 10L, reservoirString = "r",
+            reservoir = 11.0, reservoirLevel = 0, tempTargetTotalDuration = 3_600_000L
+        )
+        assertThat((EventData.deserialize(status.serialize()) as EventData.Status).tempTargetTotalDuration).isEqualTo(3_600_000L)
+        val legacyJson = status.serialize().replaceFirst(",\"tempTargetTotalDuration\":3600000", "")
+        assertThat(legacyJson).doesNotContain("tempTargetTotalDuration")
+        val restored = EventData.deserialize(legacyJson) as EventData.Status
+        assertThat(restored.tempTargetTotalDuration).isEqualTo(-1L)
     }
 
     @Test
