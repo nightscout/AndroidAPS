@@ -15,9 +15,11 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
+import app.aaps.pump.omnipod.common.bledriver.comm.central.podBondingSupported
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
@@ -97,6 +99,16 @@ class OmnipodDashPumpPluginStateTest {
         sut.clearAllTables()
 
         verify(historyRecordDao).deleteAll()
+    }
+
+    /** The JVM of this test is no Android 15, so the screen is hidden here, as it is on iOS and on older phones. */
+    @Test
+    fun `the bonding setting is shown only where the app can bond with a pod`() {
+        val screens = sut.getPreferenceScreenContent().items.filterIsInstance<PreferenceSubScreenDef>().map { it.key }
+
+        assertThat(screens).containsAtLeast("omnipod_dash_beeps", "omnipod_dash_alerts")
+        assertThat(screens.contains("omnipod_dash_advanced")).isEqualTo(podBondingSupported())
+        assertThat(podBondingSupported()).isFalse()
     }
 
     // region the status read after a delivery change that left the pod stopped

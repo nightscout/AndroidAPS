@@ -56,6 +56,7 @@ import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.alerts.PodAlertState
+import app.aaps.pump.omnipod.common.bledriver.comm.central.podBondingSupported
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
@@ -2079,7 +2080,7 @@ class OmnipodDashPumpPlugin(
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "omnipod_dash_settings",
         title = OmnipodDashStrings.omnipod_dash_name,
-        items = listOf(
+        items = listOfNotNull(
             // Beeps subscreen
             PreferenceSubScreenDef(
                 key = "omnipod_dash_beeps",
@@ -2104,14 +2105,14 @@ class OmnipodDashPumpPlugin(
                     OmnipodIntPreferenceKey.LowReservoirAlertUnits
                 )
             ),
-            // Advanced subscreen
+            // Advanced subscreen. Only where the app can bond with a pod: elsewhere its one setting would do nothing.
             PreferenceSubScreenDef(
                 key = "omnipod_dash_advanced",
                 title = CoreUiStrings.advanced_settings_title,
                 items = listOf(
                     DashBooleanPreferenceKey.UseBonding
                 )
-            )
+            ).takeIf { podBondingSupported() }
         ),
         icon = pluginDescription.icon
     )
