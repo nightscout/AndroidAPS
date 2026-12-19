@@ -2,7 +2,6 @@ package app.aaps.pump.ap550s.comm
 
 import app.aaps.core.data.model.TE
 import app.aaps.core.interfaces.logging.LTag
-import kotlinx.coroutines.runBlocking
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
@@ -38,66 +37,53 @@ class MsgInitConnStatusBasic(
             val isAAPSResume = (System.currentTimeMillis() - ap550Pump.AAPSResumeButtomTime <= 3000)
             aapsLogger.debug(LTag.PUMPCOMM, "AAPSStopButtomTime: ${ap550Pump.AAPSStopButtomTime}" + " isAAPSStop: $isAAPSStop" + " AAPSResumeButtomTime: ${ap550Pump.AAPSResumeButtomTime}" + " isAAPSResume: $isAAPSResume")
             if (ap550Pump.pumpVersionString == "2300") {
+                val timestamp = dateUtil.now()
+                val pumpType = ap550Pump.pumpType()
+                val serialNumber = ap550Pump.serialNumber
                 if (ap550Pump.pumpSuspended && !isAAPSStop) {
-                    ap550Pump.pumpType().let {
-                        ap550Pump.serialNumber.let { it1 ->
-runBlocking {
-                                pumpSync.insertTherapyEventIfNewWithTimestamp(
-                                                                timestamp = dateUtil.now(),
-                                                                type = TE.Type.PUMP_SUSPENDED,
-                                                                note = "PUMP",
-                                                                pumpId = null,
-                                                                pumpType = it,
-                                                                pumpSerial = it1
-                                                            )
-                            }
-                        }
+                    launchSync {
+                        pumpSync.insertTherapyEventIfNewWithTimestamp(
+                            timestamp = timestamp,
+                            type = TE.Type.PUMP_SUSPENDED,
+                            note = "PUMP",
+                            pumpId = null,
+                            pumpType = pumpType,
+                            pumpSerial = serialNumber
+                        )
                     }
                 } else if (ap550Pump.pumpSuspended && isAAPSStop) {
-                    ap550Pump.pumpType().let {
-                        ap550Pump.serialNumber.let { it1 ->
-runBlocking {
-                                pumpSync.insertTherapyEventIfNewWithTimestamp(
-                                                                timestamp = dateUtil.now(),
-                                                                type = TE.Type.PUMP_SUSPENDED,
-                                                                note = "AAPS",
-                                                                pumpId = null,
-                                                                pumpType = it,
-                                                                pumpSerial = it1
-                                                            )
-                            }
-                        }
+                    launchSync {
+                        pumpSync.insertTherapyEventIfNewWithTimestamp(
+                            timestamp = timestamp,
+                            type = TE.Type.PUMP_SUSPENDED,
+                            note = "AAPS",
+                            pumpId = null,
+                            pumpType = pumpType,
+                            pumpSerial = serialNumber
+                        )
                     }
                     ap550Pump.AAPSStopButtomTime = 0
                 } else if (!ap550Pump.pumpSuspended && !isAAPSResume) {
-                    ap550Pump.pumpType().let {
-                        ap550Pump.serialNumber.let { it1 ->
-runBlocking {
-                                pumpSync.insertTherapyEventIfNewWithTimestamp(
-                                                                timestamp = dateUtil.now(),
-                                                                type = TE.Type.PUMP_RESUMED,
-                                                                note = "PUMP",
-                                                                pumpId = null,
-                                                                pumpType = it,
-                                                                pumpSerial = it1
-                                                            )
-                            }
-                        }
+                    launchSync {
+                        pumpSync.insertTherapyEventIfNewWithTimestamp(
+                            timestamp = timestamp,
+                            type = TE.Type.PUMP_RESUMED,
+                            note = "PUMP",
+                            pumpId = null,
+                            pumpType = pumpType,
+                            pumpSerial = serialNumber
+                        )
                     }
                 } else if (!ap550Pump.pumpSuspended && isAAPSResume) {
-                    ap550Pump.pumpType().let {
-                        ap550Pump.serialNumber.let { it1 ->
-runBlocking {
-                                pumpSync.insertTherapyEventIfNewWithTimestamp(
-                                                                timestamp = dateUtil.now(),
-                                                                type = TE.Type.PUMP_RESUMED,
-                                                                note = "AAPS",
-                                                                pumpId = null,
-                                                                pumpType = it,
-                                                                pumpSerial = it1
-                                                            )
-                            }
-                        }
+                    launchSync {
+                        pumpSync.insertTherapyEventIfNewWithTimestamp(
+                            timestamp = timestamp,
+                            type = TE.Type.PUMP_RESUMED,
+                            note = "AAPS",
+                            pumpId = null,
+                            pumpType = pumpType,
+                            pumpSerial = serialNumber
+                        )
                     }
                     ap550Pump.AAPSResumeButtomTime = 0
                 }

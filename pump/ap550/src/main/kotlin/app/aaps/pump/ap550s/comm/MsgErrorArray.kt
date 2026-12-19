@@ -1,7 +1,6 @@
 package app.aaps.pump.ap550s.comm
 
 import app.aaps.core.interfaces.logging.LTag
-import kotlinx.coroutines.runBlocking
 import app.aaps.pump.ap550s.events.EventAlarmListToXiaozhi
 
 class MsgErrorArray(

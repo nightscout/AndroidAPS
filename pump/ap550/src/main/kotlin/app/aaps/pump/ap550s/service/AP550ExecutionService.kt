@@ -261,10 +261,11 @@ class AP550ExecutionService : MetroService() {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     // Core calls (PersistenceLayer, PumpSync, CommandQueue, IobCobCalculator, LocalAlertUtils) are
-    // suspend on this branch. The AP550 SDK calls back on its own BLE threads, so the message
-    // handlers cannot be suspend without rewriting the whole listener chain. They use runBlocking
-    // so the order of the calls stays exactly as it was in the original blocking code. Nothing here
-    // runs on the main thread. Code that is already inside a coroutine calls the suspend API directly.
+    // suspend on this branch. Message handlers run on the BLE callback thread and hand their
+    // persistence/sync work off to Ap550MessageDeps.messageSyncScope (see MessageBase.launchSync)
+    // instead of blocking the callback. The runBlocking calls left in this service only run on the
+    // service's own background threads and the command executor, never on the BLE callback thread.
+    // Nothing here runs on the main thread.
 
     protected var mDevName: String? = null
     protected var mDevMac: String? = null
@@ -728,6 +729,8 @@ class AP550ExecutionService : MetroService() {
                 val statuspumpMute = MsgStatusPumpMute(messageDeps)
                 sendMessage(statuspumpMute)
             }
+            // Wait for handler-side persistence before callers react to the refreshed status.
+            runBlocking { messageDeps.awaitPendingMessageSync() }
         } catch (e: Exception) {
             aapsLogger!!.error("Unhandled exception", e)
         }
@@ -735,6 +738,9 @@ class AP550ExecutionService : MetroService() {
 
     private fun tempbasalRecord(): Boolean {
         if (!isConnected) return false
+        // Let previously queued handler-side persistence finish so the query start is computed from
+        // the same DB/preference state the old synchronous handlers left behind.
+        runBlocking { messageDeps.awaitPendingMessageSync() }
         val lastestTempBasalTime = runBlocking { persistenceLayer.getLastTemporaryBasalRecord() }?.timestamp
         val tempBasalSynMsg = if (lastestTempBasalTime == null) {
             MsgTempBasalHistory(messageDeps, System.currentTimeMillis() - 5 * 60 * 60 * 1000)   // Fetch the pump temp basal history of the last 5 hours
@@ -755,6 +761,8 @@ class AP550ExecutionService : MetroService() {
     fun bolusRecord(reason: String) {
         aapsLogger?.debug(LTag.PUMPCOMM, "Fetch bolus record - reason: $reason, isBolusStart = $isBolusStart")
         if (isBolusStart) return
+        // Let previously queued handler-side persistence finish before reading the newest records.
+        runBlocking { messageDeps.awaitPendingMessageSync() }
         // The default query start is two hours ago
         val twoHoursAgo = System.currentTimeMillis() - 2 * 60 * 60 * 1000
         // Start of the newest bolus and end of the newest extended bolus
@@ -999,6 +1007,10 @@ class AP550ExecutionService : MetroService() {
                 } else if (profile != null) {
                     notificationManager.dismiss(NotificationId.FAILED_UPDATE_PROFILE)
                 }
+
+                // Let handler-side persistence from the status messages above finish before the
+                // status events are broadcast and before this call returns to its caller.
+                runBlocking { messageDeps.awaitPendingMessageSync() }
 
                 if (ap550Pump!!.getPumpTime() == 0L) {
                     ap550Pump!!.reset()
@@ -1641,17 +1653,22 @@ class AP550ExecutionService : MetroService() {
 
     private fun handleTempBasalWhenDisconnect() {
         val nowTimestamp = dateUtil!!.now()
-        val runningTempBasal = runBlocking { processedTbrEbData.getTempBasalIncludingConvertedExtended(nowTimestamp) }
-        if (runningTempBasal != null) {
-            preferences.put(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect, true)
-            val timestamp = runningTempBasal.timestamp
-            val serialNumber = runningTempBasal.ids.pumpSerial
-            val duration =runningTempBasal.duration
-            aapsLogger!!.debug("A running basal found at pump disconnect, time: $timestamp, duration: $duration, pump serial: $serialNumber")
-            preferences.put(Ap550LongNonKey.TempBasalRunningTimestamp, timestamp)
-            preferences.put(Ap550LongNonKey.TempBasalRunningDisconnectTimestamp, nowTimestamp)
-            preferences.put(Ap550StringNonKey.TempBasalRunningSerialNumber, serialNumber!!)
-            preferences.put(Ap550LongNonKey.TempBasalRunningDuration, duration)
+        // Runs off the caller thread on the same single lane as message handler persistence, so the
+        // DB read happens after any previously queued handler sync and in arrival order relative to
+        // MsgTempBasalHistory's preference writes.
+        messageDeps.messageSyncScope.launch {
+            val runningTempBasal = processedTbrEbData.getTempBasalIncludingConvertedExtended(nowTimestamp)
+            if (runningTempBasal != null) {
+                preferences.put(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect, true)
+                val timestamp = runningTempBasal.timestamp
+                val serialNumber = runningTempBasal.ids.pumpSerial
+                val duration =runningTempBasal.duration
+                aapsLogger!!.debug("A running basal found at pump disconnect, time: $timestamp, duration: $duration, pump serial: $serialNumber")
+                preferences.put(Ap550LongNonKey.TempBasalRunningTimestamp, timestamp)
+                preferences.put(Ap550LongNonKey.TempBasalRunningDisconnectTimestamp, nowTimestamp)
+                preferences.put(Ap550StringNonKey.TempBasalRunningSerialNumber, serialNumber!!)
+                preferences.put(Ap550LongNonKey.TempBasalRunningDuration, duration)
+            }
         }
     }
 
@@ -2208,6 +2225,9 @@ class AP550ExecutionService : MetroService() {
         }
         SystemClock.sleep(200)
         //sendMessage(new MsgPCCommStop(injector));
+        // History records are inserted off the BLE callback thread; wait for them before returning
+        // so callers reading the history table right after loadHistory see every record.
+        runBlocking { messageDeps.awaitPendingMessageSync() }
         result.success = true
         result.comment = "OK"
         return result

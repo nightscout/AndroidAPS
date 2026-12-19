@@ -5,8 +5,6 @@ import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.pump.ap550s.R
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.launch
 import app.aaps.core.interfaces.pump.PumpSync
 import kotlin.math.abs
 import kotlin.math.floor
@@ -46,15 +44,28 @@ class MsgStatusTempBasal(
         val tempBasalTotalSec = tempBasalTotalMin * 60
         val tempBasalRemainingMin = (tempBasalTotalSec - tempBasalRunningSeconds) / 60
         val tempBasalStart = if (isTempBasalInProgress) getDateFromSecAgo(tempBasalRunningSeconds) else 0
-        if (isTempBasalInProgress && !isWithin3Sec(tempBasalStart)) {
+        val tempBasalDurationMs = T.mins(tempBasalTotalMin.toLong()).msecs()
+        // When the start is already known in memory the comparison is pure in-memory. Otherwise the
+        // previous DB record has to be looked up; that read is done in the coroutine below so the
+        // BLE callback thread never blocks on persistenceLayer.
+        val hadKnownStart = ap550Pump.tempBasalStart > 0
+        if (isTempBasalInProgress && hadKnownStart && !isWithin3Sec(tempBasalStart)) {
             aapsLogger.debug(LTag.PUMPCOMM, "上一个tempBasalStart = ${ap550Pump.tempBasalStart}")
             ap550Pump.tempBasalStart = tempBasalStart
             ap550Pump.tempBasalPercent = tempBasalPercent
-            ap550Pump.tempBasalDuration = T.mins(tempBasalTotalMin.toLong()).msecs()
+            ap550Pump.tempBasalDuration = tempBasalDurationMs
             aapsLogger.debug(LTag.PUMPCOMM, "New temp basal detected")
         } else if (!isTempBasalInProgress) {
             aapsLogger.debug(LTag.PUMPCOMM, "Temp basal stopped. Previous state: ${ap550Pump.isTempBasalInProgress}")
             ap550Pump.isTempBasalInProgress = false
+        } else if (!hadKnownStart) {
+            // Apply the pump-reported state synchronously so callers checking ap550Pump right after
+            // sendMessage see the running TBR; the coroutine re-anchors the start to the existing DB
+            // record if it turns out to be the same TBR.
+            ap550Pump.tempBasalStart = tempBasalStart
+            ap550Pump.tempBasalPercent = tempBasalPercent
+            ap550Pump.tempBasalDuration = tempBasalDurationMs
+            aapsLogger.debug(LTag.PUMPCOMM, "New temp basal detected")
         } else {
             aapsLogger.debug(LTag.PUMPCOMM, "No change in temp basal. Current state: ${ap550Pump.isTempBasalInProgress}")
         }
@@ -67,11 +78,14 @@ class MsgStatusTempBasal(
                 // Fire-and-forget: handleMessage runs on the BLE callback thread, blocking here
                 // would deadlock the whole GATT client (the reply queues behind this handler).
                 // Only record what the pump does; the driver must never send insulin commands on its own.
-                scope.launch {
+                launchSync {
+                    if (!hadKnownStart) {
+                        anchorToExistingTempBasal(tempBasalStart, tempBasalPercent, tempBasalDurationMs)
+                    }
                     pumpSync.syncTemporaryBasalWithPumpId(
                         tempBasalStart,
                         PumpRate(tempBasalPercent.toDouble()),
-                        T.mins(tempBasalTotalMin.toLong()).msecs(),
+                        tempBasalDurationMs,
                         false,
                         PumpSync.TemporaryBasalType.NORMAL,
                         tempBasalStart,
@@ -84,17 +98,20 @@ class MsgStatusTempBasal(
         }else{                  // AAPS拉取泵上临时基础率
             ap550Pump.isManual = 0
             if (ap550Pump.isTempBasalInProgress) {    // 重连后，泵上临时基础率能够同步给AAPS
-runBlocking {
+                launchSync {
+                    if (!hadKnownStart) {
+                        anchorToExistingTempBasal(tempBasalStart, tempBasalPercent, tempBasalDurationMs)
+                    }
                     pumpSync.syncTemporaryBasalWithPumpId(
-                                        ap550Pump.tempBasalStart,
-                                        PumpRate(ap550Pump.tempBasalPercent.toDouble()),
-                                        ap550Pump.tempBasalDuration,
-                                        false,
-                                        PumpSync.TemporaryBasalType.NORMAL,
-                                        ap550Pump.tempBasalStart,
-                                        PumpType.AP550S,
-                                        ap550Pump.serialNumber
-                                    )
+                        ap550Pump.tempBasalStart,
+                        PumpRate(ap550Pump.tempBasalPercent.toDouble()),
+                        ap550Pump.tempBasalDuration,
+                        false,
+                        PumpSync.TemporaryBasalType.NORMAL,
+                        ap550Pump.tempBasalStart,
+                        PumpType.AP550S,
+                        ap550Pump.serialNumber
+                    )
                 }
             }
         }
@@ -107,6 +124,15 @@ runBlocking {
         aapsLogger.debug(LTag.PUMPCOMM, "Current temp basal start: " + dateUtil.dateAndTimeString(tempBasalStart))
     }
 
+    private suspend fun anchorToExistingTempBasal(pumpStart: Long, percent: Int, durationMs: Long) {
+        val lastestTempBasalTime = persistenceLayer.getLastTemporaryBasalRecord()?.timestamp ?: return
+        if (abs(pumpStart - lastestTempBasalTime) < 3000) {
+            ap550Pump.tempBasalStart = lastestTempBasalTime
+            ap550Pump.tempBasalPercent = percent
+            ap550Pump.tempBasalDuration = durationMs
+        }
+    }
+
     private fun getDateFromSecAgo(tempBasalAgoSecs: Int): Long {
         return (floor(dateUtil.now() / 1000.0) - tempBasalAgoSecs).toLong() * 1000
     }
@@ -115,19 +141,7 @@ runBlocking {
 //    private fun isWithin3Sec(newStart: Long) = abs(newStart - ap550Pump.tempBasalStart) < 3000
 
     private fun isWithin3Sec(newStart: Long): Boolean {
-        if (ap550Pump.tempBasalStart <= 0){
-            val lastestTempBasalTime = runBlocking { persistenceLayer.getLastTemporaryBasalRecord() }?.timestamp
-            if (lastestTempBasalTime != null){
-                ap550Pump.tempBasalStart = lastestTempBasalTime
-                ap550Pump.tempBasalPercent = tempBasalPercent
-                ap550Pump.tempBasalDuration = T.mins(tempBasalTotalMin.toLong()).msecs()
-                return abs(newStart - lastestTempBasalTime) < 3000
-            } else {
-                return false
-            }
-        } else {
-            return abs(newStart - ap550Pump.tempBasalStart) < 3000
-        }
+        return abs(newStart - ap550Pump.tempBasalStart) < 3000
     }
 
 }

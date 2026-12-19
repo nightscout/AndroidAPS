@@ -6,6 +6,8 @@ import app.aaps.pump.ap550s.comm.MessageOriginalNames.getName
 import app.aaps.pump.ap550s.utils.BumpLogParase
 import app.aaps.pump.ap550s.utils.ConnectUtil
 import app.aaps.pump.ap550s.utils.CRC.getCrc16
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.joda.time.DateTime
 import org.joda.time.IllegalInstantException
 import java.nio.charset.StandardCharsets
@@ -46,6 +48,20 @@ open class MessageBase(val deps: Ap550MessageDeps) {
     // Application-level scope: message handlers run on the BLE callback thread and must launch
     // commandQueue work instead of blocking on it.
     val scope get() = deps.scope
+
+    // Fire-and-forget suspend work from a message handler. handleMessage runs on the BLE callback
+    // thread, so persistence/sync calls must be handed off instead of blocking the callback.
+    protected fun launchSync(block: suspend () -> Unit) {
+        deps.messageSyncScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.PUMPBTCOMM, "Message sync failed", e)
+            }
+        }
+    }
 
     val connectUtil = ConnectUtil()
     val bumpLogParase = BumpLogParase()

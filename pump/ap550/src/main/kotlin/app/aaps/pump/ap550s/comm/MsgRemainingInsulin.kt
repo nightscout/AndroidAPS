@@ -7,7 +7,6 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.pump.ap550s.keys.Ap550BooleanNonKey
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
-import kotlinx.coroutines.runBlocking
 
 class MsgRemainingInsulin(
     deps: Ap550MessageDeps,
@@ -65,7 +64,7 @@ class MsgRemainingInsulin(
                 //属于Bolus的范畴
                 "NORMAL", "SMB", "PRIMING" -> {
                     val bolusType = BS.Type.fromString(bolusTypeText)
-runBlocking {
+                    launchSync {
                         pumpSync.syncBolusWithPumpId(
                                                 timestamp = time,
                                                 amount = PumpInsulin(value),
@@ -89,12 +88,13 @@ runBlocking {
                 "SQUARE", "DOUBLE" -> {
                     val durationMilli = T.hours(timeHour.toLong()).msecs() + T.mins(timeMinute.toLong()).msecs()
                     val extendedBolusInfo = "${sources}_$bolusTypeText"
-runBlocking {
+                    val useExtended = preferences.get(Ap550BooleanNonKey.UseExtended)
+                    launchSync {
                         pumpSync.syncExtendedBolusWithPumpId(
                                                 timestamp = time - durationMilli,
                                                 rate = PumpRate(value),
                                                 duration = durationMilli + 1,   // 持续时间加1ms, EB数据结构要求duration > 0
-                                                isEmulatingTB = preferences.get(Ap550BooleanNonKey.UseExtended),
+                                                isEmulatingTB = useExtended,
                                                 pumpId = time - durationMilli,
                                                 pumpType = PumpType.AP550S,
                                                 pumpSerial = ap550Pump.serialNumber

@@ -366,6 +366,8 @@ class AP550PumpPlugin @Inject constructor(
     override suspend fun setTempBasalPercent(percent: Int, durationInMinutes: Int, enforceNew: Boolean, tbrType: PumpSync.TemporaryBasalType): PumpEnactResult {
         var percent = percent
         val result = pumpEnactResultProvider()
+        // Let handler-side persistence/anchoring from earlier messages settle before reading state.
+        messageDeps.awaitPendingMessageSync()
         // Already constrained in IU and in % by the queue; only the pump's own percent ceiling is left.
         if (percent < 0) {
             result.isTempCancel(false).enacted(false).success(false).comment(app.aaps.core.ui.R.string.invalid_input)
@@ -390,6 +392,9 @@ class AP550PumpPlugin @Inject constructor(
         } else {
             true
         }
+        // Handler-side persistence work runs off the BLE callback thread; wait for it so the state
+        // read below sees the anchored start timestamp the handler synced.
+        messageDeps.awaitPendingMessageSync()
         if (connectionOK && ap550Pump.isTempBasalInProgress && (ap550Pump.isManual == 1 || ap550Pump.tempBasalPercent == percent)) {
             result.enacted(true)
                 .success(true)
@@ -455,6 +460,8 @@ class AP550PumpPlugin @Inject constructor(
 
         val useExtended = preferences.get(Ap550BooleanNonKey.UseExtended)
         val connectionOK: Boolean = sExecutionService!!.extendedBolus(insulin, durationInHalfHours)
+        // Let the bolus/EB history sync triggered before the command finish before we write the new EB.
+        messageDeps.awaitPendingMessageSync()
         if (connectionOK && ap550Pump.isExtendedInProgress && Math.abs(ap550Pump.extendedBolusAmount - insulin) < pumpDescription.extendedBolusStep) {
             result.enacted(true)
                 .success(true)
@@ -492,6 +499,8 @@ class AP550PumpPlugin @Inject constructor(
 
     override suspend fun cancelExtendedBolus(): PumpEnactResult {
         val result = pumpEnactResultProvider()
+        // Let pending handler-side history sync finish before the stop is written.
+        messageDeps.awaitPendingMessageSync()
         if (ap550Pump.isExtendedInProgress) {
             sExecutionService!!.extendedBolusStop()
             if (!ap550Pump.isExtendedInProgress) {
@@ -686,7 +695,9 @@ class AP550PumpPlugin @Inject constructor(
 
         // The interface method is not suspend, but the bolus history it needs is. Reading it here
         // blocks the caller for the length of a database query — the same trade-off
-        // AutotuneIob.initializeTreatmentData makes.
+        // AutotuneIob.initializeTreatmentData makes. Wait for pending handler-side history sync
+        // first so the limits include a just-delivered bolus.
+        runBlocking { messageDeps.awaitPendingMessageSync() }
         val (normalBolusLast4Hours, normalBolusToday) = runBlocking {
             persistenceLayer.getBolusesFromTimeToTime(fourHoursAgo, now, true).sumOf { it.amount } to
                 persistenceLayer.getBolusesFromTimeToTime(midnight, now, true).sumOf { it.amount }
@@ -872,6 +883,9 @@ class AP550PumpPlugin @Inject constructor(
                 "detailedBolusInfo.time = ${dateUtil.dateAndTimeAndSecondsString(detailedBolusInfo.timestamp)}")
         rxBus.send(EventBolusStart(false))   // Bolus delivery finished
         sExecutionService?.bolusRecord("after AAPS delivered a bolus")
+        // Wait for the bolus history record to be persisted before returning to the command queue,
+        // so the next command/constraint check sees the delivered bolus.
+        messageDeps.awaitPendingMessageSync()
 
         return result
     }
@@ -893,6 +907,8 @@ class AP550PumpPlugin @Inject constructor(
         var absoluteRate = absoluteRate
         val result = pumpEnactResultProvider()
         result.isPercent(false)
+        // Let handler-side persistence/anchoring from earlier messages settle before reading state.
+        messageDeps.awaitPendingMessageSync()
 
         // Already constrained in IU (queue) and in cU (PumpWithConcentration boundary); no re-apply here.
 
@@ -1010,6 +1026,8 @@ class AP550PumpPlugin @Inject constructor(
     private suspend fun setTempBasalAbsoluteCore(absoluteRate: Double, durationInMinutes: Int, enforceNew: Boolean, tbrType: PumpSync.TemporaryBasalType): PumpEnactResult {
         var absoluteRate = absoluteRate
         val result = pumpEnactResultProvider()
+        // Let handler-side persistence/anchoring from earlier messages settle before reading state.
+        messageDeps.awaitPendingMessageSync()
         if (absoluteRate < 0) {
             result.isTempCancel(false).enacted(false).success(false).comment(app.aaps.core.ui.R.string.invalid_input)
             aapsLogger.error("setTempBasalPercent: Invalid input")
@@ -1031,6 +1049,9 @@ class AP550PumpPlugin @Inject constructor(
         } else {
             true
         }
+        // Handler-side persistence work runs off the BLE callback thread; wait for it so the state
+        // read below sees the anchored start timestamp the handler synced.
+        messageDeps.awaitPendingMessageSync()
         if (connectionOK && ap550Pump.isTempBasalInProgress && (ap550Pump.isManual == 1 || ap550Pump.tempBasalAbsolute == absoluteRate)) {
             result.enacted(true)
                 .success(true)
@@ -1061,6 +1082,8 @@ class AP550PumpPlugin @Inject constructor(
     }
 
     override suspend fun cancelTempBasal(enforceNew: Boolean): PumpEnactResult {
+        // Let pending handler-side persistence finish before deciding/stopping.
+        messageDeps.awaitPendingMessageSync()
         if (ap550Pump.isTempBasalInProgress) return cancelRealTempBasal()
         else {
             pumpSync.syncStopTemporaryBasalWithPumpId(
@@ -1084,6 +1107,8 @@ class AP550PumpPlugin @Inject constructor(
 
     private suspend fun cancelRealTempBasal(): PumpEnactResult {
         val result = pumpEnactResultProvider()
+        // Let pending handler-side persistence finish before deciding/stopping.
+        messageDeps.awaitPendingMessageSync()
         if (ap550Pump.isTempBasalInProgress) {
             sExecutionService?.tempBasalStop()
             if (!ap550Pump.isTempBasalInProgress) {
@@ -1106,6 +1131,8 @@ class AP550PumpPlugin @Inject constructor(
     // in step with what the 550S pump does.
     private fun activeProfileCancelTempBasal() {
         pluginScope.launch {
+            // Let pending handler-side sync finish before writing the stop.
+            messageDeps.awaitPendingMessageSync()
             pumpSync.syncStopTemporaryBasalWithPumpId(
                 dateUtil.now(),
                 dateUtil.now(),

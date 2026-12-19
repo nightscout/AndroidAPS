@@ -24,6 +24,10 @@ import app.aaps.pump.ap550s.AP550PumpPlugin
 import app.aaps.pump.ap550s.database.Ap550HistoryRecordDao
 import dev.zacsweers.metro.Provider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Dependencies the protocol message classes need.
@@ -71,4 +75,26 @@ class Ap550MessageDeps(
     val scope: CoroutineScope
 ) {
     val ap550PumpPlugin: AP550PumpPlugin get() = pluginProvider()
+
+    // Off-callback scope for persistence/sync work started from message handlers. Every GATT
+    // callback (pump replies, write completions, connection changes) is serialized on the BLE
+    // binder thread, so blocking there on pumpSync/persistenceLayer delays all later replies.
+    // The single-lane dispatcher keeps the calls in the order the frames arrived.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val messageSyncScope: CoroutineScope = CoroutineScope(
+        scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]) +
+            Dispatchers.IO.limitedParallelism(1)
+    )
+
+    // Lets a suspend caller wait for pending handler-side persistence work (e.g. the plugin
+    // right after sending a temp basal command) without blocking the BLE callback thread.
+    suspend fun awaitPendingMessageSync() {
+        val job = messageSyncScope.coroutineContext[Job] ?: return
+        // Loop so tasks queued while we are waiting are covered too.
+        while (true) {
+            val pending = job.children.toList()
+            if (pending.isEmpty()) return
+            pending.forEach { it.join() }
+        }
+    }
 }

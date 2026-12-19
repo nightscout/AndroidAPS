@@ -4,7 +4,6 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.pump.ap550s.keys.Ap550IntNonKey
-import kotlinx.coroutines.runBlocking
 
 
 class MsgCfgChangeRecordSync(
@@ -51,7 +50,7 @@ class MsgCfgChangeRecordSync(
                     }
                     if(res == 0){
                         // 暂停注射
-                        runBlocking {
+                        launchSync {
                             pumpSync.insertTherapyEventIfNewWithTimestamp(
                                 timestamp = time,
                                 type = TE.Type.PUMP_SUSPENDED,
@@ -63,7 +62,7 @@ class MsgCfgChangeRecordSync(
                         }
                     } else if(res == 1){
                         // 恢复注射
-                        runBlocking {
+                        launchSync {
                             pumpSync.insertTherapyEventIfNewWithTimestamp(
                                 timestamp = time,
                                 type = TE.Type.PUMP_RESUMED,

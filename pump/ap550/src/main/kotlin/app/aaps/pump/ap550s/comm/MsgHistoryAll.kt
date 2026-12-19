@@ -255,8 +255,12 @@ open class MsgHistoryAll(
         }
         // databaseHelper.createOrUpdate(apHistoryRecord)
         aapsLogger.debug(LTag.PUMPCOMM, "Ap550HistoryRecord: $apHistoryRecord, MessageType = $messageType")
-        ap550HistoryRecord.createOrUpdate(apHistoryRecord)
-        rxBus.send(EventAp550SyncStatus(dateUtil.dateAndTimeString(apHistoryRecord.timestamp) + " " + messageType))
+        // Room insert runs off the BLE callback thread, serialized in frame arrival order.
+        val syncStatus = dateUtil.dateAndTimeString(apHistoryRecord.timestamp) + " " + messageType
+        launchSync {
+            ap550HistoryRecord.createOrUpdate(apHistoryRecord)
+            rxBus.send(EventAp550SyncStatus(syncStatus))
+        }
     }
 
     private fun mergeBasalRates(rates: DoubleArray): String {

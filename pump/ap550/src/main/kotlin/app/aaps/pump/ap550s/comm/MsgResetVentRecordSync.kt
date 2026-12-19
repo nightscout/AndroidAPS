@@ -4,7 +4,6 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.pump.ap550s.keys.Ap550IntNonKey
-import kotlinx.coroutines.runBlocking
 
 
 class MsgResetVentRecordSync(
@@ -52,7 +51,7 @@ class MsgResetVentRecordSync(
                 }
 
                 aapsLogger.debug(LTag.PUMPCOMM, "充盈，时间：${dateUtil.dateAndTimeAndSecondsString(time)}，备注：${notes}")
-runBlocking {
+                launchSync {
                     pumpSync.insertTherapyEventIfNewWithTimestamp(
                                         timestamp = time,
                                         type = TE.Type.PUMP_VENT,

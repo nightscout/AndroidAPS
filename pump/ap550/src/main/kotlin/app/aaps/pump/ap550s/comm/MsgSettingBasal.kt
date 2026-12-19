@@ -2,7 +2,6 @@ package app.aaps.pump.ap550s.comm
 
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.pump.ap550s.keys.Ap550BooleanNonKey
-import kotlinx.coroutines.runBlocking
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.pump.ap550s.R
@@ -36,7 +35,7 @@ class MsgSettingBasal(
             val basal_profile_errorstring = context.getString(R.string.profile_basal_dismatch, ap550Pump.currentBasal)
             notificationManager.post(NotificationId.FAILED_UPDATE_PROFILE, basal_profile_errorstring, NotificationLevel.URGENT)
             // ToastUtils.errorToast(context, basal_profile_errorstring)
-            runBlocking {
+            launchSync {
                 pumpSync.insertAnnouncement(basal_profile_errorstring, pumpId = null, pumpType = ap550Pump.pumpType(), pumpSerial = ap550Pump.serialNumber)
             }
 
