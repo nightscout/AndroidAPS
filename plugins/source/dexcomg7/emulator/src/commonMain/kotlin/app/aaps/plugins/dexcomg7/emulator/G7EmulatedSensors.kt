@@ -8,7 +8,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * Every emulated sensor near the phone: the paired ones, and one new sensor of each [G7SensorKind]. When a new one is
- * paired, the next one of its kind appears. A paired sensor is taken away a day after the end of its session.
+ * paired, the next one of its kind appears. A paired sensor is taken away a day after the end of its session, except one
+ * of [G7SensorKind.EXPIRED], which had expired before it was paired.
  *
  * @param prefs where the sensors are kept between two starts of the app
  */

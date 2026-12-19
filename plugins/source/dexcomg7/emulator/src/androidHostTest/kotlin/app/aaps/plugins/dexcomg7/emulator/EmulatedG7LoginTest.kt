@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7.emulator
 
+import app.aaps.plugins.dexcomg7.driver.G7DisplaySlot
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.gatt.G7KeksNotify
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
@@ -19,7 +20,8 @@ import kotlin.time.Duration.Companion.seconds
 class EmulatedG7LoginTest {
 
     private val time = TestClock()
-    private val platform = EmulatedG7Platform(TestPhone(), time.clock)
+    private val phone = TestPhone()
+    private val platform = EmulatedG7Platform(phone, time.clock)
     private val sensor = platform.sensors.unpaired(G7SensorKind.RUNNING)
     private val client = platform.gattClient(DeviceProfileRegistry.GenericFallback)
     private val certs = G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE)).load()
@@ -29,13 +31,14 @@ class EmulatedG7LoginTest {
         key: ByteArray? = null,
         code: String = sensor.code,
         certs: G7PairingCerts? = this.certs,
+        slot: G7DisplaySlot = G7DisplaySlot.PHONE,
         onAnswer: () -> Unit = {},
     ): AuthResult {
         client.connect(sensor.address, autoConnect = false)
         val link = object : G7GattClient by client {
             override fun awaitKeksNotify(timeoutMs: Long): G7KeksNotify? = client.awaitKeksNotify(timeoutMs)?.also { onAnswer() }
         }
-        return G7SessionAuthKeks(link) { certs }.authenticate(code, key)
+        return G7SessionAuthKeks(link, displaySlot = slot) { certs }.authenticate(code, key)
     }
 
     /** A full login of a sensor that may be paired already. */
@@ -172,5 +175,42 @@ class EmulatedG7LoginTest {
 
         assertThat(client.isConnected()).isFalse()
         assertThat(client.lastLinkDownStatus()).isEqualTo(8)
+    }
+
+    @Test
+    fun `a client that paired in one slot gets no other slot of that sensor`() {
+        assertThat(login().ok).isTrue()
+        nextReading()
+
+        val refused = login(slot = G7DisplaySlot.WATCH)
+
+        // As on real sensors: no AuthStatus, the sensor closes the link right after the request for the slot.
+        assertThat(refused.ok).isFalse()
+        assertThat(refused.refusedBySensor).isFalse()
+        assertThat(client.isConnected()).isFalse()
+        assertThat(client.lastLinkDownStatus()).isEqualTo(257)
+        nextReading()
+        assertThat(login().ok).isTrue()
+        assertThat(client.glucose()).isNotNull()
+    }
+
+    @Test
+    fun `removing the bond on the phone does not free the slot`() {
+        assertThat(login().ok).isTrue()
+        assertThat(client.removeBond()).isTrue()
+        nextReading()
+
+        assertThat(login(slot = G7DisplaySlot.WATCH).ok).isFalse()
+        assertThat(client.lastLinkDownStatus()).isEqualTo(257)
+    }
+
+    @Test
+    fun `the slot of the phone is kept over an app restart`() {
+        assertThat(login().ok).isTrue()
+
+        val after = EmulatedG7Platform(phone, time.clock).sensors.all.single { it.address == sensor.address }
+
+        assertThat(after.refusesSlot(G7DisplaySlot.PHONE.code)).isFalse()
+        assertThat(after.refusesSlot(G7DisplaySlot.WATCH.code)).isTrue()
     }
 }

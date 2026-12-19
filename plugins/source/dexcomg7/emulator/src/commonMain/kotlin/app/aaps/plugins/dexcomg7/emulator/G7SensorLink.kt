@@ -28,7 +28,7 @@ internal class G7SensorLink(
     private val phone: G7LinkPhone,
 ) {
 
-    private val login = G7SensorLogin(sensor, phone)
+    private val login = G7SensorLogin(sensor, phone) { end(STATUS_SLOT_REFUSED) }
 
     /** The phone turned the notifications of the characteristic on. Without that, nothing sent there arrives. */
     private var controlOn = false
@@ -153,6 +153,9 @@ internal class G7SensorLink(
         /** What Android reports for the end of a link. Both seen in field logs of real sensors. */
         private const val STATUS_CLOSED_BY_SENSOR = 19
         private const val STATUS_TIMEOUT = 8
+
+        /** What a Pixel 10a reported when a sensor closed the link after a request for a slot it refuses (2026-12-18). */
+        private const val STATUS_SLOT_REFUSED = 257
 
         const val STATUS_CLOSED_BY_PHONE = 0
     }
