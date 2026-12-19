@@ -2,6 +2,8 @@ package app.aaps.core.interfaces.rx.weardata
 
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.data.model.CarbsType
+import app.aaps.core.interfaces.overview.InsulinDirection
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.events.Event
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -51,9 +53,18 @@ sealed class EventData : Event() {
      * every install, and in reply to [Preferences], so the phone shows the face choice only on a
      * watch that has Watch Face Push (Wear OS 6+) and can tell when the watch still holds the other
      * face. [installedFace] is a `PushedWatchfaceId` value, or null when no face of ours is installed.
+     *
+     * [knownFaces] are the `PushedWatchfaceId` values this wear app can install. A wear app made before a
+     * face was added does not have that face: it took the unknown id as the Custom watchface and installed
+     * that in its place. So the phone offers only the faces in this list. Empty from a wear app that does
+     * not send the list yet, see `PushedWatchfaceId.installable`.
      */
     @Serializable
-    data class WatchFacePushStatus(val supported: Boolean, val installedFace: String? = null) : EventData()
+    data class WatchFacePushStatus(
+        val supported: Boolean,
+        val installedFace: String? = null,
+        val knownFaces: List<String> = emptyList()
+    ) : EventData()
 
     @Serializable
     data class WearException(
@@ -458,7 +469,18 @@ sealed class EventData : Event() {
         // The "time to eat" timer: when it was started and when it rings. Null when none runs, or from an older sender.
         // The watch draws the end in its BG graph and rings itself at that time.
         val eatReminderStartedAt: Long? = null,
-        val eatReminderEndsAt: Long? = null
+        val eatReminderEndsAt: Long? = null,
+        // SMB and what the loop does with insulin now, as the overview shows them (InsulinNowProvider), for the
+        // overview watchface. The texts are formatted by the phone. Defaults = an older sender: no SMB triangle,
+        // no insulin-now line.
+        val smbState: SmbState = SmbState.OFF,
+        val insulinDirection: InsulinDirection = InsulinDirection.NONE,
+        val insulinRateText: String = "",
+        val insulinSmbText: String = "",
+        // The most the pump can measure (a patch pump, as a pod: 50 U), so the watch measures its reservoir bar
+        // against it; -1 = not known (not a patch pump, or an older sender). Above it, reservoir is that limit and
+        // reservoirString reads "50+ U" as on the phone.
+        val reservoirRangeMax: Double = -1.0
     ) : EventData(), EventDataSet
 
     @Serializable
