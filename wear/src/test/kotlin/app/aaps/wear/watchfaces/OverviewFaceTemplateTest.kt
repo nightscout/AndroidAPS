@@ -71,6 +71,18 @@ class OverviewFaceTemplateTest {
         assertThat(shortRule).contains("<= ${OverviewFace.AMBIENT_READING_SHORT_MAX_LENGTH}")
     }
 
+    @Test
+    fun `the target complication gives the side bars the form that draws a bar`() {
+        // A side bar takes the first of its forms that the complication has. Without this form in the manifest the
+        // target would be a text without the bar of the temp target's time.
+        val service = elements(manifest, "service").single { it.getAttribute("android:name") == ".complications.TargetComplication" }
+        val forms = elements(service, "meta-data").single { it.getAttribute("android:name").endsWith("SUPPORTED_TYPES") }.getAttribute("android:value").split(",")
+
+        listOf("SideLeft", "SideRight").forEach { name ->
+            assertThat(forms).contains(slot(name).getAttribute("supportedTypes").split(" ").first())
+        }
+    }
+
     private fun slot(name: String): Element = elements(template, "ComplicationSlot").single { it.getAttribute("name") == name }
 
     private fun elements(document: Document, tag: String): List<Element> =

@@ -1619,9 +1619,11 @@ class DataHandlerMobile(
         val units = profileFunction.getUnits()
         var tempTargetLevel = 0
         var tempTargetDuration = -1L
+        var tempTargetTotalDuration = -1L
         val tempTarget = persistenceLayer.getTemporaryTargetActiveAt(dateUtil.now())?.let { tempTarget ->
             tempTargetLevel = 2     // Yellow
             tempTargetDuration = tempTarget.end - dateUtil.now()
+            tempTargetTotalDuration = tempTarget.duration
             profileUtil.toTargetRangeString(tempTarget.lowTarget, tempTarget.highTarget, GlucoseUnit.MGDL, units)
         } ?: profileFunction.getProfile()?.let { profile ->
             // If the target is not the same as set in the profile then oref has overridden it
@@ -1713,7 +1715,8 @@ class DataHandlerMobile(
                 insulinDirection = insulinNow.direction,
                 insulinRateText = insulinNow.rateText,
                 insulinSmbText = insulinNow.smbText,
-                reservoirRangeMax = reservoirRangeMax
+                reservoirRangeMax = reservoirRangeMax,
+                tempTargetTotalDuration = tempTargetTotalDuration
             )
         )
     }
