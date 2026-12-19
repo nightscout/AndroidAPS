@@ -221,7 +221,8 @@ Known exceptions in drivers that are in the tree now:
   move next.
 - **Every driver but Carelevo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:** they
   still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil and the virtual pump, K1-K3:** Android only. Each moves when
+- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil, Omnipod Dash, Omnipod 5 and the virtual pump, K1-K3:**
+  Android only. Each moves when
   it is next reworked.
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
   2026-12-13, and iOS registers it (`EquilIosRegistration`). **The pairing with a real Equil on an iPhone passed on
@@ -324,9 +325,16 @@ Known exceptions in drivers that are in the tree now:
   the pod, and for Omnipod 5 also data made from the certificates of the phone. They have no test with real bytes. The
   pairing code is tested against the emulator (`DashEmulatorLinkTest`, `O5EmulatorLinkTest`) and on each real pod that
   was activated.
-- **Omnipod Dash and Omnipod 5, K1-K3:** not met, and not an exception: the move must be done (decided 2026-12-13). It is
-  work of its own, in parts as for Dana. The R tests run on real pods once, after the whole move (decided 2026-12-18),
-  together with the changes in the next item. What is in the way, and what an update must keep, is in the
+- **Omnipod Dash and Omnipod 5, K2 and K3:** their code is shared code since 2026-12-19, but only Android registers
+  them (`DashAndroidRegistration`, `O5AndroidRegistration`). iOS needs an `OmnipodTimeAgo` (the plural texts) for both,
+  and for Omnipod 5 a Keychain `O5RegistrationCipher` and the web import of the certificate (`O5CredentialWebImport`
+  shows "not supported" on iOS), before it can register them. On the iOS simulator, the iOS CI opens the Dash history
+  database (`DashHistoryIosBindingsTest`) and runs the shared tests of `:pump:omnipod:common` (32 classes, 144 tests:
+  the packets, the pod commands, the pod answers with bytes of real pods, the alert kinds, the advertisement, the time
+  change) and of Omnipod 5 (6 classes, 50 tests: the pod answers, the id rotation, the pod faults, the certificate
+  list, the in-memory pod state, the basal segments). The tests that need Mockito, the Rx bus, Gson, the JVM time zone
+  or a JVM reference run on the JVM only. The move has not run on a real pod: the R tests run on real pods once, after
+  the whole move (decided 2026-12-18), together with the changes in the next item. What an update must keep is in the
   `pump-driver-v2` skill.
 - **Omnipod Dash and Omnipod 5, changes not run on a real pod yet:** they are tested on the JVM only. Run them on real
   pods after the K1-K3 move (decided 2026-12-18):

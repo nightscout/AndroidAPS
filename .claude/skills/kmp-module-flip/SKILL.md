@@ -241,6 +241,24 @@ The Carelevo and Dana tests (2026-12-13) needed these changes too:
 - A fake that only a moved test uses moves with it. A JVM test can still use it, because `androidHostTest` and
   `jvmTest` include `commonTest`.
 
+The Omnipod tests (2026-12-19, 77 classes) were converted by a script, which stops on a form it does not know:
+
+- More Truth forms: `assertThat(x).asList().containsExactlyElementsIn(y.asList()).inOrder()` is
+  `assertContentEquals(y, x)`; without `inOrder()` compare `sorted()` lists. `hasSize(n)` and `hasLength(n)` are
+  `assertEquals(n, x.size)`, `containsNoDuplicates()` is `assertEquals(x.distinct(), x)`, `isNotSameInstanceAs` is
+  `assertNotSame`, `contains(y)` is `assertTrue(y in x)`. `assertWithMessage` is a form of its own; do not let
+  a script drop its import and leave the call.
+- Apache `Hex.decodeHex(s)` and Tink `Hex.decode(s)` are `s.hexToByteArray()` (stdlib, both letter cases);
+  `Hex.encodeHexString(b)` is `b.toHex()` from `:core:utils` (lower case, as Apache). `EnumSet.of` is `setOf`.
+- A test that changes the JVM default zone stays in `androidHostTest`, as a class of its own
+  (`InMemoryO5PodStateManagerTimeZoneTest`); a reference that is JVM only (Gson, `Math.round`) too
+  (`ConvertersGsonTest`, `RoundHalfUpParityTest`).
+- Tests that test code of another module move to that module. A class there with the same name and package clashes,
+  because `androidHostTest` includes `commonTest`: rename one.
+- After the move, compare the count of each class in the run (the JUnit XML of `jvmTest`) with its `@Test` lines.
+- To find names that Kotlin/Native refuses: `` grep -rnE 'fun `[^`]*[],()[][^`]*`' ``. The bracket list must
+  start with `]`; written as `[,()\[\]]` it finds nothing.
+
 ## The Metro construction trap
 
 This is the worst one, and it has happened four times. A class that nothing contributes is **never**
@@ -533,6 +551,25 @@ A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `
 Opening the file (`Room.databaseBuilder`) stays per platform. The entities and the schema do not change, so the
 Android file and its data are kept.
 
+- The migrations of an existing file stay in the Android open function (`openO5HistoryDatabase` with
+  `addMigrations`). Test them with a Robolectric test that writes a file of the old version by hand and opens it
+  (`O5HistoryDatabaseAndroidTest`), and check that the test fails without `addMigrations`.
+- Room on iOS has no `clearAllTables`. Give the DAO `@Query("DELETE FROM <table>") suspend fun deleteAll()`.
+
+Platform pieces of a driver, as Omnipod 5 split them (2026-12-19):
+
+- `ServiceLoader` becomes `internal expect fun xxx(): Iterable<T>`: `ServiceLoader` on Android and the JVM, an empty
+  list on iOS (`O5RegistrationInstallers`).
+- A WebView screen and its Toasts become one `expect @Composable` with callbacks for the result. The Android `actual`
+  wraps the old screen; iOS and the desktop show a "not supported" text (`O5CredentialWebImport`).
+- An interface that was declared in the file of its Android implementation moves to a commonMain file of its own
+  (`O5RegistrationCipher`, implemented by `AndroidKeystoreAesCipher`).
+- Kotlin's `Base64` refuses padding bits that are not zero, where Java's decoder ignored them, and
+  `Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)` reads text with no padding at its end, as Java did.
+- `Math.round(x)` is `x.roundToLong()`, the same for every value but NaN, where it throws.
+- A log of `"%+.2f".format(x)` is `logDecimals(x, 2, signed = true)` in `:pump:omnipod:common`; `ByteBuffer`
+  reads and writes of a few fields are small big-endian or little-endian helpers.
+
 ### RxJava to coroutines
 
 RxJava has no Kotlin/Native artifact, so a module that uses it must move to coroutines first. The Carelevo driver
@@ -622,6 +659,9 @@ accepted unseen). What those tests found is worth knowing before the next move:
   name. kotlinx writes them in the order of declaration. The keys and the values are the same, so the
   golden test compares the parsed JSON, not the text (`EquilStateJsonTest` in `:pump:equil`). Take the
   samples from a phone log, not from a JVM test: on the JVM, Gson writes the order of declaration.
+- **On Android, Gson escapes `=` as `\u003d`** (and `<`, `>`, `&`, `'` the same way). kotlinx reads it. Test
+  the read with an entry copied from a phone, and test that the old build (Gson) reads what the new build writes,
+  for a user who goes back to the old build (`SecureO5RegistrationStorageTest`).
 - **Gson writes a joda type that has no adapter as its private fields.** A joda `Duration` is
   `{"iMillis":3600000}`. Read and write it with a serializer of a private class with that one field
   (`JodaDurationSerializer` in `:pump:equil`), so an update reads the state the old build saved.

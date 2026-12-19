@@ -15,8 +15,9 @@ of that file still has to meet:
 - **T1** with the date and the firmware of each real packet, and **R14**.
 - The R tests that each change touches, on a real pump.
 
-Four drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
-`e65ec50654`), Dana RS / Dana-i, Diaconn G8 and Equil (December 2026). This skill is written from them. Each step names the Dana commits:
+Six drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
+`e65ec50654`), Dana RS / Dana-i, Diaconn G8 and Equil (December 2026), and Omnipod Dash and Omnipod 5 (December 2026,
+on the branch `o5`; the real-pod tests of the move are still owed). This skill is written from them. Each step names the Dana commits:
 read them when a step is not clear. How to flip a module to KMP is in the `kmp-module-flip` skill, how to build an
 emulator and its scenarios is in the `pump-emulator-scenarios` skill. This skill does not repeat them.
 
@@ -376,23 +377,44 @@ fill their own fields through `MetroMemberInjector`, which Android's `MainApp` p
 dependencies to its packets and needs none. The database file goes in Application Support
 (`applicationSupportPath` in `:core:interfaces`).
 
-### Omnipod Dash and Omnipod 5: what their move meets
+### Omnipod Dash and Omnipod 5: how they moved
 
-Not started. Both drivers have alerts and Bluetooth version 2 since December 2026; their code is Android only.
+Both moved in December 2026 on the branch `o5`, after their alerts and Bluetooth version 2. Each step was one commit
+with its tests and an emulator run (`DashScenarioTest`, `O5UiTest`, `O5ScenarioTest` and the app kill pair). The
+real pods test the whole move once, at the end (decided 2026-12-18). Only Android registers the two drivers.
+
+1. `:pump:omnipod:common` was flipped with its code in androidMain (`d34d1d366d`) and made ready in place: a shared
+   byte buffer for `java.nio.ByteBuffer` (`64a2b12aec`), Kotlin sets and one CRC-32 (`dfbba0390e`), the shared crypto
+   of `:core:utils` (`49a031758a`), `AapsLock` (`acb461d28c`), the link and the pod state without Rx and
+   `java.time` (`a820ccbb74` ... `e2b4f8828e`), and the saved pod state in kotlinx JSON, with Gson golden tests
+   first (`0885652a95` ... `a21a7cae5f`).
+2. Dash: the manager on flows (`0056b7aac5`), its history with suspend calls (`a794a7eec4`), the plugin on coroutines
+   (`d602ed5cb4`), the flip (`b2cc1dcb16`), the strings (`71d0ace378`), the history database (`a979fbee0f`), the
+   emulator (`a9bf0cd52c`, `7b7520c145`), the registration (`5a45c42005`) and the move (`17e06df71f`).
+3. Omnipod 5 in the same order: no Rx (`9969e74952`), the flip (`945ba8201b`), strings, time, coroutines, crypto,
+   number texts, JSON, the certificate list, the history database (`e32081f53f`), the registration (`9658368062`) and
+   the move (`8dd913d932`).
+4. The tests without Mockito went to commonTest (`0a871893d6`, `5968fc7276`). The protocol tests in the Dash module
+   tested code of `:pump:omnipod:common`, so they went to that module.
+
+What iOS needs before it can register them:
+
+- Omnipod 5: a Keychain implementation of `O5RegistrationCipher` (Android: `AndroidKeystoreAesCipher`), which keeps
+  the certificate list, and a web import of the certificate (`O5CredentialWebImport`; iOS and the desktop show "not
+  supported"). The optional registration installers come from `ServiceLoader` on Android and the JVM; iOS has none.
+- Both: an iOS `OmnipodTimeAgo` (the plural texts), and the history file opened on iOS (Dash has
+  `DashHistoryIosBindings`; Omnipod 5 opens its file in `openO5HistoryDatabase`, Android only).
+
+What still holds:
 
 - **`:pump:omnipod:eros` depends on `:pump:omnipod:common` too**, and on `:pump:rileylink`. It stays Android only and
-  must keep working, and nobody could test it on a pod so far.
-- **In the way:** `java.nio.ByteBuffer` in most pod commands and answers (the largest part), RxJava in the managers
-  (`OmnipodDashManagerImpl`, `SharedBleManager`), JVM crypto (`EnDecrypt`, `KeyExchange`, `Milenage`,
-  `SessionEstablisher`, the `O5...` key classes and `PodCrypto` of the emulator), Room for the history of each driver,
-  Gson for the stored pod state, `java.time`. Only Omnipod 5: the Android Keystore (`AndroidKeystoreAesCipher`) and a
-  WebView (`O5CredentialWebViewScreen`).
-- **The link waits on threads.** The code above the radio calls `BleConnection` and `BleCharacteristicIO` from threads of
-  the driver, and `comm/central` fills them with `runBlocking`. They can become suspend when the code above them does.
-- **An update must keep the pod on the body.** The new code must read the stored pod state of both drivers
-  (`DashStringNonPreferenceKey.PodState`, `O5StringNonPreferenceKey.PodState`) as it is, with both JSON names of the
-  segments of `BasalProgram`. The registration data of Omnipod 5 is never exported, and the pod state is useless without
-  it. The history databases keep their rows. To test it, install the new build over the old one with a running pod.
+  must keep working, and nobody could test it on a pod so far. Build its instrumented tests in the gate
+  (`:pump:omnipod:eros:assembleDebugAndroidTest`).
+- **An update must keep the pod on the body.** The code reads the stored pod state of both drivers
+  (`DashStringNonPreferenceKey.PodState`, `O5StringNonPreferenceKey.PodState`) as the old build wrote it, with both
+  JSON names of the segments of `BasalProgram`. The registration data of Omnipod 5 is never exported, and the pod state
+  is useless without it. The history databases keep their rows: Omnipod 5 opens the same file with the same migration
+  (`O5HistoryDatabaseAndroidTest`). To test it, install the new build over the old one with a running pod.
 - **What pins the behaviour:** `RealDashPodResponseTest` and the Omnipod 5 packet tests (bytes of real pods),
   `PodStateReloadTest`, `O5PumpPluginTest`, `DashScenarioTest` and `O5ScenarioTest`.
 - A pod runs 80 hours and cannot be paired again, so each new pairing costs a pod.
