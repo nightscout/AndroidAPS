@@ -50,6 +50,28 @@ internal fun mayCarryCertificate(sender: O5MessageSender): Boolean =
         (sender.port == 0L || sender.port == HTTPS_PORT)
 
 /**
+ * Whether a navigation may go on.
+ *
+ * Only the main frame is held to https. The certificate flow runs on https from the start, so a main frame that leaves
+ * it is either a link out of the flow or an attempt to open another app, and neither belongs in this screen.
+ *
+ * Everything inside the page is allowed, whatever its scheme. WebKit asks about each frame of the page as well, and a
+ * sign-in page is full of frames that are not https at all: `about:blank` and `about:srcdoc` for a token renewed in the
+ * background, `data:` and `blob:` for what the page builds itself. Refusing those would break a login on iOS that works
+ * on Android, where every navigation is allowed. It costs nothing here, because a frame of the page cannot hand over a
+ * certificate: [mayCarryCertificate] takes the main frame only.
+ *
+ * [mainFrame] is false for a frame inside the page, and true for the page itself and for a new window the page asks
+ * for, which this screen loads in place of the page (`createWebViewWithConfiguration`).
+ *
+ * The host is deliberately not checked, on no frame. The flow starts at a page that signs the user in, and a sign-in
+ * may well pass through a host of its own, so a rule for the one host could stop the login on iOS, where nobody can try
+ * it yet. Where the certificate itself may come from is settled by [mayCarryCertificate], not here.
+ */
+internal fun mayNavigate(scheme: String?, mainFrame: Boolean): Boolean =
+    !mainFrame || scheme == O5CertificateOrigin.SCHEME
+
+/**
  * WebKit reports a load that the app itself stopped under a domain of its own, which is not in the iOS SDK headers.
  * Code 102 of it is "frame load interrupted", which is what a cancelled navigation gives.
  */

@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,9 +39,11 @@ import platform.WebKit.WKScriptMessage
 import platform.WebKit.WKScriptMessageHandlerProtocol
 import platform.WebKit.WKUserContentController
 import platform.WebKit.WKUserScript
+import platform.WebKit.WKUIDelegateProtocol
 import platform.WebKit.WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
+import platform.WebKit.WKWindowFeatures
 import platform.darwin.NSObject
 
 /**
@@ -98,39 +101,41 @@ private class O5CertificateBridge(
 }
 
 /**
- * Watches the loading of the page: it says when the page is there, stops a navigation that is not https, and reports a
- * load that failed.
+ * Watches the loading of the page: it says when the page is there, holds the main frame to https, and reports a load
+ * that failed.
  *
  * Apple holds `navigationDelegate` weakly, so this must be held by a field somewhere, or iOS simply stops calling it
  * ([O5CertificateWebView] holds it).
  */
 private class O5CertificateNavigation(
-    private val onLoaded: () -> Unit,
+    private val loaded: MutableState<Boolean>,
     private val onFailure: State<(Throwable) -> Unit>
 ) : NSObject(), WKNavigationDelegateProtocol {
 
-    /**
-     * Only https. The certificate flow runs on https from the start, so a navigation to anything else is either a link
-     * that leads out of the flow or an attempt to open another app, and neither belongs in this screen.
-     *
-     * The host is deliberately not checked. Android allows every navigation (its client has no
-     * `shouldOverrideUrlLoading`), the flow starts at a page that signs the user in, and a sign-in may well pass
-     * through a host of its own. A rule for the one host could therefore stop the login on iOS, where nobody can try it
-     * yet. Where the certificate itself may come from is settled by [mayCarryCertificate], not here.
-     */
+    /** The rule is [mayNavigate]: the main frame has to stay on https, everything inside the page may go anywhere. */
     override fun webView(
         webView: WKWebView,
         decidePolicyForNavigationAction: WKNavigationAction,
         decisionHandler: (WKNavigationActionPolicy) -> Unit
     ) {
-        val scheme = decidePolicyForNavigationAction.request.URL?.scheme
-        decisionHandler(
-            if (scheme == O5CertificateOrigin.SCHEME) WKNavigationActionPolicyAllow else WKNavigationActionPolicyCancel
-        )
+        val action = decidePolicyForNavigationAction
+        // targetFrame is null for a new window the page asks for. That window is loaded in this web view, so it is the
+        // main frame as far as this rule is concerned.
+        val mainFrame = action.targetFrame?.mainFrame ?: true
+        if (mayNavigate(action.request.URL?.scheme, mainFrame)) {
+            decisionHandler(WKNavigationActionPolicyAllow)
+            return
+        }
+        decisionHandler(WKNavigationActionPolicyCancel)
+        // A cancelled load is reported as nothing at all (certificateLoadFailure), which is right once the page is
+        // there: the user tapped a link out of the flow and simply stays. But if the very first page is stopped this
+        // way, the screen would hold a spinner for ever with no way out, so that one case is a failure and the user
+        // gets "Try again".
+        if (!loaded.value) onFailure.value(IllegalStateException("The certificate page is not on https"))
     }
 
     override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
-        onLoaded()
+        loaded.value = true
     }
 
     // Apple has two of these: one for a page that never started to load, one for a page that broke off in the middle.
@@ -150,16 +155,47 @@ private class O5CertificateNavigation(
     }
 }
 
-/** The web view and its two delegates, as one thing with one [dispose]. */
+/**
+ * Opens in this web view what the page would open in a new window.
+ *
+ * A link with `target="_blank"`, and `window.open`, give WKWebView no window of its own, and with no UI delegate it
+ * does nothing at all - a sign-in step that opens a window would simply stop, with nothing on screen to say why.
+ * Android has no `setSupportMultipleWindows`, so its WebView loads such a link in itself; this does the same.
+ *
+ * Returning null says that no new web view was made, which is what Apple wants when the request is handled here.
+ *
+ * Apple holds `UIDelegate` weakly, like `navigationDelegate`, so [O5CertificateWebView] keeps a field for this.
+ */
+private class O5CertificateWindows : NSObject(), WKUIDelegateProtocol {
+
+    override fun webView(
+        webView: WKWebView,
+        createWebViewWithConfiguration: WKWebViewConfiguration,
+        forNavigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ): WKWebView? {
+        val action = forNavigationAction
+        // Only a request with no frame of its own is ours to load. One that already has a target frame is on its way
+        // there by itself.
+        if (action.targetFrame == null && mayNavigate(action.request.URL?.scheme, mainFrame = true)) {
+            webView.loadRequest(action.request)
+        }
+        return null
+    }
+}
+
+/** The web view and its three delegates, as one thing with one [dispose]. */
 private class O5CertificateWebView(
     val webView: WKWebView,
     @Suppress("unused") private val bridge: O5CertificateBridge,
-    @Suppress("unused") private val navigation: O5CertificateNavigation
+    @Suppress("unused") private val navigation: O5CertificateNavigation,
+    @Suppress("unused") private val windows: O5CertificateWindows
 ) {
 
     fun dispose() {
         webView.stopLoading()
         webView.navigationDelegate = null
+        webView.UIDelegate = null
         // The handler is held by the content controller, the controller by the configuration and the configuration by
         // the web view, so without this the whole set stays alive after the screen is gone. The controller asked for
         // here is the web view's own: a web view copies the configuration it is built with, so the one built below is
@@ -179,7 +215,9 @@ private class O5CertificateWebView(
             configuration.userContentController = controller
             val webView = WKWebView(frame = CGRectZero.readValue(), configuration = configuration)
             webView.navigationDelegate = navigation
-            return O5CertificateWebView(webView, bridge, navigation)
+            val windows = O5CertificateWindows()
+            webView.UIDelegate = windows
+            return O5CertificateWebView(webView, bridge, navigation, windows)
         }
     }
 }
@@ -205,7 +243,7 @@ private fun O5CertificateWkWebView(
     val page = remember {
         O5CertificateWebView.open(
             bridge = O5CertificateBridge(currentOnCredentialReceived),
-            navigation = O5CertificateNavigation({ loaded.value = true }, currentOnCredentialError)
+            navigation = O5CertificateNavigation(loaded, currentOnCredentialError)
         )
     }
     DisposableEffect(page) { onDispose { page.dispose() } }

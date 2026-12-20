@@ -57,6 +57,25 @@ class O5CredentialWebViewRulesTest {
         assertFalse(mayCarryCertificate(sender(mainFrame = false)))
     }
 
+    @Test fun theMainFrameStaysOnHttps() {
+        assertTrue(mayNavigate("https", mainFrame = true))
+        assertFalse(mayNavigate("http", mainFrame = true))
+        assertFalse(mayNavigate("mailto", mainFrame = true))
+        assertFalse(mayNavigate("app-deep-link", mainFrame = true))
+        assertFalse(mayNavigate(null, mainFrame = true))
+    }
+
+    /**
+     * A sign-in page is full of frames that are not https: `about:blank` and `about:srcdoc` for a token renewed in the
+     * background, `data:` and `blob:` for what the page builds itself. Refusing those would break a login that works on
+     * Android. A frame cannot hand over a certificate, so nothing is lost.
+     */
+    @Test fun aFrameInsideThePageMayGoAnywhere() {
+        for (scheme in listOf("https", "http", "about", "data", "blob", null)) {
+            assertTrue(mayNavigate(scheme, mainFrame = false), "scheme $scheme")
+        }
+    }
+
     @Test fun aNetworkFailureAsksTheUserForTheInternet() {
         val codes = listOf(
             NSURLErrorNotConnectedToInternet,
