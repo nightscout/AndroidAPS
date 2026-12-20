@@ -1,6 +1,8 @@
 package app.aaps.pump.omnipod.common.bledriver.comm.central
 
-actual fun podBondingSupported(): Boolean = false
+internal actual fun podBondingSupported(): Boolean = false
+
+actual fun podBondingSettingShown(): Boolean = false
 
 internal actual fun Throwable.isThreadInterruption(): Boolean = false
 

@@ -19,7 +19,7 @@ import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
-import app.aaps.pump.omnipod.common.bledriver.comm.central.podBondingSupported
+import app.aaps.pump.omnipod.common.bledriver.comm.central.podBondingSettingShown
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
@@ -101,14 +101,16 @@ class OmnipodDashPumpPluginStateTest {
         verify(historyRecordDao).deleteAll()
     }
 
-    /** The JVM of this test is no Android 15, so the screen is hidden here, as it is on iOS and on older phones. */
+    /**
+     * This test uses the Android code on a JVM that is no Android 15. The switch is shown all the same, as before the move
+     * to shared code: its text says that it has no effect below Android 15. iOS and the desktop do not show it.
+     */
     @Test
-    fun `the bonding setting is shown only where the app can bond with a pod`() {
+    fun `the bonding setting is shown on every Android phone`() {
         val screens = sut.getPreferenceScreenContent().items.filterIsInstance<PreferenceSubScreenDef>().map { it.key }
 
-        assertThat(screens).containsAtLeast("omnipod_dash_beeps", "omnipod_dash_alerts")
-        assertThat(screens.contains("omnipod_dash_advanced")).isEqualTo(podBondingSupported())
-        assertThat(podBondingSupported()).isFalse()
+        assertThat(podBondingSettingShown()).isTrue()
+        assertThat(screens).containsAtLeast("omnipod_dash_beeps", "omnipod_dash_alerts", "omnipod_dash_advanced")
     }
 
     // region the status read after a delivery change that left the pod stopped
