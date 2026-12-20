@@ -84,17 +84,11 @@ class EmulatedPodState {
     /** Pulses of each half hour of the day, 48 values from midnight, or null before the basal program is set. */
     var basalPulsesPerSlot: IntArray? = null
 
-    /** The phone time at which the pod's day starts, as the basal program told it. */
-    var basalDayStart: Long = 0
+    /** The timer of the basal program, or null before the basal program is set. */
+    var basalTimer: PodTenthTimer? = null
 
     /** The pod gives no basal: stopped by the controller. */
     var suspended: Boolean = false
-
-    /** Basal and temp basal insulin not yet given as a whole pulse, in pulses. */
-    var basalFraction: Double = 0.0
-
-    /** Until when the basal is counted. */
-    var settledAt: Long = 0
 
     /** The fault of the pod, an `AlarmType` value, or 0. A pod with a fault gives no insulin and cannot be used again. */
     var alarmType: Int = 0
@@ -157,6 +151,51 @@ class RunningPodBolus(val startedAt: Long, val pulses: Int, val pulseMs: Long, v
     var givenPulses: Int = 0
 }
 
-/** A temp basal: [pulsesPerHour] until [endsAt]. */
+/** A temp basal: [pulsesPerHour] until [endsAt], with its own [timer] that starts at the command. */
 @Serializable
-class RunningPodTempBasal(val pulsesPerHour: Double, val endsAt: Long)
+class RunningPodTempBasal(val pulsesPerHour: Double, val endsAt: Long, val timer: PodTenthTimer)
+
+/**
+ * A timer of tenth pulses, as a real pod runs one for the basal program and one for each temp basal: see
+ * `PodEmulator.settleBasal`. The program is a list of elements. Each element is [ticks] ticks, [tickUs] microseconds
+ * apart, and each tick is a tenth pulse when [insulin] is true for the element.
+ */
+@Serializable
+class PodTenthTimer(
+    val ticks: IntArray,
+    val tickUs: LongArray,
+    val insulin: BooleanArray,
+    /** The element that runs now. */
+    var element: Int,
+    /** Ticks left in [element], this one included. */
+    var ticksLeft: Int,
+    /** When the next tick comes, in microseconds since the epoch. */
+    var nextTickUs: Long
+) {
+
+    /** Tenth pulses since the last whole pulse, 0 to 9. */
+    var tenths: Int = 0
+
+    /**
+     * Moves the timer one tick on. Returns true when this tick made a whole pulse: the tenth tenth pulse. After the last
+     * element the timer starts again at the first, as the basal program does each day. A temp basal has one element.
+     */
+    fun tick(): Boolean {
+        var pulse = false
+        if (insulin[element] && ++tenths == TENTHS_PER_PULSE) {
+            tenths = 0
+            pulse = true
+        }
+        if (--ticksLeft <= 0) {
+            element = (element + 1) % ticks.size
+            ticksLeft = ticks[element]
+        }
+        nextTickUs += tickUs[element]
+        return pulse
+    }
+
+    private companion object {
+
+        const val TENTHS_PER_PULSE = 10
+    }
+}

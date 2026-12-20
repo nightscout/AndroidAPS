@@ -32,6 +32,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
+import app.aaps.pump.omnipod.common.util.localDateTimeAt
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -227,6 +228,82 @@ class PodEmulatorTest {
         assertNull(emulator.snapshot(linkUp = false).tempBasal)
         // 1 U/h for half an hour is 10 pulses.
         assertEquals(10, emulator.state.totalPulses - before)
+    }
+
+    /** As a real Dash pod did on 2026-12-20: see `PodEmulator.settleBasal`. */
+    @Test
+    fun `the basal pulses come on the half hours of the basal program, at each tenth tenth pulse`() {
+        activate()
+        val slot = nextHalfHour()
+        clock = slot + 10_000
+        // 0.20 U/h: a tenth pulse each 90 s from the half hour on, so a whole pulse each 15 minutes.
+        send(basal(20))
+        val start = emulator.state.totalPulses
+
+        assertEquals(start, pulsesAt(slot + 15 * MINUTE - 1))
+        assertEquals(start + 1, pulsesAt(slot + 15 * MINUTE))
+        assertEquals(start + 1, pulsesAt(slot + 30 * MINUTE - 1))
+        assertEquals(start + 2, pulsesAt(slot + 30 * MINUTE))
+    }
+
+    @Test
+    fun `a temp basal counts its own tenth pulses from its command and loses the part of a pulse left at its end`() {
+        activate()
+        clock += 7_777
+        val start = clock
+        // 0.15 U/h: a tenth pulse each 120 s from the command on, so a whole pulse after 20 minutes.
+        send(tempBasal(0.15, 30))
+        val before = emulator.state.totalPulses
+
+        assertEquals(before, pulsesAt(start + 20 * MINUTE - 1))
+        assertEquals(before + 1, pulsesAt(start + 20 * MINUTE))
+        // Half a pulse more by the end: a real pod never gives it.
+        assertEquals(before + 1, pulsesAt(start + 30 * MINUTE - 1))
+        clock = start + 30 * MINUTE
+        assertNull(emulator.snapshot(linkUp = false).tempBasal)
+    }
+
+    @Test
+    fun `the basal timer goes on during a temp basal, its pulses there are not given, and after a cancel it gives the next one in its own time`() {
+        activate()
+        val slot = nextHalfHour()
+        clock = slot + 10_000
+        send(basal(20))
+        val start = emulator.state.totalPulses
+        assertEquals(start + 1, pulsesAt(slot + 15 * MINUTE))
+
+        clock = slot + 20 * MINUTE
+        send(tempBasal(0.0, 60))
+        // The basal pulses of 30 and 45 minutes fall in the temp basal.
+        clock = slot + 52 * MINUTE
+        send(stop(StopDeliveryCommand.DeliveryType.TEMP_BASAL))
+
+        assertEquals(start + 1, pulsesAt(slot + 60 * MINUTE - 1))
+        assertEquals(start + 2, pulsesAt(slot + 60 * MINUTE))
+    }
+
+    /**
+     * The case of the basal correction of the Dash driver. A temp basal of 0.60 U/h, cancelled after 4.5 minutes before
+     * its first pulse, gave nothing on a real Dash pod (2026-12-20), and the basal after it did not make it up. AAPS
+     * counts 0.045 U for that time, so the pod is behind by more than half a pulse.
+     */
+    @Test
+    fun `a temp basal cancelled before its first pulse gives nothing, and the basal does not make it up`() {
+        activate()
+        val slot = nextHalfHour()
+        clock = slot + 10_000
+        send(basal(20))
+        val start = emulator.state.totalPulses
+
+        clock = slot + 3 * MINUTE
+        send(tempBasal(0.6, 60))
+        clock = slot + 3 * MINUTE + 270_000
+        send(stop(StopDeliveryCommand.DeliveryType.TEMP_BASAL))
+        assertEquals(start, emulator.state.totalPulses)
+
+        // The basal gives its pulse at its own time, and no more.
+        assertEquals(start, pulsesAt(slot + 15 * MINUTE - 1))
+        assertEquals(start + 1, pulsesAt(slot + 15 * MINUTE))
     }
 
     @Test
@@ -575,6 +652,19 @@ class PodEmulatorTest {
 
     private fun next(): Short = (sequence++ and 0x0f).toShort()
 
+    /** The total pulse count of the pod at [at], read with a status command as the driver reads it. */
+    private fun pulsesAt(at: Long): Int {
+        clock = at
+        return status().totalPulsesDelivered.toInt()
+    }
+
+    /** The start of the next half hour of the phone's day, as the driver counts the half hours of a basal program. */
+    private fun nextHalfHour(): Long {
+        val local = localDateTimeAt(clock)
+        val intoHalfHour = ((local.minute % 30) * 60 + local.second) * 1000L + clock % 1000
+        return clock - intoHalfHour + 30 * MINUTE
+    }
+
     /** Sends [command] as the driver encodes it and reads the answer as the driver does, without the envelope. */
     private fun send(command: Command): Response? =
         emulator.handleCommand(command.encoded)?.let { ResponseUtil.parseResponse(it.copyOfRange(6, it.size - 2)) }
@@ -629,6 +719,7 @@ class PodEmulatorTest {
     private companion object {
 
         const val ID = 0x02420001
+        const val MINUTE = 60_000L
         const val NONCE = 1229869870
 
         /** Eighths of a second between two pulses, as the pod reports them: 2 s for a bolus, 1 s for the priming. */

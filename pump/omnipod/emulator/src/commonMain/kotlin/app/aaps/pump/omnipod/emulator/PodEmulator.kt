@@ -16,7 +16,6 @@ import app.aaps.pump.omnipod.common.util.localDateTimeAt
 import app.aaps.pump.omnipod.emulator.EmulatedPodState.Companion.PULSE_UNITS
 import kotlinx.datetime.number
 import kotlinx.serialization.json.Json
-import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -249,7 +248,7 @@ class PodEmulator(
                         }
                         if (!startTempBasal(first.body, program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
                     }
-                    CMD_PROGRAM_BASAL      -> setBasal(first.body)
+                    CMD_PROGRAM_BASAL      -> setBasal(first.body, program.body)
                     else                   -> return nak(NAK_ILLEGAL_PARAM)
                 }
             }
@@ -340,7 +339,6 @@ class PodEmulator(
         val s = state
         if (body.size >= 4) s.uniqueId = BigEndianByteBuffer.wrap(body, 0, 4).getInt()
         s.activatedAt = now()
-        s.settledAt = now()
         s.podStatus = EmulatedPodState.STATUS_UID_SET
         // 011B 1388 10 08 34 0A 50 040A00 010300 04 03 <lot> <sequence> <id>, as in SetUniqueIdResponseTest.
         return BigEndianByteBuffer.allocate(SET_UNIQUE_ID_ANSWER_SIZE)
@@ -405,24 +403,22 @@ class PodEmulator(
      */
     private fun startTempBasal(insulin: ByteArray, program: ByteArray): Boolean {
         val s = state
-        if (s.tempBasal != null || insulin.size <= SLOT_COUNT_OFFSET || program.size < TEMP_BASAL_BODY_MIN) return false
+        if (s.tempBasal != null || insulin.size <= SLOT_COUNT_OFFSET || program.size < PROGRAM_BODY_MIN) return false
         val slots = insulin[SLOT_COUNT_OFFSET].toInt() and 0xff
-        val delay = BigEndianByteBuffer.wrap(program, TEMP_BASAL_FIRST_ELEMENT + 2, 4).getInt()
+        val timer = tenthTimer(program, pulsesPerSlot = null) ?: return false
         // The top bit marks a rate of zero: then the delay is only the length of a slot.
-        val pulsesPerHour = if (delay < 0) 0.0 else (USEC_PER_HOUR / TENTHS / delay * 1000.0).roundToLong() / 1000.0
-        s.tempBasal = RunningPodTempBasal(pulsesPerHour, now() + slots * SLOT_MS)
+        val pulsesPerHour = if (!timer.insulin[0]) 0.0 else (USEC_PER_HOUR / TENTHS / timer.tickUs[0] * 1000.0).roundToLong() / 1000.0
+        s.tempBasal = RunningPodTempBasal(pulsesPerHour, now() + slots * SLOT_MS, timer)
         return true
     }
 
     /**
-     * The basal program, read from the table of the 0x1a block: pulses per half hour, for runs of half hours. The block
-     * also says in which half hour of its day the pod is now, and how far into it.
+     * The basal program. The table of the 0x1a block gives the pulses per half hour, for runs of half hours: that is
+     * what the screens show. The pod gives its pulses by the timer of the 0x13 block: see [settleBasal].
      */
-    private fun setBasal(insulin: ByteArray) {
+    private fun setBasal(insulin: ByteArray, program: ByteArray) {
         val s = state
         if (insulin.size < BASAL_TABLE_OFFSET) return
-        val currentSlot = insulin[SLOT_COUNT_OFFSET].toInt() and 0xff
-        val eighthSecondsLeft = BigEndianByteBuffer.wrap(insulin, SLOT_COUNT_OFFSET + 1, 2).getShort().toInt() and 0xffff
         val slots = IntArray(SLOTS_PER_DAY)
         var slot = 0
         var at = BASAL_TABLE_OFFSET
@@ -439,16 +435,59 @@ class PodEmulator(
             at += 2
         }
         s.basalPulsesPerSlot = slots
-        s.basalDayStart = now() - (currentSlot * SLOT_MS + (SLOT_MS - eighthSecondsLeft * EIGHTH_SECOND_MS))
+        s.basalTimer = tenthTimer(program, slots)
         s.suspended = false
         if (s.podStatus == EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED) s.podStatus = EmulatedPodState.STATUS_BASAL_PROGRAM_SET
+    }
+
+    /**
+     * The timer of a 0x13 (basal) or 0x16 (temp basal) block: the reminder (1 byte), the element that runs now (1), its
+     * tenth pulses left (2) and the microseconds until the next tenth pulse (4). Then 6 bytes for each element: its
+     * tenth pulses (2) and the microseconds between two of them (4). The top bit of that delay marks an element of
+     * 0 U/h. For a temp basal its first 2 bytes are then the number of half hours, one tick each. A basal element of
+     * 0 U/h says no length: it is as long as the run of half hours with no pulse in [pulsesPerSlot] where it starts.
+     * UNVERIFIED: a basal element of 0 U/h. The Dash driver sends none, as its lowest basal rate is 0.05 U/h.
+     */
+    private fun tenthTimer(program: ByteArray, pulsesPerSlot: IntArray?): PodTenthTimer? {
+        val count = (program.size - PROGRAM_FIRST_ELEMENT) / ELEMENT_SIZE
+        if (count <= 0) return null
+        val head = BigEndianByteBuffer.wrap(program, 1, PROGRAM_FIRST_ELEMENT - 1)
+        val element = head.get().toInt() and 0xff
+        val left = head.getShort().toInt() and 0xffff
+        val delayUs = (head.getInt() and Int.MAX_VALUE).toLong()
+        if (element >= count) return null
+        val ticks = IntArray(count)
+        val tickUs = LongArray(count)
+        val insulin = BooleanArray(count)
+        var startUs = 0L
+        for (i in 0 until count) {
+            val buffer = BigEndianByteBuffer.wrap(program, PROGRAM_FIRST_ELEMENT + i * ELEMENT_SIZE, ELEMENT_SIZE)
+            val tenths = buffer.getShort().toInt() and 0xffff
+            val delay = buffer.getInt()
+            tickUs[i] = (delay and Int.MAX_VALUE).toLong()
+            if (tickUs[i] <= 0) return null
+            insulin[i] = delay >= 0
+            ticks[i] = if (insulin[i] || pulsesPerSlot == null) tenths else slotsWithoutPulses(pulsesPerSlot, (startUs / SLOT_US).toInt())
+            startUs += ticks[i] * tickUs[i]
+        }
+        return PodTenthTimer(ticks, tickUs, insulin, element, left.coerceAtLeast(1), now() * US_PER_MS + delayUs)
+    }
+
+    private fun slotsWithoutPulses(pulsesPerSlot: IntArray, from: Int): Int {
+        var slot = from
+        while (slot < pulsesPerSlot.size && pulsesPerSlot[slot] == 0) slot++
+        return (slot - from).coerceAtLeast(1)
     }
 
     private fun stopDelivery(flags: Int) {
         val s = state
         if (flags and STOP_BOLUS != 0) s.bolus?.let { endBolus(it) }
         if (flags and STOP_TEMP_BASAL != 0) s.tempBasal = null
-        if (flags and STOP_BASAL != 0) s.suspended = true
+        if (flags and STOP_BASAL != 0) {
+            s.suspended = true
+            // The basal program stops: only a new one starts the basal again, with a new timer.
+            s.basalTimer = null
+        }
     }
 
     /**
@@ -505,45 +544,50 @@ class PodEmulator(
     }
 
     /**
-     * The basal and the temp basal from the last settle until [until]. UNVERIFIED: the times of the single pulses of
-     * the basal program. A real pod spreads the pulses of a half hour over it; here the rate is summed up and each
-     * whole pulse is given.
+     * The pulses of the basal and of the temp basal until [until], and the end of the temp basal.
      *
-     * NOT AS A REAL POD, for a temp basal: on real pods each temp basal started its own row of pulses. The first pulse
-     * came one whole interval after the command, and the part of a pulse that was left at the end of the temp basal
-     * was dropped: every status answer during a temp basal had floor(time since its start / time between two pulses)
-     * pulses of it (163 temp basals on real Dash and Omnipod 5 pods, 2026-12-08 to 2026-12-13). Here the part
-     * of a pulse is kept for what runs next, so the emulated pod gives a little more than a real one: two temp basals
-     * of 1.40 U/h for 25 minutes each gave 11 pulses each on a real Omnipod 5 pod (9.0.4, 2026-12-13); the rate times
-     * the time, as counted here, gives 23 for the two.
+     * As a real Dash pod did (firmware 4.10.0, 2026-12-20, status read each minute and each 3 to 15 s around a pulse):
+     * - The pod counts tenth pulses and gives a whole pulse at each tenth tenth pulse.
+     * - The basal program has its own timer, set by the basal program command: [tenthTimer]. The driver puts its tenth
+     *   pulses on the phone's half hours: at 0.20 U/h one each 90 s from :00 and :30. The count of tenth pulses goes on
+     *   from one basal rate to the next. The first whole pulse after a basal program came at its tenth tenth pulse.
+     * - A temp basal has a timer of its own that starts at its command, with no tenth pulses yet. Its first whole pulse
+     *   came one whole pulse interval after the command (0.40 U/h: 7.5 minutes, then 15) and about 2 s later in the
+     *   status. When the temp basal ends, its tenth pulses that were not yet a whole pulse are lost.
+     * - The basal timer goes on while a temp basal runs, but its pulses in that time are not given. After a cancel the
+     *   basal pulse came at the time the basal timer gave it, also at the first tenth pulse after the cancel.
+     *
+     * Also seen on 163 temp basals on real Dash and Omnipod 5 pods (2026-12-08 to 2026-12-13): each status answer during
+     * a temp basal had floor(time since its start / time between two pulses) pulses of it.
+     *
+     * So the basal that AAPS counts and the basal the pod gives can differ by up to one pulse after a temp basal change.
+     *
+     * NOT AS A REAL POD: the clock of the real Dash pod ran about 6.5 s per hour slow against the phone (0.18 %): its
+     * minute count and its basal pulses moved later by that much. Here the pod keeps the phone's time.
+     * UNVERIFIED for an Omnipod 5 pod: the basal timer. Only the temp basal was seen there.
      */
     private fun settleBasal(until: Long) {
         val s = state
-        val slots = s.basalPulsesPerSlot
-        var at = s.settledAt
-        if (slots == null || s.faulted || s.podStatus == EmulatedPodState.STATUS_DEACTIVATED || at >= until) {
-            if (until > at) s.settledAt = until
+        if (s.faulted || s.podStatus == EmulatedPodState.STATUS_DEACTIVATED) {
             s.tempBasal?.let { if (until >= it.endsAt) s.tempBasal = null }
             return
         }
-        while (at < until) {
-            val intoDay = (at - s.basalDayStart).mod(DAY_MS)
-            var end = min(until, at + (SLOT_MS - intoDay % SLOT_MS))
-            val temp = s.tempBasal?.takeIf { at < it.endsAt }
-            if (temp != null) end = min(end, temp.endsAt)
-            val pulsesPerHour = when {
-                temp != null -> temp.pulsesPerHour
-                s.suspended  -> 0.0
-                else         -> slots[(intoDay / SLOT_MS).toInt()] * 2.0
+        val untilUs = until * US_PER_MS
+        while (true) {
+            val basal = s.basalTimer
+            val temp = s.tempBasal
+            val basalAt = basal?.nextTickUs ?: Long.MAX_VALUE
+            val tempAt = temp?.timer?.nextTickUs ?: Long.MAX_VALUE
+            val tempEndAt = temp?.let { it.endsAt * US_PER_MS } ?: Long.MAX_VALUE
+            val at = minOf(basalAt, tempAt, tempEndAt)
+            if (at > untilUs) break
+            when {
+                // The last tick of a temp basal comes at its end, and still counts.
+                temp != null && tempAt == at  -> if (temp.timer.tick()) give(1)
+                temp != null && tempEndAt == at -> s.tempBasal = null
+                basal != null                 -> if (basal.tick() && temp == null && !s.suspended) give(1)
             }
-            s.basalFraction += pulsesPerHour * (end - at) / HOUR_MS
-            at = end
         }
-        s.tempBasal?.let { if (until >= it.endsAt) s.tempBasal = null }
-        val whole = floor(s.basalFraction).toInt()
-        s.basalFraction -= whole
-        give(whole)
-        s.settledAt = until
     }
 
     private fun give(pulses: Int) {
@@ -804,19 +848,19 @@ class PodEmulator(
         private const val SLOT_COUNT_OFFSET = 7
         private const val BASAL_TABLE_OFFSET = 12
         private const val BOLUS_BODY_MIN = 7
-        /** In the body of a 0x16 block: after the reminder (1), the slot index (1), the tenth pulses (2) and the delay (4). */
-        private const val TEMP_BASAL_FIRST_ELEMENT = 8
-        private const val TEMP_BASAL_BODY_MIN = TEMP_BASAL_FIRST_ELEMENT + 6
+        /** In the body of a 0x13 or 0x16 block: after the reminder (1), the element (1), the tenth pulses (2) and the delay (4). */
+        private const val PROGRAM_FIRST_ELEMENT = 8
+        private const val ELEMENT_SIZE = 6
+        private const val PROGRAM_BODY_MIN = PROGRAM_FIRST_ELEMENT + ELEMENT_SIZE
 
         private const val TENTHS = 10
         /** Microseconds between two tenth pulses, to milliseconds between two pulses. */
         private const val USEC_OF_TENTH_PULSE_TO_MS_OF_PULSE = 100
         private const val USEC_PER_HOUR = 3_600_000_000.0
-        private const val EIGHTH_SECOND_MS = 125L
         private const val MINUTE_MS = 60_000L
         private const val SLOT_MS = 30 * MINUTE_MS
-        private const val HOUR_MS = 60.0 * MINUTE_MS
-        private const val DAY_MS = 24 * 60 * MINUTE_MS
+        private const val US_PER_MS = 1000L
+        private const val SLOT_US = SLOT_MS * US_PER_MS
         private const val SLOTS_PER_DAY = 48
         private const val HOURS_PER_DAY = 24
     }
