@@ -861,6 +861,41 @@ front rather than discovering it file by file.
 common tests can use it, but `migratedModules` feeds the exported framework header, and test helpers
 do not belong in the API Swift sees. There is a `filterNot` in `ios/shell/build.gradle.kts` for this.
 
+### A Compose UI test cannot run from commonTest
+
+`runComposeUiTest` (from `org.jetbrains.compose.ui:ui-test`) fails in `testAndroidHostTest`. Measured on
+2026-12-20 in `:pump:omnipod:omnipod5` with a one-line probe: `jvmTest` passes, `iosSimulatorArm64` compiles,
+and the Android host test fails.
+
+```
+NullPointerException: Cannot invoke "String.toLowerCase(java.util.Locale)" because "android.os.Build.FINGERPRINT" is null
+    at androidx.compose.ui.test.RobolectricIdlingStrategy_androidKt.getHasRobolectricFingerprint
+```
+
+The Android actual of `runComposeUiTest` reads the Robolectric fingerprint. The Android target compiles
+`commonTest` into `androidHostTest`. The test therefore runs as a plain JUnit test against the Android stubs
+(`isReturnDefaultValues = true`), and the stub gives null. Robolectric needs
+`@RunWith(RobolectricTestRunner::class)`. That annotation is JVM only, so `commonTest` cannot hold it.
+
+No module in this repo runs a Compose UI test from `commonTest`. Every one of them is in `androidHostTest`
+with Robolectric. Do not plan work on the opposite assumption.
+
+Split a shared screen in two instead:
+
+1. Put what the screen decides in a plain class in commonMain. Use `mutableStateOf` inside that class. Snapshot
+   state needs no composition for a read or a write, so a plain test drives the class.
+2. Test the class in `commonTest`. It then runs on the JVM, in `androidHostTest`, and on the iOS simulator.
+3. Test the drawing in `androidHostTest` with `createComposeRule`. Copy the setup of `O5CredentialScreensTest`.
+   Both platforms run this screen, so the Compose test still covers the code iOS runs.
+
+`O5CertificateImportState` and `O5CredentialImportWebViewScreenTest` in `:pump:omnipod:omnipod5` are the pair
+to copy. The state class holds what the Omnipod 5 certificate import screen decides. Its 8 tests run on Apple, and the 6
+Compose tests cover the messages and the retry.
+
+A shared Compose test that also runs on Apple needs one of two things. The first is a non-Android
+intermediate test source set, which holds `jvmTest` and `iosTest`. The second is a third-party Robolectric
+JUnit 5 runner. The repo has neither. Ask before you add one.
+
 ## `:ios:shell:checkMigratedModules` will fail next
 
 `ios/shell` must link every module that builds for iOS. Once a module does, `checkMigratedModules`
