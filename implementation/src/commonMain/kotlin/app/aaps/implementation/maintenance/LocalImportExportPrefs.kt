@@ -146,14 +146,20 @@ class LocalImportExportPrefs(
 
     // ----- Export -----
 
+    /** The file name that [prepareExport] gave to the confirmation dialog, for [executeExport] to write. */
+    private var pendingExportName: String? = null
+
     /**
      * The name is generated once and carried, not generated again at write time.
      *
      * Both used to call `newExportName`, seconds apart, so the confirmation dialog could name a file
      * that did not match the one on disk - the names carry a timestamp to the second.
      */
-    override fun prepareExport(): ExportPreparation =
-        ExportPreparation(fileName = files.newExportName(config.FLAVOR), cachedPassword = null)
+    override fun prepareExport(): ExportPreparation {
+        val name = files.newExportName(config.FLAVOR)
+        pendingExportName = name
+        return ExportPreparation(fileName = name, cachedPassword = null)
+    }
 
     /**
      * Writes the export to wherever the user chose, which may be both places.
@@ -164,13 +170,15 @@ class LocalImportExportPrefs(
      */
     override suspend fun executeExport(password: String): ExportResult {
         val config = getExportConfig()
+        val name = pendingExportName ?: files.newExportName(this.config.FLAVOR)
+        pendingExportName = null
         val contents = runCatching { transfer.exportContents(metadataForExport(), password) }
             .getOrElse {
                 aapsLogger.error(LTag.CORE, "Settings could not be prepared for export: ${it.message}")
                 return ExportResult(localSuccess = if (config.settingsLocal) false else null)
             }
 
-        val localSuccess = if (config.settingsLocal) writeContents(files.newExportName(this.config.FLAVOR), contents) else null
+        val localSuccess = if (config.settingsLocal) writeContents(name, contents) else null
         val cloudSuccess = if (config.settingsCloud && config.isCloudActive) uploadToCloud(contents) else null
         return ExportResult(localSuccess = localSuccess, cloudSuccess = cloudSuccess)
     }
