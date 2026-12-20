@@ -33,7 +33,7 @@ How a pump alert works is in `PUMP_DESIGN.md` (sections 2 and 8). How a CGM rais
 |---|---|
 | The card of an alert (`NotificationId.ALERT`) | Nothing. An alert that waits for an answer has a notification of its own, posted by `AndroidAlertPlatform` (section 6, "One place at a time"), and one that was answered has none. Only a kind set to Silent and an INFO alert have their card in the tray, without a sound, as the last row says |
 | Any other URGENT card with a sound (the drivers not on alerts yet, the plugin cards) | A **silent** notification on an alarm channel. The sound comes from `AlarmSoundPlayer`, with a rising volume, so the user is not alerted twice for one alarm |
-| Any other card | Shown in the tray when "raise urgent alarms as Android notification" (`BooleanKey.AlertUrgentAsAndroidNotification`, on by default) is on **and** the card has no buttons, **at any level**. A card with buttons is answered in the app |
+| Any other card | Shown in the tray when "Show AAPS cards in the Android notification bar" (`BooleanKey.AlertCardsInNotificationBar`, on by default; called "Raise urgent alarms as Android notifications" until 2026-12-20) is on **and** the card has no buttons, **at any level**. A card with buttons is answered in the app |
 
 **A card in the tray makes a sound.** The tray channel `AndroidAPS-Overview` is created with HIGH importance and no
 `setSound(null)`, and the notification has priority MAX: the phone plays its default notification sound and shows a
@@ -191,7 +191,8 @@ Alerts keep their three severities: CRITICAL, WARNING, INFO. The list of cards h
     one notification for each of them. A new text of the same alarm does not pop up or vibrate again.
   - The core also knows whose alarm screen is up (`Alerts.alarmScreen`). It closes when the alarm is answered in any other
     place: the notification, the watch, another phone.
-  - The setting "Raise urgent alarms as Android notifications" has no effect on an alert that rings.
+  - The setting "Show AAPS cards in the Android notification bar" (until 2026-12-20 "Raise urgent alarms as Android
+    notifications") has no effect on an alert that rings.
   - Not on iOS yet: every card still has a notification there, also while AAPS is open, so an alarm can be in two places.
     The buttons and their meaning are the same as on Android. The desktop is as before.
 - **Scheduled alerts: ring at a time, unless cancelled before.** The platform books it in advance (a local
@@ -675,8 +676,9 @@ body, not in the alert settings.
   channel is deleted. Only IMPORTANT cards go to the tray: an URGENT card is an alert, which has its own channels.
   The new channel has DEFAULT importance, so it does not pop up either; a pop-up is for alerts. The alarm channels
   stay HIGH.
-- The setting "raise urgent alarms as Android notification" then means "show important cards in the tray", and is
-  named so.
+- The setting "Show AAPS cards in the Android notification bar" then shows only the important cards in the tray. Its
+  name changed on 2026-12-20 (it was "Raise urgent alarms as Android notifications"), when it already touched no alert
+  that rings.
 - `ToastUtils` has one user left (DanaRS) and goes with it.
 
 ### Order of work

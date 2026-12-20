@@ -81,7 +81,7 @@ class AndroidSystemNotificationPlatform(
      *    audio belongs to [AlarmSoundPlayer] through [setAudibleAlarm]. Posting it normally would
      *    alert the user twice for one alarm.
      * 3. anything else is shown only when the user asked for it with
-     *    [BooleanKey.AlertUrgentAsAndroidNotification] **and** it carries no actions - a notification
+     *    [BooleanKey.AlertCardsInNotificationBar] **and** it carries no actions - a notification
      *    with actions is answered in the app, not from the tray. The card of an alert that does not ring
      *    on this phone is shown with no sound, because the alert core owns its sound.
      * 4. otherwise nothing is shown at all, which is a legitimate outcome here.
@@ -99,7 +99,7 @@ class AndroidSystemNotificationPlatform(
                 // card, so they act on this alarm alone rather than silencing everything.
                 dismissIntent = deleteIntent(notification.instanceKey)
             )
-        } else if (preferences.get(BooleanKey.AlertUrgentAsAndroidNotification) && notification.actions.isEmpty()) {
+        } else if (preferences.get(BooleanKey.AlertCardsInNotificationBar) && notification.actions.isEmpty()) {
             raiseSystemNotification(notification, title)
         }
     }
