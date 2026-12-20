@@ -48,6 +48,12 @@ kotlin {
         }
 
         // The tests that run on every platform: on the JVM (jvmTest) and on the iOS simulator (ios-ci).
+        // The tests that run on the iOS simulator (ios-ci).
+        iosTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         commonTest {
             dependencies {
                 implementation(kotlin("test"))

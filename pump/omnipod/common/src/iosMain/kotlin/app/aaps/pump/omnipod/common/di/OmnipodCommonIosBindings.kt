@@ -10,6 +10,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
+import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarUnitDay
 import platform.Foundation.NSCalendarUnitHour
 import platform.Foundation.NSCalendarUnitMinute
@@ -21,7 +22,7 @@ import platform.Foundation.localeWithLocaleIdentifier
 import platform.darwin.NSUInteger
 
 /**
- * What the Omnipod drivers take from iOS. The Android counterpart is [OmnipodCommonAndroidBindings], and it has the
+ * What the Omnipod drivers take from iOS. The Android counterpart is `OmnipodCommonAndroidBindings`, and it has the
  * same job: one place, so that Dash and Omnipod 5 do not both bind it.
  */
 @ContributesTo(AppScope::class)
@@ -68,12 +69,21 @@ private fun days(count: Int): String = spell(NSCalendarUnitDay) { it.day = count
  * The language comes from [TextRefValueRegistry.locale], which the iOS shell sets from the AAPS language preference,
  * not from the phone. The two can differ, and then the number and the template around it would be in two languages.
  * Null means "follow the device", and the formatter's own calendar already does that.
+ *
+ * The formatter has no language of its own: it takes one from its calendar. `calendar` is declared `copy` in
+ * Objective-C, so its getter can give back a copy, or the shared calendar that follows the device. Setting a locale on
+ * what the getter gives would therefore change nothing here, and the unit would be spelled in the phone's language
+ * inside a template in the AAPS language. So build a calendar and assign it.
  */
 private fun spell(unit: NSUInteger, count: (NSDateComponents) -> Unit): String {
     val formatter = NSDateComponentsFormatter().apply {
         unitsStyle = NSDateComponentsFormatterUnitsStyleFull
         allowedUnits = unit
-        TextRefValueRegistry.locale?.let { tag -> calendar?.locale = NSLocale.localeWithLocaleIdentifier(tag) }
+        TextRefValueRegistry.locale?.let { tag ->
+            calendar = NSCalendar(calendarIdentifier = NSCalendar.currentCalendar.calendarIdentifier).apply {
+                locale = NSLocale.localeWithLocaleIdentifier(tag)
+            }
+        }
     }
     val components = NSDateComponents().also(count)
     return formatter.stringFromDateComponents(components).orEmpty()
