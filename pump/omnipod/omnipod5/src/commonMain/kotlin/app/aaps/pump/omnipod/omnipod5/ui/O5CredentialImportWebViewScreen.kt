@@ -11,12 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.stringResource
@@ -31,6 +27,9 @@ import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
  * - On a failed import a "Try again" button is shown that builds the web view again, so [url] is loaded from the
  *   start.
  * - A failure to reach the page shows the one time internet message instead.
+ *
+ * Which of the three it is, is decided by [O5CertificateImportState], which is a plain class so that the rule can be
+ * tested on every platform with no Compose runtime and no web view.
  *
  * The host gives the toolbar that leaves this full screen flow.
  *
@@ -50,58 +49,44 @@ fun O5CredentialImportWebViewScreen(
         modifier: Modifier
     ) -> Unit
 ) {
-    var attempt by remember { mutableIntStateOf(0) }
-    var failed by remember { mutableStateOf(false) }
-    var networkUnavailable by remember { mutableStateOf(false) }
-    val retry: () -> Unit = {
-        networkUnavailable = false
-        failed = false
-        attempt++
-    }
+    val state = remember { O5CertificateImportState() }
 
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(AapsSpacing.large)
     ) {
-        if (failed) {
+        if (state.failed) {
             Column(
                 modifier = Modifier.padding(horizontal = AapsSpacing.extraLarge),
                 verticalArrangement = Arrangement.spacedBy(AapsSpacing.large)
             ) {
                 Text(
                     text = stringResource(
-                        if (networkUnavailable) Omnipod5Strings.omnipod_5_certificate_internet_required_message
+                        if (state.networkUnavailable) Omnipod5Strings.omnipod_5_certificate_internet_required_message
                         else Omnipod5Strings.omnipod_5_certificate_import_failed
                     ),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Button(
-                    onClick = retry,
+                    onClick = state::retry,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(stringResource(Omnipod5Strings.omnipod_5_certificate_import_try_again))
                 }
             }
         } else {
-            // key(attempt) builds the web view again, so "Try again" loads the page from the start.
-            key(attempt) {
+            // key(state.attempt) builds the web view again, so "Try again" loads the page from the start.
+            key(state.attempt) {
                 webView(
                     url,
                     { json ->
-                        if (onImportCredential(json)) {
-                            onImported()
-                        } else {
-                            failed = true
-                        }
+                        val imported = onImportCredential(json)
+                        state.credentialReceived(imported)
+                        if (imported) onImported()
                     },
                     { throwable ->
-                        failed = true
-                        if (throwable is O5CertificateNetworkException) {
-                            networkUnavailable = true
-                        } else {
-                            onFailed(throwable)
-                        }
+                        if (state.loadFailed(throwable)) onFailed(throwable)
                     },
                     Modifier
                         .fillMaxWidth()
