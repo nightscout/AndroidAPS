@@ -6,6 +6,13 @@ package app.aaps.pump.omnipod.common.bledriver.comm.central
  */
 internal expect fun podBondingSupported(): Boolean
 
+/**
+ * Whether the settings show the bonding switch. Android: on every phone, as before the move to shared code; the switch
+ * says that it has no effect below Android 15. On iOS the system pairs by itself and the desktop has no pods, so there
+ * the switch would do nothing and is not shown.
+ */
+expect fun podBondingSettingShown(): Boolean
+
 /** An `InterruptedException` on the JVM. Other platforms do not interrupt a thread. */
 internal expect fun Throwable.isThreadInterruption(): Boolean
 

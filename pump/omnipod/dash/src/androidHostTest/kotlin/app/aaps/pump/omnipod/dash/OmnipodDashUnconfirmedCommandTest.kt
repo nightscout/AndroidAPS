@@ -280,6 +280,23 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `an unconfirmed basal profile after a confirmed stop says that it failed`() = runBlocking<Unit> {
+        doReturn("failed").whenever(rh).gs(OmnipodDashStrings.failed_to_set_the_new_basal_profile)
+        doReturn("might have failed").whenever(rh).gs(OmnipodDashStrings.setting_basal_profile_might_have_failed)
+        // The pod confirms the stop of the delivery, then gives no answer to the new basal program
+        whenever(manager.setBasalProgram(any(), any())).thenAnswer { flow<PodEvent> { podAnswers = false } }
+        val profile = mock<PumpProfile>()
+        whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))
+
+        val result = plugin.setNewBasalProfile(profile)
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo("failed")
+        assertThat(records.values.map { it.commandType })
+            .containsExactly(OmnipodCommandType.SUSPEND_DELIVERY, OmnipodCommandType.SET_BASAL_PROFILE).inOrder()
+    }
+
+    @Test
     fun `a basal profile is not sent when the pod did not take the suspend before it`() = runBlocking<Unit> {
         podTakes = false
         val profile = mock<PumpProfile>()

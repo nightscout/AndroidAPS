@@ -56,6 +56,7 @@ import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.alerts.PodAlertState
+import app.aaps.pump.omnipod.common.bledriver.comm.central.podBondingSettingShown
 import app.aaps.pump.omnipod.common.bledriver.comm.session.StopConnecting
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
@@ -511,7 +512,8 @@ class OmnipodDashPumpPlugin(
                     podStateManager.createActiveCommand(historyId, basalProgram = basalProgram)
                 },
                 command = omnipodManager.setBasalProgram(basalProgram, hasBasalBeepEnabled()),
-                post = failWhenUnconfirmed(deliverySuspended),
+                // A lambda: deliverySuspended is set by pre, which runs after this argument is made
+                post = { failWhenUnconfirmed(deliverySuspended) },
                 // mark as failed even if it worked OK and try again vs. mark ok and deny later
             )
         }
@@ -534,8 +536,8 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    /** The last step of a profile write. [deliverySuspended] is taken when the step is made, before the command runs. */
-    private fun failWhenUnconfirmed(deliverySuspended: Boolean): suspend () -> Unit = {
+    /** The last step of a profile write. [deliverySuspended]: the pod confirmed that it stopped the delivery before the write. */
+    private fun failWhenUnconfirmed(deliverySuspended: Boolean) {
         if (podStateManager.activeCommand != null) {
             // CoreAlert.PROFILE_UPDATE_FAILED is raised centrally (onProfileChanged) from success=false; carry the specific
             // reason in the exception so result.comment surfaces it there.
@@ -2078,7 +2080,7 @@ class OmnipodDashPumpPlugin(
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "omnipod_dash_settings",
         title = OmnipodDashStrings.omnipod_dash_name,
-        items = listOf(
+        items = listOfNotNull(
             // Beeps subscreen
             PreferenceSubScreenDef(
                 key = "omnipod_dash_beeps",
@@ -2103,14 +2105,14 @@ class OmnipodDashPumpPlugin(
                     OmnipodIntPreferenceKey.LowReservoirAlertUnits
                 )
             ),
-            // Advanced subscreen
+            // Advanced subscreen. Its one setting is the bonding switch, so it is not shown where that switch is not.
             PreferenceSubScreenDef(
                 key = "omnipod_dash_advanced",
                 title = CoreUiStrings.advanced_settings_title,
                 items = listOf(
                     DashBooleanPreferenceKey.UseBonding
                 )
-            )
+            ).takeIf { podBondingSettingShown() }
         ),
         icon = pluginDescription.icon
     )

@@ -35,14 +35,14 @@ class G7EmulatedSensorsTest {
 
     @Test
     fun `one new sensor of each kind is always near`() {
-        assertThat(heard()).containsExactly("DX021001", "DX022001")
+        assertThat(heard()).containsExactly("DX021001", "DX022001", "DX023001")
         assertThat(sensors.unpaired(G7SensorKind.NEW).code).isEqualTo("1001")
         assertThat(sensors.unpaired(G7SensorKind.RUNNING).code).isEqualTo("2001")
 
         pair(sensors.unpaired(G7SensorKind.RUNNING))
 
-        assertThat(sensors.all.map { it.name }).containsExactly("DX021001", "DX022001", "DX022002")
-        assertThat(sensors.all.map { it.address }.toSet()).hasSize(3)
+        assertThat(sensors.all.map { it.name }).containsExactly("DX021001", "DX022001", "DX022002", "DX023001")
+        assertThat(sensors.all.map { it.address }.toSet()).hasSize(4)
         // The code is read from the list of sensors
         sensors.all.forEach { assertThat(it.name).endsWith(it.code) }
     }
@@ -105,7 +105,7 @@ class G7EmulatedSensorsTest {
         assertThat(expired.sample).isNull()
 
         pass(25.hours.inWholeMilliseconds)
-        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX021001", "DX022002")
+        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX021001", "DX022002", "DX023001")
     }
 
     @Test
@@ -187,6 +187,23 @@ class G7EmulatedSensorsTest {
     fun `sensors that cannot be read start again`() {
         phone.sensorPrefs("emulated_dexcom_g7_sensors").edit { putString("sensors", "[{\"kind\":\"OTHER\"}]") }
 
-        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX021001", "DX022001")
+        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).containsExactly("DX021001", "DX022001", "DX023001")
+    }
+
+    @Test
+    fun `an expired sensor says it failed, keeps its five minute rhythm and is not taken away`() {
+        val sensor = sensors.unpaired(G7SensorKind.EXPIRED)
+        pair(sensor)
+
+        val answer = G7GlucoseParser.parseControlPacket(G7SensorMessages.glucose(sensor), time.nowMs)!!
+        assertThat(answer.calibration).isEqualTo(G7CalibrationState.SensorFailed7)
+        assertThat(answer.sample).isNull()
+        assertThat(sensor.ageSeconds()).isGreaterThan(G7SensorKind.EXPIRED.sessionSeconds)
+
+        // As the real expired ones: on the air again at the next reading, also weeks later.
+        pass(40.days.inWholeMilliseconds)
+        pass(5.minutes.inWholeMilliseconds - (time.nowMs - sensor.lastReading()!!.atMs) + 3.seconds.inWholeMilliseconds)
+        assertThat(heard()).contains(sensor.name)
+        assertThat(EmulatedG7Platform(phone, time.clock).sensors.all.map { it.name }).contains(sensor.name)
     }
 }

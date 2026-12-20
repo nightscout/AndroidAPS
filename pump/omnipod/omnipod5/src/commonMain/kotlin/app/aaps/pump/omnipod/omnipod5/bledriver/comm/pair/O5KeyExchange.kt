@@ -96,7 +96,7 @@ class O5KeyExchange(
         }
         conf = derivedKey.copyOfRange(0, 16)
         ltk = derivedKey.copyOfRange(16, 32)
-        aapsLogger.debug(LTag.PUMPBTCOMM, "Derived conf (${conf.size}): ${conf.toHex()}, ltk ${ltk.size} bytes")
+        aapsLogger.debug(LTag.PUMPBTCOMM, "Derived conf ${conf.size} bytes, ltk ${ltk.size} bytes")
     }
 
     /**

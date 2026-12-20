@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -15,6 +16,7 @@ import app.aaps.core.interfaces.pump.OmnipodDash
 import app.aaps.core.interfaces.pump.OmnipodEros
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpWithConcentration
+import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
@@ -77,11 +79,12 @@ class SWDefinitionTest {
     private val nsClient: NsClient = mock { on { status } doReturn "" }
 
     /** As in the app: the pump with the insulin concentration is a class of its own, not the driver. */
-    private val activePlugin: ActivePlugin = mock { on { activePump } doReturn mock<PumpWithConcentration>() }
+    private val pumpWithConcentration: PumpWithConcentration = mock()
+    private val activePlugin: ActivePlugin = mock { on { activePump } doReturn pumpWithConcentration }
 
     @Test
     fun omnipod5WithoutAPodDoesNotStopTheSetup() {
-        val page = pumpPageWith(mock<Pump> { on { model() } doReturn PumpType.OMNIPOD_5 })
+        val page = pumpPageWith(pump(PumpType.OMNIPOD_5))
 
         assertThat(page.validator?.invoke()).isTrue()
         assertReadStatus(page, offered = false)
@@ -103,6 +106,15 @@ class SWDefinitionTest {
         assertReadStatus(page, offered = false)
     }
 
+    /** Before, only Dash, Omnipod 5 and Medtrum could go on without an active Pod or Patch. Now every patch pump can. */
+    @Test
+    fun carelevoWithoutAPatchDoesNotStopTheSetup() {
+        val page = pumpPageWith(pump(PumpType.CAREMEDI_CARELEVO))
+
+        assertThat(page.validator?.invoke()).isTrue()
+        assertReadStatus(page, offered = false)
+    }
+
     @Test
     fun omnipodErosWaitsForTheRileyLink() {
         val pump = pump(OmnipodEros::class, PumpType.OMNIPOD_EROS)
@@ -116,7 +128,7 @@ class SWDefinitionTest {
 
     @Test
     fun anotherPumpMustBeSetUpFirst() {
-        val pump = mock<Pump> { on { model() } doReturn PumpType.DANA_I }
+        val pump = pump(PumpType.DANA_I)
         val page = pumpPageWith(pump)
 
         assertThat(page.validator?.invoke()).isFalse()
@@ -125,8 +137,16 @@ class SWDefinitionTest {
         assertReadStatus(page, offered = true)
     }
 
-    private fun pump(marker: KClass<*>, type: PumpType): Pump =
-        mock(extraInterfaces = arrayOf(marker)) { on { model() } doReturn type }
+    private fun pump(type: PumpType): Pump = withType(mock(), type)
+
+    private fun pump(marker: KClass<*>, type: PumpType): Pump = withType(mock(extraInterfaces = arrayOf(marker)), type)
+
+    /** The model and the description that the driver of [type] gives. */
+    private fun withType(pump: Pump, type: PumpType): Pump {
+        whenever(pump.model()).thenReturn(type)
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(type))
+        return pump
+    }
 
     private fun assertReadStatus(page: SWScreen, offered: Boolean) {
         val button = page.items.filterIsInstance<SWButton>().single()
@@ -136,7 +156,9 @@ class SWDefinitionTest {
     }
 
     private fun pumpPageWith(pump: Pump): SWScreen {
+        val description = pump.pumpDescription
         whenever(activePlugin.activePumpInternal).thenReturn(pump)
+        whenever(pumpWithConcentration.pumpDescription).thenReturn(description)
         return definition().getScreens().single { it.header == CoreUiStrings.configbuilder_pump }
     }
 
