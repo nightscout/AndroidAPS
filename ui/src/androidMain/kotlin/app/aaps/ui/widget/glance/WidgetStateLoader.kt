@@ -73,7 +73,8 @@ class WidgetStateLoader(
         val strikeThrough = !lastBgData.isActualBg()
 
         val trendArrow = trendCalculator.getTrendArrow(iobCobCalculator.ads)
-        val arrowResId = lastBg?.let { (trendArrow ?: TrendArrow.FLAT).directionToDrawableRes() }
+        // No trend (no bucketed data yet, the BG is from the database) draws the "?" of NONE. FLAT said "stable" (#5799).
+        val arrowResId = lastBg?.let { (trendArrow ?: TrendArrow.NONE).directionToDrawableRes() }
 
         val glucoseStatus = glucoseStatusProvider.glucoseStatusData
         val unavailable = rh.gs(CoreUiStrings.value_unavailable_short)
