@@ -10,7 +10,8 @@ import androidx.room.TypeConverters
  * The history of the commands that AAPS sent to the pod, shown on the pod history screen.
  *
  * The class is shared so that Room can build it on every platform (`@ConstructedBy`). Each platform opens its own file
- * named [FILE_NAME]: Android in `openO5HistoryDatabase`, with the migration from version 1.
+ * named [FILE_NAME], both of them in `openO5HistoryDatabase`: on Android with the migration from version 1, on iOS
+ * without it, because the driver has never run there and so no version 1 file can exist.
  */
 @Database(entities = [HistoryRecordEntity::class], version = O5HistoryDatabase.VERSION, exportSchema = false)
 @TypeConverters(Converters::class)

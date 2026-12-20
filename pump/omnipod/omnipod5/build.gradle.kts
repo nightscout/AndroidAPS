@@ -55,6 +55,19 @@ kotlin {
                 implementation(libs.jetbrains.compose.ui.tooling)
             }
         }
+        iosMain {
+            dependencies {
+                // The history database is opened with the bundled SQLite, as the AAPS database is
+                // (O5HistoryIosBindings).
+                implementation(libs.androidx.sqlite.bundled)
+            }
+        }
+        // The tests that run on the iOS simulator (ios-ci).
+        iosTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
         // The tests that run on every target, also on the iOS simulator (ios-ci).
         commonTest {
             dependencies {
