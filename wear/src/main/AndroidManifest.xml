@@ -457,7 +457,9 @@
                 android:value="true" />
         </service>
 
-        <!-- The BG circle of the overview face, as a picture. -->
+        <!-- The BG circle of the overview face, as a picture. HIDDEN: the picture has no age of the reading.
+             The overview face writes the age itself, from a count the watch keeps. Another face cannot, and a
+             reading without its age is not safe to show: an old one looks like a new one. -->
         <service
             android:name=".complications.circle.GlucoseCircleComplication"
             android:exported="true"
@@ -477,10 +479,13 @@
             <meta-data
                 android:name="android.support.wearable.complications.SAFE_WATCH_FACES"
                 android:value="${applicationId}.watchfacepush.wfs,${applicationId}.watchfacepush.cwf,${applicationId}.watchfacepush.overview" />
+            <meta-data
+                android:name="android.support.wearable.complications.HIDDEN"
+                android:value="true" />
         </service>
 
-        <!-- The reading as text, shown inside the circle in ambient mode. HIDDEN for the same
-             reason as the Custom watchface ambient sources: the face binds it by name. -->
+        <!-- The age of the reading for the circle in both modes, and the reading and the ring of the ambient mode.
+             HIDDEN for the same reason as the Custom watchface ambient sources: the face binds it by name. -->
         <service
             android:name=".complications.circle.GlucoseCircleAmbientComplication"
             android:exported="true"
