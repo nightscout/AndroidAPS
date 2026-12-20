@@ -1,16 +1,247 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package app.aaps.pump.omnipod.omnipod5.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitView
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.stringResource
-import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCSignatureOverride
+import kotlinx.cinterop.readValue
+import platform.CoreGraphics.CGRectZero
+import platform.Foundation.NSError
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequest
+import platform.WebKit.WKNavigation
+import platform.WebKit.WKNavigationAction
+import platform.WebKit.WKNavigationActionPolicy
+import platform.WebKit.WKNavigationActionPolicy.WKNavigationActionPolicyAllow
+import platform.WebKit.WKNavigationActionPolicy.WKNavigationActionPolicyCancel
+import platform.WebKit.WKNavigationDelegateProtocol
+import platform.WebKit.WKScriptMessage
+import platform.WebKit.WKScriptMessageHandlerProtocol
+import platform.WebKit.WKUserContentController
+import platform.WebKit.WKUserScript
+import platform.WebKit.WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart
+import platform.WebKit.WKWebView
+import platform.WebKit.WKWebViewConfiguration
+import platform.darwin.NSObject
 
-/** iOS has no web view with a message bridge here, so this import is not offered: it says so. */
+/**
+ * Gives the page the name it calls, and nothing else.
+ *
+ * `window.webkit.messageHandlers` is WebKit's own way in and cannot be renamed, so the page would have to know about
+ * WebKit to use it. This wraps it under the one name the page already uses on Android, so the same page works on both.
+ *
+ * The two limits here are hygiene and not the guard - the guard is [mayCarryCertificate] in the handler. The script
+ * goes into the main frame only, and it defines nothing on a page of another origin, so a page that is not the
+ * certificate page never sees the name. It can still reach `window.webkit.messageHandlers` by itself, which is exactly
+ * why the handler checks again.
+ */
+private fun bridgeScript() = WKUserScript(
+    source = """
+        (function () {
+            if (window.location.origin !== '${O5CertificateOrigin.ORIGIN}') return;
+            window.${O5CertificateOrigin.BRIDGE_NAME} = {
+                postMessage: function (message) {
+                    window.webkit.messageHandlers.${O5CertificateOrigin.BRIDGE_NAME}.postMessage(String(message));
+                }
+            };
+        })();
+    """.trimIndent(),
+    injectionTime = WKUserScriptInjectionTimeAtDocumentStart,
+    forMainFrameOnly = true
+)
+
+/**
+ * Takes what the page posts through the bridge.
+ *
+ * Held by [O5CertificateWebView] for as long as the web view is on screen. `addScriptMessageHandler` does retain its
+ * handler, but this repo has been caught twice by an Apple object that holds its delegate weakly, so the strong field
+ * stays.
+ */
+private class O5CertificateBridge(
+    private val onCredential: State<(String) -> Unit>
+) : NSObject(), WKScriptMessageHandlerProtocol {
+
+    override fun userContentController(userContentController: WKUserContentController, didReceiveScriptMessage: WKScriptMessage) {
+        val frame = didReceiveScriptMessage.frameInfo
+        val origin = frame.securityOrigin
+        val sender = O5MessageSender(
+            scheme = origin.protocol,
+            host = origin.host,
+            port = origin.port,
+            mainFrame = frame.mainFrame
+        )
+        if (!mayCarryCertificate(sender)) return
+        // Only a string, as on Android, where the listener takes TYPE_STRING only. A page that posts an object gets a
+        // JavaScript object here, and the certificate is JSON text.
+        val json = didReceiveScriptMessage.body as? String ?: return
+        onCredential.value(json)
+    }
+}
+
+/**
+ * Watches the loading of the page: it says when the page is there, stops a navigation that is not https, and reports a
+ * load that failed.
+ *
+ * Apple holds `navigationDelegate` weakly, so this must be held by a field somewhere, or iOS simply stops calling it
+ * ([O5CertificateWebView] holds it).
+ */
+private class O5CertificateNavigation(
+    private val onLoaded: () -> Unit,
+    private val onFailure: State<(Throwable) -> Unit>
+) : NSObject(), WKNavigationDelegateProtocol {
+
+    /**
+     * Only https. The certificate flow runs on https from the start, so a navigation to anything else is either a link
+     * that leads out of the flow or an attempt to open another app, and neither belongs in this screen.
+     *
+     * The host is deliberately not checked. Android allows every navigation (its client has no
+     * `shouldOverrideUrlLoading`), the flow starts at a page that signs the user in, and a sign-in may well pass
+     * through a host of its own. A rule for the one host could therefore stop the login on iOS, where nobody can try it
+     * yet. Where the certificate itself may come from is settled by [mayCarryCertificate], not here.
+     */
+    override fun webView(
+        webView: WKWebView,
+        decidePolicyForNavigationAction: WKNavigationAction,
+        decisionHandler: (WKNavigationActionPolicy) -> Unit
+    ) {
+        val scheme = decidePolicyForNavigationAction.request.URL?.scheme
+        decisionHandler(
+            if (scheme == O5CertificateOrigin.SCHEME) WKNavigationActionPolicyAllow else WKNavigationActionPolicyCancel
+        )
+    }
+
+    override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
+        onLoaded()
+    }
+
+    // Apple has two of these: one for a page that never started to load, one for a page that broke off in the middle.
+    // Kotlin sees the same parameters in both, so each has to say that it is not a clash but two Objective-C methods.
+    @ObjCSignatureOverride
+    override fun webView(webView: WKWebView, didFailProvisionalNavigation: WKNavigation?, withError: NSError) {
+        report(withError)
+    }
+
+    @ObjCSignatureOverride
+    override fun webView(webView: WKWebView, didFailNavigation: WKNavigation?, withError: NSError) {
+        report(withError)
+    }
+
+    private fun report(error: NSError) {
+        certificateLoadFailure(error.domain, error.code, error.localizedDescription)?.let { onFailure.value(it) }
+    }
+}
+
+/** The web view and its two delegates, as one thing with one [dispose]. */
+private class O5CertificateWebView(
+    val webView: WKWebView,
+    @Suppress("unused") private val bridge: O5CertificateBridge,
+    @Suppress("unused") private val navigation: O5CertificateNavigation
+) {
+
+    fun dispose() {
+        webView.stopLoading()
+        webView.navigationDelegate = null
+        // The handler is held by the content controller, the controller by the configuration and the configuration by
+        // the web view, so without this the whole set stays alive after the screen is gone. The controller asked for
+        // here is the web view's own: a web view copies the configuration it is built with, so the one built below is
+        // not certainly the one it uses.
+        val controller = webView.configuration.userContentController
+        controller.removeScriptMessageHandlerForName(O5CertificateOrigin.BRIDGE_NAME)
+        controller.removeAllUserScripts()
+    }
+
+    companion object {
+
+        fun open(bridge: O5CertificateBridge, navigation: O5CertificateNavigation): O5CertificateWebView {
+            val controller = WKUserContentController()
+            controller.addUserScript(bridgeScript())
+            controller.addScriptMessageHandler(bridge, name = O5CertificateOrigin.BRIDGE_NAME)
+            val configuration = WKWebViewConfiguration()
+            configuration.userContentController = controller
+            val webView = WKWebView(frame = CGRectZero.readValue(), configuration = configuration)
+            webView.navigationDelegate = navigation
+            return O5CertificateWebView(webView, bridge, navigation)
+        }
+    }
+}
+
+/**
+ * The iOS web view of the certificate import. It loads [url] and hands the certificate the page posts to
+ * [onCredentialReceived]; a page that does not load goes to [onCredentialError].
+ *
+ * A spinner covers the view until the first page is there, because an empty web view is a white screen and reads as a
+ * screen that does nothing. Android shows its own progress bar for the same reason.
+ */
+@Composable
+private fun O5CertificateWkWebView(
+    url: String,
+    onCredentialReceived: (String) -> Unit,
+    onCredentialError: (Throwable) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val loaded = remember { mutableStateOf(false) }
+    val currentOnCredentialReceived = rememberUpdatedState(onCredentialReceived)
+    val currentOnCredentialError = rememberUpdatedState(onCredentialError)
+
+    val page = remember {
+        O5CertificateWebView.open(
+            bridge = O5CertificateBridge(currentOnCredentialReceived),
+            navigation = O5CertificateNavigation({ loaded.value = true }, currentOnCredentialError)
+        )
+    }
+    DisposableEffect(page) { onDispose { page.dispose() } }
+
+    LaunchedEffect(page, url) {
+        val address = NSURL.URLWithString(url)
+        if (address == null) {
+            currentOnCredentialError.value(IllegalArgumentException("The certificate page has no address"))
+        } else {
+            page.webView.loadRequest(NSURLRequest(uRL = address))
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        UIKitView(
+            factory = { page.webView },
+            modifier = Modifier.fillMaxSize()
+        )
+        if (!loaded.value) {
+            Column(modifier = Modifier.align(Alignment.Center)) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = AapsSpacing.small),
+                    text = stringResource(CoreUiStrings.loading)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The certificate import on iOS: the same screen Android shows, with a WKWebView in it.
+ *
+ * Nothing is said when the import works, because the screen is left at once for the Omnipod 5 setup wizard. Android
+ * shows a short message there. A failed import is worded by the shared screen, on both platforms the same.
+ */
 @Composable
 internal actual fun O5CredentialWebImport(
     url: String,
@@ -18,10 +249,18 @@ internal actual fun O5CredentialWebImport(
     onImported: () -> Unit,
     onFailed: (Throwable) -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = stringResource(Omnipod5Strings.omnipod_5_certificate_bridge_unsupported),
-            style = MaterialTheme.typography.bodyMedium
-        )
-    }
+    O5CredentialImportWebViewScreen(
+        url = url,
+        onImportCredential = onImportCredential,
+        onImported = onImported,
+        onFailed = onFailed,
+        webView = { pageUrl, onCredentialReceived, onCredentialError, modifier ->
+            O5CertificateWkWebView(
+                url = pageUrl,
+                onCredentialReceived = onCredentialReceived,
+                onCredentialError = onCredentialError,
+                modifier = modifier
+            )
+        }
+    )
 }

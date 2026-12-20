@@ -36,14 +36,16 @@ import kotlin.math.max
 
 /**
  * Name the web page uses to reach the app bridge: the page calls
- * `bridge.postMessage(jsonString)` to hand back the Omnipod 5 certificate.
+ * `bridge.postMessage(jsonString)` to hand back the Omnipod 5 certificate. The iOS side uses the same name, so it is
+ * kept in [O5CertificateOrigin].
  */
-private const val BRIDGE_NAME = "aapsKeymanagerBridge"
+private const val BRIDGE_NAME = O5CertificateOrigin.BRIDGE_NAME
 
 /**
- * Only the certificate service origin may send messages through the bridge.
+ * Only the certificate service origin may send messages through the bridge. `addWebMessageListener` keeps to this by
+ * itself: the bridge goes into pages of this origin only, and a message from anywhere else never arrives.
  */
-private val ALLOWED_ORIGIN_RULES = setOf("https://api.osaid-keymanager.org")
+private val ALLOWED_ORIGIN_RULES = setOf(O5CertificateOrigin.ORIGIN)
 
 internal class O5CredentialWebViewClient(
     private val onError: (Throwable) -> Unit
