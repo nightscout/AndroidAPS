@@ -27,6 +27,14 @@ internal actual fun O5CredentialWebImport(
         onFailed = { throwable ->
             onFailed(throwable)
             Toast.makeText(context, importErrorMessage, Toast.LENGTH_LONG).show()
+        },
+        webView = { pageUrl, onCredentialReceived, onCredentialError, modifier ->
+            O5CredentialWebViewScreen(
+                url = pageUrl,
+                onCredentialReceived = onCredentialReceived,
+                onCredentialError = onCredentialError,
+                modifier = modifier
+            )
         }
     )
 }

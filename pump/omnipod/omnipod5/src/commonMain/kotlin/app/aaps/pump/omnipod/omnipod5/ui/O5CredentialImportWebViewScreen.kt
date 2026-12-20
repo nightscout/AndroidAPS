@@ -23,16 +23,19 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 
 /**
- * Full-screen content that hosts the Omnipod 5 certificate import WebView (see
- * [O5CredentialWebViewScreen]). The screen loads [url], waits for the page to post the
- * certificate JSON back through the message bridge, and imports it via [onImportCredential].
+ * Full-screen content around the Omnipod 5 certificate import web view. [webView] is the web view of the platform:
+ * `O5CredentialWebViewScreen` on Android, the WKWebView on iOS. It loads [url], waits for the page to post the
+ * certificate JSON through the message bridge, and the import goes through [onImportCredential].
  *
  * - On a successful import [onImported] is called, which opens the Omnipod 5 setup wizard.
- * - On a failed import a "Try again" button is shown that re-launches the WebView (reloads
- *   [url] from scratch).
- * - A network failure shows a dialog explaining the one-time internet requirement.
+ * - On a failed import a "Try again" button is shown that builds the web view again, so [url] is loaded from the
+ *   start.
+ * - A failure to reach the page shows the one time internet message instead.
  *
- * The host provides toolbar navigation for leaving this full-screen flow.
+ * The host gives the toolbar that leaves this full screen flow.
+ *
+ * Everything here is shared, so both platforms word a failed import the same way. Only the web view differs, and it
+ * comes in as a parameter rather than through an expect function, so no platform needs an actual it never shows.
  */
 @Composable
 fun O5CredentialImportWebViewScreen(
@@ -40,6 +43,12 @@ fun O5CredentialImportWebViewScreen(
     onImportCredential: (String) -> Boolean,
     onImported: () -> Unit,
     onFailed: (Throwable) -> Unit,
+    webView: @Composable (
+        url: String,
+        onCredentialReceived: (String) -> Unit,
+        onCredentialError: (Throwable) -> Unit,
+        modifier: Modifier
+    ) -> Unit
 ) {
     var attempt by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
@@ -75,18 +84,18 @@ fun O5CredentialImportWebViewScreen(
                 }
             }
         } else {
-            // key(attempt) recreates the WebView so "Try again" reloads the page.
+            // key(attempt) builds the web view again, so "Try again" loads the page from the start.
             key(attempt) {
-                O5CredentialWebViewScreen(
-                    url = url,
-                    onCredentialReceived = { json ->
+                webView(
+                    url,
+                    { json ->
                         if (onImportCredential(json)) {
                             onImported()
                         } else {
                             failed = true
                         }
                     },
-                    onCredentialError = { throwable ->
+                    { throwable ->
                         failed = true
                         if (throwable is O5CertificateNetworkException) {
                             networkUnavailable = true
@@ -94,7 +103,7 @@ fun O5CredentialImportWebViewScreen(
                             onFailed(throwable)
                         }
                     },
-                    modifier = Modifier
+                    Modifier
                         .fillMaxWidth()
                         .weight(1f)
                 )

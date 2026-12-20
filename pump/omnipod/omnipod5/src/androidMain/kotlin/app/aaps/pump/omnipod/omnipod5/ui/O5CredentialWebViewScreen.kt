@@ -45,8 +45,6 @@ private const val BRIDGE_NAME = "aapsKeymanagerBridge"
  */
 private val ALLOWED_ORIGIN_RULES = setOf("https://api.osaid-keymanager.org")
 
-internal class O5CertificateNetworkException(message: String) : IOException(message)
-
 internal class O5CredentialWebViewClient(
     private val onError: (Throwable) -> Unit
 ) : WebViewClient() {
