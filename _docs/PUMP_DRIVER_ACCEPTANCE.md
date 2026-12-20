@@ -336,11 +336,13 @@ Known exceptions in drivers that are in the tree now:
   the iOS certificate web view (`O5CredentialWebViewRulesTest`: which origin may hand over a certificate, which
   navigation is allowed, which load failure asks the user for the internet) and runs the shared tests of
   `:pump:omnipod:common` (34 classes, 151 tests: the packets, the pod commands, the pod answers with bytes of real
-  pods, the alert kinds, the advertisement, the time change) and of Omnipod 5 (8 classes, 56 tests: the pod answers,
+  pods, the alert kinds, the advertisement, the time change) and of Omnipod 5 (8 classes, 64 tests: the pod answers,
   the id rotation, the pod faults, the certificate list, the in-memory pod state, the basal segments, the key store
-  cipher). The tests that need Mockito, the Rx bus, Gson, the JVM time zone or a JVM reference run on the JVM only. The
-  move has not run on a real pod: the R tests run on real pods once, after the whole move (decided 2026-12-18),
-  together with the changes in the next item. What an update must keep is in the `pump-driver-v2` skill.
+  cipher, what the certificate import screen decides). The WKWebView itself has no test: only its rules are tested.
+  The web view needs a real iPhone and a vendor account. The tests that need Mockito, the Rx bus, Gson, the JVM time
+  zone or a JVM reference run on the JVM only. The move has not run on a real pod: the R tests run on real pods once,
+  after the whole move (decided 2026-12-18), together with the changes in the next item. What an update must keep is
+  in the `pump-driver-v2` skill.
 - **Omnipod Dash and Omnipod 5, changes not run on a real pod yet:** they are tested on the JVM only. Run them on real
   pods after the K1-K3 move (decided 2026-12-18):
   - Omnipod 5: a bolus stopped by the user, also when the answer to the bolus was lost. The next bolus goes out
