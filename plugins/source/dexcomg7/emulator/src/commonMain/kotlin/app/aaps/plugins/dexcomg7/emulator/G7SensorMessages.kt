@@ -17,6 +17,9 @@ internal object G7SensorMessages {
     fun sensorInfo(kind: G7SensorKind): ByteArray = when (kind) {
         G7SensorKind.NEW     -> bytes(0x52, 0x00, 0x40, 0x6F, 0x14, 0x00, 0x88, 0x0E, 0x00, 0x01, 0x0A, 0x04, 0xFF, 0x11, 0x00)
         G7SensorKind.RUNNING -> bytes(0x52, 0x00, 0xC0, 0xD7, 0x0D, 0x00, 0x54, 0x06, 0x00, 0x02, 0x04, 0x04, 0xFF, 0x0C, 0x00)
+        // From an expired 10-day sensor, 64 days old, on 2026-12-18 (a test build that asked it). The driver itself
+        // asks 0x52 only after a good reading or during the warm-up, so it does not ask an expired sensor.
+        G7SensorKind.EXPIRED -> bytes(0x52, 0x00, 0xC0, 0xD7, 0x0D, 0x00, 0x54, 0x06, 0x00, 0x01, 0x09, 0x04, 0xFF, 0x0C, 0x00)
     }
 
     /** The current reading. A sensor that has none to give sends the state alone. */
@@ -30,7 +33,7 @@ internal object G7SensorMessages {
             u16(reading?.let { sensor.ageSeconds() - sensor.ageSeconds(it.atMs) } ?: 0) +
             // UNVERIFIED: the bytes of a message without a reading.
             u16(given?.glucoseMgdl ?: NO_GLUCOSE) +
-            bytes((sensor.problem ?: state(sensor.phase)).value, given?.trendTenths ?: NO_TREND) +
+            bytes((sensor.problem ?: state(sensor)).value, given?.trendTenths ?: NO_TREND) +
             u16(NO_PREDICTION) +
             bytes(0x00)
     }
@@ -63,6 +66,10 @@ internal object G7SensorMessages {
         u32(sensor.ageSeconds(reading.atMs)) +
             u16(reading.glucoseMgdl) +
             bytes(G7CalibrationState.Ok.value, 0x00, reading.trendTenths)
+
+    /** An expired sensor says it failed, see [G7SensorKind.EXPIRED]. */
+    private fun state(sensor: G7EmulatedSensor): G7CalibrationState =
+        if (sensor.kind == G7SensorKind.EXPIRED) G7CalibrationState.SensorFailed7 else state(sensor.phase)
 
     private fun state(phase: Phase): G7CalibrationState = when (phase) {
         Phase.WARMING -> G7CalibrationState.WarmingUp

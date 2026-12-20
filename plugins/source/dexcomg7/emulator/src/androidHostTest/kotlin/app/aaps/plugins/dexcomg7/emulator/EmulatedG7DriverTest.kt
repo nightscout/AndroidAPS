@@ -145,6 +145,17 @@ class EmulatedG7DriverTest {
         assertThat(stagingSeen.readings).isEmpty()
         val warmsUpMs = stagingSeen.phases.last { it.endsAtEpochMs != null }.endsAtEpochMs!! - System.currentTimeMillis()
         assertThat(warmsUpMs).isGreaterThan(24.minutes.inWholeMilliseconds)
-        assertThat(platform.sensors.all.map { it.name }).containsExactly("DX021001", "DX021002", "DX022001", "DX022002")
+        assertThat(platform.sensors.all.map { it.name }).containsExactly("DX021001", "DX021002", "DX022001", "DX022002", "DX023001")
+    }
+
+    @Test
+    fun `an expired sensor is paired and reported as failed`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.EXPIRED)
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+
+        await("the failed state", seen) { seen.phases.any { it.phase == G7WarmupState.Phase.FAILED && it.message?.contains("SensorFailed7") == true } }
+        assertThat(sensor.paired).isTrue()
+        assertThat(seen.readings).isEmpty()
     }
 }
