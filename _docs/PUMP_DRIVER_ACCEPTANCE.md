@@ -325,17 +325,22 @@ Known exceptions in drivers that are in the tree now:
   the pod, and for Omnipod 5 also data made from the certificates of the phone. They have no test with real bytes. The
   pairing code is tested against the emulator (`DashEmulatorLinkTest`, `O5EmulatorLinkTest`) and on each real pod that
   was activated.
-- **Omnipod Dash and Omnipod 5, K2 and K3:** their code is shared code since 2026-12-19, but only Android registers
-  them (`DashAndroidRegistration`, `O5AndroidRegistration`). iOS needs an `OmnipodTimeAgo` (the plural texts) for both,
-  and for Omnipod 5 a Keychain `O5RegistrationCipher` and the web import of the certificate (`O5CredentialWebImport`
-  shows "not supported" on iOS), before it can register them. On the iOS simulator, the iOS CI opens the Dash history
-  database (`DashHistoryIosBindingsTest`) and runs the shared tests of `:pump:omnipod:common` (32 classes, 144 tests:
-  the packets, the pod commands, the pod answers with bytes of real pods, the alert kinds, the advertisement, the time
-  change) and of Omnipod 5 (6 classes, 50 tests: the pod answers, the id rotation, the pod faults, the certificate
-  list, the in-memory pod state, the basal segments). The tests that need Mockito, the Rx bus, Gson, the JVM time zone
-  or a JVM reference run on the JVM only. The move has not run on a real pod: the R tests run on real pods once, after
-  the whole move (decided 2026-12-18), together with the changes in the next item. What an update must keep is in the
-  `pump-driver-v2` skill.
+- **Omnipod Dash and Omnipod 5, K2 and K3:** their code is shared code since 2026-12-19, and iOS registers both
+  (`DashIosRegistration` since 2026-12-19, `O5IosRegistration` since 2026-12-20). The ports iOS has for them are the
+  pod history database (`DashHistoryIosBindings`, `O5HistoryIosBindings`), the plural texts of "how long ago"
+  (`OmnipodCommonIosBindings`), and for Omnipod 5 the key store of the controller certificates
+  (`SecureEncryptO5RegistrationCipher` over the Keychain, with a key alias of its own so it can never write over the
+  key of the Android cipher) and the import of the certificate from the vendor page in a WKWebView
+  (`O5CredentialWebImport.ios.kt`). **Neither driver has run with a real pod on an iPhone.** On the iOS simulator, the
+  iOS CI opens both history databases (`DashHistoryIosBindingsTest`, `O5HistoryIosBindingsTest`), checks the rules of
+  the iOS certificate web view (`O5CredentialWebViewRulesTest`: which origin may hand over a certificate, which
+  navigation is allowed, which load failure asks the user for the internet) and runs the shared tests of
+  `:pump:omnipod:common` (34 classes, 151 tests: the packets, the pod commands, the pod answers with bytes of real
+  pods, the alert kinds, the advertisement, the time change) and of Omnipod 5 (8 classes, 56 tests: the pod answers,
+  the id rotation, the pod faults, the certificate list, the in-memory pod state, the basal segments, the key store
+  cipher). The tests that need Mockito, the Rx bus, Gson, the JVM time zone or a JVM reference run on the JVM only. The
+  move has not run on a real pod: the R tests run on real pods once, after the whole move (decided 2026-12-18),
+  together with the changes in the next item. What an update must keep is in the `pump-driver-v2` skill.
 - **Omnipod Dash and Omnipod 5, changes not run on a real pod yet:** they are tested on the JVM only. Run them on real
   pods after the K1-K3 move (decided 2026-12-18):
   - Omnipod 5: a bolus stopped by the user, also when the answer to the bolus was lost. The next bolus goes out
