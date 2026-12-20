@@ -47,7 +47,11 @@ class SecureEncryptO5RegistrationCipher @Inject constructor(
 
     companion object {
 
-        /** The same name the Android cipher uses for its own key, so the two are easy to tell apart from each other. */
-        const val KEY_ALIAS = "app.aaps.pump.omnipod.o5_registration_key"
+        /**
+         * Not the name `AndroidKeystoreAesCipher` uses, on purpose. Both would name the same entry of the Android
+         * KeyStore, and if this class were ever bound on Android as well, the two would write over each other's key
+         * and every user who paired before would lose their stored registration. Never make these two equal.
+         */
+        const val KEY_ALIAS = "app.aaps.pump.omnipod.o5_registration_key_secure_encrypt"
     }
 }
