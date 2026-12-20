@@ -92,7 +92,11 @@ class AndroidKeystoreAesCipher @Inject constructor() : O5RegistrationCipher {
 
     companion object {
         private const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        private const val DEFAULT_KEY_ALIAS = "app.aaps.pump.omnipod.o5_registration_key"
+        /**
+         * The KeyStore entry of the registration data of every user who paired on Android. Never change it, and never
+         * give `SecureEncryptO5RegistrationCipher.KEY_ALIAS` the same name: `O5RegistrationKeyAliasTest` checks that.
+         */
+        internal const val DEFAULT_KEY_ALIAS = "app.aaps.pump.omnipod.o5_registration_key"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_LENGTH_BITS = 128
     }
