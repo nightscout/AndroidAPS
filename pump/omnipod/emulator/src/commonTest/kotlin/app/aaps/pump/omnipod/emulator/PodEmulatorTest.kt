@@ -232,7 +232,7 @@ class PodEmulatorTest {
 
     /** As a real Dash pod did on 2026-12-20: see `PodEmulator.settleBasal`. */
     @Test
-    fun `the basal pulses come on the half hours of the basal program, at each tenth tenth pulse`() {
+    fun `the basal pulses come on the half hours of the basal program at each tenth tenth pulse`() {
         activate()
         val slot = nextHalfHour()
         clock = slot + 10_000
@@ -264,7 +264,7 @@ class PodEmulatorTest {
     }
 
     @Test
-    fun `the basal timer goes on during a temp basal, its pulses there are not given, and after a cancel it gives the next one in its own time`() {
+    fun `the basal timer goes on during a temp basal without its pulses and after a cancel gives the next one in its own time`() {
         activate()
         val slot = nextHalfHour()
         clock = slot + 10_000
@@ -288,7 +288,7 @@ class PodEmulatorTest {
      * counts 0.045 U for that time, so the pod is behind by more than half a pulse.
      */
     @Test
-    fun `a temp basal cancelled before its first pulse gives nothing, and the basal does not make it up`() {
+    fun `a temp basal cancelled before its first pulse gives nothing and the basal does not make it up`() {
         activate()
         val slot = nextHalfHour()
         clock = slot + 10_000
