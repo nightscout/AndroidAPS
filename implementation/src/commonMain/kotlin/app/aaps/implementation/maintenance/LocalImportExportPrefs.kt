@@ -40,6 +40,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 /**
  * Exporting and importing AAPS settings, for every platform that keeps its exports in a folder.
@@ -161,25 +163,42 @@ class LocalImportExportPrefs(
         return ExportPreparation(fileName = name, cachedPassword = null)
     }
 
+    override suspend fun executeExport(password: String): ExportResult {
+        val name = pendingExportName ?: files.newExportName(config.FLAVOR)
+        pendingExportName = null
+        return exportTo(name, password, cloudLimit = Duration.INFINITE)
+    }
+
+    /**
+     * The same places as [executeExport], with a new file name, because no dialog named one.
+     *
+     * This used to write a local file only, also when the user chose the cloud and turned the local
+     * export off (#5796).
+     */
+    override suspend fun exportSharedPreferencesNonInteractive(password: String): ExportResult =
+        exportTo(files.newExportName(config.FLAVOR), password, cloudLimit = CloudConstants.UNATTENDED_UPLOAD_LIMIT)
+
     /**
      * Writes the export to wherever the user chose, which may be both places.
      *
      * Each destination is reported on its own. A cloud upload that fails while the local file was
      * written is not a failed export, and saying so would send someone looking for a backup they
      * already have; the other way round matters just as much.
+     *
+     * An upload that takes longer than [cloudLimit] is a failed one.
      */
-    override suspend fun executeExport(password: String): ExportResult {
-        val config = getExportConfig()
-        val name = pendingExportName ?: files.newExportName(this.config.FLAVOR)
-        pendingExportName = null
+    private suspend fun exportTo(name: String, password: String, cloudLimit: Duration): ExportResult {
+        val exportConfig = getExportConfig()
+        val toLocal = exportConfig.settingsLocal
+        val toCloud = exportConfig.settingsCloud && exportConfig.isCloudActive
         val contents = runCatching { transfer.exportContents(metadataForExport(), password) }
             .getOrElse {
                 aapsLogger.error(LTag.CORE, "Settings could not be prepared for export: ${it.message}")
-                return ExportResult(localSuccess = if (config.settingsLocal) false else null)
+                return ExportResult(localSuccess = if (toLocal) false else null, cloudSuccess = if (toCloud) false else null)
             }
 
-        val localSuccess = if (config.settingsLocal) writeContents(name, contents) else null
-        val cloudSuccess = if (config.settingsCloud && config.isCloudActive) uploadToCloud(contents) else null
+        val localSuccess = if (toLocal) writeContents(name, contents) else null
+        val cloudSuccess = if (toCloud) withTimeoutOrNull(cloudLimit) { uploadToCloud(contents) } == true else null
         return ExportResult(localSuccess = localSuccess, cloudSuccess = cloudSuccess)
     }
 
@@ -206,22 +225,9 @@ class LocalImportExportPrefs(
         }.also { ok -> aapsLogger.info(LTag.CORE, if (ok) "Settings exported to the cloud as $name" else "Settings were not exported to the cloud") }
     }
 
-    override fun exportSharedPreferencesNonInteractive(password: String): Boolean =
-        writeExport(files.newExportName(config.FLAVOR), password)
-
     private fun writeContents(name: String, contents: String): Boolean =
         try {
             files.write(name, contents)
-            aapsLogger.info(LTag.CORE, "Settings exported to $name")
-            true
-        } catch (e: Throwable) {
-            aapsLogger.error(LTag.CORE, "Settings export to $name failed: ${e.message}")
-            false
-        }
-
-    private fun writeExport(name: String, password: String): Boolean =
-        try {
-            files.write(name, transfer.exportContents(metadataForExport(), password))
             aapsLogger.info(LTag.CORE, "Settings exported to $name")
             true
         } catch (e: Throwable) {
