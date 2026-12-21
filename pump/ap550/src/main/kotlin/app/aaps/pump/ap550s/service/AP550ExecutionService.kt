@@ -703,9 +703,6 @@ class AP550ExecutionService : MetroService() {
     private fun query550PumpStatus() {
         try {
             aapsLogger!!.debug(LTag.PUMP, "Query 550 pump status")
-            val now = System.currentTimeMillis()
-            ap550Pump!!.lastConnection = now
-            preferences.put(Ap550LongNonKey.LastConnection, now)
             ap550Pump?.scanStatusRecord(ConnectStatus.Connected)
             sendMessage(MsgSettingMaxValues(messageDeps))
             if (syncPumpTime()) {
@@ -721,7 +718,13 @@ class AP550ExecutionService : MetroService() {
                 rxBus!!.send(EventRefillHistory())
             }
             */
-            sendMessage(MsgStatusBasic(messageDeps))
+            val statusBasic = MsgStatusBasic(messageDeps)
+            sendMessage(statusBasic)
+            if (statusBasic.isReceived && !statusBasic.failed) {
+                val now = System.currentTimeMillis()
+                ap550Pump!!.lastConnection = now
+                preferences.put(Ap550LongNonKey.LastConnection, now)
+            }
             sendMessage(MsgErrorArray(messageDeps))
             // Read the basal change log / other logs
             if (preferences.get(Ap550BooleanNonKey.IsGetLogIndex) == false || ap550Pump!!.basicIndex < 0 || ap550Pump!!.otherIndex < 0) {
@@ -1029,13 +1032,6 @@ class AP550ExecutionService : MetroService() {
                 sendMessage(exStatusMsg)
                 rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.getting_bolus_status)))
 
-                if (now - ap550Pump!!.lastConnection >= 5 * 60 * 1000) {    // Update the last connection time only after 5 minutes
-                    ap550Pump!!.lastConnection = now
-                    ap550Pump!!.scanStatusRecord(ConnectStatus.Connected)
-                    rxBus!!.send(EventUISPumpStatusChanged(true))
-                    preferences.put(Ap550LongNonKey.LastConnection, now)
-                    // lastConnectStatus = true
-                }
                 // Both checks below compare this against raw pump values, so it has to be the profile
                 // as the pump sees it: the effective profile adjusted for insulin concentration.
                 val profile = runBlocking { profileFunction!!.getProfile() }?.toPump()
