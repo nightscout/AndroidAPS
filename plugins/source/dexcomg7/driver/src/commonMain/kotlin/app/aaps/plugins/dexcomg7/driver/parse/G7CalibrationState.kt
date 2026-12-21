@@ -98,6 +98,13 @@ enum class G7CalibrationState(val value: Int) {
     fun warmingUp(): Boolean = this == WarmingUp
 
     /**
+     * The sensor is in its warm-up: it says so, or it was just started. The driver gives the phase
+     * WARMING also to other states with no usable value (noise, a temporary problem, a calibration
+     * request), so this tells the real warm-up from those.
+     */
+    fun inWarmup(): Boolean = this == WarmingUp || this == SensorStarted
+
+    /**
      * The sensor says it has failed. The same set as xDrip's `failed`: `SensorFailed11` and
      * `SensorFailedStart2` are not in it there, so they are not here either (see [reportsProblem]).
      */
@@ -178,7 +185,7 @@ object G7CalibrationMapper {
         warmupMs: Long,
     ): G7WarmupState {
         return when {
-            state.warmingUp() || state == G7CalibrationState.SensorStarted -> {
+            state.inWarmup() -> {
                 if (sessionAgeSeconds != null && sessionAgeSeconds in 0 until warmupMs.toInt() / 1000) {
                     val remaining = (warmupMs - sessionAgeSeconds * 1000L).coerceAtLeast(0L)
                     G7WarmupState(

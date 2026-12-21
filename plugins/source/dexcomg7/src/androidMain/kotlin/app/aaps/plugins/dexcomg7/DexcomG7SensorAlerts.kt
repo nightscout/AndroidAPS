@@ -66,13 +66,11 @@ internal class DexcomG7SensorAlerts {
     fun onWarmup(state: G7WarmupState, nowMs: Long) {
         val previousWasWarmup = phase == G7WarmupState.Phase.WARMING && !lastWasIssue
         phase = state.phase
-        val named = state.message?.let { name -> G7CalibrationState.entries.firstOrNull { it.name == name } }
         // Between two radio windows the driver line is about the link, and the driver keeps the
         // last state byte the sensor sent. That state holds until the sensor sends another one:
         // without it a failed sensor was "failed" for a few seconds every five minutes, and an
         // episode that short never reaches the delay of its alarm.
-        val kept = if (named == null) state.sensorStateCode?.let { G7CalibrationState.parse(it) } else null
-        val calibration = named ?: kept
+        val calibration = G7CalibrationState.of(state)
         val linkPhase = state.phase in LINK_PHASES
         if (calibration != null || state.phase in SENSOR_PHASES) sensorAnswered = true
         failure = null
