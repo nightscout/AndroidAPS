@@ -904,6 +904,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Innstillinger eksportert</string>
     <string name="export_result_message_failed">Eksport av innstillinger MISLYKTES!</string>
+    <string name="export_result_message_cloud_failed">Innstillinger eksportert lokalt, men eksport til skylagring MISLYKTES!</string>
+    <string name="export_result_message_local_failed">Innstillinger eksportert til skylagring, men lokal eksport MISLYKTES!</string>
     <string name="export_result_message_about_to_expire">Innstillinger eksportert: passord er i ferd med å utløpe snart. Eksporter manuelt og skriv inn passord på nytt.</string>
     <string name="export_result_message_expired">Eksport av innstillinger avbrutt: passord utløpt. Eksporter manuelt og skriv inn passord på nytt!</string>
     <string name="export_result_message_disabled">Advarsel (automasjon): Eksport av innstillinger er ikke aktivert!</string>
@@ -1096,6 +1098,7 @@
     <string name="label_fat_g">Fett (g)</string>
     <string name="label_protein_g">Protein (g)</string>
     <string name="label_energy_kj">Energi (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Hovedenheten har ikke maten %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Logginnstillinger</string>
     <string name="resettodefaults">Tilbakestill til standardinnstillinger</string>
