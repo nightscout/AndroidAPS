@@ -24,7 +24,8 @@ import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
  * - `WARMING` with a calibration state that is not a warm-up
  *   (`G7CalibrationState.reportsProblem`: noise, a calibration request, a temporary problem,
  *   an unknown state): the sensor sends, but no usable value. A sensor issue.
- * - `READY` after `WARMING`: warm-up done.
+ * - `READY` after a `WARMING` that was a warm-up: warm-up done. Phases of the link between them do
+ *   not change this.
  *
  * Not thread safe on its own: the plugin calls it under one lock.
  */
@@ -60,11 +61,14 @@ internal class DexcomG7SensorAlerts {
         sensorAnswered = false
     }
 
-    /** The last WARMING was a sensor issue, not a warm-up, so READY after it is no "warm-up done". */
-    private var lastWasIssue = false
+    /**
+     * The sensor is in its warm-up: the last WARMING was a warm-up, not a sensor issue. A phase of the
+     * link does not change it. The G7 closes the link after each round, so the driver reports
+     * RECONNECTING and PAIRING between the last WARMING and the first READY.
+     */
+    private var warmingUp = false
 
     fun onWarmup(state: G7WarmupState, nowMs: Long) {
-        val previousWasWarmup = phase == G7WarmupState.Phase.WARMING && !lastWasIssue
         phase = state.phase
         // Between two radio windows the driver line is about the link, and the driver keeps the
         // last state byte the sensor sent. That state holds until the sensor sends another one:
@@ -89,9 +93,14 @@ internal class DexcomG7SensorAlerts {
         linkLostSinceMs =
             if (state.phase == G7WarmupState.Phase.RECONNECTING && !issue) linkLostSinceMs ?: nowMs else null
         issueSinceMs = if (issue) issueSinceMs ?: nowMs else null
-        if (state.phase == G7WarmupState.Phase.READY && previousWasWarmup) warmupDoneAtMs = nowMs
+        if (state.phase == G7WarmupState.Phase.READY && warmingUp) warmupDoneAtMs = nowMs
         if (state.phase == G7WarmupState.Phase.WARMING && !issue) warmupDoneAtMs = null
-        lastWasIssue = issue
+        warmingUp = when {
+            issue                                      -> false
+            state.phase == G7WarmupState.Phase.WARMING -> true
+            linkPhase                                  -> warmingUp
+            else                                       -> false
+        }
     }
 
     /** A usable reading of the production sensor arrived, taken at [timestampMs]. */
@@ -133,7 +142,7 @@ internal class DexcomG7SensorAlerts {
         lastReadingAtMs = null
         lastWatchReadingAtMs = null
         watchOnlySinceMs = null
-        lastWasIssue = false
+        warmingUp = false
     }
 
     /**
