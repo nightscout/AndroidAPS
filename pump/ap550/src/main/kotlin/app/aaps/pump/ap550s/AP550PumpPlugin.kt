@@ -845,7 +845,12 @@ class AP550PumpPlugin @Inject constructor(
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
         if (detailedBolusInfo.insulin == 0.0 || detailedBolusInfo.carbs > 0) {
-            throw IllegalArgumentException(detailedBolusInfo.toString(), Exception())
+            aapsLogger.error(LTag.PUMP, "deliverTreatment: Invalid input: $detailedBolusInfo")
+            return pumpEnactResultProvider()
+                .success(false)
+                .enacted(false)
+                .bolusDelivered(0.0)
+                .comment(app.aaps.core.ui.R.string.invalid_input)
         }
         // Already constrained in IU (queue) and in cU (PumpWithConcentration boundary); no re-apply here.
         var connectionOK = false
