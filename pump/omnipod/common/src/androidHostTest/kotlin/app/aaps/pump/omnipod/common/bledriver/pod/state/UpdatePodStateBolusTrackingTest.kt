@@ -20,7 +20,7 @@ import java.util.TimeZone
  *
  * The core invariant: new pulses are attributed to the bolus counter only when
  *   - an incomplete bolus is in progress ([PodState.lastBolus.deliveryComplete] == false), AND
- *   - a basal correction is NOT currently delivering ([PodState.basalCorrectionInProgress] == false).
+ *   - that bolus is not a basal correction ([BolusType.BASAL_CORRECTION]).
  *
  * When a basal correction is in progress its pulses must NOT be counted as bolus pulses,
  * otherwise `basalDelivered` (= total − bolus) would decrease and mask the correction
@@ -101,11 +101,9 @@ class UpdatePodStateBolusTrackingTest : TestBase() {
     // ---- basal correction in progress ---------------------------------------------------------
 
     @Test fun `basal correction in progress — pulse increase NOT attributed to bolus`() {
-        // Simulate the correction scenario: an incomplete bolus exists (the correction
-        // bolus itself), but basalCorrectionInProgress prevents those pulses from
-        // being counted as bolus pulses. This keeps basalDelivered correct.
-        sut.createLastBolus(requestedUnits = 0.05, historyId = 1L, bolusType = BolusType.DEFAULT)
-        sut.basalCorrectionInProgress = true
+        // The incomplete bolus is the correction itself. Its type keeps its pulses out of the
+        // bolus pulses. This keeps basalDelivered correct.
+        sut.createLastBolus(requestedUnits = 0.05, historyId = 1L, bolusType = BolusType.BASAL_CORRECTION)
 
         statusUpdate(totalPulsesDelivered = 102, bolusPulsesRemaining = 0)
 
@@ -115,12 +113,10 @@ class UpdatePodStateBolusTrackingTest : TestBase() {
         assertThat(sut.podState.pulsesDelivered).isEqualTo(102)
     }
 
-    @Test fun `basal correction flag cleared after correction — subsequent bolus pulses tracked again`() {
-        sut.createLastBolus(requestedUnits = 0.05, historyId = 1L, bolusType = BolusType.DEFAULT)
-        sut.basalCorrectionInProgress = true
+    @Test fun `bolus after a basal correction — its pulses tracked again`() {
+        sut.createLastBolus(requestedUnits = 0.05, historyId = 1L, bolusType = BolusType.BASAL_CORRECTION)
         statusUpdate(totalPulsesDelivered = 101, bolusPulsesRemaining = 0)
-        // correction delivered; flag cleared
-        sut.basalCorrectionInProgress = false
+        sut.markLastBolusComplete()
 
         // Now a new bolus starts: the pod's answer to the bolus command says that all of it is left
         statusUpdate(totalPulsesDelivered = 101, bolusPulsesRemaining = 2)

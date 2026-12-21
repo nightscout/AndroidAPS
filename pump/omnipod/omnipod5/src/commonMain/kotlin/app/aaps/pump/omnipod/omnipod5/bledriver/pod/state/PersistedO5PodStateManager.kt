@@ -338,13 +338,6 @@ class PersistedO5PodStateManager @Inject constructor(
             store()
         }
 
-    override var basalCorrectionInProgress: Boolean
-        get() = podState.basalCorrectionInProgress
-        set(value) {
-            podState.basalCorrectionInProgress = value
-            store()
-        }
-
     override var cumulativeBolusPulsesDelivered: Short?
         get() = podState.cumulativeBolusPulsesDelivered
         set(value) {
@@ -623,7 +616,6 @@ class PersistedO5PodStateManager @Inject constructor(
         @Serializable(with = SyncedAlertSettingsOrNull::class) var syncedAlertSettings: O5PodStateManager.SyncedAlertSettings? = null,
         var basalExpected: Double? = null,
         var lastBasalCorrectionTime: Long? = null,
-        var basalCorrectionInProgress: Boolean = false,
         var cumulativeBolusPulsesDelivered: Short? = null
     )
 }

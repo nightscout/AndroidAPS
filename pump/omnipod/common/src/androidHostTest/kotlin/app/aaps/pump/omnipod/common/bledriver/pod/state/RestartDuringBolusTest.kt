@@ -64,10 +64,28 @@ class RestartDuringBolusTest : TestBase() {
     }
 
     /** What the driver does with an answer that confirms the bolus command: the record of the bolus. */
-    private fun OmnipodDashPodStateManagerImpl.confirmBolus() {
+    private fun OmnipodDashPodStateManagerImpl.confirmBolus(
+        requestedUnits: Double = BOLUS_UNITS,
+        historyId: Long = BOLUS_HISTORY_ID,
+        bolusType: BolusType = BolusType.DEFAULT
+    ) {
         val confirmation = updateActiveCommand() ?: return
         assertWithMessage("the bolus command is confirmed").that(confirmation.success).isTrue()
-        createLastBolus(requestedUnits = BOLUS_UNITS, historyId = BOLUS_HISTORY_ID, bolusType = BolusType.DEFAULT)
+        createLastBolus(requestedUnits = requestedUnits, historyId = historyId, bolusType = bolusType)
+    }
+
+    /** The pod before a basal correction: 60 pulses, 59 of them bolus pulses, the last bolus complete. */
+    private fun OmnipodDashPodStateManagerImpl.startTheBasalCorrection() {
+        activationProgress = ActivationProgress.COMPLETED
+        podState.pulsesDelivered = 60
+        podState.bolusPulsesDelivered = 59
+        createLastBolus(requestedUnits = BOLUS_UNITS, historyId = 1L, bolusType = BolusType.DEFAULT)
+        markLastBolusComplete()
+        commitEapAkaSequenceNumber()
+
+        createActiveCommand(historyId = CORRECTION_HISTORY_ID, requestedBolus = PULSE_UNITS)
+        answer(totalPulses = 60, bolusPulsesRemaining = 1)
+        confirmBolus(requestedUnits = PULSE_UNITS, historyId = CORRECTION_HISTORY_ID, bolusType = BolusType.BASAL_CORRECTION)
     }
 
     /**
@@ -115,8 +133,31 @@ class RestartDuringBolusTest : TestBase() {
         assertWithMessage("bolus pulses at the end").that(sut.podState.bolusPulsesDelivered).isEqualTo(59 + 20)
     }
 
+    @Test
+    fun `the pulse of a basal correction counts as basal`() {
+        val sut = newManager()
+        sut.startTheBasalCorrection()
+
+        sut.answer(totalPulses = 61, bolusPulsesRemaining = 0)
+        assertWithMessage("bolus pulses after the basal correction").that(sut.podState.bolusPulsesDelivered).isEqualTo(59)
+    }
+
+    /** The type of the bolus is stored with it, so the pulse is basal also when the app starts again during it. */
+    @Test
+    fun `after a restart during a basal correction its pulse counts as basal`() {
+        newManager().startTheBasalCorrection()
+
+        val sut = newManager()
+        sut.onStart()
+        sut.answer(totalPulses = 61, bolusPulsesRemaining = 0)
+        assertWithMessage("bolus pulses after the basal correction, read after the restart")
+            .that(sut.podState.bolusPulsesDelivered).isEqualTo(59)
+    }
+
     private companion object {
 
+        const val PULSE_UNITS = 0.05
+        const val CORRECTION_HISTORY_ID = 3L
         const val BOLUS_UNITS = 1.0
         const val BOLUS_PULSES = 20
         const val BOLUS_HISTORY_ID = 2L

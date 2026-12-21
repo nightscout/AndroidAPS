@@ -182,7 +182,6 @@ interface OmnipodDashPodStateManager {
      */
     val basalDrift: Double
     var lastBasalCorrectionTime: Long?
-    var basalCorrectionInProgress: Boolean
     fun needsBasalCorrection(): Boolean
 
     @Serializable

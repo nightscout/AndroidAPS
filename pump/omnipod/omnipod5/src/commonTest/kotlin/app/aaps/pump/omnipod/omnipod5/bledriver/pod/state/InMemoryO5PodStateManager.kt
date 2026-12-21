@@ -132,7 +132,6 @@ class InMemoryO5PodStateManager : O5PodStateManager {
     @Volatile override var syncedAlertSettings: O5PodStateManager.SyncedAlertSettings? = null
     @Volatile override var basalExpected: Double? = null
     @Volatile override var lastBasalCorrectionTime: Long? = null
-    @Volatile override var basalCorrectionInProgress: Boolean = false
     @Volatile override var cumulativeBolusPulsesDelivered: Short? = null
 
     override fun increaseEapAkaSequenceNumber(): ByteArray {
@@ -309,7 +308,6 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         syncedAlertSettings = null
         basalExpected = null
         lastBasalCorrectionTime = null
-        basalCorrectionInProgress = false
         cumulativeBolusPulsesDelivered = null
     }
 }

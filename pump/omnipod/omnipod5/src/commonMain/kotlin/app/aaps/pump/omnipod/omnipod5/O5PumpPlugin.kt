@@ -2480,7 +2480,6 @@ class O5PumpPlugin @Inject constructor(
         var historyId: Long? = null
         return try {
             bolusDeliveryInProgress = true
-            podStateManager.basalCorrectionInProgress = true
             aapsLogger.info(LTag.PUMP, "Delivering O5 basal correction")
 
             val startedAt = nowMillis()
@@ -2546,7 +2545,6 @@ class O5PumpPlugin @Inject constructor(
             // A Stop that came during the correction was for it. It must not stop the next bolus.
             bolusCanceled = false
             bolusDeliveryInProgress = false
-            podStateManager.basalCorrectionInProgress = false
         }
     }
 

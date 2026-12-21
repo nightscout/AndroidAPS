@@ -117,7 +117,6 @@ class O5PodStateJsonTest : TestBase() {
         syncedAlertSettings = O5PodStateManager.SyncedAlertSettings(true, 9, false, 4, true, 15),
         basalExpected = 41.75,
         lastBasalCorrectionTime = 1_765_999_800_000L,
-        basalCorrectionInProgress = true,
         cumulativeBolusPulsesDelivered = 400
     )
 
@@ -166,18 +165,18 @@ class O5PodStateJsonTest : TestBase() {
         assertThat(state.syncedAlertSettings).isEqualTo(O5PodStateManager.SyncedAlertSettings(true, 9, false, 4, true, 15))
         assertThat(state.msgSequenceNumber).isEqualTo(7.toByte())
         assertThat(state.podId).isEqualTo(1_551_035L)
-        assertThat(state.basalCorrectionInProgress).isTrue()
     }
 
     @Test
     fun `a state of an older build is read`() {
-        // The segments under the name of an O5 beta build, a key that is gone and no newer fields
+        // The segments under the name of an O5 beta build, keys that are gone (basalCorrectionInProgress until
+        // 2026-12) and no newer fields
         val state = read(
             """
             {"activationProgress":"COMPLETED","podId":1551035,"controllerId":19088743,"ltk":[1,-2,3],"msgSequenceNumber":7,
             "eapAkaSequenceNumber":33,
             "basalProgram":{"mutableSegmentsOrNull":[{"startSlotIndex":0,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":100}]},
-            "activeAlerts":["LOW_RESERVOIR"],"aKeyThatIsGone":5}
+            "activeAlerts":["LOW_RESERVOIR"],"aKeyThatIsGone":5,"basalCorrectionInProgress":true}
             """.trimIndent()
         )
 
@@ -226,6 +225,6 @@ class O5PodStateJsonTest : TestBase() {
     companion object {
 
         /** Written by the Gson code for [fullState]. */
-        private val GOLDEN = """{"bluetoothConnectionState":"CONNECTED","connectionAttempts":12,"successfulConnections":11,"bluetoothAddress":"00:11:22:33:44:66","controllerId":19088743,"podId":1551035,"nextPodId":1551036,"ltk":[0,1,-2,127,-128,5,6,7,8,9,10,11,12,13,14,-1],"msgSequenceNumber":7,"eapAkaSequenceNumber":33,"activationProgress":"COMPLETED","primePulseRate":1,"firstPrimeBolusVolume":52,"secondPrimeBolusVolume":6,"podLifeInHours":80,"basalProgram":{"segments":[{"startSlotIndex":0,"endSlotIndex":20,"basalRateInHundredthUnitsPerHour":105},{"startSlotIndex":20,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":80}]},"timeZone":"Europe/Prague","timeZoneOffset":3600000,"timeZoneUpdated":1765900000500,"timeChangeInProgress":true,"deliverySuspended":true,"lastBolusStartTime":1765998000000,"lastBolusRequestedUnits":1.2,"lastBolusDeliveredUnits":1.05,"activeTempBasalStartTime":1765999000000,"activeTempBasalRate":0.45,"activeTempBasalDurationMinutes":30,"pendingDoseCommand":{"type":"BOLUS","requestedUnits":0.5,"requestedRate":1.5,"requestedDurationMinutes":60,"bolusType":"SMB","startedAt":1765999500000,"sequenceNumber":5,"isBasalCorrection":true,"bolusRecordExpected":true,"confirmedByStatus":true,"historyId":99,"tempBasalType":"PUMP_SUSPEND","requestedBasalProgram":{"segments":[{"startSlotIndex":0,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":100}]},"basalTimeZone":{"id":"Europe/Prague","offset":3600000,"updatedAt":1765999400000},"bolusCancelRequested":true,"bolusCancelSequenceNumbers":[6,7],"bolusCancelHistoryId":100,"accountedBolusPulses":3},"podStatus":"RUNNING_BELOW_MIN_VOLUME","deliveryStatus":"TEMP_BASAL_ACTIVE","firmwareVersion":{"major":4,"minor":10,"interim":0},"bleVersion":{"major":1,"minor":2,"interim":3},"lotNumber":135000123,"podSequenceNumber":2345678,"totalPulsesDelivered":1234,"bolusPulsesRemaining":3,"reservoirPulsesRemaining":600,"activeAlerts":["LOW_RESERVOIR","EXPIRATION"],"minutesSinceActivation":1440,"sequenceNumberOfLastProgrammingCommand":8,"lastStatusResponseReceived":123456789,"alarmType":"ALARM_BOLUS_OVERFLOW","pdmRef":"19-02345-09876-003","alarmTime":4321,"occlusionAlarm":true,"podStatusWhenAlarmOccurred":"RUNNING_ABOVE_MIN_VOLUME","rssi":-60,"podActivatedAt":1765900000000,"triggeredAlertTimes":{"LOW_RESERVOIR":100,"EXPIRATION":4800},"suspendAlertsEnabled":false,"syncedAlertSettings":{"expirationReminderEnabled":true,"expirationReminderHours":9,"expirationAlarmEnabled":false,"expirationAlarmHours":4,"lowReservoirAlertEnabled":true,"lowReservoirAlertUnits":15},"basalExpected":41.75,"lastBasalCorrectionTime":1765999800000,"basalCorrectionInProgress":true,"cumulativeBolusPulsesDelivered":400}"""
+        private val GOLDEN = """{"bluetoothConnectionState":"CONNECTED","connectionAttempts":12,"successfulConnections":11,"bluetoothAddress":"00:11:22:33:44:66","controllerId":19088743,"podId":1551035,"nextPodId":1551036,"ltk":[0,1,-2,127,-128,5,6,7,8,9,10,11,12,13,14,-1],"msgSequenceNumber":7,"eapAkaSequenceNumber":33,"activationProgress":"COMPLETED","primePulseRate":1,"firstPrimeBolusVolume":52,"secondPrimeBolusVolume":6,"podLifeInHours":80,"basalProgram":{"segments":[{"startSlotIndex":0,"endSlotIndex":20,"basalRateInHundredthUnitsPerHour":105},{"startSlotIndex":20,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":80}]},"timeZone":"Europe/Prague","timeZoneOffset":3600000,"timeZoneUpdated":1765900000500,"timeChangeInProgress":true,"deliverySuspended":true,"lastBolusStartTime":1765998000000,"lastBolusRequestedUnits":1.2,"lastBolusDeliveredUnits":1.05,"activeTempBasalStartTime":1765999000000,"activeTempBasalRate":0.45,"activeTempBasalDurationMinutes":30,"pendingDoseCommand":{"type":"BOLUS","requestedUnits":0.5,"requestedRate":1.5,"requestedDurationMinutes":60,"bolusType":"SMB","startedAt":1765999500000,"sequenceNumber":5,"isBasalCorrection":true,"bolusRecordExpected":true,"confirmedByStatus":true,"historyId":99,"tempBasalType":"PUMP_SUSPEND","requestedBasalProgram":{"segments":[{"startSlotIndex":0,"endSlotIndex":48,"basalRateInHundredthUnitsPerHour":100}]},"basalTimeZone":{"id":"Europe/Prague","offset":3600000,"updatedAt":1765999400000},"bolusCancelRequested":true,"bolusCancelSequenceNumbers":[6,7],"bolusCancelHistoryId":100,"accountedBolusPulses":3},"podStatus":"RUNNING_BELOW_MIN_VOLUME","deliveryStatus":"TEMP_BASAL_ACTIVE","firmwareVersion":{"major":4,"minor":10,"interim":0},"bleVersion":{"major":1,"minor":2,"interim":3},"lotNumber":135000123,"podSequenceNumber":2345678,"totalPulsesDelivered":1234,"bolusPulsesRemaining":3,"reservoirPulsesRemaining":600,"activeAlerts":["LOW_RESERVOIR","EXPIRATION"],"minutesSinceActivation":1440,"sequenceNumberOfLastProgrammingCommand":8,"lastStatusResponseReceived":123456789,"alarmType":"ALARM_BOLUS_OVERFLOW","pdmRef":"19-02345-09876-003","alarmTime":4321,"occlusionAlarm":true,"podStatusWhenAlarmOccurred":"RUNNING_ABOVE_MIN_VOLUME","rssi":-60,"podActivatedAt":1765900000000,"triggeredAlertTimes":{"LOW_RESERVOIR":100,"EXPIRATION":4800},"suspendAlertsEnabled":false,"syncedAlertSettings":{"expirationReminderEnabled":true,"expirationReminderHours":9,"expirationAlarmEnabled":false,"expirationAlarmHours":4,"lowReservoirAlertEnabled":true,"lowReservoirAlertUnits":15},"basalExpected":41.75,"lastBasalCorrectionTime":1765999800000,"cumulativeBolusPulsesDelivered":400}"""
     }
 }

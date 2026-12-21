@@ -107,8 +107,7 @@ class DashPodStateJsonTest : TestBase() {
         bolusPulsesDelivered = 400,
         basalExpected = 41.75,
         basalExpectedUpdatedAt = 1_765_999_900_000L,
-        lastBasalCorrectionTime = 1_765_999_800_000L,
-        basalCorrectionInProgress = true
+        lastBasalCorrectionTime = 1_765_999_800_000L
     )
 
     /** What the manager writes to the preferences when it stores [state]. */
@@ -156,7 +155,6 @@ class DashPodStateJsonTest : TestBase() {
         assertThat(state.firmwareVersion).isEqualTo(SoftwareVersion(4, 10, 0))
         assertThat(state.uniqueId).isEqualTo(4_242_001L)
         assertThat(state.eapAkaSequenceNumber).isEqualTo(17L)
-        assertThat(state.basalCorrectionInProgress).isFalse()
     }
 
     @Test

@@ -340,11 +340,6 @@ interface O5PodStateManager {
      *  rapid repeated corrections. Null if none has ever been delivered. */
     var lastBasalCorrectionTime: Long?
 
-    /** True while a basal-drift correction bolus is in flight - prevents
-     *  [app.aaps.pump.omnipod.omnipod5.O5PumpPlugin.deliverTreatment]
-     *  concurrency guards from misreading it as a user-requested bolus. */
-    var basalCorrectionInProgress: Boolean
-
     /** Cumulative pod pulses attributed to boluses (not basal) since activation completed -
      *  subtracted from [totalPulsesDelivered] to isolate delivered basal insulin. Excludes
      *  basal-correction boluses themselves (see [PendingDoseCommand.isBasalCorrection]).

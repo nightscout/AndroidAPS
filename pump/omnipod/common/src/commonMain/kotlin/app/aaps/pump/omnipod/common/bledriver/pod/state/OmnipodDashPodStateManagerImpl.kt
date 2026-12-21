@@ -31,7 +31,6 @@ import app.aaps.pump.omnipod.common.util.elapsedRealtimeMillis
 import app.aaps.pump.omnipod.common.util.logDecimals
 import dev.zacsweers.metro.Inject
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -407,12 +406,6 @@ class OmnipodDashPodStateManagerImpl(
         set(value) {
             podState.lastBasalCorrectionTime = value
             store()
-        }
-
-    override var basalCorrectionInProgress: Boolean
-        get() = podState.basalCorrectionInProgress
-        set(value) {
-            podState.basalCorrectionInProgress = value
         }
 
     override val lastStatusResponseReceived: Long
@@ -813,10 +806,11 @@ class OmnipodDashPodStateManagerImpl(
 
         updateBasalExpected(now)
         
-        // Update bolus pulses delivered (exclude basal corrections)
+        // Update bolus pulses delivered. The pulses of a basal correction are basal. Its type is stored with the bolus, so
+        // this also holds after an app restart during the correction.
         podState.bolusPulsesDelivered = podState.bolusPulsesDelivered?.let {
             podState.pulsesDelivered
-                ?.takeIf { podState.lastBolus?.deliveryComplete == false && !podState.basalCorrectionInProgress }
+                ?.takeIf { podState.lastBolus?.let { !it.deliveryComplete && it.bolusType != BolusType.BASAL_CORRECTION } == true }
                 ?.let { previousTotalPulses ->
                     (it + calculateBolusPulseIncrease(
                         previousTotalPulses,
@@ -1110,8 +1104,7 @@ class OmnipodDashPodStateManagerImpl(
         var basalExpected: Double? = null,  // Initialized to actual on first drift calculation
         var basalExpectedUpdatedAt: Long? = null, // Null in state saved before this field was added
         
-        var lastBasalCorrectionTime: Long? = null,  // Timestamp of last basal correction attempt (for cooldown)
-        @Transient var basalCorrectionInProgress: Boolean = false  // Transient flag: true while basal correction is delivering
+        var lastBasalCorrectionTime: Long? = null  // Timestamp of last basal correction attempt (for cooldown)
     )
 }
 

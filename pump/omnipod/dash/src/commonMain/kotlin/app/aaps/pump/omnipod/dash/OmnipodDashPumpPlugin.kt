@@ -658,7 +658,6 @@ class OmnipodDashPumpPlugin(
         }
         try {
             bolusDeliveryInProgress = true
-            podStateManager.basalCorrectionInProgress = true
             aapsLogger.info(LTag.PUMP, "Delivering basal correction")
 
             val bolusType = BolusType.BASAL_CORRECTION
@@ -701,7 +700,6 @@ class OmnipodDashPumpPlugin(
             // A Stop that came during the correction was for it. It must not stop the next bolus.
             bolusCanceled = false
             bolusDeliveryInProgress = false
-            podStateManager.basalCorrectionInProgress = false
         }
     }
 
