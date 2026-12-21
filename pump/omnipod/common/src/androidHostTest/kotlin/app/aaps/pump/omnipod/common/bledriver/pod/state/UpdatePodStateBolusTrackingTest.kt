@@ -147,7 +147,7 @@ class UpdatePodStateBolusTrackingTest : TestBase() {
         sut.createLastBolus(requestedUnits = 2.0, historyId = 1L, bolusType = BolusType.DEFAULT)
 
         assertThat(sut.podState.lastBolus!!.bolusUnitsRemaining).isEqualTo(1.5)
-        assertThat(sut.podState.lastBolus!!.markComplete()).isEqualTo(0.5)
+        assertThat(sut.markLastBolusComplete()!!.deliveredUnits()).isEqualTo(0.5)
     }
 
     @Test fun `a bolus confirmed late, after its end, is complete`() {

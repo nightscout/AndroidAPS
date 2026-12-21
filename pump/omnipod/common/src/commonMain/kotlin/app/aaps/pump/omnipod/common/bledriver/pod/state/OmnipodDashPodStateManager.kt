@@ -222,11 +222,6 @@ interface OmnipodDashPodStateManager {
                 null
             }
         }
-
-        fun markComplete(): Double {
-            this.deliveryComplete = true
-            return requestedUnits - bolusUnitsRemaining
-        }
     }
 
     enum class BluetoothConnectionState {

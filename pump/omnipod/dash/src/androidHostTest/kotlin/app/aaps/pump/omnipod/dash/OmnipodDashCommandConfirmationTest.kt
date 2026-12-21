@@ -17,6 +17,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandConfirmed
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
@@ -171,6 +172,36 @@ class OmnipodDashCommandConfirmationTest {
         verifyBlocking(pumpSync) { syncStopTemporaryBasalWithPumpId(eq(CREATED_AT), eq(HISTORY_ID), eq(PumpType.OMNIPOD_DASH), any(), any()) }
         verifyBlocking(commandQueue, timeout(2_000)) { customCommand(any<CommandDisableSuspendAlerts>()) }
     }
+
+    /**
+     * The end of a bolus is stored at once: the state manager marks it complete and stores it. Else an app restart before
+     * the next status read finds the stopped bolus still running.
+     */
+    @Test
+    fun `a confirmed bolus stop marks the bolus complete in the state manager`() = runBlocking<Unit> {
+        givenHistoryEntry(OmnipodCommandType.CANCEL_BOLUS)
+        whenever(podStateManager.lastBolus).thenReturn(runningBolus())
+
+        sut.handleCommandConfirmation(confirmation(success = true))
+
+        verify(podStateManager).markLastBolusComplete()
+    }
+
+    @Test
+    fun `a pod fault marks a running bolus complete in the state manager`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "test"))
+        whenever(podStateManager.lastBolus).thenReturn(runningBolus())
+
+        sut.checkPodKaput()
+
+        verify(podStateManager).markLastBolusComplete()
+    }
+
+    private fun runningBolus() = OmnipodDashPodStateManager.LastBolus(
+        startTime = CREATED_AT, requestedUnits = 2.0, bolusUnitsRemaining = 1.0, deliveryComplete = false, historyId = HISTORY_ID,
+        bolusType = BolusType.DEFAULT
+    )
 
     private fun givenHistoryEntry(commandType: OmnipodCommandType) {
         history.stub {

@@ -437,7 +437,8 @@ class OmnipodDashPumpPlugin(
         handleCommandConfirmation(confirmation)
     }
 
-    private suspend fun checkPodKaput() {
+    @VisibleForTesting
+    internal suspend fun checkPodKaput() {
         if (podStateManager.isPodKaput) {
             val tbr = pumpSync.expectedPumpState().temporaryBasal
             if (tbr == null || tbr.rate != 0.0) {
@@ -452,23 +453,21 @@ class OmnipodDashPumpPlugin(
                     pumpSerial = serialNumber()
                 )
             }
-            podStateManager.lastBolus?.run {
-                if (!deliveryComplete) {
-                    val deliveredUnits = markComplete()
-                    deliveryComplete = true
-                    bolusType.toBolusInfoBolusType()?.let { bolusInfoType ->
-                        val bolusHistoryEntry = history.getById(historyId)
-                        val sync = pumpSync.syncBolusWithPumpId(
-                            timestamp = bolusHistoryEntry.createdAt,
-                            amount = PumpInsulin(deliveredUnits),
-                            pumpId = bolusHistoryEntry.pumpId(),
-                            pumpType = PumpType.OMNIPOD_DASH,
-                            pumpSerial = serialNumber(),
-                            type = bolusInfoType
-                        )
-                        aapsLogger.info(LTag.PUMP, "syncBolusWithPumpId on CANCEL_BOLUS returned: $sync")
-                    } ?: aapsLogger.info(LTag.PUMP, "Pod kaput interrupted $bolusType bolus, not synced (no BS.Type equivalent)")
-                }
+            // Through the state manager, which stores it: after an app restart the bolus must not look as running.
+            if (podStateManager.lastBolus?.deliveryComplete == false) podStateManager.markLastBolusComplete()?.run {
+                val deliveredUnits = requestedUnits - bolusUnitsRemaining
+                bolusType.toBolusInfoBolusType()?.let { bolusInfoType ->
+                    val bolusHistoryEntry = history.getById(historyId)
+                    val sync = pumpSync.syncBolusWithPumpId(
+                        timestamp = bolusHistoryEntry.createdAt,
+                        amount = PumpInsulin(deliveredUnits),
+                        pumpId = bolusHistoryEntry.pumpId(),
+                        pumpType = PumpType.OMNIPOD_DASH,
+                        pumpSerial = serialNumber(),
+                        type = bolusInfoType
+                    )
+                    aapsLogger.info(LTag.PUMP, "syncBolusWithPumpId on CANCEL_BOLUS returned: $sync")
+                } ?: aapsLogger.info(LTag.PUMP, "Pod kaput interrupted $bolusType bolus, not synced (no BS.Type equivalent)")
             }
             // The fault itself is a pump alert (updateAlerts). The alert core writes its announcement.
         }
@@ -1986,8 +1985,9 @@ class OmnipodDashPumpPlugin(
 
             OmnipodCommandType.CANCEL_BOLUS           -> {
                 if (confirmation.success) {
-                    podStateManager.lastBolus?.run {
-                        val deliveredUnits = markComplete()
+                    // Through the state manager, which stores it: after an app restart the bolus must not look as running.
+                    podStateManager.markLastBolusComplete()?.run {
+                        val deliveredUnits = requestedUnits - bolusUnitsRemaining
                         if (deliveredUnits < 0) {
                             aapsLogger.error(LTag.PUMP, "Negative delivered units!!! $deliveredUnits")
                             return
@@ -2004,7 +2004,7 @@ class OmnipodDashPumpPlugin(
                             )
                             aapsLogger.info(LTag.PUMP, "syncBolusWithPumpId on CANCEL_BOLUS returned: $sync")
                         } ?: aapsLogger.info(LTag.PUMP, "Cancelled $bolusType bolus, not synced (no BS.Type equivalent)")
-                    } ?: aapsLogger.error(LTag.PUMP, "Cancelled bolus that does not exist")
+                    }
                 }
             }
 
