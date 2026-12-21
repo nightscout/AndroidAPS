@@ -96,6 +96,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.apache.commons.lang3.StringUtils
 import java.util.Calendar
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -140,6 +141,17 @@ class AP550PumpPlugin @Inject constructor(
 
     private var sExecutionService: AP550ExecutionService? = null
     private var scope: CoroutineScope? = null
+
+    /**
+     * Whether [mConnection] is currently registered with the system.
+     *
+     * `unbindService` throws `IllegalArgumentException: Service not registered` when the connection is
+     * not bound, and the service is unbound from two places: on `EventAppExit` and in [onStop]. The
+     * flag is set from the return value of `bindService` so a failed bind is not unbound either, and
+     * the atomic compare-and-set makes the teardown safe when both paths run (possibly on different
+     * threads - `onStop` on the plugin lifecycle dispatcher, `EventAppExit` on its collector).
+     */
+    private val isExecutionServiceBound = AtomicBoolean(false)
 
     override var isFakingTempsByExtendedBoluses: Boolean = false
         protected set
@@ -192,7 +204,7 @@ class AP550PumpPlugin @Inject constructor(
     override suspend fun onStart() {
         super.onStart()
         val intent = Intent(context, AP550ExecutionService::class.java)
-        context.bindService(intent, mConnection, Context.BIND_AUTO_CREATE)
+        isExecutionServiceBound.set(context.bindService(intent, mConnection, Context.BIND_AUTO_CREATE))
         // The driver keeps its own 1 min wakeup chain, because WorkManager cannot go below 15 minutes
         // and a timer does not survive Doze. It runs only while this driver is the active pump.
         AP550KeepAliveReceiver.startAliveTask(context)
@@ -204,7 +216,7 @@ class AP550PumpPlugin @Inject constructor(
         rxBus.toFlow(EventAppExit::class)
             .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) {
                 aapsLogger.debug(LTag.PUMP, "EventAppExit received")
-                context.unbindService(mConnection)
+                unbindExecutionService()
             }
         rxBus.toFlow(EventConfigBuilderChange::class)
             .collectResilient(newScope, aapsLogger, LTag.PUMP, start = CoroutineStart.UNDISPATCHED) { ap550Pump.reset() }
@@ -257,8 +269,23 @@ class AP550PumpPlugin @Inject constructor(
         disconnect("switch pump")
         scope?.cancel()
         scope = null
-        context.unbindService(mConnection)
+        unbindExecutionService()
         super.onStop()
+    }
+
+    /**
+     * Unbinds [mConnection], at most once per successful bind.
+     *
+     * Safe to call from both `EventAppExit` and [onStop]; the second call is a no-op instead of
+     * throwing `IllegalArgumentException: Service not registered`. The service reference is cleared
+     * here because `unbindService` never calls `onServiceDisconnected` - otherwise the destroyed
+     * service instance would stay alive past a pump switch or config change.
+     */
+    private fun unbindExecutionService() {
+        if (isExecutionServiceBound.compareAndSet(true, false)) {
+            context.unbindService(mConnection)
+            sExecutionService = null
+        }
     }
 
     override fun isSuspended(): Boolean {
