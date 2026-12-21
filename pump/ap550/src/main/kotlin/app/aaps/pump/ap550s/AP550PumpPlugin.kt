@@ -610,6 +610,16 @@ class AP550PumpPlugin @Inject constructor(
     }
 
     override suspend fun getPumpStatus(reason: String) {
+        if (reason == KEEP_ALIVE_STATUS_REASON) {
+            // Keep-alive status refresh queued through CommandQueue: execute the same query as the
+            // old direct keep-alive call, without the extra full pumpStatus traffic.
+            aapsLogger.debug(LTag.PUMP, "KeepAlive: getPumpStatus received reason=$reason, serviceAvailable=${sExecutionService != null}")
+            if (sExecutionService == null) {
+                aapsLogger.debug(LTag.PUMP, "KeepAlive: sExecutionService is null, keep-alive query skipped")
+            }
+            sExecutionService?.runKeepAliveStatusQuery()
+            return
+        }
         aapsLogger.debug(LTag.PUMP, "Test_ble_connect getPumpStatus reason: $reason")
         if (sExecutionService != null && sExecutionService!!.isConnected) {
             aapsLogger.debug(LTag.PUMP, "Test_pumpStatus Getting Pump Status")
@@ -1157,4 +1167,9 @@ class AP550PumpPlugin @Inject constructor(
         items = Ap550BooleanKey.entries.toList() + Ap550IntentKey.Unpair.withClick { unpairPump() },
         icon = pluginDescription.icon
     )
+
+    companion object {
+        /** READSTATUS reason used by the keep-alive handler in AP550ExecutionService. */
+        const val KEEP_ALIVE_STATUS_REASON = "AP550 keep-alive"
+    }
 }

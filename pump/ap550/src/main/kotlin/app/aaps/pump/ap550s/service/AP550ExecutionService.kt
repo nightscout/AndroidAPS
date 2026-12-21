@@ -468,7 +468,31 @@ class AP550ExecutionService : MetroService() {
                 // The function checks whether the pump is connected and paired. If so, it queries;
                 // otherwise it sends a reconnect broadcast.
                 if (now - ap550Pump.lastConnection > 5 * 60 * 1000 && System.currentTimeMillis() - lastquerytime > 2 * 60 * 1000) {
-                    handleQueryPumpStatus()
+                    if (ap550Pump.paired && isConnected) {
+                        // The status query talks to the pump, so it must go through CommandQueue and
+                        // run one command at a time with bolus/temp basal. Update lastquerytime here
+                        // (as handleQueryPumpStatus did when called directly) so the 15 s keep-alive
+                        // alarm does not enqueue the same read again while it waits in the queue.
+                        val lastQueryAgoMs = now - lastquerytime
+                        lastquerytime = now
+                        aapsLogger.debug(LTag.PUMP,
+                            "KeepAlive: queuing READSTATUS via CommandQueue, lastConnectionAgoMinutes=$agoMinutes, lastQueryAgoMs=$lastQueryAgoMs, paired=true, isConnected=true")
+                        scope.launch {
+                            val queueStart = System.currentTimeMillis()
+                            val result = commandQueue.readStatus(AP550PumpPlugin.KEEP_ALIVE_STATUS_REASON)
+                            aapsLogger.debug(LTag.PUMP,
+                                "KeepAlive: queued READSTATUS finished, success=${result.success}, comment=${result.comment}, waitedMs=${System.currentTimeMillis() - queueStart}")
+                        }
+                    } else {
+                        // No pump conversation on this branch (disconnect bookkeeping and reconnect
+                        // broadcast); keep it synchronous so the reconnect watchdog is unchanged.
+                        aapsLogger.debug(LTag.PUMP,
+                            "KeepAlive: not eligible for queued READSTATUS (paired=${ap550Pump.paired}, isConnected=$isConnected) -> direct handleQueryPumpStatus()")
+                        handleQueryPumpStatus()
+                    }
+                } else {
+                    aapsLogger.debug(LTag.PUMP,
+                        "KeepAlive: skip, lastConnectionAgoMs=${now - ap550Pump.lastConnection}, lastQueryAgoMs=${now - lastquerytime}")
                 }
 
                 // Daily pump TDD pull, triggered at the day rollover. Rate-limited, so the pump does not crash;
@@ -788,6 +812,28 @@ class AP550ExecutionService : MetroService() {
 
     private fun handleQueryPumpStatus() {
         lastquerytime = System.currentTimeMillis()
+        handleQueryPumpStatusInternal()
+    }
+
+    /**
+     * Entry point for the keep-alive READSTATUS command: runs the exact same logic as
+     * [handleQueryPumpStatus] on the CommandQueue executor. [lastquerytime] is left alone because
+     * the keep-alive handler already updated it when it queued the command, preserving the original
+     * rate limit timing.
+     */
+    fun runKeepAliveStatusQuery() {
+        val start = System.currentTimeMillis()
+        aapsLogger?.debug(LTag.PUMP,
+            "KeepAlive: runKeepAliveStatusQuery start on CommandQueue executor, paired=${ap550Pump?.paired}, isConnected=$isConnected, lastConnectStatus=$lastConnectStatus, lastquerytime=$lastquerytime")
+        try {
+            handleQueryPumpStatusInternal()
+        } finally {
+            aapsLogger?.debug(LTag.PUMP,
+                "KeepAlive: runKeepAliveStatusQuery end, elapsedMs=${System.currentTimeMillis() - start}, paired=${ap550Pump?.paired}, isConnected=$isConnected, lastConnectStatus=$lastConnectStatus, lastquerytime=$lastquerytime")
+        }
+    }
+
+    private fun handleQueryPumpStatusInternal() {
         aapsLogger?.debug(LTag.PUMP, "Test_ble_connect: handleQueryPumpStatus 5min schedule onceSchedule=$onceSchedule")
         try {
             aapsLogger?.debug(LTag.PUMP, "Test_ble_connect: handleQueryPumpStatus 5min schedule " +
@@ -797,6 +843,7 @@ class AP550ExecutionService : MetroService() {
             if (ap550Pump!!.paired && isConnected) {
                 aapsLogger?.debug(LTag.PUMP, "Test_ble_connect: handleQueryPumpStatus to query550PumpStatus")
                 query550PumpStatus()
+                aapsLogger?.debug(LTag.PUMP, "KeepAlive: query550PumpStatus completed, paired=${ap550Pump!!.paired}, isConnected=$isConnected")
                 // The bolus-started flag can only be cleared when the last bolus started more than
                 // 5 minutes ago. A bolus is normally finished within 5 minutes.
                 if (System.currentTimeMillis() - ap550Pump!!.lastBolusStartTimestamp > 5*60*1000L){
@@ -825,6 +872,7 @@ class AP550ExecutionService : MetroService() {
 
                 rxBus?.send(EventUISPumpStatusChanged(true))
                 lastConnectStatus = true
+                aapsLogger?.debug(LTag.PUMP, "KeepAlive: connected branch done, EventUISPumpStatusChanged(true) sent, lastConnectStatus=true")
 
             } else {
                 ap550Pump?.scanStatusRecord(ConnectStatus.Disconnected)
@@ -858,10 +906,12 @@ class AP550ExecutionService : MetroService() {
                 rxBus?.send(EventAP550Reconnect())
                 aapsLogger?.debug(LTag.PUMP, "Reconnect by handleQueryPumpStatus")
                 lastConnectStatus = false
+                aapsLogger?.debug(LTag.PUMP, "KeepAlive: disconnected branch done, EventUISPumpStatusChanged(false)/EventAP550Reconnect sent, lastConnectStatus=false")
             }
         } catch (e: Exception) {
             e.printStackTrace()
             aapsLogger?.debug(LTag.PUMP, "Timer exception occurred!")
+            aapsLogger?.debug(LTag.PUMP, "KeepAlive: handleQueryPumpStatus exception: ${e.javaClass.simpleName}: ${e.message}")
             ap550Pump?.scanStatusRecord("Timer Exception")
         }
     }
