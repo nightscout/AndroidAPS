@@ -1,11 +1,6 @@
 package app.aaps.pump.ap550s.comm
 
-import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.logging.LTag
-import kotlinx.coroutines.launch
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.pump.ap550s.R
 
 
 class MsgInitConnStatusTime(
@@ -18,16 +13,10 @@ class MsgInitConnStatusTime(
     }
 
     override fun handleMessage(bytes: ByteArray) {
-        if (bytes.size - 10 < 10) {
-            notificationManager.post(NotificationId.WRONG_DRIVER, rh.gs(R.string.pumpdrivercorrected), NotificationLevel.NORMAL)
-            ap550PumpPlugin.disconnect("Wrong Model")
-            aapsLogger.debug(LTag.PUMPCOMM, "Wrong model selected. Switching to export DanaR")
-            ap550PumpPlugin.setPluginEnabled(PluginType.PUMP, false)
-            ap550PumpPlugin.setPluginEnabled(PluginType.PUMP, true)
-            ap550Pump.reset() // mark not initialized
-            //If profile coming from pump, switch it as well
-            configBuilder.storeSettings("ChangingKoreanDanaDriver")
-            scope.launch { commandQueue.readStatus("PumpDriverChange") } // force new connection
+        // Need 6-byte frame header + 6-byte timestamp + 4 version bytes + 4 CRC/tail bytes.
+        if (bytes.size < 20) {
+            failed = true
+            aapsLogger.debug(LTag.PUMPCOMM, "InitConnStatusTime reply too short: ${bytes.size} bytes")
             return
         }
         val time = dateTimeSecFromBuff(bytes, 0)
