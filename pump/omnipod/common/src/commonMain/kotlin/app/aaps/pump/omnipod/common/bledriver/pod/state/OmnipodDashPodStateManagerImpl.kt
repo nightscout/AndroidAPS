@@ -275,7 +275,7 @@ class OmnipodDashPodStateManagerImpl(
         // Compute basal delivered in insulin units
         get() = (basalPulsesDelivered ?: 0) * PodConstants.POD_PULSE_BOLUS_UNITS
 
-    private val basalDrift: Double
+    override val basalDrift: Double
         // Compute drift (actual - expected: positive = over-delivery, negative = under-delivery)
         get() = basalDelivered - (podState.basalExpected ?: basalDelivered)
 
@@ -520,6 +520,9 @@ class OmnipodDashPodStateManagerImpl(
                 historyId = historyId,
                 bolusType = bolusType
             )
+            // Stored at once: after an app restart during the bolus, the first status read needs this record to count
+            // the pulses that the pod gave until then as bolus. Without it they were counted as basal.
+            store()
         }
     }
 
@@ -531,6 +534,7 @@ class OmnipodDashPodStateManagerImpl(
                 this.deliveryComplete = true
             }
                 ?: logger.error(LTag.PUMP, "Trying to mark null bolus as complete")
+            store()
 
             return lastBolus
         }

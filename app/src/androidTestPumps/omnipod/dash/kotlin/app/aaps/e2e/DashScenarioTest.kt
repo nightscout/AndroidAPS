@@ -3,12 +3,15 @@ package app.aaps.e2e
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
+import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.testcategories.AppRestart
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /** The Omnipod Dash driver against its emulator, through the real command queue. See [AbstractPumpScenarioTest]. */
 @RunWith(AndroidJUnit4::class)
@@ -179,6 +182,21 @@ class DashScenarioTest : AbstractPumpScenarioTest() {
         val corrections = scenario.control.state().boluses.drop(before)
         corrections.forEach { assertWithMessage("a correction is one pulse").that(it).isWithin(0.001).of(PULSE_UNITS) }
         assertWithMessage("no more corrections than the pod fell behind").that(corrections.size).isAtMost(CYCLES)
+    }
+
+    /**
+     * Also checks that the driver counts the pulses of the bolus as bolus after the restart. A real Dash pod
+     * (2026-12-21) had 16 bolus pulses counted as basal: the record of the bolus was not stored before the kill. Nothing
+     * here can make the driver reset the count (that happens only before a basal correction, after a temp basal), so
+     * the difference after the bolus is that of the basal alone: less than the 2 pulses at which the driver resets it.
+     */
+    @Test
+    @AppRestart
+    override fun appKilledDuringABolus() {
+        super.appKilledDuringABolus()
+        if (AppScenario.killRestartPart() != 2) return
+        assertWithMessage("basal the pod gave minus the basal it should have given, after the restart")
+            .that(abs(pump.basalDrift())).isLessThan(2 * PULSE_UNITS)
     }
 
     private companion object {

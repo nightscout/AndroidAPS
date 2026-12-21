@@ -176,6 +176,11 @@ interface OmnipodDashPodStateManager {
 
     fun updateLowReservoirAlertSettings(lowReservoirAlertEnabled: Boolean, lowReservoirAlertUnits: Int)
 
+    /**
+     * The basal the pod gave minus the basal it should have given, in units. Below 0 the pod is behind, and a basal
+     * correction can make that up (see [needsBasalCorrection]).
+     */
+    val basalDrift: Double
     var lastBasalCorrectionTime: Long?
     var basalCorrectionInProgress: Boolean
     fun needsBasalCorrection(): Boolean

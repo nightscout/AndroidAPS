@@ -33,6 +33,9 @@ class DashPumpUnderTest : AbstractOmnipodPumpUnderTest<DashOmnipodWizardViewMode
         state.sequenceNumberOfLastProgrammingCommand?.let { (state.messageSequenceNumber.toInt() and 0x0f) == (it.toInt() and 0x0f) } == true
     }
 
+    /** The basal the pod gave minus the basal it should have given, as the driver counts it. */
+    fun basalDrift(): Double = accessors.dashPodStateManager.basalDrift
+
     override fun restoreEmulator(saved: ByteArray, emulators: PumpEmulators) {
         emulators.getOrCreate(PodEmulator.KEY) { PodEmulator.restore(saved) }
     }
