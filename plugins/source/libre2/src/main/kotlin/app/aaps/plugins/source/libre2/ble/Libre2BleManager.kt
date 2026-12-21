@@ -254,6 +254,8 @@ class Libre2BleManager(
         if (gatt == null) {
             Libre2Log.e("$ERROR: $tag connectGatt returned null")
             retryLater(RECONNECT_DELAY)
+        } else {
+            armLinkTimeout()
         }
     }
 
@@ -298,6 +300,7 @@ class Libre2BleManager(
                     phase = Phase.NONE
                     relinkWait.onLinkDown()
                     handler.removeCallbacks(watchdog)
+                    handler.removeCallbacks(linkTimeout)
                     if (pairingLost) {
                         justEnabledData = false
                         // Same as Juggluco resetbluetooth: stop and wait for an NFC scan to pair again.
@@ -514,8 +517,35 @@ class Libre2BleManager(
     }
 
     private fun armWatchdog() {
+        handler.removeCallbacks(linkTimeout)
         handler.removeCallbacks(watchdog)
         handler.postDelayed(watchdog, WATCHDOG_TIMEOUT)
+    }
+
+    private fun armLinkTimeout() {
+        handler.removeCallbacks(linkTimeout)
+        handler.postDelayed(linkTimeout, LINK_TIMEOUT)
+    }
+
+    /**
+     * A background connect (autoConnect) has no time limit. Android can drop the request and not tell the app,
+     * for example when the phone is in deep sleep. Then the app waits for ever, and only an NFC scan starts a new
+     * connect. In one night this stopped the glucose values for more than 8 hours.
+     *
+     * So when no data comes in [LINK_TIMEOUT] after a connect, close the request and connect again. This needs no
+     * NFC scan: the new connect uses the same address and unlock data. Data from the sensor stops this timer,
+     * then the frame [watchdog] takes over.
+     */
+    private val linkTimeout = Runnable {
+        val g = gatt ?: return@Runnable
+        Libre2Log.w("$RECONNECT: $tag no data ${LINK_TIMEOUT / 1000}s after connect, phase=$phase, connect again")
+        relinkWait.onOwnClose()
+        closeSession()
+        runCatching { g.disconnect() }
+        runCatching { g.close() }
+        gatt = null
+        phase = Phase.NONE
+        retryLater(0)
     }
 
     /** The sensor sends a frame every minute. A link that stays silent is dead, even if Android did not report it. */
@@ -617,6 +647,13 @@ class Libre2BleManager(
         private const val BLUETOOTH_OFF_RETRY_DELAY = 60_000L
         private const val SCAN_TIMEOUT = 60_000L
         private const val WATCHDOG_TIMEOUT = 180_000L
+
+        /**
+         * The time a connect can take before [linkTimeout] starts a new one. The sensor advertises only once a
+         * minute, and a real log showed a background connect that took almost 5 minutes and then worked. 6 minutes
+         * does not stop such a connect.
+         */
+        private const val LINK_TIMEOUT = 360_000L
         private const val STATUS_REMOTE_TERMINATED = 19
         private const val UNLOCK_FAILURE_LIMIT = 2
     }
