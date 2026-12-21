@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">需补充碳水时生成通知</string>
     <string name="pref_title_ns_slow_sync">使用缓慢同步</string>
     <string name="pref_title_ns_allow_client_control">允许客户端控制</string>
+    <string name="pref_summary_ns_allow_client_control">允许已配对的客户端通过Nightscout发送经过签名的命令。将其关闭可在不移除它们的情况下停止它们。开启时，此手机将保持与Nightscout的WebSocket连接处于打开状态，这会消耗更多电量。</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">仅使用 WiFi</string>
     <string name="pref_title_openhumans_charging_only">仅在充电时</string>
