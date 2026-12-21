@@ -40,8 +40,8 @@ enum class ElementType(
     CGM(category = ElementCategory.CGM, searchable = true),
 
     // Follows BgSource.calibrationMode: the AAPS calibration dialog (SOURCE, or AAPS with the calibration plugin on),
-    // or the vendor app (OWN_APP); none for PUMP. A client offers it only with the calibration plugin it syncs from
-    // the master, and the calibration goes to the master as BatchAction.Calibration.
+    // or the vendor app (OWN_APP); none for PUMP. A client follows the mode its master sends (SOURCE, or AAPS with the
+    // calibration plugin it syncs), and the calibration goes to the master as BatchAction.Calibration.
     CALIBRATION(category = ElementCategory.CGM, searchable = true, role = ClientRole.Caregiver),
 
     // Profile & Targets — minimum level is BOLUS; screen mode (PLAY/EDIT) determined by granted auth level.

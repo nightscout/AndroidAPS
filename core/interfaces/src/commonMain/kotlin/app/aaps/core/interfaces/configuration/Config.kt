@@ -84,6 +84,8 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
     // An emulated Eversense transmitter instead of the phone's Bluetooth, for the Eversense driver only
     EMULATE_EVERSENSE("emulate_eversense"),
+    // Emulated Dexcom G7 sensors instead of the phone's Bluetooth, for the Dexcom G7 driver only
+    EMULATE_DEXCOM_G7("emulate_dexcom_g7"),
     // An emulated Libre 2 sensor instead of NFC, Bluetooth and the native decoding, for the Libre 2 driver only
     EMULATE_LIBRE2("emulate_libre2"),
     // The Libre 2 driver records the bytes of the real sensor to a file in the app's private storage, for tests

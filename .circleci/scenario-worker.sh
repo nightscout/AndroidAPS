@@ -29,6 +29,8 @@ part_seconds() {
   case "${1##*.}" in
     # Measured on CircleCI 42463 (2026-11-12): 709 and 584 s.
     DiaconnScenarioTest) echo 650 ;;
+    # Measured on CircleCI 43097 (2026-12-15): 795 and 771 s.
+    DexcomG7ScenarioTest) echo 780 ;;
     EquilScenarioTest) echo 470 ;;
     DanaRv2ScenarioTest) echo 445 ;;
     DanaRScenarioTest) echo 410 ;;
@@ -42,9 +44,21 @@ part_seconds() {
 if [ "${1:-}" = "--make-list" ]; then
   DEV=$2
   rm -rf "$Q"; mkdir -p "$Q/rc"
-  # `-e log true` lists the tests without running them.
-  CLASSES=$(adb -s "$DEV" shell am instrument -w -r -e log true -e annotation app.aaps.testcategories.ShardD $RUNNER 2>/dev/null \
-    | tr -d '\r' | sed -n 's/^INSTRUMENTATION_STATUS: class=//p' | sort -u)
+  # `-e log true` lists the tests without running them. A loaded emulator once gave no list, and with its answer thrown
+  # away nobody could see why (CircleCI 43118, 2026-12-15): the answer is printed and the list is asked for again. Code -1
+  # is the runner's "all done": without it the list can be cut, and the classes missing in it would not run at all.
+  CLASSES=
+  for try in 1 2 3; do
+    adb -s "$DEV" shell am instrument -w -r -e log true -e annotation app.aaps.testcategories.ShardD $RUNNER > "$Q/listed" 2>&1
+    tr -d '\r' < "$Q/listed" > "$Q/listed.txt"
+    if grep -q '^INSTRUMENTATION_CODE: -1' "$Q/listed.txt"; then
+      CLASSES=$(sed -n 's/^INSTRUMENTATION_STATUS: class=//p' "$Q/listed.txt" | sort -u)
+      [ -n "$CLASSES" ] && break
+    fi
+    echo "$DEV: no complete list of the scenario classes, try $try. It answered:"
+    tail -n 30 "$Q/listed.txt"
+    sleep 15
+  done
   [ -n "$CLASSES" ] || { echo "no scenario classes listed"; exit 1; }
   : > "$Q/list"
   # The long items first, so the short ones fill the gaps at the end. The classes come sorted by name, and the slowest

@@ -5,6 +5,21 @@ plugins {
 }
 
 /**
+ * Modules under `:plugins:` that are libraries, not feature plugins. They register nothing into the
+ * plugin map, so this shell does not need them: the plugin that uses one depends on it directly.
+ * They are also left out because they have no Apple targets, and listing one in commonMain would make
+ * every iOS build of this module fail at dependency resolution.
+ */
+val PLUGIN_LIBRARIES = setOf(
+    // KEKS authentication for Dexcom ONE+ / G7 (Android and JVM only).
+    ":plugins:source:dexcomg7:libkeks",
+    // The Dexcom ONE+ / G7 BLE driver (Android only). The plugin itself is in :plugins:source:dexcomg7.
+    ":plugins:source:dexcomg7:driver",
+    // Its emulated sensors (Android only, as the driver).
+    ":plugins:source:dexcomg7:emulator",
+)
+
+/**
  * The shared part of every app: navigation, the composable root and the start sequence.
  *
  * `:app` cannot be multiplatform - it is `com.android.application`, and it owns the product flavours
@@ -46,7 +61,7 @@ kotlin {
                 // full and pumpcontrol flavours. A plugin listed here is in every flavour.
                 val flavourPlugins = setOf(":plugins:source:libre2")
                 rootProject.subprojects
-                    .filter { it.path.startsWith(":plugins:") && it.path !in flavourPlugins && it.buildFile.exists() }
+                    .filter { it.path.startsWith(":plugins:") && it.path !in flavourPlugins && it.buildFile.exists() && it.path !in PLUGIN_LIBRARIES }
                     .forEach { api(project(it.path)) }
 
                 api(libs.jetbrains.compose.runtime)

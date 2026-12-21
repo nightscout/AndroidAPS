@@ -114,7 +114,7 @@ class AndroidSystemNotificationPlatformTest {
     /** An alert that rings has a notification of its own, and one that was answered has none: an alarm is in one place. */
     @Test
     fun `the card of an alert that rings or was answered is not shown, whatever the preference says`() {
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
         val card = AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {}, inSystemTray = false)
 
         sut.show(notification(NotificationLevel.URGENT, sound = AlarmSound.ALARM, id = NotificationId.ALERT, alertCard = card), "Low")
@@ -143,7 +143,7 @@ class AndroidSystemNotificationPlatformTest {
 
     @Test
     fun `without the preference nothing is shown at all`() {
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(false)
 
         sut.show(notification(NotificationLevel.NORMAL), "Info")
 
@@ -153,7 +153,7 @@ class AndroidSystemNotificationPlatformTest {
     @Test
     fun `a notification carrying actions is not shown in the tray`() {
         // Actions are answered in the app, so a tray copy would be a dead end.
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
 
         sut.show(notification(NotificationLevel.NORMAL, actions = listOf(mock())), "Info")
 
@@ -164,7 +164,7 @@ class AndroidSystemNotificationPlatformTest {
     fun `an urgent notification without a sound takes the ordinary path when asked for`() {
         // URGENT alone is not the alarm tier - only URGENT *with a sound* is. This one is the plain
         // visual notification, so it is gated on the preference like any other.
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
 
         sut.show(notification(NotificationLevel.URGENT), "Urgent")
 
@@ -234,7 +234,7 @@ class AndroidSystemNotificationPlatformTest {
         sut.onDismissed { dismissed = it }
 
         // Showing is what registers the receiver, so do that first, then post the delete broadcast.
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
         sut.show(notification(NotificationLevel.NORMAL), "Info")
         context.sendBroadcast(
             Intent(NotificationManager.DISMISS_ACTION)
@@ -255,7 +255,7 @@ class AndroidSystemNotificationPlatformTest {
     fun `the delete intent names this package, so the dismiss receiver gets it`() {
         var dismissed: Int? = null
         sut.onDismissed { dismissed = it }
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
         sut.show(notification(NotificationLevel.NORMAL), "Info")
 
         val posted = shadowOf(context.getSystemService(AndroidNotificationManager::class.java)).allNotifications.single()
@@ -273,7 +273,7 @@ class AndroidSystemNotificationPlatformTest {
      */
     @Test
     fun `the card of an alert is shown in the tray without sound, other cards with it`() {
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
         val tray = shadowOf(context.getSystemService(AndroidNotificationManager::class.java))
 
         sut.show(notification(NotificationLevel.IMPORTANT, id = NotificationId.ALERT), "Warning")

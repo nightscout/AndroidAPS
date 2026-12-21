@@ -125,6 +125,7 @@ class PreferenceMigrations(
         tempTargetPresets(sp)
         activityMonitorRetired(sp)
         smsCommunicatorType(sp)
+        dexcomG7Renamed(sp)
         carbsRequiredAlert(sp)
         missedBgReadingsAlert(sp)
         hardLimitAlertRetired(sp)
@@ -537,9 +538,18 @@ class PreferenceMigrations(
      * is switched - and a migration must not turn a remote control channel back on over it. The
      * `GENERAL_` name is removed either way: with the `SYNC_` name present it can never be read again.
      */
-    private fun smsCommunicatorType(sp: KeyValueStore) {
-        val legacyName = BooleanComposedKey.ConfigBuilderEnabled.composeKey("GENERAL_SmsCommunicatorPlugin")
-        val currentName = BooleanComposedKey.ConfigBuilderEnabled.composeKey("SYNC_SmsCommunicatorPlugin")
+    private fun smsCommunicatorType(sp: KeyValueStore) = movePluginEnabled(sp, "GENERAL_SmsCommunicatorPlugin", "SYNC_SmsCommunicatorPlugin")
+
+    /**
+     * Test builds had the Bluetooth driver for the Dexcom G7 and ONE+ as `DexcomOnePlusPlugin`, and the class name is
+     * part of the stored name. Without this the update switches the user's BG source off, and no reading comes.
+     */
+    private fun dexcomG7Renamed(sp: KeyValueStore) = movePluginEnabled(sp, "BGSOURCE_DexcomOnePlusPlugin", "BGSOURCE_DexcomG7Plugin")
+
+    /** Moves the stored "enabled" of a plugin from one `<TYPE>_<Class>` to another. A value already under the new name stays. */
+    private fun movePluginEnabled(sp: KeyValueStore, from: String, to: String) {
+        val legacyName = BooleanComposedKey.ConfigBuilderEnabled.composeKey(from)
+        val currentName = BooleanComposedKey.ConfigBuilderEnabled.composeKey(to)
         val stored = sp.getAll()[legacyName] ?: return
         val enabled = LegacyPreferenceValue.asBoolean(stored)
             ?: return skip(legacyName, "expected true or false, found ${LegacyPreferenceValue.describeType(stored)}")

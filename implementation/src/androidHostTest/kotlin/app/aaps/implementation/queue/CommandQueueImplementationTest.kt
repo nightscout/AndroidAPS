@@ -288,6 +288,10 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
 
         assertThat(result).isNotNull()
         assertThat(result!!.success).isFalse()
+        // The caller gets its result first. The executor clears the command after that, in its finally block.
+        while (commandQueue.performing() != null && waitedMs < 8000) {
+            Thread.sleep(10); waitedMs += 10
+        }
         assertThat(commandQueue.performing()).isNull()
     }
 

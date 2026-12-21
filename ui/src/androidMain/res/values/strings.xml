@@ -397,6 +397,9 @@
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
     <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
     <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">Change %1$s</string>
+    <string name="configuration_bg_source_direct" comment="Heading in the list of BG sources in Configuration, above the sources that connect to the sensor themselves, with no other app">AAPS connects to the sensor</string>
+    <string name="configuration_bg_source_through_app" comment="Heading in the list of BG sources in Configuration, above the sources that get the values from another app, such as xDrip+ or the Dexcom app, or from Nightscout">Through another app</string>
+    <string name="configuration_bg_source_testing" comment="Heading in the list of BG sources in Configuration, above a source that makes up values for tests. It is not for therapy.">For testing only</string>
     <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">None</string>
 
 <string name="eversense_calibration_in_progress" comment="%1$s=countdown timer, e.g. 14:32. Example: Calibration in progress (14:32)">Calibration in progress (%1$s)</string>
@@ -412,7 +415,7 @@
 
     <!-- Alert kinds: Ring, Silent or Off for each kind of alert, on this phone -->
     <string name="alert_kinds_title">Alert kinds</string>
-    <string name="alert_kinds_entry_summary">BG alarms, and how each alert rings on this phone</string>
+    <string name="alert_kinds_entry_summary">BG alarm levels, and the sound of each alert and how it rings on this phone</string>
     <string name="alert_kinds_section_silent_or_off" comment="On the entry of one part of the alert settings (pump, CGM, BG alarms, AAPS). %1$d=how many of its settings are Silent or Off on this phone. Example: Silent or off on this phone: 2">Silent or off on this phone: %1$d</string>
     <string name="alert_kinds_bg_summary">Low and high alarms, and missed readings</string>
     <string name="alert_kinds_app_summary">Reminders, automation alarms and other alerts of AAPS</string>
@@ -500,5 +503,26 @@
     <string name="insulin_now_adds" comment="Read by a screen reader for the insulin-now chip: the last loop run wants more insulin than the profile gives.">Loop adds insulin</string>
     <string name="insulin_now_removes" comment="Read by a screen reader for the insulin-now chip: the last loop run wants less insulin than the profile gives.">Loop removes insulin</string>
     <string name="insulin_now_no_change" comment="Read by a screen reader for the insulin-now chip: the last loop run wants no change to the insulin of the profile.">No change to insulin</string>
+
+    <!-- CGM warm-up and second sensor rows in the Overview status card -->
+    <string name="overview_cgm_warmup_label">Warm-up</string>
+    <string name="overview_cgm_warmup_waiting" comment="Shown in the warm-up row when the time left is not known yet">Waiting</string>
+    <string name="overview_second_sensor_label" comment="A second CGM sensor that warms up next to the one in use, before the loop switches to it">Pre-soak sensor</string>
+    <string name="overview_second_sensor_warmup">Warming up</string>
+    <string name="overview_second_sensor_ready_in" comment="%1$s=whole hours before the pre-soak sensor may be used by the loop, with its unit. Example: Ready in 8 h">Ready in %1$s</string>
+    <string name="overview_second_sensor_waiting_readings">Waiting for readings</string>
+    <string name="overview_second_sensor_ready">Ready to switch</string>
+    <string name="overview_second_sensor_readings" comment="%1$d=number of valid glucose readings the pre-soak sensor has sent so far. Example: Readings: 12">Readings: %1$d</string>
+    <string name="overview_second_sensor_switch" comment="Button: the loop uses the pre-soak sensor from now on">Switch</string>
+    <string name="overview_second_sensor_switch_confirm">Use the pre-soak sensor for the loop from now on? The loop stops using the sensor it uses now.</string>
+    <string name="overview_second_sensor_switch_ok">The loop now uses the pre-soak sensor.</string>
+    <string name="overview_second_sensor_switch_ok_connect_failed">The loop now uses the pre-soak sensor, but the connection to it could not be started. Keep the phone near the sensor and open the sensor status screen to check that readings come in.</string>
+    <string name="overview_second_sensor_switch_ok_sensor_unknown">The switch was made, but a step after it failed and the sensor in use could not be read back. Open the sensor status screen and check which sensor is in use.</string>
+    <string name="overview_second_sensor_switch_refused_absent">There is no pre-soak sensor to switch to. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_refused_not_settled">The pre-soak sensor has not settled long enough yet. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_refused_no_readings">The pre-soak sensor has not sent enough valid readings yet. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_refused_no_recent_reading">The pre-soak sensor has not sent a reading in the last minutes. Nothing was changed. Wait for its next reading and try again.</string>
+    <string name="overview_second_sensor_switch_refused_sensor_failed">The pre-soak sensor has failed or its session is over. Nothing was changed.</string>
+    <string name="overview_second_sensor_switch_error">Something went wrong during the switch. Open the sensor status screen and check which sensor is in use.</string>
 
 </resources>

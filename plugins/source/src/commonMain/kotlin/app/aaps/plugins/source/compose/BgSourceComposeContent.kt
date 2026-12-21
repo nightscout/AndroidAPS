@@ -10,7 +10,7 @@ import app.aaps.core.ui.compose.metroViewModel
  * This class is shared by all BG source plugins (Dexcom, xDrip, etc.) since they all
  * use the same UI to display blood glucose readings.
  */
-internal class BgSourceComposeContent(
+class BgSourceComposeContent(
     private val title: String
 ) : ComposablePluginContent {
 
