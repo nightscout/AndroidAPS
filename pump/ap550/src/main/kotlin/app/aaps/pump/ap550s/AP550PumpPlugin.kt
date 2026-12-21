@@ -193,7 +193,7 @@ class AP550PumpPlugin @Inject constructor(
         super.onStart()
         val intent = Intent(context, AP550ExecutionService::class.java)
         context.bindService(intent, mConnection, Context.BIND_AUTO_CREATE)
-        // The driver keeps its own 15 s wakeup chain, because WorkManager cannot go below 15 minutes
+        // The driver keeps its own 1 min wakeup chain, because WorkManager cannot go below 15 minutes
         // and a timer does not survive Doze. It runs only while this driver is the active pump.
         AP550KeepAliveReceiver.startAliveTask(context)
 

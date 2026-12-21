@@ -471,7 +471,7 @@ class AP550ExecutionService : MetroService() {
                     if (ap550Pump.paired && isConnected) {
                         // The status query talks to the pump, so it must go through CommandQueue and
                         // run one command at a time with bolus/temp basal. Update lastquerytime here
-                        // (as handleQueryPumpStatus did when called directly) so the 15 s keep-alive
+                        // (as handleQueryPumpStatus did when called directly) so the keep-alive
                         // alarm does not enqueue the same read again while it waits in the queue.
                         val lastQueryAgoMs = now - lastquerytime
                         lastquerytime = now

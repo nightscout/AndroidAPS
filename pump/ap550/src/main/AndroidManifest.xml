@@ -14,6 +14,10 @@
     <!-- Pairing can also be done by reading the QR code on the pump, which needs the camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- AP550KeepAliveReceiver schedules exact alarms on Android 12+; without this permission it
+         falls back to an inexact Doze-capable alarm. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="true" />
@@ -34,7 +38,7 @@
             android:enabled="true"
             android:exported="false" />
 
-        <!-- 15 s wakeup chain for the driver. Started and cancelled by AP550PumpPlugin. -->
+        <!-- 1 min wakeup chain for the driver. Started and cancelled by AP550PumpPlugin. -->
         <receiver
             android:name="app.aaps.pump.ap550s.receiver.AP550KeepAliveReceiver"
             android:enabled="true"
