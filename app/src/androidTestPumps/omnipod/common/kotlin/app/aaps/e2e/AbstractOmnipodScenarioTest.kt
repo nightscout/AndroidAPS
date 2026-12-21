@@ -54,9 +54,51 @@ abstract class AbstractOmnipodScenarioTest : AbstractPumpScenarioTest() {
         testGraphs.uiInteraction.stopAlarm("scenario end")
     }
 
+    /**
+     * A temp basal that is cancelled before its first pulse gives nothing: a real Dash pod (2026-12-20) counts each temp
+     * basal from its command, and the basal does not make it up. AAPS counts the time at the temp basal rate, so the
+     * pod falls behind by almost one pulse each time. The driver must make that up with basal corrections of one pulse,
+     * and must not give more than the pod fell behind.
+     *
+     * Omnipod 5 runs on the same pod emulator. Its pulse timing was compared with a real Dash pod only, so for Omnipod 5
+     * this checks the driver with a pod that acts as a Dash pod.
+     *
+     * Takes some minutes: the pod gives its pulses by the phone's clock.
+     */
+    @Test
+    fun aTempBasalCancelledBeforeItsFirstPulseIsMadeUpByBasalCorrections() {
+        scenario.bringUp()
+        scenario.pair()
+        val before = scenario.control.state().boluses.size
+
+        repeat(CYCLES) {
+            assertWithMessage("temp basal").that(scenario.tempBasal(CORRECTION_TEMP_BASAL_RATE, 30).success).isTrue()
+            val rate = checkNotNull(scenario.control.state().tempBasal?.absolute) { "No temp basal on the pod" }
+            // One pulse of 0.05 U at this rate takes this long. Cancel a little before it.
+            val pulseMs = (PULSE_UNITS / rate * HOUR_MS).toLong()
+            Thread.sleep(pulseMs - CANCEL_BEFORE_PULSE_MS)
+            assertWithMessage("cancel").that(scenario.cancelTempBasal().success).isTrue()
+        }
+        scenario.awaitTrue("a basal correction", CORRECTION_TIMEOUT_MS) {
+            scenario.readStatus()
+            scenario.control.state().boluses.size > before
+        }
+
+        val corrections = scenario.control.state().boluses.drop(before)
+        corrections.forEach { assertWithMessage("a correction is one pulse").that(it).isWithin(0.001).of(PULSE_UNITS) }
+        assertWithMessage("no more corrections than the pod fell behind").that(corrections.size).isAtMost(CYCLES)
+    }
+
     private companion object {
 
         const val PULSE_UNITS = 0.05
         const val FAULT_WAIT_MS = 90_000L
+
+        const val CYCLES = 3
+        const val CORRECTION_TEMP_BASAL_RATE = 2.0
+        const val HOUR_MS = 3_600_000.0
+        const val CANCEL_BEFORE_PULSE_MS = 10_000L
+        /** The driver waits 2 minutes between two corrections. */
+        const val CORRECTION_TIMEOUT_MS = 5 * 60_000L
     }
 }
