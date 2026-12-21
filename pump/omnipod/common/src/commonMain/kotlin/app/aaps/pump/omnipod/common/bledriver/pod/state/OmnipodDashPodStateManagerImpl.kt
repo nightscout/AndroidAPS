@@ -811,8 +811,12 @@ class OmnipodDashPodStateManagerImpl(
             ).toInt().toShort()
         }
 
-        updateBasalExpected(now)
-        
+        // A pod with a fault gives no insulin any more, so the basal it should give stays as it is. Else the basal drift
+        // shows a shortfall that grows with the profile basal and is not real. This also leaves out the time from the last
+        // read until the fault: no basal correction is given on such a pod (needsBasalCorrection). The status of this
+        // answer, because podState.podStatus is still the one of the answer before.
+        if (podStatus != PodStatus.ALARM && podStatus != PodStatus.DEACTIVATED) updateBasalExpected(now)
+
         // Update bolus pulses delivered (exclude basal corrections)
         podState.bolusPulsesDelivered = podState.bolusPulsesDelivered?.let {
             podState.pulsesDelivered

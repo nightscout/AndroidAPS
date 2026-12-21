@@ -1,7 +1,9 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
+import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
@@ -199,8 +201,32 @@ class DashScenarioTest : AbstractPumpScenarioTest() {
             .that(abs(pump.basalDrift())).isLessThan(2 * PULSE_UNITS)
     }
 
+    /**
+     * A pod with a fault gives no insulin, so the basal it should give stays as it is. A real Dash pod (2026-12-20) showed
+     * a shortfall after its fault that grew with the profile basal, and was not real. Takes some minutes: the basal grows
+     * with the phone's clock.
+     */
+    @Test
+    fun aPodWithAFaultAddsNoExpectedBasal() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("the pod gets an occlusion").that(scenario.control.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        scenario.readStatusOnNewLink()
+        val atFault = pump.basalDrift()
+
+        // At the test basal rate the basal grows by more than 0.01 U in this time.
+        Thread.sleep(FAULT_WAIT_MS)
+        scenario.readStatus()
+
+        assertWithMessage("basal difference after ${FAULT_WAIT_MS / 1000} s on a pod with a fault")
+            .that(pump.basalDrift()).isWithin(0.001).of(atFault)
+        // The alarm screen or its notification would stay into the next test.
+        testGraphs.uiInteraction.stopAlarm("scenario end")
+    }
+
     private companion object {
 
+        const val FAULT_WAIT_MS = 90_000L
         const val BOLUS = 0.5
         const val STOPPED_BOLUS = 2.0
         const val POD_STOPS_AT = 0.5
