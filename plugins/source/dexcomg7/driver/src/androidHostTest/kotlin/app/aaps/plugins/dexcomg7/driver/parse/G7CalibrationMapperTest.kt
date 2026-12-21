@@ -114,4 +114,29 @@ class G7CalibrationMapperTest {
         assertThat(s.remainingMs).isEqualTo(22L * 60_000L)
         assertThat(s.endsAtEpochMs).isEqualTo(1_000_000L + 22L * 60_000L)
     }
+
+    @Test
+    fun `a warm-up past its length has no time left and does not count down again`() {
+        // The sensor gave 27 min, and it still warms up at 27 min 5 s.
+        val s = G7CalibrationMapper.toWarmupState(
+            state = G7CalibrationState.WarmingUp,
+            nowMs = 1_000_000L,
+            sessionAgeSeconds = 27 * 60 + 5,
+            warmupMs = 27L * 60_000L,
+        )
+        assertThat(s.phase).isEqualTo(G7WarmupState.Phase.WARMING)
+        assertThat(s.remainingMs).isEqualTo(0L)
+        assertThat(s.endsAtEpochMs).isEqualTo(1_000_000L)
+    }
+
+    @Test
+    fun `a warm-up without a session age counts down the full length`() {
+        val s = G7CalibrationMapper.toWarmupState(
+            state = G7CalibrationState.WarmingUp,
+            nowMs = 1_000_000L,
+            warmupMs = 27L * 60_000L,
+        )
+        assertThat(s.phase).isEqualTo(G7WarmupState.Phase.WARMING)
+        assertThat(s.endsAtEpochMs).isEqualTo(1_000_000L + 27L * 60_000L)
+    }
 }
