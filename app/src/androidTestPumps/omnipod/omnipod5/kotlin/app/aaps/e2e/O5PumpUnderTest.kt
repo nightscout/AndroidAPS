@@ -10,6 +10,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDrift
 import app.aaps.pump.omnipod.omnipod5.di.O5Accessors
 import app.aaps.pump.omnipod.omnipod5.ui.wizard.compose.O5OmnipodWizardViewModel
 
@@ -32,6 +33,9 @@ class O5PumpUnderTest : AbstractOmnipodPumpUnderTest<O5OmnipodWizardViewModel>(O
     override fun nextNumberIsTheLastProgrammingNumber(): Boolean = accessors.o5PodStateManager.let { state ->
         state.sequenceNumberOfLastProgrammingCommand?.let { (state.msgSequenceNumber.toInt() and 0x0f) == (it.toInt() and 0x0f) } == true
     }
+
+    /** The basal the pod gave minus the basal it should have given, as the driver counts it. */
+    fun basalDrift(): Double = accessors.o5PodStateManager.basalDrift
 
     override fun restoreEmulator(saved: ByteArray, emulators: PumpEmulators) {
         emulators.getOrCreate(PodEmulator.KEY_OMNIPOD_5) { PodEmulator.restore(saved, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5) }

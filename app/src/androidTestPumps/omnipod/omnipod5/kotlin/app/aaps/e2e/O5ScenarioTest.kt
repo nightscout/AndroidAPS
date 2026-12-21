@@ -8,7 +8,6 @@ import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.di.testGraphs
-import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
@@ -19,13 +18,15 @@ import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The Omnipod 5 driver against its emulator, through the real command queue. See [AbstractPumpScenarioTest]. */
+/** The Omnipod 5 driver against its emulator, through the real command queue. See [AbstractOmnipodScenarioTest]. */
 @RunWith(AndroidJUnit4::class)
-class O5ScenarioTest : AbstractPumpScenarioTest() {
+class O5ScenarioTest : AbstractOmnipodScenarioTest() {
 
     private lateinit var pump: O5PumpUnderTest
 
     override fun pumpUnderTest(): PumpUnderTest = O5PumpUnderTest().also { pump = it }
+
+    override fun basalDrift(): Double = pump.basalDrift()
 
     @Ignore("A pod has no buttons: it gives a bolus only from the app")
     @Test

@@ -60,6 +60,22 @@ class O5BolusAccountingTest : TestBase() {
         it.pendingDoseCommand = pending()
     }
 
+    /**
+     * The app is killed after the bolus started and before the first status read, and starts again. The first status
+     * read after the restart must count the pulses until then as bolus. A real Dash pod (2026-12-21) counted them as
+     * basal, because its record of the bolus was not stored yet.
+     */
+    @Test
+    fun `a restart before the first status of a bolus counts its pulses as bolus`() {
+        started(persisted = true)
+
+        val state = manager(persisted = true)
+        state.updateFromDefaultStatusResponse(status(126, 4))
+
+        assertThat(state.cumulativeBolusPulsesDelivered).isEqualTo(26.toShort())
+        assertThat(state.basalPulsesDelivered).isEqualTo(100.toShort())
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
     fun `active and repeated status add only bolus progress and leave concurrent basal in basal`(persisted: Boolean) {
