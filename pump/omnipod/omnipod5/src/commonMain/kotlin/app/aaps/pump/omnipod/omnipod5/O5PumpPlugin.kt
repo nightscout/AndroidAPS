@@ -89,7 +89,6 @@ import app.aaps.pump.omnipod.common.history.data.BasalValuesRecord
 import app.aaps.pump.omnipod.common.history.data.BolusRecord
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
-import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
@@ -220,7 +219,7 @@ class O5PumpPlugin @Inject constructor(
     // A settings export holds only the keys listed here. The pod state must be in it, as on Dash: without it a restore
     // on a new phone loses the running pod. The registration data is listed too, but it is not exportable.
     ownPreferences = OmnipodBooleanPreferenceKey.entries + OmnipodIntPreferenceKey.entries +
-        DashBooleanPreferenceKey.entries + O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
+        O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, OwnDatabasePlugin, PluginConstraints {
 
