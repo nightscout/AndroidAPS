@@ -549,7 +549,11 @@ rings because of it (decided 2026-11-21: acceptable).
   severity would ring, for 5 seconds, and nothing while an alarm is sounding (the player plays one sound at a time).
   Changed 2026-11-26: the user asked for the test, so it sounds also in Do Not Disturb with the override off (it was
   quiet then, with no word why), and on a row set to Vibrate it vibrates. Test buttons: per kind in Alert kinds (as
-  an alarm), and in the rule dialog (at the severity picked there). The sound names moved from `:implementation` to `:core:interfaces`
+  an alarm), and in the rule dialog (at the severity picked there). Changed 2026-12-22: the test of an alarm (CRITICAL)
+  also shows as an alarm, with its notification on the phone and the alarm on the watch (`Alerts.TEST_KEY`). Before,
+  only its sound played, so Low, Urgent low and Missed readings showed nothing, while a WARNING test showed its
+  notification. Silence or a swipe on the watch ends the test. A new test ends the one before. The watch gets no stop
+  when a real alarm started during the test. The sound names moved from `:implementation` to `:core:interfaces`
   (`AlarmSound.title`). 2e-2: on Android any sound of the phone (the system ringtone picker, "Sound of the phone…";
   `AlertSound.Ringtone` with its uri and name). The alarm player plays it and falls back to the alert's own sound
   when it cannot be opened or fails while playing (deleted, or a file in the phone's storage the app may not read):
