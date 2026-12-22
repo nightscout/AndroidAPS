@@ -3,13 +3,15 @@ package app.aaps.pump.ap550s.database
 import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.Index
-import androidx.room.PrimaryKey
 import app.aaps.core.ui.compose.pump.PumpHistoryRecord
 
-@Entity(tableName = TABLE_AP550_HISTORY,
-        indices = [Index("code", "timestamp")])
+@Entity(
+    tableName = TABLE_AP550_HISTORY,
+    primaryKeys = ["timestamp", "code"],
+    indices = [Index("code", "timestamp")]
+)
 data class Ap550HistoryRecord(
-    @PrimaryKey override var timestamp: Long,
+    override var timestamp: Long,
     override var code: Byte = 0x0F,
     override var value: Double = 0.0,
     override var bolusType: String = "None",
