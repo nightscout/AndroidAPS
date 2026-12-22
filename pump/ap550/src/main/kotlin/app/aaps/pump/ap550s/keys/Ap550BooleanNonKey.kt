@@ -13,12 +13,10 @@ enum class Ap550BooleanNonKey(
     /**
      * Emulate a temp basal above the base rate with an extended bolus.
      *
-     * The key string is shared with the Dana drivers on purpose - this is the same switch, and the
-     * legacy driver stored it under the same key. It is a non-preference key here because the old
-     * `pref_ap550.xml` had the switch commented out: the AP550 screen never offered it. The default
-     * is false, which is what the old `sp.getBoolean("danar_useextended", false)` read.
+     * This is a non-preference key because the old `pref_ap550.xml` had the switch commented out:
+     * the AP550 screen never offered it. The default is false.
      */
-    UseExtended("danar_useextended", false),
+    UseExtended("ap550_use_extended", false),
 
     /**
      * The pump's basal profile does not match what AAPS wants it to be.
