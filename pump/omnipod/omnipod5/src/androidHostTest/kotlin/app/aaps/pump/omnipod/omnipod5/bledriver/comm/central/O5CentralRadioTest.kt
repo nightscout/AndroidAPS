@@ -21,7 +21,6 @@ import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -119,18 +118,6 @@ class O5CentralRadioTest {
 
         assertThat(radio.deviceManager.ensureBondedIfRequired(ADDRESS)).isTrue()
 
-        assertThat(bondState()).isEqualTo(BondState.NONE)
-    }
-
-    @Test
-    fun `a bond that an older version made stays at a connect and goes with the pod`() {
-        central.add(newPod(ADDRESS))
-        runBlocking { central.bonding.createBond(DeviceId(ADDRESS), 1.seconds) }
-
-        radio.deviceManager.ensureBondedIfRequired(ADDRESS)
-        assertThat(bondState()).isEqualTo(BondState.BONDED)
-
-        radio.deviceManager.removeBond(ADDRESS)
         assertThat(bondState()).isEqualTo(BondState.NONE)
     }
 

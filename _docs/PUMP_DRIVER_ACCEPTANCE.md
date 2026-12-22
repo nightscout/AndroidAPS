@@ -361,7 +361,6 @@ Known exceptions in drivers that are in the tree now:
 - **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
   - Omnipod 5, the last hour of a pod: the two alerts at 79 hours and "Pod Expired" at 80 hours. They were seen on a pod
     simulator (2026-12-16), and on a real Dash pod.
-  - Omnipod 5, D10: that the bond goes with the pod. No Omnipod 5 pod had a bond. Seen on a real Dash pod (2026-12-13).
   - A dose command whose answer is lost (D7, D8): it cannot be made on a real pod. The emulator and the unit tests cover
     it.
   - The second connect of a deactivation when the first one fails, and the second connect when the service list is empty

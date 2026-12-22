@@ -23,9 +23,9 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import kotlin.time.Duration
 
 /**
- * The radio of the Omnipod 5 driver on Bluetooth version 2: the scan, the removal of a bond and the link all go
- * through one [BleCentral]. That is the phone's central, or one with no radio that holds the emulated pod, so the
- * driver cannot tell an emulated pod from a real one.
+ * The radio of the Omnipod 5 driver on Bluetooth version 2: the scan and the link go through one [BleCentral]. That is
+ * the phone's central, or one with no radio that holds the emulated pod, so the driver cannot tell an emulated pod from
+ * a real one.
  */
 class O5CentralRadio(
     private val central: BleCentral,
@@ -37,10 +37,7 @@ class O5CentralRadio(
     private val scanDuration: Duration = CentralBleDeviceManager.SCAN_DURATION
 ) : O5Radio {
 
-    /**
-     * No bond is asked for: the bonding setting is for Dash. A bond from an older version stays while its pod runs, and
-     * is removed with the pod.
-     */
+    /** The driver does not bond with a pod: the bonding setting is for Dash. */
     override val deviceManager: BleDeviceManager =
         CentralBleDeviceManager(central, aapsLogger, preferences, scanDuration, bondingSupported = false)
 

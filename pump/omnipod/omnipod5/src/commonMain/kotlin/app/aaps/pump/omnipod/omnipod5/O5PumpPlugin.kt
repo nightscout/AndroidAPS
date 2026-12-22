@@ -351,12 +351,10 @@ class O5PumpPlugin @Inject constructor(
 
     /**
      * Drops a pod the user discards, as one that does not answer any more. A removed pod gives nothing, so the 0 U/h
-     * record starts now and not at the next check, up to a minute later. The bond of the pod goes too, before the reset
-     * clears the address it needs. A deactivation does the same itself.
+     * record starts now and not at the next check, up to a minute later. A deactivation does the same itself.
      */
     fun removeDiscardedPod() {
         val podSerial = serialNumber()
-        bleManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
         // What the overview shows of the pod (the reservoir, the last bolus) goes with the pod.
@@ -2091,7 +2089,6 @@ class O5PumpPlugin @Inject constructor(
                 aapsLogger.info(LTag.PUMP, "O5 the pod answered the deactivation with its alarm status: it is deactivated")
             }
             val podSerial = serialNumber()
-            bleManager.removeBond()
             podStateManager.reset()
             runBlocking { history.recordSuccess(OmnipodCommandType.DEACTIVATE_POD) }
             omnipodAlerts.podRemoved()
