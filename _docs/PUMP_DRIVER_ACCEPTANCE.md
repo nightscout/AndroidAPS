@@ -358,6 +358,8 @@ Known exceptions in drivers that are in the tree now:
   - Both: a basal correction, then a bolus. The bolus is given in full (`063773672d`).
 - **Omnipod Dash and Omnipod 5, E2 and E6:** what the emulator does at the places marked `UNVERIFIED` (`PodEmulator`)
   was not seen on a real pod, for example a blockage during a bolus or a session after a lost pairing key.
+- **Omnipod 5, D10, the bond:** the driver never bonds with a pod, so it has no code to remove a bond. Omnipod Dash can
+  bond, and there the bond goes with the pod: seen on a real pod (2026-12-13).
 - **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
   - Omnipod 5, the last hour of a pod: the two alerts at 79 hours and "Pod Expired" at 80 hours. They were seen on a pod
     simulator (2026-12-16), and on a real Dash pod.
