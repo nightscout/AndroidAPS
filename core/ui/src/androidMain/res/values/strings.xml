@@ -95,6 +95,7 @@
     <string name="mute">Mute</string>
     <string name="alarm_silence_for" comment="Button on an alarm, in its notification and on the alarm screen. It stops the alarm on this phone for a time. %1$s=time, for example: 30 min">Silence for %1$s</string>
     <string name="alarm_silence_for_label" comment="Label on the alarm screen above a row of buttons with times (15 min, 30 min, 1 h). One tap stops the sound for that time and closes the screen.">Silence for</string>
+    <string name="alert_test_text" comment="Text under the name of an alarm, on the phone and on the watch, after the user tapped Test in the alert settings">This is a test. It stops in a few seconds.</string>
     <string name="pump_alert_action_failed">The pump did not confirm. Try again.</string>
     <string name="pump_alert_text" comment="Text of the card of a pump alarm. %1$s=title of the alarm, for example: Occlusion. %2$s=what to do, for example: Replace the patch.">%1$s\n%2$s</string>
     <string name="success">Success</string>

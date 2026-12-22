@@ -40,7 +40,9 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringNonKey
@@ -275,34 +277,78 @@ class AlertsImpl(
     }
 
     override fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean): Boolean {
-        val testAlert = Alert(kind = kind, key = TEST_KEY, severity = severity, title = kind.title, raisedAt = dateUtil.now())
+        val testAlert = Alert(
+            kind = kind, key = Alerts.TEST_KEY, severity = severity, title = kind.title, text = CoreUiStrings.alert_test_text, raisedAt = dateUtil.now()
+        )
         // A test must never stop a real alarm: the player plays one sound at a time. The check includes cards that are
         // not alerts, for example the card of a plugin that failed (#5702).
         if (notificationManager.notifications.value.soundingCard() != null) {
             aapsLogger.info(LTag.NOTIFICATION, "Alert test of ${kind.id} not played: an alarm is sounding")
             return false
         }
+        val critical = severity == AlertSeverity.CRITICAL
+        // Its end would cut the new one short. The watch is not told of the stop before a new alarm: the two messages
+        // can arrive in the other order, and then the new alarm is taken away
+        endTest(tellWatch = !critical)
         val (sound, ringtone) = lock.withLock { soundFor(testAlert) to ringtoneFor(testAlert) }
         // As a real alert: Vibrate rings where the phone can vibrate
         val vibrates = vibrate && platform.canVibrate
         aapsLogger.info(LTag.NOTIFICATION, "Alert test of ${kind.id}: $severity, $sound${ringtone?.let { ", ringtone $it" } ?: ""}${if (vibrates) ", vibrate" else ""}")
         // The user asked for the test: it sounds in Do Not Disturb too, or they would hear nothing and not know why
-        if (severity == AlertSeverity.CRITICAL) {
+        if (critical) {
             if (vibrates) soundPlayer.vibrate(sound, OWNER_TEST)
             else soundPlayer.play(sound, OWNER_TEST, breakThroughDnd = true, ringtoneUri = ringtone)
-            // Owner-scoped: a real alarm that started meanwhile took the player over and is not stopped here
-            appScope.launch {
+            // As a real alarm: its notification here and the alarm on the watch, so the user sees that it gets there.
+            // The watch shows Silence for an alarm with no answers, and that answer ends the test ([silence]).
+            platform.showTest(testAlert)
+            rxBus.send(
+                EventMobileToWear(
+                    EventData.AlarmRinging(
+                        testAlert.raisedAt,
+                        title = rh.gs(kind.title),
+                        status = rh.gs(CoreUiStrings.alert_test_text),
+                        canMute = false,
+                        vibrateOnly = vibrates,
+                        source = kind.source,
+                        key = Alerts.TEST_KEY
+                    )
+                )
+            )
+        } else platform.chime(testAlert, sound, ringtone, vibrateOnly = vibrates, breakThroughDnd = true)
+        testLock.withLock {
+            val number = ++testCount
+            // Its own test only: a timer that fires as a new test starts must not end the new one
+            val end = appScope.launch {
                 delay(Alerts.TEST_SECONDS * 1000L)
-                soundPlayer.stop(OWNER_TEST)
+                endTest(tellWatch = true, number = number)
             }
-        } else {
-            platform.chime(testAlert, sound, ringtone, vibrateOnly = vibrates, breakThroughDnd = true)
-            appScope.launch {
-                delay(Alerts.TEST_SECONDS * 1000L)
-                platform.withdrawn(kind.source, TEST_KEY)
-            }
+            runningTest = RunningTest(number, kind.source, onWatch = critical, end)
         }
         return true
+    }
+
+    /** The test that plays now: its [number], the source of its kind, whether the watch shows it, and the timer that ends it. */
+    private class RunningTest(val number: Int, val source: String, val onWatch: Boolean, val end: Job)
+
+    private val testLock = AapsLock()
+    private var runningTest: RunningTest? = null
+    private var testCount = 0
+
+    /**
+     * Ends the test that plays, if there is one, or only test [number] when it is given: its sound, its notification
+     * and, when [tellWatch], its alarm on the watch. Not on the watch when a real alarm sounds now: the watch shows that
+     * alarm, and the notification list tells the watch when it stops.
+     */
+    private fun endTest(tellWatch: Boolean, number: Int? = null) {
+        val test = testLock.withLock {
+            runningTest?.takeIf { number == null || it.number == number }?.also { runningTest = null }
+        } ?: return
+        test.end.cancel()
+        // Owner-scoped: a real alarm that started meanwhile took the player over and is not stopped here
+        soundPlayer.stop(OWNER_TEST)
+        platform.withdrawn(test.source, Alerts.TEST_KEY)
+        if (tellWatch && test.onWatch && notificationManager.notifications.value.soundingCard() == null)
+            rxBus.send(EventMobileToWear(EventData.AlarmStopped(dateUtil.now())))
     }
 
     /**
@@ -613,6 +659,8 @@ class AlertsImpl(
      * telling them about something they have already read.
      */
     override fun silence(source: String, key: String, minutes: Int?) {
+        // The watch answers a test as it answers an alarm. A test is no alert: the answer ends it, and nothing is kept
+        if (key == Alerts.TEST_KEY) return endTest(tellWatch = true)
         val alert = lock.withLock { activeOrKeep(PendingTap(source, key, minutes, dismiss = false, at = dateUtil.now())) } ?: return
         if (minutes == null && alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
         change {
@@ -638,6 +686,7 @@ class AlertsImpl(
     }
 
     override fun dismiss(source: String, key: String) {
+        if (key == Alerts.TEST_KEY) return endTest(tellWatch = true)
         val alert = lock.withLock { activeOrKeep(PendingTap(source, key, minutes = null, dismiss = true, at = dateUtil.now())) } ?: return
         if (alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
         val (dismissed, until) = change {
@@ -1545,9 +1594,6 @@ class AlertsImpl(
 
         /** The owner of a test sound: its stop never stops a real alarm. */
         const val OWNER_TEST = "alert-test"
-
-        /** The key of a test chime. */
-        const val TEST_KEY = "test"
 
         /** How long an answer tapped for an alert not raised yet waits for its raise. */
         const val PENDING_TAP_MINUTES = 2
