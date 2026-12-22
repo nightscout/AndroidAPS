@@ -904,6 +904,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Einstellungen exportiert</string>
     <string name="export_result_message_failed">Export der Einstellungen FEHLGESCHLAGEN!</string>
+    <string name="export_result_message_cloud_failed">Einstellungen wurden lokal exportiert, aber Export in den Cloud-Speicher ist FEHLGESCHLAGEN!</string>
+    <string name="export_result_message_local_failed">Einstellungen in den Cloud-Speicher exportiert, aber der lokale Export ist FEHLGESCHLAGEN!</string>
     <string name="export_result_message_about_to_expire">Einstellungen exportiert: Das Passwort läuft bald ab. Exportiere die Einstellungen manuell und gib das Passwort erneut ein.</string>
     <string name="export_result_message_expired">Einstellungsexport abgebrochen: Passwort abgelaufen. Exportiere die Einstellungen manuell und gib das Passwort erneut ein!</string>
     <string name="export_result_message_disabled">Warnung (Automatisierung): Export der Einstellungen nicht aktiviert!</string>
