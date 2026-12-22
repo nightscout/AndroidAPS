@@ -811,12 +811,8 @@ class OmnipodDashPodStateManagerImpl(
             ).toInt().toShort()
         }
 
-        // A pod with a fault gives no insulin any more, so the basal it should give stays as it is. Else the basal drift
-        // shows a shortfall that grows with the profile basal and is not real. This also leaves out the time from the last
-        // read until the fault: no basal correction is given on such a pod (needsBasalCorrection). The status of this
-        // answer, because podState.podStatus is still the one of the answer before.
-        if (podStatus != PodStatus.ALARM && podStatus != PodStatus.DEACTIVATED) updateBasalExpected(now)
-
+        updateBasalExpected(now)
+        
         // Update bolus pulses delivered (exclude basal corrections)
         podState.bolusPulsesDelivered = podState.bolusPulsesDelivered?.let {
             podState.pulsesDelivered
@@ -850,6 +846,12 @@ class OmnipodDashPodStateManagerImpl(
 
     override fun updateBasalExpected(now: Long) {
         lock.withLock {
+            // A pod with a fault gives no insulin any more. After AAPS has stored the fault, the basal that the pod should
+            // give does not grow. Else the basal drift shows a shortfall that grows with the profile basal for as long as
+            // the pod stays connected. The answer that reports the fault still adds the basal up to that answer, as AAPS
+            // also counts the basal until it sees the fault: in updatePodState, podState.podStatus is then still the one
+            // of the answer before. No basal correction is given on such a pod (needsBasalCorrection).
+            if (isPodKaput) return
             val start = podState.basalExpectedUpdatedAt ?: podState.lastUpdatedSystem
             val end = maxOf(start, now)
             if (end != now) {

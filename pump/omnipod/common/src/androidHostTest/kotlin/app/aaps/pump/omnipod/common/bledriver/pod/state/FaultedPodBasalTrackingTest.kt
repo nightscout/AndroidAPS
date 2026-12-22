@@ -14,9 +14,12 @@ import org.mockito.Mock
 import java.util.EnumSet
 
 /**
- * The basal tracking on a pod with a fault. Such a pod gives no insulin any more, so the basal it should give does not
- * grow. A basal correction is not given on it (see `needsBasalCorrection`), but the log showed a shortfall that grew
- * with the profile basal, which is not real.
+ * The basal tracking on a pod with a fault. Such a pod gives no insulin any more, so after AAPS has stored the fault the
+ * basal it should give does not grow. A basal correction is not given on it (see `needsBasalCorrection`), but the log
+ * showed a shortfall that grew with the profile basal, which is not real.
+ *
+ * How the answer that reports the fault itself counts is not checked here. It adds the basal up to that answer, see
+ * `updateBasalExpected`.
  *
  * Seen on a real Dash pod (2026-12-20): after an occlusion fault the basal drift showed -0.37 U after 4.5 hours.
  */
@@ -62,20 +65,23 @@ class FaultedPodBasalTrackingTest : TestBase() {
     }
 
     @Test
-    fun `the answer that reports the fault adds no expected basal`() {
+    fun `later answers of a pod with a fault add no expected basal`() {
+        answer(PodStatus.ALARM, DeliveryStatus.SUSPENDED)
+        val atFault = checkNotNull(sut.podState.basalExpected) { "No expected basal after the fault" }
+        sut.podState.basalExpectedUpdatedAt = System.currentTimeMillis() - 3 * HOUR_MS
+
         answer(PodStatus.ALARM, DeliveryStatus.SUSPENDED)
 
-        assertWithMessage("expected basal after the answer with the fault").that(sut.podState.basalExpected).isWithin(0.001).of(EXPECTED)
+        assertWithMessage("expected basal 3 hours after the fault").that(sut.podState.basalExpected).isWithin(0.001).of(atFault)
     }
 
     @Test
-    fun `later answers of a pod with a fault add no expected basal`() {
-        answer(PodStatus.ALARM, DeliveryStatus.SUSPENDED)
-        sut.podState.lastUpdatedSystem = System.currentTimeMillis() - 3 * HOUR_MS
+    fun `an update of the expected basal outside a status read adds nothing on a pod with a fault`() {
+        sut.podState.podStatus = PodStatus.ALARM
 
-        answer(PodStatus.ALARM, DeliveryStatus.SUSPENDED)
+        sut.updateBasalExpected(System.currentTimeMillis())
 
-        assertWithMessage("expected basal 3 hours after the fault").that(sut.podState.basalExpected).isWithin(0.001).of(EXPECTED)
+        assertWithMessage("expected basal 3 hours after the last read").that(sut.podState.basalExpected).isWithin(0.001).of(EXPECTED)
     }
 
     private companion object {
