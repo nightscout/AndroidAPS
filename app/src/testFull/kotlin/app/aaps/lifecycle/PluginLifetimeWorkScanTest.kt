@@ -302,6 +302,17 @@ class PluginLifetimeWorkScanTest {
                 "actual harm here, because it is the only record that the correction worked. Cancelling would " +
                 "not stop the delivery anyway; the command is already in the queue by then. This is the site " +
                 "that rules out a per-enable pluginScope for this driver."
+        ),
+        "AP550PumpPlugin.kt#onStart" to Site(
+            1,
+            "readStatus(device_changed) after the paired serial number changes. A status read, no dosing; " +
+                "the command is queued before the await, so a cancel only abandons the answer. " +
+                "Same shape as DanaRSPlugin#changePump. SAFE to abandon."
+        ),
+        "AP550PumpPlugin.kt#activeProfileCancelTempBasal" to Site(
+            1,
+            "messageDeps.awaitPendingMessageSync() then pumpSync.syncStopTemporaryBasalWithPumpId(...) - " +
+                "a local DB write only, no commandQueue call and no pump/BLE traffic. SAFE to abandon."
         )
     )
 
