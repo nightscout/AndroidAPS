@@ -906,6 +906,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">設定已匯出</string>
     <string name="export_result_message_failed">設定匯出失敗!</string>
+    <string name="export_result_message_cloud_failed">設定已匯出至本機，但匯出至雲端儲存空間失敗！</string>
+    <string name="export_result_message_local_failed">設定已匯出至雲端儲存空間，但匯出至本機失敗！</string>
     <string name="export_result_message_about_to_expire">設定已匯出: 密碼即將過期。請手動匯出並（重新）輸入密碼。</string>
     <string name="export_result_message_expired">設定匯出已取消：密碼已逾期。請手動匯出，並重新輸入密碼！</string>
     <string name="export_result_message_disabled">警告（自動化）: 設定匯出未啟用!</string>
