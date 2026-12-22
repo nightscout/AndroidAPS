@@ -7,8 +7,7 @@ import app.aaps.pump.ap550s.R
 /**
  * Boolean settings shown on the AP550 preference screen.
  *
- * The stored key strings are copied from the old `pref_ap550.xml` so an existing install keeps its
- * values after the move to the preference system.
+ * Stored keys use the `ap550_` prefix, matching the rest of the AP550 keys.
  */
 enum class Ap550BooleanKey(
     override val key: String,
@@ -22,7 +21,7 @@ enum class Ap550BooleanKey(
      * The pump itself only understands percentages, so this only changes what AAPS sends and shows.
      * Default true because the pump model is a percent pump - see `PumpType.AP550S`.
      */
-    BasalIsPercent("Visualize_basal_percent", true, titleResId = R.string.ap550_basal_is_percent_title);
+    BasalIsPercent("ap550_basal_is_percent", true, titleResId = R.string.ap550_basal_is_percent_title);
 
     override val title: TextRef = TextRef.AndroidRes(titleResId)
 }

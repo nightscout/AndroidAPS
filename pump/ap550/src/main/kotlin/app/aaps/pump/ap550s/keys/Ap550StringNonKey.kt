@@ -13,29 +13,26 @@ enum class Ap550StringNonKey(
 ) : StringNonPreferenceKey {
 
     /** Bluetooth device name of the paired pump, as chosen on the pairing screen. */
-    BtDeviceName("pref_ap550_bt_device_name", ""),
+    BtDeviceName("ap550_bt_device_name", ""),
 
     /** Bluetooth address of the paired pump. */
-    MacAddress("pref_ap550_mac_address", ""),
+    MacAddress("ap550_mac_address", ""),
 
     /** Serial number read from the paired pump. */
-    SerialNumber("pref_ap550_ser_number", ""),
+    SerialNumber("ap550_serial_number", ""),
 
     /**
      * Pairing code shown on the pump and typed in once. The authentication handshake sends it again
      * after a pump restart, so it is kept for as long as the pump is paired.
-     *
-     * The key is the wording the old screen used, not a `pref_...` name, so the code keeps being
-     * found under the storage key it was always written to.
      */
-    PairingCode("Please input pairing code", ""),
+    PairingCode("ap550_pairing_code", ""),
 
     /** Last date (yyyy-MM-dd) the pump TDD was fetched successfully. */
-    LastPumpTddSyncDate("last_pump_tdd_sync_date", ""),
+    LastPumpTddSyncDate("ap550_last_pump_tdd_sync_date", ""),
 
     /** Raw JSON of the pump TDD records, uploaded to the cloud. */
-    CloudPumpTddRaw("cloud_pump_tdd_raw", ""),
+    CloudPumpTddRaw("ap550_cloud_pump_tdd_raw", ""),
 
     /** Serial number of the pump whose temp basal was running when the link dropped. */
-    TempBasalRunningSerialNumber("serialNumber_temp_basal_running_after_disconnect", ""),
+    TempBasalRunningSerialNumber("ap550_temp_basal_running_serial_number", ""),
 }

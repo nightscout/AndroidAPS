@@ -32,18 +32,18 @@ enum class Ap550BooleanNonKey(
      */
     BasalProfileMismatch("ap550_basal_profile_mismatch", true),
 
-    /** Whether the pump's log index has been fetched already. Legacy raw key "IsGetLogIndex". */
-    IsGetLogIndex("IsGetLogIndex", false),
+    /** Whether the pump's log index has been fetched already. */
+    IsGetLogIndex("ap550_is_get_log_index", false),
 
     /**
      * When true, the driver reads one additional temp-basal history entry right after a reconnect,
      * to catch the basal the pump ran while the link was down.
      */
-    IsTempBasalRunningAfterDisconnect("is_temp_basal_running_after_disconnect", false),
+    IsTempBasalRunningAfterDisconnect("ap550_is_temp_basal_running_after_disconnect", false),
 
-    /** Whether the bolus/temp-basal log index has been fetched already. Legacy raw key. */
-    IsGetBolusTempbasalLogIndex("IsGetBolusTempbasalLogIndex", false),
+    /** Whether the bolus/temp-basal log index has been fetched already. */
+    IsGetBolusTempbasalLogIndex("ap550_is_get_bolus_tempbasal_log_index", false),
 
     /** Whether the pump's basal profile matches the one AAPS wants to write. */
-    IsBasalSame("is_basal_same", false),
+    IsBasalSame("ap550_is_basal_same", false),
 }

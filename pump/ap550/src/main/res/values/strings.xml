@@ -124,18 +124,18 @@
     <string name="ap550_ble_config_bt_scan_summary" translatable="false">Search for nearby Bluetooth devices</string>
     <string name="ap550_ble_config_nearby_devices_with_status" comment="%1$s=scan state, e.g. Scanning or Scanning finished. Example: Nearby devices (Scanning)" translatable="false">Nearby devices (%1$s)</string>
 
-    <string name="key_ap550_mac_address" translatable="false">pref_ap550_mac_address</string>
-    <string name="key_ap550_ser_number" translatable="false">pref_ap550_ser_number</string>
-    <string name="key_ap550_bt_device_name" translatable="false">pref_ap550_bt_device_name</string>
+    <string name="key_ap550_mac_address" translatable="false">ap550_mac_address</string>
+    <string name="key_ap550_ser_number" translatable="false">ap550_serial_number</string>
+    <string name="key_ap550_bt_device_name" translatable="false">ap550_bt_device_name</string>
     <string name="ap550_ble_config_scan_scanning" translatable="false">Scanning</string>
     <string name="ap550_ble_config_scan_finished" translatable="false">Scanning finished</string>
-    <string name="last_get_basal_timestamp" translatable="false">last_get_basal_timestamp</string>
-    <string name="is_basal_same" translatable="false">is_basal_same</string>
-    <string name="is_temp_basal_running_after_disconnect" translatable="false">is_temp_basal_running_after_disconnect</string>
-    <string name="timestamp_temp_basal_running_after_disconnect" translatable="false">timestamp_temp_basal_running_after_disconnect</string>
-    <string name="disconnectTimestamp_temp_basal_running_after_disconnect" translatable="false">disconnectTimestamp_temp_basal_running_after_disconnect</string>
-    <string name="serialNumber_temp_basal_running_after_disconnect" translatable="false">serialNumber_temp_basal_running_after_disconnect</string>
-    <string name="duration_temp_basal_running_after_disconnect" translatable="false">duration_temp_basal_running_after_disconnect</string>
+    <string name="last_get_basal_timestamp" translatable="false">ap550_last_get_basal_timestamp</string>
+    <string name="is_basal_same" translatable="false">ap550_is_basal_same</string>
+    <string name="is_temp_basal_running_after_disconnect" translatable="false">ap550_is_temp_basal_running_after_disconnect</string>
+    <string name="timestamp_temp_basal_running_after_disconnect" translatable="false">ap550_temp_basal_running_timestamp</string>
+    <string name="disconnectTimestamp_temp_basal_running_after_disconnect" translatable="false">ap550_temp_basal_running_disconnect_timestamp</string>
+    <string name="serialNumber_temp_basal_running_after_disconnect" translatable="false">ap550_temp_basal_running_serial_number</string>
+    <string name="duration_temp_basal_running_after_disconnect" translatable="false">ap550_temp_basal_running_duration</string>
 
 
     <string name="ap550_ble_config_scan_error" translatable="false">Scanning error: %1$d</string>
@@ -234,16 +234,16 @@
     <string name="resume_pump_injection">Resume pump Injection</string>
 
     <!-- Preference keys, read and written through the shared preference store -->
-    <string name="key_dcn_version" translatable="false"></string>
+    <string name="key_dcn_version" translatable="false">ap550_dcn_version</string>
     <string name="key_active_pump_serial_number" translatable="false">active_pump_serial_number</string>
-    <string name="key_ap550_basal_is_percent" translatable="false">Visualize_basal_percent</string>
+    <string name="key_ap550_basal_is_percent" translatable="false">ap550_basal_is_percent</string>
     <!-- Moved in from core/data keys.xml, so this module stays self-contained -->
     <string name="key_cloud_user_online_time" translatable="false">cloud_user_online_time</string>
     <string name="key_cloud_user_pump_offline_time" translatable="false">cloud_user_pump_offline_time</string>
     <string name="key_cloud_pump_tdd_pending" translatable="false">cloud_pump_tdd_pending</string>
-    <string name="key_last_pump_tdd_sync_date" translatable="false">last_pump_tdd_sync_date</string>
-    <string name="key_last_pump_tdd_fetch_attempt_time" translatable="false">last_pump_tdd_fetch_attempt_time</string>
-    <string name="key_cloud_pump_tdd_raw" translatable="false">cloud_pump_tdd_raw</string>
+    <string name="key_last_pump_tdd_sync_date" translatable="false">ap550_last_pump_tdd_sync_date</string>
+    <string name="key_last_pump_tdd_fetch_attempt_time" translatable="false">ap550_last_pump_tdd_fetch_attempt_time</string>
+    <string name="key_cloud_pump_tdd_raw" translatable="false">ap550_cloud_pump_tdd_raw</string>
 
     <!-- ============================================================
          English defaults for text that used to be Chinese-only.
