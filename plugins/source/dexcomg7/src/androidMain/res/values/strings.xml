@@ -11,6 +11,7 @@
     <string name="dexcom_g7_alert_ending_soon_text" comment="%1$s = date and time when the usable time of the sensor ends, e.g. 29.10.2026 14:05">The usable time of the CGM sensor ends at %1$s. Prepare a new sensor.</string>
     <string name="dexcom_g7_alert_sensor_issue">Sensor issue</string>
     <string name="dexcom_g7_alert_issue_text" comment="%1$s = time since when the sensor sends no usable value, e.g. 14:05">The CGM sensor sends no usable glucose value since %1$s. This often passes by itself. Check your glucose with a meter if you need to.</string>
+    <string name="dexcom_g7_alert_action_switch_to_presoak" comment="Button on the Sensor failed and Sensor ended alarms">Switch to pre-soak sensor</string>
     <string name="dexcom_g7_alert_switch_not_complete" comment="Title of an alarm: the pre-soak sensor is the sensor in use now, but a step after the switch failed">Sensor switch not complete</string>
     <string name="dexcom_g7_alert_watch_only">Phone lost the sensor</string>
     <string name="dexcom_g7_alert_watch_only_text" comment="%1$s = time of day the phone lost the sensor. Example: Since 16:05 the loop uses the readings of the watch.">Since %1$s the loop uses the readings of the watch. Keep the watch on you and near the phone.</string>
@@ -161,6 +162,7 @@
     <string name="dexcom_g7_presoak_settling_readings">Settling. A few more readings are needed.</string>
     <string name="dexcom_g7_presoak_ready_line">The pre-soak sensor is ready to switch</string>
     <string name="dexcom_g7_presoak_early_line">The pre-soak sensor already reads and can replace this one now. It has not settled yet.</string>
+    <string name="dexcom_g7_presoak_sensor_out_line">The pre-soak sensor can replace this one now, also before it reads.</string>
     <string name="dexcom_g7_presoak_cancel_title">Cancel the pre-soak?</string>
     <string name="dexcom_g7_presoak_cancel_message">AAPS forgets this sensor and the readings it has collected. To use the sensor later, start it again with its code.</string>
     <string name="dexcom_g7_staging_cancel">Cancel pre-soak</string>
@@ -171,6 +173,9 @@
     <string name="dexcom_g7_staging_promote_early_hint">Use this only if the sensor in use has stopped or has to be replaced now. The pre-soak sensor is reading, but it has not finished its 12 hour settling time.</string>
     <string name="dexcom_g7_staging_promote_early_confirm_title">Switch to a sensor that is not settled?</string>
     <string name="dexcom_g7_staging_promote_early_confirm_message">The pre-soak sensor is sending readings, but it has not finished its 12 hour settling time. Its readings can be less accurate for the first hours, so the loop may dose on values that are too high or too low. Only do this if the sensor in use has stopped or must be replaced now. This switches the loop\'s glucose source and cannot be undone.</string>
+    <string name="dexcom_g7_staging_promote_sensor_out">Switch to it now</string>
+    <string name="dexcom_g7_staging_promote_sensor_out_hint">The sensor in use has failed or ended. You can switch now, also while the pre-soak sensor warms up or has few readings. Its readings then go to the loop when they come.</string>
+    <string name="dexcom_g7_staging_promote_sensor_out_confirm_message">The sensor in use has failed or ended. The loop will use the pre-soak sensor from now on. It has not finished its 12 hour settling time, so its first readings can come later and be less accurate. This cannot be undone.</string>
     <string name="dexcom_g7_staging_promote_confirm">Switch</string>
     <string name="dexcom_g7_staging_promote_dismiss">Cancel</string>
     <string name="dexcom_g7_staging_promote_ok">The pre-soak sensor now feeds the loop.</string>
@@ -220,7 +225,8 @@
 
     <!-- The pre-soak sensor switches by itself -->
     <string name="staging_auto_promote_title">Switch to the pre-soak sensor automatically</string>
-    <string name="staging_auto_promote_summary">When the pre-soak sensor has been on the body for the set number of hours, it feeds the loop if its recent readings are good. The sensor in use is stopped. You can still switch by hand before that.</string>
+    <string name="staging_auto_promote_summary">When the pre-soak sensor has been on the body for the set number of hours, it feeds the loop if its recent readings are good. The sensor in use is stopped. If the sensor in use fails or ends before that, the switch is made at once. You can still switch by hand before that.</string>
+    <string name="staging_auto_promote_done_sensor_out">The sensor in use has failed or ended, so the pre-soak sensor now feeds the loop.</string>
     <string name="staging_auto_promote_hours_title">Hours before the automatic switch</string>
     <string name="staging_auto_promote_done" comment="%1$s=hours since the pre-soak sensor was applied, with unit. Example: The pre-soak sensor now feeds the loop. Automatic switch after 10 h.">The pre-soak sensor now feeds the loop. Automatic switch after %1$s.</string>
     <string name="dexcom_g7_staging_needs_reconnect">No recent reading. This sensor has to connect again before it can replace the one in use.</string>

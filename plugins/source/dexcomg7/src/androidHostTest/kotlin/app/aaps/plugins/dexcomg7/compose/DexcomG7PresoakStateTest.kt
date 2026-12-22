@@ -77,6 +77,25 @@ class DexcomG7PresoakStateTest {
         assertEquals(DexcomG7PromoteOffer.NONE, offer(StagingState.READY, silent))
     }
 
+    /** The sensor in use gives the loop nothing any more: any pre-soak sensor that has not failed can take over at once. */
+    @Test
+    fun whenTheSensorInUseIsOutTheSwitchIsOfferedAlsoInTheWarmup() {
+        fun out(state: StagingState, evidence: CgmStagingEvidence? = null, driver: G7WarmupState? = null) =
+            DexcomG7PresoakInput(state, evidence, driver = driver, sensorInUseOut = true)
+
+        assertEquals(DexcomG7PromoteOffer.SENSOR_OUT, DexcomG7PresoakState.offer(out(StagingState.WARMUP), NOW))
+        assertEquals(DexcomG7PromoteOffer.SENSOR_OUT, DexcomG7PresoakState.offer(out(StagingState.SETTLING, silent), NOW))
+        assertEquals(DexcomG7PromoteOffer.NONE, DexcomG7PresoakState.offer(out(StagingState.ABSENT), NOW))
+        val failed = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25)
+        assertEquals(DexcomG7PromoteOffer.NONE, DexcomG7PresoakState.offer(out(StagingState.WARMUP, driver = failed), NOW))
+
+        val switch = view(out(StagingState.WARMUP)).overview.primaryActions.single()
+        assertTrue(switch.enabled)
+        assertEquals("dexcom_g7_staging_promote_sensor_out", switch.label)
+        switch.onClick()
+        assertEquals("switch early=true", pressed)
+    }
+
     /** The switch is always there, so the user sees what comes, and it can be pressed only when the sensor can take over. */
     @Test
     fun theButtonsAreSwitchAndCancel() {

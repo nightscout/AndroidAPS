@@ -6,6 +6,7 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
+import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
@@ -237,6 +238,18 @@ class DexcomG7Plugin @Inject constructor(
     @Volatile
     private var sensorAlertsSessionStart = 0L
 
+    /**
+     * The sensor in use has failed or ended (its alert says "Sensor failed" or "Sensor ended"). It gives the loop no
+     * reading any more, so a switch to the pre-soak sensor loses nothing: see [promoteLocked]. Set by [refreshAlerts].
+     */
+    @Volatile
+    private var productionOut = false
+
+    /** The step on the "Sensor failed" and "Sensor ended" alerts while there is a pre-soak sensor to switch to. */
+    private val switchToPreSoakAction = AlertAction(DexcomG7Strings.dexcom_g7_alert_action_switch_to_presoak) {
+        promoteStagingToProduction(allowEarly = true) !is PromotionResult.Rejected
+    }
+
     /** The newest reading of the production sensor, for the calibration checks. */
     @Volatile
     private var lastProductionReading: G7GlucoseSample? = null
@@ -331,16 +344,37 @@ class DexcomG7Plugin @Inject constructor(
                 nowMs = now,
                 expiringLeadMs = DexcomG7AlertRaiser.ENDING_SOON_LEAD_MS,
             )
-            alertRaiser.update(
+            productionOut = state is CgmSensorAlertState.Failed || state is CgmSensorAlertState.Expired
+            // The automatic switch comes first: with it the user is told of the switch, not woken by an
+            // alarm that ends a moment later. When it does not happen, the alarm comes, see maybeAutoPromote.
+            if (!(productionOut && autoSwitchFirst(now))) alertRaiser.update(
                 state = state,
                 sensorAnswered = sensorAlerts.sensorAnswered || !sensorStored,
                 preSoakReadyAtMs = sensorAlerts.secondSensorReadyAtMs,
                 preSoakStartedAtMs = if (stagingPresent) stagingStore.loadSessionStart() else 0L,
+                switchToPreSoak = switchToPreSoakAction.takeIf { stagingPresent && !stagingFailed() },
                 nowMs = now,
             )
             alertRaiser.phoneLink(if (sensorStored) _bondRepair.value else G7BondRepairState.NONE, _feed.value, now)
         }
+        // Outside the lock: it reads the pre-soak buffer under its own lock.
+        if (productionOut) maybeAutoPromote()
     }
+
+    /**
+     * The automatic switch runs, or will run now, for a sensor in use that has failed or ended. Its alarm waits for it.
+     * Not after a try in the last [StagingAutoPromotion.RETRY_INTERVAL_MS]: a switch that did not happen must never keep
+     * the alarm away.
+     */
+    private fun autoSwitchFirst(nowMs: Long): Boolean =
+        stagingPresent && !stagingFailed() && preferences.get(DexcomG7BooleanKey.AutoPromote) &&
+            (autoPromoteLock.withLock { autoPromoteInFlight } || nowMs - lastAutoPromoteTryMs >= StagingAutoPromotion.RETRY_INTERVAL_MS)
+
+    /** The pre-soak sensor says that it has failed or that its session is over: it can never replace the sensor in use. */
+    private fun stagingFailed(): Boolean = stagingLastWarmup?.let { G7CalibrationState.of(it) }?.failed() == true
+
+    /** The sensor in use has failed or ended, so the switch to the pre-soak sensor needs fewer checks. For the screen. */
+    fun sensorInUseOut(): Boolean = productionOut
 
     /** Session start already checked by [healMissingSensorChange], so a deletion is not undone twice. */
     @Volatile
@@ -445,7 +479,10 @@ class DexcomG7Plugin @Inject constructor(
     @Volatile
     private var autoPromoteInFlight = false
 
-    /** Time of the last automatic try that was refused, see [StagingAutoPromotion.RETRY_INTERVAL_MS]. */
+    /**
+     * Time of the last automatic try that was refused, see [StagingAutoPromotion.RETRY_INTERVAL_MS]. For a sensor in use
+     * that has failed or ended, the time of every try: see [autoSwitchFirst].
+     */
     @Volatile
     private var lastAutoPromoteTryMs = 0L
 
@@ -1371,7 +1408,9 @@ class DexcomG7Plugin @Inject constructor(
     /**
      * SAFETY-CRITICAL: promote the staging
      * sensor to production — the ONLY action that changes the loop's glucose source. Guarded on
-     * [StagingState.READY]. On success: stops the old production sensor, resets the ingest dedup floor
+     * [StagingState.READY], or with [allowEarly] on recent readings. When the sensor in use has failed
+     * or ended, only a pre-soak sensor that has failed itself is refused: see [promoteLocked].
+     * On success: stops the old production sensor, resets the ingest dedup floor
      * (new EGV sequence space), migrates the staging identity into the production store (so a restart
      * durably resumes the promoted sensor), and hands the staging driver INSTANCE the production role
      * via [DexcomG7Host.promoteStagingInstance] — its live BLE link keeps feeding the loop
@@ -1396,36 +1435,43 @@ class DexcomG7Plugin @Inject constructor(
         // that feeds the loop: for up to thirty minutes after the failure its last reading is still
         // fresh enough for the checks below. A problem the sensor can come back from (noise, a
         // temporary problem) is not refused here; the reading checks below decide for it.
-        if (stagingLastWarmup?.let { G7CalibrationState.of(it) }?.failed() == true)
+        if (stagingFailed())
             return rejectPromotion(PromotionRejectReason.STAGING_SENSOR_FAILED, allowEarly)
-        if (stagingValidEgvCount < DexcomG7Staging.STAGING_MIN_VALID_EGV)
+        // The sensor in use has failed or ended: it gives the loop no reading any more. The checks below
+        // protect a working sensor from a worse one, so here they only keep the loop without glucose.
+        // The pre-soak sensor may still warm up or have few readings: its readings then go to the loop
+        // when they come, as those of a new sensor started without a pre-soak do.
+        val sensorInUseOut = productionOut
+        if (!sensorInUseOut && stagingValidEgvCount < DexcomG7Staging.STAGING_MIN_VALID_EGV)
             return rejectPromotion(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE, allowEarly)
         // Defense-in-depth: re-verify the REAL soak time from the trusted persisted start rather than
         // trusting the cached _stagingState — a stale start (e.g. cancel/restage) must never authorise
         // an under-soaked promotion onto the loop.
         val startMs = stagingStore.loadSessionStart()
         if (startMs <= 0L) return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
-        if (allowEarly) {
-            // The user knowingly gives up the soak (production sensor stopped early). The evidence
-            // gates stay: enough valid readings, and one of them recent — never a silent sensor.
-            if (!DexcomG7Staging.canPromoteEarly(stagingValidEgvCount, stagingLastValueAtMs, nowMs()))
+        if (!sensorInUseOut) {
+            if (allowEarly) {
+                // The user knowingly gives up the soak (production sensor stopped early). The evidence
+                // gates stay: enough valid readings, and one of them recent — never a silent sensor.
+                if (!DexcomG7Staging.canPromoteEarly(stagingValidEgvCount, stagingLastValueAtMs, nowMs()))
+                    return rejectPromotion(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE, allowEarly)
+            } else {
+                if (nowMs() - startMs < DexcomG7Staging.STAGING_MIN_SETTLE_MS)
+                    return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
+                if (_stagingState.value != StagingState.READY)
+                    return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
+            }
+            // A silent pre-soak must not replace the sensor that feeds the loop. The card is recomputed
+            // from the clock, so READY can be true with no recent reading. Thirty minutes is the gate
+            // for every promotion, the button and the automatic switch alike.
+            if (!DexcomG7Staging.readingFreshForPromotion(stagingLastValueAtMs, nowMs()))
                 return rejectPromotion(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE, allowEarly)
-        } else {
-            if (nowMs() - startMs < DexcomG7Staging.STAGING_MIN_SETTLE_MS)
-                return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
-            if (_stagingState.value != StagingState.READY)
-                return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
         }
-        // A silent pre-soak must not replace the sensor that feeds the loop. The card is recomputed
-        // from the clock, so READY can be true with no recent reading. Thirty minutes is the gate
-        // for every promotion, the button and the automatic switch alike.
-        if (!DexcomG7Staging.readingFreshForPromotion(stagingLastValueAtMs, nowMs()))
-            return rejectPromotion(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE, allowEarly)
 
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_PROMOTE: staging → production (by ${if (byAuto) "auto" else "user"}) early=$allowEarly " +
-                "soakMs=${nowMs() - startMs} egvCount=$stagingValidEgvCount",
+                "sensorInUseOut=$sensorInUseOut soakMs=${nowMs() - startMs} egvCount=$stagingValidEgvCount",
         )
         // The net must not ask for a link while the two instances are being swapped: it would ask the
         // instance that is about to be retired.
@@ -1452,6 +1498,8 @@ class DexcomG7Plugin @Inject constructor(
         // callbacks are guarded on [stagingPresent], so a reading still in flight can no longer
         // write `slot_warmup_done` / `slot_present` back into the file that is about to be cleared.
         stagingPresent = false
+        // The sensor that was out is retired. The next refreshAlerts reads the state of the new one.
+        productionOut = false
         stagingWarming = false
         stagingWarmupDone = false
         stagingAnswered = false
@@ -1659,15 +1707,22 @@ class DexcomG7Plugin @Inject constructor(
      * on [ioScope], never on the BLE thread that delivered the reading, and goes through the same
      * [promoteLocked] as the button, with all of its checks. Before the 12 hour settling time it uses
      * the button's "not settled" path.
+     *
+     * Also called by [refreshAlerts] while the sensor in use has failed or ended. Then it does not wait
+     * for the set hours or for good readings: the sensor in use gives the loop nothing any more. Its
+     * "Sensor failed" or "Sensor ended" alarm waits for this try ([autoSwitchFirst]), and comes when the
+     * switch does not happen.
      */
     private fun maybeAutoPromote() {
         // Named `askedAtMs`, not `nowMs`, so it cannot be mistaken for the `nowMs()` clock helper
         // that the rest of this file calls. One reading of the clock for the whole decision.
         val askedAtMs = nowMs()
+        if (!stagingPresent) return
         if (askedAtMs - lastAutoPromoteTryMs < StagingAutoPromotion.RETRY_INTERVAL_MS) return
         if (!preferences.get(DexcomG7BooleanKey.AutoPromote)) return
         val delayHours = preferences.get(DexcomG7IntKey.AutoPromoteHours)
         val startMs = stagingStore.loadSessionStart()
+        val sensorInUseOut = productionOut
         val decision = StagingAutoPromotion.decide(
             enabled = true,
             delayHours = delayHours,
@@ -1676,34 +1731,43 @@ class DexcomG7Plugin @Inject constructor(
             minRecentReadings = AUTO_PROMOTE_MIN_RECENT_READINGS,
             nowMs = askedAtMs,
         )
-        if (decision != StagingAutoPromotion.Decision.PROMOTE) return
+        if (!sensorInUseOut && decision != StagingAutoPromotion.Decision.PROMOTE) return
         // Before the claim: a stopped plugin switches nothing, and must not keep the claim.
         val scope = ioScope() ?: return
         val claimed = autoPromoteLock.withLock {
             if (autoPromoteInFlight) false else { autoPromoteInFlight = true; true }
         }
         if (!claimed) return
+        // Set before the try: if it does not switch, the next refresh raises the alarm that waited for it.
+        if (sensorInUseOut) lastAutoPromoteTryMs = askedAtMs
         scope.launch {
+            var switched = false
             try {
-                val allowEarly = askedAtMs - startMs < DexcomG7Staging.STAGING_MIN_SETTLE_MS
+                val allowEarly = sensorInUseOut || askedAtMs - startMs < DexcomG7Staging.STAGING_MIN_SETTLE_MS
                 aapsLogger.info(
                     LTag.BGSOURCE,
-                    "DEXCOM_G7_PROMOTE: auto switch asked delayHours=$delayHours soakMs=${askedAtMs - startMs} early=$allowEarly",
+                    "DEXCOM_G7_PROMOTE: auto switch asked delayHours=$delayHours soakMs=${askedAtMs - startMs} early=$allowEarly " +
+                        "sensorInUseOut=$sensorInUseOut",
                 )
                 // Not cancellable: a stop must not cut the exchange in half. It is a bounded piece
                 // of work that schedules nothing new.
                 val result = withContext(NonCancellable) {
                     promoteMutex.withLock { promoteLocked(allowEarly, byAuto = true) }
                 }
+                switched = result !is PromotionResult.Rejected
                 if (result is PromotionResult.Rejected) {
                     // Refused: the reason is already in the log, see rejectPromotion. Try again later.
                     lastAutoPromoteTryMs = nowMs()
                 } else if (result == PromotionResult.Ok) {
                     // After a follow-up step that failed the swap stays too, but that has an alert of its own.
-                    sensorAlertsLock.withLock { if (sensorAlertsRunning) alertRaiser.switchedByItself(delayHours, nowMs()) }
+                    sensorAlertsLock.withLock {
+                        if (sensorAlertsRunning) alertRaiser.switchedByItself(delayHours, sensorInUseOut, nowMs())
+                    }
                 }
             } finally {
                 autoPromoteLock.withLock { autoPromoteInFlight = false }
+                // The alarm of the sensor in use waited for this switch. Without the switch it comes now.
+                if (sensorInUseOut && !switched) refreshAlerts()
             }
         }
     }

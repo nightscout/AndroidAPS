@@ -25,6 +25,7 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7MacArbiter
+import app.aaps.plugins.dexcomg7.keys.DexcomG7BooleanKey
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.shared.tests.SharedPreferencesMock
 import app.aaps.shared.tests.TestBase
@@ -250,6 +251,109 @@ class DexcomG7PromotionOrderTest : TestBase() {
             .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
         assertThat(plugin.promoteStagingToProduction(allowEarly = true))
             .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    /** The sensor in use gives the loop nothing any more, so a pre-soak sensor in its warm-up is better than none. */
+    @Test
+    fun `when the sensor in use is out a pre-soak sensor in its warm-up takes over`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:41", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 0)
+        setPrivate("stagingLastValueMgdl", null)
+        setPrivate("stagingLastValueAtMs", null)
+        setPrivate("stagingLastWarmup", G7WarmupState(phase = G7WarmupState.Phase.WARMING, message = "WarmingUp", sensorStateCode = 2))
+        setPrivate("productionOut", true)
+        val soak = G7CgmDrivers.staging()
+
+        val result = plugin.promoteStagingToProduction(allowEarly = true)
+
+        assertThat(result).isEqualTo(PromotionResult.Ok)
+        assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
+        assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
+        assertThat(plugin.sensorInUseOut()).isFalse()
+    }
+
+    @Test
+    fun `while the sensor in use works a pre-soak sensor in its warm-up is refused`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:42", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 0)
+        setPrivate("stagingLastValueAtMs", null)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    /** With the automatic switch on, the user is told of the switch, not woken by an alarm that ends a moment later. */
+    @Test
+    fun `with the automatic switch on a failed sensor gives the switch and no alarm`() {
+        readyStaging(mac = "AA:BB:CC:DD:EE:44", ageMs = 10L * 60L * 1000L)
+        whenever(preferences.get(DexcomG7BooleanKey.AutoPromote)).thenReturn(true)
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        verify(alertRaiser, timeout(5_000L)).switchedByItself(any(), eq(true), any())
+        verify(alertRaiser, never()).update(eq(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR)), any(), anyOrNull(), any(), any(), anyOrNull())
+    }
+
+    /** The alarm waited for the switch: when the switch is refused, it must come. */
+    @Test
+    fun `with the automatic switch on the alarm comes when the switch is refused`() {
+        // No start of the pre-soak sensor: the switch is refused.
+        setPrivate("stagingPresent", true)
+        whenever(preferences.get(DexcomG7BooleanKey.AutoPromote)).thenReturn(true)
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        verify(alertRaiser, timeout(5_000L)).update(eq(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR)), any(), anyOrNull(), any(), any(), anyOrNull())
+        verify(alertRaiser, never()).switchedByItself(any(), any(), any())
+    }
+
+    @Test
+    fun `with the automatic switch off the alarm of a failed sensor comes at once`() {
+        readyStaging(mac = "AA:BB:CC:DD:EE:45", ageMs = 10L * 60L * 1000L)
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        verify(alertRaiser).update(eq(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR)), any(), anyOrNull(), any(), any(), anyOrNull())
+    }
+
+    /** A sensor in use is stored, and it has said that it failed. The plugin raises alerts. */
+    private fun failedSensorInUse() {
+        G7SensorStore(context, null).saveIdentity(G7SensorIdentity(pin = "4321", serial = "INUSE1"))
+        setPrivate("sensorAlertsRunning", true)
+        val sensorAlerts = DexcomG7Plugin::class.java.getDeclaredField("sensorAlerts").apply { isAccessible = true }.get(plugin) as DexcomG7SensorAlerts
+        sensorAlerts.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25), System.currentTimeMillis())
+    }
+
+    private fun refreshAlerts() {
+        DexcomG7Plugin::class.java.getDeclaredMethod("refreshAlerts").apply { isAccessible = true }.invoke(plugin)
+    }
+
+    @Test
+    fun `when the sensor in use is out a failed pre-soak sensor is still refused`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:43", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingLastWarmup", G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25))
+        setPrivate("productionOut", true)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    @Test
+    fun `when the sensor in use is out a pre-soak sensor without a start is still refused`() = runTest {
+        setPrivate("stagingPresent", true)
+        setPrivate("productionOut", true)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NOT_SETTLED))
         assertNothingIrreversible(stagingBefore)
     }
 

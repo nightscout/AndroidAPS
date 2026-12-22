@@ -26,6 +26,8 @@ data class DexcomG7PresoakInput(
     val driver: G7WarmupState? = null,
     /** What is stored about it, or null when the screen has not read it yet. */
     val sensor: DexcomG7SensorFacts? = null,
+    /** The sensor in use has failed or ended, so this one can take over at once, see [DexcomG7PromoteOffer.SENSOR_OUT]. */
+    val sensorInUseOut: Boolean = false,
 )
 
 /** Which switch button the Pre-soak tab offers. */
@@ -39,11 +41,17 @@ enum class DexcomG7PromoteOffer {
 
     /** The early way out, with its own warning: the sensor is proving itself right now. */
     EARLY,
+
+    /**
+     * The sensor in use has failed or ended, so it gives the loop nothing. This one takes over at once, also while it
+     * warms up or has few readings, with its own warning.
+     */
+    SENSOR_OUT,
 }
 
 /** What the buttons of the Pre-soak tab do. */
 class DexcomG7PresoakActions(
-    /** Switch to this sensor. True for the early way out, which has a warning of its own. */
+    /** Switch to this sensor. True for the early way out and for [DexcomG7PromoteOffer.SENSOR_OUT], which have a warning of their own. */
     val onSwitch: (early: Boolean) -> Unit,
     /** The same sensor with another code, after it has refused the one it got. */
     val onChangeCode: () -> Unit,
@@ -64,14 +72,19 @@ object DexcomG7PresoakState {
     fun build(input: DexcomG7PresoakInput, bluetoothOff: Boolean, nowMs: Long, format: DexcomG7StatusFormat, actions: DexcomG7PresoakActions): DexcomG7PresoakView {
         val rh = format.rh
         val offer = offer(input, nowMs)
-        val early = offer == DexcomG7PromoteOffer.EARLY
+        val early = offer == DexcomG7PromoteOffer.EARLY || offer == DexcomG7PromoteOffer.SENSOR_OUT
+        val label = when (offer) {
+            DexcomG7PromoteOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out
+            DexcomG7PromoteOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_early
+            else                            -> DexcomG7Strings.dexcom_g7_staging_promote
+        }
         return DexcomG7PresoakView(
             overview = PumpOverviewUiState(
                 statusBanner = banner(input, bluetoothOff, nowMs, format),
                 infoRows = rows(input, nowMs, format),
                 primaryActions = listOf(
                     ScreenAction(
-                        label = rh.gs(if (early) DexcomG7Strings.dexcom_g7_staging_promote_early else DexcomG7Strings.dexcom_g7_staging_promote),
+                        label = rh.gs(label),
                         enabled = offer != DexcomG7PromoteOffer.NONE,
                         onClick = { actions.onSwitch(early) },
                     ),
@@ -93,6 +106,8 @@ object DexcomG7PresoakState {
         // A sensor that has failed or ended cannot come back. For up to thirty minutes after the
         // failure its last reading is still fresh, so the checks below would still offer it.
         isOver(input)                      -> DexcomG7PromoteOffer.NONE
+        // The sensor in use gives the loop nothing any more: any pre-soak sensor that has not failed is better.
+        input.sensorInUseOut               -> DexcomG7PromoteOffer.SENSOR_OUT
         // A silent sensor must not be offered: it would drop the one that feeds the loop.
         input.state == StagingState.READY  -> if (isFresh(input, nowMs)) DexcomG7PromoteOffer.NORMAL else DexcomG7PromoteOffer.NONE
         // The way out when the sensor in use stops before the soak ends - see canPromoteEarly.
@@ -216,5 +231,6 @@ object DexcomG7PresoakState {
 fun presoakLine(offer: DexcomG7PromoteOffer, sensorInUseStopped: Boolean): TextRef? = when {
     offer == DexcomG7PromoteOffer.NORMAL                      -> DexcomG7Strings.dexcom_g7_presoak_ready_line
     offer == DexcomG7PromoteOffer.EARLY && sensorInUseStopped -> DexcomG7Strings.dexcom_g7_presoak_early_line
+    offer == DexcomG7PromoteOffer.SENSOR_OUT                  -> DexcomG7Strings.dexcom_g7_presoak_sensor_out_line
     else                                                      -> null
 }
