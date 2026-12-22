@@ -32,15 +32,6 @@ enum class Ap550BooleanNonKey(
      */
     BasalProfileMismatch("ap550_basal_profile_mismatch", true),
 
-    /**
-     * True when the pump should report temp basal as a percentage of the base rate rather than as
-     * an absolute rate. The legacy string key is `Visualize_basal_percent`.
-     *
-     * The AP550SE only supports percent mode, so the driver flips this on once it sees an SE.
-     * Defaults to `true`, matching the old `sp.getBoolean(key_ap550_basal_is_percent, true)`.
-     */
-    BasalIsPercent("Visualize_basal_percent", true),
-
     /** Whether the pump's log index has been fetched already. Legacy raw key "IsGetLogIndex". */
     IsGetLogIndex("IsGetLogIndex", false),
 

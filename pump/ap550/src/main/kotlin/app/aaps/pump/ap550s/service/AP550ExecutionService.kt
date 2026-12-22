@@ -78,6 +78,7 @@ import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.pump.ap550s.events.EventUISPumpStatusChanged
+import app.aaps.pump.ap550s.keys.Ap550BooleanKey
 import app.aaps.pump.ap550s.keys.Ap550BooleanNonKey
 import app.aaps.pump.ap550s.keys.Ap550IntNonKey
 import app.aaps.pump.ap550s.keys.Ap550LongNonKey
@@ -521,7 +522,7 @@ class AP550ExecutionService : MetroService() {
                 val nameValue = preferences.getIfExists(Ap550StringNonKey.BtDeviceName)
                 if (nameValue != null) {
                     if(nameValue.contains("E")){
-                        preferences.put(Ap550BooleanNonKey.BasalIsPercent, true)
+                        preferences.put(Ap550BooleanKey.BasalIsPercent, true)
                         ap550PumpPlugin.pumpDescription.tempBasalStyle  = PumpDescription.PERCENT // A 550SE only has percent
                     }
                 }
@@ -584,7 +585,7 @@ class AP550ExecutionService : MetroService() {
                 }
             }
         }
-        if(preferences.get(Ap550BooleanNonKey.BasalIsPercent)){
+        if(preferences.get(Ap550BooleanKey.BasalIsPercent)){
             ap550PumpPlugin.pumpDescription.tempBasalStyle = PumpDescription.PERCENT
         }else{
             ap550PumpPlugin.pumpDescription.tempBasalStyle = PumpDescription.ABSOLUTE
@@ -1017,7 +1018,7 @@ class AP550ExecutionService : MetroService() {
                 sendMessage(msgInitConnStatusBolus)
                 sendMessage(msgInitConnStatusBasic)
 
-                if (preferences.get(Ap550BooleanNonKey.BasalIsPercent) == true) {
+                if (preferences.get(Ap550BooleanKey.BasalIsPercent) == true) {
                     rxBus!!.send(EventPumpStatusChanged(resourceHelper!!.gs(R.string.getting_temp_basal_status)))                   // Percent
                     val tempStatusMsg = MsgStatusTempBasal(messageDeps)
                     sendMessage(tempStatusMsg)
