@@ -904,6 +904,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Ayarlar dışa aktarıldı</string>
     <string name="export_result_message_failed">Ayarların dışa aktarımı BAŞARISIZ!</string>
+    <string name="export_result_message_cloud_failed">Ayarlar yerel olarak dışa aktarıldı, ancak bulut depolama alanına aktarma BAŞARISIZ!</string>
+    <string name="export_result_message_local_failed">Ayarlar bulut depolama alanına aktarıldı, ancak yerel dışa aktarma BAŞARISIZ!</string>
     <string name="export_result_message_about_to_expire">Ayarlar dışa aktarıldı: parola yakında sona erecek. Manuel olarak dışa aktarın ve parolayı (tekrar) girin.</string>
     <string name="export_result_message_expired">Ayarların dışa aktarımı iptal edildi: parolanın süresi doldu. Elle dışa aktarın ve parolayı tekrar girin!</string>
     <string name="export_result_message_disabled">Uyarı (otomasyon): Ayarların dışa aktarılması etkin değil!</string>
