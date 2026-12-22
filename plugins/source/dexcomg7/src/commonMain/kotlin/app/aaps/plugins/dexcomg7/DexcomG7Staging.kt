@@ -134,17 +134,23 @@ internal object DexcomG7Staging {
     data class StagingWarmupDecision(val warmupDone: Boolean, val warming: Boolean)
 
     /**
-     * May the user be OFFERED an early promotion — promoting the staging sensor before its soak ends,
-     * because the production sensor stopped early or has to be replaced now?
+     * Valid readings the staging sensor needs before the user can switch to it early: one, the first
+     * reading after the warm-up. A G7 is made to be used from that point, also without a pre-soak.
+     */
+    const val EARLY_MIN_VALID_EGV = 1
+
+    /**
+     * May the user be OFFERED an early promotion — promoting the staging sensor before its soak ends?
      *
-     * This is only about showing the button and about the matching guard in the promote path. It never
-     * relaxes the evidence: the sensor must have produced [STAGING_MIN_VALID_EGV] valid readings and a
-     * reading no older than [STAGING_MAX_EGV_AGE_MS], so a silent or dead sensor can never take over
-     * the loop. What it does drop is the 12 h soak, which is a quality gate, not a safety one — the
-     * user is told the readings will be less reliable for the first hours.
+     * This is only about showing the button and about the matching guard in the promote path. The
+     * sensor must have finished its warm-up ([EARLY_MIN_VALID_EGV] valid reading) and have a reading
+     * no older than [STAGING_MAX_EGV_AGE_MS], so a silent or dead sensor can never take over the loop.
+     * It drops the 12 h soak and the [STAGING_MIN_VALID_EGV] readings, which are quality gates, not
+     * safety ones. A sensor in use can fail with no word, and only send a reading now and then: the user
+     * must not wait for six readings then (#5761). The user is told the first hours can be less accurate.
      */
     fun canPromoteEarly(validEgvCount: Int, lastValueAtEpochMs: Long?, nowMs: Long): Boolean {
-        if (validEgvCount < STAGING_MIN_VALID_EGV) return false
+        if (validEgvCount < EARLY_MIN_VALID_EGV) return false
         if (lastValueAtEpochMs == null || lastValueAtEpochMs <= 0L) return false
         val age = nowMs - lastValueAtEpochMs
         return age in 0L..STAGING_MAX_EGV_AGE_MS

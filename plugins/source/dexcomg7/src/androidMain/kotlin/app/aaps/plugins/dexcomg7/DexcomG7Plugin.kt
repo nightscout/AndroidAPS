@@ -1442,7 +1442,10 @@ class DexcomG7Plugin @Inject constructor(
         // The pre-soak sensor may still warm up or have few readings: its readings then go to the loop
         // when they come, as those of a new sensor started without a pre-soak do.
         val sensorInUseOut = productionOut
-        if (!sensorInUseOut && stagingValidEgvCount < DexcomG7Staging.STAGING_MIN_VALID_EGV)
+        // An early switch by the user needs only the end of the warm-up: one reading, see canPromoteEarly.
+        // The automatic switch keeps the full count: nobody looks at the sensor when it happens.
+        val minReadings = if (allowEarly && !byAuto) DexcomG7Staging.EARLY_MIN_VALID_EGV else DexcomG7Staging.STAGING_MIN_VALID_EGV
+        if (!sensorInUseOut && stagingValidEgvCount < minReadings)
             return rejectPromotion(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE, allowEarly)
         // Defense-in-depth: re-verify the REAL soak time from the trusted persisted start rather than
         // trusting the cached _stagingState — a stale start (e.g. cancel/restage) must never authorise
@@ -1451,8 +1454,8 @@ class DexcomG7Plugin @Inject constructor(
         if (startMs <= 0L) return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
         if (!sensorInUseOut) {
             if (allowEarly) {
-                // The user knowingly gives up the soak (production sensor stopped early). The evidence
-                // gates stay: enough valid readings, and one of them recent — never a silent sensor.
+                // The user knowingly gives up the soak. The evidence gates stay: the warm-up is over,
+                // and the last reading is recent — never a silent sensor.
                 if (!DexcomG7Staging.canPromoteEarly(stagingValidEgvCount, stagingLastValueAtMs, nowMs()))
                     return rejectPromotion(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE, allowEarly)
             } else {

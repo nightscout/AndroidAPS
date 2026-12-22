@@ -74,8 +74,8 @@ object DexcomG7PresoakState {
         val offer = offer(input, nowMs)
         val early = offer == DexcomG7PromoteOffer.EARLY || offer == DexcomG7PromoteOffer.SENSOR_OUT
         val label = when (offer) {
-            DexcomG7PromoteOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out
-            DexcomG7PromoteOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_early
+            DexcomG7PromoteOffer.SENSOR_OUT,
+            DexcomG7PromoteOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_now
             else                            -> DexcomG7Strings.dexcom_g7_staging_promote
         }
         return DexcomG7PresoakView(
@@ -110,7 +110,7 @@ object DexcomG7PresoakState {
         input.sensorInUseOut               -> DexcomG7PromoteOffer.SENSOR_OUT
         // A silent sensor must not be offered: it would drop the one that feeds the loop.
         input.state == StagingState.READY  -> if (isFresh(input, nowMs)) DexcomG7PromoteOffer.NORMAL else DexcomG7PromoteOffer.NONE
-        // The way out when the sensor in use stops before the soak ends - see canPromoteEarly.
+        // Before the soak ends, from the first reading after the warm-up - see canPromoteEarly.
         DexcomG7Staging.canPromoteEarly(
             validEgvCount = input.evidence?.validCount ?: 0,
             lastValueAtEpochMs = input.evidence?.lastValueAtEpochMs,

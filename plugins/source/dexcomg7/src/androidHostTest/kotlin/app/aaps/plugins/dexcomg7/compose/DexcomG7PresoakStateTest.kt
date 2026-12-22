@@ -91,7 +91,7 @@ class DexcomG7PresoakStateTest {
 
         val switch = view(out(StagingState.WARMUP)).overview.primaryActions.single()
         assertTrue(switch.enabled)
-        assertEquals("dexcom_g7_staging_promote_sensor_out", switch.label)
+        assertEquals("dexcom_g7_staging_promote_now", switch.label)
         switch.onClick()
         assertEquals("switch early=true", pressed)
     }
@@ -110,7 +110,7 @@ class DexcomG7PresoakStateTest {
         assertEquals("switch early=false", pressed)
 
         val early = switch(StagingState.SETTLING, fresh)
-        assertEquals("dexcom_g7_staging_promote_early", early.label)
+        assertEquals("dexcom_g7_staging_promote_now", early.label)
         early.onClick()
         assertEquals("switch early=true", pressed)
 

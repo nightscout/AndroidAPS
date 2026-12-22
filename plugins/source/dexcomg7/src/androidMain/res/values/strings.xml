@@ -161,7 +161,7 @@
     <string name="dexcom_g7_presoak_settling_until" comment="%1$s=time of day, %2$s=time left with units. Example: Settling until 22:40, 8 hours left">Settling until %1$s, %2$s left</string>
     <string name="dexcom_g7_presoak_settling_readings">Settling. A few more readings are needed.</string>
     <string name="dexcom_g7_presoak_ready_line">The pre-soak sensor is ready to switch</string>
-    <string name="dexcom_g7_presoak_early_line">The pre-soak sensor already reads and can replace this one now. It has not settled yet.</string>
+    <string name="dexcom_g7_presoak_early_line">The pre-soak sensor has finished its warm-up and can replace this one now. It has not settled yet.</string>
     <string name="dexcom_g7_presoak_sensor_out_line">The pre-soak sensor can replace this one now, also before it reads.</string>
     <string name="dexcom_g7_presoak_cancel_title">Cancel the pre-soak?</string>
     <string name="dexcom_g7_presoak_cancel_message">AAPS forgets this sensor and the readings it has collected. To use the sensor later, start it again with its code.</string>
@@ -169,11 +169,10 @@
     <string name="dexcom_g7_staging_promote">Switch to this sensor</string>
     <string name="dexcom_g7_staging_promote_confirm_title">Switch to the pre-soak sensor?</string>
     <string name="dexcom_g7_staging_promote_confirm_message">The loop will use the pre-soak sensor from now on, and the sensor in use is stopped. This cannot be undone.</string>
-    <string name="dexcom_g7_staging_promote_early">Switch to it now (not settled)</string>
-    <string name="dexcom_g7_staging_promote_early_hint">Use this only if the sensor in use has stopped or has to be replaced now. The pre-soak sensor is reading, but it has not finished its 12 hour settling time.</string>
-    <string name="dexcom_g7_staging_promote_early_confirm_title">Switch to a sensor that is not settled?</string>
-    <string name="dexcom_g7_staging_promote_early_confirm_message">The pre-soak sensor is sending readings, but it has not finished its 12 hour settling time. Its readings can be less accurate for the first hours, so the loop may dose on values that are too high or too low. Only do this if the sensor in use has stopped or must be replaced now. This switches the loop\'s glucose source and cannot be undone.</string>
-    <string name="dexcom_g7_staging_promote_sensor_out">Switch to it now</string>
+    <string name="dexcom_g7_staging_promote_early_hint">The pre-soak sensor has finished its warm-up, so it can be used now, as a new sensor can. It has not finished its 12 hour settling time, so its readings can be a little less accurate in the first hours.</string>
+    <string name="dexcom_g7_staging_promote_early_confirm_title">Switch before the sensor has settled?</string>
+    <string name="dexcom_g7_staging_promote_early_confirm_message">The pre-soak sensor has finished its warm-up. A G7 can be used from this point, but its readings can be less accurate in the first hours than after its 12 hour settling time. The loop will use the pre-soak sensor from now on, and the sensor in use is stopped. This cannot be undone.</string>
+    <string name="dexcom_g7_staging_promote_now">Switch to it now</string>
     <string name="dexcom_g7_staging_promote_sensor_out_hint">The sensor in use has failed or ended. You can switch now, also while the pre-soak sensor warms up or has few readings. Its readings then go to the loop when they come.</string>
     <string name="dexcom_g7_staging_promote_sensor_out_confirm_message">The sensor in use has failed or ended. The loop will use the pre-soak sensor from now on. It has not finished its 12 hour settling time, so its first readings can come later and be less accurate. This cannot be undone.</string>
     <string name="dexcom_g7_staging_promote_confirm">Switch</string>

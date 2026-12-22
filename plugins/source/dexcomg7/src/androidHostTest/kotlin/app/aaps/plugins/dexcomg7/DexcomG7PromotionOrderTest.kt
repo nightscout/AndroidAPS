@@ -103,12 +103,34 @@ class DexcomG7PromotionOrderTest : TestBase() {
     }
 
     @Test
-    fun `fewer than six readings writes nothing irreversible`() = runTest {
+    fun `an early switch before the first reading writes nothing irreversible`() = runTest {
         setPrivate("stagingPresent", true)
-        setPrivate("stagingValidEgvCount", 5)
+        setPrivate("stagingValidEgvCount", 0)
         val stagingBefore = stagingPrefs.all.toMap()
 
         val result = plugin.promoteStagingToProduction(allowEarly = true)
+
+        assertThat(result).isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    /** A G7 is made to be used after its warm-up. A sensor in use that fails with no word must not keep the user waiting for six readings (#5761). */
+    @Test
+    fun `an early switch by the user takes a pre-soak sensor from its first reading`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:30", ageMs = 35L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 1)
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true)).isEqualTo(PromotionResult.Ok)
+    }
+
+    @Test
+    fun `the normal switch still needs six readings`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:31", ageMs = 13L * 60L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 5)
+        setStagingState(StagingState.READY)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        val result = plugin.promoteStagingToProduction(allowEarly = false)
 
         assertThat(result).isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
         assertNothingIrreversible(stagingBefore)
