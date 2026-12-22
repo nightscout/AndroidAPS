@@ -14,7 +14,6 @@ import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -37,7 +36,7 @@ data class Ap550ScannedDevice(
  * The scanner is owned by the pairing wizard: [start] when the list is on screen, [stop] when the
  * user picked a device or left.
  */
-class Ap550BleScanner @Inject constructor(
+class Ap550BleScanner(
     private val aapsLogger: AAPSLogger,
     private val context: Context
 ) {

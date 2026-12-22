@@ -1,5 +1,6 @@
 package app.aaps.pump.ap550s.compose.pairing
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
@@ -79,10 +80,14 @@ class Ap550PairWizardViewModel(
     private val rxBus: RxBus,
     private val ap550Pump: AP550Pump,
     private val ap550PumpPlugin: AP550PumpPlugin,
-    private val scanner: Ap550BleScanner,
     private val preferences: Preferences,
-    private val pumpSync: PumpSync
+    private val pumpSync: PumpSync,
+    context: Context
 ) : ViewModel() {
+
+    // Owned by the wizard, not a Metro singleton: a fresh scanner comes with each screen and goes
+    // away with it, so scan state cannot leak into the next run.
+    private val scanner = Ap550BleScanner(aapsLogger, context)
 
     private val _uiState = MutableStateFlow(Ap550PairUiState())
     val uiState: StateFlow<Ap550PairUiState> = _uiState
