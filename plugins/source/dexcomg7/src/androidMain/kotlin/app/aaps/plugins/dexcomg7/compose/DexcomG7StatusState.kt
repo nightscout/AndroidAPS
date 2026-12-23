@@ -212,7 +212,7 @@ object DexcomG7StatusState {
         // A state that is no warm-up, as a calibration the sensor asks for, has this phase too.
         G7WarmupState.Phase.WARMING      ->
             sensorState(input.driverMessage, input.sensorStateCode, input.phase)
-                .let { it == null || it.warmingUp() || it == G7CalibrationState.SensorStarted }
+                .let { it == null || it.inWarmup() }
 
         G7WarmupState.Phase.PAIRING,
         G7WarmupState.Phase.CONNECTING,

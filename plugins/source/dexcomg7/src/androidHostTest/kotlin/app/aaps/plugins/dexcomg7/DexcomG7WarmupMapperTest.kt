@@ -2,6 +2,8 @@ package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.source.CgmWarmupStatus
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
+import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationMapper
+import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -80,5 +82,32 @@ class DexcomG7WarmupMapperTest {
         assertThat(out).isNotNull()
         assertThat(out!!.remainingMs).isNull()
         assertThat(out.endsAtEpochMs).isNull()
+    }
+
+    @Test
+    fun `WARMING for a sensor problem is no warm-up and maps to null`() {
+        // The driver line of a temporary sensor issue: the overview showed "Warm-up: Waiting" for it
+        listOf(
+            G7CalibrationState.Errors,
+            G7CalibrationState.ExcessNoise,
+            G7CalibrationState.NeedsFirstCalibration,
+            G7CalibrationState.Unknown,
+            G7CalibrationState.Other
+        ).forEach { calibration ->
+            val out = DexcomG7WarmupMapper.toCgmWarmupStatus(G7CalibrationMapper.toWarmupState(calibration, nowMs = 1_000L))
+            assertThat(out).isNull()
+        }
+    }
+
+    @Test
+    fun `WARMING of a sensor in its warm-up stays a warm-up`() {
+        listOf(G7CalibrationState.WarmingUp, G7CalibrationState.SensorStarted).forEach { calibration ->
+            val out = DexcomG7WarmupMapper.toCgmWarmupStatus(
+                G7CalibrationMapper.toWarmupState(calibration, nowMs = 1_000L, sessionAgeSeconds = 600)
+            )
+            assertThat(out).isNotNull()
+            assertThat(out!!.phase).isEqualTo(CgmWarmupStatus.Phase.WARMING)
+            assertThat(out.endsAtEpochMs).isEqualTo(1_000L + G7WarmupClock.DEFAULT_WARMUP_MS - 600_000L)
+        }
     }
 }
