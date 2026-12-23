@@ -164,7 +164,7 @@ enum class PumpType(
     ANIMAS_PING(description = "Animas Ping", model = "Ping", parent = ANIMAS_VIBE),
     AP550S(
         description = "AP550s",
-        manufacturer = ManufacturerType.ST,
+        manufacturer = ManufacturerType.UIS,
         model = "AP550s",
         bolusSize = 0.05,
         specialBolusSize = null,

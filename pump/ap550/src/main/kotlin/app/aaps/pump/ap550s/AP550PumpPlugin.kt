@@ -682,7 +682,7 @@ class AP550PumpPlugin @Inject constructor(
     }
 
     override fun manufacturer(): ManufacturerType {
-        return ManufacturerType.ST
+        return ManufacturerType.UIS
     }
 
     override fun serialNumber(): String {
