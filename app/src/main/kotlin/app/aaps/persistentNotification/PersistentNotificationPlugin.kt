@@ -11,12 +11,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.Metric
 import androidx.core.app.NotificationCompat.Metric.FixedFloat
 import androidx.core.app.NotificationCompat.Metric.FixedInt
+import androidx.core.app.NotificationCompat.Metric.FixedText
 import androidx.core.app.NotificationCompat.MetricStyle
 import androidx.core.app.RemoteInput
 import androidx.core.os.bundleOf
+import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -38,6 +41,7 @@ import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
+import app.aaps.core.interfaces.rx.events.EventAppInitialized
 import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
@@ -67,11 +71,15 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlin.math.round
 import kotlin.time.Duration.Companion.seconds
 import android.app.NotificationManager as AndroidNotificationManager
@@ -150,6 +158,9 @@ class PersistentNotificationPlugin(
     private val deferredStart = DeferredForegroundStart()
     private var lastAutoNotificationContent: String = ""
 
+    /** Time of the BG the notification was last built from, null without one. */
+    private val shownBgTimestamp = MutableStateFlow<Long?>(null)
+
     @OptIn(FlowPreview::class)
     override suspend fun onStart() {
         super.onStart()
@@ -174,6 +185,15 @@ class PersistentNotificationPlugin(
             .debounce(10_000L)
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate(includeAuto = true) }
         /// End Android Auto
+        // Nothing else updates the notification when the readings stop, and the old number would stay
+        newScope.launch {
+            shownBgTimestamp.collectLatest { timestamp ->
+                if (timestamp != null) {
+                    waitUntilOld(timestamp)
+                    rxBus.send(EventRefreshOverview("PersistentNotificationPlugin old BG"))
+                }
+            }
+        }
         // The missing half of this plugin's own onStop, which stops DummyService. Until now the service
         // came back only when the next rxBus event reached triggerNotificationUpdate, so after a stop and
         // start the process sat without its foreground service for however long that took - and
@@ -223,11 +243,29 @@ class PersistentNotificationPlugin(
     @OptIn(FlowPreview::class)
     internal fun frequentUpdates(scope: CoroutineScope): Flow<Unit> {
         val requests = Channel<Unit>(Channel.CONFLATED)
+        // The first update after the start. Without recent BGs no calculation finishes, and "Loading" would stay
+        rxBus.toFlow(EventAppInitialized::class)
+            .collectResilient(scope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { requests.trySend(Unit) }
         rxBus.toFlow(EventRefreshOverview::class)
             .collectResilient(scope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { requests.trySend(Unit) }
         rxBus.toFlow(EventAutosensCalculationFinished::class)
             .collectResilient(scope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { requests.trySend(Unit) }
         return requests.receiveAsFlow().debounce(UPDATE_DEBOUNCE)
+    }
+
+    /**
+     * Returns when a BG of [timestamp] is too old to show, the same limit as `actualBg()`.
+     *
+     * In short steps, because [delay] does not count the time the phone sleeps. One long delay would
+     * keep the old number on the screen for minutes after the phone wakes up.
+     */
+    internal suspend fun waitUntilOld(timestamp: Long) {
+        val oldAt = timestamp + T.mins(Constants.OLD_BG_MINUTES).msecs()
+        while (true) {
+            val remaining = oldAt - dateUtil.now()
+            if (remaining <= 0) return
+            delay(minOf(remaining, OLD_BG_CHECK_INTERVAL.inWholeMilliseconds))
+        }
     }
 
     // Called from the collectors, which already run in a coroutine: no runBlocking, which held an IO
@@ -249,49 +287,13 @@ class PersistentNotificationPlugin(
         var metricValue: Metric.MetricValue? = null
         var unreadConversationBuilder: NotificationCompat.CarExtender.UnreadConversation.Builder? = null
         if (profileFunction.isProfileValid("Notification")) {
-            val lastBG = iobCobCalculator.ads.lastBg()
-            val glucoseStatus = glucoseStatusProvider.glucoseStatusData
             val units = profileFunction.getUnits()
-            if (lastBG != null) {
-                bgStatusChipText = profileUtil.fromMgdlToStringInUnits(lastBG.recalculated)
-                val fromMgdlToUnits = profileUtil.fromMgdlToUnits(lastBG.recalculated)
-                metricValue = if (units == GlucoseUnit.MMOL) {
-                    // Always one decimal. The default minimum is 0, which showed 9.0 as "9" (#5240).
-                    FixedFloat(
-                        fromMgdlToUnits.round(1).toFloat(),
-                        null, // unit
-                        1, // min fraction digits
-                        1 // max fraction digits
-                    )
-                } else {
-                    // Rounded half-even, as the text of the same notification (bgStatusChipText). toInt() cut
-                    // the decimals off, and 121.8 showed as 121 next to "122" (#5639)
-                    FixedInt(
-                        round(fromMgdlToUnits).toInt(),
-                        null // unit
-                    )
-                }
-                // Show an arrow only when there really is one. This used to fall back to FLAT,
-                // which told the user the glucose was stable whenever the trend was simply not
-                // known yet - for example right after a start, with fewer than two readings.
-                // NONE and the two triples have no glyph in TrendArrow.symbol, only the
-                // placeholders "??" and "X", so they are dropped rather than printed.
-                val trendSymbol = trendCalculator.getTrendArrow(iobCobCalculator.ads)
-                    ?.takeIf { it != TrendArrow.NONE && it != TrendArrow.TRIPLE_UP && it != TrendArrow.TRIPLE_DOWN }
-                    ?.symbol
-                line1 = bgStatusChipText + (trendSymbol?.let { " $it" } ?: "")
-                line1WithDelta = bgStatusChipText + (trendSymbol?.let { " $it" } ?: "")
-                if (glucoseStatus != null) {
-                    val delta = leftToRightText(profileUtil.fromMgdlToSignedStringInUnits(glucoseStatus.delta))
-                    line1 += " $delta"
-                    line1WithDelta += " $delta"
-                } else {
-                    line1 += " " + rh.gs(R.string.old_data)
-                }
-            } else {
-                line1 = rh.gs(CoreUiR.string.missed_bg_readings)
-                line1WithDelta = rh.gs(CoreUiR.string.missed_bg_readings)
-            }
+            val bgTexts = bgTexts(units)
+            shownBgTimestamp.value = iobCobCalculator.ads.lastBg()?.timestamp
+            bgStatusChipText = bgTexts.chipText
+            metricValue = bgTexts.metricValue
+            line1 = bgTexts.line1
+            line1WithDelta = bgTexts.line1WithDelta
             val activeTemp = processedTbrEbData.getTempBasalIncludingConvertedExtended(System.currentTimeMillis())
             line1 += if (activeTemp != null) {
                 " • " + activeTemp.toStringShort(rh) + " "
@@ -409,6 +411,51 @@ class PersistentNotificationPlugin(
         notificationHolder.notification = notification
     }
 
+    /** The BG part of the notification: dashes when the last BG is old or there is none. */
+    internal fun bgTexts(units: GlucoseUnit): BgTexts {
+        val bg = iobCobCalculator.ads.actualBg()
+            ?: return BgTexts(
+                chipText = OLD_BG_TEXT,
+                metricValue = FixedText(OLD_BG_TEXT),
+                line1 = OLD_BG_TEXT + " " + rh.gs(if (iobCobCalculator.ads.lastBg() == null) CoreUiR.string.missed_bg_readings else R.string.old_data),
+                line1WithDelta = OLD_BG_TEXT
+            )
+        val bgText = profileUtil.fromMgdlToStringInUnits(bg.recalculated)
+        val fromMgdlToUnits = profileUtil.fromMgdlToUnits(bg.recalculated)
+        val metricValue = if (units == GlucoseUnit.MMOL) {
+            // Always one decimal. The default minimum is 0, which showed 9.0 as "9" (#5240).
+            FixedFloat(
+                fromMgdlToUnits.round(1).toFloat(),
+                null, // unit
+                1, // min fraction digits
+                1 // max fraction digits
+            )
+        } else {
+            // Rounded half-even, as the text of the same notification (bgText). toInt() cut
+            // the decimals off, and 121.8 showed as 121 next to "122" (#5639)
+            FixedInt(
+                round(fromMgdlToUnits).toInt(),
+                null // unit
+            )
+        }
+        // Show an arrow only when there really is one. This used to fall back to FLAT,
+        // which told the user the glucose was stable whenever the trend was simply not
+        // known yet - for example right after a start, with fewer than two readings.
+        // NONE and the two triples have no glyph in TrendArrow.symbol, only the
+        // placeholders "??" and "X", so they are dropped rather than printed.
+        val trendSymbol = trendCalculator.getTrendArrow(iobCobCalculator.ads)
+            ?.takeIf { it != TrendArrow.NONE && it != TrendArrow.TRIPLE_UP && it != TrendArrow.TRIPLE_DOWN }
+            ?.symbol
+        val bgWithTrend = bgText + (trendSymbol?.let { " $it" } ?: "")
+        val delta = glucoseStatusProvider.glucoseStatusData?.let { leftToRightText(profileUtil.fromMgdlToSignedStringInUnits(it.delta)) }
+        return BgTexts(
+            chipText = bgText,
+            metricValue = metricValue,
+            line1 = bgWithTrend + " " + (delta ?: rh.gs(R.string.old_data)),
+            line1WithDelta = bgWithTrend + (delta?.let { " $it" } ?: "")
+        )
+    }
+
     private fun applyLiveUpdate(
         builder: NotificationCompat.Builder,
         bgStatusChipText: String?,
@@ -473,6 +520,14 @@ class PersistentNotificationPlugin(
         return round(this * multiplier) / multiplier
     }
 
+    /** What the notification shows for the BG, see [bgTexts]. */
+    internal data class BgTexts(
+        val chipText: String,
+        val metricValue: Metric.MetricValue,
+        val line1: String,
+        val line1WithDelta: String
+    )
+
     /** The texts One UI shows in the drawer, Now Bar and status bar chip. */
     internal data class SamsungLiveTexts(
         val primary: String,
@@ -486,6 +541,11 @@ class PersistentNotificationPlugin(
 
         /** Short, so the notification shows a new BG at once, but long enough for one BG's burst. */
         val UPDATE_DEBOUNCE = 1.seconds
+
+        /** Shown in place of an old BG, the same as the overview without a BG. */
+        const val OLD_BG_TEXT = "---"
+
+        private val OLD_BG_CHECK_INTERVAL = 30.seconds
 
         /**
          * Splits the notification content between the drawer and the Now Bar on a Samsung phone.
