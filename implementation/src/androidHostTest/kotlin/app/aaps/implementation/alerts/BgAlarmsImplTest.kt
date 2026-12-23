@@ -725,6 +725,67 @@ class BgAlarmsImplTest : TestBase() {
         assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.PREDICTED_LOW)
     }
 
+    /** The loop runs after a reading is stored: until then its prediction is the one of the reading before (S10+, 2026-12-22). */
+    @Test
+    fun `a prediction made before the newest reading does not ring`() {
+        ruleList.value = listOf(predictedLow(70.0))
+        readings(50.0, 110.0)
+        // Made for the reading of 50, five minutes ago
+        masterPrediction(prediction(50.0, 45.0, 40.0, at = now - 5 * minute))
+
+        evaluate()
+
+        assertThat(alerts.raised).isEmpty()
+
+        // The loop has run for the new reading
+        masterPrediction(prediction(110.0, 90.0, 60.0))
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
+    }
+
+    @Test
+    fun `a predicted low stays on while the loop has not run for the new reading`() {
+        ruleList.value = listOf(predictedLow(70.0))
+        readings(100.0, newestAt = now - 5 * minute)
+        masterPrediction(prediction(100.0, 80.0, 60.0, at = now - 5 * minute))
+        evaluate()
+        val first = alarm()
+
+        readings(100.0, 95.0)
+        evaluate()
+
+        // Not ended and raised again: that would ring again for the same low
+        assertThat(alerts.resolved).isEmpty()
+        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
+        assertThat(alarm().raisedAt).isEqualTo(first.raisedAt)
+    }
+
+    /** The loop runs once per 5 minutes also with a 1-minute sensor: the readings in between use its result. */
+    @Test
+    fun `a 1-minute sensor uses the prediction of the loop run a few minutes before`() {
+        whenever(dateUtil.timeString(any())).thenReturn("14:35")
+        ruleList.value = listOf(predictedLow(70.0))
+        readings = (0 until 8).map { i -> gv(now - i * minute, 100.0) }
+        masterPrediction(prediction(100.0, 80.0, 60.0, at = now - 3 * minute))
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
+    }
+
+    @Test
+    fun `a prediction made a few seconds before a reading with a clock a little ahead is used`() {
+        ruleList.value = listOf(predictedLow(70.0))
+        readings(100.0, newestAt = now + 30_000L)
+        masterPrediction(prediction(100.0, 80.0, 60.0, at = now))
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
+    }
+
     @Test
     fun `old rules without a type are level rules and every type is stored`() {
         val impl = BgAlarmRulesImpl(preferences, aapsLogger, mock<CoroutineScope>())
