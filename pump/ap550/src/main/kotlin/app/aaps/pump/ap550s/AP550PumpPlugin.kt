@@ -780,7 +780,11 @@ class AP550PumpPlugin @Inject constructor(
 
     fun calculateExtendedBolusAmount(startTime: Long, endTime: Long): Double {
         val oldest = endTime - 32 * 60 * 60 * 1000 // Records after `oldest`: now minus 24 h + 8 h, the longest square wave bolus
-        val extendedBolusList = runBlocking { persistenceLayer.getExtendedBolusesAfterTimeByEndTime(startTime, oldest, true) }
+        val extendedBolusList = runBlocking {
+            // Same result as filtering in SQL: started after `oldest` and ending after `startTime`, ascending.
+            persistenceLayer.getExtendedBolusesStartingFromTime(oldest, true)
+                .filter { it.timestamp > oldest && it.end > startTime }
+        }
         var extendedBolusAmount = if (extendedBolusList.size > 1) {
             // All but the last one, because those extended boluses are already finished
             extendedBolusList.take(extendedBolusList.size - 1).sumOf { it.amount }

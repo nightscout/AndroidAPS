@@ -85,15 +85,21 @@ class MsgTempBasalHistory(
 
             if(tempBasalDuration>1){
                 aapsLogger.debug(LTag.PUMPCOMM, "MsgTempBasalHistory time: $time, tempBasalDuration:$tempBasalDuration, ${time+tempBasalDuration}")
-                //取出数据库中最近一条记录，如果起始时间和泵上记录的起始时间相差小于3秒，就认为是同一条记录，用AAPS记录的起始时间作为这条记录的起始时间，避免插入新的记录
-                val lastestTempBasalTime = persistenceLayer.getLastTemporaryBasalRecord()?.timestamp
+                // 只在本泵当前序列号的有效记录中查找最近一条临时基础率，避免拿其他泵的记录做时间对齐
+                val lastestTempBasalTime = persistenceLayer
+                    .getTemporaryBasalsStartingFromTime(time - 13 * 1000, true)
+                    .lastOrNull {
+                        it.ids.pumpType == PumpType.AP550S &&
+                            it.ids.pumpSerial == ap550Pump.serialNumber &&
+                            it.isAbsolute == isAbsolute
+                    }?.timestamp
 
                 // 避免以下场景出现问题：下发临时基础率时也下发了查询泵状态的指令（下发了查询临时基础率记录的指令），先插入了新的临时基础率记录，然后才返回查询临时基础率记录的回复（回复的是旧的记录），这个旧的记录会打乱AAPS上的旧记录和新记录
                 if (lastestTempBasalTime != null && (lastestTempBasalTime - time) > 13 * 1000) return@launchSync
 
                 val timeAfterProcess = if (lastestTempBasalTime != null) {
                     aapsLogger.debug(LTag.PUMPCOMM, "MsgTempBasalHistory lastestTempBasalTime: $lastestTempBasalTime")
-                    if (abs(lastestTempBasalTime - time) > 13 * 1000) { //todo:还需要判断泵序列号是都一样
+                    if (abs(lastestTempBasalTime - time) > 13 * 1000) {
                         time
                     } else {
                         lastestTempBasalTime

@@ -769,7 +769,27 @@ class AP550ExecutionService : MetroService() {
         // Let previously queued handler-side persistence finish so the query start is computed from
         // the same DB/preference state the old synchronous handlers left behind.
         runBlocking { messageDeps.awaitPendingMessageSync() }
-        val lastestTempBasalTime = runBlocking { persistenceLayer.getLastTemporaryBasalRecord() }?.timestamp
+        val now = System.currentTimeMillis()
+        val lastestTempBasalTime = runBlocking {
+            val disconnectStart = preferences.get(Ap550LongNonKey.TempBasalRunningTimestamp)
+            if (preferences.get(Ap550BooleanNonKey.IsTempBasalRunningAfterDisconnect) &&
+                disconnectStart > 0
+            ) {
+                // TBR was running when the link dropped. Even if AAPS already considers its duration
+                // elapsed, start from its exact timestamp so a pump-side early cancel can be read back.
+                disconnectStart
+            } else {
+                pumpSync.expectedPumpState().temporaryBasal
+                    ?.takeIf { it.pumpSerial == ap550Pump.serialNumber }
+                    ?.timestamp
+                    ?: persistenceLayer
+                        .getTemporaryBasalsStartingFromTime(now - 48 * 60 * 60 * 1000L, true)
+                        .lastOrNull {
+                            it.ids.pumpType == PumpType.AP550S &&
+                                it.ids.pumpSerial == ap550Pump.serialNumber
+                        }?.timestamp
+            }
+        }
         val tempBasalSynMsg = if (lastestTempBasalTime == null) {
             MsgTempBasalHistory(messageDeps, System.currentTimeMillis() - 5 * 60 * 60 * 1000)   // Fetch the pump temp basal history of the last 5 hours
         } else {
@@ -795,7 +815,16 @@ class AP550ExecutionService : MetroService() {
         val twoHoursAgo = System.currentTimeMillis() - 2 * 60 * 60 * 1000
         // Start of the newest bolus and end of the newest extended bolus
         val newestBolusTime = runBlocking { persistenceLayer.getNewestBolus() }?.timestamp ?: twoHoursAgo
-        val newestExtendedBolusEndTime = runBlocking { persistenceLayer.getNewestExtendedBolus() }?.end ?: twoHoursAgo
+        // End of the newest extended bolus of this pump, including one that already finished.
+        // Only records ending after twoHoursAgo can move the query start past the 2h default, so
+        // the ones active at twoHoursAgo plus every one started since then cover it exactly.
+        val newestExtendedBolusEndTime = runBlocking {
+            val serial = ap550Pump.serialNumber
+            (persistenceLayer.getExtendedBolusesActiveAt(twoHoursAgo) +
+                persistenceLayer.getExtendedBolusesStartingFromTime(twoHoursAgo, true))
+                .filter { it.ids.pumpType == PumpType.AP550S && it.ids.pumpSerial == serial }
+                .maxOfOrNull { it.end }
+        } ?: twoHoursAgo
         val queryStartTime = maxOf(newestBolusTime, newestExtendedBolusEndTime, twoHoursAgo)
         aapsLogger?.debug(LTag.PUMPCOMM, "Fetch bolus record - queryStartTime = $queryStartTime")
         // Send the sync message

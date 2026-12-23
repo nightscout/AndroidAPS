@@ -125,12 +125,17 @@ class MsgStatusTempBasal(
     }
 
     private suspend fun anchorToExistingTempBasal(pumpStart: Long, percent: Int, durationMs: Long) {
-        val lastestTempBasalTime = persistenceLayer.getLastTemporaryBasalRecord()?.timestamp ?: return
-        if (abs(pumpStart - lastestTempBasalTime) < 3000) {
-            ap550Pump.tempBasalStart = lastestTempBasalTime
-            ap550Pump.tempBasalPercent = percent
-            ap550Pump.tempBasalDuration = durationMs
-        }
+        val last = persistenceLayer
+            .getTemporaryBasalsStartingFromTimeToTime(pumpStart - 3000, pumpStart + 3000, true)
+            .lastOrNull {
+                it.ids.pumpType == PumpType.AP550S &&
+                    it.ids.pumpSerial == ap550Pump.serialNumber &&
+                    !it.isAbsolute &&
+                    abs(pumpStart - it.timestamp) < 3000
+            } ?: return
+        ap550Pump.tempBasalStart = last.timestamp
+        ap550Pump.tempBasalPercent = percent
+        ap550Pump.tempBasalDuration = durationMs
     }
 
     private fun getDateFromSecAgo(tempBasalAgoSecs: Int): Long {
