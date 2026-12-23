@@ -53,7 +53,7 @@ class MsgCfgChangeRecordSync(
                         launchSync {
                             pumpSync.insertTherapyEventIfNewWithTimestamp(
                                 timestamp = time,
-                                type = TE.Type.PUMP_SUSPENDED,
+                                type = TE.Type.PUMP_STOPPED,
                                 note = notes,
                                 pumpId = null,
                                 pumpType = PumpType.AP550S,
@@ -65,7 +65,7 @@ class MsgCfgChangeRecordSync(
                         launchSync {
                             pumpSync.insertTherapyEventIfNewWithTimestamp(
                                 timestamp = time,
-                                type = TE.Type.PUMP_RESUMED,
+                                type = TE.Type.PUMP_STARTED,
                                 note = notes,
                                 pumpId = null,
                                 pumpType = PumpType.AP550S,

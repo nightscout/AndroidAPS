@@ -54,7 +54,7 @@ class MsgResetVentRecordSync(
                 launchSync {
                     pumpSync.insertTherapyEventIfNewWithTimestamp(
                                         timestamp = time,
-                                        type = TE.Type.PUMP_VENT,
+                                        type = TE.Type.TUBE_CHANGE,
                                         note = notes,
                                         pumpId = if (type == 0x07) value.toLong() else null,  // 如果是定量充盈的话，使用pumpId传入充盈的值
                                         pumpType = PumpType.AP550S,

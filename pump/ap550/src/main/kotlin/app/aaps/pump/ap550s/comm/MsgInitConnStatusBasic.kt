@@ -44,7 +44,7 @@ class MsgInitConnStatusBasic(
                     launchSync {
                         pumpSync.insertTherapyEventIfNewWithTimestamp(
                             timestamp = timestamp,
-                            type = TE.Type.PUMP_SUSPENDED,
+                            type = TE.Type.PUMP_STOPPED,
                             note = "PUMP",
                             pumpId = null,
                             pumpType = pumpType,
@@ -55,7 +55,7 @@ class MsgInitConnStatusBasic(
                     launchSync {
                         pumpSync.insertTherapyEventIfNewWithTimestamp(
                             timestamp = timestamp,
-                            type = TE.Type.PUMP_SUSPENDED,
+                            type = TE.Type.PUMP_STOPPED,
                             note = "AAPS",
                             pumpId = null,
                             pumpType = pumpType,
@@ -67,7 +67,7 @@ class MsgInitConnStatusBasic(
                     launchSync {
                         pumpSync.insertTherapyEventIfNewWithTimestamp(
                             timestamp = timestamp,
-                            type = TE.Type.PUMP_RESUMED,
+                            type = TE.Type.PUMP_STARTED,
                             note = "PUMP",
                             pumpId = null,
                             pumpType = pumpType,
@@ -78,7 +78,7 @@ class MsgInitConnStatusBasic(
                     launchSync {
                         pumpSync.insertTherapyEventIfNewWithTimestamp(
                             timestamp = timestamp,
-                            type = TE.Type.PUMP_RESUMED,
+                            type = TE.Type.PUMP_STARTED,
                             note = "AAPS",
                             pumpId = null,
                             pumpType = pumpType,
