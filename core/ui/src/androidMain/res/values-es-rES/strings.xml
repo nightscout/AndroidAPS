@@ -904,6 +904,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Ajustes exportados</string>
     <string name="export_result_message_failed">¡Exportación de configuraciónes FALLIDA!</string>
+    <string name="export_result_message_cloud_failed">Los ajustes se exportaron localmente, pero ¡la exportación al almacenamiento en la nube FALLÓ!</string>
+    <string name="export_result_message_local_failed">Los ajustes se exportaron al almacenamiento en la nube, pero ¡la exportación local FALLÓ!</string>
     <string name="export_result_message_about_to_expire">Configuración exportada: la contraseña expirará pronto. Exporta manualmente y (re)introduce la contraseña.</string>
     <string name="export_result_message_expired">Exportación de ajustes cancelada: la contraseña ha caducado. ¡Exporte manualmente e introduzca la contraseña de nuevo!</string>
     <string name="export_result_message_disabled">Advertencia (automatización): Exportación de configuración no activada!</string>
