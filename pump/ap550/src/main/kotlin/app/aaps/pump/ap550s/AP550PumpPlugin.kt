@@ -7,7 +7,6 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import android.provider.Settings
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.BasalUpdateResult
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
@@ -66,6 +65,7 @@ import app.aaps.pump.ap550s.comm.MsgInitConnPairingCode
 import app.aaps.pump.ap550s.comm.RecordTypes
 import app.aaps.pump.ap550s.compose.Ap550ComposeContent
 import app.aaps.pump.ap550s.database.Ap550HistoryDatabase
+import app.aaps.pump.ap550s.defs.BasalUpdateResult
 import app.aaps.pump.ap550s.events.EventBolusStart
 import app.aaps.pump.ap550s.events.EventProfileSwitchChangedSuccess
 import app.aaps.pump.ap550s.events.EventPumpSuspendedChange

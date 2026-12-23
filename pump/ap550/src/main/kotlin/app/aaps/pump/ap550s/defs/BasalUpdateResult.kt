@@ -1,4 +1,4 @@
-package app.aaps.core.data.pump.defs
+package app.aaps.pump.ap550s.defs
 
 enum class BasalUpdateResult {
     SUCCESS,     // Basal rate was set on the pump

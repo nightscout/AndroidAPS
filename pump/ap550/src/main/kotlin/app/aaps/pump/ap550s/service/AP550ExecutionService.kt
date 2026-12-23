@@ -28,7 +28,6 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.BasalUpdateResult
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
@@ -160,6 +159,7 @@ import app.aaps.pump.ap550s.comm.RecordTypes
 import app.aaps.pump.ap550s.comm.Ap550MessageDeps
 import app.aaps.pump.libap550s_sdk.UiSurgicalSDK
 import app.aaps.pump.ap550s.database.DatabaseHelper
+import app.aaps.pump.ap550s.defs.BasalUpdateResult
 import app.aaps.pump.ap550s.defs.ConnectStatus
 import app.aaps.pump.ap550s.events.EventAP550CheckState
 import app.aaps.pump.ap550s.events.EventAP550NewBG
