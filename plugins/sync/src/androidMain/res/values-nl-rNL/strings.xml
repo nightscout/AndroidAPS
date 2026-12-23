@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Geblokkeerd door oplaadinstellingen</string>
     <string name="blocked_by_connectivity">Geblokkeerd door verbindingsinstellingen</string>
     <string name="no_connectivity">Geen verbinding</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s wordt niet ondersteund. Werk Nightscout bij naar versie %2$s of hoger.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Geautoriseerde clients</string>
@@ -178,6 +179,8 @@
     <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Het horloge toont de wijzerplaat met complicaties. Selecteer de aangepaste wijzerplaat om %1$s op het horloge te zien.</string>
     <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Op het horloge</string>
     <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Gebruik op horloge</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Dit is de wijzerplaat die hieronder wordt geladen. Kies een ontwerp uit de community of maak er zelf een. Wijzigen op het horloge is niet mogelijk.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Alle gegevens in één oogopslag: bloedglucosegrafiek, bloedglucosewaarde, IOB, COB, basaalstand en meer, weergegeven in de AAPS-complicaties op het horloge.</string>
     <string name="wear_pushed_watchface_confirm_title">Wijzerplaat wijzigen?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s zal de %2$s op de smartwatch vervangen.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s zal %2$s op de smartwatch vervangen. Complicaties die in de wijzerplaateditor zijn gewijzigd, worden teruggezet naar de standaardinstellingen.</string>
