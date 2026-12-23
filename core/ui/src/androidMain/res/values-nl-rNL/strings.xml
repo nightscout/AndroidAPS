@@ -904,6 +904,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Instellingen geëxporteerd</string>
     <string name="export_result_message_failed">Instellingen exporteren MISLUKT!</string>
+    <string name="export_result_message_cloud_failed">De instellingen zijn lokaal geëxporteerd, maar het opslaan in de cloud is MISLUKT!</string>
+    <string name="export_result_message_local_failed">De instellingen zijn opgeslagen in de cloud, maar de lokale export is MISLUKT!</string>
     <string name="export_result_message_about_to_expire">Instellingen geëxporteerd: wachtwoord verloopt binnenkort. Exporteer handmatig en voer het wachtwoord (opnieuw) in.</string>
     <string name="export_result_message_expired">Export van instellingen geannuleerd: het wachtwoord is verlopen. Exporteer de instellingen handmatig en voer het wachtwoord opnieuw in!</string>
     <string name="export_result_message_disabled">Waarschuwing (automatisering): export van instellingen niet ingeschakeld!</string>
@@ -1096,6 +1098,7 @@
     <string name="label_fat_g">Vet (g)</string>
     <string name="label_protein_g">Eiwit (g)</string>
     <string name="label_energy_kj">Energie (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">De master kent het voedingsmiddel %1$s niet.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Logboekinstellingen</string>
     <string name="resettodefaults">Terug naar standaardinstellingen</string>
