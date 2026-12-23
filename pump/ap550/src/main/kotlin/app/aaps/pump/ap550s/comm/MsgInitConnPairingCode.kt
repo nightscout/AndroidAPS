@@ -24,18 +24,14 @@ class MsgInitConnPairingCode(
             ap550Pump.paired = true
             ap550Pump.pairCodeResult = result
             aapsLogger.debug(LTag.PUMPBTCOMM, "pairing is success, time = " + ap550Pump.pairCodeResult)
-            if (!commandQueue.statusInQueue()) {
-                // Fire-and-forget: handleMessage runs on the BLE callback thread, blocking here
-                // would deadlock the whole GATT client (the reply queues behind this handler).
-                scope.launch { commandQueue.readStatus("pair success read status") }
-                aapsLogger.debug(LTag.PUMPBTCOMM, "pairing is success, need to read status")
-            }
-            else {
-                aapsLogger.debug(LTag.PUMPBTCOMM, "read status is in commandqueue, remove it")
-                commandQueue.cancelReadStatus()
-                scope.launch { commandQueue.readStatus("pair success read status") }
-                aapsLogger.debug(LTag.PUMPBTCOMM, "pairing is success, need to read status")
-            }
+            // Always request a status read after authentication. A READSTATUS that ran (or was
+            // started) before paired became true returned early from pumpStatus, so it must not
+            // prevent this one: readStatus() drops a still-waiting tail duplicate, and a running
+            // READSTATUS is not counted by isReadStatusScheduled(), so the full init is queued.
+            // Fire-and-forget: handleMessage runs on the BLE callback thread, blocking here would
+            // deadlock the whole GATT client (the reply queues behind this handler).
+            scope.launch { commandQueue.readStatus("pair success read status") }
+            aapsLogger.debug(LTag.PUMPBTCOMM, "pairing is success, need to read status")
             // 泵连接成功，取消显示“连接失败”通知
             aapsLogger.debug(LTag.PUMPBTCOMM, "MsgInitConnPairingCode-取消显示“连接失败”通知")
             notificationManager.dismiss(NotificationId.PUMP_UNREACHABLE)
