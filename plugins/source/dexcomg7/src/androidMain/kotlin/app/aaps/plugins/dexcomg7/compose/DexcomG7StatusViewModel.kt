@@ -105,6 +105,7 @@ class DexcomG7StatusViewModel(
                         connecting = plugin.stagingConnecting(),
                         driver = plugin.stagingSensor(),
                         sensor = plugin.stagingFacts(),
+                        sensorInUseOut = plugin.sensorInUseOut(),
                     ),
                 ),
             )

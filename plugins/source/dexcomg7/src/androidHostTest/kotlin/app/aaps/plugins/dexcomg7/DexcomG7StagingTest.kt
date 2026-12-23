@@ -96,15 +96,15 @@ class DexcomG7StagingTest {
         ).isTrue()
     }
 
+    /** A G7 is made to be used after its warm-up. A sensor in use that fails with no word must not keep the user waiting for six readings (#5761). */
     @Test
-    fun `early promotion needs the same evidence as the normal path`() {
-        assertThat(
-            DexcomG7Staging.canPromoteEarly(
-                validEgvCount = DexcomG7Staging.STAGING_MIN_VALID_EGV - 1,
-                lastValueAtEpochMs = now,
-                nowMs = now,
-            ),
-        ).isFalse()
+    fun `early promotion is offered from the first reading after the warm-up`() {
+        assertThat(DexcomG7Staging.canPromoteEarly(validEgvCount = 1, lastValueAtEpochMs = now, nowMs = now)).isTrue()
+    }
+
+    @Test
+    fun `early promotion is not offered before the first reading`() {
+        assertThat(DexcomG7Staging.canPromoteEarly(validEgvCount = 0, lastValueAtEpochMs = now, nowMs = now)).isFalse()
     }
 
     @Test

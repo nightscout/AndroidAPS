@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.utils.DateUtil
@@ -44,15 +45,25 @@ class DexcomG7AlertRaiser(
      *   "nothing to report" only means that nothing is known yet, and the kept times stay.
      * @param preSoakReadyAtMs the pre-soak sensor is ready since then, null when there is none or it is not ready.
      * @param preSoakStartedAtMs when the pre-soak sensor was applied. It names that sensor, also after a restart.
+     * @param switchToPreSoak the switch to the pre-soak sensor, null when there is none to switch to. It is the button
+     *   of the "Sensor failed" and "Sensor ended" alerts: the sensor in use gives no reading any more.
      */
-    internal fun update(state: CgmSensorAlertState, sensorAnswered: Boolean, preSoakReadyAtMs: Long?, preSoakStartedAtMs: Long, nowMs: Long) {
+    internal fun update(
+        state: CgmSensorAlertState,
+        sensorAnswered: Boolean,
+        preSoakReadyAtMs: Long?,
+        preSoakStartedAtMs: Long,
+        nowMs: Long,
+        switchToPreSoak: AlertAction? = null,
+    ) {
         when (state) {
             is CgmSensorAlertState.Failed      -> {
                 forget(DexcomG7LongKey.SensorIssueSince)
                 resolve(DexcomG7AlertKind.SENSOR_ENDED, DexcomG7AlertKind.SENSOR_ISSUE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.WARMUP_DONE)
                 raise(
                     DexcomG7AlertKind.SENSOR_FAILED, failedText(state.reason),
-                    raisedAt = since(DexcomG7LongKey.SensorFailedSince, nowMs), lifetime = AlertLifetime.CONDITION
+                    raisedAt = since(DexcomG7LongKey.SensorFailedSince, nowMs), lifetime = AlertLifetime.CONDITION,
+                    action = switchToPreSoak
                 )
             }
 
@@ -62,7 +73,8 @@ class DexcomG7AlertRaiser(
                 resolve(DexcomG7AlertKind.SENSOR_FAILED, DexcomG7AlertKind.SENSOR_ISSUE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.WARMUP_DONE)
                 raise(
                     DexcomG7AlertKind.SENSOR_ENDED, DexcomG7Strings.dexcom_g7_alert_ended_text.withArgs(dateUtil.dateAndTimeString(state.atEpochMs)),
-                    raisedAt = state.atEpochMs, lifetime = AlertLifetime.CONDITION
+                    raisedAt = state.atEpochMs, lifetime = AlertLifetime.CONDITION,
+                    action = switchToPreSoak
                 )
             }
 
@@ -141,11 +153,15 @@ class DexcomG7AlertRaiser(
     internal fun switchNotComplete(text: TextRef, nowMs: Long) =
         raise(DexcomG7AlertKind.SWITCH_NOT_COMPLETE, text, raisedAt = nowMs, lifetime = AlertLifetime.EVENT)
 
-    /** The automatic switch made the pre-soak sensor the sensor in use, [delayHours] after it was applied. */
-    internal fun switchedByItself(delayHours: Int, nowMs: Long) =
+    /**
+     * The automatic switch made the pre-soak sensor the sensor in use: [delayHours] after it was applied, or at once
+     * because the sensor in use had failed or ended ([sensorInUseOut]).
+     */
+    internal fun switchedByItself(delayHours: Int, sensorInUseOut: Boolean, nowMs: Long) =
         raise(
             DexcomG7AlertKind.SWITCHED,
-            DexcomG7Strings.staging_auto_promote_done.withArgs(CoreUiStrings.units_format_hours.withArgs(delayHours)),
+            if (sensorInUseOut) DexcomG7Strings.staging_auto_promote_done_sensor_out
+            else DexcomG7Strings.staging_auto_promote_done.withArgs(CoreUiStrings.units_format_hours.withArgs(delayHours)),
             raisedAt = nowMs, lifetime = AlertLifetime.EVENT
         )
 
@@ -198,16 +214,24 @@ class DexcomG7AlertRaiser(
 
     /** Raises a message once: while it is shown nothing changes, and [onAnswered] notes that the user has seen it. */
     private fun raiseEvent(kind: DexcomG7AlertKind, text: TextRef, raisedAt: Long, onAnswered: () -> Unit) {
-        if (shown(kind) == null) raise(kind, text, raisedAt, AlertLifetime.EVENT, onAnswered)
+        if (shown(kind) == null) raise(kind, text, raisedAt, AlertLifetime.EVENT, onAnswered = onAnswered)
     }
 
-    private fun raise(kind: DexcomG7AlertKind, text: TextRef, raisedAt: Long, lifetime: AlertLifetime, onAnswered: (() -> Unit)? = null) {
+    private fun raise(
+        kind: DexcomG7AlertKind,
+        text: TextRef,
+        raisedAt: Long,
+        lifetime: AlertLifetime,
+        action: AlertAction? = null,
+        onAnswered: (() -> Unit)? = null,
+    ) {
         val severity = kind.effect.severity ?: return
-        if (shown(kind)?.let { it.raisedAt == raisedAt && it.text == text } == true) return
+        // The same time keeps it the same alert: raised again only to change its text or its button, it does not ring again.
+        if (shown(kind)?.let { it.raisedAt == raisedAt && it.text == text && it.action === action } == true) return
         alerts().raise(
             Alert(
                 kind = kind, key = kind.name, severity = severity, title = kind.title, text = text,
-                raisedAt = raisedAt, lifetime = lifetime, onAnswered = onAnswered
+                raisedAt = raisedAt, action = action, lifetime = lifetime, onAnswered = onAnswered
             )
         )
     }

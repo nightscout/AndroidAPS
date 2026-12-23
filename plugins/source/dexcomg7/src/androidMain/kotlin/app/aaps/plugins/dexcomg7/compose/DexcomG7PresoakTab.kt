@@ -46,9 +46,14 @@ fun DexcomG7PresoakTab(viewModel: DexcomG7StatusViewModel, onChangeCode: () -> U
         modifier = modifier,
         customContent = {
             Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
-                if (view.offer == DexcomG7PromoteOffer.EARLY) {
+                val hint = when (view.offer) {
+                    DexcomG7PromoteOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out_hint
+                    DexcomG7PromoteOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_early_hint
+                    else                            -> null
+                }
+                if (hint != null) {
                     Text(
-                        text = stringResource(DexcomG7Strings.dexcom_g7_staging_promote_early_hint),
+                        text = stringResource(hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -59,9 +64,14 @@ fun DexcomG7PresoakTab(viewModel: DexcomG7StatusViewModel, onChangeCode: () -> U
     )
 
     switchAsked?.let { early ->
+        val sensorOut = view.offer == DexcomG7PromoteOffer.SENSOR_OUT
         ConfirmDialog(
-            title = if (early) DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_title else DexcomG7Strings.dexcom_g7_staging_promote_confirm_title,
-            text = if (early) DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_message else DexcomG7Strings.dexcom_g7_staging_promote_confirm_message,
+            title = if (early && !sensorOut) DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_title else DexcomG7Strings.dexcom_g7_staging_promote_confirm_title,
+            text = when {
+                sensorOut -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out_confirm_message
+                early     -> DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_message
+                else      -> DexcomG7Strings.dexcom_g7_staging_promote_confirm_message
+            },
             confirm = DexcomG7Strings.dexcom_g7_staging_promote_confirm,
             dismiss = DexcomG7Strings.dexcom_g7_staging_promote_dismiss,
             onConfirm = { viewModel.promote(early) },
