@@ -234,6 +234,31 @@ class DexcomG7SensorAlertsTest {
         assertEquals(CgmSensorAlertState.Ok, noisy.at(now + 61_000L))
     }
 
+    /** The G7 closes the link after each round, so phases of the link come between WARMING and READY. */
+    @Test
+    fun warmupDoneAlsoWithPhasesOfTheLinkBeforeTheFirstReading() {
+        val warmed = DexcomG7SensorAlerts()
+        warmed.onWarmup(warmup(G7WarmupState.Phase.WARMING, "WarmingUp"), now)
+        warmed.onWarmup(warmup(G7WarmupState.Phase.RECONNECTING, "waiting_for_next_adv"), now + 4_000L)
+        warmed.onWarmup(warmup(G7WarmupState.Phase.RECONNECTING, "connect_attempt_1"), now + 14_000L)
+        warmed.onWarmup(warmup(G7WarmupState.Phase.PAIRING, "auth_ok"), now + 17_000L)
+        warmed.onWarmup(warmup(G7WarmupState.Phase.READY, "Ok"), now + 18_000L)
+        warmed.onReading(now + 18_000L)
+        assertEquals(CgmSensorAlertState.WarmupDone(now + 18_000L), warmed.at(now + 19_000L))
+    }
+
+    @Test
+    fun noWarmupDoneAfterAnIssueWithPhasesOfTheLinkBeforeTheReading() {
+        val noisy = DexcomG7SensorAlerts()
+        noisy.onWarmup(warmup(G7WarmupState.Phase.WARMING, "WarmingUp"), now)
+        noisy.onWarmup(warmup(G7WarmupState.Phase.WARMING, "ExcessNoise"), now + 5 * 60_000L)
+        noisy.onWarmup(warmup(G7WarmupState.Phase.RECONNECTING, "waiting_for_next_adv"), now + 6 * 60_000L)
+        noisy.onWarmup(warmup(G7WarmupState.Phase.PAIRING, "auth_ok"), now + 10 * 60_000L)
+        noisy.onWarmup(warmup(G7WarmupState.Phase.READY, "Ok"), now + 10 * 60_000L + 1_000L)
+        noisy.onReading(now + 10 * 60_000L + 1_000L)
+        assertEquals(CgmSensorAlertState.Ok, noisy.at(now + 10 * 60_000L + 2_000L))
+    }
+
     @Test
     fun theEndOfTheUsableTimeGivesEndingSoonThenEnded() {
         val alerts = DexcomG7SensorAlerts()

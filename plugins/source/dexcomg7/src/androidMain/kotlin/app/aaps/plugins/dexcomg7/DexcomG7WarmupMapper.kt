@@ -2,6 +2,7 @@ package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.source.CgmWarmupStatus
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
+import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /**
@@ -11,13 +12,21 @@ import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
  * Active phases (WARMING / CONNECTING / RECONNECTING / PAIRING) → an active status carrying the
  * countdown/message; terminal or idle phases (READY / IDLE / FAILED) → `null` (nothing to show).
  *
+ * The driver also says WARMING when the sensor sends no usable value for another reason (noise, a
+ * temporary sensor issue, a calibration request). That is not a warm-up ([G7CalibrationState.inWarmup]),
+ * so it also maps to `null`: the overview showed "Warm-up: Waiting" for a sensor with a problem. The
+ * status screen of the plugin and the "Sensor issue" alert tell the user about the problem. A
+ * WARMING line that names no sensor state stays a warm-up, as on the status screen.
+ *
  * Extracted from [DexcomG7Plugin] so it is unit-testable without the DI graph.
  */
 internal object DexcomG7WarmupMapper {
 
     fun toCgmWarmupStatus(state: G7WarmupState): CgmWarmupStatus? {
         val mappedPhase = when (state.phase) {
-            G7WarmupState.Phase.WARMING      -> CgmWarmupStatus.Phase.WARMING
+            G7WarmupState.Phase.WARMING      ->
+                if (G7CalibrationState.of(state)?.inWarmup() == false) return null
+                else CgmWarmupStatus.Phase.WARMING
             G7WarmupState.Phase.CONNECTING   -> CgmWarmupStatus.Phase.CONNECTING
             G7WarmupState.Phase.RECONNECTING -> CgmWarmupStatus.Phase.RECONNECTING
             G7WarmupState.Phase.PAIRING      -> CgmWarmupStatus.Phase.PAIRING
