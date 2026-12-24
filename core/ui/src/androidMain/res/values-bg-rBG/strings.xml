@@ -269,7 +269,6 @@
     <string name="isf_short">Чувств</string>
     <string name="canceling_tbr_failed">Отмяната на временния базал е неуспешна</string>
     <string name="canceling_eb_failed">Неуспешно спиране на удължен болус</string>
-    <string name="virtualpump_uploadstatus_title">Качване на статуса на помпата в NS или Tidepool</string>
     <string name="iob_label">Активен Инсулин (IOB)</string>
     <string name="loopstatus_targets">ЦЕЛИ:</string>
     <string name="loopstatus_OAPS_result">OAPS РЕЗУЛТАТ:</string>
@@ -400,9 +399,6 @@
     <string name="scene_management_desc">Създай, редактирай и управлявай сценарии</string>
     <string name="scene_start_from_template">Стартирай от темплейт</string>
     <string name="scene_editor_target">Цел</string>
-    <string name="scene_editor_tt_preset">Шаблон на цел</string>
-    <string name="scene_editor_no_tt_presets">Няма дефинирани шаблони за цел</string>
-    <string name="scene_editor_select_tt_preset">Изберете Шаблон</string>
     <string name="scene_editor_percentage">Процент</string>
     <string name="scene_editor_profile">Профил</string>
     <string name="scene_editor_keep_current_profile">-- запази текущия --</string>
@@ -426,9 +422,6 @@
     <string name="scene_lock_banner_control_disabled">Главния телефон е с изключен отдалечен достъп. Контолът на сценарии ще се поднови при възстановяване на тази функция.</string>
     <string name="master_offline_banner">Главният телефон е недостъпен. Редакцията е изключена до възстановяване на връзката.</string>
     <string name="master_control_disabled_banner">Главния телефон е с изключен отдалечен достъп. Редакцията е изключена до активирането на тази функция.</string>
-    <string name="hardened_mode_on">Включен режим на засилена защита</string>
-    <string name="hardened_mode_title">Режим на засилена защита</string>
-    <string name="hardened_mode_info_open">За режима на засилена защита</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Само за четене</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Хранения</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Болногледач</string>
@@ -438,7 +431,6 @@
     <string name="client_roles_info_open">За ролите</string>
     <string name="client_roles_info">Всеки сдвоен телефон има роля. Главният телефон я проверява при всяка команда, а телефонът показва само това, което ролята му позволява. Нова роля влиза в сила веднага, без ново сдвояване.\n\nСамо за четене: телефонът остава сдвоен, но само показва данни.\n\nХранения: болус, болус калкулатор, бързи действия и въглехидрати. Може също да спре болус, който се изпълнява. Въглехидратите, въведени оттук, могат да накарат кръга да даде повече инсулин.\n\nБолногледач: всичко, което потребителят прави в AAPS, като временни цели, смяна на профил и инсулин, режим на кръга, временен базал, удължен болус, сценарии, събития в Портала за лечения, калибрации и премахване на записи. Не може да променя настройки или шаблони.\n\nАдминистратор: всичко, включително настройките и шаблоните (бързи действия, шаблони за временни цели, сценарии, профили, автоматизации, инсулин).</string>
     <string name="client_read_only_banner">Този телефон е в режим само за четене на главния телефон.</string>
-    <string name="hardened_mode_info">Главният телефон приема промени само от сдвоени клиенти. Той не приема лечения, временни цели, промени на профил, промени на текущия режим или изтривания, направени директно в Nightscout, например през уебсайта или в други приложения. Настройките за приемане на данни от Nightscout са скрити, докато режимът на засилена защита е включен. SMS командите не се засягат.\n\nГлавният телефон продължава да качва всички данни в Nightscout, включително КЗ. Ако получава КЗ от Nightscout, продължава да ги взима оттам.\n\nЗа да заредите историята на нов главен телефон, използвайте Пълна синхронизация в NSClient. Пълната синхронизация взима всичко, което е в Nightscout, включително профилите.\n\nОтдалеченото управление от клиенти изисква работеща WebSocket връзка с Nightscout, както на главния телефон, така и на сдвоените клиенти. Опростеният режим винаги включва режима на засилена защита. За да го изключите, излезте от опростения режим и изключете управлението от клиенти на главния телефон.</string>
     <string name="scene_lock_reason_master_offline">Главният телефон е разкачен</string>
     <string name="scene_lock_reason_control_disabled">Отдалеченият контрол е изключен</string>
     <string name="scene_lock_reason_scene_active">Първо спри вървящия сценарий</string>
@@ -1072,7 +1064,6 @@
     <string name="search_history_remove">Премахни от последните търсения</string>
     <!--    Food Management -->
     <string name="food_management">Храна</string>
-    <string name="food_deleted">Изтрита храна</string>
     <string name="edit_food">Редакция храна</string>
     <string name="add_food">Добави храна</string>
     <string name="name">Име</string>
@@ -1080,7 +1071,6 @@
     <string name="subcategory">Подкатегория</string>
     <string name="portion">Порция</string>
     <string name="unit_label">Единица</string>
-    <string name="undo">Отмяна</string>
     <string name="no_data">Няма данни</string>
     <string name="manage_food_desc">Редактирай записи за хранене</string>
     <string name="label_carbs_g">Въглехидрати (гр)</string>

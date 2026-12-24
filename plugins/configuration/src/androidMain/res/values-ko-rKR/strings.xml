@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">AAPS가 제대로 작동하려면 저장소 접근과 권한이 필요합니다. 아래에서 필요한 권한을 허용하십시오.</string>
     <string name="setupwizard_pump_riley_link_status">RileyLink 상태:</string>
     <string name="setupwizard_client_control_title">클라이언트 제어</string>
-    <string name="setupwizard_client_control_info">클라이언트 기기를 페어링하면 Nightscout를 통해 이 마스터에 서명된 명령을 보낼 수 있습니다. AAPS를 원격으로 제어하는 새로운 권장 방법입니다.</string>
-    <string name="setupwizard_ns_receive_info">Nightscout에서 처치와 데이터를 직접 받는 기능(보안이 낮은 방법)은 이제 기본으로 꺼져 있습니다. 아직 필요한 경우에만 아래 설정을 여십시오. NS나 타사 앱으로 데이터를 입력하려면 이 기능이 필요합니다.</string>
-    <string name="setupwizard_open_ns_receive_settings">Nightscout 데이터 수신</string>
     <string name="setupwizard_pair_with_master_info">이 클라이언트를 마스터 AAPS와 페어링하여 보안 채널로 명령을 보낼 수 있게 하십시오. 페어링이 끝나면 설정이 완료됩니다.</string>
     <string name="setupwizard_setup_from_master_title">마스터에서 설정</string>
     <string name="setupwizard_setup_from_master_info">마스터에서 허가된 클라이언트를 열고 QR 코드로 이 휴대폰을 추가하십시오. QR 코드를 스캔하면 이 휴대폰 전용 토큰으로 Nightscout가 설정되고, 휴대폰도 페어링할 수 있습니다. 스캔이 끝나면 설정이 완료됩니다. QR 코드가 없으면 이 단계를 건너뛰고 Nightscout를 직접 설정하십시오.</string>
     <string name="setupwizard_scan_master_qr">QR 코드 스캔</string>
-    <string name="setupwizard_pairing_ws_warning">페어링에는 Nightscout 웹소켓 연결이 필요합니다. 이전 단계로 돌아가 먼저 활성화하십시오.</string>
     <string name="setupwizard_pairing_status_master">페어링된 클라이언트: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">아직 페어링된 클라이언트가 없음</string>
     <string name="setupwizard_pairing_status_client_paired">마스터와 페어링됨</string>

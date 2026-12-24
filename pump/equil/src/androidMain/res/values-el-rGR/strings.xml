@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Αντλία patch Equil 5.3 ή νεότερη</string>
     <!--  start  -->
     <string name="equil_basal_speed">Βάση βασικού ρυθμού</string>
     <string name="equil_dressing">Αλλαγή δεξαμενής</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Συνέχιση χορήγησης</string>
     <string name="equil_common_wizard_exit_confirmation_text">Δεν έχετε ολοκληρώσει όλα τα βήματα ακόμα. Είστε βέβαιοι ότι θέλετε να βγείτε;</string>
     <string name="equil_common_wizard_exit_confirmation_title">Έξοδος</string>
-    <string name="equil_support_error">Η έκδοση υλικολογισμικού είναι πολύ χαμηλή. Δεν υποστηρίζεται</string>
-    <string name="equil_password_tips">Αν θέλετε, ορίστε έναν κωδικό για τη σύζευξη με την αντλία Equil v5.3. Ο κωδικός αυτός θα χρησιμοποιηθεί και για την κατάργηση της σύζευξης στο μέλλον, οπότε φροντίστε να τον θυμάστε. Κανόνας κωδικού: πρέπει να έχει 4 χαρακτήρες από τους ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Ορισμός κωδικού σύζευξης</string>
     <string name="equil_hint1">Αφού τοποθετήσετε την αντλία στη βάση, επιλέξτε αν θα γίνει εξαέρωση του καθετήρα.</string>
     <string name="equil_unbind">Κατάργηση σύζευξης συσκευής</string>
