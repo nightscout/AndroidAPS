@@ -80,6 +80,11 @@ with resources, Compose and Robolectric.
   The JaCoCo Robolectric setting and `jvmTarget` come from the root build file; do not restate them.
 - `androidResources { enable = true }` - off by default here, unlike a plain Android library.
 - There are **no product flavours and no build types**, so `debugImplementation` does not exist.
+- A project dependency that is still a plain Android library (`:pump:common`) goes in the `androidMain`
+  dependencies: the iOS and JVM targets of commonMain cannot use it. The code that uses it stays in androidMain
+  until that module is multiplatform too.
+- The full gate does not build the instrumented tests of the modules that use the flipped one. Build them:
+  `:<user>:assembleDebugAndroidTest` (Omnipod: Dash, Eros and Omnipod 5).
 
 ### Flavours are no longer a problem
 
@@ -236,6 +241,24 @@ The Carelevo and Dana tests (2026-12-13) needed these changes too:
 - A fake that only a moved test uses moves with it. A JVM test can still use it, because `androidHostTest` and
   `jvmTest` include `commonTest`.
 
+The Omnipod tests (2026-12-19, 77 classes) were converted by a script, which stops on a form it does not know:
+
+- More Truth forms: `assertThat(x).asList().containsExactlyElementsIn(y.asList()).inOrder()` is
+  `assertContentEquals(y, x)`; without `inOrder()` compare `sorted()` lists. `hasSize(n)` and `hasLength(n)` are
+  `assertEquals(n, x.size)`, `containsNoDuplicates()` is `assertEquals(x.distinct(), x)`, `isNotSameInstanceAs` is
+  `assertNotSame`, `contains(y)` is `assertTrue(y in x)`. `assertWithMessage` is a form of its own; do not let
+  a script drop its import and leave the call.
+- Apache `Hex.decodeHex(s)` and Tink `Hex.decode(s)` are `s.hexToByteArray()` (stdlib, both letter cases);
+  `Hex.encodeHexString(b)` is `b.toHex()` from `:core:utils` (lower case, as Apache). `EnumSet.of` is `setOf`.
+- A test that changes the JVM default zone stays in `androidHostTest`, as a class of its own
+  (`InMemoryO5PodStateManagerTimeZoneTest`); a reference that is JVM only (Gson, `Math.round`) too
+  (`ConvertersGsonTest`, `RoundHalfUpParityTest`).
+- Tests that test code of another module move to that module. A class there with the same name and package clashes,
+  because `androidHostTest` includes `commonTest`: rename one.
+- After the move, compare the count of each class in the run (the JUnit XML of `jvmTest`) with its `@Test` lines.
+- To find names that Kotlin/Native refuses: `` grep -rnE 'fun `[^`]*[],()[][^`]*`' ``. The bracket list must
+  start with `]`; written as `[,()\[\]]` it finds nothing.
+
 ## The Metro construction trap
 
 This is the worst one, and it has happened four times. A class that nothing contributes is **never**
@@ -309,6 +332,9 @@ Sweep **every** receiver spelling, not just the obvious one: `rh.gs(R.string.x)`
 `FooR.string.x`. Each of these has been missed once and found only by a failing test.
 
 After the swap, unwrap `TextRef.AndroidRes(XxxStrings.x)` - the argument is already a `TextRef`.
+Two forms need a hand swap, because a name-for-name script does not see them: `TextRef.AndroidRes(when (x) { ... })`,
+where the string id comes out of a `when`, and `app.aaps.core.ui.R.string.x` written out in full (Omnipod 5,
+2026-12-18).
 
 **Tests need the same swap**: `whenever(rh.gs(R.string.x))` becomes `whenever(rh.gs(XxxStrings.x))`,
 and a blanket `rh.gs(anyInt())` stub becomes `doAnswer { ... }.whenever(rh).gs(any<TextRef>())` -
@@ -367,6 +393,16 @@ Two rules when the format is already on the wire:
   whether the GCM tag is appended, hex case. In cryptography-kotlin the plain `encryptBlocking`
   generates and prepends its own nonce; `encryptWithIvBlocking` (behind `@DelicateCryptographyApi`)
   is the one that matches a format storing the IV separately.
+- **Use the shared primitives of `:core:utils`** (`app.aaps.core.utils.crypto`): `AesCcm`, `AesCmac`, `EcdhP256`,
+  `EcdsaP256`, `Sha256`, `X25519`, `CryptoRandom`. They are tested in commonTest (with the published vectors,
+  where a standard has them) and against Java, Spongy Castle or Tink in the host tests. Add a missing one there, with
+  both kinds of test, not in the driver.
+- **On Android, a public key cannot be computed from a raw EC private key.** The JDK provider of
+  cryptography-kotlin needs BouncyCastle for `getPublicKey()` of such a key, and Android has none under that name.
+  The Omnipod 5 driver did the point sum itself with `BigInteger`, only to check that an imported key pair
+  matches. Check it with a signature instead: `EcdsaP256.isKeyPair` signs a fixed text and verifies it.
+- **Keep the old code as the other side in the tests.** Omnipod 5's `P256KeyGenerator` moved to its host tests,
+  where it makes the pod's keys. A whole pairing then runs the new code against the old one.
 
 ### Positional `mock()` constructor arguments hide a wrong wiring
 
@@ -481,6 +517,10 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
 - A `Handler` with delayed messages becomes a small interface (`LinkTimers` in `:pump:equil`) with a coroutine version
   that keeps what the handler did: several messages of one kind can wait, a remove cancels all of that kind, and they
   run one at a time (`limitedParallelism(1)`). A test that mocked the handler gets a fake of the interface.
+- A `Handler` that re-posts a `Runnable` every minute becomes a `while (true) { delay(...) }` loop in the plugin's
+  scope, which `onStop` cancels (`O5PumpPlugin.onStart`). Give the plugin an `internal var dispatcher` for that
+  scope, so a test runs the minutes on a `StandardTestDispatcher`. Then remove the waivers of the old handler from
+  `PluginLifetimeWorkScanTest` in `:app`: a waiver that no longer matches fails that test.
 - Each `@Synchronized` method of one class shares one `AapsLock`, because they all locked the same object. An import
   helper that puts the new import after the last import puts it above `package` in a file with no imports.
 - Each `synchronized(x)` gets its own `AapsLock`, never one on an object that is also saved or replaced.
@@ -511,6 +551,25 @@ A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `
 Opening the file (`Room.databaseBuilder`) stays per platform. The entities and the schema do not change, so the
 Android file and its data are kept.
 
+- The migrations of an existing file stay in the Android open function (`openO5HistoryDatabase` with
+  `addMigrations`). Test them with a Robolectric test that writes a file of the old version by hand and opens it
+  (`O5HistoryDatabaseAndroidTest`), and check that the test fails without `addMigrations`.
+- Room on iOS has no `clearAllTables`. Give the DAO `@Query("DELETE FROM <table>") suspend fun deleteAll()`.
+
+Platform pieces of a driver, as Omnipod 5 split them (2026-12-19):
+
+- `ServiceLoader` becomes `internal expect fun xxx(): Iterable<T>`: `ServiceLoader` on Android and the JVM, an empty
+  list on iOS (`O5RegistrationInstallers`).
+- A WebView screen and its Toasts become one `expect @Composable` with callbacks for the result. The Android `actual`
+  wraps the old screen; iOS and the desktop show a "not supported" text (`O5CredentialWebImport`).
+- An interface that was declared in the file of its Android implementation moves to a commonMain file of its own
+  (`O5RegistrationCipher`, implemented by `AndroidKeystoreAesCipher`).
+- Kotlin's `Base64` refuses padding bits that are not zero, where Java's decoder ignored them, and
+  `Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)` reads text with no padding at its end, as Java did.
+- `Math.round(x)` is `x.roundToLong()`, the same for every value but NaN, where it throws.
+- A log of `"%+.2f".format(x)` is `logDecimals(x, 2, signed = true)` in `:pump:omnipod:common`; `ByteBuffer`
+  reads and writes of a few fields are small big-endian or little-endian helpers.
+
 ### RxJava to coroutines
 
 RxJava has no Kotlin/Native artifact, so a module that uses it must move to coroutines first. The Carelevo driver
@@ -538,6 +597,24 @@ RxJava has no Kotlin/Native artifact, so a module that uses it must move to coro
   the first error, also with `kotlin.incremental=false`. Convert by pattern, not by compile error.
 - **Never sort imports with PowerShell `Sort-Object -Unique`.** It is case-insensitive and drops `flow.Flow` when
   `flow.flow` is there too.
+
+The Omnipod 5 driver (December 2026) used Rx only as a blocking call, and found these:
+
+- **A chain with no `subscribeOn` runs on the calling thread.** `blockingAwait()` on it is a plain blocking call.
+  Keep it one: a helper that runs the operation to its end and then throws its error (`runPodOperation` in
+  `:pump:omnipod:omnipod5`). Do not move such a chain to a flow that a cancel interrupts: that changes what a
+  stopped command leaves on the pod.
+- **`await()` of `kotlinx-coroutines-rx3` shows a cancel only after the step.** A blocking call in a suspend
+  function shows none. Call `currentCoroutineContext().ensureActive()` after it to keep the old behaviour
+  (`O5PodActivation.podStep`).
+- **`concatMapCompletable { rxCompletable(IO) { ... } }` ran the inner work in parallel with the rest of the
+  chain**, and an error of the chain cancelled it. A direct call runs it in order. Say so in the report.
+- **`a.andThen(b)` calls the function that makes `b` when the chain is built.** A mock counted that call also when
+  `a` failed and `b` never ran. After the move a `verify` of `b` can count one less.
+- **Tests with many Rx stubs: keep the `Observable` as the script of the reply.** Play it into the new event sink
+  with one helper (`thenPlay` in the Omnipod 5 tests), so no test changes its meaning. A sink must not throw from
+  `onError`: Rx gives an exception thrown in an `onError` callback to `RxJavaPlugins`, and a failed assertion in a
+  reply then no longer fails the test. Keep the error and throw it after the operation.
 
 ### Pin what the code writes and shows before you move it
 
@@ -582,6 +659,9 @@ accepted unseen). What those tests found is worth knowing before the next move:
   name. kotlinx writes them in the order of declaration. The keys and the values are the same, so the
   golden test compares the parsed JSON, not the text (`EquilStateJsonTest` in `:pump:equil`). Take the
   samples from a phone log, not from a JVM test: on the JVM, Gson writes the order of declaration.
+- **On Android, Gson escapes `=` as `\u003d`** (and `<`, `>`, `&`, `'` the same way). kotlinx reads it. Test
+  the read with an entry copied from a phone, and test that the old build (Gson) reads what the new build writes,
+  for a user who goes back to the old build (`SecureO5RegistrationStorageTest`).
 - **Gson writes a joda type that has no adapter as its private fields.** A joda `Duration` is
   `{"iMillis":3600000}`. Read and write it with a serializer of a private class with that one field
   (`JodaDurationSerializer` in `:pump:equil`), so an update reads the state the old build saved.
@@ -617,8 +697,9 @@ accepted unseen). What those tests found is worth knowing before the next move:
   the same (see `adjustDstOffsetForInvalidWallClock` in the SDK source), so a JVM test of it stands for
   Android. kotlinx moves a skipped time on by the gap, which is the same instant, but takes the earlier
   of a twice-run time. Take the second one: `local.toInstant(zone.offsetAt(first + 3.hours))` when it is
-  later and maps back to the same local time (`DiaconnTime.logMillis`, checked against Apache in
-  `DiaconnTimeParityTest` over every 7 minutes of a year in 6 zones).
+  later and maps back to the same local time. `CalendarTime.millis` in `:core:data` does this, for Equil,
+  Diaconn and Omnipod 5: use it, do not write it again. `CalendarTimeParityTest` checks it against
+  `java.util.Calendar`, and `DiaconnTimeParityTest` against Apache over every 7 minutes of a year in 6 zones.
 - **A test that changes the zone with joda only (`DateTimeZone.setDefault`) no longer moves the moved
   code,** which reads the JVM default. Set `java.util.TimeZone` too and call `SystemTimeZone.invalidate()`
   (`DanaRSTestBase.inTimeZone`).
@@ -779,6 +860,41 @@ front rather than discovering it file by file.
 **A fixtures module must be excluded from `checkMigratedModules`.** It declares `iosArm64()` so that
 common tests can use it, but `migratedModules` feeds the exported framework header, and test helpers
 do not belong in the API Swift sees. There is a `filterNot` in `ios/shell/build.gradle.kts` for this.
+
+### A Compose UI test cannot run from commonTest
+
+`runComposeUiTest` (from `org.jetbrains.compose.ui:ui-test`) fails in `testAndroidHostTest`. Measured on
+2026-12-20 in `:pump:omnipod:omnipod5` with a one-line probe: `jvmTest` passes, `iosSimulatorArm64` compiles,
+and the Android host test fails.
+
+```
+NullPointerException: Cannot invoke "String.toLowerCase(java.util.Locale)" because "android.os.Build.FINGERPRINT" is null
+    at androidx.compose.ui.test.RobolectricIdlingStrategy_androidKt.getHasRobolectricFingerprint
+```
+
+The Android actual of `runComposeUiTest` reads the Robolectric fingerprint. The Android target compiles
+`commonTest` into `androidHostTest`. The test therefore runs as a plain JUnit test against the Android stubs
+(`isReturnDefaultValues = true`), and the stub gives null. Robolectric needs
+`@RunWith(RobolectricTestRunner::class)`. That annotation is JVM only, so `commonTest` cannot hold it.
+
+No module in this repo runs a Compose UI test from `commonTest`. Every one of them is in `androidHostTest`
+with Robolectric. Do not plan work on the opposite assumption.
+
+Split a shared screen in two instead:
+
+1. Put what the screen decides in a plain class in commonMain. Use `mutableStateOf` inside that class. Snapshot
+   state needs no composition for a read or a write, so a plain test drives the class.
+2. Test the class in `commonTest`. It then runs on the JVM, in `androidHostTest`, and on the iOS simulator.
+3. Test the drawing in `androidHostTest` with `createComposeRule`. Copy the setup of `O5CredentialScreensTest`.
+   Both platforms run this screen, so the Compose test still covers the code iOS runs.
+
+`O5CertificateImportState` and `O5CredentialImportWebViewScreenTest` in `:pump:omnipod:omnipod5` are the pair
+to copy. The state class holds what the Omnipod 5 certificate import screen decides. Its 8 tests run on Apple, and the 6
+Compose tests cover the messages and the retry.
+
+A shared Compose test that also runs on Apple needs one of two things. The first is a non-Android
+intermediate test source set, which holds `jvmTest` and `iosTest`. The second is a third-party Robolectric
+JUnit 5 runner. The repo has neither. Ask before you add one.
 
 ## `:ios:shell:checkMigratedModules` will fail next
 

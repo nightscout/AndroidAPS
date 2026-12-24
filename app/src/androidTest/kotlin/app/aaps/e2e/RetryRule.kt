@@ -50,6 +50,8 @@ class RetryRule(private val attempts: Int = 2, private val attemptLimit: Duratio
                     } catch (t: Throwable) {
                         lastError = t
                         println("RetryRule: ${description.displayName} FAILED attempt $attempt/$attempts: ${t.javaClass.simpleName}: ${t.message}")
+                        // Where it failed, so a flake that the retry hides can still be found.
+                        t.stackTrace.filter { it.className.startsWith("app.aaps") }.take(8).forEach { println("RetryRule:     at $it") }
                     }
                 }
                 throw lastError ?: IllegalStateException("RetryRule: no attempts executed")

@@ -660,7 +660,7 @@ abstract class AbstractPumpScenarioTest {
      */
     @Test
     @AppRestart
-    fun appKilledDuringABolus() {
+    open fun appKilledDuringABolus() {
         val part = AppScenario.killRestartPart()
         assumeTrue("Needs two runs with -e ${AppScenario.KILL_RESTART_ARGUMENT} 1 and 2", part != null)
         if (part == 1) {

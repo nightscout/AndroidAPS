@@ -1,12 +1,12 @@
 package app.aaps.pump.equil.manager.command
 
+import app.aaps.core.data.time.CalendarTime
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.manager.EquilManager
-import app.aaps.pump.equil.manager.EquilTime
 import app.aaps.pump.equil.manager.Utils
 import kotlin.time.Clock
 
@@ -65,7 +65,7 @@ class CmdHistoryGet(
         val hour = data[9].toInt() and 0xff
         val min = data[10].toInt() and 0xff
         val second = data[11].toInt() and 0xff
-        timestamp = EquilTime.pumpMillis(year, month, day, hour, min, second)
+        timestamp = CalendarTime.millis(year, month, day, hour, min, second)
         //a5e207590501 17070e100f161100000000007d0204080000
         //ae6ae9100501 17070e100f16 1100000000007d0204080000
         battery = data[12].toInt() and 0xff

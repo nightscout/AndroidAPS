@@ -27,6 +27,10 @@ PARTS=${SCENARIO_PARTS:-2}
 # first. A class not listed counts as the longest, so a new one never comes last; add it here once it has run.
 part_seconds() {
   case "${1##*.}" in
+    # Measured on CircleCI 42484 (2026-12-14): 1476 and 1526 s, and 1131 and 1201 s. Each class got two scenarios more
+    # after that run.
+    O5ScenarioTest) echo 1500 ;;
+    DashScenarioTest) echo 1165 ;;
     # Measured on CircleCI 42463 (2026-11-12): 709 and 584 s.
     DiaconnScenarioTest) echo 650 ;;
     # Measured on CircleCI 43097 (2026-12-15): 795 and 771 s.
