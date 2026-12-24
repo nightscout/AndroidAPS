@@ -46,7 +46,8 @@ data class BgGraphColors(
 
 /**
  * Minimal Canvas BG-graph renderer producing a transparent bitmap.
- * Draws only bucketed BG dots colored by [BgRange].
+ * Draws only bucketed BG dots colored by [BgRange]. A value that fills a gap between readings
+ * ([BgDataPoint.filledGap]) is a ring of the same size and color, as in the overview graph.
  */
 class BgGraphBitmapRenderer {
 
@@ -64,9 +65,14 @@ class BgGraphBitmapRenderer {
         val xSpan = (input.toTimeMs - input.fromTimeMs).coerceAtLeast(1L).toFloat()
         val ySpan = (input.yMaxUserUnits - input.yMinUserUnits).coerceAtLeast(0.001).toFloat()
 
-        val paint = Paint().apply {
+        val dot = Paint().apply {
             isAntiAlias = true
             style = Paint.Style.FILL
+        }
+        val ring = Paint().apply {
+            isAntiAlias = true
+            style = Paint.Style.STROKE
+            strokeWidth = RING_WIDTH_PX
         }
 
         for (p in input.bucketed) {
@@ -74,9 +80,10 @@ class BgGraphBitmapRenderer {
             if (p.timestamp !in input.fromTimeMs..input.toTimeMs) continue
             val x = left + (p.timestamp - input.fromTimeMs).toFloat() / xSpan * (right - left)
             val y = bottom - ((p.value - input.yMinUserUnits).toFloat() / ySpan) * (bottom - top)
-            paint.color = colorForRange(p.range, colors)
-            paint.alpha = if (p.filledGap) GAP_ALPHA else 255
-            canvas.drawCircle(x, y, BG_RADIUS_PX, paint)
+            val color = colorForRange(p.range, colors)
+            // The stroke is centred on the radius: draw it half its width inside, so the ring is as big as a dot
+            if (p.filledGap) canvas.drawCircle(x, y, BG_RADIUS_PX - RING_WIDTH_PX / 2, ring.apply { this.color = color })
+            else canvas.drawCircle(x, y, BG_RADIUS_PX, dot.apply { this.color = color })
         }
 
         return bitmap
@@ -92,6 +99,6 @@ class BgGraphBitmapRenderer {
 
         private const val PADDING_PX = 4
         private const val BG_RADIUS_PX = 6.0f
-        private const val GAP_ALPHA = 110
+        private const val RING_WIDTH_PX = 2.0f
     }
 }

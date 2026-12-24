@@ -51,7 +51,7 @@ data class BgDataPoint(
     val value: Double,             // Already converted to user's units (mg/dL or mmol/L)
     val range: BgRange,            // Range classification (high/in-range/low)
     val type: BgType,              // Type determines rendering style and color
-    val filledGap: Boolean = false, // For bucketed data - if true, render semi-transparent
+    val filledGap: Boolean = false, // For bucketed data - if true, an estimate between readings, drawn as a ring
     val utcOffset: Long? = null,   // Stored offset in milliseconds; null for synthetic points.
 )
 
