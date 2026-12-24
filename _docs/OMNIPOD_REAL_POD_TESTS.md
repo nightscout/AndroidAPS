@@ -1,11 +1,11 @@
 # Omnipod Dash and Omnipod 5: tests on real pods
 
-The Omnipod Dash and Omnipod 5 drivers on the branch `o5` moved to shared code (Kotlin Multiplatform). The move must
-not change what the drivers do. It was tested on the JVM, on the emulator and with the screen and scenario tests, but
-not with a real pod. This file lists the tests that need real pods, and what is still open in
-`_docs/PUMP_DRIVER_ACCEPTANCE.md` for the two drivers.
+The Omnipod Dash and Omnipod 5 drivers moved to shared code (Kotlin Multiplatform) on the branch `o5`, which is in
+`dev41` since 2026-12-24. The move must not change what the drivers do. It was tested on the JVM, on the emulator and
+with the screen and scenario tests, but not with a real pod. This file lists the tests that need real pods, and what
+is still open in `_docs/PUMP_DRIVER_ACCEPTANCE.md` for the two drivers.
 
-Use a build of the branch `o5`, commit `d6f8ce3ac4` or later.
+Use a build of the branch `dev41`, commit `655ce64c0f` or later.
 
 ## Before you start
 
@@ -45,6 +45,11 @@ Changed after most of these tests:
   done again on a real Dash pod with these changes.
 - #5825: Omnipod 5 never asks for a Bluetooth bond, also when the Dash setting "Use bonding" is on. Not tested on a
   real pod yet. Use a build with it for the open Omnipod 5 tests.
+- `655ce64c0f`: two findings of these tests are fixed. Omnipod Dash ends the loop's 0 % temp basal record when it
+  sees a fault. A basal correction writes nothing into the progress box of a bolus that waits behind it (Dash and
+  Omnipod 5). Not tested on a real pod yet.
+- `bf97fd65f3` (on `dev`, in `dev41` with the next merge of `dev`): after a discard, the Pod screen no longer keeps
+  "DEACTIVATE POD". The command queue now tells the screens when it drops its commands.
 
 ## 1. The update keeps the pod (do this first)
 
@@ -129,14 +134,17 @@ These are in `_docs/PUMP_DRIVER_ACCEPTANCE.md`. The testers do not need to do an
 - **Coverage (C3):** on Codecov at `715a9fba9c`, with the instrumented results: Omnipod Dash 82.4 %, Omnipod 5 82.8 %, the
   shared Omnipod code 83.8 %.
 - **Emulator (E2, E6):** the places marked `UNVERIFIED` in `PodEmulator` were not seen on a real pod. The pulse timing of
-  the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod that showed
-  1.0 U left gave 5.0 U more before it stopped (2026-12-24); the emulator does not do that yet.
-- **Found on real pods, not changed yet:**
-  - Omnipod Dash: after a fault, a running 0 % temp basal of the loop stays in the history until its planned end, and
-    only then the "pump suspended" record starts. Both are 0 U/h. The driver does this on purpose (`checkPodKaput`).
-  - While a basal correction runs, the progress box of a user bolus that waits behind it shows the text of the
-    correction.
-  - After a discard, the Pod screen shows "DEACTIVATE POD" for some time after the command has ended.
+  the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod gave 4.0 U more
+  after it reported 0, and then stopped with the fault "empty reservoir" (2026-12-24, one pod). The emulator does the
+  same since #5836. What an Omnipod 5 pod does after 0 was not measured: there the emulator gives nothing more.
+- **Found on real pods, fixed after the tests, not run on a real pod yet:**
+  - Omnipod Dash: after a fault, a running 0 % temp basal of the loop stayed in the history until its planned end.
+    Now the "pump suspended" record starts when AAPS sees the fault, as on Omnipod 5 (`655ce64c0f`).
+  - While a basal correction ran, the progress box of a user bolus that waited behind it showed the text of the
+    correction. Now a correction writes nothing into that box, on both pods (`655ce64c0f`).
+  - After a discard, the Pod screen showed "DEACTIVATE POD" for some time after the command had ended. The command
+    queue did not tell the screens when it dropped its commands after no connection was possible (`bf97fd65f3`, on
+    `dev`).
 - **Left for later on purpose** (the same in `master`, each a change of its own):
   - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired.
   - With "Use bonding" on, the driver waits 10 s for a bond and Android 30 s.

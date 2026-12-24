@@ -361,8 +361,9 @@ Known exceptions in drivers that are in the tree now:
     basal correction: seen on Dash, **not seen yet** on Omnipod 5.
 - **Omnipod Dash and Omnipod 5, E2 and E6:** what the emulator does at the places marked `UNVERIFIED` (`PodEmulator`)
   was not seen on a real pod, for example a blockage during a bolus or a session after a lost pairing key. The pulse
-  timing of the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod that
-  showed 1.0 U left gave 5.0 U more before it stopped (2026-12-24); the emulator does not do that yet.
+  timing of the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod gave
+  4.0 U more after it reported 0, and then stopped with the fault "empty reservoir" (2026-12-24, one pod). The
+  emulator does the same since #5836. What an Omnipod 5 pod does after 0 was not measured.
 - **Omnipod 5, D10, the bond:** the driver never bonds with a pod, so it has no code to remove a bond. Omnipod Dash can
   bond, and there the bond goes with the pod: seen on a real pod (2026-12-13). Omnipod 5 with no bond is not tested on
   a real pod yet when the Dash setting "Use bonding" is on (#5825).
@@ -374,12 +375,14 @@ Known exceptions in drivers that are in the tree now:
     fails was seen on a real Dash pod (2026-12-20).
 - **Omnipod Dash and Omnipod 5, C3:** passes. On Codecov at `715a9fba9c`, with the instrumented results: Omnipod Dash
   82.4 %, Omnipod 5 82.8 %, the shared Omnipod code 83.8 %.
-- **Omnipod Dash and Omnipod 5, found on real pods, not changed yet:**
-  - Omnipod Dash: after a fault, a running 0 % temp basal of the loop stays in the history until its planned end, and
-    only then the "pump suspended" record starts. Both are 0 U/h. The driver does this on purpose (`checkPodKaput`).
-  - While a basal correction runs, the progress box of a user bolus that waits behind it shows the text of the
-    correction.
-  - After a discard, the Pod screen shows "DEACTIVATE POD" for some time after the command has ended.
+- **Omnipod Dash and Omnipod 5, found on real pods, fixed after the tests, not run on a real pod yet:**
+  - Omnipod Dash: after a fault, a running 0 % temp basal of the loop stayed in the history until its planned end.
+    Now the "pump suspended" record starts when AAPS sees the fault, as on Omnipod 5 (`655ce64c0f`).
+  - While a basal correction ran, the progress box of a user bolus that waited behind it showed the text of the
+    correction. Now a correction writes nothing into that box, on both pods (`655ce64c0f`).
+  - After a discard, the Pod screen showed "DEACTIVATE POD" for some time after the command had ended. The command
+    queue did not tell the screens when it dropped its commands after no connection was possible. Fixed for every
+    pump (`bf97fd65f3`, on `dev`).
 - **Omnipod Dash and Omnipod 5, left for later on purpose.** The same in `master`, each a change of its own:
   - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired
     (`statusChecker`).
