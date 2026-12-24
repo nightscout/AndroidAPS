@@ -39,6 +39,9 @@ class GlucoseCircleComplication : ModernBaseComplicationProviderService() {
         @Volatile var lastRequestMs = 0L
             private set
 
+        /** Whether a face asked for the picture since the wear app started, however long ago */
+        val wasRequested: Boolean get() = lastRequestMs != 0L
+
         /** The running mode the ring shows: the phone's, or UNKNOWN when its data is too old to trust */
         internal fun shownMode(mode: LoopStatusData.LoopMode, known: Boolean): LoopStatusData.LoopMode =
             if (known) mode else LoopStatusData.LoopMode.UNKNOWN

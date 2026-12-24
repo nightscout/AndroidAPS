@@ -36,7 +36,10 @@ import kotlinx.coroutines.launch
  * because the tap action of that text depends on the mode. The pictures are not asked for when the
  * watch dims: the face hides the circle and dims the insulin now line itself, at once.
  *
- * Does nothing unless a face asked for the picture in the last ten minutes.
+ * The minute updates run only while a face asked for the picture in the last ten minutes. A wake or a mode
+ * change asks also after a longer time: without the phone nothing asked while the watch slept, and the face
+ * would show the old arrow, SMB mark, IOB and COB until the system asks by itself. It does nothing on a watch
+ * where no face ever asked.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -99,7 +102,7 @@ class GlucoseCircleUpdater(
             val dozing = CwfFaceComplication.isAmbient(context)
             if (dozing == wasAmbient) return
             wasAmbient = dozing
-            if (!hasDemand()) return
+            if (!GlucoseCircleComplication.wasRequested) return
             aapsLogger.debug(LTag.WEAR, "GlucoseCircleUpdater: ambient=$dozing")
             // Not when the watch dims: the picture is hidden then, and on a Galaxy Watch a new picture
             // that arrived just after dimming stayed visible in ambient mode.
