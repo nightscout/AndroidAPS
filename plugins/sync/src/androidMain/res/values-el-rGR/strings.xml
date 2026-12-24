@@ -171,7 +171,6 @@
     <string name="wear_custom_watchface_settings">Προσαρμοσμένες Ρυθμίσεις Watchface</string>
     <string name="wear_custom_watchface">Προσαρμοσμένο Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Εγκατάσταση…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Το ρολόι εμφανίζει το Watchface Complications. Επιλέξτε το Προσαρμοσμένο Watchface για να δείτε το %1$s στο ρολόι.</string>
     <string name="wear_pushed_watchface_confirm_title">Αλλαγή του watchface στο ρολόι;</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">Το %1$s θα αντικαταστήσει το %2$s στο ρολόι.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">Το %1$s θα αντικαταστήσει το %2$s στο ρολόι. Τα Complications που αλλάξατε στον επεξεργαστή watchface επιστρέφουν στις προεπιλογές.</string>
