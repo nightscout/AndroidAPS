@@ -175,7 +175,6 @@
     <string name="wear_custom_watchface_settings">Setări cadran personalizat</string>
     <string name="wear_custom_watchface">Cadran personalizat: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Se instalează…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Ceasul afișează cadranul cu complicații. Selectați cadranul personalizat pentru a vedea %1$s pe ceas.</string>
     <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Pe ceas</string>
     <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Utilizați pe ceas</string>
     <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Fața de ceas pe care o încărcați mai jos. Alegeți un design din comunitate sau faceți unul propriu. Nu se poate schimba pe ceas.</string>
