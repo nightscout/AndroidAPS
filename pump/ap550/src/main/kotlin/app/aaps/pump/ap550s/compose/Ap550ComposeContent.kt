@@ -22,6 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ComposablePluginContent
@@ -81,6 +84,22 @@ class Ap550ComposeContent(
         var showReconnectDialog by remember { mutableStateOf(false) }
         var confirmSuspendResume by remember { mutableStateOf(false) }
         var confirmMute by remember { mutableStateOf(false) }
+
+        // System Back on a screen of the pump goes to the overview, as its arrow does. Without this
+        // handler the event reaches the app NavHost, which pops the whole pump page. Leaving the
+        // wizard goes through the same call as its back arrow, so a started pairing is cancelled and
+        // the candidate pump is forgotten instead of being left connected.
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = currentScreen != Ap550Screen.OVERVIEW,
+            onBackCompleted = {
+                when (currentScreen) {
+                    Ap550Screen.PAIR_WIZARD -> wizardViewModel.leaveWizard()
+                    Ap550Screen.QR_SCAN     -> currentScreen = Ap550Screen.PAIR_WIZARD
+                    else                    -> currentScreen = Ap550Screen.OVERVIEW
+                }
+            }
+        )
 
         // The stop/resume and mute buttons live in the overview's bottom button area. Both change
         // what the pump does, so both ask first.
