@@ -239,9 +239,8 @@ class Ap550PairWizardViewModel(
 
     /** A pump QR code was read: pair with that pump, or look for it if the scan did not see it yet. */
     fun onQrScanned(serialNumber: String) {
-        // The handshake reports the serial number of the pump it talked to, so keep it for the case
-        // where the advertisement does not carry one.
-        ap550Pump.serialNumber = serialNumber
+        // Only remember the candidate serial until pairing succeeds. ap550Pump.serialNumber belongs
+        // to the pump that is already paired, and must stay untouched if pairing is cancelled.
         val known = _uiState.value.devices.firstOrNull { it.serialNumber == serialNumber }
         if (known != null) {
             onDeviceSelected(known)
@@ -313,7 +312,6 @@ class Ap550PairWizardViewModel(
         ap550Pump.mac_address_for_pair = device.address
         ap550Pump.device_name_for_pair = device.name
         ap550Pump.sn_for_pair = device.serialNumber.orEmpty()
-        device.serialNumber?.let { ap550Pump.serialNumber = it }
     }
 
     /** Writes the paired pump to storage. Only called once the pump accepted the code. */
@@ -322,6 +320,8 @@ class Ap550PairWizardViewModel(
         preferences.put(Ap550StringNonKey.MacAddress, device.address)
         preferences.put(Ap550StringNonKey.BtDeviceName, device.name)
         preferences.put(Ap550StringNonKey.SerialNumber, ap550Pump.sn_for_pair)
+        // The pump accepted the code, so this serial is now the paired pump's identity.
+        ap550Pump.serialNumber = ap550Pump.sn_for_pair
     }
 
     /** Drops the candidate pump identity, without touching a pump that is already paired. */
