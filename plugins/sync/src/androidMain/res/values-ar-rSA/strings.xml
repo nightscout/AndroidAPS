@@ -172,7 +172,6 @@
     <string name="wear_custom_watchface_settings">إعدادات واجهة الساعة المخصصة</string>
     <string name="wear_custom_watchface">واجهة الساعة المخصصة: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">جاري التثبيت…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">تعرض الساعة واجهة العناصر (Complications). اختر واجهة الساعة المخصصة لرؤية %1$s على الساعة.</string>
     <string name="wear_pushed_watchface_confirm_title">تغيير واجهة الساعة على الساعة؟</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">ستحل %1$s محل %2$s على الساعة.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">ستحل %1$s محل %2$s على الساعة. ستعود عناصر واجهة الساعة (Complications) التي غيرتها في محرر واجهة الساعة إلى الإعدادات الافتراضية.</string>
