@@ -1,18 +1,16 @@
 package app.aaps.ui.compose.overview
 
 import androidx.compose.runtime.Immutable
-import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.Loop
-import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.aps.slowAbsorptionWarning
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.ProfileDisplayData
@@ -30,7 +28,6 @@ import app.aaps.ui.compose.overview.chips.CobUiState
 import app.aaps.ui.compose.overview.chips.InsulinNowUiState
 import app.aaps.ui.compose.overview.chips.IobUiState
 import app.aaps.ui.compose.overview.chips.SensitivityUiState
-import app.aaps.ui.compose.overview.chips.insulinDirection
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -48,9 +45,9 @@ class OverviewStates(
     private val dateUtil: DateUtil,
     private val loop: Loop,
     private val config: Config,
-    private val processedDeviceStatusData: ProcessedDeviceStatusData,
     private val iobCobCalculator: IobCobCalculator,
-    private val sensitivityOverview: SensitivityOverview
+    private val sensitivityOverview: SensitivityOverview,
+    private val insulinNowProvider: InsulinNowProvider
 ) {
 
     /**
@@ -84,19 +81,10 @@ class OverviewStates(
         val tbrExpired = tbrData != null && tbrData.state != TbrState.NONE && tbrData.duration > 0
             && now >= tbrData.timestamp + tbrData.duration
         if (tbrExpired) cache.refreshTbr()
-        val tbrRunning = tbrData != null && tbrData.state != TbrState.NONE && !tbrExpired
-        // Insulin now: the temp basal as a share of the profile, 100 % with none, and the last loop run
-        val tbrPercent = if (tbrRunning) tbrData.percent ?: FULL_PERCENT else FULL_PERCENT
-        val loopRun = lastLoopRun(now)
-        val smb = loopRun?.let { run ->
-            // The SMB of that run: given after it, so not older than the run (with a little room for the clocks)
-            persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.amount > 0.0 && it.timestamp >= run.at - SMB_CLOCK_SLACK_MS }
+        // Insulin now: from the one source the watch uses too
+        val insulinNow = insulinNowProvider.insulinNow(tbrData, now).let {
+            InsulinNowUiState(direction = it.direction, rateText = it.rateText, smbText = it.smbText)
         }
-        val insulinNow = InsulinNowUiState(
-            direction = insulinDirection(insulinReq = loopRun?.insulinReq, smbGiven = smb != null, tbr = if (tbrRunning) tbrData.state else TbrState.NONE),
-            rateText = rh.gs(CoreUiStrings.formatPercent, tbrPercent.toDouble()),
-            smbText = smb?.let { rh.gs(InterfacesStrings.format_insulin_units, it.amount) } ?: ""
-        )
 
         // TT progress and display text
         val ttProgress = if (ttIsFinite && !ttExpired) {
@@ -215,20 +203,6 @@ class OverviewStates(
         RM.Mode.RESUME            -> rh.gs(CoreUiStrings.resumeloop)
     }
 
-    /**
-     * The last loop run, as the insulin-now chip needs it: on the master its own, on a client the master's from
-     * its device status. Null when there is none, or it is older than [LOOP_RESULT_VALID_MINUTES]: then the chip
-     * goes by the temp basal alone.
-     */
-    private fun lastLoopRun(now: Long): LoopRunInfo? {
-        val run = when {
-            config.APS        -> loop.lastRun?.let { LoopRunInfo(at = it.lastAPSRun, insulinReq = (it.request?.rawData() as? RT)?.insulinReq) }
-            config.AAPSCLIENT -> processedDeviceStatusData.openAPSData.let { data -> data.suggested?.let { LoopRunInfo(at = data.clockSuggested, insulinReq = it.insulinReq) } }
-            else              -> null
-        }
-        return run?.takeIf { now - it.at <= T.mins(LOOP_RESULT_VALID_MINUTES).msecs() }
-    }
-
     private fun TempTargetState.toChipState(): TempTargetChipState = when (this) {
         TempTargetState.NONE     -> TempTargetChipState.None
         TempTargetState.ACTIVE   -> TempTargetChipState.Active
@@ -253,15 +227,3 @@ data class OverviewChipState(
     val runningModeRecordId: Long = 0,
     val insulinNow: InsulinNowUiState = InsulinNowUiState()
 )
-
-/** The last loop run as the insulin-now chip needs it: when it ran and its insulin required, if any. */
-private data class LoopRunInfo(val at: Long, val insulinReq: Double?)
-
-/** The temp basal shown with none running: the profile's basal. */
-private const val FULL_PERCENT = 100
-
-/** How old the last loop run may be for the insulin-now chip to go by it: two runs missed. */
-private const val LOOP_RESULT_VALID_MINUTES = 10L
-
-/** An SMB may be stamped this much before its loop run, as the clocks of a master and a client can differ. */
-private const val SMB_CLOCK_SLACK_MS = 60_000L

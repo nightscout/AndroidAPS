@@ -57,7 +57,7 @@ import app.aaps.ui.compose.overview.MODE_PART_MAX_SHARE
 import app.aaps.ui.compose.overview.UNKNOWN_MODE
 import app.aaps.ui.compose.overview.chips.CHIP_PROBLEM_FILL_ALPHA
 import app.aaps.ui.compose.overview.chips.INSULIN_NOW_SMB_GAP
-import app.aaps.ui.compose.overview.chips.InsulinDirection
+import app.aaps.core.interfaces.overview.InsulinDirection
 import app.aaps.ui.compose.overview.chips.QUIET_ALPHA
 import app.aaps.ui.compose.overview.chips.QUIET_ICON_ALPHA
 import app.aaps.ui.compose.overview.chips.SENSITIVITY_CHIP_PADDING

@@ -5,7 +5,7 @@ import androidx.annotation.DrawableRes
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.ui.compose.overview.OverviewChipState
-import app.aaps.ui.compose.overview.SmbState
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.ui.compose.overview.chips.SensitivityUiState
 
 data class WidgetRenderState(

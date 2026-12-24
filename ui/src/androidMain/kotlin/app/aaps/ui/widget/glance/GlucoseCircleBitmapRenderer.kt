@@ -17,7 +17,7 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.DarkGeneralColors
 import app.aaps.core.ui.compose.loopColor
 import app.aaps.core.ui.compose.navigation.DarkElementColors
-import app.aaps.ui.compose.overview.SmbState
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.ui.compose.overview.bgRingArc
 import app.aaps.ui.compose.overview.drawBgRing
 import app.aaps.ui.compose.overview.drawRunningMode

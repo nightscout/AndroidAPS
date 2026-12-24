@@ -91,6 +91,11 @@ internal class WatchFacePushHelperTest {
     }
 
     @Test
+    fun `the phone is told every face this wear app has`() {
+        assertThat(PushedFace.ids).containsExactlyElementsIn(PushedWatchfaceId.ALL)
+    }
+
+    @Test
     fun `an unknown face id falls back to the Custom watchface`() {
         assertThat(PushedFace.fromId("something-newer")).isEqualTo(PushedFace.CWF)
         assertThat(PushedFace.fromId(null)).isEqualTo(PushedFace.CWF)

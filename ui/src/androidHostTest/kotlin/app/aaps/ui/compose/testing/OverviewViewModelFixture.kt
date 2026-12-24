@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.db.ProcessedTbrEbData
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.SensitivityOverviewData
 import app.aaps.core.interfaces.overview.graph.BgInfoData
@@ -96,6 +97,7 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
     /** Shared with the composables through `LocalDecimalFormatter`, so the two cannot format differently. */
     val decimalFormatter: DecimalFormatter = screen.decimalFormatter
     val processedDeviceStatusData: ProcessedDeviceStatusData = mock()
+    val insulinNowProvider: InsulinNowProvider = mock()
     val iobCobCalculator: IobCobCalculator = mock()
     val constraintChecker: ConstraintsChecker = mock()
     // A fake, not a mock: the chip collects this on every screen, and an unstubbed mock hands
@@ -192,7 +194,7 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
     }
 
     val overviewStates: OverviewStates by lazy {
-        OverviewStates(persistenceLayer, rh, screen.dateUtil, loop, screen.config, processedDeviceStatusData, iobCobCalculator, sensitivityOverview)
+        OverviewStates(persistenceLayer, rh, screen.dateUtil, loop, screen.config, iobCobCalculator, sensitivityOverview, insulinNowProvider)
     }
 
     val chipsViewModel: ChipsViewModel by lazy {

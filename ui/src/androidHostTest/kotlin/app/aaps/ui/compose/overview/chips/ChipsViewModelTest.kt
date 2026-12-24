@@ -6,7 +6,7 @@ import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.graph.CobGraphData
 import app.aaps.core.interfaces.overview.graph.IobGraphData
@@ -48,7 +48,7 @@ internal class ChipsViewModelTest {
     @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var rxBus: RxBus
     @Mock private lateinit var dateUtil: DateUtil
-    @Mock private lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
+    @Mock private lateinit var insulinNowProvider: InsulinNowProvider
     @Mock private lateinit var ads: AutosensDataStore
 
     private lateinit var sut: ChipsViewModel
@@ -62,7 +62,7 @@ internal class ChipsViewModelTest {
         whenever(cache.iobGraphFlow).thenReturn(MutableStateFlow(IobGraphData(emptyList(), emptyList())))
         whenever(cache.cobGraphFlow).thenReturn(MutableStateFlow(CobGraphData(emptyList(), emptyList())))
         whenever(cache.predictionsFlow).thenReturn(MutableStateFlow(emptyList()))
-        sut = ChipsViewModel(cache, OverviewStates(persistenceLayer, rh, dateUtil, loop, config, processedDeviceStatusData, iobCobCalculator, sensitivityOverview), iobCobCalculator, rh, rxBus)
+        sut = ChipsViewModel(cache, OverviewStates(persistenceLayer, rh, dateUtil, loop, config, iobCobCalculator, sensitivityOverview, insulinNowProvider), iobCobCalculator, rh, rxBus)
     }
 
     @AfterEach
