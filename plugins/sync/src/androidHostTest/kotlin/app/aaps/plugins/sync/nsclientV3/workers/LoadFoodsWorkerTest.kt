@@ -2,12 +2,11 @@ package app.aaps.plugins.sync.nsclientV3.workers
 
 import android.content.Context
 import androidx.work.ListenableWorker
-import androidx.work.OneTimeWorkRequest
-import androidx.work.WorkContinuation
-import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import app.aaps.core.data.model.FD
+import app.aaps.core.data.model.IDs
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.UserEntryLogger
@@ -33,7 +32,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyInt
-import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -52,8 +50,6 @@ internal class LoadFoodsWorkerTest : TestBaseWithProfile() {
     @Mock lateinit var dataSyncSelectorV3: DataSyncSelectorV3
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var receiverStatusStore: ReceiverStatusStore
-    @Mock lateinit var workManager: WorkManager
-    @Mock lateinit var workContinuation: WorkContinuation
     @Mock lateinit var storeDataForDb: StoreDataForDb
     @Mock lateinit var nsIncomingDataProcessor: NsIncomingDataProcessor
     @Mock lateinit var l: L
@@ -70,9 +66,33 @@ internal class LoadFoodsWorkerTest : TestBaseWithProfile() {
         TestListenableWorkerBuilder<LoadFoodsWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                    LoadFoodsWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadFoodsRunner(aapsLogger, nsClientV3Plugin, dateUtil, storeDataForDb, nsIncomingDataProcessor, nsClientRepository))
+                    LoadFoodsWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadFoodsRunner(aapsLogger, config, persistenceLayer, nsClientV3Plugin, dateUtil, storeDataForDb, nsIncomingDataProcessor, nsClientRepository))
             })
             .build()
+
+    private fun food(name: String) = NSFood(
+        name = name,
+        category = "Fruit",
+        subCategory = "Fresh",
+        portion = 100.0,
+        carbs = 13,
+        fat = 0,
+        protein = 0,
+        energy = 52,
+        unit = "g",
+        gi = null,
+        date = now,
+        identifier = "id-$name",
+        isValid = true
+    )
+
+    /** What the plugin knows: [loaded] is the time of the last food load, [onServer] that of the newest change in Nightscout. */
+    private fun state(loaded: Long, onServer: Long?) {
+        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
+        nsClientV3Plugin.lastLoadedSrvModified.collections.food = loaded
+        nsClientV3Plugin.newestDataOnServer = onServer?.let { LastModified(LastModified.Collections(food = it)) }
+        sut = buildSut()
+    }
 
     @BeforeEach
     fun setUp() {
@@ -109,30 +129,9 @@ internal class LoadFoodsWorkerTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `loads foods on 5th attempt`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 5 // Next increment will be 5, which % 5 == 0
-        sut = buildSut()
-
-        val food = NSFood(
-            name = "Apple",
-            category = "Fruit",
-            subCategory = "Fresh",
-            portion = 100.0,
-            carbs = 13,
-            fat = 0,
-            protein = 0,
-            energy = 52,
-            unit = "g",
-            gi = null,
-            date = now,
-            identifier = "some",
-            isValid = true
-        )
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food)))
+    fun `the first load reads the whole list and keeps the time of the server`() = runTest(timeout = 30.seconds) {
+        state(loaded = 0, onServer = 7000)
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food("Apple"))))
 
         val result = sut.doWorkAndLog()
 
@@ -140,72 +139,83 @@ internal class LoadFoodsWorkerTest : TestBaseWithProfile() {
         verify(nsAndroidClient).getFoods(1000)
         verify(nsIncomingDataProcessor).processFood(any())
         verify(storeDataForDb).storeFoodsToDb()
-        assertThat(nsClientV3Plugin.lastLoadedSrvModified.collections.foods).isEqualTo(6)
+        assertThat(nsClientV3Plugin.lastLoadedSrvModified.collections.food).isEqualTo(7000)
     }
 
+    /** It used to read the whole list on every 5th round, and counted the rounds in this time (#5675). */
     @Test
-    fun `loads on every 5th attempt - counter 0`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 0 // 0 % 5 == 0
-        sut = buildSut()
+    fun `nothing is read when the food in Nightscout did not change`() = runTest(timeout = 30.seconds) {
+        state(loaded = 5000, onServer = 5000)
 
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
+        val result = sut.doWorkAndLog()
+
+        assertIs<ListenableWorker.Result.Success>(result)
+        verify(nsAndroidClient, never()).getFoods(anyInt())
+        assertThat(nsClientV3Plugin.lastLoadedSrvModified.collections.food).isEqualTo(5000)
+    }
+
+    /**
+     * A change reads the whole list, not only the changes from `/history`. Before Nightscout 15.0.9 the food editor
+     * saved no `srvModified`: `/lastModified` showed the change, but `/history` did not return it.
+     */
+    @Test
+    fun `a change in Nightscout reads the whole list again`() = runTest(timeout = 30.seconds) {
+        state(loaded = 5000, onServer = 6000)
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food("Apple"), food("Banana"))))
 
         val result = sut.doWorkAndLog()
 
         assertIs<ListenableWorker.Result.Success>(result)
         verify(nsAndroidClient).getFoods(1000)
+        verify(nsIncomingDataProcessor).processFood(argThat { (this as List<*>).size == 2 })
+        verify(storeDataForDb).storeFoodsToDb()
+        assertThat(nsClientV3Plugin.lastLoadedSrvModified.collections.food).isEqualTo(6000)
     }
 
     @Test
-    fun `loads on every 5th attempt - counter 9`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 9 // Next increment will be 10, which % 5 == 0
-        sut = buildSut()
-
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
+    fun `without the time of the server the list is read, and the saved time stays`() = runTest(timeout = 30.seconds) {
+        state(loaded = 5000, onServer = null)
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
 
         val result = sut.doWorkAndLog()
 
         assertIs<ListenableWorker.Result.Success>(result)
-        verify(nsAndroidClient, never()).getFoods(1000)
-        assertThat(nsClientV3Plugin.lastLoadedSrvModified.collections.foods).isEqualTo(10)
+        verify(nsAndroidClient).getFoods(1000)
+        assertThat(nsClientV3Plugin.lastLoadedSrvModified.collections.food).isEqualTo(5000)
+    }
+
+    @Test
+    fun `a Full sync reads the whole list`() = runTest(timeout = 30.seconds) {
+        state(loaded = 5000, onServer = 5000)
+        nsClientV3Plugin.doingFullSync = true
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food("Apple"), food("Banana"))))
+
+        val result = sut.doWorkAndLog()
+
+        assertIs<ListenableWorker.Result.Success>(result)
+        verify(nsAndroidClient).getFoods(1000)
+        verify(nsIncomingDataProcessor).processFood(argThat { (this as List<*>).size == 2 })
     }
 
     @Test
     fun `error handling returns failure and sets lastOperationError`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 5
-        sut = buildSut()
+        state(loaded = 0, onServer = 7000)
         val errorMessage = "Network error"
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenThrow(RuntimeException(errorMessage))
+        whenever(nsAndroidClient.getFoods(anyInt())).thenThrow(RuntimeException(errorMessage))
 
         val result = sut.doWorkAndLog()
 
         assertIs<ListenableWorker.Result.Failure>(result)
         assertThat(result.outputData.getString("Error")).isEqualTo(errorMessage)
         assertThat(nsClientV3Plugin.lastOperationError).isEqualTo(errorMessage)
+        assertThat(nsClientV3Plugin.lastLoadedSrvModified.collections.food).isEqualTo(0)
     }
 
     @Test
     fun `successful load clears lastOperationError`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 4
+        state(loaded = 0, onServer = 7000)
         nsClientV3Plugin.lastOperationError = "Previous error"
-        sut = buildSut()
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
 
         val result = sut.doWorkAndLog()
 
@@ -213,81 +223,57 @@ internal class LoadFoodsWorkerTest : TestBaseWithProfile() {
         assertThat(nsClientV3Plugin.lastOperationError).isNull()
     }
 
-    @Test
-    fun `loads empty food list`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 5
-        sut = buildSut()
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
-
-        val result = sut.doWorkAndLog()
-
-        assertIs<ListenableWorker.Result.Success>(result)
-        verify(storeDataForDb).storeFoodsToDb()
+    /** The foods stored on this phone: one from Nightscout per Nightscout id, and one made here without one. */
+    private suspend fun storedFoods(vararg nsIds: String) {
+        whenever(persistenceLayer.getFoods()).thenReturn(
+            nsIds.map { FD(name = it, portion = 100.0, carbs = 10, ids = IDs(nightscoutId = it)) } + FD(name = "local", portion = 100.0, carbs = 10)
+        )
     }
 
+    /** Nightscout lists no removed food: a food the master removed while this client was away is only missing. */
     @Test
-    fun `loads multiple foods`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 5
-        sut = buildSut()
-
-        val food1 = NSFood(
-            name = "Apple",
-            category = "Fruit",
-            subCategory = "Fresh",
-            portion = 100.0,
-            carbs = 13,
-            fat = 0,
-            protein = 0,
-            energy = 52,
-            unit = "g",
-            gi = null,
-            date = now,
-            identifier = "some",
-            isValid = true
-        )
-        val food2 = NSFood(
-            name = "Banana",
-            category = "Fruit",
-            subCategory = "Fresh",
-            portion = 100.0,
-            carbs = 23,
-            fat = 0,
-            protein = 1,
-            energy = 89,
-            unit = "g",
-            gi = null,
-            date = now,
-            identifier = "some",
-            isValid = true
-        )
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food1, food2)))
-
-        val result = sut.doWorkAndLog()
-
-        assertIs<ListenableWorker.Result.Success>(result)
-        verify(nsIncomingDataProcessor).processFood(argThat { (this as List<*>).size == 2 })
-    }
-
-    @Test
-    fun `requests 1000 foods maximum`() = runTest(timeout = 30.seconds) {
-        whenever(workManager.beginUniqueWork(anyString(), anyOrNull(), anyOrNull<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        whenever(workContinuation.then(any<OneTimeWorkRequest>())).thenReturn(workContinuation)
-        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
-        nsClientV3Plugin.lastLoadedSrvModified.collections.foods = 5
-        sut = buildSut()
-        whenever(nsAndroidClient.getFoods(anyInt()))
-            .thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList()))
+    fun `a client removes the foods that Nightscout no longer lists`() = runTest(timeout = 30.seconds) {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        state(loaded = 5000, onServer = 6000)
+        storedFoods("id-Apple", "id-Gone")
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food("Apple")), documents = 1))
 
         sut.doWorkAndLog()
 
-        verify(nsAndroidClient).getFoods(1000)
+        verify(storeDataForDb).addToDeleteFood("id-Gone")
+        verify(storeDataForDb, never()).addToDeleteFood("id-Apple")
+        verify(storeDataForDb).updateDeletedFoodsInDb()
+    }
+
+    /** The master owns the food: it must not lose it when a Nightscout is empty or new. */
+    @Test
+    fun `the master keeps foods that Nightscout does not list`() = runTest(timeout = 30.seconds) {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        state(loaded = 5000, onServer = 6000)
+        storedFoods("id-Apple", "id-Gone")
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food("Apple")), documents = 1))
+
+        sut.doWorkAndLog()
+
+        verify(storeDataForDb, never()).addToDeleteFood(any())
+        verify(storeDataForDb, never()).updateDeletedFoodsInDb()
+    }
+
+    /** A list cut at the limit can leave out foods that still exist; an empty answer is more likely a fault. */
+    @Test
+    fun `a client removes nothing after a cut or an empty list`() = runTest(timeout = 30.seconds) {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        state(loaded = 5000, onServer = 6000)
+        storedFoods("id-Apple", "id-Gone")
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, listOf(food("Apple")), documents = 1000))
+
+        sut.doWorkAndLog()
+
+        state(loaded = 5000, onServer = 7000)
+        whenever(nsAndroidClient.getFoods(anyInt())).thenReturn(NSAndroidClient.ReadResponse(200, 0, emptyList(), documents = 0))
+
+        sut.doWorkAndLog()
+
+        verify(storeDataForDb, never()).addToDeleteFood(any())
     }
 }

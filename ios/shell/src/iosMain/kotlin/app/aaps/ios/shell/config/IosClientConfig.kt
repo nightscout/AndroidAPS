@@ -44,7 +44,7 @@ class IosClientConfig(
     private val extraDir: String? = defaultExtraDir()
 ) : Config {
 
-    override val SUPPORTED_NS_VERSION: Int = 150000
+    override val SUPPORTED_NS_VERSION: Int = 150009 // 15.0.9
 
     // No loop and no pump drivers on iOS: this is a follower.
     override val APS: Boolean = false

@@ -1088,20 +1088,30 @@ class LoopPlugin(
                 iob = lastRun.request?.iob?.jsonObject(dateUtil)?.with {
                     put("time", dateUtil.toISOString(lastRun.lastAPSRun))
                 }
-                // Snapshot the mutable field once: the APS loop (invoke()) can null/reassign
+                // Snapshot the mutable fields once: the APS loop (invoke()) can null/reassign
                 // lastRun.tbrSetByPump concurrently, so re-dereferencing it with !! below raced and
                 // threw NPE. A single read is also a consistent snapshot (it was read 3x before).
-                val tbrSetByPump = lastRun.tbrSetByPump
-                if (tbrSetByPump?.enacted == true) { // enacted
-                    val pumpJson = tbrSetByPump.jsonObject(profile.getBasal())
+                // Null when the pump did not enact it.
+                val tbrSetByPump = lastRun.tbrSetByPump?.takeIf { it.enacted }
+                val smbSetByPump = lastRun.smbSetByPump?.takeIf { it.enacted }
+                // Also a run that gave only an SMB and kept the running temp basal. Such a run sent no
+                // enacted, and the SMB was read from the temp basal result, so it was always 0 (#5797).
+                if (tbrSetByPump != null || smbSetByPump != null) {
                     enacted = lastRun.request?.let { request ->
-                        request.json()?.with {
-                            // The elements straight through, not the numbers: a cancelled temp reports
-                            // integer 0 and re-reading it as a Double would upload 0.0. `getValue`
-                            // throws when the result carries neither, as it always has - that is an
-                            // SMB only result, which `tbrSetByPump` never holds.
-                            put("rate", pumpJson.getValue("rate"))
-                            put("duration", pumpJson.getValue("duration"))
+                        request.json()?.let { json ->
+                            // No temp basal was set: the rate and duration of the request must not go up.
+                            // Nightscout shows the rate and duration of enacted as a temp basal started.
+                            if (tbrSetByPump != null) json else JsonObject(json - "rate" - "duration")
+                        }?.with {
+                            tbrSetByPump?.let {
+                                val pumpJson = it.jsonObject(profile.getBasal())
+                                // The elements straight through, not the numbers: a cancelled temp reports
+                                // integer 0 and re-reading it as a Double would upload 0.0. `getValue`
+                                // throws when the result carries neither, as it always has - that is an
+                                // SMB only result, which `tbrSetByPump` never holds.
+                                put("rate", pumpJson.getValue("rate"))
+                                put("duration", pumpJson.getValue("duration"))
+                            }
                             put("received", true)
                             putJsonObject("requested") {
                                 put("duration", request.duration)
@@ -1109,7 +1119,7 @@ class LoopPlugin(
                                 put("temp", "absolute")
                                 put("smb", request.smb)
                             }
-                            put("smb", tbrSetByPump.bolusDelivered)
+                            put("smb", smbSetByPump?.bolusDelivered ?: 0.0)
                         }
                     }
                 }
