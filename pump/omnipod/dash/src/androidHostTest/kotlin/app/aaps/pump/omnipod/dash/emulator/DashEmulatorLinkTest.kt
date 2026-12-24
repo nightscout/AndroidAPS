@@ -3,7 +3,6 @@ package app.aaps.pump.omnipod.dash.emulator
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.dash.driver.RxDashBleManager
@@ -83,8 +82,7 @@ class DashEmulatorLinkTest {
         manager = RxDashBleManager(
             aapsLogger, podState, config,
             DashCentralConnectionFactory(central, aapsLogger, config, podState),
-            // The preferences are a mock: bonding is off, as it is by default.
-            CentralBleDeviceManager(central, aapsLogger, mock<Preferences>(), scanDuration = SCAN_DURATION)
+            CentralBleDeviceManager(central, aapsLogger, scanDuration = SCAN_DURATION)
         )
     }
 

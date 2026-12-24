@@ -129,7 +129,6 @@ class OmnipodDashAlarmTest {
         whenever(connectionFactory.createConnection(any())).thenReturn(connection)
         val deviceManager: BleDeviceManager = mock()
         whenever(deviceManager.isBluetoothAvailable()).thenReturn(true)
-        whenever(deviceManager.ensureBondedIfRequired(any())).thenReturn(true)
         val bleManager = DashBleManager(logger, podState, mock(), connectionFactory, deviceManager)
         podEventFlow { bleManager.connect(ConnectionWaitCondition(timeoutMs = BleConnection.DEFAULT_CONNECT_TIMEOUT_MS), it) }.collect()
         // On the thread of the test.

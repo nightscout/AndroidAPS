@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.omnipod5.emulator
 
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
 import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
@@ -63,8 +62,7 @@ class O5EmulatorLinkTest {
         // The central of the app's emulator mode: its one device is the emulated pod.
         val central = O5EmulatedPod.central(aapsLogger, config, PumpEmulators())
         pod = central.devices.single() as PodEmulatorPeripheral
-        // The preferences are a mock: bonding is off, as it is by default.
-        val radio = O5CentralRadio(central, aapsLogger, config, mock<Preferences>(), podState, scanDuration = SCAN_DURATION)
+        val radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = SCAN_DURATION)
         manager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
     }
 

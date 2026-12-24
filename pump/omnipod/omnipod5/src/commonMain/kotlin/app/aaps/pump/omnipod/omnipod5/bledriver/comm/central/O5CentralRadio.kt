@@ -7,7 +7,6 @@ import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleUuid
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.ScanFilter
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleDeviceManager
 import app.aaps.pump.omnipod.common.bledriver.comm.central.FoundPod
 import app.aaps.pump.omnipod.common.bledriver.comm.central.advertisementsIn
@@ -31,15 +30,12 @@ class O5CentralRadio(
     private val central: BleCentral,
     private val aapsLogger: AAPSLogger,
     private val config: Config,
-    preferences: Preferences,
     private val podState: O5PodStateManager,
     /** How long a scan listens before it takes what it found. */
     private val scanDuration: Duration = CentralBleDeviceManager.SCAN_DURATION
 ) : O5Radio {
 
-    /** The driver does not bond with a pod: the bonding setting is for Dash. */
-    override val deviceManager: BleDeviceManager =
-        CentralBleDeviceManager(central, aapsLogger, preferences, scanDuration, bondingSupported = false)
+    override val deviceManager: BleDeviceManager = CentralBleDeviceManager(central, aapsLogger, scanDuration)
 
     /**
      * A new Omnipod 5 pod does not show who it is before the pairing: it advertises one id that only says "not paired

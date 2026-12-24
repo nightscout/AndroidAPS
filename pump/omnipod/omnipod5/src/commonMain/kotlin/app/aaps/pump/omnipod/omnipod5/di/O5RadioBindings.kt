@@ -7,7 +7,6 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.utils.crypto.EcdsaP256
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
@@ -62,9 +61,8 @@ object O5RadioBindings {
         @OmnipodO5Central central: BleCentral,
         aapsLogger: AAPSLogger,
         config: Config,
-        preferences: Preferences,
         podState: O5PodStateManager
-    ): O5Radio = O5CentralRadio(central, aapsLogger, config, preferences, podState)
+    ): O5Radio = O5CentralRadio(central, aapsLogger, config, podState)
 }
 
 /** The emulated Omnipod 5 pod as the driver gets it: behind a central with no radio. */

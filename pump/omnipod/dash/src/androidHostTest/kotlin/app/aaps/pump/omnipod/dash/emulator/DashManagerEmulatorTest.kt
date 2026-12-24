@@ -94,7 +94,7 @@ class DashManagerEmulatorTest : TestBase() {
             aapsLogger, podState, config,
             DashCentralConnectionFactory(central, aapsLogger, config, podState),
             // The real scan listens for 5 s.
-            CentralBleDeviceManager(central, aapsLogger, preferences, scanDuration = 200.milliseconds)
+            CentralBleDeviceManager(central, aapsLogger, scanDuration = 200.milliseconds)
         )
         manager = OmnipodDashManagerImpl(aapsLogger, podState, bleManager)
         manager.wait = { waitByTestClock(it) }
