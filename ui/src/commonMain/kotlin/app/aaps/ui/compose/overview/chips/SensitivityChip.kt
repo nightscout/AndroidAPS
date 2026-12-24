@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.icons.IcAs
@@ -51,8 +52,7 @@ internal fun SensitivityChip(
     modifier: Modifier = Modifier
 ) {
     val text = sensitivityText(state.ratio, isEnabled = state.isEnabled, hasData = state.hasData)
-    val quiet = !state.isEnabled || !state.hasData || isNormalSensitivity(state.ratio)
-    val iconColor = ElementType.SENSITIVITY.color().let { if (quiet) it.copy(alpha = it.alpha * QUIET_ICON_ALPHA) else it }
+    val iconColor = ElementType.SENSITIVITY.color().let { if (state.isQuiet()) it.copy(alpha = it.alpha * QUIET_ICON_ALPHA) else it }
     // Off is in the words now; the state is still said, as before, for a screen reader that knew it
     val autosensOff = stringResource(CoreUiStrings.autosens_state_off)
     Surface(
@@ -94,15 +94,24 @@ internal fun SensitivityChip(
  * more insulin), below 1 too strong (sensitive, less insulin), as whole percent.
  */
 @Composable
-internal fun sensitivityText(ratio: Double, isEnabled: Boolean, hasData: Boolean): String {
+internal fun sensitivityText(ratio: Double, isEnabled: Boolean, hasData: Boolean): String =
+    sensitivityWords(ratio, isEnabled, hasData).let { (words, percent) -> if (percent == null) stringResource(words) else stringResource(words, percent) }
+
+/**
+ * The rule of [sensitivityText] without Compose, for the AAPS widget: the string and its percent, if it has one.
+ */
+internal fun sensitivityWords(ratio: Double, isEnabled: Boolean, hasData: Boolean): Pair<TextRef, Int?> {
     val percent = sensitivityPercent(ratio)
     return when {
-        !isEnabled || !hasData       -> stringResource(UiStrings.sensitivity_off)
-        abs(percent) < NORMAL_PERCENT -> stringResource(UiStrings.sensitivity_normal)
-        percent > 0                  -> stringResource(UiStrings.sensitivity_resistant, percent)
-        else                         -> stringResource(UiStrings.sensitivity_sensitive, -percent)
+        !isEnabled || !hasData       -> UiStrings.sensitivity_off to null
+        abs(percent) < NORMAL_PERCENT -> UiStrings.sensitivity_normal to null
+        percent > 0                  -> UiStrings.sensitivity_resistant to percent
+        else                         -> UiStrings.sensitivity_sensitive to -percent
     }
 }
+
+/** Off, no result or Normal: the icon is faint, as nothing asks for a look. */
+internal fun SensitivityUiState.isQuiet(): Boolean = !isEnabled || !hasData || isNormalSensitivity(ratio)
 
 /**
  * What the words of [SensitivityChip] mean, in one plain sentence for its dialog. "About", as autosens changes
@@ -130,7 +139,7 @@ internal fun isNormalSensitivity(ratio: Double): Boolean = abs(sensitivityPercen
 private const val NORMAL_PERCENT = 5
 
 /** The icon of a quiet state (Normal, Off): there, but not asking for a look. */
-private const val QUIET_ICON_ALPHA = 0.5f
+internal const val QUIET_ICON_ALPHA = 0.5f
 
 /** The sensitivity chip has no fill, so this is enough at its sides. Also measured by `chipLinesWidth`. */
 internal val SENSITIVITY_CHIP_PADDING = 4.dp

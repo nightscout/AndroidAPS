@@ -202,7 +202,7 @@ private fun ModePart(
 }
 
 /** A long mode name leaves the profile at least this share of the pill. */
-private const val MODE_PART_MAX_SHARE = 0.6f
+internal const val MODE_PART_MAX_SHARE = 0.6f
 
 /** What an unknown mode shows, as the old chip's question-mark icon did. */
-private const val UNKNOWN_MODE = "?"
+internal const val UNKNOWN_MODE = "?"

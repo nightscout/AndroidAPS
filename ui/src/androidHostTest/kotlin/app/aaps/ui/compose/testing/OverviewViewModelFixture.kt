@@ -46,6 +46,7 @@ import app.aaps.ui.R
 import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.manageSheet.FakePumpPlugin
 import app.aaps.ui.compose.manageSheet.ManageViewModel
+import app.aaps.ui.compose.overview.OverviewStates
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
@@ -190,8 +191,12 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
         GraphViewModel(cache, false, graphConfigRepository, aapsLogger, screen.preferences, screen.dateUtil, rh)
     }
 
+    val overviewStates: OverviewStates by lazy {
+        OverviewStates(persistenceLayer, rh, screen.dateUtil, loop, screen.config, processedDeviceStatusData, iobCobCalculator, sensitivityOverview)
+    }
+
     val chipsViewModel: ChipsViewModel by lazy {
-        ChipsViewModel(cache, iobCobCalculator, loop, screen.config, persistenceLayer, sensitivityOverview, rh, rxBus)
+        ChipsViewModel(cache, overviewStates, iobCobCalculator, rh, rxBus)
     }
 
     val statusViewModel: StatusViewModel by lazy {
