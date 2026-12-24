@@ -252,6 +252,7 @@ jobs:
                   [ "${la:-99}" -lt "$((nc/2))" ] && break
                   sleep 10
                 done
+                bash .circleci/clear-app-data.sh $DEV
               fi
               adb -s $DEV logcat -c || true
               adb -s $DEV shell am instrument -w -r -e annotation app.aaps.testcategories.ShardA \
@@ -299,6 +300,7 @@ jobs:
                   [ "${la:-99}" -lt "$((nc/2))" ] && break
                   sleep 10
                 done
+                bash .circleci/clear-app-data.sh $DEV
               fi
               adb -s $DEV logcat -c || true
               adb -s $DEV shell am instrument -w -r -e annotation app.aaps.testcategories.ShardB \
@@ -348,6 +350,7 @@ jobs:
                   [ "${la:-99}" -lt "$((nc/2))" ] && break
                   sleep 10
                 done
+                bash .circleci/clear-app-data.sh $DEV
               fi
               adb -s $DEV logcat -c || true
               adb -s $DEV shell am instrument -w -r -e notAnnotation app.aaps.testcategories.ShardA,app.aaps.testcategories.ShardB,app.aaps.testcategories.ShardD \

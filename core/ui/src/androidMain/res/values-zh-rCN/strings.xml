@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">循环因夏令时DST而暂停</string>
     <string name="required">要</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">需要 %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">稍后 %1$s </string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">吸收缓慢</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">下降非常迅速</string>
     <string name="a11y_arrow_double_down">迅速下降</string>
     <string name="a11y_arrow_single_down">下降</string>
@@ -269,7 +272,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">临时基础率取消操作失败</string>
     <string name="canceling_eb_failed">取消扩展大剂量失败</string>
-    <string name="virtualpump_uploadstatus_title">将泵状态上传至 NS 或 Tidepool</string>
     <string name="iob_label">活性胰岛素(IOB)</string>
     <string name="loopstatus_targets">目标：</string>
     <string name="loopstatus_OAPS_result">OAPS 结果：</string>
@@ -389,6 +391,8 @@
     <string name="scene_conflict_active_profile">当前的配置文件切换将被替换</string>
     <string name="scene_conflict_active_running_mode">当前运行模式将被替换</string>
     <string name="scene_conflict_active_scene">当前已激活的情景 \"%1$s\" 将先结束</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">情景“%1$s”正在运行。请在情景中更改它，或先结束该情景。</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">未设置临时目标：情景“%1$s”正在运行</string>
     <string name="scene_action_tt">临时目标：%1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">配置文件：%1$s%2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">配置文件：%1$d%%</string>
@@ -400,9 +404,6 @@
     <string name="scene_management_desc">创建、编辑和管理情景</string>
     <string name="scene_start_from_template">从模板开始</string>
     <string name="scene_editor_target">目标</string>
-    <string name="scene_editor_tt_preset">临时目标预设</string>
-    <string name="scene_editor_no_tt_presets">未配置任何临时目标预设</string>
-    <string name="scene_editor_select_tt_preset">选择一个预设</string>
     <string name="scene_editor_percentage">百分比</string>
     <string name="scene_editor_profile">配置文件</string>
     <string name="scene_editor_keep_current_profile">-- 保持当前--</string>
@@ -418,6 +419,17 @@
     <string name="scene_duration_indefinite">无限时长（手动结束）</string>
     <string name="scene_some_actions_failed">部分操作执行失败</string>
     <string name="scene_no_active">当前无生效情景</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">结束</string>
+    <string name="scene_change_no_end">此情景没有结束时间，因此无法移动其结束时间。</string>
+    <string name="scene_change_end_not_later">新的结束时间必须晚于当前时间。</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">进行中</string>
+    <string name="scene_ongoing_needs_end">正在进行的情景需要设置结束时间。</string>
+    <string name="scene_ongoing_other_started">另一个情景已先行启动，因此未做任何更改。</string>
+    <string name="scene_ongoing_summary">临时更改配置文件百分比、目标或SMB一段时间</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">应用</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">开始</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">直到你结束它为止</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">无</string>
     <string name="scene_some_reverts_failed">部分还原操作执行失败</string>
     <string name="scene_no_profile_store">无可用配置档案库</string>
     <string name="scene_no_actions">该情景未配置任何操作</string>
@@ -426,9 +438,7 @@
     <string name="scene_lock_banner_control_disabled">主机已禁用远程控制。在主机重启时，场景控制将会恢复。</string>
     <string name="master_offline_banner">主机设备无法访问。连接恢复前编辑功能已禁用。</string>
     <string name="master_control_disabled_banner">主机已禁用远程控制。在主机上重新启用之前，编辑功能将被禁用。</string>
-    <string name="hardened_mode_on">强化模式开启</string>
-    <string name="hardened_mode_title">强化模式</string>
-    <string name="hardened_mode_info_open">关于强化模式</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">简单模式已开启，因此部分设置被隐藏。你可以在%1$s中将其关闭。</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">只读</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">餐食</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">照护者</string>
@@ -438,7 +448,6 @@
     <string name="client_roles_info_open">关于角色</string>
     <string name="client_roles_info">每台已配对手机都有一个角色。主手机会针对每条命令检查其角色，而手机端仅显示其角色所允许的内容。新角色会立即生效，无需重新配对。\n\n只读：手机保持配对，但仅显示数据。\n\n餐食：大剂量、大剂量向导、快速向导和碳水化合物。它还可以停止正在运行的大剂量。在此处输入的碳水化合物可使闭环输注更多胰岛素。\n\n照护者：用户在 AAPS 中执行的所有操作，例如临时目标、配置文件和胰岛素切换、闭环模式、临时基础率、扩展大剂量、情景模式、护理记录事件、校准和删除记录。它无法更改设置或预设。\n\n管理员：全部权限，包括设置和预设（快速向导、临时目标预设、情景模式、配置文件、自动化、胰岛素）。</string>
     <string name="client_read_only_banner">此手机在主机手机上处于只读模式。</string>
-    <string name="hardened_mode_info">主机手机仅接受来自已配对客户端的更改。它不接受直接在 Nightscout 中（例如在网站或其他应用中）做出的治疗、临时目标、配置文件更改、运行模式更改或删除操作。强化模式开启期间，接受来自 Nightscout 数据的设置会被隐藏。短信命令不受影响。\n\n主机手机仍会将所有数据上传至 Nightscout，包括血糖。如果它从 Nightscout 获取血糖，则仍会从那里接收血糖。\n\n要在新的主机手机上加载历史记录，请使用 NSClient 中的‘完全同步’。完全同步会获取 Nightscout 中的所有内容，包括配置文件。\n\n来自客户端的远程控制需要在主机手机和已配对客户端上均具备可用的 Nightscout WebSocket 连接。简单模式始终会开启强化模式。要将其关闭，请退出简单模式，并在主机手机上关闭客户端控制。</string>
     <string name="scene_lock_reason_master_offline">主机已断开连接</string>
     <string name="scene_lock_reason_control_disabled">远程控制已禁用</string>
     <string name="scene_lock_reason_scene_active">请先停止正在运行的情景</string>
@@ -447,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">取消临时目标</string>
     <string name="clientcontrol_action_activate_scene">激活情景 %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">结束情景</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">更改情景：%1$s</string>
     <string name="clientcontrol_action_update_settings">更新设置</string>
     <string name="clientcontrol_action_deliver_bolus">输注大剂量</string>
     <string name="clientcontrol_action_eat_reminder">更改进餐提醒</string>
@@ -705,6 +715,7 @@
     <string name="uel_running_mode_updarted">运行模式已更新</string>
     <string name="uel_scene_activated">情景已激活</string>
     <string name="uel_scene_deactivated">情景已停用</string>
+    <string name="uel_scene_changed">情景已更改</string>
     <string name="uel_remote_config_changed">远程配置已更改</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">临时目标值下限值</string>
@@ -1069,7 +1080,6 @@
     <string name="search_history_remove">从最近搜索中移除</string>
     <!--    Food Management -->
     <string name="food_management">食物</string>
-    <string name="food_deleted">食物已删除</string>
     <string name="edit_food">编辑食物</string>
     <string name="add_food">添加食物</string>
     <string name="name">名称</string>
@@ -1077,13 +1087,13 @@
     <string name="subcategory">子类别</string>
     <string name="portion">份量</string>
     <string name="unit_label">单位</string>
-    <string name="undo">撤销</string>
     <string name="no_data">没有数据</string>
     <string name="manage_food_desc">管理食物数据库条目</string>
     <string name="label_carbs_g">碳水 (g)</string>
     <string name="label_fat_g">脂肪（g）</string>
     <string name="label_protein_g">蛋白质 (g)</string>
     <string name="label_energy_kj">能量（kJ）</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">主设备没有食物%1$s。</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">日志设置</string>
     <string name="resettodefaults">重置为默认值</string>

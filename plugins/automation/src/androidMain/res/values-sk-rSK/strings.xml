@@ -131,6 +131,7 @@
     <string name="taskname">Názov úlohy</string>
     <string name="edit_short">UPRAVIŤ</string>
     <string name="preconditions">Predpoklady:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Zastavené, podmienka nie je splnená: %1$s</string>
     <string name="user_action">Akcia používateľa</string>
     <string name="system_automation">Automatizácia systému</string>
     <string name="run_automations">Spustiť automatizácie</string>

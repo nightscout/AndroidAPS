@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -101,7 +102,6 @@ fun BgInfoSection(
     }
 
     val bgColor = bgInfo.bgRange.toColor()
-    val ringColor = bgColor.copy(alpha = 0.3f)
     val ringStrokeWidth = AapsSpacing.bgRingStrokeWidth * LocalAapsScale.current
     val progressStrokeWidth = UPDATE_RING_WIDTH * LocalAapsScale.current
     val progressGap = UPDATE_RING_GAP * LocalAapsScale.current
@@ -131,30 +131,7 @@ fun BgInfoSection(
         // Background ring + trend arc indicator
         Canvas(modifier = Modifier.size(size)) {
             val strokeWidth = ringStrokeWidth.toPx()
-            val arcSize = Size(size.toPx() - strokeWidth, size.toPx() - strokeWidth)
-            val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
-
-            // Background ring (semi-transparent): the whole circle, or without the running mode's place
-            drawArc(
-                color = ringColor,
-                startAngle = ringArc.startAngle,
-                sweepAngle = ringArc.sweepAngle,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-
-            // The trend: the ring rises to a point at the trend's angle, see drawTrendMark
-            bgInfo.trendArrow?.toArcIndicator()?.let { indicator ->
-                drawTrendMark(
-                    indicator = indicator,
-                    color = bgColor,
-                    center = Offset(topLeft.x + arcSize.width / 2, topLeft.y + arcSize.height / 2),
-                    radius = arcSize.width / 2,
-                    stroke = strokeWidth
-                )
-            }
+            drawBgRing(ringArc = ringArc, color = bgColor, trend = bgInfo.trendArrow, stroke = strokeWidth)
 
             // Update progress: a thin ring inside the BG ring, growing clockwise from the top
             if (updateProgress > 0f) {
@@ -307,8 +284,43 @@ private fun BgRange.toColor(): Color = when (this) {
 }
 
 /**
- * Where the trend is drawn on the BG ring and whether it is fast, see [drawTrendMark]. Internal: also used by
- * the glucose circle widget.
+ * The BG ring and the trend's point, in this drawing, which is the BG circle's square. Also drawn by the
+ * glucose circle widget, on a bitmap.
+ *
+ * @param ringArc the part of the ring to draw: the whole ring, or without the running mode's place
+ * @param color the BG colour: the trend's point has it in full, the ring only faintly
+ * @param trend the trend, or null for none
+ * @param stroke the width of the ring in pixels
+ */
+internal fun DrawScope.drawBgRing(ringArc: BgRingArc, color: Color, trend: TrendArrow?, stroke: Float) {
+    val arcSize = Size(size.width - stroke, size.height - stroke)
+    val topLeft = Offset(stroke / 2, stroke / 2)
+    drawArc(
+        color = color.copy(alpha = RING_ALPHA),
+        startAngle = ringArc.startAngle,
+        sweepAngle = ringArc.sweepAngle,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = stroke, cap = StrokeCap.Round)
+    )
+    // The trend: the ring rises to a point at the trend's angle, see drawTrendMark
+    trend?.toArcIndicator()?.let { indicator ->
+        drawTrendMark(
+            indicator = indicator,
+            color = color,
+            center = Offset(topLeft.x + arcSize.width / 2, topLeft.y + arcSize.height / 2),
+            radius = arcSize.width / 2,
+            stroke = stroke
+        )
+    }
+}
+
+/** How strong the BG ring is: faint, so the trend's point stands out of it. */
+private const val RING_ALPHA = 0.3f
+
+/**
+ * Where the trend is drawn on the BG ring and whether it is fast, see [drawTrendMark].
  * @param centerAngle center of the arc in degrees (0° = right/3 o'clock, -90° = top, 90° = bottom)
  * @param sweepAngle arc length in degrees of the normal mark
  * @param fast double or triple: the same place, drawn as two lines

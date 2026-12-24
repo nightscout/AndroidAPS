@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 /**
  * Icon for the target when no temp target is running: [IcTtManual] without its pencil, made larger
  * and centred. The pencil means "manual temp target", which the profile target is not (#5336).
- * Same as the widget's `ic_widget_target`.
  *
  * Bounding box: x: 1.2-22.8, y: 5.9-18.1 (viewport: 24x24, ~90% width)
  *

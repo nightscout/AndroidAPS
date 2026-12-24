@@ -92,7 +92,8 @@ class BgGraphStateLoader(
         }
         val strikeThrough = !lastBgData.isActualBg()
         val trendArrow = trendCalculator.getTrendArrow(iobCobCalculator.ads)
-        val arrowResId = lastBg?.let { (trendArrow ?: TrendArrow.FLAT).directionToDrawableRes() }
+        // No trend draws the "?" of NONE, as in WidgetStateLoader (#5799)
+        val arrowResId = lastBg?.let { (trendArrow ?: TrendArrow.NONE).directionToDrawableRes() }
 
         return BgGraphRenderState(
             input = input,

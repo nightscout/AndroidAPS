@@ -2,14 +2,14 @@ package app.aaps.ui.widget.glance
 
 import android.content.Context
 import android.content.Intent
-import androidx.annotation.DrawableRes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -25,10 +25,9 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -38,16 +37,49 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
-import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.aaps.core.interfaces.configuration.awaitInitialized
+import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.DarkGeneralColors
+import app.aaps.core.ui.compose.icons.IcAs
+import app.aaps.core.ui.compose.icons.IcAsX
+import app.aaps.core.ui.compose.loopColor
 import app.aaps.core.ui.compose.navigation.DarkElementColors
+import app.aaps.core.ui.compose.navigation.color
+import app.aaps.core.ui.compose.navigation.icon
+import app.aaps.ui.compose.overview.MODE_PART_MAX_SHARE
+import app.aaps.ui.compose.overview.UNKNOWN_MODE
+import app.aaps.ui.compose.overview.chips.CHIP_PROBLEM_FILL_ALPHA
+import app.aaps.ui.compose.overview.chips.INSULIN_NOW_SMB_GAP
+import app.aaps.core.interfaces.overview.InsulinDirection
+import app.aaps.ui.compose.overview.chips.QUIET_ALPHA
+import app.aaps.ui.compose.overview.chips.QUIET_ICON_ALPHA
+import app.aaps.ui.compose.overview.chips.SENSITIVITY_CHIP_PADDING
+import app.aaps.ui.compose.overview.chips.icon
+import app.aaps.ui.compose.overview.chips.isNormal
+import app.aaps.ui.compose.overview.chips.isProblem
+import app.aaps.ui.compose.overview.chips.isQuiet
+import app.aaps.ui.compose.overview.chips.numberRange
+import app.aaps.ui.compose.overview.chips.tempTargetIcon
+import app.aaps.ui.compose.overview.chips.tempTargetIconColor
+import app.aaps.ui.compose.overview.runningModeRingSize
+import kotlin.math.roundToInt
 
+/**
+ * The AAPS widget: the overview header. The pill with the running mode and the profile on top, BG in its ring with
+ * the running mode on the left, IOB and COB and the chips in two lines on the right.
+ *
+ * Glance cannot run the overview's composables, so the layout is built again here. What it shows is the overview's:
+ * the same state (`OverviewStates`), the same rules for icons, colours and words, the same circle drawing
+ * ([GlucoseCircleBitmapRenderer]) and the overview's sizes ([AapsSpacing], Material's [Typography]), scaled to the
+ * widget. The colours are the dark theme's, as the widget is always dark.
+ */
 class AapsGlanceWidget : GlanceAppWidget() {
 
     // Exact, so the widget knows its size and can choose font sizes at which the texts fit. This is the
@@ -87,366 +119,364 @@ class AapsGlanceWidget : GlanceAppWidget() {
     }
 }
 
-private val OuterPadding = 6.dp
-private val PanelGap = 6.dp
-private val BgPanelWidth = 125.dp
-private val ChipCorner = 8.dp
-private val ChipPadding = 8.dp
-private val ChipIconSize = 24.dp
-private val ChipIconGap = 6.dp
-private val ChipGap = 3.dp
-private val IsfArrowSize = 16.dp
-private val TrendArrowSize = 30.dp
-private val TrendArrowGap = 4.dp
+/** The overview's text sizes, from Material's typography, which `AapsTheme` also uses. */
+private val MaterialType = Typography()
+private val BODY_SP = MaterialType.bodyMedium.fontSize.value
+private val LABEL_SP = MaterialType.labelLarge.fontSize.value
+private val VALUE_SP = MaterialType.headlineMedium.fontSize.value
+
+private val DarkScheme = darkColorScheme()
+private val TextColor = Color.White
 private val TextMuted = Color(WidgetTextMuted)
 private val ChipNeutral = Color(WidgetChipNeutral)
 
-// Texts use the largest size while they fit and get smaller only when they do not.
-private const val ChipMaxSp = 19f
-private const val ChipMinSp = 12f // what the 3.x widget used
-private const val BgMaxSp = 44f
-private const val BgMinSp = 24f
-private const val BgSideMaxSp = 20f // delta and time ago, made smaller together with the glucose value
-private const val ProfileMaxLines = 2
-private const val ChipRows = 3
+/** The room at the widget's edges, in dp. */
+private const val OUTER_PADDING = 6f
 
-/** Heights and font sizes for one widget size, chosen so that every text fits. */
-private class WidgetSizes(
-    val rowHeight: Dp,
-    val bgSp: Float,
-    val bgSideSp: Float,
-    val bgScale: Float,
-    val profile: TextFit,
-    val tempTargetSp: Float,
-    val iobCobSp: Float,
-    val sensitivitySp: Float
-)
+/** The scales that are tried, from the largest: a big widget shows the header bigger than the overview, a small one smaller. */
+private const val MAX_SCALE = 1.6f
+private const val MIN_SCALE = 0.5f
+private const val SCALE_STEP = 0.02f
 
-private fun measureSizes(state: WidgetRenderState, size: DpSize, fitter: WidgetTextFitter): WidgetSizes {
-    val innerWidth = size.width.value - 2 * OuterPadding.value
-    val innerHeight = size.height.value - 2 * OuterPadding.value
-    val rowHeight = ((innerHeight - (ChipRows - 1) * ChipGap.value) / ChipRows).coerceAtLeast(1f)
-    val rowHeightPx = fitter.dpToPx(rowHeight)
-    val chipsWidth = innerWidth - BgPanelWidth.value - PanelGap.value
-    // The parts of a chip that are not text: the padding on both sides, the icon and the gap after it.
-    val chipFrame = 2 * ChipPadding.value + ChipIconSize.value + ChipIconGap.value
-    val iconChipWidth = 2 * ChipPadding.value + ChipIconSize.value
+/** The overview header's sizes at [scale]: lengths in dp, texts in sp. */
+private class HeaderLook(val scale: Float) {
 
-    // Delta, glucose and time ago share the space above the sensitivity chip and get smaller together.
-    val bgAreaWidthPx = fitter.widthLimitPx(BgPanelWidth.value)
-    val bgAreaHeightPx = fitter.dpToPx(innerHeight - rowHeight - ChipGap.value)
-    val bgSp = fitter.largestFitting(BgMaxSp, BgMinSp) { sp ->
-        val scale = sp / BgMaxSp
-        val sideSp = BgSideMaxSp * scale
-        val arrowPx = fitter.dpToPx((TrendArrowGap.value + TrendArrowSize.value) * scale)
-        fitter.widthPx(state.bgText, sp) + arrowPx <= bgAreaWidthPx &&
-            fitter.widthPx(state.deltaText, sideSp) <= bgAreaWidthPx &&
-            fitter.widthPx(state.timeAgoText, sideSp) <= bgAreaWidthPx &&
-            fitter.heightPx(sp) + 2 * fitter.heightPx(sideSp) <= bgAreaHeightPx
+    val gap = AapsSpacing.medium.value * scale
+    val smallGap = AapsSpacing.small.value * scale
+    val ring = runningModeRingSize(AapsSpacing.bgCircleSize).width.value * scale
+    val chipHeight = AapsSpacing.chipHeight.value * scale
+    val chipIcon = AapsSpacing.chipIconSize.value * scale
+    val chipPadding = AapsSpacing.medium.value * scale
+    val sensitivityPadding = SENSITIVITY_CHIP_PADDING.value * scale
+    val smbGap = INSULIN_NOW_SMB_GAP.value * scale
+    val modePadding = AapsSpacing.extraLarge.value * scale
+    val nameIcon = AapsSpacing.smallIconSize.value * scale
+    val valuePadding = AapsSpacing.extraSmall.value * scale
+    val chipSp = BODY_SP * scale
+    val nameSp = LABEL_SP * scale
+    val valueSp = VALUE_SP * scale
+
+    /** The height of the pill and of a chip line: the chip height, or the text's when a large font makes it taller. */
+    fun chipLine(fitter: WidgetTextFitter): Float = maxOf(chipHeight, fitter.pxToDp(fitter.heightPx(chipSp)))
+
+    /** The height of the line with the icon and the name of IOB and COB. */
+    fun nameLine(fitter: WidgetTextFitter): Float = maxOf(nameIcon, fitter.pxToDp(fitter.heightPx(nameSp)))
+
+    /** How much higher the small unit must sit to stand on the line of the big number, see [UnitText]. */
+    fun unitLift(fitter: WidgetTextFitter): Float = fitter.pxToDp(fitter.bottomPx(valueSp) - fitter.bottomPx(chipSp))
+}
+
+/** The largest scale at which the header fits in [size], measured with the texts it shows now. */
+private fun headerLook(state: WidgetRenderState, size: DpSize, fitter: WidgetTextFitter): HeaderLook {
+    val width = fitter.widthLimitPx(size.width.value - 2 * OUTER_PADDING)
+    val height = fitter.dpToPx(size.height.value - 2 * OUTER_PADDING)
+    var scale = MAX_SCALE
+    while (scale > MIN_SCALE) {
+        val look = HeaderLook(scale)
+        if (look.widthPx(state, fitter) <= width && look.heightPx(state, fitter) <= height) return look
+        scale -= SCALE_STEP
     }
-    val bgScale = bgSp / BgMaxSp
+    return HeaderLook(MIN_SCALE)
+}
 
-    // The loop icon chip sits beside the profile, so the profile has the rest of the row.
-    val profile = fitter.fitWrapping(
-        text = state.profileText,
-        widthDp = chipsWidth - iconChipWidth - ChipGap.value - chipFrame,
-        heightDp = rowHeight,
-        maxSp = ChipMaxSp,
-        minSp = ChipMinSp,
-        maxLines = ProfileMaxLines
-    )
+/** The width of BG and the column beside it, as [WidgetContent] lays them out. The pill shortens its texts. */
+private fun HeaderLook.widthPx(state: WidgetRenderState, fitter: WidgetTextFitter): Float {
+    val header = state.header
+    fun dp(value: Float) = fitter.dpToPx(value)
+    fun text(value: String?, sp: Float) = if (value.isNullOrEmpty()) 0f else fitter.widthPx(value, sp)
+    fun value(value: String) = splitNumber(value).let { (before, number, after) -> text(before, chipSp) + text(number, valueSp) + text(after, chipSp) }
+    val name = dp(nameIcon + smallGap) + maxOf(text(state.iobLabel, nameSp), text(state.cobLabel, nameSp))
+    val oneValue = maxOf(value(state.iobText), value(header.cobValue), name, text(header.cobNote, nameSp), text(header.cobCaption, nameSp))
+    val values = 2 * oneValue + dp(gap)
+    val insulinNow = dp(2 * chipPadding + chipIcon + smallGap) + text(header.chips.insulinNow.rateText, chipSp) +
+        (if (header.smbText.isEmpty()) 0f else dp(smbGap) + text(header.smbText, chipSp))
+    val tempTarget = if (header.chips.tempTargetText.isEmpty()) 0f else dp(3 * chipPadding + chipIcon + smallGap) + text(header.chips.tempTargetText, chipSp)
+    val sensitivity = dp(2 * sensitivityPadding + chipIcon + chipPadding) + text(header.sensitivityText, chipSp)
+    return dp(ring + gap) + maxOf(values, insulinNow, tempTarget + sensitivity)
+}
 
-    val tempTargetWidthPx = fitter.widthLimitPx(chipsWidth - ChipGap.value - iconChipWidth - chipFrame)
-    val tempTargetSp = fitter.largestFitting(ChipMaxSp, ChipMinSp) { sp ->
-        fitter.widthPx(state.tempTargetText, sp) <= tempTargetWidthPx && fitter.heightPx(sp) <= rowHeightPx
-    }
-
-    // One size for both, so the row looks even. COB takes the width it needs and IOB the rest.
-    val iobCobWidthPx = fitter.widthLimitPx(chipsWidth - ChipGap.value - 2 * chipFrame)
-    val cobLines = state.cobText.lines().size
-    val iobCobSp = fitter.largestFitting(ChipMaxSp, ChipMinSp) { sp ->
-        fitter.widthPx(state.iobText, sp) + fitter.widthPx(state.cobText, sp) <= iobCobWidthPx &&
-            fitter.heightPx(sp, cobLines) <= rowHeightPx
-    }
-
-    val hasIsfStep = state.isfFromText.isNotEmpty()
-    val sensitivityFrame = chipFrame +
-        (if (hasIsfStep) IsfArrowSize.value else 0f) +
-        (if (hasIsfStep && state.sensitivityText.isNotEmpty()) ChipIconGap.value else 0f)
-    val sensitivityWidthPx = fitter.widthLimitPx(BgPanelWidth.value - sensitivityFrame)
-    val sensitivitySp = fitter.largestFitting(ChipMaxSp, ChipMinSp) { sp ->
-        fitter.widthPx(state.sensitivityText, sp) + fitter.widthPx(state.isfFromText, sp) + fitter.widthPx(state.isfToText, sp) <= sensitivityWidthPx &&
-            fitter.heightPx(sp) <= rowHeightPx
-    }
-
-    return WidgetSizes(
-        rowHeight = rowHeight.dp,
-        bgSp = bgSp,
-        bgSideSp = BgSideMaxSp * bgScale,
-        bgScale = bgScale,
-        profile = profile,
-        tempTargetSp = tempTargetSp,
-        iobCobSp = iobCobSp,
-        sensitivitySp = sensitivitySp
-    )
+/** The height of the pill, the gap and the higher of BG and the column beside it. */
+private fun HeaderLook.heightPx(state: WidgetRenderState, fitter: WidgetTextFitter): Float {
+    val line = chipLine(fitter)
+    val values = 2 * valuePadding + nameLine(fitter) + fitter.pxToDp(fitter.heightPx(valueSp)) +
+        (if (state.header.cobCaption != null) fitter.pxToDp(fitter.heightPx(nameSp)) else 0f)
+    val column = values + gap + 2 * line + smallGap
+    return fitter.dpToPx(line + gap + maxOf(ring, column))
 }
 
 @Composable
 private fun WidgetContent(state: WidgetRenderState, launchIntent: Intent?) {
     val context = LocalContext.current
-    val sizes = measureSizes(state, LocalSize.current, WidgetTextFitter(context))
+    val size = LocalSize.current
+    val fitter = WidgetTextFitter(context)
+    val look = headerLook(state, size, fitter)
     val root = GlanceModifier
         .fillMaxSize()
         .background(ColorProvider(Color(state.backgroundColor)))
-        .padding(OuterPadding)
+        .padding(OUTER_PADDING.dp)
         .let { if (launchIntent != null) it.clickable(actionStartActivity(launchIntent)) else it }
 
-    Row(modifier = root) {
-        BgPanel(state, sizes, modifier = GlanceModifier.width(BgPanelWidth).fillMaxHeight())
-        Spacer(modifier = GlanceModifier.width(PanelGap))
-        ChipsPanel(state, sizes, modifier = GlanceModifier.defaultWeight().fillMaxHeight())
-    }
-}
-
-@Composable
-private fun BgPanel(state: WidgetRenderState, sizes: WidgetSizes, modifier: GlanceModifier) {
-    val bgColor = Color(state.bgColor)
-    Column(modifier = modifier) {
-        Column(
-            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = state.deltaText,
-                style = TextStyle(
-                    color = ColorProvider(TextMuted),
-                    fontSize = sizes.bgSideSp.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = state.bgText,
-                    style = TextStyle(
-                        color = ColorProvider(bgColor),
-                        fontSize = sizes.bgSp.sp,
-                        fontWeight = FontWeight.Bold,
-                        textDecoration = if (state.strikeThrough) TextDecoration.LineThrough else TextDecoration.None
-                    ),
-                    maxLines = 1,
-                    // Says "old reading" when the value is struck through.
-                    modifier = GlanceModifier.semantics { contentDescription = state.bgSpoken }
-                )
-                if (state.arrowResId != null) {
-                    Spacer(modifier = GlanceModifier.width(TrendArrowGap * sizes.bgScale))
-                    Image(
-                        provider = ImageProvider(state.arrowResId),
-                        contentDescription = state.arrowDescription,
-                        modifier = GlanceModifier.size(TrendArrowSize * sizes.bgScale),
-                        colorFilter = ColorFilter.tint(ColorProvider(bgColor))
-                    )
+    Column(modifier = root) {
+        Pill(context, state.header, look, fitter, widthDp = size.width.value - 2 * OUTER_PADDING)
+        Spacer(modifier = GlanceModifier.height(look.gap.dp))
+        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+            Circle(state, look, fitter)
+            Spacer(modifier = GlanceModifier.width(look.gap.dp))
+            Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                IobCobValues(context, state, look, fitter)
+                Spacer(modifier = GlanceModifier.height(look.gap.dp))
+                InsulinNowChip(context, state.header, look, fitter)
+                Spacer(modifier = GlanceModifier.height(look.smallGap.dp))
+                Row(modifier = GlanceModifier.height(look.chipLine(fitter).dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (state.header.chips.tempTargetText.isNotEmpty()) {
+                        TempTargetChip(context, state.header, look)
+                        Spacer(modifier = GlanceModifier.width(look.smallGap.dp))
+                    }
+                    SensitivityChip(context, state.header, look)
                 }
             }
-            Text(
-                text = state.timeAgoText,
-                style = TextStyle(
-                    color = ColorProvider(TextMuted),
-                    fontSize = sizes.bgSideSp.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1
-            )
         }
-        Spacer(modifier = GlanceModifier.height(ChipGap))
-        // Same height as the chip rows on the right, so the bottom row lines up. If the launcher reports a
-        // smaller size than the real one, this chip is lower than the rows, but it stays at the bottom.
-        SensitivityChip(state, sizes.sensitivitySp, modifier = GlanceModifier.fillMaxWidth().height(sizes.rowHeight))
     }
 }
 
+/** The overview's pill: the running mode when it is not the normal closed loop, then the profile. */
 @Composable
-private fun ChipsPanel(state: WidgetRenderState, sizes: WidgetSizes, modifier: GlanceModifier) {
-    // The rows fill by weight, not with the measured row height. A launcher can report a size that is
-    // smaller than the real one (a Galaxy S23+ did), and rows with a fixed height then filled only the
-    // top of the widget.
-    Column(modifier = modifier) {
-        // The loop is an icon only, beside the profile, as on the overview. Its name is spoken.
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            IconChip(
-                modifier = GlanceModifier.fillMaxHeight(),
-                iconResId = state.runningModeIconResId,
-                iconDescription = state.runningModeText,
-                accentColor = Color(state.runningModeColor),
-                attention = state.runningModeActive
-            )
-            if (state.profileText.isNotBlank()) {
-                Spacer(modifier = GlanceModifier.width(ChipGap))
-                Chip(
-                    modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
-                    text = state.profileText,
-                    fontSp = sizes.profile.sp,
-                    maxLines = sizes.profile.maxLines,
-                    iconResId = state.profileIconResId,
-                    accentColor = if (state.profileModified) DarkGeneralColors.inProgress else TextMuted,
-                    attention = state.profileModified,
-                    colorText = state.profileModified
-                )
+private fun Pill(context: Context, header: WidgetHeaderState, look: HeaderLook, fitter: WidgetTextFitter, widthDp: Float) {
+    val chips = header.chips
+    val height = look.chipLine(fitter)
+    val mode = chips.runningMode
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().height(height.dp).cornerRadius((height / 2).dp).background(ColorProvider(ChipNeutral)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (mode == null || !mode.isNormal()) {
+            val color = mode?.loopColor(DarkGeneralColors) ?: TextMuted
+            val fill = if (mode?.isProblem() == true) color.copy(alpha = CHIP_PROBLEM_FILL_ALPHA) else ChipNeutral
+            val text = if (mode == null) UNKNOWN_MODE else chips.runningModeText
+            val remaining = chips.runningModeRemaining
+            // As wide as its texts, but never more than the overview gives it
+            val textWidth = fitter.widthPx(text, look.chipSp) + (if (remaining.isEmpty()) 0f else fitter.widthPx(remaining, look.chipSp) + fitter.dpToPx(look.smallGap))
+            val width = minOf(fitter.pxToDp(textWidth) + 2 * look.modePadding, widthDp * MODE_PART_MAX_SHARE)
+            Box(
+                modifier = GlanceModifier.width(width.dp).fillMaxHeight().cornerRadius((height / 2).dp).background(ColorProvider(fill))
+                    .let { if (mode == null) it.semantics { contentDescription = chips.runningModeText } else it },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WidgetText(text, color, look.chipSp, FontWeight.Medium)
+                    if (remaining.isNotEmpty()) {
+                        Spacer(modifier = GlanceModifier.width(look.smallGap.dp))
+                        WidgetText(remaining, color, look.chipSp)
+                    }
+                }
             }
         }
-        Spacer(modifier = GlanceModifier.height(ChipGap))
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            if (state.tempTargetText.isNotBlank()) {
-                Chip(
-                    modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
-                    text = state.tempTargetText,
-                    fontSp = sizes.tempTargetSp,
-                    iconResId = state.tempTargetIconResId,
-                    accentColor = Color(state.tempTargetColor),
-                    attention = state.tempTargetActive
-                )
-                Spacer(modifier = GlanceModifier.width(ChipGap))
-            } else {
-                Spacer(modifier = GlanceModifier.defaultWeight())
+        ProfilePart(context, header, look, height, modifier = GlanceModifier.defaultWeight())
+    }
+}
+
+/** The profile in the pill, as the overview's `ProfileChip` in the pill: a changed profile in the in-progress colour. */
+@Composable
+private fun ProfilePart(context: Context, header: WidgetHeaderState, look: HeaderLook, height: Float, modifier: GlanceModifier) {
+    val chips = header.chips
+    // No profile is a problem and keeps its fill, as in the overview
+    val noProfile = chips.profileName.isEmpty()
+    val accent = when {
+        noProfile               -> DarkScheme.onErrorContainer
+        chips.isProfileModified -> DarkGeneralColors.inProgress
+        else                    -> TextMuted
+    }
+    Box(
+        modifier = modifier.fillMaxHeight()
+            .let { if (noProfile) it.cornerRadius((height / 2).dp).background(ColorProvider(DarkScheme.errorContainer)) else it }
+            .padding(horizontal = look.smallGap.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ChipIcon(context, ElementType.PROFILE_MANAGEMENT.icon(), accent, look.chipIcon, header.profileIconSpoken)
+            if (!noProfile) {
+                Spacer(modifier = GlanceModifier.width(look.chipPadding.dp))
+                WidgetText(chips.profileName, accent, look.chipSp)
             }
-            IconChip(
-                modifier = GlanceModifier.fillMaxHeight(),
-                iconResId = state.tbrIconResId,
-                // Spoken state. This chip is icon only, so without it a screen reader gets nothing at all.
-                iconDescription = state.tbrDescription,
-                accentColor = DarkElementColors.tempBasal,
-                attention = false
-            )
         }
-        Spacer(modifier = GlanceModifier.height(ChipGap))
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            Chip(
-                modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
-                text = state.iobText,
-                fontSp = sizes.iobCobSp,
-                iconResId = state.iobIconResId,
-                iconDescription = state.iobLabel,
-                accentColor = DarkElementColors.insulin,
-                attention = false
-            )
-            Spacer(modifier = GlanceModifier.width(ChipGap))
-            Chip(
-                modifier = GlanceModifier.fillMaxHeight(),
-                text = state.cobText,
-                fontSp = sizes.iobCobSp,
-                iconResId = state.cobIconResId,
-                iconDescription = state.cobLabel,
-                accentColor = DarkElementColors.cob,
-                attention = state.carbsRequired,
-                maxLines = 2
-            )
-        }
+    }
+}
+
+/** BG in its ring with the running mode, drawn as the glucose circle widget draws it. */
+@Composable
+private fun Circle(state: WidgetRenderState, look: HeaderLook, fitter: WidgetTextFitter) {
+    val sidePx = fitter.dpToPx(look.ring).roundToInt().coerceAtLeast(1)
+    Image(
+        provider = ImageProvider(GlucoseCircleBitmapRenderer().render(sidePx, state.glucoseCircleInput())),
+        contentDescription = state.glucoseCircleDescription(),
+        contentScale = ContentScale.Fit,
+        modifier = GlanceModifier.size(look.ring.dp)
+    )
+}
+
+/** IOB and COB side by side, as the overview's `IobCobValues` beside BG. */
+@Composable
+private fun IobCobValues(context: Context, state: WidgetRenderState, look: HeaderLook, fitter: WidgetTextFitter) {
+    val header = state.header
+    val cobColor = ElementType.COB.color(DarkElementColors)
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        BigValue(
+            context = context,
+            label = state.iobLabel,
+            icon = ElementType.INSULIN.icon(),
+            color = ElementType.INSULIN.color(DarkElementColors),
+            value = state.iobText,
+            look = look,
+            fitter = fitter,
+            modifier = GlanceModifier.defaultWeight()
+        )
+        Spacer(modifier = GlanceModifier.width(look.gap.dp))
+        BigValue(
+            context = context,
+            label = state.cobLabel,
+            icon = ElementType.COB.icon(),
+            color = cobColor,
+            value = header.cobValue,
+            look = look,
+            fitter = fitter,
+            note = header.cobNote,
+            noteColor = if (header.cobNoteIsRequest) ElementType.CARBS.color(DarkElementColors) else cobColor,
+            caption = header.cobCaption,
+            // The name is not shown with a note, so the whole is read as one
+            description = if (header.cobNote != null) header.cobSpoken else null,
+            modifier = GlanceModifier.defaultWeight()
+        )
     }
 }
 
 /**
- * The same values as the overview sensitivity chip: the autosens percentage, then the step from the
- * profile ISF to the ISF in use. Either part is left out when it is empty.
+ * One value: the icon and the name in the value's colour over the number in big with its unit small. A [note] takes
+ * the place of the name, a [caption] goes under the number, as in the overview.
  */
 @Composable
-private fun SensitivityChip(state: WidgetRenderState, fontSp: Float, modifier: GlanceModifier) {
-    val accentColor = DarkElementColors.sensitivity
-    Box(
-        modifier = modifier.chipBackground(accentColor, attention = false).padding(horizontal = ChipPadding),
-        contentAlignment = Alignment.Center
+private fun BigValue(
+    context: Context,
+    label: String,
+    icon: ImageVector,
+    color: Color,
+    value: String,
+    look: HeaderLook,
+    fitter: WidgetTextFitter,
+    modifier: GlanceModifier,
+    note: String? = null,
+    noteColor: Color = color,
+    caption: String? = null,
+    description: String? = null
+) {
+    Column(
+        modifier = modifier.padding(vertical = look.valuePadding.dp).let { if (description != null) it.semantics { contentDescription = description } else it },
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ChipIcon(state.sensitivityIconResId, iconDescription = null, accentColor)
-            if (state.sensitivityText.isNotEmpty()) {
-                Spacer(modifier = GlanceModifier.width(ChipIconGap))
-                ChipText(state.sensitivityText, fontSp, TextMuted)
+        Box(modifier = GlanceModifier.height(look.nameLine(fitter).dp), contentAlignment = Alignment.Center) {
+            if (note == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Decorative: the name beside it says the same
+                    ChipIcon(context, icon, color, look.nameIcon, null)
+                    Spacer(modifier = GlanceModifier.width(look.smallGap.dp))
+                    WidgetText(label, color, look.nameSp, FontWeight.Medium)
+                }
+            } else {
+                WidgetText(note, noteColor, look.nameSp, FontWeight.Medium)
             }
-            if (state.isfFromText.isNotEmpty()) {
-                Spacer(modifier = GlanceModifier.width(ChipIconGap))
-                ChipText(state.isfFromText, fontSp, TextMuted)
-                Image(
-                    provider = ImageProvider(state.isfStepIconResId),
-                    contentDescription = state.isfStepDescription,
-                    modifier = GlanceModifier.size(IsfArrowSize),
-                    colorFilter = ColorFilter.tint(ColorProvider(accentColor))
-                )
-                ChipText(state.isfToText, fontSp, TextMuted)
-            }
+        }
+        val (before, number, after) = splitNumber(value)
+        Row(verticalAlignment = Alignment.Bottom) {
+            if (before.isNotEmpty()) UnitText(before, look, fitter)
+            WidgetText(number, TextColor, look.valueSp, FontWeight.Bold)
+            if (after.isNotEmpty()) UnitText(after, look, fitter)
+        }
+        caption?.let { WidgetText(it, ElementType.COB.color(DarkElementColors), look.nameSp, FontWeight.Medium) }
+    }
+}
+
+/**
+ * The unit of a value, small. Glance has no text with two sizes, so it is a text of its own beside the number,
+ * lifted so that the two stand on one line.
+ */
+@Composable
+private fun UnitText(text: String, look: HeaderLook, fitter: WidgetTextFitter) {
+    Box(modifier = GlanceModifier.padding(bottom = look.unitLift(fitter).dp)) {
+        WidgetText(text, TextMuted, look.chipSp)
+    }
+}
+
+/** [value] in three parts with the number in the middle, as the overview's `valueWithSmallUnit` splits it. */
+private fun splitNumber(value: String): Triple<String, String, String> {
+    val number = numberRange(value) ?: return Triple("", value, "")
+    return Triple(value.substring(0, number.first), value.substring(number.first, number.last + 1), value.substring(number.last + 1))
+}
+
+/** What the insulin does now: the temp basal and the last SMB, as the overview's `InsulinNowChip`. */
+@Composable
+private fun InsulinNowChip(context: Context, header: WidgetHeaderState, look: HeaderLook, fitter: WidgetTextFitter) {
+    val insulinNow = header.chips.insulinNow
+    val color = DarkGeneralColors.iobPrediction
+    Row(
+        modifier = GlanceModifier.height(look.chipLine(fitter).dp).padding(horizontal = look.chipPadding.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ChipIcon(context, insulinNow.direction.icon(), if (insulinNow.direction == InsulinDirection.NONE) color.copy(alpha = QUIET_ALPHA) else color, look.chipIcon, header.insulinNowSpoken)
+        Spacer(modifier = GlanceModifier.width(look.smallGap.dp))
+        WidgetText(insulinNow.rateText, TextMuted, look.chipSp)
+        if (header.smbText.isNotEmpty()) {
+            Spacer(modifier = GlanceModifier.width(look.smbGap.dp))
+            WidgetText(header.smbText, color, look.chipSp, FontWeight.Bold)
         }
     }
 }
 
+/** The temp target, or the profile target, as the overview's `TempTargetChip`: the icon colour tells which. */
 @Composable
-private fun Chip(
-    modifier: GlanceModifier,
-    text: String,
-    fontSp: Float,
-    @DrawableRes iconResId: Int,
-    accentColor: Color,
-    /** Only a chip that asks for attention gets its own colour; every other chip looks the same. */
-    attention: Boolean,
-    colorText: Boolean = false,
-    maxLines: Int = 1,
-    /** Spoken name of the icon. The text beside it is a bare value, so the icon carries the noun. */
-    iconDescription: String? = null
-) {
-    Box(
-        modifier = modifier.chipBackground(accentColor, attention).padding(horizontal = ChipPadding),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ChipIcon(iconResId, iconDescription, accentColor)
-            Spacer(modifier = GlanceModifier.width(ChipIconGap))
-            ChipText(text, fontSp, if (colorText) accentColor else TextMuted, maxLines)
-        }
+private fun TempTargetChip(context: Context, header: WidgetHeaderState, look: HeaderLook) {
+    val chips = header.chips
+    Row(modifier = GlanceModifier.padding(horizontal = look.chipPadding.dp), verticalAlignment = Alignment.CenterVertically) {
+        ChipIcon(
+            context = context,
+            vector = tempTargetIcon(chips.tempTargetState, chips.tempTargetReason),
+            tint = tempTargetIconColor(chips.tempTargetState, chips.tempTargetReason, DarkGeneralColors, neutral = TextMuted),
+            sizeDp = look.chipIcon,
+            description = header.tempTargetIconSpoken
+        )
+        Spacer(modifier = GlanceModifier.width(look.chipPadding.dp))
+        WidgetText(chips.tempTargetText, TextMuted, look.chipSp)
     }
 }
 
+/** The sensitivity in words, as the overview's `SensitivityChip`: a faint icon when there is nothing to look at. */
 @Composable
-private fun IconChip(
-    modifier: GlanceModifier,
-    @DrawableRes iconResId: Int,
-    iconDescription: String,
-    accentColor: Color,
-    attention: Boolean
-) {
-    Box(
-        modifier = modifier.chipBackground(accentColor, attention).padding(horizontal = ChipPadding),
-        contentAlignment = Alignment.Center
-    ) {
-        ChipIcon(iconResId, iconDescription, accentColor)
+private fun SensitivityChip(context: Context, header: WidgetHeaderState, look: HeaderLook) {
+    val sensitivity = header.sensitivity
+    val color = ElementType.SENSITIVITY.color(DarkElementColors).let { if (sensitivity.isQuiet()) it.copy(alpha = it.alpha * QUIET_ICON_ALPHA) else it }
+    Row(modifier = GlanceModifier.padding(horizontal = look.sensitivityPadding.dp), verticalAlignment = Alignment.CenterVertically) {
+        ChipIcon(context, if (sensitivity.isEnabled) IcAs else IcAsX, color, look.chipIcon, header.sensitivityIconSpoken)
+        Spacer(modifier = GlanceModifier.width(look.chipPadding.dp))
+        WidgetText(header.sensitivityText, TextMuted, look.chipSp)
     }
 }
 
+/** An overview icon, drawn to a bitmap in [tint], as Glance cannot show an [ImageVector]. */
 @Composable
-private fun ChipIcon(@DrawableRes iconResId: Int, iconDescription: String?, accentColor: Color) {
+private fun ChipIcon(context: Context, vector: ImageVector, tint: Color, sizeDp: Float, description: String?) {
     Image(
-        provider = ImageProvider(iconResId),
-        contentDescription = iconDescription,
-        modifier = GlanceModifier.size(ChipIconSize),
-        colorFilter = ColorFilter.tint(ColorProvider(accentColor))
+        provider = ImageProvider(IconBitmapRenderer.render(context, vector, sizeDp.roundToInt().coerceAtLeast(1), tint)),
+        contentDescription = description,
+        modifier = GlanceModifier.size(sizeDp.dp)
     )
 }
 
 @Composable
-private fun ChipText(text: String, fontSp: Float, color: Color, maxLines: Int = 1) {
+private fun WidgetText(text: String, color: Color, sp: Float, weight: FontWeight = FontWeight.Normal) {
     Text(
         text = text,
-        style = TextStyle(
-            color = ColorProvider(color),
-            fontSize = fontSp.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Start
-        ),
-        maxLines = maxLines
+        style = TextStyle(color = ColorProvider(color), fontSize = sp.sp, fontWeight = weight),
+        maxLines = 1
     )
 }
-
-private fun GlanceModifier.chipBackground(accentColor: Color, attention: Boolean): GlanceModifier =
-    cornerRadius(ChipCorner).background(ColorProvider(if (attention) accentColor.copy(alpha = 0.2f) else ChipNeutral))
 
 @Composable
 private fun LoadingContent() {

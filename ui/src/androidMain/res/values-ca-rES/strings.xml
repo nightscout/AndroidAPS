@@ -345,10 +345,6 @@
     <string name="loop_accept_set_basal_question">Acceptar la nova basal temporal:</string>
     <string name="loop_accept_perform">Executar</string>
     <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
-    <string name="widget_rm_lgs">LGS</string>
-    <string name="widget_rm_disabled">Desactivat</string>
-    <string name="widget_rm_suspended">Suspès</string>
-    <string name="widget_rm_resume">Reprendre</string>
     <!-- Calibration preflight messages shown in the dialog before submit -->
     <string name="cal_precheck_warmup">El sensor encara està en escalfament. Calibració disponible a les %1$s.</string>
     <string name="cal_precheck_no_session">No hi ha cap sessió de sensor activa.</string>
@@ -356,5 +352,7 @@
     <string name="cal_precheck_delta_too_high">La glucèmia canvia massa ràpid (Δ %1$s %3$s per 5 min, límit %2$s). Espereu que s\'estabilitzi.</string>
     <string name="cal_precheck_mark_sensor_change">Marcar canvi de sensor</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
-    <string name="configuration_more_plugins" comment="Small button in Configuration, after the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <!-- The sensitivity chip in the overview header, from the autosens ratio -->
+    <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
 </resources>

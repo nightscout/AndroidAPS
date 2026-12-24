@@ -8,7 +8,7 @@ mockito = "5.25.0"
 junit = "6.1.3"
 okhttp = "5.5.1"
 retrofit = "3.0.0"
-ktor = "3.6.2"
+ktor = "3.6.3"
 # cryptography-kotlin: HMAC-SHA256, PBKDF2 and AES-256-GCM for the client-control signing and
 # pairing path. It wraps each platform's vetted implementation (JCA, CryptoKit, OpenSSL 3) rather
 # than implementing the algorithms, which is what we want in a signing path.
@@ -67,7 +67,7 @@ com-google-guava = { group = "com.google.guava", name = "guava", version = "33.8
 com-google-code-gson = { group = "com.google.code.gson", name = "gson", version = "2.15.0" }
 com-google-crypto-tink = { group = "com.google.crypto.tink", name = "tink-android", version = "1.24.0" }
 com-google-truth = { group = "com.google.truth", name = "truth", version = "1.4.5" }
-com-google-zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.4" }
+com-google-zxing-core = { group = "com.google.zxing", name = "core", version = "3.6.0" }
 
 kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlin-allopen = { group = "org.jetbrains.kotlin", name = "kotlin-allopen", version.ref = "kotlin" }
@@ -109,7 +109,7 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 # is multiplatform, which is what keeps LongSparseArray usable from shared code.
 androidx-collection = { group = "androidx.collection", name = "collection", version = "1.7.0" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version = "2.2.2" }
-androidx-core = { group = "androidx.core", name = "core-ktx", version = "1.19.1" }
+androidx-core = { group = "androidx.core", name = "core-ktx", version = "1.20.0" }
 androidx-datastore = { module = "androidx.datastore:datastore", version.ref = "datastorePreferences" }
 androidx-datastore-core = { module = "androidx.datastore:datastore-core", version.ref = "datastorePreferences" }
 androidx-datastore-core-okio = { module = "androidx.datastore:datastore-core-okio", version.ref = "datastorePreferences" }
@@ -185,7 +185,7 @@ org-robolectric = { group = "org.robolectric", name = "robolectric", version = "
 com-madgag-spongycastle = { group = "com.madgag.spongycastle", name = "core", version = "1.58.0.0" }
 com-caverock-androidsvg = { group = "com.caverock", name = "androidsvg", version = "1.4" }
 net-danlew-android-joda = { group = "net.danlew", name = "android.joda", version = "2.15.1" }
-joda-time = { group = "joda-time", name = "joda-time", version = "2.15.1" }
+joda-time = { group = "joda-time", name = "joda-time", version = "2.15.2" }
 org-skyscreamer-jsonassert = { group = "org.skyscreamer", name = "jsonassert", version = "1.5.3" }
 # Test-only oracle. On Android `org.json` comes from the platform, so a plain JVM test has no real
 # implementation to compare against. This is AOSP's own org.json, repackaged for the JVM - NOT

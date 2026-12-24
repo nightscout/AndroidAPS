@@ -138,13 +138,13 @@ internal fun InsulinNowChip(
 }
 
 /** What the icon means in words, for a screen reader. Exhaustive, so a new direction cannot go unspoken. */
-private fun InsulinDirection.toDescription(): TextRef = when (this) {
+internal fun InsulinDirection.toDescription(): TextRef = when (this) {
     InsulinDirection.MORE -> UiStrings.insulin_now_adds
     InsulinDirection.LESS -> UiStrings.insulin_now_removes
     InsulinDirection.NONE -> UiStrings.insulin_now_no_change
 }
 
-private fun InsulinDirection.icon(): ImageVector = when (this) {
+internal fun InsulinDirection.icon(): ImageVector = when (this) {
     InsulinDirection.MORE -> IobUp
     InsulinDirection.LESS -> IobDown
     InsulinDirection.NONE -> IobSteady
@@ -230,4 +230,4 @@ internal val INSULIN_NOW_SMB_GAP = 6.dp
 internal val INSULIN_NOW_SMB_WEIGHT = FontWeight.SemiBold
 
 /** The alpha of the icon when there is no change. A faint icon shows that there is nothing to look at. */
-private const val QUIET_ALPHA = 0.55f
+internal const val QUIET_ALPHA = 0.55f

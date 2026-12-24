@@ -218,25 +218,24 @@ internal class NightscoutApi(
         }
 
     /**
-     * Food update and delete **deliberately do not send a request. Do not "fix" these.**
+     * Change the food [identifier]. [changes] holds only the fields to change: Nightscout refuses a change of
+     * `date`, `app` and the other fields it does not let a client change, and a food written by the Nightscout
+     * food editor has no `date` that AAPS could send back unchanged. Nightscout 15.0.9 or newer only: before it,
+     * a food written by the editor was not found by its identifier (#5675).
      *
-     * The Retrofit versions declared an `{identifier}` parameter that was missing from the path, so
-     * Retrofit refused to build them and no request was ever made - the throw is swallowed by the
-     * broad catch in `NSClientV3Plugin`, and food edits have never synced. The matching endpoint is
-     * broken on the Nightscout side, so sending would not help.
-     *
-     * Writing the "obvious" URL here would turn "never sends" into `PATCH /api/v3/food` and
-     * `DELETE /api/v3/food` **with no identifier** - a request against the whole collection on a
-     * live Nightscout. So the local failure is reproduced on purpose, keeping today's behaviour.
-     * When Nightscout supports these, change both sides together.
+     * The identifier is required and goes into the path. Without it the request would address the whole
+     * collection.
      */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun updateFood(remoteFood: RemoteFood, identifier: String): NsHttpResponse<RemoteCreateUpdateResponse> =
-        error("v3/food update is not supported by Nightscout - no request is sent, see NightscoutApi.updateFood")
+    suspend fun updateFood(changes: JsonObject, identifier: String) =
+        call(HttpMethod.Patch, RemoteCreateUpdateResponse.serializer()) {
+            nsUrl("v3", "food", identifier); jsonBody(changes)
+        }
 
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun deleteFood(identifier: String): NsHttpResponse<RemoteCreateUpdateResponse> =
-        error("v3/food delete is not supported by Nightscout - no request is sent, see NightscoutApi.updateFood")
+    /** Delete the food [identifier]. Nightscout keeps it, marked as deleted, so that the change reaches every client. */
+    suspend fun deleteFood(identifier: String) =
+        call(HttpMethod.Delete, RemoteCreateUpdateResponse.serializer()) {
+            nsUrl("v3", "food", identifier)
+        }
 
     // ---------------------------------------------------------------- profile
 

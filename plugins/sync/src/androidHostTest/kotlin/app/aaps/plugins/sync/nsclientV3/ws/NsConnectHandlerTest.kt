@@ -5,6 +5,10 @@ import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientRepositoryImpl
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -73,9 +77,10 @@ class NsConnectHandlerTest : TestBaseWithProfile() {
         sut.onConnectStorage(socket) {}
 
         assertThat(socket.emittedEvent).isEqualTo("subscribe")
-        listOf("devicestatus", "entries", "profile", "treatments", "foods", "settings").forEach {
-            assertThat(socket.emittedPayload).contains(it)
-        }
+        // The exact names: Nightscout leaves out one it does not know, with no error. "foods" was such a name, and a
+        // check with contains("food") let it pass (#5675).
+        val collections = Json.parseToJsonElement(socket.emittedPayload!!).jsonObject["collections"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertThat(collections).containsExactly("devicestatus", "entries", "profile", "treatments", "food", "settings")
     }
 
     @Test

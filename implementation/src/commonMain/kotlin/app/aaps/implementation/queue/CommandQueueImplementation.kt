@@ -46,6 +46,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
+import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.smsCommunicator.SmsCommunicator
 import app.aaps.core.interfaces.ui.UiInteraction
@@ -463,32 +464,36 @@ class CommandQueueImplementation(
     }
 
     /**
-     * READSTATUS dedup + stall telemetry. If a READSTATUS sits at the tail of the queue for more than
-     * 15 min the executor is stalled (a driver's execute() is blocking). Telemetry only here; the user is
-     * alarmed by [watchForStuck].
+     * READSTATUS dedup + stall telemetry. If the same READSTATUS sits at the tail of the queue for more
+     * than 15 min, the executor is stalled. Telemetry only here. The user is alarmed by [watchForStuck].
+     *
+     * The time is when this READSTATUS was first seen at the tail (#5801). It was the time of the last
+     * call before: every `readStatus()` moved it on, and KeepAlive asks every 5 min, so a stuck queue
+     * never reached 15 min. And a READSTATUS that had already run was reported after a long gap.
      */
-    private var readScheduledDetected: Long? = null
+    private var waitingReadStatus: Command? = null
+    private var waitingReadStatusSince = 0L
+    private var waitingReadStatusReported = false
 
     fun isReadStatusScheduled(): Boolean {
         instanceLock.withLock {
-            readScheduledDetected?.let {
-                if (dateUtil.isOlderThan(it, minutes = 15)) {
-                    // The app-owned executor cannot be wedged in a WorkManager RUNNING state; a genuine
-                    // stall means a driver's execute() is blocking. Nothing here can unblock a blocking
-                    // driver, so only surface it (do NOT cancel — that would risk the exact mid-command
-                    // teardown this migration removed).
-                    fabricPrivacy.logCustom("CommandExecutorStuck")
-                }
+            val tail = queueLock.withLock { queue.lastOrNull()?.takeIf { it.commandType == CommandType.READSTATUS } }
+            if (tail == null) {
+                waitingReadStatus = null
+                return false
             }
-
-            queueLock.withLock {
-                if (queue.isNotEmpty() && queue[queue.size - 1].commandType == CommandType.READSTATUS) {
-                    readScheduledDetected = dateUtil.now()
-                    return true
-                }
+            if (tail !== waitingReadStatus) {
+                waitingReadStatus = tail
+                waitingReadStatusSince = dateUtil.now()
+                waitingReadStatusReported = false
+            } else if (!waitingReadStatusReported && dateUtil.isOlderThan(waitingReadStatusSince, minutes = 15)) {
+                waitingReadStatusReported = true
+                // The executor does not move: a driver's execute() blocks, or the next command is never
+                // started. Nothing here can fix that, so only report it, once for each READSTATUS. Do NOT
+                // cancel: that would risk the exact mid-command teardown this migration removed.
+                fabricPrivacy.logCustom("CommandExecutorStuck")
             }
-            readScheduledDetected = null
-            return false
+            return true
         }
     }
 
@@ -588,15 +593,20 @@ class CommandQueueImplementation(
     // alarms about it.
     override fun cancelAll(comment: TextRef, success: Boolean) = drain(comment, success, cancelled = true)
 
-    private fun drain(comment: TextRef, success: Boolean, cancelled: Boolean) = instanceLock.withLock {
-        performing = null
-        queueLock.withLock {
-            // Through Command.cancel, never Command.completion directly. CommandBolus and CommandSMBBolus
-            // override cancel to clear BolusProgressData, and going behind them left a dropped bolus
-            // showing progress with nothing left to finish it.
-            for (i in queue.indices) queue[i].cancel(comment, success, cancelled)
-            queue.clear()
+    private fun drain(comment: TextRef, success: Boolean, cancelled: Boolean) {
+        instanceLock.withLock {
+            performing = null
+            queueLock.withLock {
+                // Through Command.cancel, never Command.completion directly. CommandBolus and CommandSMBBolus
+                // override cancel to clear BolusProgressData, and going behind them left a dropped bolus
+                // showing progress with nothing left to finish it.
+                for (i in queue.indices) queue[i].cancel(comment, success, cancelled)
+                queue.clear()
+            }
         }
+        // The pump screens update the queue text only on this event. Without it, a queue dropped because no connection
+        // was possible kept showing its last command ("DEACTIVATE POD" on the Pod screen after a discarded pod).
+        rxBus.send(EventQueueChanged())
     }
 
     override fun size(): Int = queue.size

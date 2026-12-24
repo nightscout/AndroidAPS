@@ -31,6 +31,9 @@
     <string name="max_basal_multiplier">最大基础率倍数</string>
     <string name="max_daily_basal_multiplier">最大日基础率倍数</string>
     <string name="smb_disabled_in_preferences">SMB 已在首选项中禁用</string>
+    <string name="smb_disabled_by_scene" comment="%1$s=name of the running scene. Why SMB is not given now. Example: SMB turned off by scene Sport">SMB已由情景%1$s关闭</string>
+    <string name="smb_scene_turns_on" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB on. This setting applies again when the scene ends.">情景%1$s会开启SMB。该设置会在情景结束时重新生效。</string>
+    <string name="smb_scene_turns_off" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB off. This setting applies again when the scene ends.">情景%1$s会关闭SMB。该设置会在情景结束时重新生效。</string>
     <string name="uam_disabled_in_preferences">UAM 已在首选项中禁用</string>
     <string name="autosens_disabled_in_preferences">Autosens 已在首选项中禁用</string>
     <!--    Verify if needed in safety-->

@@ -48,8 +48,10 @@ interface StoreDataForDb {
 
     fun addToDeleteTreatment(payload: String): Boolean
     fun addToDeleteGlucoseValue(payload: String): Boolean
+    fun addToDeleteFood(payload: String): Boolean
 
     suspend fun updateDeletedGlucoseValuesInDb()
+    suspend fun updateDeletedFoodsInDb()
     suspend fun storeTreatmentsToDb(fullSync: Boolean)
     suspend fun updateDeletedTreatmentsInDb()
     suspend fun storeGlucoseValuesToDb()

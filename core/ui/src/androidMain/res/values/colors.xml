@@ -9,10 +9,6 @@
 
     <color name="primaryTextColorDefault">#ffffff</color>
 
-    <!-- Drawable ic_widget_tt_manual.xml -->
-    <color name="inRange">#00FF00</color>
-    <color name="tempTargetConfirmation">#6BD16B</color>
-
     <!-- Material 3 base palette (light) -->
     <color name="aaps_theme_light_primary">#006493</color>
     <color name="aaps_theme_light_onPrimary">#FFFFFF</color>

@@ -36,11 +36,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
@@ -336,6 +341,25 @@ fun Modifier.closesInspectPillOnTouch(state: GraphInspectState): Modifier = poin
         state.onTouchDown()
     }
 }
+
+/**
+ * How many pixels at the top of this layout a scrolling parent cuts off, or 0 when its top is in view.
+ * [boundsInWindow] leaves out what the parents cut off, [positionInWindow] does not.
+ */
+internal fun LayoutCoordinates.hiddenTopPx(): Int =
+    (boundsInWindow().top - positionInWindow().y).roundToInt().coerceAtLeast(0)
+
+/**
+ * For the pill: places it [hiddenTop] pixels lower than its place in the layout, with the value from
+ * [hiddenTopPx]. It takes no height, so the layout below it does not move, and it is drawn over the
+ * graphs. The pill was at the top of the graphs, and the scrolling parent cut it off (#5805).
+ */
+internal fun Modifier.belowHiddenTop(hiddenTop: () -> Int): Modifier = this
+    .zIndex(1f)
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, 0) { placeable.place(0, hiddenTop()) }
+    }
 
 /**
  * Snaps the finger, or a tap on the treatment belt, to a reading, gives haptic feedback for the
