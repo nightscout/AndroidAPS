@@ -71,8 +71,8 @@ private fun BgGraphContent(state: BgGraphRenderState, launchIntent: Intent?) {
     val density = context.resources.displayMetrics.density
     val widthPx = (size.width.value * density).toInt().coerceAtLeast(1)
     val heightPx = (size.height.value * density).toInt().coerceAtLeast(1)
-    val bitmap = remember(state, widthPx, heightPx) {
-        BgGraphBitmapRenderer().render(widthPx, heightPx, state.input, state.colors)
+    val bitmap = remember(state, widthPx, heightPx, density) {
+        BgGraphBitmapRenderer().render(widthPx, heightPx, density, state.input, state.colors)
     }
     val rootModifier = GlanceModifier
         .fillMaxSize()
