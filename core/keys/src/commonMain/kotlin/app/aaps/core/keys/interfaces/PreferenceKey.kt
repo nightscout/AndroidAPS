@@ -57,7 +57,7 @@ interface PreferenceKey : NonPreferenceKey, PreferenceItem {
      * The same flag serves the settings screen, the search index and the hidden-value check, so a
      * key that names its platforms disappears from all three at once and cannot be left half gated.
      *
-     * Use it when a platform has **no way to honour the setting** - `AlertUrgentAsAndroidNotification`
+     * Use it when a platform has **no way to honour the setting** - `AlertCardsInNotificationBar`
      * describes Android's notification policy and there is nothing for it to mean on iOS, where the
      * user controls that in Settings. A row that is drawn and wired to nothing is worse than an
      * absent one: it reads as a promise.

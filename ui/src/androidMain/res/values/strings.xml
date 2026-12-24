@@ -415,7 +415,7 @@
 
     <!-- Alert kinds: Ring, Silent or Off for each kind of alert, on this phone -->
     <string name="alert_kinds_title">Alert kinds</string>
-    <string name="alert_kinds_entry_summary">BG alarms, and how each alert rings on this phone</string>
+    <string name="alert_kinds_entry_summary">BG alarm levels, and the sound of each alert and how it rings on this phone</string>
     <string name="alert_kinds_section_silent_or_off" comment="On the entry of one part of the alert settings (pump, CGM, BG alarms, AAPS). %1$d=how many of its settings are Silent or Off on this phone. Example: Silent or off on this phone: 2">Silent or off on this phone: %1$d</string>
     <string name="alert_kinds_bg_summary">Low and high alarms, and missed readings</string>
     <string name="alert_kinds_app_summary">Reminders, automation alarms and other alerts of AAPS</string>
