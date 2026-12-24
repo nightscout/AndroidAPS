@@ -37,8 +37,11 @@ class EmulatedPodState {
     /** The phone time of the "set unique id" command. The pod counts its minutes from it. */
     var activatedAt: Long = 0
 
-    /** Pulses left in the reservoir. */
+    /** Pulses left in the reservoir, as the pod reports them. */
     var reservoirPulses: Int = NEW_POD_PULSES
+
+    /** Pulses a Dash pod still gives after it reports an empty reservoir. See [PULSES_AFTER_ZERO]. */
+    var pulsesAfterZero: Int = PULSES_AFTER_ZERO
 
     /** Pulses counted by the pod: priming, basal, temp basal and bolus. */
     var totalPulses: Int = 0
@@ -59,9 +62,12 @@ class EmulatedPodState {
     val alertEnabled: BooleanArray = BooleanArray(8)
     val alertTrigger: IntArray = IntArray(8)
 
-    /** The activation reminder's deadline and whether it has fired, or 0 when it is not programmed. */
-    var activationReminderAt: Long = 0
-    var activationReminderFired: Boolean = false
+    /**
+     * For each of the 8 alert slots, the phone time at which its timer fires, and the phone time at which the alert ends
+     * by itself. 0 when there is none. See `PodEmulator.settleAlerts`.
+     */
+    val alertFiresAt: LongArray = LongArray(8)
+    val alertEndsAt: LongArray = LongArray(8)
 
     /** How many beep commands the pod took, as the test beep of the screens. */
     var beepCommands: Int = 0
@@ -122,6 +128,12 @@ class EmulatedPodState {
 
         /** The pod says how much is left only from 50 U down. Above it says "more than 50 U". */
         const val REPORTED_RESERVOIR_PULSES = 1000
+
+        /**
+         * A real Dash pod (firmware 4.10.0, 2026-12-24) that ran its basal gave 80 pulses (4.0 U) after it reported 0,
+         * and then stopped with the fault "empty reservoir". Measured on one pod.
+         */
+        const val PULSES_AFTER_ZERO = 80
 
         /** Pulses of the two priming steps, as a real pod reports them (see `SetUniqueIdResponseTest`). */
         const val PRIME_PULSES = 52

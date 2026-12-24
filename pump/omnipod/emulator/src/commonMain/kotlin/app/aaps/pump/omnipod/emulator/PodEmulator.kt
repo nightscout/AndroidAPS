@@ -82,8 +82,11 @@ class PodEmulator(
      * The fault answer was compared with that of a real Dash pod which stopped at its 80 hours (firmware 4.10.0,
      * 2026-12-12, in `RealDashPodResponseTest`): for the same state, the first 21 bytes are the same. NOT AS A REAL POD,
      * the last three bytes: the real pod had 00 in byte 21 and 09 22 in bytes 22 and 23; here byte 21 repeats the pod
-     * status at the alarm and the last two are 0. UNVERIFIED: the bytes of a blockage and of an empty reservoir, which
-     * are the two faults raised here, and every fault answer of an Omnipod 5 pod.
+     * status at the alarm and the last two are 0. The same holds for the fault answer of a real Dash pod with an empty
+     * reservoir (firmware 4.10.0, 2026-12-24, in the same test); there the last two bytes changed from one answer to
+     * the next. UNVERIFIED: the bytes of a blockage, and every fault answer of an Omnipod 5 pod.
+     *
+     * A Dash pod also raises the empty reservoir by itself: see [give].
      */
     fun raise(alarm: EmulatedAlarm): Boolean = lock.withLock {
         settle()
@@ -92,6 +95,7 @@ class PodEmulator(
             EmulatedAlarm.OCCLUSION       -> fault(ALARM_OCCLUDED, now())
             EmulatedAlarm.EMPTY_RESERVOIR -> {
                 state.reservoirPulses = 0
+                state.pulsesAfterZero = 0
                 fault(ALARM_EMPTY_RESERVOIR, now())
             }
 
@@ -268,9 +272,8 @@ class PodEmulator(
             CMD_PROGRAM_ALERTS -> programAlerts(first.body)
             CMD_PROGRAM_BEEPS  -> s.beepCommands++
             CMD_DEACTIVATE     -> {
-                val faultedOmnipod5 = s.faulted && productId == PRODUCT_ID_OMNIPOD_5
                 deactivate()
-                if (faultedOmnipod5) {
+                if (s.faulted) {
                     s.lastProgrammingSequence = sequence
                     return alarmStatus()
                 }
@@ -290,7 +293,8 @@ class PodEmulator(
     /**
      * Keeps what the controller programs for each alert slot. After the nonce come 6 bytes for each alert, as
      * `AlertConfiguration` in the driver writes them: the slot in the high 4 bits of the first byte, bit 3 for "on",
-     * and the trigger in bytes 2 and 3. Only the activation reminder fires by itself.
+     * bit 2 for a trigger on the reservoir, bit 0 and the second byte for the duration in minutes, and the trigger in
+     * bytes 2 and 3. Only the timers of [TIMER_SLOTS] fire by themselves: see [settleAlerts].
      */
     private fun programAlerts(body: ByteArray) {
         var at = NONCE_SIZE
@@ -300,13 +304,12 @@ class PodEmulator(
             if (slot < state.alertEnabled.size) {
                 state.alertEnabled[slot] = first and 0x08 != 0
                 state.alertTrigger[slot] = ((body[at + 2].toInt() and 0xff) shl 8) or (body[at + 3].toInt() and 0xff)
-                if (slot == ALERT_EXPIRATION_SLOT) {
-                    if (state.activationReminderFired) state.activeAlerts = state.activeAlerts and ALERT_EXPIRATION.inv()
-                    state.activationReminderAt = 0
-                    state.activationReminderFired = false
-                    if (state.podStatus == EmulatedPodState.STATUS_UID_SET && state.alertEnabled[slot] && first and 0x04 == 0) {
-                        state.activationReminderAt = now() + state.alertTrigger[slot] * MINUTE_MS
-                    }
+                if (slot in TIMER_SLOTS) {
+                    state.activeAlerts = state.activeAlerts and (1 shl slot).inv()
+                    val duration = ((first and 0x01) shl 8) or (body[at + 1].toInt() and 0xff)
+                    val fires = if (state.alertEnabled[slot] && first and 0x04 == 0) now() + state.alertTrigger[slot] * MINUTE_MS else 0
+                    state.alertFiresAt[slot] = fires
+                    state.alertEndsAt[slot] = if (fires != 0L && duration != 0) fires + duration * MINUTE_MS else 0
                 }
             }
             at += ALERT_SIZE
@@ -495,8 +498,8 @@ class PodEmulator(
      * "suspended": seen on 2026-11-15 on a Dash pod (firmware 11.7.0) and an Omnipod 5 pod (firmware 9.0.4).
      *
      * A pod with a fault answers with its alarm status, which says "deactivated" and keeps the fault: seen on
-     * 2026-12-16 on an Omnipod 5 pod (firmware 7.5.1, fault 0x31). The caller does that for an Omnipod 5 pod.
-     * UNVERIFIED for a Dash pod with a fault: here it answers with the default status.
+     * 2026-12-16 on an Omnipod 5 pod (firmware 7.5.1, fault 0x31) and on 2026-12-24 on a Dash pod (firmware 4.10.0, fault
+     * 0x18). The caller does that.
      */
     private fun deactivate() {
         val s = state
@@ -504,7 +507,8 @@ class PodEmulator(
         s.tempBasal = null
         s.suspended = true
         s.podStatus = EmulatedPodState.STATUS_DEACTIVATED
-        s.activationReminderAt = 0
+        s.alertFiresAt.fill(0)
+        s.alertEndsAt.fill(0)
     }
 
     // ---- Time ----------------------------------------------------------------------------------------------------
@@ -513,12 +517,6 @@ class PodEmulator(
     private fun settle() {
         val s = state
         val nowMs = now()
-        // A Dash reported the reminder after almost six minutes on 2026-12-01. The exact trigger time is an approximation.
-        if (s.activationReminderAt != 0L && !s.activationReminderFired && nowMs >= s.activationReminderAt) {
-            s.activeAlerts = s.activeAlerts or ALERT_EXPIRATION
-            s.alertMinutes[ALERT_EXPIRATION_SLOT] = minutesSince(s.activationReminderAt)
-            s.activationReminderFired = true
-        }
         s.bolus?.let { bolus ->
             val due = min(bolus.pulses.toLong(), (nowMs - bolus.startedAt) / bolus.pulseMs.coerceAtLeast(1)).toInt()
             val faultAt = bolus.faultAtPulses
@@ -531,15 +529,55 @@ class PodEmulator(
             } else {
                 // NOT AS A REAL POD: real pods counted 45 or 46 pulses after the first priming step and 55 or 56 after
                 // the cannula step, not 52 and 62 as here. See `endBolus`.
-                give(due - bolus.givenPulses)
-                bolus.givenPulses = due
+                val given = give(due - bolus.givenPulses)
+                if (isEmpty()) {
+                    bolus.givenPulses += given
+                    fault(ALARM_EMPTY_RESERVOIR, bolus.startedAt + bolus.givenPulses * bolus.pulseMs)
+                } else bolus.givenPulses = due
                 if (due >= bolus.pulses && !s.faulted) endBolus(bolus)
             }
         }
         settleBasal(nowMs)
-        if (s.running) {
-            s.podStatus = if (s.reservoirPulses < EmulatedPodState.REPORTED_RESERVOIR_PULSES) EmulatedPodState.STATUS_RUNNING_BELOW_MIN_VOLUME
-            else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME
+        settleRunningStatus()
+        settleAlerts()
+    }
+
+    private fun settleRunningStatus() {
+        val s = state
+        if (!s.running) return
+        s.podStatus = if (s.reservoirPulses < EmulatedPodState.REPORTED_RESERVOIR_PULSES) EmulatedPodState.STATUS_RUNNING_BELOW_MIN_VOLUME
+        else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME
+    }
+
+    /**
+     * The alerts with a timer: they fire at their time, and end by themselves after their duration if they have one.
+     *
+     * As a real Dash pod did (firmware 4.10.0, 2026-12-23 and 2026-12-24, status read each 45 s around each alert):
+     * - The timer counts from the command, not from the activation. The pod got the three expiry alerts in pod minute 3,
+     *   with the triggers 4076, 4316 and 4736. They were not active in the minutes 4078, 4318 and 4738, and active in the
+     *   minutes 4079, 4319 and 4739.
+     * - The activation reminder has a trigger of 5 minutes. Another Dash pod reported it after almost six (2026-12-01).
+     * - The expiration alert had a duration of 420 minutes. It was active in minute 4738 and not in minute 4739. The
+     *   alerts with duration 0 stay until they are silenced.
+     *
+     * A pod with a fault fires no new alert here. UNVERIFIED for an Omnipod 5 pod: the exact minute. That these alerts
+     * come was seen there on 2026-12-22 and 2026-12-23 (firmware 9.0.4).
+     */
+    private fun settleAlerts() {
+        val s = state
+        val until = if (s.faulted) s.activatedAt + s.alarmMinutes * MINUTE_MS else now()
+        for (slot in TIMER_SLOTS) {
+            val fires = s.alertFiresAt[slot]
+            if (fires != 0L && until >= fires) {
+                s.activeAlerts = s.activeAlerts or (1 shl slot)
+                s.alertMinutes[slot] = minutesSince(fires)
+                s.alertFiresAt[slot] = 0
+            }
+            val ends = s.alertEndsAt[slot]
+            if (ends != 0L && until >= ends) {
+                s.activeAlerts = s.activeAlerts and (1 shl slot).inv()
+                s.alertEndsAt[slot] = 0
+            }
         }
     }
 
@@ -587,16 +625,35 @@ class PodEmulator(
                 temp != null && tempEndAt == at -> s.tempBasal = null
                 basal != null                 -> if (basal.tick() && temp == null && !s.suspended) give(1)
             }
+            if (isEmpty()) {
+                fault(ALARM_EMPTY_RESERVOIR, at / US_PER_MS)
+                return
+            }
         }
     }
 
-    private fun give(pulses: Int) {
-        if (pulses <= 0) return
+    /**
+     * Gives [pulses], or what the pod still has. Returns the pulses given.
+     *
+     * A Dash pod goes on after it reports an empty reservoir, until [EmulatedPodState.pulsesAfterZero] are given too. Then
+     * it stops with the fault "empty reservoir": see [isEmpty]. That the fault comes with the last pulse, and not with
+     * the first pulse it cannot give, is a choice: the pod reports only the minute of the fault.
+     * NOT MEASURED for an Omnipod 5 pod: here it gives nothing more after 0, and raises no fault by itself.
+     */
+    private fun give(pulses: Int): Int {
+        if (pulses <= 0) return 0
         val s = state
-        val given = min(pulses, s.reservoirPulses)
-        s.reservoirPulses -= given
-        s.totalPulses += given
+        val reported = min(pulses, s.reservoirPulses)
+        val afterZero = if (productId == PRODUCT_ID_DASH) min(pulses - reported, s.pulsesAfterZero) else 0
+        s.reservoirPulses -= reported
+        s.pulsesAfterZero -= afterZero
+        s.totalPulses += reported + afterZero
+        return reported + afterZero
     }
+
+    /** A Dash pod that runs and has no pulse left, also not after the 0 it reports. */
+    private fun isEmpty(): Boolean =
+        productId == PRODUCT_ID_DASH && state.running && state.reservoirPulses == 0 && state.pulsesAfterZero == 0
 
     private fun endBolus(bolus: RunningPodBolus) {
         val s = state
@@ -622,6 +679,7 @@ class PodEmulator(
         if (s.faulted) return
         s.bolus?.let { endBolus(it) }
         s.tempBasal = null
+        settleRunningStatus()
         s.podStatusAtAlarm = s.podStatus
         s.alarmType = alarmType
         s.alarmMinutes = minutesSince(at)
@@ -813,8 +871,8 @@ class PodEmulator(
         private const val ALARM_ILLEGAL_PUMP_STATE = 0x31
         private const val ALERT_LOW_RESERVOIR = 0x10
         private const val ALERT_LOW_RESERVOIR_SLOT = 4
-        private const val ALERT_EXPIRATION = 0x80
-        private const val ALERT_EXPIRATION_SLOT = 7
+        /** The slots of the expiry alerts: EXPIRATION_IMMINENT, USER_SET_EXPIRATION and EXPIRATION. */
+        private val TIMER_SLOTS = intArrayOf(2, 3, 7)
         private const val NAK_ILLEGAL_PARAM = 0x07
         private const val NAK_ILLEGAL_COMMAND_STATE = 0x13
 

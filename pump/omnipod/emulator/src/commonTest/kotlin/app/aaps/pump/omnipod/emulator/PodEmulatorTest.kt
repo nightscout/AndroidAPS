@@ -11,6 +11,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBasalCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBolusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramTempBasalCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.SetUniqueIdCommand
+import app.aaps.pump.omnipod.common.bledriver.pod.command.SilenceAlertsCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.StopDeliveryCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.SuspendDeliveryCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
@@ -426,11 +427,41 @@ class PodEmulatorTest {
     }
 
     @Test
-    fun `an expiration alert set after activation is not an activation reminder`() {
+    fun `the expiry alerts come in the pod minutes of a real Dash pod`() {
+        // As the real pod of 2026-12-20 to 2026-12-24 (firmware 4.10.0): the triggers and the duration that AAPS sent in
+        // pod minute 3, and the first pod minute with each alert. See `PodEmulator.settleAlerts`.
         activate()
-        send(expirationAlert(enabled = true, minutes = 5))
-        clock += 360_000
-        assertFalse(status().activeAlerts.contains(AlertType.EXPIRATION))
+        val activatedAt = emulator.state.activatedAt
+        clock = activatedAt + 3 * MINUTE
+        send(expiryAlerts(reminder = 4076, expiration = 4316, expirationDuration = 420, imminent = 4736))
+        fun alertsAt(minute: Int): Set<AlertType> {
+            clock = activatedAt + minute * MINUTE
+            return status().activeAlerts
+        }
+
+        assertEquals(emptySet(), alertsAt(4078))
+        assertEquals(setOf(AlertType.USER_SET_EXPIRATION), alertsAt(4079))
+        send(silence(AlertType.USER_SET_EXPIRATION))
+        assertEquals(emptySet(), alertsAt(4318))
+        assertEquals(setOf(AlertType.EXPIRATION), alertsAt(4319))
+        assertEquals(setOf(AlertType.EXPIRATION), alertsAt(4738))
+        assertEquals(setOf(AlertType.EXPIRATION_IMMINENT), alertsAt(4739))
+        assertEquals(setOf(AlertType.EXPIRATION_IMMINENT), alertsAt(4784))
+    }
+
+    @Test
+    fun `an expiry alert that was silenced does not come back and a pod with a fault fires no new one`() {
+        activate()
+        send(expiryAlerts(reminder = 10, expiration = 100, expirationDuration = 0, imminent = 200))
+        clock += 20 * MINUTE
+        assertEquals(setOf(AlertType.USER_SET_EXPIRATION), status().activeAlerts)
+        send(silence(AlertType.USER_SET_EXPIRATION))
+        clock += 20 * MINUTE
+        assertEquals(emptySet(), status().activeAlerts)
+
+        assertTrue(emulator.raise(EmulatedAlarm.OCCLUSION))
+        clock += 200 * MINUTE
+        assertEquals(emptySet(), (send(statusCommand()) as AlarmStatusResponse).activeAlerts)
     }
 
     @Test
@@ -509,6 +540,82 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `a Dash pod gives 80 more pulses after it reports 0 and then stops with the fault empty reservoir`() {
+        clock = nextHalfHour() - 62_000 // the activation takes 62 s
+        activate()
+        emulator.state.reservoirPulses = 20
+        val start = clock
+        send(basal(1000)) // a pulse each 18 s
+        val before = emulator.state.totalPulses
+
+        clock = start + 20 * 18_000
+        val zero = status()
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, zero.podStatus)
+        assertEquals(DeliveryStatus.BASAL_ACTIVE, zero.deliveryStatus)
+        assertEquals(0, zero.reservoirPulsesRemaining.toInt())
+        assertEquals(before + 99, pulsesAt(start + 30 * MINUTE - 1))
+
+        clock = start + 45 * MINUTE
+        val fault = send(statusCommand()) as AlarmStatusResponse
+        assertEquals(AlarmType.ALARM_EMPTY_RESERVOIR, fault.alarmType)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, fault.podStatusWhenAlarmOccurred)
+        assertEquals(before + 100, fault.totalPulsesDelivered.toInt())
+        assertEquals(0, fault.reservoirPulsesRemaining.toInt())
+        // The pod says when it stopped, not when AAPS asked.
+        assertEquals(15, fault.minutesSinceActivation - fault.alarmTime)
+    }
+
+    @Test
+    fun `a bolus that empties a Dash pod counts the pulses it gave`() {
+        activate()
+        emulator.state.reservoirPulses = 0
+        emulator.state.pulsesAfterZero = 10
+        send(bolus(2.0))
+        clock += 5 * MINUTE
+
+        val fault = send(statusCommand()) as AlarmStatusResponse
+        assertEquals(AlarmType.ALARM_EMPTY_RESERVOIR, fault.alarmType)
+        assertEquals(30, fault.bolusPulsesRemaining.toInt())
+        assertEquals(0.5, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
+    }
+
+    @Test
+    fun `an Omnipod 5 pod gives nothing more after it reports 0`() {
+        // Not measured on a real pod: see `PodEmulator.give`.
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        emulator.state.reservoirPulses = 2
+        val before = emulator.state.totalPulses
+        clock += 60 * MINUTE
+
+        assertEquals(before + 2, status().totalPulsesDelivered.toInt())
+        assertEquals(DeliveryStatus.BASAL_ACTIVE, status().deliveryStatus)
+    }
+
+    @Test
+    fun `an empty Dash pod answers a bolus and the deactivation as a real one`() {
+        // The answers of the real pod of 2026-12-24 (firmware 4.10.0, `RealDashPodResponseTest`). AAPS did not know of the
+        // fault when it sent the bolus. The last 3 bytes are not as on a real pod: see `PodEmulator.raise`.
+        activate()
+        val state = emulator.state
+        state.totalPulses = 2212
+        state.activeAlerts = AlertType.EXPIRATION_IMMINENT.value.toInt()
+        state.lastProgrammingSequence = 0
+        state.activatedAt = clock - 4772 * MINUTE
+        assertTrue(emulator.raise(EmulatedAlarm.EMPTY_RESERVOIR))
+
+        clock += 12 * MINUTE
+        val toBolus = send(bolus(0.5)) as AlarmStatusResponse
+        assertEquals("0216020d0000000008a41812a4000012b004000900", toBolus.encoded.copyOf(21).toHexString())
+        assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
+
+        clock += 4 * MINUTE
+        sequence = 14
+        val toDeactivation = send(deactivate()) as AlarmStatusResponse
+        assertEquals("0216020f0000000e08a41812a4000012b404000900", toDeactivation.encoded.copyOf(21).toHexString())
+    }
+
+    @Test
     fun `a pod reports no battery and no alarm before it runs`() {
         assertFalse(emulator.raise(EmulatedAlarm.OCCLUSION))
         activate()
@@ -547,31 +654,23 @@ class PodEmulatorTest {
     }
 
     @Test
-    fun `an Omnipod 5 pod with a fault answers the deactivation with its alarm status`() {
-        // As a real pod with fault 0x31 did (firmware 7.5.1, 2026-12-16, RealO5PodResponseTest).
-        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
-        activate()
-        assertTrue(emulator.raise(EmulatedAlarm.OCCLUSION))
-        val number = next()
+    fun `a pod with a fault answers the deactivation with its alarm status`() {
+        // As a real Omnipod 5 pod with fault 0x31 did (firmware 7.5.1, 2026-12-16, RealO5PodResponseTest), and a real Dash
+        // pod with fault 0x18 (firmware 4.10.0, 2026-12-24, RealDashPodResponseTest).
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            emulator = PodEmulator(now = { clock }, productId = productId)
+            activate()
+            assertTrue(emulator.raise(EmulatedAlarm.OCCLUSION))
+            val number = next()
 
-        val answer = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(number).setNonce(NONCE).build()) as AlarmStatusResponse
+            val answer = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(number).setNonce(NONCE).build()) as AlarmStatusResponse
 
-        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
-        assertEquals(DeliveryStatus.SUSPENDED, answer.deliveryStatus)
-        assertEquals(AlarmType.ALARM_OCCLUDED, answer.alarmType)
-        assertEquals(number, answer.sequenceNumberOfLastProgrammingCommand)
-        assertNull(send(statusCommand()))
-    }
-
-    @Test
-    fun `a Dash pod with a fault answers the deactivation with the default status`() {
-        // UNVERIFIED: no deactivation of a real Dash pod with a fault was logged.
-        activate()
-        assertTrue(emulator.raise(EmulatedAlarm.OCCLUSION))
-
-        val answer = send(DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE).build()) as DefaultStatusResponse
-
-        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+            assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+            assertEquals(DeliveryStatus.SUSPENDED, answer.deliveryStatus)
+            assertEquals(AlarmType.ALARM_OCCLUDED, answer.alarmType)
+            assertEquals(number, answer.sequenceNumberOfLastProgrammingCommand)
+            assertNull(send(statusCommand()))
+        }
     }
 
     @Test
@@ -704,6 +803,27 @@ class PodEmulatorTest {
                 )
             )
         ).build()
+
+    /** The three expiry alerts in one command, as the activation sends them. */
+    private fun expiryAlerts(reminder: Short, expiration: Short, expirationDuration: Short, imminent: Short): Command {
+        fun alert(type: AlertType, trigger: Short, duration: Short) = AlertConfiguration(
+            type, enabled = true, durationInMinutes = duration, autoOff = false,
+            AlertTrigger.TimerTrigger(trigger), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX3
+        )
+        return ProgramAlertsCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
+            .setAlertConfigurations(
+                listOf(
+                    alert(AlertType.EXPIRATION, expiration, expirationDuration),
+                    alert(AlertType.EXPIRATION_IMMINENT, imminent, 0),
+                    alert(AlertType.USER_SET_EXPIRATION, reminder, 0)
+                )
+            ).build()
+    }
+
+    private fun silence(type: AlertType) = SilenceAlertsCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
+        .setAlertTypes(setOf(type)).build()
+
+    private fun deactivate() = DeactivateCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE).build()
 
     /** The commands of the activation wizard, with the pod's own priming times. */
     private fun activate(basalHundredths: Int = 50) {

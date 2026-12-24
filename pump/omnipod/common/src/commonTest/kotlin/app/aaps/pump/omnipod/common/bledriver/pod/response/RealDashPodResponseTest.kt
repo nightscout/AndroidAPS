@@ -508,6 +508,45 @@ class RealDashPodResponseTest {
         assertEquals("16-00980-17605-028", response.pdmRef)
     }
 
+    // ---- An empty pod, 2026-12-24 (a third pod, firmware 4.10.0, Bluetooth firmware 1.4.0) ------------------------
+
+    @Test
+    fun `an empty pod answers a bolus with its fault`() {
+        // AAPS did not know of the fault: the phone's Bluetooth was off while the pod ran empty. The last status before
+        // it had 2112 pulses, 20 of them left. The pod gave 100, so 80 after the 0 it reported. It did not run the bolus.
+        val answer = Answer("0000109114180216020d0000000008a41812a4000012b00400090000cb0783a0")
+
+        assertEquals(answer.body.size, answer.length)
+        val response = ResponseUtil.parseResponse(answer.body) as AlarmStatusResponse
+        assertEquals(PodStatus.ALARM, response.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, response.deliveryStatus)
+        assertEquals(0, response.bolusPulsesRemaining.toInt())
+        assertEquals(0, response.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(2212, response.totalPulsesDelivered.toInt())
+        assertEquals(AlarmType.ALARM_EMPTY_RESERVOIR, response.alarmType)
+        assertEquals(4772, response.alarmTime.toInt())
+        assertEquals(0, response.reservoirPulsesRemaining.toInt())
+        assertEquals(4784, response.minutesSinceActivation.toInt())
+        assertEquals(setOf(AlertType.EXPIRATION_IMMINENT), response.activeAlerts)
+        assertFalse(response.occlusionAlarm)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, response.podStatusWhenAlarmOccurred)
+    }
+
+    @Test
+    fun `a pod with a fault answers the deactivation with its alarm status`() {
+        // The answer to "deactivate" (0000109138061c04494e532e00a3), sequence number 14, of the same empty pod.
+        val answer = Answer("000010913c180216020f0000000e08a41812a4000012b4040009000007cb00aa")
+
+        assertEquals(15, answer.sequence)
+        val response = ResponseUtil.parseResponse(answer.body) as AlarmStatusResponse
+        assertEquals(PodStatus.DEACTIVATED, response.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, response.deliveryStatus)
+        assertEquals(14, response.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(AlarmType.ALARM_EMPTY_RESERVOIR, response.alarmType)
+        assertEquals(4772, response.alarmTime.toInt())
+        assertEquals(4788, response.minutesSinceActivation.toInt())
+    }
+
     // ---- A command the pod refuses, 2026-12-17 (the second pod) --------------------------------------------------
 
     @Test

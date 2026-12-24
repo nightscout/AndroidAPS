@@ -1,9 +1,11 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Ignore
 import org.junit.Test
@@ -103,6 +105,27 @@ class DashScenarioTest : AbstractOmnipodScenarioTest() {
         scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
         assertWithMessage("the bolus is reported as given").that(wentThrough).isFalse()
         scenario.checkAlarm()
+    }
+
+    /**
+     * The pod ran empty and stopped, and AAPS does not know it yet. The user gives a bolus. The pod answers it with its
+     * fault: AAPS counts no insulin, says that the bolus was not given, and raises the alarm of the pod. Seen on a real
+     * pod on 2026-12-24 (firmware 4.10.0).
+     */
+    @Test
+    fun aBolusToAPodWithAFaultThatAapsHasNotSeenIsReportedAsNotGiven() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("the pod stops").that(scenario.control.raise(EmulatedAlarm.EMPTY_RESERVOIR)).isTrue()
+        scenario.checkNoAlarm(OmnipodAlertKind.EMPTY_RESERVOIR)
+
+        val wentThrough = scenario.userBolus(BOLUS)
+
+        assertWithMessage("the bolus is reported as given").that(wentThrough).isFalse()
+        assertWithMessage("the pod gave nothing").that(scenario.control.state().boluses).isEmpty()
+        scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
+        scenario.checkAlarm()
+        scenario.checkAlarm(OmnipodAlertKind.EMPTY_RESERVOIR)
     }
 
     /**
