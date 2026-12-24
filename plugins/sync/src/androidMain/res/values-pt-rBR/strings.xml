@@ -172,7 +172,6 @@
     <string name="wear_custom_watchface_settings">Configurações personalizadas de Watchface</string>
     <string name="wear_custom_watchface">Watchface Personalizado: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instalando…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">O relógio está usando o mostrador Complications. Selecione o mostrador Custom para ver %1$s no relógio.</string>
     <string name="wear_pushed_watchface_confirm_title">Mudar o mostrador do relógio?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s substituirá %2$s no relógio.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s substituirá %2$s no relógio. As complicações que você alterou no editor do mostrador voltam ao padrão.</string>
