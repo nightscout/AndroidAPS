@@ -7,13 +7,11 @@
     <string name="blocked_by_charging">Geblokkeerd door oplaadinstellingen</string>
     <string name="blocked_by_connectivity">Geblokkeerd door verbindingsinstellingen</string>
     <string name="no_connectivity">Geen verbinding</string>
-    <string name="unsupported_ns_version">Niet-ondersteunde versie van Nightscout</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s wordt niet ondersteund. Werk Nightscout bij naar versie %2$s of hoger.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Geautoriseerde clients</string>
     <string name="authorized_clients_add">Voeg client toe</string>
-    <string name="authorized_clients_comm_switch_title">Sta bediening door clients toe</string>
-    <string name="authorized_clients_comm_switch_summary">Sta toe dat gekoppelde clients ondertekende commando\'s via Nightscout verzenden. Schakel dit uit om de communicatie te stoppen zonder de clients te verwijderen.</string>
     <string name="authorized_clients_state_active">Actief</string>
     <string name="authorized_clients_state_pending">In behandeling</string>
     <string name="authorized_clients_last_seen">Laatst gezien %1$s</string>
@@ -51,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Het Nightscout-token van deze telefoon heeft geen beheerdersrechten en kan daarom geen token voor de client aanmaken. Gebruik hier een beheerderstoken of voeg de client toe met de pincode.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout heeft al een token met deze naam en andere rechten. Kies een andere naam.</string>
     <string name="authorized_clients_token_problem_name_in_use">Een client met deze naam bestaat al. Kies een andere naam, of verwijder de bestaande client.</string>
+    <string name="authorized_clients_secret_not_stored">Deze telefoon kon de koppelingssleutel niet opslaan. Daarom is de client niet toegevoegd. Een pincode of QR-code voor deze client zou niet werken. Meer informatie staat in het AAPS-logboek.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout heeft het nieuwe token niet vermeld, dus het is weer verwijderd. Er is niets achtergebleven. Probeer het opnieuw.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout heeft het nieuwe token niet weergegeven en het kon ook niet meer worden verwijderd. Verwijder het token %1$s in Nightscout en probeer het daarna opnieuw.</string>
     <string name="authorized_clients_tokens_header">Nightscout alleen lezen</string>
@@ -106,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout is ingesteld en de telefoon is gekoppeld. De master toont de telefoon als actief zodra er verbinding is.</string>
     <string name="client_setup_done_ns_only">Nightscout is ingesteld. Koppel deze telefoon ook om de master ermee te bedienen.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">APS gebruikt Nightscout nu op een nieuwe manier. Deze telefoon verstuurt alleen nog gegevens naar Nightscout. Behandelingen, tijdelijke streefdoelen en profielwijzigingen die in Nightscout of via andere apps zijn ingevoerd, worden niet meer overgenomen. Gebruik AAPSClient met cliëntbediening om vanaf een andere telefoon wijzigingen aan te brengen (NSClient-instellingen → Afstandsbediening → Cliëntbediening toestaan). Bij een volledige synchronisatie worden alleen gegevens opgehaald die door AAPS zijn weggeschreven.</string>
+    <string name="nsclient_sync_changed_client">AAPS gebruikt Nightscout nu op een nieuwe manier. Wijzigingen die in deze app worden aangebracht, worden alleen via cliëntbediening doorgegeven aan de mastertelefoon. Koppel deze telefoon aan de mastertelefoon (Beheren → Koppelen met master) en schakel op de mastertelefoon de optie ‘sta bediening door clients toe’ in.</string>
     <string name="clientcontrol_orphan_notification">De AAPS-master herkent dit apparaat niet meer. Open het beheerscherm → Koppel met master om opnieuw te koppelen.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -116,8 +117,8 @@
     <string name="clear_log">Logboek wissen</string>
     <string name="full_sync">Volledige synchronisatie</string>
     <string name="full_sync_comment">Volledige synchronisatie uitvoeren? Dit kan een aantal uren duren. Totdat de synchronisatie is voltooid, zijn er geen nieuwe gegevens zichtbaar in NS.</string>
-    <string name="ns_sync_options">Synchronisatie</string>
     <string name="ns_alarm_options">Alarmopties</string>
+    <string name="ns_alarms_need_websocket">Werkt alleen als bediening op afstand is ingeschakeld of als Nightscout de bron is voor bloedglucosegegevens. Alleen dan houdt de telefoon een WebSocket-verbinding met Nightscout open.</string>
     <string name="ns_remote_control_options">Afstandsbediening</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Indien ingeschakeld, worden uploads naar testservers verzonden in plaats van naar de reguliere servers</string>
@@ -176,6 +177,10 @@
     <string name="wear_custom_watchface">Aangepaste wijzerplaat: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installeren...</string>
     <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Het horloge toont de wijzerplaat met complicaties. Selecteer de aangepaste wijzerplaat om %1$s op het horloge te zien.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Op het horloge</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Gebruik op horloge</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Dit is de wijzerplaat die hieronder wordt geladen. Kies een ontwerp uit de community of maak er zelf een. Wijzigen op het horloge is niet mogelijk.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Alle gegevens in één oogopslag: bloedglucosegrafiek, bloedglucosewaarde, IOB, COB, basaalstand en meer, weergegeven in de AAPS-complicaties op het horloge.</string>
     <string name="wear_pushed_watchface_confirm_title">Wijzerplaat wijzigen?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s zal de %2$s op de smartwatch vervangen.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s zal %2$s op de smartwatch vervangen. Complicaties die in de wijzerplaateditor zijn gewijzigd, worden teruggezet naar de standaardinstellingen.</string>

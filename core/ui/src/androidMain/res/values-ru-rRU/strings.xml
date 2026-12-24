@@ -269,7 +269,6 @@
     <string name="isf_short">ISF (чувствительность к инсулину)</string>
     <string name="canceling_tbr_failed">Отмена врем базала не состоялась</string>
     <string name="canceling_eb_failed">Сбой отмены пролонгированного болюса</string>
-    <string name="virtualpump_uploadstatus_title">Передавать статус помпы в NS или Tidepool</string>
     <string name="iob_label">Активный инсулин (IOB)</string>
     <string name="loopstatus_targets">ЦЕЛИ:</string>
     <string name="loopstatus_OAPS_result">РЕЗУЛЬТАТ: OAPS:</string>
@@ -400,9 +399,6 @@
     <string name="scene_management_desc">Создание, редактирование и управление сценариями</string>
     <string name="scene_start_from_template">Начать с шаблона</string>
     <string name="scene_editor_target">Цель</string>
-    <string name="scene_editor_tt_preset">Предустановка ВЦ</string>
-    <string name="scene_editor_no_tt_presets">Предустановки ВЦ не настроены</string>
-    <string name="scene_editor_select_tt_preset">Выберите предустановку</string>
     <string name="scene_editor_percentage">Процент</string>
     <string name="scene_editor_profile">Профиль</string>
     <string name="scene_editor_keep_current_profile">-- Оставить текущий --</string>
@@ -426,9 +422,6 @@
     <string name="scene_lock_banner_control_disabled">Основной телефон отключил удаленное управление. Управление сценариями возобновится, когда оно снова будет включено на основном телефоне.</string>
     <string name="master_offline_banner">Основной телефон недоступен. Редактирование отключено до восстановления связи.</string>
     <string name="master_control_disabled_banner">Основной телефон отключил удаленное управление. Редактирование отключено, пока оно снова не будет включено на основном телефоне.</string>
-    <string name="hardened_mode_on">Защищенный режим включен</string>
-    <string name="hardened_mode_title">Защищенный режим</string>
-    <string name="hardened_mode_info_open">О защищенном режиме</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Только чтение</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Питание</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Опекун</string>
@@ -438,7 +431,6 @@
     <string name="client_roles_info_open">О ролях</string>
     <string name="client_roles_info">У каждого сопряженного телефона есть роль. Основной телефон проверяет ее при каждой команде, а телефон показывает только то, что разрешает его роль. Новая роль действует сразу, без повторного сопряжения.\n\nТолько чтение: телефон остается сопряженным, но только показывает данные.\n\nПитание: болюс, мастер болюса, мастер быстрых настроек и углеводы. Также можно остановить текущий болюс. Углеводы, введенные здесь, могут привести к тому, что цикл введет больше инсулина.\n\nОпекун: все, что пользователь делает в AAPS, например временные цели, переключение профиля и инсулина, режим цикла, временный базал, пролонгированный болюс, сценарии, события портала терапии, калибровки и удаление записей. Нельзя менять настройки и предустановки.\n\nАдмин: все, включая настройки и предустановки (мастер быстрых настроек, предустановки временных целей, сценарии, профили, автоматизация, инсулин).</string>
     <string name="client_read_only_banner">На основном телефоне этот телефон находится в режиме только чтения.</string>
-    <string name="hardened_mode_info">Основной телефон принимает изменения только от сопряженных клиентов. Он не принимает терапию, временные цели, смену профиля, смену режима работы и удаления, сделанные прямо в Nightscout, например на сайте или в других приложениях. Настройки приема данных из Nightscout скрыты, пока включен защищенный режим. На SMS-команды это не влияет.\n\nОсновной телефон по-прежнему загружает все данные в Nightscout, включая ГК. Если он получает ГК из Nightscout, он по-прежнему берет ГК оттуда.\n\nЧтобы загрузить историю на новый основной телефон, используйте полную синхронизацию в клиенте NS. Полная синхронизация берет все, что есть в Nightscout, включая профили.\n\nДля удаленного управления с клиентов нужно рабочее соединение WebSocket с Nightscout на основном телефоне и на сопряженных клиентах. Простой режим всегда включает защищенный режим. Чтобы выключить его, выйдите из простого режима и отключите управление клиентами на основном телефоне.</string>
     <string name="scene_lock_reason_master_offline">Основной телефон отключен</string>
     <string name="scene_lock_reason_control_disabled">Удаленное управление отключено</string>
     <string name="scene_lock_reason_scene_active">Сначала остановите текущий сценарий</string>
@@ -1078,7 +1070,6 @@
     <string name="search_history_remove">Удалить из недавних запросов</string>
     <!--    Food Management -->
     <string name="food_management">Еда</string>
-    <string name="food_deleted">Продукт удален</string>
     <string name="edit_food">Редактировать продукт</string>
     <string name="add_food">Добавить продукт</string>
     <string name="name">Название</string>
@@ -1086,7 +1077,6 @@
     <string name="subcategory">Подкатегория</string>
     <string name="portion">Порция</string>
     <string name="unit_label">Единица</string>
-    <string name="undo">Отменить</string>
     <string name="no_data">Нет данных</string>
     <string name="manage_food_desc">Управление записями базы продуктов</string>
     <string name="label_carbs_g">Углеводы (г)</string>

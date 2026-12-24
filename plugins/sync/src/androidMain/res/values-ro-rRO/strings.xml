@@ -7,13 +7,10 @@
     <string name="blocked_by_charging">Blocat de opțiunile de încărcare</string>
     <string name="blocked_by_connectivity">Blocat de opțiunile de conectivitate</string>
     <string name="no_connectivity">Fără conexiune</string>
-    <string name="unsupported_ns_version">Versiune incompatibilă de Nightscout</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clienți autorizați</string>
     <string name="authorized_clients_add">Adăugați un client</string>
-    <string name="authorized_clients_comm_switch_title">Permiteți controlul clientului</string>
-    <string name="authorized_clients_comm_switch_summary">Permiteți clienților să trimită comenzi semnate prin Nightscout. Dezactivați pentru a opri comunicarea fără a-i elimina.</string>
     <string name="authorized_clients_state_active">Activ</string>
     <string name="authorized_clients_state_pending">În așteptare</string>
     <string name="authorized_clients_last_seen">Văzut ultima dată %1$s</string>
@@ -107,6 +104,8 @@
     <string name="client_setup_done_paired">Nightscout este configurat și telefonul este asociat. Dispozitivul principal îl afișează ca activ după ce s-a conectat.</string>
     <string name="client_setup_done_ns_only">Nightscout este configurat. Pentru a controla dispozitivul principal de pe acest telefon, asociați-l și pe acesta.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS folosește Nightscout într-un mod nou. Acest telefon încarcă numai în Nightscout. Nu mai este nevoie de tratamente, ținte temporare sau schimbări de profil care au fost introduse în Nightscout sau de alte aplicații. Pentru a face modificări de la un alt telefon, utilizați AAPSClient cu controlul clientului (setări NSClient → Control la distanță → Permiteți controlul clientului). Sincronizarea completă ia doar datele scrise de AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS folosește Nightscout într-un mod nou. Modificările făcute în această aplicație ajung la principal numai prin controlul clientului. Asociați acest telefon cu principalul (Gestionați → Asociați cu principalul) și porniți Permiteți controlul clientului pe principal.</string>
     <string name="clientcontrol_orphan_notification">Dispozitivul principal AAPS nu mai recunoaște acest dispozitiv. Deschideți pagina Gestionare → Asociați cu dispozitivul principal pentru a re-asocia.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -117,8 +116,8 @@
     <string name="clear_log">Ștergeți jurnalul</string>
     <string name="full_sync">Sincronizare completă</string>
     <string name="full_sync_comment">Sincronizare completă? Poate dura multe ore și până la final nu veți vedea date noi în NS.</string>
-    <string name="ns_sync_options">Sincronizare</string>
     <string name="ns_alarm_options">Opțiuni alarmare</string>
+    <string name="ns_alarms_need_websocket">Funcționează numai când controlul clientului este pornit sau Nightscout este sursa glicemiei. Numai atunci telefonul păstrează o conexiune WebSocket la Nightscout.</string>
     <string name="ns_remote_control_options">Control de la distanță</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Dacă este activată, încărcările vor merge către serverele de testare în loc de cele obișnuite</string>
@@ -177,6 +176,10 @@
     <string name="wear_custom_watchface">Cadran personalizat: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Se instalează…</string>
     <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Ceasul afișează cadranul cu complicații. Selectați cadranul personalizat pentru a vedea %1$s pe ceas.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Pe ceas</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Utilizați pe ceas</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Fața de ceas pe care o încărcați mai jos. Alegeți un design din comunitate sau faceți unul propriu. Nu se poate schimba pe ceas.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Toate datele tale dintr-o privire: graficul glicemiei, glucoza, IOB, COB, bazală și multe altele în fantele de complicație AAPS.</string>
     <string name="wear_pushed_watchface_confirm_title">Schimbați cadranul de pe ceas?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s va înlocui %2$s pe ceas.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s va înlocui %2$s pe ceas. Complicațiile pe care le-ați schimbat în editorul cadranului revin la valorile implicite.</string>

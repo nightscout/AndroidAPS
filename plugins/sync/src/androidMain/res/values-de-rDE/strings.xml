@@ -7,13 +7,11 @@
     <string name="blocked_by_charging">Blockiert durch Ladeoptionen</string>
     <string name="blocked_by_connectivity">Blockiert durch Verbindungsoptionen</string>
     <string name="no_connectivity">Keine Verbindung</string>
-    <string name="unsupported_ns_version">Nicht unterstützte Nightscout-Version</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Die Nightscout Version %1$s wird nicht unterstützt. Mache das Update auf %2$s oder neuer.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autorisierte Clients</string>
     <string name="authorized_clients_add">Client hinzufügen</string>
-    <string name="authorized_clients_comm_switch_title">Client-Steuerung erlauben</string>
-    <string name="authorized_clients_comm_switch_summary">Gepaart Clients können signierte Befehle über Nightscout senden. Deaktiviere dies, um die Kommunikation zu stoppen, ohne die Clients zu entfernen.</string>
     <string name="authorized_clients_state_active">Aktiv</string>
     <string name="authorized_clients_state_pending">Ausstehend</string>
     <string name="authorized_clients_last_seen">Zuletzt gesehen %1$s</string>
@@ -107,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout ist eingerichtet und das Telefon ist gekoppelt. Der Master zeigt es als aktiv an, wenn es verbunden ist.</string>
     <string name="client_setup_done_ns_only">Nightscout ist eingerichtet. Um den Master von diesem Telefon aus zu steuern, kopple es ebenfalls.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS nutzt Nightscout jetzt auf eine neue Weise. Dieses Telefon lädt nur auf Nightscout hoch. Es nimmt keine Behandlungen, temporären Ziele oder Profiländerungen mehr an, die in Nightscout oder von anderen Apps eingegeben wurden. Um Änderungen von einem anderen Telefon vorzunehmen, verwende AAPSClient mit Client-Steuerung (NSClient-Einstellungen → Fernbedienung → Client-Steuerung zulassen). Eine vollständige Synchronisierung nimmt nur die Daten, die AAPS geschrieben hat.</string>
+    <string name="nsclient_sync_changed_client">AAPS verwendet Nightscout jetzt auf eine neue Art und Weise. Änderungen, die in dieser App vorgenommen wurden, erreichen den Master nur über die Client-Kontrolle. Verbinde dieses Telefon mit dem Master (Verwalten → Paaren mit dem Master) und schalte die Client-Steuerung auf Master zulassen.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS erkennt dieses Gerät nicht mehr. Öffne Verwalten → Kopplung mit Master zum erneuten Koppeln.</string>
     <string name="ns_client">Nightscout-Client</string>
     <string name="ns_client_url">URL:</string>
@@ -117,8 +117,8 @@
     <string name="clear_log">Logs leeren</string>
     <string name="full_sync">Vollständige Synchronisierung</string>
     <string name="full_sync_comment">Vollständig synchronisieren? Kann mehrere Stunden dauern. Bis dahin erscheinen keine neuen Daten in Nightscout.</string>
-    <string name="ns_sync_options">Synchronisierung</string>
     <string name="ns_alarm_options">Alarm-Optionen</string>
+    <string name="ns_alarms_need_websocket">Funktioniert nur, wenn die Client-Steuerung eingeschaltet ist oder Nightscout die BZ-Quelle ist. Nur dann behält das Telefon eine WebSocket-Verbindung zu Nightscout.</string>
     <string name="ns_remote_control_options">Fernsteuerung</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Wenn aktiviert, werden die Daten auf Testserver statt auf die regulären Server hochgeladen.</string>
@@ -177,6 +177,10 @@
     <string name="wear_custom_watchface">Benutzerdefiniertes Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installiere...</string>
     <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Die Uhr zeigt das Zifferblatt Komplikationen an. Wähle \'Benutzerdefiniertes Zifferblatt\', um %1$s auf der Uhr zu sehen.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Auf der Uhr</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Auf der Uhr verwenden</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Die Uhr, die du unten lädst. Wähle ein Design aus der Community oder erstelle dein eigenes. Nicht veränderbar auf der Uhr.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Alle deine Daten auf einen Blick: BZ-Graph, Glukose, IOB, COB, basal und mehr in AAPS Komplikations-Slots.</string>
     <string name="wear_pushed_watchface_confirm_title">Das Zifferblatt auf der Uhr ändern?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s wird %2$s auf der Uhr ersetzen.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s ersetzt %2$s auf der Uhr. Komplikationen, die du im Zifferblatt-Editor geändert hast, werden auf die Standardwerte zurückgesetzt.</string>

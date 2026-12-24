@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">AAPS tarvitsee pääsyn tallennustilaan ja käyttöoikeuksia toimiakseen oikein. Myönnä tarvittavat käyttöoikeudet alla.</string>
     <string name="setupwizard_pump_riley_link_status">RileyLinkin tila:</string>
     <string name="setupwizard_client_control_title">Client-ohjaus</string>
-    <string name="setupwizard_client_control_info">Yhdistä client-laitteet pariksi, jotta ne voivat lähettää allekirjoitettuja komentoja tälle masterille Nightscoutin kautta. Tämä on uusi suositeltu tapa ohjata AAPS:ää etänä.</string>
-    <string name="setupwizard_ns_receive_info">Hoitojen ja tietojen vastaanotto suoraan Nightscoutista (vähemmän turvallinen tapa) on nyt oletuksena poistettu käytöstä. Avaa alla olevat asetukset vain, jos tarvitset sitä edelleen. Tarpeen, jos syötät tietoja NS:n tai muiden valmistajien sovellusten kautta.</string>
-    <string name="setupwizard_open_ns_receive_settings">Tietojen vastaanotto Nightscoutista</string>
     <string name="setupwizard_pair_with_master_info">Yhdistä tämä client pariksi master-AAPS:n kanssa, jotta se voi lähettää komentoja suojatun kanavan kautta. Pariksi yhdistämisen jälkeen käyttöönotto on valmis.</string>
     <string name="setupwizard_setup_from_master_title">Määritä masterista</string>
     <string name="setupwizard_setup_from_master_info">Avaa masterissa Valtuutetut clientit ja lisää tämä puhelin QR-koodilla. Skannaus määrittää Nightscoutin omalla käyttötunnisteella ja voi myös yhdistää puhelimen pariksi. Skannauksen jälkeen käyttöönotto on valmis. Jos sinulla ei ole QR-koodia, ohita tämä vaihe ja määritä Nightscout itse.</string>
     <string name="setupwizard_scan_master_qr">Skannaa QR-koodi</string>
-    <string name="setupwizard_pairing_ws_warning">Pariksi yhdistämiseen tarvitaan Nightscoutin WebSocket-yhteys. Palaa edelliseen vaiheeseen ja ota se ensin käyttöön.</string>
     <string name="setupwizard_pairing_status_master">Pariksi yhdistetyt clientit: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Ei vielä pariksi yhdistettyjä clienteja</string>
     <string name="setupwizard_pairing_status_client_paired">Yhdistetty pariksi masterin kanssa</string>
