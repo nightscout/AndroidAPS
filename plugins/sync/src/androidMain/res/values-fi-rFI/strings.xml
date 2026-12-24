@@ -172,7 +172,6 @@
     <string name="wear_custom_watchface_settings">Mukautetun kellotaulun asetukset</string>
     <string name="wear_custom_watchface">Mukautettu kellotaulu: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Asennetaan…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Kello näyttää Komplikaatiokellotaulun. Valitse Mukautettu kellotaulu, niin näet kellotaulun %1$s kellossa.</string>
     <string name="wear_pushed_watchface_confirm_title">Vaihdetaanko kellon kellotaulu?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s korvaa kellossa nyt olevan kellotaulun (%2$s).</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s korvaa kellossa nyt olevan kellotaulun (%2$s). Kellotaulun muokkaimessa muuttamasi komplikaatiot palaavat oletuksiin.</string>
