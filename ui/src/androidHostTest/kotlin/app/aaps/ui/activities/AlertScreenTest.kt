@@ -102,6 +102,20 @@ class AlertScreenTest {
         assertThat(closed).isEqualTo(1)
     }
 
+    /** Opened again from its card while it is silenced: the screen says until when, as the card does. */
+    @Test
+    fun `an alarm opened again while it is silenced says until when`() {
+        whenever(alerts.silenceNote(BgAlert.SOURCE, KEY)).thenReturn("Silenced until 01:25")
+        show(
+            Alert(
+                kind = BgAlert.HIGH, key = KEY, severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Alarm"),
+                text = TextRef.Literal("BG 250"), raisedAt = 1L, lifetime = AlertLifetime.CONDITION
+            )
+        )
+
+        compose.onNodeWithText(ctx.getString(CoreUiR.string.alarm_card_silenced, "BG 250", "Silenced until 01:25")).assertIsDisplayed()
+    }
+
     @Test
     fun `Dismiss dismisses a BG alarm and closes the screen`() {
         show(alert(BgAlert.LOW))

@@ -356,6 +356,13 @@ interface Alerts {
     fun silencedUntil(source: String, key: String): Long
 
     /**
+     * The line that says until when the active alert of [source] and [key] is silenced, as "Silenced until 01:25", or null
+     * when it is not silenced or not active. Its card and its alarm screen show it: a silenced alert keeps its card while it
+     * lasts, and without the line the user could not see that the silence holds (a tester, 2026-12-24).
+     */
+    fun silenceNote(source: String, key: String): String? = null
+
+    /**
      * The alert whose card is ringing now, or null.
      *
      * For the watch, where the user cannot pick one: its buttons act on whatever is making the noise. It is the alert of

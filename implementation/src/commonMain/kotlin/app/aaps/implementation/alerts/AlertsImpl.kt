@@ -977,7 +977,7 @@ class AlertsImpl(
         }
         if (!dismissed) entry.card = notificationManager.post(
             id = NotificationId.ALERT,
-            text = cardText(alert),
+            text = cardText(entry),
             level = level,
             date = alert.raisedAt,
             validTo = 0L,
@@ -1177,6 +1177,21 @@ class AlertsImpl(
         return if (alert.notificationTitle != null) rh.gs(text)
         else rh.gs(CoreUiStrings.pump_alert_text, rh.gs(alert.title), rh.gs(text))
     }
+
+    /**
+     * Caller holds [lock]. What the card of [entry] says: [cardText], and until when it is silenced while it is. A silence
+     * keeps the card of an alert that lasts, so without that line the card looked the same as before the silence.
+     */
+    private fun cardText(entry: Entry): String {
+        val text = cardText(entry.alert)
+        return silenceNote(entry)?.let { rh.gs(CoreUiStrings.alarm_card_silenced, text, it) } ?: text
+    }
+
+    /** Caller holds [lock]. "Silenced until 01:25" while [entry] is silenced, else null. */
+    private fun silenceNote(entry: Entry): String? =
+        entry.silencedUntil.takeIf { it > dateUtil.now() }?.let { rh.gs(CoreUiStrings.alarm_silenced_until, dateUtil.timeString(it)) }
+
+    override fun silenceNote(source: String, key: String): String? = lock.withLock { entries[source to key]?.let { silenceNote(it) } }
 
     /** Caller holds [lock]. */
     private fun publish() {
