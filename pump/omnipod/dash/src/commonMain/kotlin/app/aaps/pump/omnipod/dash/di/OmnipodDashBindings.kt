@@ -80,9 +80,8 @@ object OmnipodDashBindings {
     @SingleIn(AppScope::class)
     fun provideBleDeviceManager(
         @OmnipodDashCentral central: BleCentral,
-        aapsLogger: AAPSLogger,
-        preferences: Preferences
-    ): BleDeviceManager = CentralBleDeviceManager(central, aapsLogger, preferences)
+        aapsLogger: AAPSLogger
+    ): BleDeviceManager = CentralBleDeviceManager(central, aapsLogger)
 
     @Provides
     @SingleIn(AppScope::class)

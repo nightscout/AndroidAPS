@@ -10,7 +10,6 @@ import app.aaps.core.interfaces.pump.ble.BleUuid
 import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.ScanFilter
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanFailFoundTooManyException
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceManager
@@ -18,7 +17,6 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.BleDiscovered
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.PodScanner
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.PodAdvertisement
-import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -26,43 +24,22 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The scan and the bond of the Dash driver on Bluetooth version 2. The Omnipod 5 driver uses it for the bond, and has
- * a scan of its own (`O5CentralRadio`).
+ * The scan of the Dash driver on Bluetooth version 2, and the check that the phone has Bluetooth. The Omnipod 5 driver
+ * uses it for the check, and has a scan of its own (`O5CentralRadio`).
  *
- * The rules are those of the old code: a bond is asked for only when the user turned bonding on and the phone has
- * Android 15 or later, and the connect goes on whether the bond came or not. The setting is for Dash only: the
- * Omnipod 5 driver never asks for a bond.
+ * The driver never asks for a bond. An older version could bond with a Dash pod, so [removeBond] stays: the bond of
+ * such a pod goes when the pod goes, and not before.
  */
 class CentralBleDeviceManager(
     private val central: BleCentral,
     private val aapsLogger: AAPSLogger,
-    private val preferences: Preferences,
     /** How long a scan listens before it takes what it found. */
-    private val scanDuration: Duration = SCAN_DURATION,
-    /** Whether to bond at all: the phone must be able to ([podBondingSupported]). False for Omnipod 5. */
-    private val bondingSupported: Boolean = podBondingSupported()
+    private val scanDuration: Duration = SCAN_DURATION
 ) : BleDeviceManager {
 
-    private val bondingWanted: Boolean
-        get() = bondingSupported && preferences.get(DashBooleanPreferenceKey.UseBonding)
-
     /**
-     * Bonds with the pod when bonding is wanted and there is no bond yet, and waits for its end, at most [BOND_TIMEOUT].
-     * The old code waited that long without looking at the result. A bond that did not come is logged, and the connect
-     * is tried anyway, as before.
-     */
-    override fun ensureBondedIfRequired(podAddress: String): Boolean {
-        if (!bondingWanted) return true
-        // Null where the system pairs by itself.
-        val bonding = central.bonding ?: return true
-        val result = runBlocking { bonding.createBond(DeviceId(podAddress), BOND_TIMEOUT) }
-        aapsLogger.debug(LTag.PUMPBTCOMM, "Bonding with pod resulted $result")
-        return true
-    }
-
-    /**
-     * Removes the bond of a pod that is gone, when the phone has one. It does not ask if bonding is wanted now: the
-     * user may have turned it off after the bond was made, and the bond of a pod that is gone has no use.
+     * Removes the bond of a pod that is gone, when the phone has one. Do not call it for a pod that runs: the pod keeps
+     * its side of the bond, and may then not be reached any more.
      */
     override fun removeBond(podAddress: String) {
         // Null where the system pairs by itself.
@@ -82,7 +59,6 @@ class CentralBleDeviceManager(
     companion object {
 
         val SCAN_DURATION = 5.seconds
-        private val BOND_TIMEOUT = 10.seconds
     }
 }
 

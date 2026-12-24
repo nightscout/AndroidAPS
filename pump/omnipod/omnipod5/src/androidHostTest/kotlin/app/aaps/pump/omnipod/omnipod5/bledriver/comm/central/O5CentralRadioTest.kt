@@ -5,7 +5,6 @@ import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.BleUuid
-import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.CharacteristicId
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
@@ -13,21 +12,16 @@ import app.aaps.core.interfaces.pump.ble.EmulatedPeripheral
 import app.aaps.core.interfaces.pump.ble.GattServices
 import app.aaps.core.interfaces.pump.ble.PeripheralLink
 import app.aaps.core.interfaces.pump.ble.WriteType
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanFailFoundTooManyException
 import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
-import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import kotlin.time.Duration.Companion.milliseconds
-import org.mockito.kotlin.whenever
 
 /**
  * The scan of the Omnipod 5 driver for a new pod, [O5CentralRadio.scanForNewPod], against devices of a central with no
@@ -39,10 +33,8 @@ class O5CentralRadioTest {
     private val logger = AAPSLoggerTest()
     private val central = EmulatedBleCentral(logger)
 
-    private val preferences = mock<Preferences>()
-
     private val radio = O5CentralRadio(
-        central, logger, mock<Config>(), preferences, mock<O5PodStateManager>(), scanDuration = SCAN_DURATION
+        central, logger, mock<Config>(), mock<O5PodStateManager>(), scanDuration = SCAN_DURATION
     )
 
     /** A device that advertises [serviceUuids] and does nothing else. */
@@ -106,19 +98,6 @@ class O5CentralRadioTest {
         val failure = assertThrows(ScanException::class.java) { radio.scanForNewPod() }
 
         assertThat(failure).hasMessageThat().startsWith("The scan could not run")
-    }
-
-    private fun bondState(): BondState = runBlocking { central.bonding.bondState(DeviceId(ADDRESS)).first() }
-
-    /** The setting is of the Dash driver. A user who had it on for Dash must not get a bond with an Omnipod 5 pod. */
-    @Test
-    fun `no bond is asked for, also when the bonding setting of Dash is on`() {
-        whenever(preferences.get(DashBooleanPreferenceKey.UseBonding)).thenReturn(true)
-        central.add(newPod(ADDRESS))
-
-        assertThat(radio.deviceManager.ensureBondedIfRequired(ADDRESS)).isTrue()
-
-        assertThat(bondState()).isEqualTo(BondState.NONE)
     }
 
     private companion object {

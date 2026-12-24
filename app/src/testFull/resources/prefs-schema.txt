@@ -1,4 +1,3 @@
-AAPS.Omnipod.Dash.use_bonding|DashBooleanPreferenceKey|true
 AAPS.Omnipod.alerts_raised_at|DashStringNonPreferenceKey|false
 AAPS.Omnipod.automatically_acknowledge_alerts_enabled|ErosBooleanPreferenceKey|true
 AAPS.Omnipod.basal_beeps_enabled|OmnipodBooleanPreferenceKey|true
