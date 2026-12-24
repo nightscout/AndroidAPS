@@ -172,7 +172,6 @@
     <string name="wear_custom_watchface_settings">Налаштування власного циферблата</string>
     <string name="wear_custom_watchface">Власний циферблат: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Встановлення…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Годинник показує циферблат з віджетами. Виберіть власний циферблат, щоб побачити %1$s на годиннику.</string>
     <string name="wear_pushed_watchface_confirm_title">Змінити циферблат на годиннику?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s замінить %2$s на годиннику.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s замінить %2$s на годиннику. Віджети, які ви змінили в редакторі циферблата, повернуться до стандартних.</string>
