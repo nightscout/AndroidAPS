@@ -172,7 +172,6 @@
     <string name="wear_custom_watchface_settings">Nastavení vlastního ciferníku</string>
     <string name="wear_custom_watchface">Vlastní ciferník: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instalace…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Hodinky zobrazují ciferník s komplikacemi. Vyberte vlastní ciferník pro zobrazení %1$s ve hodinkách.</string>
     <string name="wear_pushed_watchface_confirm_title">Změnit ciferník na hodinkách?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s nahradí %2$s na hodinkách.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s nahradí %2$s na hodinkách. Komplikace, které jste změnili v editoru hodinek, se vrátí do výchozích hodnot.</string>
