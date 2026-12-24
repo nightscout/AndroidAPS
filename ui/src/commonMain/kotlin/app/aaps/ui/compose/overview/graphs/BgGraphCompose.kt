@@ -89,13 +89,13 @@ private val BAND_WIDTH = 4.dp
 private const val TARGET_BAND_ALPHA = 0.2f
 
 /** Strength of the green area between LOW and HIGH in its middle, the same as in 4.0.0. */
-private const val IN_RANGE_AREA_ALPHA = 0.2f
+internal const val IN_RANGE_AREA_ALPHA = 0.2f
 
 /** Strength of the green at the LOW and the HIGH edge of the in-range area: a slight fade, not to nothing. */
-private const val IN_RANGE_EDGE_ALPHA = 0.1f
+internal const val IN_RANGE_EDGE_ALPHA = 0.1f
 
 /** Share of the in-range area, at its top and at its bottom, over which the green fades to [IN_RANGE_EDGE_ALPHA]. */
-private const val IN_RANGE_EDGE_SHARE = 0.25f
+internal const val IN_RANGE_EDGE_SHARE = 0.25f
 
 /** Series identifiers */
 private const val SERIES_REGULAR = "regular"

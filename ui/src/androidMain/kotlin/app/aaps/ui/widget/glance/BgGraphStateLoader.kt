@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.keys.BooleanComposedKey
 import app.aaps.core.keys.IntComposedKey
+import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.ui.widget.directionToDrawableRes
@@ -76,7 +77,9 @@ class BgGraphStateLoader(
             fromTimeMs = fromTime,
             toTimeMs = now,
             yMinUserUnits = yMinFloor,
-            yMaxUserUnits = yMax
+            yMaxUserUnits = yMax,
+            lowMarkUserUnits = preferences.get(UnitDoubleKey.OverviewLowMark),
+            highMarkUserUnits = preferences.get(UnitDoubleKey.OverviewHighMark)
         )
 
         val colors = BgGraphColors.WIDGET
