@@ -106,9 +106,14 @@ internal class MedtrumPatchViewModelTest {
         )
     }
 
-    /** The collector starts on Dispatchers.Default and takes CONNECTING first. Wait for it, so that the counts of [linkGoes] are exact. */
+    /**
+     * The collectors start on Dispatchers.Default. The link collector takes CONNECTING first: wait for it, so that the
+     * counts of [linkGoes] are exact. Also wait for the pump state collector to take NONE. When it starts late, after the
+     * test has set a step, NONE sets the setup step back to INITIAL.
+     */
     private fun wizardWatchesTheLink() {
         verify(aapsLogger, timeout(2000)).debug(LTag.PUMP, "MedtrumPatchViewModel connectionStateFlow: CONNECTING")
+        verify(aapsLogger, timeout(2000)).debug(LTag.PUMP, "MedtrumPatchViewModel pumpStateFlow: NONE")
         handled[ConnectionState.CONNECTING] = 1
     }
 
