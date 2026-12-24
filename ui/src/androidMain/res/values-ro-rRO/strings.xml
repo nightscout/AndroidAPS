@@ -352,10 +352,6 @@
     <string name="loop_accept_set_basal_question">Acceptați noua bazală temporară:</string>
     <string name="loop_accept_perform">Efectuați</string>
     <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
-    <string name="widget_rm_lgs">Suspendare la glicemie scăzută</string>
-    <string name="widget_rm_disabled">Dezactivat</string>
-    <string name="widget_rm_suspended">Suspendat</string>
-    <string name="widget_rm_resume">Reluați</string>
     <!-- Calibration preflight messages shown in the dialog before submit -->
     <string name="cal_precheck_warmup">Senzorul este încă în perioada de încălzire. Calibrarea va fi disponibilă la %1$s.</string>
     <string name="cal_precheck_no_session">Nu este activă nicio sesiune de senzor.</string>
