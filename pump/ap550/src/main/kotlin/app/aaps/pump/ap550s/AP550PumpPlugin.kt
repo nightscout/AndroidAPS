@@ -764,7 +764,7 @@ class AP550PumpPlugin @Inject constructor(
         aapsLogger.debug(LTag.PUMP, "Max bolus today: $maxBolusToday")
 
         insulin.setIfSmaller(maxBolus4Hours, rh.gs(app.aaps.core.ui.R.string.limitingbolus, maxBolus4Hours, rh.gs(R.string.ap550_limit_bolus_4h)), this)
-        insulin.setIfSmaller(maxBolusToday, rh.gs(app.aaps.core.ui.R.string.limitingbolus, maxBolus4Hours, rh.gs(R.string.ap550_limit_bolus_today)), this)
+        insulin.setIfSmaller(maxBolusToday, rh.gs(app.aaps.core.ui.R.string.limitingbolus, maxBolusToday, rh.gs(R.string.ap550_limit_bolus_today)), this)
         insulin.setIfSmaller(ap550Pump.maxBolus, rh.gs(app.aaps.core.ui.R.string.limitingbolus, ap550Pump.maxBolus, rh.gs(app.aaps.core.ui.R.string.pumplimit)), this)
         return insulin
     }
