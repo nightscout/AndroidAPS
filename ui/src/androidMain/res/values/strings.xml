@@ -377,10 +377,6 @@
     <string name="loop_accept_perform">Perform</string>
 
     <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
-    <string name="widget_rm_lgs">LGS</string>
-    <string name="widget_rm_disabled">Disabled</string>
-    <string name="widget_rm_suspended">Suspended</string>
-    <string name="widget_rm_resume">Resume</string>
 
     <!-- Calibration preflight messages shown in the dialog before submit -->
     <string name="cal_precheck_warmup">Sensor still in warm-up. Calibration available at %1$s.</string>
