@@ -9,7 +9,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnect
  */
 interface O5Radio {
 
-    /** The "is Bluetooth there" check. The driver does not bond with a pod. */
+    /** The "is Bluetooth there" check, and the removal of a bond that an older version made. The driver makes no bond. */
     val deviceManager: BleDeviceManager
 
     /** Scans for one Omnipod 5 pod that is not paired yet, and returns its address. */

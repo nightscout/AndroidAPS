@@ -364,9 +364,9 @@ Known exceptions in drivers that are in the tree now:
   timing of the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod gave
   4.0 U more after it reported 0, and then stopped with the fault "empty reservoir" (2026-12-24, one pod). The
   emulator does the same since #5836. What an Omnipod 5 pod does after 0 was not measured.
-- **Omnipod Dash, D10, the bond:** the driver never bonds with a pod. It removes the bond that an older version made,
-  when the pod is deactivated or discarded. Never change the bond of a pod that runs: the phone may then not reach the
-  pod any more.
+- **Omnipod Dash and Omnipod 5, D10, the bond:** the drivers never bond with a pod. They remove the bond that an older
+  version made, when the pod is deactivated or discarded. Never change the bond of a pod that runs: the phone may then
+  not reach the pod any more.
 - **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
   - A fault or a blockage during a bolus.
   - A dose command whose answer is lost (D7, D8): it cannot be made on a real pod. The emulator and the unit tests cover

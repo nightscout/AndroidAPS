@@ -24,11 +24,11 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The scan of the Dash driver on Bluetooth version 2, and the check that the phone has Bluetooth. The Omnipod 5 driver
- * uses it for the check, and has a scan of its own (`O5CentralRadio`).
+ * The scan of the Dash driver on Bluetooth version 2, the check that the phone has Bluetooth, and the removal of a bond.
+ * The Omnipod 5 driver uses it for the last two, and has a scan of its own (`O5CentralRadio`).
  *
- * The driver never asks for a bond. An older version could bond with a Dash pod, so [removeBond] stays: the bond of
- * such a pod goes when the pod goes, and not before.
+ * The drivers never ask for a bond. An older version could bond with a pod, so [removeBond] stays: the bond of such a
+ * pod goes when the pod goes, and not before.
  */
 class CentralBleDeviceManager(
     private val central: BleCentral,
