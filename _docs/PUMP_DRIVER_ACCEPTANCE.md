@@ -340,35 +340,46 @@ Known exceptions in drivers that are in the tree now:
   the id rotation, the pod faults, the certificate list, the in-memory pod state, the basal segments, the key store
   cipher, what the certificate import screen decides). The WKWebView itself has no test: only its rules are tested.
   The web view needs a real iPhone and a vendor account. The tests that need Mockito, the Rx bus, Gson, the JVM time
-  zone or a JVM reference run on the JVM only. The move has not run on a real pod: the R tests run on real pods once,
-  after the whole move (decided 2026-12-18), together with the changes in the next item. What an update must keep is
-  in the `pump-driver-v2` skill.
-- **Omnipod Dash and Omnipod 5, changes not run on a real pod yet:** they are tested on the JVM only. Run them on real
-  pods after the K1-K3 move (decided 2026-12-18):
-  - Omnipod 5: a bolus stopped by the user, also when the answer to the bolus was lost. The next bolus goes out
-    (`d286d80703`).
+  zone or a JVM reference run on the JVM only. The R tests ran on real pods after the whole move, from 2026-12-19 to
+  2026-12-24: Omnipod Dash with pod firmware 4.10.0 and Omnipod 5 with pod firmware 9.0.4, the results in #5784. All
+  passed. Two findings in the basal count of Dash (an app restart during a bolus, a pod with a fault) were fixed in
+  #5814 and done again on the real pod. What an update must keep is in the `pump-driver-v2` skill.
+- **Omnipod Dash and Omnipod 5, the changes made before the move:** run on real pods after the move (#5784):
+  - Omnipod 5: a bolus stopped by the user. The next bolus goes out (`d286d80703`). Seen. Not made on a real pod: the
+    same when the answer to the bolus was lost.
   - Omnipod 5: a new pod after a time with no pod has no temp basal from that time. The loop sets its first temp basal
-    (`addf649f01`).
+    (`addf649f01`). Seen.
   - Omnipod Dash: each command that the pod takes still ends as a success: a bolus, a temp basal and its cancel, a
-    profile write, a time change, a deactivation. A bolus that the pod refuses ends at once (`caf72c7988`).
-  - Omnipod 5: the certificate screen does not remove or replace the certificate of a pod in use, and an import that is
-    not saved says so (`40ada712b8`).
+    profile write, a time change, a deactivation (`caf72c7988`). Seen. A bolus to a pod with a fault ended at once with
+    no insulin, and a profile write to it failed (2026-12-24). A temp basal cannot be set on such a pod from the menu.
+  - Omnipod 5: the certificate screen does not remove the certificate of a pod in use (`40ada712b8`): seen. **Not seen
+    yet:** an import of another certificate of the same controller is refused. Not made on purpose: an import that the
+    phone cannot save says so.
   - Omnipod 5: the alert "The certificate of the Pod is missing" comes for a pod whose certificate is not on the
-    phone, for example after a settings import on a new phone. It ends when the certificate is imported (`659ac1b07c`).
-  - Both: a basal correction, then a bolus. The bolus is given in full (`063773672d`).
+    phone, and ends when the certificate is imported (`659ac1b07c`). Seen.
+  - Both: a basal correction, then a bolus. The bolus is given in full (`063773672d`). Seen on both. Stop during a
+    basal correction: seen on Dash, **not seen yet** on Omnipod 5.
 - **Omnipod Dash and Omnipod 5, E2 and E6:** what the emulator does at the places marked `UNVERIFIED` (`PodEmulator`)
-  was not seen on a real pod, for example a blockage during a bolus or a session after a lost pairing key.
+  was not seen on a real pod, for example a blockage during a bolus or a session after a lost pairing key. The pulse
+  timing of the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod that
+  showed 1.0 U left gave 5.0 U more before it stopped (2026-12-24); the emulator does not do that yet.
 - **Omnipod 5, D10, the bond:** the driver never bonds with a pod, so it has no code to remove a bond. Omnipod Dash can
-  bond, and there the bond goes with the pod: seen on a real pod (2026-12-13).
+  bond, and there the bond goes with the pod: seen on a real pod (2026-12-13). Omnipod 5 with no bond is not tested on
+  a real pod yet when the Dash setting "Use bonding" is on (#5825).
 - **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
-  - Omnipod 5, the last hour of a pod: the two alerts at 79 hours and "Pod Expired" at 80 hours. They were seen on a pod
-    simulator (2026-12-16), and on a real Dash pod.
+  - A fault or a blockage during a bolus.
   - A dose command whose answer is lost (D7, D8): it cannot be made on a real pod. The emulator and the unit tests cover
     it.
-  - The second connect of a deactivation when the first one fails, and the second connect when the service list is empty
-    (#5219).
-- **Omnipod Dash and Omnipod 5, C3:** 82 % of the lines of each driver were covered in a local run with the instrumented
-  results (2026-12-15). To be confirmed on Codecov.
+  - The second connect when the service list is empty (#5219). The second connect of a deactivation when the first one
+    fails was seen on a real Dash pod (2026-12-20).
+- **Omnipod Dash and Omnipod 5, C3:** passes. On Codecov at `715a9fba9c`, with the instrumented results: Omnipod Dash
+  82.4 %, Omnipod 5 82.8 %, the shared Omnipod code 83.8 %.
+- **Omnipod Dash and Omnipod 5, found on real pods, not changed yet:**
+  - Omnipod Dash: after a fault, a running 0 % temp basal of the loop stays in the history until its planned end, and
+    only then the "pump suspended" record starts. Both are 0 U/h. The driver does this on purpose (`checkPodKaput`).
+  - While a basal correction runs, the progress box of a user bolus that waits behind it shows the text of the
+    correction.
+  - After a discard, the Pod screen shows "DEACTIVATE POD" for some time after the command has ended.
 - **Omnipod Dash and Omnipod 5, left for later on purpose.** The same in `master`, each a change of its own:
   - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired
     (`statusChecker`).
@@ -376,7 +387,6 @@ Known exceptions in drivers that are in the tree now:
     the link during a later command. Bonding is off unless the user turns it on.
   - After the deactivation of a pod that had stopped, the loop changes from "suspended by the pump" to running, with no
     pod.
-  - To check: the result of a command that a pod with a fault refuses with its alarm status.
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not
   through the queue. Left as it is until someone can test the change on an Eros pod with a RileyLink. The Dash and
   Omnipod 5 drivers moved these steps to queue commands in #5591; Eros can use the same ones. The code, keys and strings

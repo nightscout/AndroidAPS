@@ -5,7 +5,7 @@ not change what the drivers do. It was tested on the JVM, on the emulator and wi
 not with a real pod. This file lists the tests that need real pods, and what is still open in
 `_docs/PUMP_DRIVER_ACCEPTANCE.md` for the two drivers.
 
-Use a build of the branch `o5`, commit `70cb3edcf6` or later.
+Use a build of the branch `o5`, commit `d6f8ce3ac4` or later.
 
 ## Before you start
 
@@ -21,6 +21,30 @@ Use a build of the branch `o5`, commit `70cb3edcf6` or later.
   at the end of a pod.
 
 Send logs by a private message, not in a public comment. Never post a certificate.
+
+## What is done and what is open
+
+The results are in the comments of #5784, from 2026-12-19 to 2026-12-24: Omnipod Dash with pod firmware 4.10.0, Omnipod 5
+with pod firmware 9.0.4.
+
+| Test | Omnipod Dash | Omnipod 5 |
+|---|---|---|
+| 1. The update keeps the pod | OK | OK |
+| R1, R2, R3, R4, R6, R8, R10, R11, R12, R13, R14 | OK | OK |
+| Every Pod screen, the loop for some hours | OK | OK (3 days) |
+| 3.1 A basal correction, then a bolus | OK, also Stop during a correction | OK in normal use. **Open:** Stop during a correction |
+| 3.2, 3.3, 3.6 | - | OK |
+| 3.4 | OK, also a bolus to a pod with a fault | - |
+| 3.5 The certificate store | - | The certificate of a running pod cannot be removed: OK. **Open:** the import of another certificate of the same controller |
+| The alerts at the end of a pod | OK | OK, also "Pod Expired" at 80 hours |
+| A deactivation where the first connect fails (#5219) | OK | Not seen |
+
+Changed after most of these tests:
+
+- #5814 and #5816: the basal count of Dash after an app restart and on a pod with a fault. R3, R12, 3.1 and 3.4 were
+  done again on a real Dash pod with these changes.
+- #5825: Omnipod 5 never asks for a Bluetooth bond, also when the Dash setting "Use bonding" is on. Not tested on a
+  real pod yet. Use a build with it for the open Omnipod 5 tests.
 
 ## 1. The update keeps the pod (do this first)
 
@@ -88,9 +112,8 @@ strictly.
 
 ## 4. Not seen on a real pod yet: watch for these
 
-- Omnipod 5: the two alerts at 79 hours and "Pod Expired" at 80 hours. Keep one pod to its end.
-- A deactivation where the first connect fails: the driver tries again (#5219).
-- A blockage during a bolus. Do not cause it, but if it happens, send the log.
+- A fault or a blockage during a bolus. Do not cause it, but if it happens, send the log.
+- Omnipod 5: a deactivation where the first connect fails: the driver tries again (#5219). Seen on Dash.
 
 ## 5. What to send back
 
@@ -101,16 +124,22 @@ not OK: the log of that day, by a private message.
 
 These are in `_docs/PUMP_DRIVER_ACCEPTANCE.md`. The testers do not need to do anything for them.
 
-- **iOS (K2, K3):** the code is shared, but only Android registers the two drivers. iOS needs the plural texts
-  (`OmnipodTimeAgo`) for both, the history file opened on iOS, and for Omnipod 5 a Keychain `O5RegistrationCipher`
-  and the web import of the certificate (`O5CredentialWebImport`). The shared tests of `:pump:omnipod:common`
-  (32 classes, 144 tests) and of Omnipod 5 (6 classes, 50 tests) run in the iOS CI.
-- **Coverage (C3):** 82 % of the lines of each driver in a local run. To be confirmed on Codecov.
-- **Emulator (E2, E6):** the places marked `UNVERIFIED` in `PodEmulator` were not seen on a real pod.
+- **iOS (K2, K3):** iOS registers both drivers, with the ports they need there. Neither driver has run with a real pod
+  on an iPhone.
+- **Coverage (C3):** on Codecov at `715a9fba9c`, with the instrumented results: Omnipod Dash 82.4 %, Omnipod 5 82.8 %, the
+  shared Omnipod code 83.8 %.
+- **Emulator (E2, E6):** the places marked `UNVERIFIED` in `PodEmulator` were not seen on a real pod. The pulse timing of
+  the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod that showed
+  1.0 U left gave 5.0 U more before it stopped (2026-12-24); the emulator does not do that yet.
+- **Found on real pods, not changed yet:**
+  - Omnipod Dash: after a fault, a running 0 % temp basal of the loop stays in the history until its planned end, and
+    only then the "pump suspended" record starts. Both are 0 U/h. The driver does this on purpose (`checkPodKaput`).
+  - While a basal correction runs, the progress box of a user bolus that waits behind it shows the text of the
+    correction.
+  - After a discard, the Pod screen shows "DEACTIVATE POD" for some time after the command has ended.
 - **Left for later on purpose** (the same in `master`, each a change of its own):
   - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired.
   - With "Use bonding" on, the driver waits 10 s for a bond and Android 30 s.
   - After the deactivation of a pod that had stopped, the loop changes from "suspended by the pump" to running.
-  - To check: the result of a command that a pod with a fault refuses with its alarm status.
 - **Omnipod Eros** is not part of the move. It stays Android only (RileyLink), raises its alarms on its own, and its
   activation wizard calls the pod directly (D2). It waits for a tester with an Eros pod and a RileyLink.
