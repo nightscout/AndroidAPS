@@ -172,7 +172,6 @@
     <string name="wear_custom_watchface_settings">Configuració del watchface personalitzat</string>
     <string name="wear_custom_watchface">Watchface personalitzat: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instal·lant…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">El rellotge mostra el watchface de complicacions. Seleccioneu el watchface personalitzat per veure %1$s al rellotge.</string>
     <string name="wear_pushed_watchface_confirm_title">Canviar el watchface del rellotge?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s substituirà %2$s al rellotge.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s substituirà %2$s al rellotge. Les complicacions que heu canviat a l\'editor del watchface tornaran als valors per defecte.</string>
