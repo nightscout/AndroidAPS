@@ -54,7 +54,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import java.util.concurrent.Executors
 import kotlin.math.min
 
@@ -111,10 +111,18 @@ fun Ap550QrScanScreen(
     val unrecognizedText = stringResource(R.string.ap550_qr_unrecognized)
     val unknownDeviceText = stringResource(R.string.ap550_unknown_device_type)
 
+    // Only the first pump code is acted on. The analyzer keeps reporting frames until the screen
+    // is gone and the camera is unbound, so more results can arrive before the host has switched
+    // away, and each one would start another connect attempt.
     LaunchedEffect(Unit) {
-        scanResults.collectLatest { result ->
+        var handled = false
+        scanResults.collect { result ->
+            if (handled) return@collect
             when (result) {
-                is Ap550QrParseResult.Success -> onScanned(result.serialNumber, result.deviceName)
+                is Ap550QrParseResult.Success -> {
+                    handled = true
+                    onScanned(result.serialNumber, result.deviceName)
+                }
                 Ap550QrParseResult.Unrecognized -> errorText = unrecognizedText
                 Ap550QrParseResult.UnknownDeviceType -> errorText = unknownDeviceText
             }
