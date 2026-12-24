@@ -14,6 +14,7 @@ import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 
 /**
  * PointProvider for BUCKETED BG data - colors points by range (LOW/IN_RANGE/HIGH).
+ * Missed readings are drawn faded.
  * Uses lookup map keyed by x-value to find the original BgDataPoint.
  */
 @Immutable
@@ -28,6 +29,9 @@ class BucketedPointProvider(
     private val lowPoint = createFilledPoint(lowColor)
     private val inRangePoint = createFilledPoint(inRangeColor)
     private val highPoint = createFilledPoint(highColor)
+    private val lowGapPoint = createFilledPoint(lowColor.copy(alpha = GAP_ALPHA))
+    private val inRangeGapPoint = createFilledPoint(inRangeColor.copy(alpha = GAP_ALPHA))
+    private val highGapPoint = createFilledPoint(highColor.copy(alpha = GAP_ALPHA))
 
     private fun createFilledPoint(color: Color) = LineCartesianLayer.Point(
         component = ShapeComponent(
@@ -46,11 +50,17 @@ class BucketedPointProvider(
         val dataPoint = dataLookup[entry.x] ?: return inRangePoint // fallback
 
         return when (dataPoint.range) {
-            BgRange.LOW      -> lowPoint
-            BgRange.IN_RANGE -> inRangePoint
-            BgRange.HIGH     -> highPoint
+            BgRange.LOW      -> if (dataPoint.filledGap) lowGapPoint else lowPoint
+            BgRange.IN_RANGE -> if (dataPoint.filledGap) inRangeGapPoint else inRangePoint
+            BgRange.HIGH     -> if (dataPoint.filledGap) highGapPoint else highPoint
         }
     }
 
     override fun getLargestPoint(extraStore: ExtraStore): LineCartesianLayer.Point = inRangePoint
+
+    private companion object {
+
+        /** Alpha of a point that fills a gap. 110 / 255, the same as `BgGraphBitmapRenderer` in the widget. */
+        const val GAP_ALPHA = 0.43f
+    }
 }
