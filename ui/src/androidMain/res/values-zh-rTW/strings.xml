@@ -356,10 +356,6 @@ Check the active state.</string>
     <string name="loop_accept_set_basal_question">接受新的臨時基礎率：</string>
     <string name="loop_accept_perform">執行</string>
     <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
-    <string name="widget_rm_lgs">LGS</string>
-    <string name="widget_rm_disabled">停用</string>
-    <string name="widget_rm_suspended">已暫停</string>
-    <string name="widget_rm_resume">恢復</string>
     <!-- Calibration preflight messages shown in the dialog before submit -->
     <string name="cal_precheck_warmup">傳感器仍在預熱中。可在 %1$s 進行校正。</string>
     <string name="cal_precheck_no_session">目前沒有啟動任何傳感器工作階段。</string>
