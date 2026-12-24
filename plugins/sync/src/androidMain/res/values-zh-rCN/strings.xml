@@ -176,7 +176,6 @@
     <string name="wear_custom_watchface_settings">自定义表盘设置</string>
     <string name="wear_custom_watchface">自定义表盘：%1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">正在安装…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">手表当前显示的是小工具表盘。请选择自定义表盘，以便在手表上查看 %1$s。</string>
     <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">在手表上</string>
     <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">在手表上使用</string>
     <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">你将在下方加载表盘。可从社区中挑选一款设计，或自行制作。无法在手表上更改。</string>
