@@ -172,7 +172,6 @@
     <string name="wear_custom_watchface_settings">Podešavanja prilagođenog Watchface-a</string>
     <string name="wear_custom_watchface">Prilagođeni Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instaliranje…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Sat prikazuje Watchface sa komplikacijama. Izaberite Prilagođeni watchface da biste videli %1$s na satu.</string>
     <string name="wear_pushed_watchface_confirm_title">Da li želite da promenite watchface na satu?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s će zameniti %2$s na satu.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s će zameniti %2$s na satu. Komplikacije koje ste promenili u uređivaču watchface-a vraćaju se na podrazumevane.</string>
