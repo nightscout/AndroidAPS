@@ -3,19 +3,13 @@ package app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.PodScanner
 
 /**
- * Abstraction for BLE device access and bonding.
+ * Abstraction for BLE device access.
  * Implemented by Bluetooth library-specific adapters.
  */
 interface BleDeviceManager {
 
     /**
-     * Ensure device is bonded if bonding is enabled. Call before connect.
-     * @return true if ready to connect (bonded or bonding not required)
-     */
-    fun ensureBondedIfRequired(podAddress: String): Boolean
-
-    /**
-     * Remove bond for the given address. Used for unpair.
+     * Removes the bond of a pod that is gone. The driver makes no bonds: this is for a bond that an older version made.
      */
     fun removeBond(podAddress: String)
 

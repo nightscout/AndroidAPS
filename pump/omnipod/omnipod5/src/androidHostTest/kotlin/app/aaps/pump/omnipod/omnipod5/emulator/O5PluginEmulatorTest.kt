@@ -121,7 +121,7 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         pod = central.devices.single() as PodEmulatorPeripheral
         podState = InMemoryO5PodStateManager()
         // The real scan listens for 5 s.
-        val radio = O5CentralRadio(central, aapsLogger, config, preferences, podState, scanDuration = 200.milliseconds)
+        val radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = 200.milliseconds)
         val bleManager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
         plugin = O5PumpPlugin(
             aapsLogger, rh, preferences, queue, bleManager, podState, history, sync,

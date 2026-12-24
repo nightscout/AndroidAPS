@@ -74,7 +74,6 @@ class OmnipodDashBleManagerTest {
         whenever(podState.successfulConnections).thenReturn(3)
         whenever(podState.increaseEapAkaSequenceNumber()).thenReturn(firstSqn)
         whenever(deviceManager.isBluetoothAvailable()).thenReturn(true)
-        whenever(deviceManager.ensureBondedIfRequired(address)).thenReturn(true)
         whenever(connectionFactory.createConnection(address)).thenReturn(connection)
         whenever(connection.connectionState()).thenReturn(NotConnected)
         whenever(connection.session).thenReturn(session)
@@ -98,7 +97,6 @@ class OmnipodDashBleManagerTest {
         assertThat(ids.firstValue.myId.toLong()).isEqualTo(DashBleManager.CONTROLLER_ID.toLong())
         assertThat(ids.firstValue.podId.toLong()).isEqualTo(123456L)
         verify(connectionFactory).createConnection(address)
-        verify(deviceManager).ensureBondedIfRequired(address)
     }
 
     @Test
@@ -229,20 +227,8 @@ class OmnipodDashBleManagerTest {
 
         manager.connect(1000).test().assertError(ConnectException::class.java).assertNotComplete()
 
-        verify(deviceManager, never()).ensureBondedIfRequired(any())
         verifyNoInteractions(connectionFactory)
         whenever(deviceManager.isBluetoothAvailable()).thenReturn(true)
-        assertConnected(manager.connect(1000).test())
-    }
-
-    @Test
-    fun `failed bonding prevents connecting and allows a retry`() {
-        whenever(deviceManager.ensureBondedIfRequired(address)).thenReturn(false)
-
-        manager.connect(1000).test().assertError(ConnectException::class.java).assertNotComplete()
-
-        verifyNoInteractions(connectionFactory)
-        whenever(deviceManager.ensureBondedIfRequired(address)).thenReturn(true)
         assertConnected(manager.connect(1000).test())
     }
 

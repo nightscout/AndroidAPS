@@ -364,9 +364,9 @@ Known exceptions in drivers that are in the tree now:
   timing of the emulator is that of a real Dash pod (#5803); an Omnipod 5 pod was not measured. A real Dash pod gave
   4.0 U more after it reported 0, and then stopped with the fault "empty reservoir" (2026-12-24, one pod). The
   emulator does the same since #5836. What an Omnipod 5 pod does after 0 was not measured.
-- **Omnipod 5, D10, the bond:** the driver never bonds with a pod, so it has no code to remove a bond. Omnipod Dash can
-  bond, and there the bond goes with the pod: seen on a real pod (2026-12-13). Omnipod 5 with no bond is not tested on
-  a real pod yet when the Dash setting "Use bonding" is on (#5825).
+- **Omnipod Dash and Omnipod 5, D10, the bond:** the drivers never bond with a pod. They remove the bond that an older
+  version made, when the pod is deactivated or discarded. Never change the bond of a pod that runs: the phone may then
+  not reach the pod any more.
 - **Omnipod Dash and Omnipod 5, not seen on a real pod yet:**
   - A fault or a blockage during a bolus.
   - A dose command whose answer is lost (D7, D8): it cannot be made on a real pod. The emulator and the unit tests cover
@@ -386,8 +386,6 @@ Known exceptions in drivers that are in the tree now:
 - **Omnipod Dash and Omnipod 5, left for later on purpose.** The same in `master`, each a change of its own:
   - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired
     (`statusChecker`).
-  - With "Use bonding" on, the driver waits 10 s for a bond and Android 30 s. A bond request that is still open can end
-    the link during a later command. Bonding is off unless the user turns it on.
   - After the deactivation of a pod that had stopped, the loop changes from "suspended by the pump" to running, with no
     pod.
 - **Omnipod Eros, D2:** the activation wizard calls the pod directly for "Initialize Pod" and "Insert Cannula", not

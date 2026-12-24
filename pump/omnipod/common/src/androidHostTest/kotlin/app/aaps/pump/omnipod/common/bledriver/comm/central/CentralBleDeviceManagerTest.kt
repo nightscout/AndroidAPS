@@ -12,20 +12,17 @@ import app.aaps.core.interfaces.pump.ble.EmulatedPeripheral
 import app.aaps.core.interfaces.pump.ble.GattServices
 import app.aaps.core.interfaces.pump.ble.PeripheralLink
 import app.aaps.core.interfaces.pump.ble.WriteType
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanFailFoundTooManyException
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.scan.PodScanner
-import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The scan and the bond of the Dash driver on Bluetooth version 2, against a central with no radio.
@@ -38,7 +35,6 @@ import kotlin.time.Duration.Companion.milliseconds
 class CentralBleDeviceManagerTest {
 
     private val logger = AAPSLoggerTest()
-    private val preferences = mock<Preferences>()
     private val central = EmulatedBleCentral(logger)
 
     /** A device that only advertises. */
@@ -53,10 +49,7 @@ class CentralBleDeviceManagerTest {
 
     private fun inRange(address: String, ids: Array<String>) = central.add(Advertiser(address, ids))
 
-    private fun manager(bonding: Boolean = false, bondingSupported: Boolean = true): CentralBleDeviceManager {
-        whenever(preferences.get(DashBooleanPreferenceKey.UseBonding)).thenReturn(bonding)
-        return CentralBleDeviceManager(central, logger, preferences, scanDuration = 200.milliseconds, bondingSupported = bondingSupported)
-    }
+    private fun manager() = CentralBleDeviceManager(central, logger, scanDuration = 200.milliseconds)
 
     private fun scan(podId: Long = PodScanner.POD_ID_NOT_ACTIVATED): String =
         manager().createPodScanner().scanForPod(PodScanner.SCAN_FOR_SERVICE_UUID, podId).address
@@ -115,48 +108,14 @@ class CentralBleDeviceManagerTest {
         assertThat(failed).hasMessageThat().contains("could not run")
     }
 
+    /** The bond of a pod that an older version bonded with. */
     @Test
-    fun `the pod is bonded when bonding is on and the phone has Android 15`() {
+    fun `the bond of a pod that is gone is removed`() {
         inRange(NEW_ADDRESS, NEW_POD)
-
-        assertThat(manager(bonding = true).ensureBondedIfRequired(NEW_ADDRESS)).isTrue()
-
+        runBlocking { central.bonding.createBond(DeviceId(NEW_ADDRESS), 5.seconds) }
         assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.BONDED)
-    }
 
-    @Test
-    fun `no bond is asked for when bonding is off or the phone is older`() {
-        inRange(NEW_ADDRESS, NEW_POD)
-
-        assertThat(manager(bonding = false).ensureBondedIfRequired(NEW_ADDRESS)).isTrue()
-        assertThat(manager(bonding = true, bondingSupported = false).ensureBondedIfRequired(NEW_ADDRESS)).isTrue()
-
-        assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
-    }
-
-    @Test
-    fun `a bond that does not come does not stop the connect`() {
-        // No such device: the bond is refused.
-        assertThat(manager(bonding = true).ensureBondedIfRequired(NEW_ADDRESS)).isTrue()
-    }
-
-    @Test
-    fun `the bond is removed when bonding is on`() {
-        inRange(NEW_ADDRESS, NEW_POD)
-        manager(bonding = true).ensureBondedIfRequired(NEW_ADDRESS)
-
-        manager(bonding = true).removeBond(NEW_ADDRESS)
-
-        assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
-    }
-
-    /** The user turned bonding off while the pod was bonded. The bond of a pod that is gone has no use. */
-    @Test
-    fun `the bond is removed also when bonding was turned off after it was made`() {
-        inRange(NEW_ADDRESS, NEW_POD)
-        manager(bonding = true).ensureBondedIfRequired(NEW_ADDRESS)
-
-        manager(bonding = false).removeBond(NEW_ADDRESS)
+        manager().removeBond(NEW_ADDRESS)
 
         assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
     }
@@ -165,8 +124,7 @@ class CentralBleDeviceManagerTest {
     fun `a pod with no bond has nothing to remove`() {
         inRange(NEW_ADDRESS, NEW_POD)
 
-        manager(bonding = false).removeBond(NEW_ADDRESS)
-        manager(bonding = true).removeBond(NEW_ADDRESS)
+        manager().removeBond(NEW_ADDRESS)
 
         assertThat(bondState(NEW_ADDRESS)).isEqualTo(BondState.NONE)
     }

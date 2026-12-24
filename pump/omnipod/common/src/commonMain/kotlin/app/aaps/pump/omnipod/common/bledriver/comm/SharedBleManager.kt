@@ -137,9 +137,6 @@ abstract class SharedBleManager(
             val address = bluetoothAddress
                 ?: throw FailedToConnectException("Missing bluetoothAddress, activate the pod first")
             if (!bleDeviceManager.isBluetoothAvailable()) throw ConnectException("Bluetooth not available")
-            if (!bleDeviceManager.ensureBondedIfRequired(address)) {
-                throw ConnectException("Bluetooth not available or bonding failed")
-            }
             val conn = connection ?: createConnection(address).also { connection = it }
             if (conn.connectionState() is Connected && conn.session != null) {
                 events.onNext(PodEvent.AlreadyConnected(address))

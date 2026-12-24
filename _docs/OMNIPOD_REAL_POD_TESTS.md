@@ -16,7 +16,6 @@ Use a build of the branch `dev41`, commit `655ce64c0f` or later.
 - Only one phone may talk to a pod. Before you use a pod on a second phone, stop AAPS on the first phone.
 - Turn on the pump logs (PUMP, PUMPCOMM, PUMPBTCOMM) and keep the log of each test day.
 - Write down the time of each test, so that we can find it in the log.
-- Leave "Use bonding" as it is.
 - A pod runs 80 hours and cannot be paired again. Plan the tests over the life of a pod. Test 13 discards a pod: do it
   at the end of a pod.
 
@@ -43,8 +42,6 @@ Changed after most of these tests:
 
 - #5814 and #5816: the basal count of Dash after an app restart and on a pod with a fault. R3, R12, 3.1 and 3.4 were
   done again on a real Dash pod with these changes.
-- #5825: Omnipod 5 never asks for a Bluetooth bond, also when the Dash setting "Use bonding" is on. Not tested on a
-  real pod yet. Use a build with it for the open Omnipod 5 tests.
 - `655ce64c0f`: two findings of these tests are fixed. Omnipod Dash ends the loop's 0 % temp basal record when it
   sees a fault. A basal correction writes nothing into the progress box of a bolus that waits behind it (Dash and
   Omnipod 5). Not tested on a real pod yet.
@@ -147,7 +144,6 @@ These are in `_docs/PUMP_DRIVER_ACCEPTANCE.md`. The testers do not need to do an
     `dev`).
 - **Left for later on purpose** (the same in `master`, each a change of its own):
   - The card "No Active Pod" shows beside the alert of a pod that has stopped, while that pod is still paired.
-  - With "Use bonding" on, the driver waits 10 s for a bond and Android 30 s.
   - After the deactivation of a pod that had stopped, the loop changes from "suspended by the pump" to running.
 - **Omnipod Eros** is not part of the move. It stays Android only (RileyLink), raises its alarms on its own, and its
   activation wizard calls the pod directly (D2). It waits for a tester with an Eros pod and a RileyLink.
