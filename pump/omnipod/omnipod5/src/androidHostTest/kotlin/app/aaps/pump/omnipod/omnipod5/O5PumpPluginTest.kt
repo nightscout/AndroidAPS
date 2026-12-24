@@ -382,7 +382,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result!!.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
-        verify(bleManager).removeBond()
         verify(podStateManager).reset()
     }
 
@@ -437,17 +436,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         plugin.getPumpStatus("KeepAlive")
 
         assertThat(plugin.reservoirLevel.value.cU).isGreaterThan(50.0)
-    }
-
-    /** The bond needs the address of the pod, which the reset clears. */
-    @Test
-    fun `a discarded pod loses its bond before its state is cleared`() {
-        plugin.removeDiscardedPod()
-
-        inOrder(bleManager, podStateManager) {
-            verify(bleManager).removeBond()
-            verify(podStateManager).reset()
-        }
     }
 
     @Test
@@ -542,7 +530,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(sentCommands[0]).isInstanceOf(DeactivateCommand::class.java)
         assertThat(sentCommands[1]).isInstanceOf(GetStatusCommand::class.java)
         verify(bleManager).sendCommand(argThat { this is GetStatusCommand }, eq(AlarmStatusResponse::class), any())
-        verify(bleManager, never()).removeBond()
         verify(podStateManager, never()).reset()
     }
 
@@ -574,7 +561,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
         assertThat(result!!.success).isTrue()
-        verify(bleManager).removeBond()
         verify(podStateManager).reset()
     }
 
@@ -621,7 +607,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result!!.success).isFalse()
         verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
         verify(bleManager, never()).sendCommand(argThat { this is DeactivateCommand }, any(), any())
-        verify(bleManager, never()).removeBond()
         verify(podStateManager, never()).reset()
     }
 
@@ -643,7 +628,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             any(), argThat { cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
             any(), eq(PumpType.OMNIPOD_5), eq("12345")
         )
-        verify(bleManager, never()).removeBond()
         verify(podStateManager, never()).reset()
     }
 
@@ -1324,7 +1308,6 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
         verify(pumpSync, after(200).times(1)).insertAnnouncement(any(), anyOrNull(), any(), any())
         verify(podStateManager, never()).reset()
-        verify(bleManager, never()).removeBond()
     }
 
     @Test

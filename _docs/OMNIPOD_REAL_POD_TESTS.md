@@ -89,7 +89,6 @@ strictly.
 ## 4. Not seen on a real pod yet: watch for these
 
 - Omnipod 5: the two alerts at 79 hours and "Pod Expired" at 80 hours. Keep one pod to its end.
-- Omnipod 5, with "Use bonding" on: the bond is removed with the pod.
 - A deactivation where the first connect fails: the driver tries again (#5219).
 - A blockage during a bolus. Do not cause it, but if it happens, send the log.
 

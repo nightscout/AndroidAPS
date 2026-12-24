@@ -89,7 +89,6 @@ import app.aaps.pump.omnipod.common.history.data.BasalValuesRecord
 import app.aaps.pump.omnipod.common.history.data.BolusRecord
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
-import app.aaps.pump.omnipod.common.keys.DashBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
@@ -220,7 +219,7 @@ class O5PumpPlugin @Inject constructor(
     // A settings export holds only the keys listed here. The pod state must be in it, as on Dash: without it a restore
     // on a new phone loses the running pod. The registration data is listed too, but it is not exportable.
     ownPreferences = OmnipodBooleanPreferenceKey.entries + OmnipodIntPreferenceKey.entries +
-        DashBooleanPreferenceKey.entries + O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
+        O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, OwnDatabasePlugin, PluginConstraints {
 
@@ -352,12 +351,10 @@ class O5PumpPlugin @Inject constructor(
 
     /**
      * Drops a pod the user discards, as one that does not answer any more. A removed pod gives nothing, so the 0 U/h
-     * record starts now and not at the next check, up to a minute later. The bond of the pod goes too, before the reset
-     * clears the address it needs. A deactivation does the same itself.
+     * record starts now and not at the next check, up to a minute later. A deactivation does the same itself.
      */
     fun removeDiscardedPod() {
         val podSerial = serialNumber()
-        bleManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
         // What the overview shows of the pod (the reservoir, the last bolus) goes with the pod.
@@ -2092,7 +2089,6 @@ class O5PumpPlugin @Inject constructor(
                 aapsLogger.info(LTag.PUMP, "O5 the pod answered the deactivation with its alarm status: it is deactivated")
             }
             val podSerial = serialNumber()
-            bleManager.removeBond()
             podStateManager.reset()
             runBlocking { history.recordSuccess(OmnipodCommandType.DEACTIVATE_POD) }
             omnipodAlerts.podRemoved()

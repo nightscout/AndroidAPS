@@ -30,8 +30,8 @@ import kotlin.time.Duration.Companion.seconds
  * a scan of its own (`O5CentralRadio`).
  *
  * The rules are those of the old code: a bond is asked for only when the user turned bonding on and the phone has
- * Android 15 or later, and the connect goes on whether the bond came or not. The old code read the bonding setting of
- * Dash for Omnipod 5 too, so that is kept.
+ * Android 15 or later, and the connect goes on whether the bond came or not. The setting is for Dash only: the
+ * Omnipod 5 driver never asks for a bond.
  */
 class CentralBleDeviceManager(
     private val central: BleCentral,
@@ -39,12 +39,12 @@ class CentralBleDeviceManager(
     private val preferences: Preferences,
     /** How long a scan listens before it takes what it found. */
     private val scanDuration: Duration = SCAN_DURATION,
-    /** Whether this phone can bond with a pod at all ([podBondingSupported]). */
+    /** Whether to bond at all: the phone must be able to ([podBondingSupported]). False for Omnipod 5. */
     private val bondingSupported: Boolean = podBondingSupported()
 ) : BleDeviceManager {
 
     private val bondingWanted: Boolean
-        get() = preferences.get(DashBooleanPreferenceKey.UseBonding) && bondingSupported
+        get() = bondingSupported && preferences.get(DashBooleanPreferenceKey.UseBonding)
 
     /**
      * Bonds with the pod when bonding is wanted and there is no bond yet, and waits for its end, at most [BOND_TIMEOUT].
