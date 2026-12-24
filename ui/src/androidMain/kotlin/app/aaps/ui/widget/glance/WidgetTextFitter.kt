@@ -24,6 +24,8 @@ internal class WidgetTextFitter(context: Context) {
 
     fun dpToPx(dp: Float): Float = dp * metrics.density
 
+    fun pxToDp(px: Float): Float = px / metrics.density
+
     /** The width a text may use in [dp], margin already taken off. */
     fun widthLimitPx(dp: Float): Float = dpToPx(dp) * WIDTH_MARGIN
 
@@ -39,6 +41,12 @@ internal class WidgetTextFitter(context: Context) {
         setSize(sp)
         val fm = paint.fontMetrics
         return fm.bottom - fm.top + (lines - 1) * (fm.descent - fm.ascent)
+    }
+
+    /** How far below the base line a TextView's box ends at [sp], font padding included, in px. */
+    fun bottomPx(sp: Float): Float {
+        setSize(sp)
+        return paint.fontMetrics.bottom
     }
 
     /** The largest size from [maxSp] down to [minSp] for which [fits] is true; [minSp] when none is. */

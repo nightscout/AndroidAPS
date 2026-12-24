@@ -5,8 +5,4 @@
     <color name="colorPrimaryDark">#000000</color>
     <color name="colorAccent">#40bbaa</color>
 
-    <!-- Drawable ic_widget_tt_manual.xml -->
-    <color name="inRange">#00FF00</color>
-    <color name="tempTargetConfirmation">#77dd77</color>
-
 </resources>

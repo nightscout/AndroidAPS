@@ -22,7 +22,9 @@ import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.ProfileDisplayData
@@ -52,6 +54,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.objects.wizard.QuickWizard
+import app.aaps.ui.compose.overview.OverviewStates
 import app.aaps.ui.compose.overview.SmbState
 import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
 import app.aaps.ui.compose.quickLaunch.QuickLaunchResolver
@@ -120,6 +123,8 @@ internal class MainViewModelTest {
     @Mock private lateinit var clientControlDispatcher: ClientControlActionDispatcher
     @Mock private lateinit var constraintsChecker: ConstraintsChecker
     @Mock private lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
+    @Mock private lateinit var iobCobCalculator: IobCobCalculator
+    @Mock private lateinit var sensitivityOverview: SensitivityOverview
     @Mock private lateinit var smbSwitch: SmbSwitch
 
     private lateinit var sut: MainViewModel
@@ -178,7 +183,7 @@ internal class MainViewModelTest {
         batchExecutor, uel, loop, protectionCheck, sceneActions, sceneChainTargetResolver,
         sceneStore, activeSceneManager, rxBus, nsClient, visibilityContext,
         CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher, constraintsChecker,
-        processedDeviceStatusData, smbSwitch
+        OverviewStates(persistenceLayer, rh, dateUtil, loop, config, processedDeviceStatusData, iobCobCalculator, sensitivityOverview), smbSwitch
     )
 
     /** SMB as the overview gets it, with SMB [inPreferences], allowed by the constraints or not, on a master or a client. */

@@ -69,7 +69,8 @@ object IconBitmapRenderer {
                 isAntiAlias = true
                 style = Paint.Style.FILL
                 color = tintArgb
-                alpha = (vp.fillAlpha.coerceIn(0f, 1f) * 255).toInt()
+                // Both alphas: the path's and the tint's, as a faint icon has a tint with an alpha
+                alpha = (vp.fillAlpha.coerceIn(0f, 1f) * tint.alpha * 255).toInt()
             }
             canvas.drawPath(androidPath, paint)
         }
@@ -78,7 +79,7 @@ object IconBitmapRenderer {
                 isAntiAlias = true
                 style = Paint.Style.STROKE
                 color = tintArgb
-                alpha = (vp.strokeAlpha.coerceIn(0f, 1f) * 255).toInt()
+                alpha = (vp.strokeAlpha.coerceIn(0f, 1f) * tint.alpha * 255).toInt()
                 strokeWidth = vp.strokeLineWidth
                 strokeCap = vp.strokeLineCap.toAndroid()
                 strokeJoin = vp.strokeLineJoin.toAndroid()

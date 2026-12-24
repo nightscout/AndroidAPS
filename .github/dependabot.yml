@@ -11,3 +11,7 @@ updates:
     # and Room then has no *_Impl. Remove this when a fixed KSP is out.
     - dependency-name: "com.google.devtools.ksp*"
       versions: ["2.3.13"]
+    # 0.9 changes the time zone API and the rules for a time that a clock change skips or repeats. The app's time
+    # code (pump clocks, the start of the day) must move to it as a planned change, with tests over clock changes.
+    - dependency-name: "org.jetbrains.kotlinx:kotlinx-datetime*"
+      versions: [">= 0.9.0"]
