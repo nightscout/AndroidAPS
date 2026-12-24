@@ -171,7 +171,6 @@
     <string name="wear_custom_watchface_settings">Ustawienia niestandardowej tarczy</string>
     <string name="wear_custom_watchface">Niestandardowa tarcza: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instalowanie…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Zegarek pokazuje tarczę zegarka z komplikacjami. Wybierz niestandardową tarczę, aby zobaczyć %1$s na zegarku.</string>
     <string name="wear_pushed_watchface_confirm_title">Zmienić tarczę na zegarku?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s zastąpi %2$s na zegarku.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s zastąpi %2$s na zegarku. Komplikacje, które zmieniłeś w edytorze tarczy zegarka, wrócą do ustawień domyślnych.</string>
