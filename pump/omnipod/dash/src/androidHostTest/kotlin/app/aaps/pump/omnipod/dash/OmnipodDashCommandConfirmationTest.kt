@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -197,6 +198,39 @@ class OmnipodDashCommandConfirmationTest {
 
         verify(podStateManager).markLastBolusComplete()
     }
+
+    /**
+     * The loop's 0 % temp basal ran when the pod stopped with a fault. AAPS writes the pump suspend record at once, which
+     * ends the loop's record. Before, the loop's record stayed until its planned end (real Dash pod, 2026-12-20).
+     */
+    @Test
+    fun `a pod fault during a 0 percent temp basal of the loop writes the pump suspend record`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(pumpSync.expectedPumpState()).thenReturn(stateWithTempBasal(PumpSync.TemporaryBasalType.NORMAL))
+
+        sut.checkPodKaput()
+
+        verifyBlocking(pumpSync) {
+            syncTemporaryBasalWithPumpId(
+                any(), any(), any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), any(), eq(PumpType.OMNIPOD_DASH), any()
+            )
+        }
+    }
+
+    /** Each status read of a pod with a fault runs this check. The pump suspend record is written only once. */
+    @Test
+    fun `a pod fault with a running pump suspend record writes no new record`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(pumpSync.expectedPumpState()).thenReturn(stateWithTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND))
+
+        sut.checkPodKaput()
+
+        verifyBlocking(pumpSync, never()) { syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any()) }
+    }
+
+    private fun stateWithTempBasal(type: PumpSync.TemporaryBasalType) = PumpSync.PumpState(
+        PumpSync.PumpState.TemporaryBasal(CREATED_AT, 120 * 60_000L, 0.0, true, type, 1, 1), null, null, null, "test"
+    )
 
     private fun runningBolus() = OmnipodDashPodStateManager.LastBolus(
         startTime = CREATED_AT, requestedUnits = 2.0, bolusUnitsRemaining = 1.0, deliveryComplete = false, historyId = HISTORY_ID,

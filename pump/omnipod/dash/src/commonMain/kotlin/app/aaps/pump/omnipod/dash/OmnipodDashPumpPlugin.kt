@@ -441,7 +441,9 @@ class OmnipodDashPumpPlugin(
     internal suspend fun checkPodKaput() {
         if (podStateManager.isPodKaput) {
             val tbr = pumpSync.expectedPumpState().temporaryBasal
-            if (tbr == null || tbr.rate != 0.0) {
+            // Only a running pump suspend record is enough. A 0 % temp basal of the loop is not: it would stay in the
+            // history until its planned end, for a time when the pod had already stopped. As Omnipod 5 does.
+            if (tbr == null || tbr.rate != 0.0 || tbr.type != PumpSync.TemporaryBasalType.PUMP_SUSPEND) {
                 pumpSync.syncTemporaryBasalWithPumpId(
                     timestamp = currentTimeMillis(),
                     rate = PumpRate(0.0),
@@ -978,13 +980,16 @@ class OmnipodDashPumpPlugin(
             }
         }
 
+        // The queue shows the progress box of a user bolus from the time it was queued. A basal correction that runs
+        // before it must not write into that box: it showed "Delivering 0.05U" under the title of the user's bolus.
+        val showsProgress = bolusType != BolusType.BASAL_CORRECTION
         val estimatedDeliveryTimeSeconds = estimateBolusDeliverySeconds(requestedBolusAmount)
         aapsLogger.info(LTag.PUMP, "estimatedDeliveryTimeSeconds: $estimatedDeliveryTimeSeconds")
         var waited = 0
         while (waited < estimatedDeliveryTimeSeconds && !bolusCanceled) {
             waited += 1
             delay(1000)
-            if (bolusType == BolusType.SMB) {
+            if (bolusType == BolusType.SMB || !showsProgress) {
                 continue
             }
             bolusProgressData.updateProgress(
@@ -998,7 +1003,7 @@ class OmnipodDashPumpPlugin(
         }
 
         (1..BOLUS_RETRIES).forEach { tryNumber ->
-            updateBolusProgressDialog(rh.gs(OmnipodDashStrings.checking_delivery_status), 100)
+            if (showsProgress) updateBolusProgressDialog(rh.gs(OmnipodDashStrings.checking_delivery_status), 100)
 
             var errorGettingStatus: Throwable? = null
             try {
@@ -1020,7 +1025,7 @@ class OmnipodDashPumpPlugin(
             if (bolusDeliveringActive) {
                 // delivery not complete yet
                 val remainingUnits = podStateManager.lastBolus!!.bolusUnitsRemaining
-                bolusProgressData.updateProgress(delivered = PumpInsulin(requestedBolusAmount - remainingUnits))
+                if (showsProgress) bolusProgressData.updateProgress(delivered = PumpInsulin(requestedBolusAmount - remainingUnits))
 
                 val sleepMillis = if (bolusCanceled)
                     BOLUS_RETRY_INTERVAL_MS

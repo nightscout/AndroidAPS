@@ -93,6 +93,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
@@ -514,6 +515,24 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         runBlocking {
             verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
         }
+    }
+
+    /**
+     * The queue shows the progress box of a user bolus from the time the bolus was queued. A basal correction that runs
+     * before it must not write into that box. On a real Dash pod (2026-12-20) it showed the text of the correction under
+     * the title of the user's bolus, and this driver had the same code.
+     */
+    @Test
+    fun `a basal correction writes nothing into the bolus progress`() {
+        useBolusClock()
+        state.activationProgress = ActivationProgress.COMPLETED
+        state.basalExpected = 0.05
+        stubBolusDelivery()
+
+        val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
+
+        assertThat(result.success).isTrue()
+        verifyNoInteractions(progress)
     }
 
     @Test

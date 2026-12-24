@@ -370,6 +370,34 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         assertThat(result.bolusDelivered).isWithin(0.00001).of(0.05)
     }
 
+    /**
+     * The queue shows the progress box of a user bolus from the time the bolus was queued. A basal correction that runs
+     * before it must not write into that box. On a real Dash pod (2026-12-20) it showed "Delivering 0.05U" and
+     * "Checking delivery status" under the title of the user's bolus.
+     */
+    @Test
+    fun `a basal correction writes nothing into the bolus progress`() = runBlocking<Unit> {
+        whenever(state.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        whenever(state.needsBasalCorrection()).thenReturn(true)
+        whenever(state.pulsesRemaining).thenReturn(null)
+        var lastBolus: OmnipodDashPodStateManager.LastBolus? = null
+        whenever(state.lastBolus).thenAnswer { lastBolus }
+        whenever(manager.bolus(any(), any(), any())).thenAnswer {
+            val units = it.getArgument<Double>(0)
+            podAnswer().onStart {
+                // Given in full by the next status read. Its record is the last one made.
+                lastBolus = OmnipodDashPodStateManager.LastBolus(0, units, 0.0, true, records.size.toLong(), BolusType.BASAL_CORRECTION)
+            }
+        }
+        doReturn("checking").whenever(rh).gs(OmnipodDashStrings.checking_delivery_status)
+
+        val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
+
+        assertWithMessage(result.comment).that(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        verifyNoInteractions(progress)
+    }
+
     /** A pod with a fault can answer the deactivation with its alarm only. The user takes it off, so it must go. */
     @Test
     fun `a pod with a fault is removed though it did not take the deactivation`() {

@@ -1640,9 +1640,14 @@ class O5PumpPlugin @Inject constructor(
 
     private data class BolusCompletion(val deliveredUnits: Double?)
 
+    /**
+     * @param showsProgress false for a basal correction. The queue shows the progress box of a user bolus from the time it
+     * was queued, and a correction that runs before it must not write into that box.
+     */
     private fun waitForBolusDeliveryToComplete(
         requestedUnits: Double,
-        commandSentAt: TimeMark
+        commandSentAt: TimeMark,
+        showsProgress: Boolean = true
     ): BolusCompletion {
         val totalPulses = (requestedUnits / PodConstants.POD_PULSE_BOLUS_UNITS).roundToLong()
         val pulseIntervalMs = BOLUS_DELAY_BETWEEN_PULSES_EIGHTH_SECONDS.toLong() * 1000 / 8
@@ -1655,14 +1660,16 @@ class O5PumpPlugin @Inject constructor(
             val estimatedPulses = (elapsedMs / pulseIntervalMs).coerceIn(0L, totalPulses)
             val delivered = PumpInsulin(estimatedPulses * PodConstants.POD_PULSE_BOLUS_UNITS)
 
-            if (elapsedMs < deliveryDurationMs) {
-                bolusProgressData.updateProgress(delivered = delivered)
-            } else {
-                bolusProgressData.updateProgress(
-                    percent = 99,
-                    status = Omnipod5Strings.omnipod_5_checking_delivery_status,
-                    delivered = delivered
-                )
+            if (showsProgress) {
+                if (elapsedMs < deliveryDurationMs) {
+                    bolusProgressData.updateProgress(delivered = delivered)
+                } else {
+                    bolusProgressData.updateProgress(
+                        percent = 99,
+                        status = Omnipod5Strings.omnipod_5_checking_delivery_status,
+                        delivered = delivered
+                    )
+                }
             }
 
             val remainingMs = confirmationTimeMs - elapsedMs
@@ -1703,7 +1710,7 @@ class O5PumpPlugin @Inject constructor(
                 val remainingUnits = remainingPulses.toInt() * PodConstants.POD_PULSE_BOLUS_UNITS
                 val delivered = requestedUnits - remainingUnits
                 val percent = (delivered / requestedUnits) * 100
-                bolusProgressData.updateProgress(percent.toInt().coerceIn(0, 99))
+                if (showsProgress) bolusProgressData.updateProgress(percent.toInt().coerceIn(0, 99))
                 val sleepSeconds = if (bolusCanceled) BOLUS_RETRY_INTERVAL_MS / 1000
                 else ceil(remainingUnits / PodConstants.POD_PULSE_BOLUS_UNITS).toLong() * 2 + 3
                 clock.sleep(sleepSeconds * 1000)
@@ -2517,7 +2524,8 @@ class O5PumpPlugin @Inject constructor(
             armStatusChecker()
             val completion = waitForBolusDeliveryToComplete(
                 requestedInsulinAmount,
-                requireNotNull(commandSentAt) { "Missing bolus command send time" }
+                requireNotNull(commandSentAt) { "Missing bolus command send time" },
+                showsProgress = false
             )
             val deliveredUnits = completion.deliveredUnits
             if (deliveredUnits != null && podStateManager.pendingDoseCommand?.confirmedByStatus == true) {
