@@ -71,17 +71,26 @@ abstract class AbstractCgmScenarioTest {
 
     /** The phone is away while the transmitter takes a reading. Back again, it gets that one from the history. */
     @Test
-    fun outOfRangeAndBackFillsTheGap() {
+    fun outOfRangeAndBackFillsTheGap() =
+        missAReading { missing -> check(scenario.control.setOutOfRange(missing)) { "The emulator cannot be out of range" } }
+
+    /** As [outOfRangeAndBackFillsTheGap], but the phone's Bluetooth is off, so every scan and connect of the driver fails. */
+    @Test
+    fun bluetoothOffAndOn() =
+        missAReading { missing -> check(scenario.control.setBluetoothOn(!missing)) { "The emulator cannot switch Bluetooth off" } }
+
+    /** @param miss with true, the phone gets nothing from the transmitter until it is called with false */
+    private fun missAReading(miss: (Boolean) -> Unit) {
         scenario.bringUp()
         scenario.pair(nextReadingIn = BEFORE_THE_READING)
         scenario.checkNoGap()
 
-        check(scenario.control.setOutOfRange(true)) { "The emulator cannot be out of range" }
+        miss(true)
         val before = scenario.control.state().readings.size
         scenario.awaitTrue("the transmitter takes a reading the phone does not get", INTERVAL_MS) { scenario.control.state().readings.size > before }
         // Until the transmitter offers that reading no more.
         SystemClock.sleep(OFFER_MS)
-        scenario.control.setOutOfRange(false)
+        miss(false)
 
         scenario.awaitNewReading()
         scenario.checkNoGap()

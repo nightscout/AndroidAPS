@@ -70,6 +70,28 @@ class EmulatedG7DriverTest {
         await("a reading after the restart", seenAfter) { seenAfter.readings.isNotEmpty() }
     }
 
+    @Test
+    fun `Bluetooth off in the middle of a link costs no pairing and no history`() {
+        val sensor = platform.sensors.unpaired(G7SensorKind.RUNNING)
+        val (driver, seen) = driver()
+        driver.connect(sensor.address, sensor.code)
+        await("a link", seen) { driver.savedSharedKey() != null }
+
+        platform.control.setBluetoothOn(false)
+        await("the end of the link", seen) { !driver.isSessionUp() }
+        platform.control.setBluetoothOn(true)
+
+        var lastOffer: TimeSource.Monotonic.ValueTimeMark? = null
+        await("the history", seen, timeout = 3.minutes) {
+            if (lastOffer.let { it == null || it.elapsedNow() > 25.seconds }) {
+                sensor.readNow()
+                lastOffer = TimeSource.Monotonic.markNow()
+            }
+            seen.readings.size > 30
+        }
+        assertEquals(1, sensor.pairings)
+    }
+
     /** The 0x52 request comes before the backfill, so a sensor that does not answer it must not cost the backfill. */
     @Test
     fun `a sensor that does not answer 0x52 still gives its history`() {
