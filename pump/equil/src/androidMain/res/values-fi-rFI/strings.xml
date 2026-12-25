@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
+    <string name="equil_pump_description">Equil-patch-pumppu</string>
     <!--  start  -->
     <string name="equil_basal_speed">Perusbasaali</string>
     <string name="equil_dressing">Vaihda säiliö</string>
@@ -130,6 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">Jatka annostelua</string>
     <string name="equil_common_wizard_exit_confirmation_text">Et ole vielä suorittanut kaikkia vaiheita. Haluatko varmasti poistua?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Poistu</string>
+    <string name="equil_not_supported">AAPS ei tue tätä pumppua tai sen laiteohjelmiston versiota</string>
+    <string name="equil_password_tips">Voit halutessasi asettaa salasanan pariksi yhdistämiseen Equil-pumpun kanssa. Samaa salasanaa tarvitaan myöhemmin myös pariliitoksen purkamiseen, joten muista se. Salasanan sääntö: siinä on oltava 4 merkkiä joukosta ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Aseta pariksi yhdistämisen salasana</string>
     <string name="equil_hint1">Kun pumppu on asennettu pohjalevyyn, valitse, poistetaanko ilma kanyylista.</string>
     <string name="equil_unbind">Pura laitteen pariliitos</string>

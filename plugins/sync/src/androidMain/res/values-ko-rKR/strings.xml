@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">충전 옵션에 의해 차단됨</string>
     <string name="blocked_by_connectivity">연결 옵션에 의해 차단됨</string>
     <string name="no_connectivity">연결 없음</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s 버전은 지원되지 않습니다. Nightscout를 %2$s 이상으로 업데이트하십시오.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">허가된 클라이언트</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout가 설정되고 휴대폰이 페어링되었습니다. 휴대폰이 연결되면 마스터에 활성으로 표시됩니다.</string>
     <string name="client_setup_done_ns_only">Nightscout가 설정되었습니다. 이 휴대폰에서 마스터를 제어하려면 페어링도 하십시오.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">이제 AAPS가 Nightscout를 새로운 방식으로 사용합니다. 이 휴대폰은 Nightscout에 업로드만 합니다. Nightscout나 다른 앱에서 입력한 처치, 임시 목표, 프로파일 변경은 더 이상 받지 않습니다. 다른 휴대폰에서 변경하려면 클라이언트 제어로 AAPSClient를 사용하십시오(NSClient 설정 → 원격 제어 → 클라이언트 제어 허용). 전체 동기화는 AAPS가 기록한 데이터만 받습니다.</string>
+    <string name="nsclient_sync_changed_client">이제 AAPS가 Nightscout를 새로운 방식으로 사용합니다. 이 앱에서 한 변경은 클라이언트 제어를 통해서만 마스터에 전달됩니다. 이 휴대폰을 마스터와 페어링하고(관리 → 마스터와 페어링), 마스터에서 클라이언트 제어 허용을 켜십시오.</string>
     <string name="clientcontrol_orphan_notification">마스터 AAPS가 이 기기를 더 이상 인식하지 않습니다. 관리 시트 → 마스터와 페어링을 열어 다시 페어링하십시오.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">전체 동기화</string>
     <string name="full_sync_comment">전체 동기화를 진행하시겠습니까? 시간이 오래 걸릴 수 있으며, 완료될 때까지 NS에서 새 데이터를 볼 수 없습니다.</string>
     <string name="ns_alarm_options">알람 옵션</string>
+    <string name="ns_alarms_need_websocket">클라이언트 제어가 켜져 있거나 혈당 출처가 Nightscout일 때만 작동합니다. 이때만 휴대폰이 Nightscout와의 웹소켓 연결을 유지합니다.</string>
     <string name="ns_remote_control_options">원격 제어</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">켜면 일반 서버 대신 테스트 서버로 업로드합니다</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">사용자 지정 워치 페이스 설정</string>
     <string name="wear_custom_watchface">사용자 지정 워치 페이스: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">설치 중…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">워치에 컴플리케이션 워치 페이스가 표시되어 있습니다. 워치에서 %1$s을(를) 보려면 사용자 지정 워치 페이스를 선택하십시오.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">워치에 표시 중</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">이 워치 페이스를 사용하려면 워치의 AAPS를 업데이트하십시오</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">워치에서 사용</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">아래에서 불러오는 워치 페이스입니다. 커뮤니티의 디자인을 고르거나 직접 만드십시오. 워치에서는 변경할 수 없습니다.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">모든 데이터를 한눈에: 혈당 그래프, 혈당, IOB, COB, 기저 등을 AAPS 컴플리케이션 슬롯에 표시합니다.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">AAPS 개요 화면처럼 간단하고 읽기 쉽습니다: 혈당 원, IOB, COB, 그리고 루프가 인슐린으로 하는 일을 표시합니다.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">현재 워치에 표시된 것은 %1$s입니다. 워치에서 %2$s을(를) 보려면 사용자 지정 워치 페이스를 선택하십시오.</string>
     <string name="wear_pushed_watchface_confirm_title">워치의 워치 페이스를 바꾸시겠습니까?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">워치의 %2$s이(가) %1$s(으)로 바뀝니다.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">워치의 %2$s이(가) %1$s(으)로 바뀝니다. 워치 페이스 편집기에서 바꾼 컴플리케이션은 기본값으로 돌아갑니다.</string>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
+    <string name="equil_pump_description">Patch pump Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">Liều nền cơ bản</string>
     <string name="equil_dressing">Thay bình chứa</string>
@@ -130,6 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">Tiếp tục bơm insulin</string>
     <string name="equil_common_wizard_exit_confirmation_text">Bạn chưa hoàn tất tất cả các bước. Bạn có chắc chắn muốn thoát không?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Thoát</string>
+    <string name="equil_not_supported">AAPS không hỗ trợ bơm này hoặc phiên bản phần mềm của bơm</string>
+    <string name="equil_password_tips">Bạn có thể đặt mật khẩu để ghép đôi với bơm Equil (không bắt buộc). Mật khẩu này cũng sẽ được dùng để hủy ghép đôi sau này, vì vậy hãy ghi nhớ mật khẩu. Quy tắc mật khẩu: phải gồm đúng 4 ký tự, chọn trong tập ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Đặt mật khẩu ghép nối</string>
     <string name="equil_hint1">Sau khi lắp bơm vào đế, hãy chọn xem có muốn đuổi khí khỏi kim tiêm lưu hay không.</string>
     <string name="equil_unbind">Hủy ghép nối thiết bị</string>

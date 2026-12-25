@@ -6,8 +6,6 @@ import info.nightscout.comboctl.base.testUtils.TestPumpStateStore
 import info.nightscout.comboctl.base.testUtils.WatchdogTimeoutException
 import info.nightscout.comboctl.base.testUtils.coroutineScopeWithWatchdog
 import info.nightscout.comboctl.base.testUtils.runBlockingWithWatchdog
-import kotlinx.coroutines.Job
-import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,6 +14,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.datetime.UtcOffset
 
 class TransportLayerTest : TestBase() {
 
@@ -374,6 +375,24 @@ class TransportLayerTest : TestBase() {
 
             // Nothing may reach the far side after the link is known to be dead.
             assertEquals(0, testComboIO.sentPacketData.size)
+
+            tpLayerIO.stop()
+        }
+    }
+
+    @Test
+    fun sendAndReceiveReportAnExceptionWhenTheReceiverNeverRan() {
+        // The scope is cancelled already, so the receiver ends without a recorded reason. This used to
+        // throw a java.lang.Error, which no caller catches, so the app crashed.
+        runBlockingWithWatchdog(10000) {
+            val tpLayerIO = TransportLayer.IO(TestPumpStateStore(), BluetoothAddress(byteArrayListOfInts(1, 2, 3, 4, 5, 6)), TestComboIO()) { }
+            val cancelledScope = CoroutineScope(Job().apply { cancel() })
+            tpLayerIO.start(packetReceiverScope = cancelledScope) { TransportLayer.IO.ReceiverBehavior.FORWARD_PACKET }
+
+            assertFailsWith<TransportLayer.PacketReceiverException> {
+                tpLayerIO.send(TransportLayer.createRequestPairingConnectionPacketInfo())
+            }
+            assertFailsWith<TransportLayer.PacketReceiverException> { tpLayerIO.receive() }
 
             tpLayerIO.stop()
         }

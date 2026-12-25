@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Stvori najave za potrebne ugljikohidrate</string>
     <string name="pref_title_ns_slow_sync">Koristi sporu sinkronizaciju</string>
     <string name="pref_title_ns_allow_client_control">Dopusti upravljanje s klijenta</string>
+    <string name="pref_summary_ns_allow_client_control">Dopušta uparenim klijentima slanje potpisanih naredbi putem Nightscouta. Isključite ako ih želite zaustaviti bez uklanjanja. Dok je uključeno, ovaj telefon drži otvorenu WebSocket vezu s Nightscoutom, što više troši bateriju.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Samo WiFi</string>
     <string name="pref_title_openhumans_charging_only">Samo tijekom punjenja</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Watchface instaliran na satu</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Watchface s komplikacijama</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Prilagođeni Watchface</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Watchface Pregled</string>
     <string name="pref_title_wear_notify_on_smb">Obavijesti pri SMB-u</string>
     <string name="pref_summary_wear_notify_on_smb">Šalje obavijesti na sat kada je isporučen SMB.</string>
     <string name="pref_title_wear_broadcast_data">Emitiraj podatke na sat</string>

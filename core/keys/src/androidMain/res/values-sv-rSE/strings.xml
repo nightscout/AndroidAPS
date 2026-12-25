@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Skapa notiser vid behov av kolhydrater</string>
     <string name="pref_title_ns_slow_sync">Använd långsam synkronisering</string>
     <string name="pref_title_ns_allow_client_control">Tillåt klientstyrning</string>
+    <string name="pref_summary_ns_allow_client_control">Låt parkopplade klienter skicka signerade kommandon via Nightscout. Slå av det för att stoppa dem utan att ta bort dem. Medan det är påslaget håller den här telefonen en WebSocket-anslutning till Nightscout öppen, vilket använder mer batteri.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Endast WiFi</string>
     <string name="pref_title_openhumans_charging_only">Endast vid laddning</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Urtavla installerad på klockan</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Urtavla med komplikationer</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Anpassad urtavla</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Urtavla med översikt</string>
     <string name="pref_title_wear_notify_on_smb">Avisera vid SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Skicka aviseringar till klockan när SMB levereras.</string>
     <string name="pref_title_wear_broadcast_data">Sänd data till klocka</string>

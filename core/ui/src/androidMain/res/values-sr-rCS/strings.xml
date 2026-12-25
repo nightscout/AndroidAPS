@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Petlja pauzirana zbog promene vremena</string>
     <string name="required">req</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Potrebno %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s kasnije</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">spora apsorpcija</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">veoma brzo opada</string>
     <string name="a11y_arrow_double_down">brzo opada</string>
     <string name="a11y_arrow_single_down">opada</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">Aktivna promena profila biće zamenjena</string>
     <string name="scene_conflict_active_running_mode">Aktivni režim rada biće zamenjen</string>
     <string name="scene_conflict_active_scene">Aktivna scena „%1$s“ biće prvo završena</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scena „%1$s“ je aktivna. Promenite to u sceni ili prvo završite scenu.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Privremeni cilj nije postavljen: scena „%1$s“ je aktivna</string>
     <string name="scene_action_tt">Privremeni cilj: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profil: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profil: %1$d%%</string>
@@ -414,6 +419,17 @@
     <string name="scene_duration_indefinite">Neograničeno (ručni završetak)</string>
     <string name="scene_some_actions_failed">Neke radnje nisu uspele</string>
     <string name="scene_no_active">Nema aktivne scene</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Završava se</string>
+    <string name="scene_change_no_end">Ova scena nema kraj, pa kraj ne može da se pomeri.</string>
+    <string name="scene_change_end_not_later">Novi kraj mora biti kasnije od sadašnjeg trenutka.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Privremena</string>
+    <string name="scene_ongoing_needs_end">Privremena scena mora imati kraj.</string>
+    <string name="scene_ongoing_other_started">Prvo je pokrenuta druga scena, pa ništa nije promenjeno.</string>
+    <string name="scene_ongoing_summary">Na neko vreme promenite procenat profila, cilj ili SMB</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Primeni</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Pokreni</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Dok je ne završite</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Nema</string>
     <string name="scene_some_reverts_failed">Neke radnje vraćanja nisu uspele</string>
     <string name="scene_no_profile_store">Skladište profila nije dostupno</string>
     <string name="scene_no_actions">Scena nema radnji</string>
@@ -422,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Glavni uređaj je isključio daljinsko upravljanje. Kontrole scena će ponovo raditi kada se ono ponovo uključi na glavnom uređaju.</string>
     <string name="master_offline_banner">Glavni uređaj nije dostupan. Izmene su onemogućene dok se veza ponovo ne uspostavi.</string>
     <string name="master_control_disabled_banner">Glavni uređaj je isključio daljinsko upravljanje. Izmene su onemogućene dok se ono ponovo ne uključi na glavnom uređaju.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Jednostavni režim je uključen, pa su neka podešavanja skrivena. Možete ga isključiti u odeljku %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Samo čitanje</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Obroci</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Negovatelj</string>
@@ -439,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Otkazivanje privremenog cilja</string>
     <string name="clientcontrol_action_activate_scene">Aktiviranje scene %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Završavanje scene</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Promena scene %1$s</string>
     <string name="clientcontrol_action_update_settings">Ažuriranje podešavanja</string>
     <string name="clientcontrol_action_deliver_bolus">Isporuka bolusa</string>
     <string name="clientcontrol_action_eat_reminder">Promena podsetnika za jelo</string>
@@ -697,6 +715,7 @@
     <string name="uel_running_mode_updarted">REŽIM RADA AŽURIRAN</string>
     <string name="uel_scene_activated">SCENA AKTIVIRANA</string>
     <string name="uel_scene_deactivated">SCENA DEAKTIVIRANA</string>
+    <string name="uel_scene_changed">SCENA PROMENJENA</string>
     <string name="uel_remote_config_changed">PROMENJENA DALJINSKA KONFIGURACIJA</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Donja vrednost privremenog cilja</string>
@@ -712,6 +731,7 @@
     <string name="no_profile_selected">Nijedan profil nije izabran</string>
     <string name="missing_profile_name">Nedostaje naziv profila</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s kopija</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s kopija %2$d</string>
     <string name="profile_not_saved_activate">Profil nije sačuvan. Sačuvajte profil pre aktiviranja.</string>
     <string name="profile_basal_not_compatible_with_pump">Bazalna stopa nije kompatibilna sa trenutnom pumpom i ne može da se aktivira. Smanjite procenat ili prilagodite bazalnu stopu.</string>
     <string name="profile_basal_below_pump_minimum">Bazalna stopa je ispod minimuma trenutne pumpe i ne može da se aktivira. Povećajte procenat ili prilagodite bazalnu stopu.</string>
@@ -885,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Podešavanja izvezena</string>
     <string name="export_result_message_failed">IZVOZ PODEŠAVANJA NIJE USPEO!</string>
+    <string name="export_result_message_cloud_failed">Podešavanja su izvezena lokalno, ali izvoz u cloud skladište NIJE USPEO!</string>
+    <string name="export_result_message_local_failed">Podešavanja su izvezena u cloud skladište, ali lokalni izvoz NIJE USPEO!</string>
     <string name="export_result_message_about_to_expire">Podešavanja izvezena: lozinka će uskoro isteći. Izvezite ručno i ponovo unesite lozinku.</string>
     <string name="export_result_message_expired">Izvoz podešavanja je otkazan: lozinka je istekla. Izvezite ručno i ponovo unesite lozinku!</string>
     <string name="export_result_message_disabled">Upozorenje (automatizacija): izvoz podešavanja nije uključen!</string>
@@ -1080,6 +1102,7 @@
     <string name="label_fat_g">Masti (g)</string>
     <string name="label_protein_g">Proteini (g)</string>
     <string name="label_energy_kj">Energija (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Glavni uređaj nema ovu hranu: %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Podešavanja logova</string>
     <string name="resettodefaults">Vrati na podrazumevano</string>

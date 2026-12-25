@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Το κύκλωμα ανεστάλη λόγω αλλαγής θερινής ώρας</string>
     <string name="required">req</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Απαιτούνται %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s αργότερα</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">αργή απορρόφηση</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">πολύ ταχεία πτώση</string>
     <string name="a11y_arrow_double_down">ταχεία πτώση</string>
     <string name="a11y_arrow_single_down">πτώση</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">Η ενεργή αλλαγή προφίλ θα αντικατασταθεί</string>
     <string name="scene_conflict_active_running_mode">Ο ενεργός τρόπος λειτουργίας θα αντικατασταθεί</string>
     <string name="scene_conflict_active_scene">Το ενεργό σενάριο \"%1$s\" θα τερματιστεί πρώτα</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Το σενάριο \"%1$s\" εκτελείται. Κάντε την αλλαγή μέσα στο σενάριο ή τερματίστε πρώτα το σενάριο.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Ο προσωρινός στόχος δεν ορίστηκε: εκτελείται το σενάριο \"%1$s\"</string>
     <string name="scene_action_tt">Προσωρινός στόχος: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Προφίλ: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Προφίλ: %1$d%%</string>
@@ -414,6 +419,17 @@
     <string name="scene_duration_indefinite">Χωρίς όριο (χειροκίνητος τερματισμός)</string>
     <string name="scene_some_actions_failed">Ορισμένες ενέργειες απέτυχαν</string>
     <string name="scene_no_active">Κανένα ενεργό σενάριο</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Λήγει</string>
+    <string name="scene_change_no_end">Αυτό το σενάριο δεν έχει λήξη, οπότε η λήξη του δεν μπορεί να μετακινηθεί.</string>
+    <string name="scene_change_end_not_later">Η νέα λήξη πρέπει να είναι μετά την τωρινή ώρα.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Σε εξέλιξη</string>
+    <string name="scene_ongoing_needs_end">Ένα σενάριο σε εξέλιξη χρειάζεται λήξη.</string>
+    <string name="scene_ongoing_other_started">Ξεκίνησε πρώτα ένα άλλο σενάριο, οπότε δεν άλλαξε τίποτα.</string>
+    <string name="scene_ongoing_summary">Αλλάξτε για λίγο το ποσοστό προφίλ, τον στόχο ή το SMB</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Εφαρμογή</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Έναρξη</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Μέχρι να το τερματίσετε</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Κανένας</string>
     <string name="scene_some_reverts_failed">Ορισμένες αναιρέσεις απέτυχαν</string>
     <string name="scene_no_profile_store">Δεν υπάρχει διαθέσιμη αποθήκη προφίλ</string>
     <string name="scene_no_actions">Το σενάριο δεν έχει ενέργειες</string>
@@ -422,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Η κύρια συσκευή έχει απενεργοποιήσει τον απομακρυσμένο έλεγχο. Ο έλεγχος των σεναρίων θα λειτουργήσει ξανά όταν ενεργοποιηθεί ξανά στην κύρια συσκευή.</string>
     <string name="master_offline_banner">Η κύρια συσκευή δεν είναι προσβάσιμη. Η επεξεργασία είναι απενεργοποιημένη μέχρι να αποκατασταθεί η σύνδεση.</string>
     <string name="master_control_disabled_banner">Η κύρια συσκευή απενεργοποίησε τον απομακρυσμένο έλεγχο. Η επεξεργασία είναι απενεργοποιημένη μέχρι να ενεργοποιηθεί ξανά στην κύρια συσκευή.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Η απλή λειτουργία είναι ενεργή, γι\' αυτό κάποιες ρυθμίσεις δεν εμφανίζονται. Μπορείτε να την απενεργοποιήσετε στην ενότητα %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Μόνο ανάγνωση</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Γεύματα</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Φροντιστής</string>
@@ -439,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Ακύρωση προσωρινού στόχου</string>
     <string name="clientcontrol_action_activate_scene">Ενεργοποίηση σεναρίου %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Λήξη σεναρίου</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Αλλαγή σεναρίου %1$s</string>
     <string name="clientcontrol_action_update_settings">Ενημέρωση ρυθμίσεων</string>
     <string name="clientcontrol_action_deliver_bolus">Χορήγηση bolus</string>
     <string name="clientcontrol_action_eat_reminder">Αλλαγή υπενθύμισης φαγητού</string>
@@ -697,6 +715,7 @@
     <string name="uel_running_mode_updarted">ΤΡΟΠΟΣ ΛΕΙΤΟΥΡΓΙΑΣ ΕΝΗΜΕΡΩΘΗΚΕ</string>
     <string name="uel_scene_activated">ΣΕΝΑΡΙΟ ΕΝΕΡΓΟΠΟΙΗΘΗΚΕ</string>
     <string name="uel_scene_deactivated">ΣΕΝΑΡΙΟ ΑΠΕΝΕΡΓΟΠΟΙΗΘΗΚΕ</string>
+    <string name="uel_scene_changed">ΣΕΝΑΡΙΟ ΑΛΛΑΞΕ</string>
     <string name="uel_remote_config_changed">ΑΛΛΑΓΗ ΑΠΟΜΑΚΡΥΣΜΕΝΩΝ ΡΥΘΜΙΣΕΩΝ</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Κάτω τιμή προσωρινού στόχου</string>
@@ -712,6 +731,7 @@
     <string name="no_profile_selected">Δεν επιλέχθηκε προφίλ</string>
     <string name="missing_profile_name">Λείπει το όνομα προφίλ</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s αντίγραφο</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s αντίγραφο %2$d</string>
     <string name="profile_not_saved_activate">Το προφίλ δεν αποθηκεύτηκε. Αποθηκεύστε το προφίλ πριν την ενεργοποίηση.</string>
     <string name="profile_basal_not_compatible_with_pump">Ο βασικός ρυθμός δεν είναι συμβατός με την τρέχουσα αντλία και δεν μπορεί να ενεργοποιηθεί. Μειώστε το ποσοστό ή προσαρμόστε τον βασικό ρυθμό.</string>
     <string name="profile_basal_below_pump_minimum">Ο βασικός ρυθμός είναι κάτω από το ελάχιστο της τρέχουσας αντλίας και δεν μπορεί να ενεργοποιηθεί. Αυξήστε το ποσοστό ή προσαρμόστε τον βασικό ρυθμό.</string>
@@ -885,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Έγινε εξαγωγή ρυθμίσεων</string>
     <string name="export_result_message_failed">ΑΠΟΤΥΧΙΑ εξαγωγής ρυθμίσεων!</string>
+    <string name="export_result_message_cloud_failed">Οι ρυθμίσεις εξήχθησαν τοπικά, αλλά η εξαγωγή στο cloud ΑΠΕΤΥΧΕ!</string>
+    <string name="export_result_message_local_failed">Οι ρυθμίσεις εξήχθησαν στο cloud, αλλά η τοπική εξαγωγή ΑΠΕΤΥΧΕ!</string>
     <string name="export_result_message_about_to_expire">Έγινε εξαγωγή ρυθμίσεων: ο κωδικός λήγει σύντομα. Κάντε χειροκίνητη εξαγωγή και εισάγετε (ξανά) τον κωδικό.</string>
     <string name="export_result_message_expired">Η εξαγωγή ρυθμίσεων ακυρώθηκε: ο κωδικός έληξε. Κάντε εξαγωγή χειροκίνητα και εισάγετε ξανά τον κωδικό!</string>
     <string name="export_result_message_disabled">Προειδοποίηση (αυτοματισμός): Η εξαγωγή ρυθμίσεων είναι απενεργοποιημένη!</string>
@@ -1077,6 +1099,7 @@
     <string name="label_fat_g">Λιπαρά (g)</string>
     <string name="label_protein_g">Πρωτεΐνη (g)</string>
     <string name="label_energy_kj">Ενέργεια (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Η κύρια συσκευή δεν έχει το τρόφιμο %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Ρυθμίσεις καταγραφής</string>
     <string name="resettodefaults">Επαναφορά προεπιλογών</string>

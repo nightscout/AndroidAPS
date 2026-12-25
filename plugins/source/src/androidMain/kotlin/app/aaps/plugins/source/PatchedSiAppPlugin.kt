@@ -2,6 +2,7 @@ package app.aaps.plugins.source
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.aaps.core.data.model.GV
@@ -25,6 +26,8 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.workflow.LoggingWorker
 import app.aaps.core.objects.workflow.MetroWorkerCreator
 import app.aaps.core.ui.compose.icons.IcGenericCgm
+import app.aaps.core.utils.receivers.DataInbox
+import app.aaps.core.utils.receivers.Inbox
 import app.aaps.plugins.source.cgmapps.CgmAppCatalog
 import app.aaps.plugins.source.cgmapps.CgmApps
 import app.aaps.plugins.source.cgmapps.calibrationMode
@@ -38,6 +41,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
@@ -85,7 +89,8 @@ class PatchedSiAppPlugin(
         aapsLogger: AAPSLogger,
         fabricPrivacy: FabricPrivacy,
         private val patchedSIAppPlugin: PatchedSiAppPlugin,
-        private val persistenceLayer: PersistenceLayer
+        private val persistenceLayer: PersistenceLayer,
+        private val dataInbox: DataInbox
     ) : LoggingWorker(context, params, Dispatchers.IO, aapsLogger, fabricPrivacy) {
 
         /**
@@ -98,13 +103,15 @@ class PatchedSiAppPlugin(
             override fun create(context: Context, params: WorkerParameters): PatchedSiAppWorker
         }
 
+        override suspend fun doWorkAndLog(): Result =
+            dataInbox.processAll(PatchedSiAppInbox, patchedSIAppPlugin.isEnabled(), aapsLogger) { processBundle(it) }
+
         @SuppressLint("CheckResult")
-        override suspend fun doWorkAndLog(): Result {
+        private suspend fun processBundle(bundle: Bundle): Result {
             var ret = Result.success()
-            if (!patchedSIAppPlugin.isEnabled()) return Result.success(workDataOf("Result" to "Plugin not enabled"))
-            val collection = inputData.getString("collection") ?: return Result.failure(workDataOf("Error" to "missing collection"))
+            val collection = bundle.getString("collection") ?: return Result.failure(workDataOf("Error" to "missing collection"))
             if (collection == "entries") {
-                val data = inputData.getString("data")
+                val data = bundle.getString("data")
                 aapsLogger.debug(LTag.BGSOURCE, "Received SI App Data $data")
                 if (!data.isNullOrEmpty()) {
                     try {
@@ -128,6 +135,9 @@ class PatchedSiAppPlugin(
                         }
                         try {
                             persistenceLayer.insertCgmSourceData(Sources.SiBionic, glucoseValues, emptyList(), null)
+                        } catch (e: CancellationException) {
+                            // The inbox puts this data back for the next run.
+                            throw e
                         } catch (e: Exception) {
                             ret = Result.failure(workDataOf("Error" to e.toString()))
                         }
@@ -143,3 +153,5 @@ class PatchedSiAppPlugin(
         }
     }
 }
+
+object PatchedSiAppInbox : Inbox<Bundle>("si-app-bg", PatchedSiAppPlugin.PatchedSiAppWorker::class.java)

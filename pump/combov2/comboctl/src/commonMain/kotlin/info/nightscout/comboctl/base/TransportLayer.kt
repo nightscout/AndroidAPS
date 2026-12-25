@@ -832,7 +832,7 @@ object TransportLayer {
             }
 
             if (!receiverIsOK())
-                throw Error("Packet receiver channel failed for unknown reason")
+                throw receiverStoppedException()
 
             sendInternal(packetInfo)
         }
@@ -874,7 +874,7 @@ object TransportLayer {
             }
 
             if (!receiverIsOK())
-                throw Error("Packet receiver channel failed for unknown reason")
+                throw receiverStoppedException()
 
             logger(LogLevel.VERBOSE) {
                 if (expectedCommand == null)
@@ -899,6 +899,20 @@ object TransportLayer {
          *************************************/
 
         private fun receiverIsOK() = packetReceiverJob?.isActive == true
+
+        /**
+         * The reason to report when the receiver is no longer running.
+         *
+         * The recorded exception is read again here. The receiver runs in another coroutine, so it can
+         * fail and end between the first look at that exception and the [receiverIsOK] check. There is no
+         * recorded exception if the scope of the receiver was cancelled before the receiver started.
+         *
+         * This must not be an `Error`. The callers handle a failed connection by catching exceptions, so
+         * an `Error` would crash the app.
+         */
+        private fun receiverStoppedException(): PacketReceiverException =
+            lastPacketReceiverException
+                ?: PacketReceiverException(ComboException("Packet receiver is not running and recorded no reason"))
 
         private fun startInternal(
             packetReceiverScope: CoroutineScope,

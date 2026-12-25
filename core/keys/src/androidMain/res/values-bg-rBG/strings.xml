@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Създавай съобщения при нужда от въглехидрати</string>
     <string name="pref_title_ns_slow_sync">Използвай бавна синхронизация</string>
     <string name="pref_title_ns_allow_client_control">Позволи контрол от клиенти</string>
+    <string name="pref_summary_ns_allow_client_control">Позволява на свързаните клиенти да изпращат подписани команди през Nightscout. Изключете го, за да ги спрете, без да ги премахвате. Докато е включено, този телефон поддържа отворена WebSocket връзка с Nightscout, което изразходва повече батерия.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Само с WiFi</string>
     <string name="pref_title_openhumans_charging_only">Само когато телефонът се зарежда</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Циферблат, инсталиран на часовника</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Циферблат с усложнения</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Персонализиран Watchface</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Циферблат с общ преглед</string>
     <string name="pref_title_wear_notify_on_smb">Нотификация при SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Показвай нотификация при пускане на SMB.</string>
     <string name="pref_title_wear_broadcast_data">Изпращай данни към часовник</string>

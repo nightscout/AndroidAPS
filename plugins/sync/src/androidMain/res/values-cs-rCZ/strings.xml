@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Zablokováno možností nabíjení</string>
     <string name="blocked_by_connectivity">Zablokováno možností připojení</string>
     <string name="no_connectivity">Žádné připojení</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s není podporován. Aktualizujte Nightscout na verzi %2$s nebo novější.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autorizovaní klienti</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout je nastaven a telefon je spárován. Hlavní telefon jej zobrazí jako aktivní, jakmile bude připojen.</string>
     <string name="client_setup_done_ns_only">Nightscout je nastaven. Chcete-li ovládat hlavní zařízení z tohoto telefonu, také jej spárujte.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS nyní používá Nightscout novým způsobem. Tento telefon do Nightscoutu pouze nahrává. Už nepřijímá ošetření, dočasné cíle ani změny profilu zadané v Nightscoutu nebo jinými aplikacemi. Chcete-li provádět změny z jiného telefonu, použijte AAPSClient s ovládáním z klienta (nastavení NSClient → Vzdálené ovládání → Povolit ovládání z klienta). Plná synchronizace načte pouze data, která zapsal AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS nyní používá Nightscout novým způsobem. Změny provedené v této aplikaci se do hlavního zařízení dostanou pouze přes ovládání z klienta. Spárujte tento telefon s hlavním zařízením (Spravovat → Párovat s hlavním zařízením) a na hlavním zařízení zapněte Povolit ovládání z klienta.</string>
     <string name="clientcontrol_orphan_notification">Hlavní zařízení již toto zařízení nerozpoznává. Otevřete Spravovat → Párování pro opětovné párování.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">Adresa URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Plná synchronizace</string>
     <string name="full_sync_comment">Úplná synchronizace? Může to trvat mnoho hodin a dokud neskončí, neuvidíte v NS nová data.</string>
     <string name="ns_alarm_options">Nastavení alarmů</string>
+    <string name="ns_alarms_need_websocket">Funguje pouze tehdy, když je zapnuté ovládání z klienta nebo když je zdrojem glykémie Nightscout. Jen tehdy telefon udržuje připojení WebSocket k Nightscoutu.</string>
     <string name="ns_remote_control_options">Vzdálené ovládání</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Pokud je tato možnost povolena, data budou nahrávána na testovací servery, nikoli na běžné</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Nastavení vlastního ciferníku</string>
     <string name="wear_custom_watchface">Vlastní ciferník: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instalace…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Hodinky zobrazují ciferník s komplikacemi. Vyberte vlastní ciferník pro zobrazení %1$s ve hodinkách.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Na hodinkách</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Chcete-li použít tento ciferník, aktualizujte AAPS na hodinkách</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Použít na hodinkách</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Ciferník, který načtete níže. Vyberte si návrh od komunity nebo si vytvořte vlastní. Na hodinkách ho nelze měnit.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Všechna vaše data na první pohled: graf glykémie, glykémie, IOB, COB, bazál a další v pozicích pro komplikace AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Jednoduchý a dobře čitelný, jako přehled v AAPS: kruh glykémie, IOB, COB a co smyčka dělá s inzulínem.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Na hodinkách je zobrazen %1$s. Chcete-li na hodinkách vidět %2$s, vyberte Vlastní ciferník.</string>
     <string name="wear_pushed_watchface_confirm_title">Změnit ciferník na hodinkách?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s nahradí %2$s na hodinkách.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s nahradí %2$s na hodinkách. Komplikace, které jste změnili v editoru hodinek, se vrátí do výchozích hodnot.</string>

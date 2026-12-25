@@ -731,6 +731,7 @@
     <string name="no_profile_selected">Nessun profilo selezionato</string>
     <string name="missing_profile_name">Nome profilo mancante</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">Copia %1$s</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s copia %2$d</string>
     <string name="profile_not_saved_activate">Profilo non salvato. Salva il profilo prima di attivarlo.</string>
     <string name="profile_basal_not_compatible_with_pump">La velocità basale non è compatibile col micro attuale e non può essere attivata. Riduci la percentuale o regola la velocità basale.</string>
     <string name="profile_basal_below_pump_minimum">La velocità basale è sotto il minimo del micro attuale e non può essere attivata. Aumenta la percentuale o regola la velocità basale.</string>

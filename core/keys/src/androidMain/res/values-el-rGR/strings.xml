@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Ανακοινώσεις από απαιτούμενους υδατάνθρακες</string>
     <string name="pref_title_ns_slow_sync">Αργός συγχρονισμός</string>
     <string name="pref_title_ns_allow_client_control">Να επιτρέπεται ο έλεγχος από πελάτες</string>
+    <string name="pref_summary_ns_allow_client_control">Επιτρέπει στους συζευγμένους πελάτες να στέλνουν υπογεγραμμένες εντολές μέσω του Nightscout. Απενεργοποιήστε το για να τους σταματήσετε χωρίς να τους αφαιρέσετε. Όσο είναι ενεργό, αυτό το τηλέφωνο κρατά ανοιχτή μια σύνδεση WebSocket με το Nightscout, και αυτό καταναλώνει περισσότερη μπαταρία.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Μόνο με WiFi</string>
     <string name="pref_title_openhumans_charging_only">Μόνο κατά τη φόρτιση</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Watchface εγκατεστημένο στο ρολόι</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Watchface με Complications</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Προσαρμοσμένο Watchface</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Watchface Επισκόπησης</string>
     <string name="pref_title_wear_notify_on_smb">Ειδοποίηση για SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Αποστολή ειδοποιήσεων στο ρολόι όταν χορηγείται SMB.</string>
     <string name="pref_title_wear_broadcast_data">Μετάδοση δεδομένων στο ρολόι</string>

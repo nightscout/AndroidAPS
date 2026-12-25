@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Bị chặn bởi tùy chọn sạc pin</string>
     <string name="blocked_by_connectivity">Bị chặn bởi tùy chọn kết nối</string>
     <string name="no_connectivity">Không có kết nối</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s không được hỗ trợ. Hãy cập nhật Nightscout lên phiên bản %2$s hoặc mới hơn.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Thiết bị được ủy quyền</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout đã được thiết lập và điện thoại đã được ghép đôi. Thiết bị chính sẽ hiển thị điện thoại là đang hoạt động khi điện thoại kết nối.</string>
     <string name="client_setup_done_ns_only">Nightscout đã được thiết lập. Để điều khiển thiết bị chính từ điện thoại này, hãy ghép đôi điện thoại.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS hiện sử dụng Nightscout theo cách mới. Điện thoại này chỉ tải dữ liệu lên Nightscout. Điện thoại không còn nhận các mục điều trị, mục tiêu tạm thời hoặc chuyển đổi cấu hình được nhập trong Nightscout hay bởi ứng dụng khác. Để thực hiện thay đổi từ điện thoại khác, hãy dùng AAPSClient với tính năng Điều khiển từ thiết bị khách (Cài đặt NSClient → Điều khiển từ xa → Cho phép thiết bị phụ điều khiển). Đồng bộ toàn bộ chỉ lấy dữ liệu do AAPS ghi.</string>
+    <string name="nsclient_sync_changed_client">AAPS hiện sử dụng Nightscout theo cách mới. Các thay đổi trong ứng dụng này chỉ đến được thiết bị chính thông qua tính năng Điều khiển từ thiết bị khách. Hãy ghép đôi điện thoại này với thiết bị chính (Quản lý → Ghép đôi với thiết bị chính) và bật Cho phép thiết bị phụ điều khiển trên thiết bị chính.</string>
     <string name="clientcontrol_orphan_notification">Thiết bị chính AAPS không còn nhận diện thiết bị này. Mở Quản lý → Ghép đôi với thiết bị chính để ghép đôi lại.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Đồng bộ toàn bộ</string>
     <string name="full_sync_comment">Đồng bộ hóa toàn bộ? Quá trình này có thể mất nhiều giờ. Trong thời gian đồng bộ chưa hoàn tất, bạn sẽ không thấy dữ liệu mới trên NS.</string>
     <string name="ns_alarm_options">Tùy chọn cảnh báo</string>
+    <string name="ns_alarms_need_websocket">Chỉ hoạt động khi tính năng Điều khiển từ thiết bị khách đang bật hoặc Nightscout là nguồn đường huyết. Chỉ khi đó điện thoại mới giữ kết nối WebSocket với Nightscout.</string>
     <string name="ns_remote_control_options">Điều khiển từ xa</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Nếu bật, dữ liệu tải lên sẽ được gửi đến máy chủ thử nghiệm thay vì máy chủ chính thức</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Cài đặt mặt đồng hồ tùy chỉnh</string>
     <string name="wear_custom_watchface">Mặt đồng hồ tùy chỉnh: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Đang cài đặt…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Đồng hồ đang hiển thị mặt đồng hồ có Tiện ích. Chọn Mặt đồng hồ tùy chỉnh để xem %1$s trên đồng hồ.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Đang dùng trên đồng hồ</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Cập nhật AAPS trên đồng hồ để dùng mặt đồng hồ này</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Dùng trên đồng hồ</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Mặt đồng hồ bạn tải bên dưới. Chọn một thiết kế từ cộng đồng hoặc tự tạo thiết kế riêng. Không thể thay đổi trên đồng hồ.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Xem nhanh toàn bộ dữ liệu của bạn: biểu đồ BG, đường huyết, IOB, COB, liều basal và nhiều dữ liệu khác trong các ô Tiện ích của AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Đơn giản và dễ đọc, giống màn hình tổng quan của AAPS: vòng tròn BG, IOB, COB và cách vòng lặp đang điều chỉnh insulin.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Đồng hồ đang hiển thị %1$s. Chọn Mặt đồng hồ tùy chỉnh để xem %2$s trên đồng hồ.</string>
     <string name="wear_pushed_watchface_confirm_title">Thay đổi mặt đồng hồ trên đồng hồ?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s sẽ thay thế cho %2$s hiện tại trên đồng hồ.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s sẽ thay thế %2$s trên đồng hồ. Các tiện ích bạn đã thay đổi trong trình chỉnh sửa mặt đồng hồ sẽ trở về cài đặt mặc định.</string>

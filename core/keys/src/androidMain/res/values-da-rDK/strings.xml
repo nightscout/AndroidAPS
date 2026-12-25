@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Opret meddelelser ved behov for kulhydrater</string>
     <string name="pref_title_ns_slow_sync">Brug langsom synkronisering</string>
     <string name="pref_title_ns_allow_client_control">Tillad styring fra klienter</string>
+    <string name="pref_summary_ns_allow_client_control">Lad parrede klienter sende signerede kommandoer via Nightscout. Slå det fra for at stoppe dem uden at fjerne dem. Mens det er slået til, holder denne telefon en WebSocket-forbindelse til Nightscout åben, og det bruger mere batteri.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Kun WiFi</string>
     <string name="pref_title_openhumans_charging_only">Kun under opladning</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Urskive installeret på uret</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Urskive med komplikationer</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Brugerdefineret urskive</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Urskive med oversigt</string>
     <string name="pref_title_wear_notify_on_smb">Giv besked ved SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Send notifikationer til uret, når der er givet SMB.</string>
     <string name="pref_title_wear_broadcast_data">Udsend data til ur</string>

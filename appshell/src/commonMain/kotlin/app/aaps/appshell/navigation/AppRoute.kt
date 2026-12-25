@@ -84,7 +84,7 @@ sealed class AppRoute(val route: String) {
         fun createRoute(carbs: Int? = null, notes: String? = null): String {
             val params = buildList {
                 carbs?.let { add("carbs=$it") }
-                notes?.let { add("notes=$it") }
+                notes?.let { add("notes=${encodeRouteText(it)}") }
             }
             return if (params.isEmpty()) "wizard_dialog"
             else "wizard_dialog?${params.joinToString("&")}"
@@ -139,5 +139,20 @@ sealed class AppRoute(val route: String) {
     data object ScanMasterQr : AppRoute("scan_master_qr?wizard={wizard}") {
 
         fun createRoute(fromSetupWizard: Boolean = false) = if (fromSetupWizard) "scan_master_qr?wizard=true" else "scan_master_qr"
+    }
+}
+
+/**
+ * Percent-encodes free text for a navigation route.
+ *
+ * A route is read like a URL. Without the encoding, a line break in the text means that no destination
+ * matches and the app crashes, and `&` or `#` cuts the text. Navigation decodes the value again.
+ */
+internal fun encodeRouteText(text: String): String = buildString {
+    text.encodeToByteArray().forEach { byte ->
+        val code = byte.toInt() and 0xFF
+        val char = code.toChar()
+        if (char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in "-_.~") append(char)
+        else append('%').append(code.toString(16).uppercase().padStart(2, '0'))
     }
 }

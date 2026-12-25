@@ -2,6 +2,7 @@ package app.aaps.plugins.source.instara
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.aaps.core.data.configuration.Constants
@@ -30,11 +31,14 @@ import app.aaps.core.objects.workflow.LoggingWorker
 import app.aaps.core.objects.workflow.MetroWorkerCreator
 import app.aaps.core.ui.compose.icons.IcGenericCgm
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.utils.receivers.DataInbox
+import app.aaps.core.utils.receivers.Inbox
 import app.aaps.plugins.source.AbstractBgSourcePlugin
 import app.aaps.plugins.source.cgmapps.CgmAppCatalog
 import app.aaps.plugins.source.cgmapps.CgmApps
 import app.aaps.plugins.source.cgmapps.calibrationMode
 import app.aaps.plugins.source.compose.BgSourceComposeContent
+import app.aaps.plugins.source.processAll
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -44,6 +48,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
@@ -123,7 +128,8 @@ class InstaraPlugin(
         // Request Overview refresh after successful insert/update.
         private val rxBus: RxBus,
         // Persist per-device Instara meta into preferences
-        private val preferences: Preferences
+        private val preferences: Preferences,
+        private val dataInbox: DataInbox
     ) : LoggingWorker(context, params, Dispatchers.IO, aapsLogger, fabricPrivacy) {
 
         /**
@@ -222,13 +228,14 @@ class InstaraPlugin(
             preferences.put(InstaraStringKey.DeviceMetaJson, root.toString())
         }
 
-        @SuppressLint("CheckResult")
-        override suspend fun doWorkAndLog(): Result {
-            var ret = Result.success()
-            if (!instaraPlugin.isEnabled()) return Result.success(workDataOf("Result" to "Plugin not enabled"))
+        override suspend fun doWorkAndLog(): Result =
+            dataInbox.processAll(InstaraInbox, instaraPlugin.isEnabled(), aapsLogger) { processBundle(it) }
 
+        @SuppressLint("CheckResult")
+        private suspend fun processBundle(bundle: Bundle): Result {
+            var ret = Result.success()
             try {
-                val rawData = inputData.getString("data") ?: return Result.failure(workDataOf("Error" to "missing data"))
+                val rawData = bundle.getString("data") ?: return Result.failure(workDataOf("Error" to "missing data"))
                 val jsonArray = JSONArray(rawData)
                 aapsLogger.debug(LTag.BGSOURCE, "Instara CGM batch size: ${jsonArray.length()}")
 
@@ -391,6 +398,9 @@ class InstaraPlugin(
             } catch (e: JSONException) {
                 aapsLogger.error("Exception: ", e)
                 ret = Result.failure(workDataOf("Error" to e.toString()))
+            } catch (e: CancellationException) {
+                // The inbox puts this data back for the next run.
+                throw e
             } catch (t: Throwable) {
                 ret = Result.failure(workDataOf("Error" to t.toString()))
             }
@@ -405,3 +415,5 @@ class InstaraPlugin(
         }
     }
 }
+
+object InstaraInbox : Inbox<Bundle>("instara-bg", InstaraPlugin.InstaraWorker::class.java)

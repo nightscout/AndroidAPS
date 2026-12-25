@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Создавать оповещения о необходимых углеводах</string>
     <string name="pref_title_ns_slow_sync">Использовать медленную синхронизацию</string>
     <string name="pref_title_ns_allow_client_control">Разрешить управление с клиента</string>
+    <string name="pref_summary_ns_allow_client_control">Разрешить сопряженным клиентам отправлять подписанные команды через Nightscout. Выключите, чтобы остановить их, не удаляя клиентов. Пока это включено, телефон постоянно держит соединение WebSocket с Nightscout, и батарея расходуется быстрее.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Только Wi-Fi</string>
     <string name="pref_title_openhumans_charging_only">Только при зарядке</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Циферблат, установленный на часах</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Циферблат из дополнений</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Пользовательский циферблат</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Циферблат «Главный экран»</string>
     <string name="pref_title_wear_notify_on_smb">Уведомлять о SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Отправлять уведомления на часы при введении SMB.</string>
     <string name="pref_title_wear_broadcast_data">Передавать данные на часы</string>

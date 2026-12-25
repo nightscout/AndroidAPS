@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Bloquejat per les opcions de càrrega</string>
     <string name="blocked_by_connectivity">Bloquejat per les opcions de connectivitat</string>
     <string name="no_connectivity">Sense connectivitat</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s no és compatible. Actualitzeu Nightscout a la versió %2$s o posterior.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clients autoritzats</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout està configurat i el telèfon està emparellat. El principal el mostra com a actiu quan s\'ha connectat.</string>
     <string name="client_setup_done_ns_only">Nightscout està configurat. Per controlar el principal des d\'aquest telèfon, emparelleu-lo també.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">Ara AAPS fa servir Nightscout d\'una manera nova. Aquest telèfon només envia dades a Nightscout. Ja no agafa els tractaments, els objectius temporals ni els canvis de perfil introduïts a Nightscout o per altres aplicacions. Per fer canvis des d\'un altre telèfon, feu servir AAPSClient amb el control des de clients (Configuració de NSClient → Control remot → Permetre el control des dels clients). La sincronització completa només agafa les dades que ha escrit AAPS.</string>
+    <string name="nsclient_sync_changed_client">Ara AAPS fa servir Nightscout d\'una manera nova. Els canvis fets en aquesta aplicació només arriben al dispositiu principal a través del control des de clients. Emparelleu aquest telèfon amb el dispositiu principal (Gestionar → Emparellar amb el dispositiu principal) i activeu Permetre el control des dels clients al dispositiu principal.</string>
     <string name="clientcontrol_orphan_notification">L\'AAPS principal ja no reconeix aquest dispositiu. Obriu el full Gestionar → Emparellar amb el principal per tornar a emparellar-lo.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Sincronització completa</string>
     <string name="full_sync_comment">Sincronització completa? Pot trigar moltes hores i, fins que no acabi, no veureu dades noves a NS.</string>
     <string name="ns_alarm_options">Configuració alarmes</string>
+    <string name="ns_alarms_need_websocket">Només funciona quan el control des de clients està activat o Nightscout és l\'origen de glucèmia. Només en aquests casos el telèfon manté una connexió WebSocket amb Nightscout.</string>
     <string name="ns_remote_control_options">Control remot</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Si està activat, les dades s\'enviaran als servidors de prova en lloc dels habituals</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Configuració del watchface personalitzat</string>
     <string name="wear_custom_watchface">Watchface personalitzat: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instal·lant…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">El rellotge mostra el watchface de complicacions. Seleccioneu el watchface personalitzat per veure %1$s al rellotge.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Al rellotge</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Actualitzeu AAPS al rellotge per utilitzar aquest watchface</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Utilitzar al rellotge</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">El watchface que carregueu a continuació. Trieu un disseny de la comunitat o feu-ne un de propi. No es pot modificar al rellotge.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Totes les vostres dades d\'un cop d\'ull: gràfic de glucèmia, glucèmia, IOB, COB, basal i més a les posicions de complicacions d\'AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Senzill i fàcil de llegir, com el resum d\'AAPS: el cercle de glucèmia, IOB, COB i què fa el llaç amb la insulina.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">El rellotge mostra el %1$s. Seleccioneu Watchface personalitzat per veure %2$s al rellotge.</string>
     <string name="wear_pushed_watchface_confirm_title">Canviar el watchface del rellotge?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s substituirà %2$s al rellotge.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s substituirà %2$s al rellotge. Les complicacions que heu canviat a l\'editor del watchface tornaran als valors per defecte.</string>

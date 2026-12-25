@@ -167,6 +167,38 @@
     <string name="omnipod_common_less_than_a_minute_ago">قبل أقل من دقيقة</string>
     <string name="omnipod_common_composite_time">%1$s و %2$s</string>
     <string name="omnipod_common_time_ago">منذ %1$s</string>
+    <plurals name="omnipod_common_minutes">
+        <item quantity="zero">%1$d دقائق</item>
+        <item quantity="one">%1$d دقيقة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%1$d دقائق</item>
+        <item quantity="many">%1$d دقيقة</item>
+        <item quantity="other">%1$d دقيقة</item>
+    </plurals>
+    <plurals name="omnipod_common_hours">
+        <item quantity="zero">%1$d ساعة</item>
+        <item quantity="one">ساعة واحدة</item>
+        <item quantity="two">ساعتان</item>
+        <item quantity="few">%1$d ساعات</item>
+        <item quantity="many">%1$d ساعة</item>
+        <item quantity="other">%1$d ساعة</item>
+    </plurals>
+    <plurals name="omnipod_common_days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يوماً</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <plurals name="omnipod_common_pod_alerts">
+        <item quantity="zero">تنبيهات المضخة اللاصقة: %1$s</item>
+        <item quantity="one">تنبيه المضخة اللاصقة: %1$s</item>
+        <item quantity="two">تنبيهات المضخة اللاصقة: %1$s</item>
+        <item quantity="few">تنبيهات المضخة اللاصقة: %1$s</item>
+        <item quantity="many">تنبيهات المضخة اللاصقة: %1$s</item>
+        <item quantity="other">تنبيهات المضخة اللاصقة: %1$s</item>
+    </plurals>
     <string name="omnipod_common_overview_pod_hard_end_date">الإيقاف النهائي للمضخة اللاصقة</string>
     <string name="omnipod_common_overview_pod_hard_end_value" comment="%1$s=date and time when the pod stops delivering insulin, %2$s=time left until then. Example: 21.10.2026 18:34 (17m remaining)">%1$s (%2$s)</string>
     <!-- Omnipod - History -->

@@ -131,6 +131,7 @@
     <string name="taskname">Όνομα εργασίας</string>
     <string name="edit_short">Επεξεργασία</string>
     <string name="preconditions">Προϋποθέσεις:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Σταμάτησε, δεν είναι αληθής τώρα: %1$s</string>
     <string name="user_action">Ενέργεια χρήστη</string>
     <string name="system_automation">Αυτοματισμός συστήματος</string>
     <string name="run_automations">Εκτέλεση αυτοματισμών</string>

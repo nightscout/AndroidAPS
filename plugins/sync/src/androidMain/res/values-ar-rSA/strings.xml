@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">محظور بواسطة خيارات الشحن</string>
     <string name="blocked_by_connectivity">محظور بواسطة خيارات الاتصال</string>
     <string name="no_connectivity">لا يوجد اتصال</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">إصدار Nightscout %1$s غير مدعوم. قم بتحديث Nightscout إلى الإصدار %2$s أو أحدث.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">العملاء المصرح لهم</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">تم إعداد Nightscout واقتران الهاتف. يعرضه الجهاز الرئيسي كنشط بمجرد اتصاله.</string>
     <string name="client_setup_done_ns_only">تم إعداد Nightscout. للتحكم في الجهاز الرئيسي من هذا الهاتف، قم بإقرانه أيضا.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">يستخدم AAPS الآن Nightscout بطريقة جديدة. هذا الهاتف يرفع البيانات إلى Nightscout فقط، ولم يعد يأخذ العلاجات أو الأهداف المؤقتة أو تغييرات الملف الشخصي المدخلة في Nightscout أو بواسطة تطبيقات أخرى. لإجراء تغييرات من هاتف آخر، استخدم AAPSClient مع التحكم من العميل (إعدادات NSClient ← التحكم عن بعد ← السماح بالتحكم من العميل). لا تأخذ المزامنة الكاملة إلا البيانات التي كتبها AAPS.</string>
+    <string name="nsclient_sync_changed_client">يستخدم AAPS الآن Nightscout بطريقة جديدة. التغييرات التي تتم في هذا التطبيق لا تصل إلى الجهاز الرئيسي إلا عبر التحكم من العميل. قم بإقران هذا الهاتف بالجهاز الرئيسي (إدارة ← الاقتران بالجهاز الرئيسي)، وفعّل \"السماح بالتحكم من العميل\" على الجهاز الرئيسي.</string>
     <string name="clientcontrol_orphan_notification">لم يعد AAPS على الجهاز الرئيسي يتعرف على هذا الجهاز. افتح شاشة الإدارة ← \"الاقتران مع الجهاز الرئيسي\" لإعادة الاقتران.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">الرابط (URL):</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">المزامنة الكاملة</string>
     <string name="full_sync_comment">مزامنة كاملة؟ قد يستغرق ذلك عدة ساعات وحتى ينتهي لن ترى بيانات جديدة في Nightscout.</string>
     <string name="ns_alarm_options">خيارات الإنذار</string>
+    <string name="ns_alarms_need_websocket">يعمل فقط عندما يكون التحكم من العميل مفعّلًا أو يكون Nightscout هو مصدر سكر الدم. في هاتين الحالتين فقط يُبقي الهاتف اتصال WebSocket مع Nightscout.</string>
     <string name="ns_remote_control_options">التحكم عن بعد</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">إذا تم تفعيله، سيتم الرفع إلى خوادم الاختبار بدلا من الخوادم العادية</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">إعدادات واجهة الساعة المخصصة</string>
     <string name="wear_custom_watchface">واجهة الساعة المخصصة: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">جاري التثبيت…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">تعرض الساعة واجهة العناصر (Complications). اختر واجهة الساعة المخصصة لرؤية %1$s على الساعة.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">على الساعة</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">قم بتحديث AAPS على الساعة لاستخدام واجهة الساعة هذه</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">استخدام على الساعة</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">واجهة الساعة التي تقوم بتحميلها أدناه. اختر تصميما من المجتمع أو أنشئ تصميمك الخاص. لا يمكن تغييرها على الساعة.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">كل بياناتك في لمحة: الرسم البياني لسكر الدم، الغلوكوز، الأنسولين النشط IOB، الكربوهيدرات المتبقية COB، الأنسولين القاعدي والمزيد في فتحات عناصر واجهة الساعة من AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">بسيطة وسهلة القراءة، مثل النظرة العامة في AAPS: دائرة سكر الدم، الأنسولين النشط IOB، الكربوهيدرات المتبقية COB وما تفعله الحلقة بالأنسولين.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">تعرض الساعة الآن: %1$s. اختر \"واجهة ساعة مخصصة\" لرؤية %2$s على الساعة.</string>
     <string name="wear_pushed_watchface_confirm_title">تغيير واجهة الساعة على الساعة؟</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">ستحل %1$s محل %2$s على الساعة.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">ستحل %1$s محل %2$s على الساعة. ستعود عناصر واجهة الساعة (Complications) التي غيرتها في محرر واجهة الساعة إلى الإعدادات الافتراضية.</string>

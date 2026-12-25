@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">A töltési beállítások miatt blokkolva</string>
     <string name="blocked_by_connectivity">A kapcsolódási beállítások miatt blokkolva</string>
     <string name="no_connectivity">Nincs kapcsolat</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">A Nightscout %1$s nem támogatott. Frissítse a Nightscoutot a(z) %2$s vagy újabb verzióra.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Engedélyezett kliensek</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">A Nightscout be van állítva, és a telefon párosítva van. A fő eszköz aktívnak mutatja, amikor csatlakozott.</string>
     <string name="client_setup_done_ns_only">A Nightscout be van állítva. Ha erről a telefonról vezérelni szeretné a fő eszközt, párosítsa is.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">Az AAPS mostantól új módon használja a Nightscoutot. Ez a telefon csak feltölt a Nightscoutba. Már nem veszi át azokat a kezeléseket, átmeneti célértékeket és profilváltásokat, amelyeket a Nightscoutban vagy más alkalmazásokban adtak meg. Ha másik telefonról szeretne módosítani, használja az AAPSClient alkalmazást kliensvezérléssel (NSClient beállításai → Távvezérlés → Kliens általi vezérlés engedélyezése). A teljes szinkronizálás csak az AAPS által írt adatokat veszi át.</string>
+    <string name="nsclient_sync_changed_client">Az AAPS mostantól új módon használja a Nightscoutot. Az ebben az alkalmazásban végzett módosítások csak a kliensvezérlésen keresztül jutnak el a fő eszközre. Párosítsa ezt a telefont a fő eszközzel (Kezelőpanel → Párosítás a fő eszközzel), és kapcsolja be a fő eszközön a Kliens általi vezérlés engedélyezése beállítást.</string>
     <string name="clientcontrol_orphan_notification">A fő AAPS már nem ismeri fel ezt az eszközt. Az újrapárosításhoz nyissa meg: Kezelőpanel → Párosítás a fő eszközzel.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Teljes szinkronizálás</string>
     <string name="full_sync_comment">Teljes szinkronizálás? Sok óráig is tarthat, és amíg be nem fejeződik, nem lát új adatokat az NS-ben.</string>
     <string name="ns_alarm_options">Riasztási lehetőségek</string>
+    <string name="ns_alarms_need_websocket">Csak akkor működik, ha a kliensvezérlés be van kapcsolva, vagy ha a Nightscout a VC-forrás. A telefon csak ekkor tart fenn WebSocket-kapcsolatot a Nightscouttal.</string>
     <string name="ns_remote_control_options">Távvezérlés</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Ha engedélyezve van, a feltöltések a szokásos szerverek helyett tesztszerverekre kerülnek</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Egyéni számlap beállításai</string>
     <string name="wear_custom_watchface">Egyéni számlap: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Telepítés…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Az óra a Komplikációs számlapot mutatja. Válassza az Egyéni számlapot, hogy a(z) %1$s megjelenjen az órán.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Az órán van</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">A számlap használatához frissítse az AAPS-t az órán</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Használat az órán</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Az alább betöltött számlap. Válasszon egy mintát a közösségtől, vagy készítsen sajátot. Az órán nem módosítható.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Minden adata egy pillantásra: VC-grafikon, glükóz, IOB, COB, bázis és még több az AAPS komplikációs helyein.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Egyszerű és könnyen olvasható, mint az AAPS áttekintése: a VC-kör, az IOB, a COB és az, hogy mit tesz a Loop az inzulinnal.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Az órán most ez látható: %1$s. Válassza az Egyéni számlapot, hogy a(z) %2$s megjelenjen az órán.</string>
     <string name="wear_pushed_watchface_confirm_title">Lecseréli a számlapot az órán?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">Az órán a(z) %2$s helyére a(z) %1$s kerül.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">Az órán a(z) %2$s helyére a(z) %1$s kerül. A számlapszerkesztőben módosított komplikációk visszaállnak az alapértelmezettre.</string>

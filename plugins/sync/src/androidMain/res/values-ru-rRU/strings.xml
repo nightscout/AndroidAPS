@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Заблокировано опциями зарядки</string>
     <string name="blocked_by_connectivity">Заблокировано настройками подключения</string>
     <string name="no_connectivity">Нет подключения</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s не поддерживается. Обновите Nightscout до версии %2$s или новее.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Авторизованные клиенты</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout настроен, сопряжение телефона выполнено. Основной телефон покажет его как активный после подключения.</string>
     <string name="client_setup_done_ns_only">Nightscout настроен. Чтобы управлять основным телефоном с этого телефона, выполните также сопряжение.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS теперь использует Nightscout по-новому. Этот телефон только загружает данные в Nightscout. Он больше не принимает терапию, временные цели и изменения профиля, введенные в Nightscout или другими приложениями. Чтобы вносить изменения с другого телефона, используйте AAPSClient с управлением с клиента (настройки NSClient → Удаленное управление → Разрешить управление с клиента). Полная синхронизация берет только данные, записанные AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS теперь использует Nightscout по-новому. Изменения, сделанные в этом приложении, попадают на основной телефон только через управление с клиента. Выполните сопряжение этого телефона с основным (Управление → Сопряжение с основным телефоном) и включите на основном телефоне «Разрешить управление с клиента».</string>
     <string name="clientcontrol_orphan_notification">Основной AAPS больше не распознает это устройство. Откройте меню «Управление» → «Сопряжение с основным телефоном», чтобы выполнить сопряжение снова.</string>
     <string name="ns_client">клиент NS</string>
     <string name="ns_client_url">Адрес URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Полная синхронизация</string>
     <string name="full_sync_comment">Полная синхронизация? Это может занять много часов, и до ее завершения вы не увидите новых данных в NS.</string>
     <string name="ns_alarm_options">опции оповещения</string>
+    <string name="ns_alarms_need_websocket">Работает, только если включено управление с клиента или Nightscout — источник ГК. Только тогда телефон постоянно держит соединение WebSocket с Nightscout.</string>
     <string name="ns_remote_control_options">Удаленное управление</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Если включено, данные будут загружаться на тестовые серверы вместо обычных</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Настройка циферблатов</string>
     <string name="wear_custom_watchface">Пользовательский циферблат %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Установка…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">На часах выбран циферблат с дополнениями. Выберите пользовательский циферблат, чтобы увидеть %1$s на часах.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">На часах</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Обновите AAPS на часах, чтобы использовать этот циферблат</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Использовать на часах</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Циферблат, который вы загружаете ниже. Выберите дизайн от сообщества или создайте свой. На часах его изменить нельзя.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Все данные с первого взгляда: график ГК, глюкоза, IOB, COB, базал и другое в слотах дополнений AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Простой и легко читается, как главный экран AAPS: круг ГК, IOB, COB и то, что цикл делает с инсулином.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Сейчас на часах: %1$s. Выберите «Пользовательский циферблат», чтобы увидеть %2$s на часах.</string>
     <string name="wear_pushed_watchface_confirm_title">Сменить циферблат на часах?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s заменит на часах текущий циферблат (%2$s).</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s заменит на часах текущий циферблат (%2$s). Дополнения, которые вы изменили в редакторе циферблата, вернутся к значениям по умолчанию.</string>
