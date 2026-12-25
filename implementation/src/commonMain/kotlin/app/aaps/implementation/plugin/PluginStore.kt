@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.plugin.EnforcedState
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
 import app.aaps.core.interfaces.pump.Pump
@@ -202,26 +203,33 @@ class PluginStore(
         return active
     }
 
-    private fun getTheOneEnabledInArray(pluginsInCategory: ArrayList<PluginBase>, type: PluginType, jobs: MutableList<Job>): PluginBase? {
-        var found: PluginBase? = null
+    /** Elects the plugin of a category and disables the other enabled ones. Internal for `PluginStoreElectionTest`. */
+    internal fun getTheOneEnabledInArray(pluginsInCategory: ArrayList<PluginBase>, type: PluginType, jobs: MutableList<Job>): PluginBase? {
+        val found = electedIn(pluginsInCategory, type)
         for (p in pluginsInCategory) {
-            if (p.isEnabled(type) && found == null) {
-                found = p
-            } else if (p.isEnabled(type)) {
-                // set others disabled
-                p.setPluginEnabled(type, false)?.let(jobs::add)
-            }
+            // set others disabled
+            if (p !== found && p.isEnabled(type)) p.setPluginEnabled(type, false)?.let(jobs::add)
         }
         return found
     }
 
     /**
-     * The first plugin enabled in the category, or null. Reads only - it changes nothing, so it is safe
-     * to call from a property getter. Same answer as [getTheOneEnabledInArray], which returns the first
-     * enabled one too; what this leaves out is that one's side effect of disabling the rest.
+     * The plugin a category elects: one this build forces on, else the first enabled one. Reads only.
+     *
+     * The forced one goes first because a stored choice can stand before it in the list. A client is forced to
+     * NSClient BG, but another BG source can still be stored as enabled (for example from an imported settings
+     * file). That one was elected then, and the forced plugin was stopped as "one of the others".
      */
-    private fun firstEnabledIn(type: PluginType): PluginBase? =
-        getSpecificPluginsList(type).firstOrNull { it.isEnabled(type) }
+    private fun electedIn(pluginsInCategory: List<PluginBase>, type: PluginType): PluginBase? =
+        pluginsInCategory.firstOrNull { it.enforcedState() == EnforcedState.Enabled }
+            ?: pluginsInCategory.firstOrNull { it.isEnabled(type) }
+
+    /**
+     * The plugin the category would elect, or null. Reads only - it changes nothing, so it is safe
+     * to call from a property getter. Same answer as [getTheOneEnabledInArray]; what this leaves out is
+     * that one's side effect of disabling the rest.
+     */
+    private fun firstEnabledIn(type: PluginType): PluginBase? = electedIn(getSpecificPluginsList(type), type)
 
     // ***** Interface *****
 
