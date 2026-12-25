@@ -37,13 +37,15 @@
     <string name="setupwizard_permissions_info">AAPS potřebuje přístup k úložišti a oprávnění pro správnou funkci. Níže udělte požadovaná oprávnění.</string>
     <string name="setupwizard_pump_riley_link_status">Status RileyLink:</string>
     <string name="setupwizard_client_control_title">Ovládání z klienta</string>
+    <string name="setupwizard_client_control_info">Spárujte klientská zařízení, aby mohla tomuto hlavnímu zařízení posílat podepsané příkazy přes Nightscout. Je to doporučený způsob, jak ovládat AAPS na dálku. Ovládání z klienta je vypnuté, dokud ho nezapnete v části Autorizovaní klienti.</string>
+    <string name="setupwizard_master_ns_info">Tento telefon přijímá změny z jiných telefonů pouze přes ovládání z klienta. Nepřijímá ošetření, dočasné cíle, změny profilu, změny režimu smyčky ani mazání provedené v Nightscoutu, například na webu nebo v jiných aplikacích. SMS příkazů se to netýká.\n\nTento telefon nahrává všechna svá data do Nightscoutu. Pokud získává glykémii z Nightscoutu, přijímá ji odtud i nadále.\n\nPro načtení historie do nového telefonu použijte Plnou synchronizaci v NSClientu.</string>
     <string name="setupwizard_pair_with_master_info">Spárujte tohoto klienta s hlavní aplikací AAPS, aby mohl posílat příkazy přes zabezpečený kanál. Po párování je nastavení dokončeno.</string>
     <string name="setupwizard_setup_from_master_title">Nastavit z hlavního zařízení</string>
     <string name="setupwizard_setup_from_master_info">Na hlavním zařízení otevřete autorizované klienty a přidejte tento telefon pomocí QR kódu. Skenováním se nastaví Nightscout se svým vlastním tokenem a může také spárovat telefon. Po skenování je nastavení dokončeno. Bez QR kódu přeskočte tento krok a nastavte Nightscout sami.</string>
     <string name="setupwizard_scan_master_qr">Naskenujte QR kód</string>
     <string name="setupwizard_pairing_status_master">Spárovaní klienti: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Zatím nemáte žádné spárované klienty</string>
-    <string name="setupwizard_pairing_status_client_paired">Párovat s hlavním zařízením</string>
+    <string name="setupwizard_pairing_status_client_paired">Spárováno s hlavním zařízením</string>
     <string name="setupwizard_pairing_status_client_not_paired">Dosud nespárováno</string>
     <string name="setupwizard_instance_name_title">Kdo používá tento telefon?</string>
     <string name="readstatus">Načíst status</string>
