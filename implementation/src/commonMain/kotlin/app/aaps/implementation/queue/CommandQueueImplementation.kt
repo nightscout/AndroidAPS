@@ -46,6 +46,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
+import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.smsCommunicator.SmsCommunicator
 import app.aaps.core.interfaces.ui.UiInteraction
@@ -592,15 +593,20 @@ class CommandQueueImplementation(
     // alarms about it.
     override fun cancelAll(comment: TextRef, success: Boolean) = drain(comment, success, cancelled = true)
 
-    private fun drain(comment: TextRef, success: Boolean, cancelled: Boolean) = instanceLock.withLock {
-        performing = null
-        queueLock.withLock {
-            // Through Command.cancel, never Command.completion directly. CommandBolus and CommandSMBBolus
-            // override cancel to clear BolusProgressData, and going behind them left a dropped bolus
-            // showing progress with nothing left to finish it.
-            for (i in queue.indices) queue[i].cancel(comment, success, cancelled)
-            queue.clear()
+    private fun drain(comment: TextRef, success: Boolean, cancelled: Boolean) {
+        instanceLock.withLock {
+            performing = null
+            queueLock.withLock {
+                // Through Command.cancel, never Command.completion directly. CommandBolus and CommandSMBBolus
+                // override cancel to clear BolusProgressData, and going behind them left a dropped bolus
+                // showing progress with nothing left to finish it.
+                for (i in queue.indices) queue[i].cancel(comment, success, cancelled)
+                queue.clear()
+            }
         }
+        // The pump screens update the queue text only on this event. Without it, a queue dropped because no connection
+        // was possible kept showing its last command ("DEACTIVATE POD" on the Pod screen after a discarded pod).
+        rxBus.send(EventQueueChanged())
     }
 
     override fun size(): Int = queue.size

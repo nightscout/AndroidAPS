@@ -269,7 +269,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Error en cancel·lar la basal temporal</string>
     <string name="canceling_eb_failed">Error en cancel·lar el bolus estès</string>
-    <string name="virtualpump_uploadstatus_title">Enviar estat de la bomba a NS o Tidepool</string>
     <string name="iob_label">Insulina \"a bord\" (IOB)</string>
     <string name="loopstatus_targets">OBJECTIUS:</string>
     <string name="loopstatus_OAPS_result">RESULTAT OAPS:</string>
@@ -400,9 +399,6 @@
     <string name="scene_management_desc">Crear, editar i gestionar escenes</string>
     <string name="scene_start_from_template">Partir d\'una plantilla</string>
     <string name="scene_editor_target">Objectiu</string>
-    <string name="scene_editor_tt_preset">OT predefinit</string>
-    <string name="scene_editor_no_tt_presets">No hi ha cap OT predefinit configurat</string>
-    <string name="scene_editor_select_tt_preset">Seleccionar un predefinit</string>
     <string name="scene_editor_percentage">Percentatge</string>
     <string name="scene_editor_profile">Perfil</string>
     <string name="scene_editor_keep_current_profile">-- Mantenir l\'actual --</string>
@@ -426,9 +422,6 @@
     <string name="scene_lock_banner_control_disabled">El dispositiu principal ha desactivat el control remot. Els controls d\'escenes es reprendran quan es torni a activar al dispositiu principal.</string>
     <string name="master_offline_banner">Dispositiu principal inaccessible. L\'edició està desactivada fins que es restableixi la connexió.</string>
     <string name="master_control_disabled_banner">El dispositiu principal ha desactivat el control remot. L\'edició està desactivada fins que es torni a activar al dispositiu principal.</string>
-    <string name="hardened_mode_on">Mode reforçat activat</string>
-    <string name="hardened_mode_title">Mode reforçat</string>
-    <string name="hardened_mode_info_open">Sobre el mode reforçat</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Només lectura</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Àpats</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Cuidador</string>
@@ -438,7 +431,6 @@
     <string name="client_roles_info_open">Sobre els rols</string>
     <string name="client_roles_info">Cada telèfon emparellat té un rol. El telèfon principal el comprova en cada ordre, i el telèfon només mostra el que el seu rol permet. Un rol nou s\'aplica de seguida, sense tornar a emparellar.\n\nNomés lectura: el telèfon continua emparellat, però només mostra dades.\n\nÀpats: bolus, calculadora de bolus, Assistent ràpid i carbohidrats. També pot aturar un bolus en curs. Els carbohidrats introduïts aquí poden fer que el llaç lliuri més insulina.\n\nCuidador: tot el que fa un usuari a AAPS, com ara objectius temporals, canvis de perfil i d\'insulina, mode de funcionament, basal temporal, bolus estès, escenes, esdeveniments del portal de cures, calibracions i eliminar registres. No pot canviar la configuració ni els valors predefinits.\n\nAdmin: tot, inclosos la configuració i els valors predefinits (Assistent ràpid, objectius temporals predefinits, escenes, perfils, automatització, insulina).</string>
     <string name="client_read_only_banner">Aquest telèfon està en mode de només lectura al telèfon principal.</string>
-    <string name="hardened_mode_info">El telèfon principal només accepta canvis dels clients emparellats. No accepta tractaments, objectius temporals, canvis de perfil, canvis de mode de funcionament ni eliminacions fets directament a Nightscout, per exemple al web o en altres aplicacions. Les opcions per acceptar dades de Nightscout s\'amaguen mentre el mode reforçat està activat. Les ordres SMS no es veuen afectades.\n\nEl telèfon principal continua enviant totes les dades a Nightscout, també la glucèmia. Si obté la glucèmia de Nightscout, la continua agafant d\'allà.\n\nPer carregar l\'historial en un telèfon principal nou, feu servir Sincronització completa a NSClient. La sincronització completa agafa tot el que hi ha a Nightscout, també els perfils.\n\nEl control remot des dels clients necessita una connexió WebSocket a Nightscout que funcioni, al telèfon principal i als clients emparellats. El mode simple sempre activa el mode reforçat. Per desactivar-lo, sortiu del mode simple i desactiveu el control de clients al telèfon principal.</string>
     <string name="scene_lock_reason_master_offline">Dispositiu principal desconnectat</string>
     <string name="scene_lock_reason_control_disabled">Control remot desactivat</string>
     <string name="scene_lock_reason_scene_active">Primer atureu l\'escena en curs</string>
@@ -1072,7 +1064,6 @@
     <string name="search_history_remove">Eliminar de les cerques recents</string>
     <!--    Food Management -->
     <string name="food_management">Aliments</string>
-    <string name="food_deleted">Aliment eliminat</string>
     <string name="edit_food">Editar aliment</string>
     <string name="add_food">Afegir aliment</string>
     <string name="name">Nom</string>
@@ -1080,7 +1071,6 @@
     <string name="subcategory">Subcategoria</string>
     <string name="portion">Porció</string>
     <string name="unit_label">Unitat</string>
-    <string name="undo">Desfer</string>
     <string name="no_data">Sense dades</string>
     <string name="manage_food_desc">Gestionar les entrades de la base de dades d\'aliments</string>
     <string name="label_carbs_g">Carbs (g)</string>

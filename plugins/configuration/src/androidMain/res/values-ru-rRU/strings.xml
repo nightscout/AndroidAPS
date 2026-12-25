@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">Для корректной работы AAPS требуется доступ к хранилищу и разрешения. Пожалуйста, предоставьте необходимые разрешения ниже.</string>
     <string name="setupwizard_pump_riley_link_status">Статус RileyLink:</string>
     <string name="setupwizard_client_control_title">Управление с клиента</string>
-    <string name="setupwizard_client_control_info">Выполните сопряжение клиентских устройств, чтобы они могли отправлять подписанные команды на этот основной телефон через Nightscout. Это новый рекомендуемый способ удаленного управления AAPS.</string>
-    <string name="setupwizard_ns_receive_info">Прием терапии и данных напрямую из Nightscout (менее безопасный способ) теперь по умолчанию выключен. Откройте настройки ниже, только если он вам все еще нужен. Он необходим, если вы вводите данные через NS или сторонние приложения.</string>
-    <string name="setupwizard_open_ns_receive_settings">Прием данных из Nightscout</string>
     <string name="setupwizard_pair_with_master_info">Выполните сопряжение этого клиента с основным AAPS, чтобы он мог отправлять команды по защищенному каналу. После сопряжения настройка завершена.</string>
     <string name="setupwizard_setup_from_master_title">Настройка с основного телефона</string>
     <string name="setupwizard_setup_from_master_info">На основном телефоне откройте «Авторизованные клиенты» и добавьте этот телефон с помощью QR-кода. Сканирование настроит Nightscout с отдельным токеном и может также выполнить сопряжение телефона. После сканирования настройка завершена. Если QR-кода нет, пропустите этот шаг и настройте Nightscout сами.</string>
     <string name="setupwizard_scan_master_qr">Сканировать QR-код</string>
-    <string name="setupwizard_pairing_ws_warning">Для сопряжения нужно соединение Nightscout WebSocket. Вернитесь к предыдущему шагу и сначала включите его.</string>
     <string name="setupwizard_pairing_status_master">Сопряженные клиенты: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Сопряженных клиентов пока нет</string>
     <string name="setupwizard_pairing_status_client_paired">Сопряжено с основным телефоном</string>

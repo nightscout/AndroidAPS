@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Bomba patch Equil 5.3 ou mais recente</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basal base</string>
     <string name="equil_dressing">Mudar reservatório</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Retomar administração</string>
     <string name="equil_common_wizard_exit_confirmation_text">Ainda não concluiu todos os passos. Tem a certeza de que quer sair?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Sair</string>
-    <string name="equil_support_error">Versão do firmware demasiado antiga. Não suportada</string>
-    <string name="equil_password_tips">Opcionalmente, defina uma senha para emparelhar com a bomba Equil v5.3. Esta senha também será usada para desemparelhar no futuro, por isso não a esqueça. Regra da senha: tem de ter 4 caracteres, escolhidos de ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Definir senha de emparelhamento</string>
     <string name="equil_hint1">Depois de instalar a bomba na placa base, escolha se quer purgar o ar da agulha de permanência.</string>
     <string name="equil_unbind">Desemparelhar dispositivo</string>

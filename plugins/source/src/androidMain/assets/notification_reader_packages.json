@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "packages": [
     {
       "package": "com.dexcom.g6",
@@ -174,7 +174,8 @@
     {
       "package": "com.microtech.aidexx",
       "sensor": "GlucoRx Aidex",
-      "intervalMinutes": 5
+      "intervalMinutes": 5,
+      "textPrefix": "刚刚"
     },
     {
       "package": "com.microtech.aidexx.mgdl",

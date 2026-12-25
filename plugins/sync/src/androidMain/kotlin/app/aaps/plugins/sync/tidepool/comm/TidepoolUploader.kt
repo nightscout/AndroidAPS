@@ -65,8 +65,12 @@ class TidepoolUploader(
 
         /**
          * How AAPS names itself to Tidepool: dataset `deviceManufacturers`, `deviceModel` and `deviceId`,
-         * and the prefix of every record's `deviceId` (`AAPS:<pump serial>`). Tidepool shows the device and picks the pump
-         * settings layout by this exact string, so NEVER change it.
+         * and the prefix of every record's `deviceId` (`AAPS:<pump serial>`). Tidepool shows the device under this name.
+         * Tidepool's web app picks the pump settings layout by the manufacturer, and it does not know "AAPS" yet, so the
+         * settings page stays blank (#5774). We asked Tidepool to show it with the Tandem layout, which is the shape
+         * `ProfileElement` sends: https://github.com/tidepool-org/viz/issues/694
+         * NEVER change it: [startSession] finds our dataset by it, and Tidepool cannot change the manufacturer of a
+         * dataset that exists, so a new name would start a new dataset.
          * Before 4.0 this was "Tandem". Those old datasets have no `deviceId`, so [startSession] does not
          * find them any more and opens a new dataset. The old data stays in Tidepool under the old name.
          */

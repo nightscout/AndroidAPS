@@ -3,6 +3,7 @@ package app.aaps.plugins.source.notificationreader
 import app.aaps.core.data.model.SourceSensor
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import java.io.File
 
 class PackageConfigTest {
 
@@ -166,5 +167,36 @@ class PackageConfigTest {
         val config = PackageConfig.fromJson(json)
         assertThat(config.isSupportedPackage("com.dexcom.g7")).isTrue()
         assertThat(config.sensorForPackage("com.dexcom.g7")).isEqualTo(SourceSensor.DEXCOM_G7)
+    }
+
+    // ----- textPrefix parsing -----
+
+    @Test
+    fun `textPrefix is read, and a missing or blank one is no prefix`() {
+        val json = """
+            {
+              "version": 4,
+              "packages": [
+                { "package": "p.prefix", "sensor": "Unknown", "textPrefix": "刚刚" },
+                { "package": "p.blank", "sensor": "Unknown", "textPrefix": " " },
+                { "package": "p.none", "sensor": "Unknown" }
+              ]
+            }
+        """.trimIndent()
+        val config = PackageConfig.fromJson(json)
+        assertThat(config.textPrefixForPackage("p.prefix")).isEqualTo("刚刚")
+        assertThat(config.textPrefixForPackage("p.blank")).isNull()
+        assertThat(config.textPrefixForPackage("p.none")).isNull()
+    }
+
+    /**
+     * The list the app ships. A stored list of the same version wins over it, so without a higher version a
+     * phone that already has version 3 would never get the prefix (#5770).
+     */
+    @Test
+    fun `the bundled list has the AiDEX prefix in a version above 3`() {
+        val config = PackageConfig.fromJson(File("src/androidMain/assets/notification_reader_packages.json").readText())
+        assertThat(config.version).isAtLeast(4)
+        assertThat(config.packageToTextPrefix).containsExactly("com.microtech.aidexx", "刚刚")
     }
 }

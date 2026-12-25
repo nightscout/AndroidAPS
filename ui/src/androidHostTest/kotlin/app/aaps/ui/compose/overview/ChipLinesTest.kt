@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.TT
 import app.aaps.ui.compose.main.TempTargetChipState
-import app.aaps.ui.compose.overview.chips.InsulinDirection
+import app.aaps.core.interfaces.overview.InsulinDirection
 import app.aaps.ui.compose.overview.chips.InsulinNowChip
 import app.aaps.ui.compose.overview.chips.InsulinNowUiState
 import app.aaps.ui.compose.overview.chips.SensitivityChip

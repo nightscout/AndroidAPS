@@ -37,14 +37,10 @@
     <string name="setupwizard_permissions_info">O AAPS precisa de acesso ao armazenamento e de permissões para funcionar corretamente. Conceda as permissões necessárias abaixo.</string>
     <string name="setupwizard_pump_riley_link_status">Estado RileyLink:</string>
     <string name="setupwizard_client_control_title">Controlo pelos clientes</string>
-    <string name="setupwizard_client_control_info">Emparelhe dispositivos cliente para que possam enviar comandos assinados para este telefone principal através do Nightscout. Esta é a nova forma recomendada de controlar o AAPS remotamente.</string>
-    <string name="setupwizard_ns_receive_info">Aceitar tratamentos e dados diretamente do Nightscout (forma menos segura) está agora desligado por predefinição. Abra as definições abaixo só se ainda precisar disso. É necessário se introduzir dados através do NS ou de aplicações de terceiros.</string>
-    <string name="setupwizard_open_ns_receive_settings">Aceitação de dados do Nightscout</string>
     <string name="setupwizard_pair_with_master_info">Emparelhe este cliente com o seu AAPS principal para que possa enviar comandos através de um canal seguro. Depois do emparelhamento, a configuração fica concluída.</string>
     <string name="setupwizard_setup_from_master_title">Configurar a partir do telefone principal</string>
     <string name="setupwizard_setup_from_master_info">No telefone principal, abra Clientes autorizados e adicione este telefone com um código QR. Ao ler o código, o Nightscout é configurado com um token próprio e o telefone também pode ser emparelhado. Depois da leitura, a configuração fica concluída. Sem código QR, salte este passo e configure o Nightscout manualmente.</string>
     <string name="setupwizard_scan_master_qr">Ler o código QR</string>
-    <string name="setupwizard_pairing_ws_warning">A ligação WebSocket ao Nightscout é necessária para o emparelhamento. Volte ao passo anterior e ative-a primeiro.</string>
     <string name="setupwizard_pairing_status_master">Clientes emparelhados: %1$d</string>
     <string name="setupwizard_pairing_status_master_none">Ainda não há clientes emparelhados</string>
     <string name="setupwizard_pairing_status_client_paired">Emparelhado com um telefone principal</string>

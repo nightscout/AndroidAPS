@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Insulin now, from the overview's InsulinNowChip: the IOB area falls, the arrow points down: the loop removes insulin. White, so a watch face can tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2,21L2,12C3.5,12 5,12.4 6.5,13.5C8.5,15 10.5,17 13,17L13,21Z M18.5,21L23,15L20,15L20,3L17,3L17,15L14,15Z" />
+</vector>

@@ -28,7 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
-import app.aaps.core.interfaces.overview.graph.TbrState
+import app.aaps.core.interfaces.overview.InsulinDirection
+import app.aaps.core.interfaces.overview.insulinDirection
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
@@ -38,8 +39,6 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.UiStrings
 
-/** Which way the last loop run moves insulin against the profile, see [InsulinNowChip]. */
-enum class InsulinDirection { MORE, LESS, NONE }
 
 /**
  * What [InsulinNowChip] shows.
@@ -53,21 +52,6 @@ data class InsulinNowUiState(
     val rateText: String = "",
     val smbText: String = ""
 )
-
-/**
- * Which way the loop moves insulin now. The loop's insulin required says only "more": the algorithm sets it when
- * the loop wants more insulin than the profile gives and leaves it at 0 otherwise, never below. So more comes from
- * it or from an SMB of the last loop run, also when the temp basal is 0 % at the same time; otherwise the temp
- * basal tells: below the profile less, above it more, none no change.
- *
- * @param insulinReq the last loop run's insulin required, null when there is no recent run or it has none
- */
-internal fun insulinDirection(insulinReq: Double?, smbGiven: Boolean, tbr: TbrState): InsulinDirection = when {
-    smbGiven || (insulinReq ?: 0.0) > 0.0 -> InsulinDirection.MORE
-    tbr == TbrState.LOW                  -> InsulinDirection.LESS
-    tbr == TbrState.HIGH                 -> InsulinDirection.MORE
-    else                                 -> InsulinDirection.NONE
-}
 
 /**
  * What the loop does with insulin now: an icon, the temp basal running and the SMB the last loop run gave.
@@ -154,13 +138,13 @@ internal fun InsulinNowChip(
 }
 
 /** What the icon means in words, for a screen reader. Exhaustive, so a new direction cannot go unspoken. */
-private fun InsulinDirection.toDescription(): TextRef = when (this) {
+internal fun InsulinDirection.toDescription(): TextRef = when (this) {
     InsulinDirection.MORE -> UiStrings.insulin_now_adds
     InsulinDirection.LESS -> UiStrings.insulin_now_removes
     InsulinDirection.NONE -> UiStrings.insulin_now_no_change
 }
 
-private fun InsulinDirection.icon(): ImageVector = when (this) {
+internal fun InsulinDirection.icon(): ImageVector = when (this) {
     InsulinDirection.MORE -> IobUp
     InsulinDirection.LESS -> IobDown
     InsulinDirection.NONE -> IobSteady
@@ -246,4 +230,4 @@ internal val INSULIN_NOW_SMB_GAP = 6.dp
 internal val INSULIN_NOW_SMB_WEIGHT = FontWeight.SemiBold
 
 /** The alpha of the icon when there is no change. A faint icon shows that there is nothing to look at. */
-private const val QUIET_ALPHA = 0.55f
+internal const val QUIET_ALPHA = 0.55f
