@@ -158,8 +158,22 @@ abstract class TileBase : TileService() {
     @Inject lateinit var preferences: Preferences
     @Inject lateinit var aapsLogger: AAPSLogger
 
+    /** The name of the images of this tile. It is the first part of [imagesVersion]. */
     abstract val resourceVersion: String
     abstract val source: TileSource
+
+    /**
+     * The version of the images, as the tile and its images give it to the system. The system keeps the images
+     * of a version, and asks for them again only when the tile gives another version.
+     *
+     * An image has the number of its drawable as its name, and a new build can give a drawable another number,
+     * for example when a drawable is added. With a version that stays the same, the system then looks for the new
+     * number in the old images, and the button has no icon or a wrong one until the user adds the tile again.
+     * So the version has the time of the last install: after each update the system asks for the images again.
+     */
+    private val imagesVersion: String by lazy {
+        "$resourceVersion-${packageManager.getPackageInfo(packageName, 0).lastUpdateTime}"
+    }
 
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
@@ -184,7 +198,7 @@ abstract class TileBase : TileService() {
         val protoTimeline = Timeline.fromLayoutElement(layoutElement)
 
         val tile = Tile.Builder()
-            .setResourcesVersion(resourceVersion)
+            .setResourcesVersion(imagesVersion)
             .setTileTimeline(protoTimeline)
 
         val validFor = validFor()
@@ -209,7 +223,7 @@ abstract class TileBase : TileService() {
     ): ListenableFuture<ResourceBuilders.Resources> = serviceScope.future {
         // Build resources using tiles (Resources are simple references, no complex UI)
         ResourceBuilders.Resources.Builder()
-            .setVersion(resourceVersion)
+            .setVersion(imagesVersion)
             .apply {
                 source.getResourceReferences(resources).forEach { resourceId ->
                     addIdToImageMapping(
