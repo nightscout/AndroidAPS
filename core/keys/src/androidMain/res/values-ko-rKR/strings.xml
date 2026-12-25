@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">필요 탄수화물로 공지 생성</string>
     <string name="pref_title_ns_slow_sync">느린 동기화 사용</string>
     <string name="pref_title_ns_allow_client_control">클라이언트 제어 허용</string>
+    <string name="pref_summary_ns_allow_client_control">페어링된 클라이언트가 Nightscout를 통해 서명된 명령을 보낼 수 있게 합니다. 끄면 클라이언트를 삭제하지 않고 명령을 막을 수 있습니다. 켜져 있는 동안 이 휴대폰은 Nightscout와의 웹소켓 연결을 계속 유지하므로 배터리를 더 많이 사용합니다.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">WiFi 연결 시에만</string>
     <string name="pref_title_openhumans_charging_only">충전 중에만</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">워치에 설치된 워치 페이스</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">컴플리케이션 워치 페이스</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">사용자 지정 워치 페이스</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">개요 워치 페이스</string>
     <string name="pref_title_wear_notify_on_smb">SMB 알림</string>
     <string name="pref_summary_wear_notify_on_smb">SMB가 주입되면 워치로 알림을 보냅니다.</string>
     <string name="pref_title_wear_broadcast_data">워치로 데이터 전송</string>
