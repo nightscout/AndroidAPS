@@ -124,8 +124,7 @@ Each scenario also checks that AAPS stored only what the transmitter gave out: t
 - **S2** Readings: `outOfRangeAndBackFillsTheGap`. Not built: `aReadingFromTheFutureIsNotStored` and
   `aTransmitterClockOffIsSet`, for a transmitter that sends times. The first one that does (Eversense) brings them.
 - **S3** The sensor: `aFailedSensorAlertsUntilTheNextOne` (the new sensor is recorded once, at its insertion time).
-- **S4** The link: `aLostAnswerKeepsTheLink`, `aTransmitterThatForgotThePhoneIsPairedAgain`. Not built:
-  `bluetoothOffAndOn`, which needs a driver on `BleCentral` (T2).
+- **S4** The link: `aLostAnswerKeepsTheLink`, `aTransmitterThatForgotThePhoneIsPairedAgain`, `bluetoothOffAndOn`.
 - **S5** The driver itself: `aDriverReloadKeepsTheTransmitter`, `aSourceSwitchedAwayAndBackKeepsTheTransmitter`.
 - **S6** Alarms: `aFailedSensorAlertsUntilTheNextOne`, `aDroppedAlarmIsResolved`, `aStopResolvesAllAlarms`, and
   `aLowGlucoseIsTheCoresAlarm` (a low reading rings once, from the core's BG alarm, not from the driver).
@@ -211,16 +210,22 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
 - **Eversense, R:** only R1 in part, on a test 365 without a sensor (2026-11-21): pairing, sign-in, registration,
   full sync; no readings. Nothing on an E3.
 
-Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-15 (`:plugins:source:dexcomg7:driver`, branch `dexcom`):
+Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-25 (`:plugins:source:dexcomg7`, branch `dexcom`; it is on
+`BleCentral` and in shared code since then, so the T2, D2, K1-K3 and S4 lines went):
 
-- **T2 and D2:** it has its own scanner and GATT client. It does not use `BleCentral` yet.
-- **K1-K3:** Android only. The session code is in commonMain, but no iOS target builds it.
+- **T2, not run with a sensor:** since the driver uses `BleCentral`, it has run only against its emulator: no real
+  sensor on a phone or on the watch.
+- **K2, not run on an iPhone:** the driver is in the iOS app, and its rules for an iPhone (a connect without a time
+  limit, no scan) pass against the emulator (`EmulatedG7OnIPhoneTest`). It has not paired with a real sensor from an
+  iPhone. Not known: whether the iPhone's camera gives the separators (`0x1D`) of the applicator's code. Without them
+  the user types the code.
 - **E2:** the emulator (`:plugins:source:dexcomg7:emulator`) is built from the driver's code and the field logs in its
   comments. Nothing was recorded for it, so all of it is `UNVERIFIED`.
-- **S1:** a G7 has no unpairing. **S2:** it sends the age of a reading, not a time, so its clock cannot be off. **S4:**
-  no `bluetoothOffAndOn` before T2. **S9:** the pre-soak has no scenario. Its switch needs 6 readings (about 30
-  minutes), too long for CI; `DexcomG7UiTest` covers the start of a pre-soak.
-- **T3:** `EmulatedG7DriverTest` and `EmulatedG7LoginTest` run on the real clock, not in virtual time.
+- **S1:** a G7 has no unpairing. **S2:** it sends the age of a reading, not a time, so its clock cannot be off. **S9:**
+  the pre-soak has no scenario. Its switch needs 6 readings (about 30 minutes), too long for CI; `DexcomG7UiTest`
+  covers the start of a pre-soak.
+- **T3:** `EmulatedG7DriverTest`, `EmulatedG7OnIPhoneTest` and `EmulatedG7LoginTest` run on the real clock, not in
+  virtual time.
 - **U1-U6 and C2:** `DexcomG7UiTest` covers U1 with two sensors, and what the overview shows of them. U2-U6 have no test.
 - **A1b:** the watch raises a low alarm of its own with direct-to-watch, only while the phone has sent nothing for 15
   minutes.

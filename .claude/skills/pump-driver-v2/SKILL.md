@@ -274,7 +274,21 @@ What the central does now, so the driver must not do it again:
   the system, and a receiver that is not exported never gets them;
 - the bond state read every 100 ms while a bond is awaited: the bond broadcast came 3 s late, and the Carelevo patch
   had dropped the link by then. This and the receivers made Carelevo's first two pairings fail (`fa097fa1fd`);
-- the bond order a device needs (`ConnectOptions.androidBondBeforeDiscovery`, for Carelevo).
+- the bond order a device needs (`ConnectOptions.androidBondBeforeDiscovery`, for Carelevo);
+- several scans at the same time, each with its own filter. A CGM scans most of the time, and a pump's scan does not wait
+  for it. `ScanFilter.orDevice` also lets one known device through, whatever it advertises;
+- what a Dexcom sensor needs (December 2026), each an option that is off for the others: wait for a bond that is being made
+  (`androidWaitForRunningBond`), a bond over LE (`androidBondOverLe`), Android's normal link parameters
+  (`androidNormalParameters`), read the services again (`androidForgetServices`). `BleLink.unsubscribe` is there too.
+
+`AndroidBleCentral` is in `:shared:impl`, because the watch uses it. Two traps from the Dexcom move:
+
+- On Android, `adapterState` does not change by itself when the user gives the Bluetooth permission: the system tells no
+  app. Only the next scan or connect reads it again. A driver that waits for `ON` before it scans waits for ever, so it
+  must scan also at `UNAUTHORIZED`, and wait only after a scan has failed.
+- `runBlocking` throws when its thread is interrupted, and a driver that stops with `shutdownNow()` interrupts it. A
+  connect that runs inside that `runBlocking` can then leave a link open. Run the connect and the close on a scope of the
+  driver's own, and only wait for them on the driver's thread (`G7CentralGattClient`).
 
 How the Diaconn G8 sorted its fixed waits (December 2026, before its real-pump test): kept, with "not known whether the
 pump needs it", the 50 ms before each write and the 1.6 s after the notifications are on before the pump counts as
