@@ -56,6 +56,14 @@ says what has to pass, not how.
   must not leave the phone is marked `exportable = false`. An import with the pump settings brings the same pump back,
   also into a driver that runs (D1), and the status read after it makes AAPS count what the pump runs: it ends a record
   that the pump does not run, as in D9.
+- **D12 A patch pump opens its own change.** A driver whose pump type is a patch pump implements `PatchPump`. After
+  `requestPatchChange()` its screen starts the change when it opens: the old patch or pod off first, then the new one,
+  or the new one at once when none is on. The request comes from the Patch row of the status lights, and from the Manage
+  sheet, quick launch and search, after the Bolus protection there, so the screen does not ask again. Each activation,
+  deactivation, discard and reservoir change that the screen starts by itself asks for the Bolus protection: it changes
+  insulin delivery, as Fill does, and it is not a setting. The shared Cannula change is not offered for such a driver:
+  the driver records the change itself. `PatchPumpInterfaceTest` in `:app` checks the type and the interface against
+  each other.
 
 ## A. Pump alerts (checked in review)
 

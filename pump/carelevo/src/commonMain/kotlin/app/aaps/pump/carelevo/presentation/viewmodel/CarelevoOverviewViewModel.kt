@@ -507,7 +507,17 @@ class CarelevoOverviewViewModel @Inject constructor(
         setUiState(UiState.Idle)
     }
 
-    fun startDiscardProcess() {
+    /**
+     * Whether a patch is on, read from the patch itself: [patchState] is filled only once the overview observes it. The
+     * same rule as [startDiscardProcess].
+     */
+    fun hasPatch(): Boolean = when (carelevoPatch.patchState.latest) {
+        is PatchState.NotConnectedNotBooting, null -> false
+        else                                       -> true
+    }
+
+    /** Discards the patch. [onDiscarded] runs when the patch is gone, also after the removal that could not reach it. */
+    fun startDiscardProcess(onDiscarded: () -> Unit = {}) {
         when (carelevoPatch.patchState.latest) {
             is PatchState.NotConnectedNotBooting, null -> Unit // no active patch → nothing to discard
 
@@ -521,17 +531,18 @@ class CarelevoOverviewViewModel @Inject constructor(
                         aapsLogger.debug(LTag.PUMPCOMM, "[startDiscard] success")
                         // unBond + releasePatch run inside CmdDiscard on the queue thread
                         endOperation()
+                        onDiscarded()
                     } else {
                         aapsLogger.error(LTag.PUMPCOMM, "[startDiscard] failed, falling back to force-discard")
                         // Keeps the lock; the force-discard callbacks below release it.
-                        startPatchForceDiscard()
+                        startPatchForceDiscard(onDiscarded)
                     }
                 }
             }
         }
     }
 
-    private fun handlePatchDiscardResponse(response: ResponseResult<*>) {
+    private fun handlePatchDiscardResponse(response: ResponseResult<*>, onDiscarded: () -> Unit) {
         when (response) {
             is ResponseResult.Success -> aapsLogger.debug(LTag.PUMPCOMM, "[startPatchDiscard] success")
 
@@ -541,6 +552,7 @@ class CarelevoOverviewViewModel @Inject constructor(
             }
         }
         endOperation()
+        if (response is ResponseResult.Success) onDiscarded()
     }
 
     private fun handlePatchDiscardError(error: Throwable) {
@@ -557,7 +569,7 @@ class CarelevoOverviewViewModel @Inject constructor(
      * the end of its temp basal and the end of its extended bolus, and AAPS went on counting the extended bolus. So only
      * the result shown on the screen ends with the screen, and the removal holds no reference to this ViewModel.
      */
-    private fun startPatchForceDiscard() {
+    private fun startPatchForceDiscard(onDiscarded: () -> Unit) {
         val address = carelevoPatch.getPatchInfoAddress()
         val patch = carelevoPatch
         val notifier = alarmNotifier
@@ -586,7 +598,7 @@ class CarelevoOverviewViewModel @Inject constructor(
                 handlePatchDiscardError(e)
                 return@launch
             }
-            handlePatchDiscardResponse(response)
+            handlePatchDiscardResponse(response, onDiscarded)
         }
     }
 

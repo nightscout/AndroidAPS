@@ -22,6 +22,8 @@ import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.Medtrum
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -97,17 +99,22 @@ class MedtrumPlugin(
         .icon(IcPluginMedtrum)
         .pluginName(TextRef.AndroidRes(R.string.medtrum))
         .description(TextRef.AndroidRes(R.string.medtrum_pump_description))
-        .composeContent { _ ->
+        .composeContent { plugin ->
             MedtrumComposeContent(
                 pluginName = rh.gs(R.string.medtrum),
                 protectionCheck = protectionCheck,
-                blePreCheck = blePreCheck
+                blePreCheck = blePreCheck,
+                pendingPatchChange = (plugin as MedtrumPlugin).pendingPatchChange
             )
         },
     ownPreferences = MedtrumStringKey.entries + MedtrumIntKey.entries + MedtrumBooleanKey.entries + MedtrumIntNonKey.entries +
         MedtrumLongNonKey.entries + MedtrumStringNonKey.entries + MedtrumDoubleNonKey.entries + MedtrumBooleanNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump, Medtrum {
+), Pump, Medtrum, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     private var scope: CoroutineScope? = null
     private var medtrumService: MedtrumService? = null

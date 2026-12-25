@@ -336,18 +336,21 @@ class O5OverviewViewModel @Inject constructor(
 
     private fun onActivatePodClicked() {
         viewModelScope.launch {
-            val type = if (podStateManager.activationProgress.isAtLeast(ActivationProgress.PRIME_COMPLETED)) {
-                ActivationType.SHORT
-            } else {
-                ActivationType.LONG
-            }
-            _events.tryEmit(OmnipodOverviewEvent.StartActivation(type))
+            _events.tryEmit(OmnipodOverviewEvent.StartActivation(activationType()))
         }
     }
 
+    private fun activationType(): ActivationType =
+        if (podStateManager.activationProgress.isAtLeast(ActivationProgress.PRIME_COMPLETED)) ActivationType.SHORT else ActivationType.LONG
+
+    /** The first step of a pod change: the active pod off first, else the activation of a new one (or of a pod part way through it). */
+    fun patchChangeEvent(): OmnipodOverviewEvent =
+        if (podStateManager.activationProgress == ActivationProgress.COMPLETED) OmnipodOverviewEvent.StartDeactivation
+        else OmnipodOverviewEvent.StartActivation(activationType())
+
     private fun onDiscardPodClicked() {
         _events.tryEmit(
-            OmnipodOverviewEvent.ShowDialog(
+            OmnipodOverviewEvent.ConfirmDiscardPod(
                 rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_discard_pod),
                 rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_discard_pod_confirmation)
             )

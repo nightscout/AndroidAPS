@@ -27,9 +27,12 @@ import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.OmnipodEros
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -156,16 +159,17 @@ class OmnipodErosPumpPlugin(
     notificationManager: NotificationManager,
     private val erosHistoryDatabase: ErosHistoryDatabase,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
-    private val protectionCheck: app.aaps.core.interfaces.protection.ProtectionCheck,
+    private val protectionCheck: ProtectionCheck,
     private val blePreCheck: BlePreCheck
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .composeContent { _ ->
+        .composeContent { plugin ->
             OmnipodErosComposeContent(
                 pluginName = rh.gs(R.string.omnipod_eros_name),
                 protectionCheck = protectionCheck,
-                blePreCheck = blePreCheck
+                blePreCheck = blePreCheck,
+                pendingPatchChange = (plugin as OmnipodErosPumpPlugin).pendingPatchChange
             )
         }
         .icon(IcPluginOmnipod)
@@ -173,7 +177,11 @@ class OmnipodErosPumpPlugin(
         .description(TextRef.AndroidRes(R.string.omnipod_eros_pump_description)),
     ownPreferences = ErosBooleanPreferenceKey.entries + ErosLongNonPreferenceKey.entries + ErosStringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump, RileyLinkPumpDevice, OmnipodEros, OwnDatabasePlugin {
+), Pump, RileyLinkPumpDevice, OmnipodEros, OwnDatabasePlugin, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     private var scope: CoroutineScope? = null
     private val displayConnectionMessages = false

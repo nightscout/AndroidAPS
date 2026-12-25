@@ -218,6 +218,7 @@ fun OverviewScreenTablet(
                         promotionMessage = statusState.promotionMessage,
                         onDismissPromotionMessage = { statusViewModel.clearPromotionMessage() },
                         showFill = statusState.showFill,
+                        showPatchChange = statusState.showPatchChange,
                         showPumpBatteryChange = statusState.showPumpBatteryChange,
                         commandsAllowed = commandsAllowed,
                         onNavigate = onNavigate,

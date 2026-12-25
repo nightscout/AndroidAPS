@@ -10,6 +10,8 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -728,6 +730,49 @@ internal class StatusViewModelTest {
         awaitValue(finished, 1)
 
         assertThat(viewModel.uiState.value.insulinStatus?.level).isEqualTo("50+ U")
+        screen.cancelAndJoin()
+    }
+
+    /** The Patch row's Change starts the driver's own change, when the driver has one. */
+    @Test
+    fun `the patch row offers the change of a driver that opens its own`() = runBlocking<Unit> {
+        givenStatusData()
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>(extraInterfaces = arrayOf(PatchPump::class)))
+        val viewModel = newViewModel()
+
+        val screen = show(viewModel)
+        awaitValue(finished, 1)
+
+        assertThat(viewModel.uiState.value.showPatchChange).isTrue()
+        screen.cancelAndJoin()
+    }
+
+    @Test
+    fun `a tubed pump has no patch change`() = runBlocking<Unit> {
+        givenStatusData()
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>())
+        val viewModel = newViewModel()
+
+        val screen = show(viewModel)
+        awaitValue(finished, 1)
+
+        assertThat(viewModel.uiState.value.showPatchChange).isFalse()
+        screen.cancelAndJoin()
+    }
+
+    /** The pump is on the master's phone, so a client cannot open its change. */
+    @Test
+    fun `a client has no patch change`() = runBlocking<Unit> {
+        givenStatusData()
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(processedDeviceStatusData.pumpData).thenReturn(ProcessedDeviceStatusData.PumpData())
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>(extraInterfaces = arrayOf(PatchPump::class)))
+        val viewModel = newViewModel()
+
+        val screen = show(viewModel)
+        awaitValue(finished, 1)
+
+        assertThat(viewModel.uiState.value.showPatchChange).isFalse()
         screen.cancelAndJoin()
     }
 

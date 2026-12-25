@@ -397,13 +397,26 @@ class ErosOverviewViewModel(
 
     private fun onActivatePodClicked() {
         viewModelScope.launch {
-            val type = if (podStateManager.isPodInitialized && podStateManager.activationProgress.isAtLeast(ActivationProgress.PRIMING_COMPLETED)) {
-                ActivationType.SHORT
-            } else {
-                ActivationType.LONG
-            }
-            _events.tryEmit(OmnipodOverviewEvent.StartActivation(type))
+            _events.tryEmit(OmnipodOverviewEvent.StartActivation(activationType()))
         }
+    }
+
+    private fun activationType(): ActivationType =
+        if (podStateManager.isPodInitialized && podStateManager.activationProgress.isAtLeast(ActivationProgress.PRIMING_COMPLETED)) ActivationType.SHORT
+        else ActivationType.LONG
+
+    /**
+     * The first step of a pod change: the active pod off first, else the activation of a new one (or of a pod part way
+     * through it). Null while the RileyLink is not ready, as the Activate and Deactivate buttons are off then: its state is shown.
+     */
+    fun patchChangeEvent(): OmnipodOverviewEvent? {
+        val rileyLinkState = rileyLinkServiceData.rileyLinkServiceState
+        if (!rileyLinkState.isReady()) {
+            _events.tryEmit(OmnipodOverviewEvent.ShowSnackbar(rh.gs(rileyLinkState.resourceId)))
+            return null
+        }
+        return if (podStateManager.isPodActivationCompleted) OmnipodOverviewEvent.StartDeactivation
+        else OmnipodOverviewEvent.StartActivation(activationType())
     }
 
     private fun onDiscardPodClicked() {

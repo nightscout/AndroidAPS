@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
@@ -189,6 +190,8 @@ class StatusViewModel(
                     } ?: cannulaStatus,
                     batteryStatus = batteryStatus,
                     showFill = pumpDescription.isRefillingCapable && isInitialized,
+                    // The driver opens its own change, also while no patch is on. A client has no driver.
+                    showPatchChange = !config.AAPSCLIENT && activePlugin.activePumpInternal is PatchPump,
                     showPumpBatteryChange = pumpDescription.isBatteryReplaceable || pump.isBatteryChangeLoggingEnabled(),
                     isPatchPump = isPatchPump
                 )

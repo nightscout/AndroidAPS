@@ -39,6 +39,7 @@ import app.aaps.core.ui.compose.icons.IcPluginInsulin
 import app.aaps.core.ui.compose.icons.IcPluginMaintenance
 import app.aaps.core.ui.compose.icons.IcProfile
 import app.aaps.core.ui.compose.icons.IcPumpBattery
+import app.aaps.core.ui.compose.icons.IcPatchPump
 import app.aaps.core.ui.compose.icons.IcPumpCartridge
 import app.aaps.core.ui.compose.icons.IcQuestion
 import app.aaps.core.ui.compose.icons.IcQuickwizard
@@ -88,7 +89,8 @@ fun ElementType.color(c: ElementColors): Color = when (this) {
 
     ElementType.SENSOR_INSERT,
     ElementType.BATTERY_CHANGE,
-    ElementType.CANNULA_CHANGE          -> c.deviceMaintenance
+    ElementType.CANNULA_CHANGE,
+    ElementType.PATCH_CHANGE            -> c.deviceMaintenance
 
     ElementType.SITE_ROTATION           -> c.siteRotation
     ElementType.TEMP_BASAL              -> c.tempBasal
@@ -154,6 +156,7 @@ fun ElementType.icon(): ImageVector = when (this) {
     ElementType.BATTERY_CHANGE          -> IcPumpBattery
     ElementType.CANNULA_CHANGE          -> IcCannulaChange
     ElementType.FILL                    -> IcPumpCartridge
+    ElementType.PATCH_CHANGE            -> IcPatchPump
     ElementType.SITE_ROTATION           -> IcSiteRotation
     ElementType.TEMP_BASAL              -> IcTbrHigh
     ElementType.EXTENDED_BOLUS          -> IcExtendedBolus
@@ -221,6 +224,7 @@ fun ElementType.label(): TextRef? = when (this) {
     ElementType.BATTERY_CHANGE          -> CoreUiStrings.pump_battery_change
     ElementType.CANNULA_CHANGE          -> CoreUiStrings.careportal_pump_site_change
     ElementType.FILL                    -> CoreUiStrings.prime_fill
+    ElementType.PATCH_CHANGE            -> CoreUiStrings.patch_change
     ElementType.SITE_ROTATION           -> CoreUiStrings.site_rotation
     ElementType.TEMP_BASAL              -> CoreUiStrings.temp_basal
     ElementType.EXTENDED_BOLUS          -> CoreUiStrings.extended_bolus
@@ -277,6 +281,7 @@ fun ElementType.description(): TextRef? = when (this) {
     ElementType.BATTERY_CHANGE          -> CoreUiStrings.treatment_battery_change_desc
     ElementType.CANNULA_CHANGE          -> CoreUiStrings.treatment_cannula_change_desc
     ElementType.FILL                    -> CoreUiStrings.treatment_fill_desc
+    ElementType.PATCH_CHANGE            -> CoreUiStrings.treatment_patch_change_desc
     ElementType.TREATMENTS              -> CoreUiStrings.treatments_desc
     ElementType.STATISTICS              -> CoreUiStrings.statistics_desc
     ElementType.TDD_CYCLE_PATTERN       -> CoreUiStrings.tdd_cycle_pattern_desc

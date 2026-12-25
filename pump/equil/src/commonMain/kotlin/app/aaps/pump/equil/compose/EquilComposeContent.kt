@@ -17,6 +17,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalSnackbarHostState
@@ -29,7 +30,8 @@ import app.aaps.core.ui.compose.stringResource
 class EquilComposeContent(
     private val pluginName: String,
     private val protectionCheck: ProtectionCheck,
-    private val bleReadyCheck: BleReadyCheck
+    private val bleReadyCheck: BleReadyCheck,
+    private val pendingPatchChange: PendingPatchChange
 ) : ComposablePluginContent {
 
     @Composable
@@ -72,21 +74,31 @@ class EquilComposeContent(
             }
         }
 
+        fun startWizard(workflow: EquilWorkflow) {
+            startWorkflow = workflow
+            showWizardWorkflow = true
+        }
+
+        // A change asked for outside this screen, as on the patch status light. Its Bolus protection has passed there.
+        LaunchedEffect(pendingPatchChange) {
+            while (true) {
+                pendingPatchChange.take()
+                if (!showWizardWorkflow && !showHistory) startWizard(overviewViewModel.patchChangeWorkflow())
+            }
+        }
+
         // Handle one-time events from overview
         LaunchedEffect(overviewViewModel) {
             overviewViewModel.events.collect { event ->
                 when (event) {
+                    // A reservoir change primes and starts insulin again, an operation on insulin delivery: the Bolus protection
                     is EquilOverviewEvent.StartWizard  -> {
                         if (event.workflow == EquilWorkflow.CHANGE_INSULIN) {
-                            protectionCheck.requestProtection(ProtectionCheck.Protection.PREFERENCES) { result ->
-                                if (result == ProtectionResult.GRANTED) {
-                                    startWorkflow = event.workflow
-                                    showWizardWorkflow = true
-                                }
+                            protectionCheck.requestProtection(ProtectionCheck.Protection.BOLUS) { result ->
+                                if (result == ProtectionResult.GRANTED) startWizard(event.workflow)
                             }
                         } else {
-                            startWorkflow = event.workflow
-                            showWizardWorkflow = true
+                            startWizard(event.workflow)
                         }
                     }
 

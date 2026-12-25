@@ -27,6 +27,8 @@ import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.OmnipodDash
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -156,12 +158,13 @@ class OmnipodDashPumpPlugin(
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .composeContent { _ ->
+        .composeContent { plugin ->
             OmnipodDashComposeContent(
                 pluginName = rh.gs(OmnipodDashStrings.omnipod_dash_name),
                 protectionCheck = protectionCheck,
                 bleReadyCheck = bleReadyCheck,
-                central = central
+                central = central,
+                pendingPatchChange = (plugin as OmnipodDashPumpPlugin).pendingPatchChange
             )
         }
         .icon(IcPluginOmnipod)
@@ -171,7 +174,11 @@ class OmnipodDashPumpPlugin(
         DashStringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ),
-    Pump, OmnipodDash, OwnDatabasePlugin, PluginConstraints {
+    Pump, OmnipodDash, OwnDatabasePlugin, PluginConstraints, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     @Volatile var bolusCanceled = false
     @Volatile var bolusDeliveryInProgress = false

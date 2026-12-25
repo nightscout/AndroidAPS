@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.ui.CoreUiStrings
@@ -34,7 +35,8 @@ class OmnipodO5ComposeContent(
     private val protectionCheck: ProtectionCheck,
     private val bleReadyCheck: BleReadyCheck,
     private val central: BleCentral,
-    private val rh: TextResolver
+    private val rh: TextResolver,
+    private val pendingPatchChange: PendingPatchChange
 ) : ComposablePluginContent {
 
     @Composable
@@ -49,6 +51,9 @@ class OmnipodO5ComposeContent(
             pluginName = pluginName,
             bleReadyCheck = bleReadyCheck,
             central = central,
+            protectionCheck = protectionCheck,
+            pendingPatchChange = pendingPatchChange,
+            patchChangeEvent = overviewViewModel::patchChangeEvent,
             setToolbarConfig = setToolbarConfig,
             onNavigateBack = onNavigateBack,
             onSettings = onSettings,

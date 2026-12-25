@@ -25,6 +25,7 @@ data class StatusUiState(
     val cannulaStatus: StatusItem? = null,
     val batteryStatus: StatusItem? = null,
     val showFill: Boolean = false,
+    val showPatchChange: Boolean = false,
     val showPumpBatteryChange: Boolean = false,
     val isPatchPump: Boolean = false
 )

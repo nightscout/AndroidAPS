@@ -101,6 +101,7 @@ sealed class QuickLaunchAction {
         val BatteryChange = StaticAction(ElementType.BATTERY_CHANGE)
         val CannulaChange = StaticAction(ElementType.CANNULA_CHANGE)
         val Fill = StaticAction(ElementType.FILL)
+        val PatchChange = StaticAction(ElementType.PATCH_CHANGE)
         val SiteRotation = StaticAction(ElementType.SITE_ROTATION)
         val QuickLaunchConfig = StaticAction(ElementType.QUICK_LAUNCH_CONFIG)
 
@@ -120,7 +121,7 @@ sealed class QuickLaunchAction {
             SceneManagement, AutomationManagement, FoodManagement, RunningMode,
             AuthorizedClients,
             BgCheck, Note, Exercise, Question, Announcement,
-            SensorInsert, BatteryChange, CannulaChange, Fill, SiteRotation
+            SensorInsert, BatteryChange, CannulaChange, Fill, PatchChange, SiteRotation
         )
 
         /** Default toolbar configuration */

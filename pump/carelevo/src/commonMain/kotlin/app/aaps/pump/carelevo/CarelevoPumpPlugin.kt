@@ -18,6 +18,8 @@ import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -127,14 +129,15 @@ class CarelevoPumpPlugin @Inject constructor(
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .composeContent { _ ->
+        .composeContent { plugin ->
             CarelevoComposeContent(
                 aapsLogger = aapsLogger,
                 carelevoAlarmNotifier = carelevoAlarmNotifier,
                 protectionCheck = protectionCheck,
                 bleReadyCheck = bleReadyCheck,
                 central = central,
-                config = config
+                config = config,
+                pendingPatchChange = (plugin as CarelevoPumpPlugin).pendingPatchChange
             )
         }
         .icon(IcPluginCarelevo)
@@ -142,7 +145,11 @@ class CarelevoPumpPlugin @Inject constructor(
         .description(CarelevoStrings.carelevo_description),
     ownPreferences = CarelevoBooleanPreferenceKey.entries + CarelevoIntPreferenceKey.entries + CarelevoStringNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump {
+), Pump, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     /** Where the plugin collects its streams. A test sets an unconfined dispatcher. */
     internal var dispatcher: CoroutineDispatcher = aapsIoDispatcher

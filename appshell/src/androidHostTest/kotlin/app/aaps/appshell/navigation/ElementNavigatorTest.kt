@@ -9,6 +9,8 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.protection.AuthorizationResult
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmDriver
@@ -21,7 +23,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /**
@@ -301,8 +306,8 @@ class ElementNavigatorTest {
             ElementType.LOOP,
             ElementType.AAPS
         )
-        // PUMP goes through the active pump plugin, which needs a plugin list rather than a bare mock.
-        val exercisedElsewhere = setOf(ElementType.PUMP)
+        // PUMP and PATCH_CHANGE go through the active pump plugin, which needs a plugin list rather than a bare mock.
+        val exercisedElsewhere = setOf(ElementType.PUMP, ElementType.PATCH_CHANGE)
 
         val inert = mutableListOf<ElementType>()
         for (type in ElementType.entries) {
@@ -361,6 +366,38 @@ class ElementNavigatorTest {
         sut.handleNavigationRequest(NavigationRequest.Element(ElementType.CGM))
 
         assertThat(openRequests).containsExactly(listOf("com.dexcom.g6", "com.dexcom.g7"))
+    }
+
+    private fun patchPump(): PatchPump {
+        val pump = mock<PluginBase>(extraInterfaces = arrayOf(Pump::class, PatchPump::class))
+        whenever(pump.hasComposeContent()).thenReturn(true)
+        whenever(activePlugin.activePumpInternal).thenReturn(pump as Pump)
+        whenever(activePlugin.getPluginsList()).thenReturn(arrayListOf(pump))
+        return pump as PatchPump
+    }
+
+    /** The Bolus protection is asked here, so the pump's screen starts the change without asking again. */
+    @Test
+    fun `a patch change asks for the bolus protection and then asks the pump and opens its screen`() {
+        grantAuthorization(ProtectionCheck.Protection.BOLUS)
+        val pump = patchPump()
+
+        sut.handleNavigationRequest(NavigationRequest.Element(ElementType.PATCH_CHANGE))
+
+        verify(protectionCheck).requestAuthorization(eq(ProtectionCheck.Protection.BOLUS), any())
+        verify(pump).requestPatchChange()
+        assertThat(navigatedRoutes()).containsExactly(AppRoute.PluginContent.createRoute(0))
+    }
+
+    @Test
+    fun `a refused protection asks nothing of the pump`() {
+        grantAuthorization(null)
+        val pump = patchPump()
+
+        sut.handleNavigationRequest(NavigationRequest.Element(ElementType.PATCH_CHANGE))
+
+        verify(pump, never()).requestPatchChange()
+        assertThat(navigatedRoutes()).isEmpty()
     }
 
     /** A CGM driver has its own screen: the CGM element opens it, as PUMP opens the pump's. */

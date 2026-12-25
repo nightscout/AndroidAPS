@@ -16,7 +16,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.interfaces.protection.ProtectionCheck
+import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.LocalSnackbarHostState
 import app.aaps.core.ui.compose.ToolbarConfig
@@ -40,7 +42,8 @@ import app.aaps.pump.omnipod.eros.ui.wizard.compose.ErosOmnipodWizardViewModel
 class OmnipodErosComposeContent(
     private val pluginName: String,
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck
+    private val blePreCheck: BlePreCheck,
+    private val pendingPatchChange: PendingPatchChange
 ) : ComposablePluginContent {
 
     @Composable
@@ -69,6 +72,53 @@ class OmnipodErosComposeContent(
         var showErrorDialog by remember { mutableStateOf(false) }
         var errorTitle by remember { mutableStateOf("") }
         var errorMessage by remember { mutableStateOf("") }
+        // A pod change from outside this screen is running, and the activation of its next step is waiting
+        var patchChangeRunning by remember { mutableStateOf(false) }
+        var nextActivation by remember { mutableStateOf<OmnipodOverviewEvent.StartActivation?>(null) }
+
+        fun startActivation(event: OmnipodOverviewEvent.StartActivation) {
+            wizardActivationType = event.activationType
+            isDeactivation = false
+            showWizard = true
+        }
+
+        fun startDeactivation() {
+            isDeactivation = true
+            showWizard = true
+        }
+
+        // Activating, deactivating and discarding a pod are operations on insulin delivery: the Bolus protection
+        fun withProtection(action: () -> Unit) {
+            protectionCheck.requestProtection(ProtectionCheck.Protection.BOLUS) { result ->
+                if (result == ProtectionResult.GRANTED) action()
+            }
+        }
+
+        // A change asked for outside this screen, as on the patch status light. Its Bolus protection has passed there.
+        LaunchedEffect(pendingPatchChange) {
+            while (true) {
+                pendingPatchChange.take()
+                if (showWizard || showHistory || showRileyLinkPairWizard || showRileyLinkStats) continue
+                when (val event = overviewViewModel.patchChangeEvent()) {
+                    is OmnipodOverviewEvent.StartActivation -> startActivation(event)
+
+                    null                                    -> Unit
+
+                    else                                    -> {
+                        patchChangeRunning = true
+                        startDeactivation()
+                    }
+                }
+            }
+        }
+
+        // Started one frame after the deactivation wizard has closed, so the activation gets a new wizard
+        LaunchedEffect(nextActivation) {
+            nextActivation?.let {
+                nextActivation = null
+                startActivation(it)
+            }
+        }
 
         // Overview toolbar
         val overviewNavIcon: @Composable () -> Unit = {
@@ -106,16 +156,9 @@ class OmnipodErosComposeContent(
         LaunchedEffect(overviewViewModel) {
             overviewViewModel.events.collect { event ->
                 when (event) {
-                    is OmnipodOverviewEvent.StartActivation         -> {
-                        wizardActivationType = event.activationType
-                        isDeactivation = false
-                        showWizard = true
-                    }
+                    is OmnipodOverviewEvent.StartActivation         -> withProtection { startActivation(event) }
 
-                    is OmnipodOverviewEvent.StartDeactivation       -> {
-                        isDeactivation = true
-                        showWizard = true
-                    }
+                    is OmnipodOverviewEvent.StartDeactivation       -> withProtection { startDeactivation() }
 
                     is OmnipodOverviewEvent.ShowHistory             -> {
                         showHistory = true
@@ -127,7 +170,7 @@ class OmnipodErosComposeContent(
                         showDialog = true
                     }
 
-                    is OmnipodOverviewEvent.ConfirmDiscardPod        -> {
+                    is OmnipodOverviewEvent.ConfirmDiscardPod        -> withProtection {
                         dialogTitle = event.title
                         dialogMessage = event.message
                         showDiscardConfirm = true
@@ -225,7 +268,14 @@ class OmnipodErosComposeContent(
 
                 OmnipodWizardScreen(
                     viewModel = wizardViewModel,
-                    onFinish = { showWizard = false },
+                    onFinish = {
+                        showWizard = false
+                        // A pod change goes on to the new pod only when the deactivation has removed the old one
+                        if (patchChangeRunning) {
+                            patchChangeRunning = false
+                            nextActivation = overviewViewModel.patchChangeEvent() as? OmnipodOverviewEvent.StartActivation
+                        }
+                    },
                     setToolbarConfig = setToolbarConfig
                 )
             }

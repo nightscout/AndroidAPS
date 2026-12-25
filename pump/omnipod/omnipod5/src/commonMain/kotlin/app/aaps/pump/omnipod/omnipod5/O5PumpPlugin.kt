@@ -25,6 +25,8 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -204,13 +206,14 @@ class O5PumpPlugin @Inject constructor(
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .composeContent { _ ->
+        .composeContent { plugin ->
             OmnipodO5ComposeContent(
                 pluginName = rh.gs(Omnipod5Strings.omnipod_5_name),
                 protectionCheck = protectionCheck,
                 bleReadyCheck = bleReadyCheck,
                 central = central,
-                rh = rh
+                rh = rh,
+                pendingPatchChange = (plugin as O5PumpPlugin).pendingPatchChange
             )
         }
         .icon(IcPluginOmnipod)
@@ -221,7 +224,11 @@ class O5PumpPlugin @Inject constructor(
     ownPreferences = OmnipodBooleanPreferenceKey.entries + OmnipodIntPreferenceKey.entries +
         O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump, OwnDatabasePlugin, PluginConstraints {
+), Pump, OwnDatabasePlugin, PluginConstraints, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     private val podActivation = O5PodActivation(
         bleManager, podStateManager, preferences, rh, history, pumpSync, notificationManager, pumpEnactResultProvider, aapsLogger, clock
