@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The sensor age limits when the CGM source knows how long its sensor lasts. On the master core writes the
- * lifetime the source reports to `IntNonKey.SensorLifetimeHours`, which reaches the clients, so every phone uses this one rule and shows the same.
+ * lifetime the source reports to `IntNonKey.SensorLifetimeHours`, which reaches the clients, so every phone uses this
+ * one rule and shows the same.
  *
  * - critical (red): the sensor has ended;
  * - warning (orange): a day before the end for a sensor of up to 30 days, 30 days before the end for a longer one.

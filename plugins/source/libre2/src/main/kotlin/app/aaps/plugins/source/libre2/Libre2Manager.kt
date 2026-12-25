@@ -1,6 +1,5 @@
 package app.aaps.plugins.source.libre2
 
-import android.nfc.Tag
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.BG
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.ERROR
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.NFC
@@ -245,25 +244,6 @@ class Libre2Manager(
 
     /** The alerts raised now, by key. Only used by [alertWatch], and by [stopAlertWatch] after it stopped. */
     private var raised: Map<String, Libre2AlertRules.Wanted> = emptyMap()
-
-    private val _pendingTag = MutableStateFlow<Tag?>(null)
-
-    /** A tag the system gave to the app while it was opened by NFC. The Libre 2 screen reads it once. */
-    val pendingTag: StateFlow<Tag?> = _pendingTag.asStateFlow()
-
-    /**
-     * Keeps [tag] for the Libre 2 screen, which reads it once without consent (see [scan]). False when Libre 2 is not the
-     * BG source: then the tag is not used, because NFC-V matches many tags that are not a Libre sensor.
-     */
-    fun offerTag(tag: Tag): Boolean {
-        if (!active) return false
-        _pendingTag.value = tag
-        return true
-    }
-
-    fun clearPendingTag() {
-        _pendingTag.value = null
-    }
 
     /** False when the decoding cannot run on this phone. Then the plugin cannot be enabled. */
     val driverAvailable: Boolean get() = algorithm.available

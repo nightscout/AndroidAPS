@@ -282,5 +282,5 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   of both reviews (one storing sensor, the NFC consent bound to one sensor, the native build flags, the alert
   changes), except R4: a Libre 2 takes no calibration. "Sensor ends soon" was also checked on a real sensor in its
   last hour: after an app restart, the alert did not come again. Not done again since the changes to the sensor clock,
-  the storing rules, the refused logins, the wake alarm and the NFC start.
+  the storing rules, the refused logins and the wake alarm.
 - **R11:** a Libre 2 sends nothing to a vendor cloud from AAPS, so it does not apply.

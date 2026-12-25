@@ -1,6 +1,5 @@
 package app.aaps.plugins.source.libre2
 
-import android.nfc.Tag
 import app.aaps.plugins.source.libre2.di.Libre2EmulatorHost
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
@@ -59,7 +58,6 @@ class Libre2ViewModelTest {
         whenever(manager.sensors).thenReturn(sensors)
         whenever(manager.statuses).thenReturn(statuses)
         whenever(manager.storingState).thenReturn(storing)
-        whenever(manager.pendingTag).thenReturn(MutableStateFlow(null))
         whenever(dateUtil.now()).thenReturn(1_000_000L)
         viewModel = Libre2ViewModel(manager, profile, dateUtil, { true }, emulatorHost, rh)
     }
@@ -145,24 +143,6 @@ class Libre2ViewModelTest {
         viewModel.onWizardTag(tag)
         runCurrent()
         assertThat(viewModel.wizard.value!!.result!!.serial).isEqualTo(second.serial)
-    }
-
-    @Test
-    fun aTagFromTheSystemOpensTheWizardOnlyWhileTheScreenIsInFront() = runTest {
-        val pending = MutableStateFlow<Tag?>(mock())
-        whenever(manager.pendingTag).thenReturn(pending)
-        whenever(manager.clearPendingTag()).then { pending.value = null }
-        whenever(manager.scan(any(), anyOrNull())).thenReturn(Libre2ScanOutcome.Success(first.serial, false, false, 4))
-        runCurrent()
-        assertThat(viewModel.wizard.value).isNull()
-        assertThat(pending.value).isNotNull()
-
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.readPendingTags() }
-        runCurrent()
-
-        assertThat(pending.value).isNull()
-        assertThat(viewModel.wizard.value!!.step).isEqualTo(Libre2WizardStep.DONE)
-        verify(manager).scan(any(), isNull())
     }
 
     @Test

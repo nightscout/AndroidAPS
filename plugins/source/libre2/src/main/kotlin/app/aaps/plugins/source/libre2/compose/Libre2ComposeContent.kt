@@ -19,10 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import app.aaps.plugins.source.libre2.R
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.ui.compose.ComposablePluginContent
@@ -71,11 +68,6 @@ class Libre2ComposeContent(
         // The sensor the wizard has ended with, until its tab is open.
         var scannedSerial by remember { mutableStateOf<String?>(null) }
         var removeSerial by remember { mutableStateOf<String?>(null) }
-
-        val lifecycle = LocalLifecycleOwner.current
-        LaunchedEffect(viewModel, lifecycle) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.readPendingTags() }
-        }
 
         // The sensor can come into the list a moment after the scan has ended.
         LaunchedEffect(scannedSerial, screen) {

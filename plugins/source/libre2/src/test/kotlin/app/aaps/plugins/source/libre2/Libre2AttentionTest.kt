@@ -51,7 +51,7 @@ class Libre2AttentionTest {
     /** AAPS reads a Libre 2 itself, so the core has urgent low for it (`_docs/ALARMS.md`, decision 20). */
     @Test
     fun theLibre2ReadsTheSensorItself() {
-        val plugin = Libre2SourcePlugin(mock(), mock(), mock(), mock(), mock(), mock(), mock())
+        val plugin = Libre2SourcePlugin(mock(), mock(), mock(), mock(), mock(), mock())
         val activePlugin: ActivePlugin = mock()
         whenever(activePlugin.activeBgSource).thenReturn(plugin)
         assertThat(activePlugin.readsSensorItself()).isTrue()

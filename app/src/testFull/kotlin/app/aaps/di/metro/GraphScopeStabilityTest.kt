@@ -256,7 +256,6 @@ class GraphScopeStabilityTest {
             "contributedNotNsClientPlugins",
             "contributedPlugins",
             "contributedPumpDriverPlugins",
-            "nfcTagHandlers",
             "permissionProviders",
             "processLifecycleListener",
             "profileStore",

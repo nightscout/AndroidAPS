@@ -84,23 +84,6 @@ class Libre2ViewModel(
         dateTime = { millis -> dateUtil.dateAndTimeString(millis) }
     )
 
-    /**
-     * Reads the tags the system gives to the app, and shows the result in the wizard. Runs only while the screen is in
-     * front, so a second Libre 2 screen below another one does not take the tag.
-     */
-    suspend fun readPendingTags() {
-        manager.pendingTag.collect { tag ->
-            if (tag != null) {
-                manager.clearPendingTag()
-                // The system gave the tag when the phone touched the sensor: only read it, ask before any write.
-                if (!_scanning.value) {
-                    _wizard.value = Libre2WizardState(Libre2WizardStep.READ)
-                    onTag(AndroidLibre2Tag(tag), consent = null)
-                }
-            }
-        }
-    }
-
     /** Opens the wizard for a new sensor. */
     fun startSensor() {
         _wizard.value = Libre2WizardState()

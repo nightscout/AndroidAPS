@@ -1,11 +1,8 @@
 package app.aaps.plugins.source.libre2.di
 
 import android.bluetooth.BluetoothManager
-import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import app.aaps.plugins.source.libre2.Libre2Log
-import app.aaps.plugins.source.libre2.Libre2LogMarkers.ERROR
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.SESSION
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertCatalogue
 import app.aaps.plugins.source.libre2.ble.Libre2BleManager
@@ -18,7 +15,6 @@ import app.aaps.plugins.source.libre2.nfc.Libre2Nfc
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import app.aaps.plugins.source.libre2.ports.Libre2BluetoothState
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
-import app.aaps.plugins.source.libre2.ports.Libre2NfcEntry
 import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
 import app.aaps.plugins.source.libre2.recording.Libre2Recorder
 import app.aaps.plugins.source.libre2.recording.RecordingLibre2Algorithm
@@ -92,20 +88,6 @@ object Libre2Bindings {
         host.emulator != null || context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
     }
 
-    /** Android keeps the state over a restart, so a sensor also opens an app that does not run. */
-    @Provides
-    fun nfcEntry(context: Context): Libre2NfcEntry = Libre2NfcEntry { enabled ->
-        val state = if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        val entry = ComponentName(context.packageName, NFC_ENTRY)
-        try {
-            if (context.packageManager.getComponentEnabledSetting(entry) != state)
-                context.packageManager.setComponentEnabledSetting(entry, state, PackageManager.DONT_KILL_APP)
-        } catch (e: Exception) {
-            // The scan on the Libre 2 screen still works.
-            Libre2Log.e("$ERROR: opening the app with a sensor could not be set to $enabled: ${e.message}", e)
-        }
-    }
-
     @Provides
     fun algorithm(host: Libre2EmulatorHost, recorderHost: Libre2RecorderHost): Libre2Algorithm {
         host.emulator?.let { return EmulatedLibre2Algorithm(it) }
@@ -120,9 +102,6 @@ object Libre2Bindings {
 
 /** The folder of the sensor store: an emulated sensor has its own, so a real sensor's keys stay as they are. */
 internal fun libre2StoreDir(config: Config): String = if (config.isEnabled(ExternalOptions.EMULATE_LIBRE2)) EMULATED_STORE_DIR else STORE_DIR
-
-/** The `activity-alias` in the manifest of this module. */
-private const val NFC_ENTRY = "app.aaps.plugins.source.libre2.NfcEntry"
 
 private const val STORE_DIR = "libre2"
 private const val EMULATED_STORE_DIR = "libre2-emulated"

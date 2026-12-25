@@ -6,7 +6,6 @@ import app.aaps.plugins.source.libre2.alerts.Libre2AlertRules
 import app.aaps.plugins.source.libre2.compose.IcPluginLibre2
 import app.aaps.plugins.source.libre2.compose.Libre2ComposeContent
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
-import app.aaps.plugins.source.libre2.ports.Libre2NfcEntry
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -57,8 +56,7 @@ class Libre2SourcePlugin(
     preferences: Preferences,
     notificationManager: NotificationManager,
     blePreCheck: BlePreCheck,
-    private val manager: Libre2Manager,
-    private val nfcEntry: Libre2NfcEntry
+    private val manager: Libre2Manager
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -90,13 +88,11 @@ class Libre2SourcePlugin(
     override suspend fun onStart() {
         // The core starts a plugin that it enabled also when the plugin is forced off. Without the decoding the driver
         // must stay off: no Bluetooth link, no NFC scan.
-        nfcEntry.setEnabled(manager.driverAvailable)
         if (!manager.driverAvailable) return
         manager.setActive(true)
     }
 
     override suspend fun onStop() {
-        nfcEntry.setEnabled(false)
         manager.setActive(false)
     }
 

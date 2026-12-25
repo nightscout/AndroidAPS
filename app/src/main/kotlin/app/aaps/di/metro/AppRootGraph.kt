@@ -88,7 +88,6 @@ import app.aaps.core.interfaces.scenes.SceneStore
 import app.aaps.core.interfaces.scenes.Scenes
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.source.NSClientSource
-import app.aaps.core.interfaces.source.NfcTagHandler
 import app.aaps.core.interfaces.stats.DexcomTirCalculator
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.stats.TirCalculator
@@ -289,13 +288,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
     @Multibinds(allowEmpty = true)
     @FeatureMemberInjectors
     val contributedMemberInjectors: Map<KClass<*>, MembersInjector<*>>
-
-    /**
-     * The readers of an NFC tag that started the app, for example a Libre 2 sensor. Only the full and
-     * pumpcontrol flavours have one, so the set is empty in a follower and the tag is ignored.
-     */
-    @Multibinds(allowEmpty = true)
-    val nfcTagHandlers: Set<NfcTagHandler>
 
     /**
      * The ten objectives, in order. `ObjectivesPlugin` takes this list and is built here, so the

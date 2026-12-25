@@ -1,7 +1,6 @@
 package app.aaps.plugins.source.libre2
 
 import android.content.Context
-import android.nfc.Tag
 import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Algorithm
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
@@ -219,17 +218,6 @@ class Libre2ManagerConsentTest {
 
         assertThat(scan(yesToAll(ByteArray(8)), tag = ByteArray(8))).isEqualTo(Libre2ScanOutcome.Failure(Libre2ScanFailure.NOT_LIBRE))
         assertThat(emulator.control.state().pairings).isEqualTo(0)
-    }
-
-    @Test
-    fun aTagIsTakenOnlyWhileLibre2IsTheBgSource() {
-        val tag = mock<Tag>()
-        assertThat(manager.offerTag(tag)).isFalse()
-        assertThat(manager.pendingTag.value).isNull()
-
-        manager.setActive(true)
-        assertThat(manager.offerTag(tag)).isTrue()
-        assertThat(manager.pendingTag.value).isEqualTo(tag)
     }
 
     @Test
