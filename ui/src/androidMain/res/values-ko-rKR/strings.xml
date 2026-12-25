@@ -128,6 +128,10 @@
     <string name="cafe_icon_label">커피</string>
     <string name="lunch_icon_label">점심</string>
     <string name="bakery_icon_label">빵집</string>
+    <string name="cocktail_icon_label">칵테일</string>
+    <string name="wine_icon_label">와인</string>
+    <string name="beer_icon_label">맥주</string>
+    <string name="liquor_icon_label">증류주</string>
     <string name="sleep_icon_label">수면</string>
     <string name="night_icon_label">밤</string>
     <string name="nights_stay_icon_label">야간</string>
@@ -173,6 +177,9 @@
     <string name="a11y_add_new_insulin">새 인슐린 추가</string>
     <string name="a11y_delete_current_insulin">현재 인슐린 삭제</string>
     <string name="load_peak_from">피크 불러오기</string>
+    <string name="load_target_from">목표 불러오기</string>
+    <string name="status_lights_settings">상태 등 설정</string>
+    <string name="preset_with_target" comment="A button that copies the target of a temp target preset. %1$s=preset name, %2$s=its target without unit. Example: Activity 7.8">%1$s %2$s</string>
     <string name="cannot_delete_last_insulin">마지막 인슐린은 삭제할 수 없습니다</string>
     <string name="cannot_delete_active_insulin">사용 중인 인슐린은 삭제할 수 없습니다</string>
     <string name="reuse_profile_pct_hours">%1$d%% %2$d시간 재사용</string>
@@ -353,6 +360,22 @@
     <string name="cal_precheck_mark_sensor_change">센서 교체 기록</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
     <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">%1$s 변경</string>
+    <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">없음</string>
     <!-- The sensitivity chip in the overview header, from the autosens ratio -->
+    <string name="sensitivity_resistant" comment="Sensitivity chip in the overview: insulin works weaker than the profile expects, so the loop gives more. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Resistant +5%">저항성 +%1$d%%</string>
+    <string name="sensitivity_sensitive" comment="Sensitivity chip in the overview: insulin works stronger than the profile expects, so the loop gives less. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Sensitive −10%">민감 −%1$d%%</string>
+    <string name="sensitivity_normal" comment="Sensitivity chip in the overview: insulin works as the profile expects (less than 5% away). One short word.">정상</string>
+    <string name="sensitivity_off" comment="Sensitivity chip in the overview: autosens is switched off or has no result yet. One short word.">꺼짐</string>
+    <string name="sensitivity_summary_resistant" comment="First line of the sensitivity dialog, after a tap on the chip Resistant +5%. %1$d = how much, in percent. Example: Insulin works about 5% weaker than your profile expects. The loop uses about 5% more.">인슐린이 프로파일의 예상보다 약 %1$d%% 약하게 작용합니다. 루프가 인슐린을 약 %1$d%% 더 많이 사용합니다.</string>
+    <string name="sensitivity_summary_sensitive" comment="First line of the sensitivity dialog, after a tap on the chip Sensitive −10%. %1$d = how much, in percent. Example: Insulin works about 10% stronger than your profile expects. The loop uses about 10% less.">인슐린이 프로파일의 예상보다 약 %1$d%% 강하게 작용합니다. 루프가 인슐린을 약 %1$d%% 더 적게 사용합니다.</string>
+    <string name="sensitivity_summary_normal" comment="First line of the sensitivity dialog, after a tap on the chip Normal.">인슐린이 프로파일의 예상대로 작용합니다.</string>
+    <string name="sensitivity_summary_off" comment="First line of the sensitivity dialog when autosens is switched off.">Autosens가 꺼져 있습니다. 루프가 프로파일을 그대로 사용합니다.</string>
+    <string name="sensitivity_summary_no_result" comment="First line of the sensitivity dialog when autosens has no result yet, for example right after the start.">아직 Autosens 결과가 없습니다. 루프가 프로파일을 그대로 사용합니다.</string>
+    <string name="sensitivity_summary_variable_isf" comment="Last line of the sensitivity dialog when Dynamic ISF is used: the ISF in use changes with the glucose level, which is not the same as being resistant.">동적 ISF를 사용하면 사용 중인 ISF가 혈당에 따라서도 바뀝니다.</string>
     <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
+    <string name="insulin_now_smb_given" comment="After the temp basal in the overview, the SMB the last loop run gave, added on top of the basal. %1$s = the amount with its unit. Example: +0.4 U (the chip reads: 0% +0.4 U)">+%1$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader for the insulin-now chip: the last loop run wants more insulin than the profile gives.">루프가 인슐린을 늘림</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader for the insulin-now chip: the last loop run wants less insulin than the profile gives.">루프가 인슐린을 줄임</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader for the insulin-now chip: the last loop run wants no change to the insulin of the profile.">인슐린 변경 없음</string>
 </resources>
