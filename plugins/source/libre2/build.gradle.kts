@@ -23,6 +23,10 @@ android {
         kotlin.directories.add("src/golden/kotlin")
         assets.directories.add("src/golden/resources")
     }
+    sourceSets.getByName("test") {
+        kotlin.directories.add("src/golden/kotlin")
+        resources.directories.add("src/golden/resources")
+    }
 }
 
 dependencies {
