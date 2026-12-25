@@ -128,6 +128,10 @@
     <string name="cafe_icon_label">Cafè</string>
     <string name="lunch_icon_label">Dinar</string>
     <string name="bakery_icon_label">Fleca</string>
+    <string name="cocktail_icon_label">Còctel</string>
+    <string name="wine_icon_label">Vi</string>
+    <string name="beer_icon_label">Cervesa</string>
+    <string name="liquor_icon_label">Licor</string>
     <string name="sleep_icon_label">Son</string>
     <string name="night_icon_label">Nit</string>
     <string name="nights_stay_icon_label">Pernoctació</string>
@@ -173,6 +177,9 @@
     <string name="a11y_add_new_insulin">Afegir insulina nova</string>
     <string name="a11y_delete_current_insulin">Eliminar la insulina actual</string>
     <string name="load_peak_from">Carregar el pic de</string>
+    <string name="load_target_from">Carregar objectiu des de</string>
+    <string name="status_lights_settings">Configuració dels llums d\'estat</string>
+    <string name="preset_with_target" comment="A button that copies the target of a temp target preset. %1$s=preset name, %2$s=its target without unit. Example: Activity 7.8">%1$s %2$s</string>
     <string name="cannot_delete_last_insulin">No es pot eliminar l\'última insulina</string>
     <string name="cannot_delete_active_insulin">No es pot eliminar la insulina activa</string>
     <string name="reuse_profile_pct_hours">Reutilitzar %1$d%% %2$dh</string>
@@ -353,6 +360,22 @@
     <string name="cal_precheck_mark_sensor_change">Marcar canvi de sensor</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
     <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">Canviar: %1$s</string>
+    <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">Cap</string>
     <!-- The sensitivity chip in the overview header, from the autosens ratio -->
+    <string name="sensitivity_resistant" comment="Sensitivity chip in the overview: insulin works weaker than the profile expects, so the loop gives more. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Resistant +5%">Resistent +%1$d%%</string>
+    <string name="sensitivity_sensitive" comment="Sensitivity chip in the overview: insulin works stronger than the profile expects, so the loop gives less. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Sensitive −10%">Sensible −%1$d%%</string>
+    <string name="sensitivity_normal" comment="Sensitivity chip in the overview: insulin works as the profile expects (less than 5% away). One short word.">Normal</string>
+    <string name="sensitivity_off" comment="Sensitivity chip in the overview: autosens is switched off or has no result yet. One short word.">Desactivat</string>
+    <string name="sensitivity_summary_resistant" comment="First line of the sensitivity dialog, after a tap on the chip Resistant +5%. %1$d = how much, in percent. Example: Insulin works about 5% weaker than your profile expects. The loop uses about 5% more.">La insulina actua aproximadament un %1$d%% més feble del que espera el vostre perfil. El llaç fa servir aproximadament un %1$d%% més.</string>
+    <string name="sensitivity_summary_sensitive" comment="First line of the sensitivity dialog, after a tap on the chip Sensitive −10%. %1$d = how much, in percent. Example: Insulin works about 10% stronger than your profile expects. The loop uses about 10% less.">La insulina actua aproximadament un %1$d%% més fort del que espera el vostre perfil. El llaç fa servir aproximadament un %1$d%% menys.</string>
+    <string name="sensitivity_summary_normal" comment="First line of the sensitivity dialog, after a tap on the chip Normal.">La insulina actua com espera el vostre perfil.</string>
+    <string name="sensitivity_summary_off" comment="First line of the sensitivity dialog when autosens is switched off.">Autosens està desactivat. El llaç fa servir el vostre perfil tal com és.</string>
+    <string name="sensitivity_summary_no_result" comment="First line of the sensitivity dialog when autosens has no result yet, for example right after the start.">Encara no hi ha cap resultat d\'Autosens. El llaç fa servir el vostre perfil tal com és.</string>
+    <string name="sensitivity_summary_variable_isf" comment="Last line of the sensitivity dialog when Dynamic ISF is used: the ISF in use changes with the glucose level, which is not the same as being resistant.">Amb l\'ISF dinàmic, l\'ISF en ús també canvia amb la vostra glucèmia.</string>
     <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
+    <string name="insulin_now_smb_given" comment="After the temp basal in the overview, the SMB the last loop run gave, added on top of the basal. %1$s = the amount with its unit. Example: +0.4 U (the chip reads: 0% +0.4 U)">+%1$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader for the insulin-now chip: the last loop run wants more insulin than the profile gives.">El llaç afegeix insulina</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader for the insulin-now chip: the last loop run wants less insulin than the profile gives.">El llaç treu insulina</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader for the insulin-now chip: the last loop run wants no change to the insulin of the profile.">Cap canvi en la insulina</string>
 </resources>
