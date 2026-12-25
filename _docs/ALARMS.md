@@ -781,6 +781,8 @@ The order matters: step 3 must not come before step 2.
     6). It takes the place of the "On every phone" checkbox of 2f, of Mute, and of the alarm screen and the notification
     at the same time. Dismiss on a client also stops the master's alarm: the user decided against an exception. If BG is
     still past the limit, the alarm rings again on every phone after its usual time.
+    A silenced alert keeps its card, and the card says until when (2026-12-24). The bell of the overview has the colour of
+    the most urgent card that is not silenced. When every card is silenced, the bell is quiet (2026-12-25).
 22. **There is one BG alarm** (2026-12-17, section "The rules"), with the name of the most serious condition and one
     answer. First thought of as "Dismiss of any BG alarm clears all of them"; the user made it simpler. The answer is for
     what the user saw, so it ends when the alarm gets worse or goes to the other side of the range. The answer of the

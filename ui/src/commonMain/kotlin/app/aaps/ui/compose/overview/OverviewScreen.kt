@@ -297,8 +297,7 @@ fun OverviewScreen(
         )
 
         NotificationFab(
-            notificationCount = notifications.size,
-            highestLevel = notifications.minByOrNull { it.level.ordinal }?.level,
+            notifications = notifications,
             onClick = { showNotificationSheet = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)

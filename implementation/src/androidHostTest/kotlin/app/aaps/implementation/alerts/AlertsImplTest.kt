@@ -839,6 +839,35 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.silenceNote("pump", "occlusion")).isNull()
     }
 
+    /** The bell of the overview reads it: quiet while every card is silenced. */
+    @Test
+    fun `the card of an alert is marked silenced until the silence ends`() {
+        sut.raise(alert())
+        assertThat(card().alertCard?.silenced).isFalse()
+
+        sut.silence("pump", "occlusion", 15)
+        assertThat(card().alertCard?.silenced).isTrue()
+
+        pass(15)
+        assertThat(card().alertCard?.silenced).isFalse()
+    }
+
+    /** It makes no sound at the end, but its card must not say "Silenced until 01:25" after 01:25. */
+    @Test
+    fun `the end of a silence clears the mark of a silent kind too, without a sound`() {
+        sut.setChoice(occlusion, AlertChoice.SILENT)
+        sut.raise(alert(kind = occlusion))
+        sut.silence("pump", "occlusion", 15)
+        assertThat(card().alertCard?.silenced).isTrue()
+
+        pass(15)
+
+        assertThat(card().alertCard?.silenced).isFalse()
+        assertThat(card().sound).isNull()
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(alertPlatform.ringing).isEmpty()
+    }
+
     @Test
     fun `a platform wake ends a silence that is over, also when the timer is late`() {
         sut.raise(alert())

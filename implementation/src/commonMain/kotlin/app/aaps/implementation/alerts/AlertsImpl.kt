@@ -1001,15 +1001,17 @@ class AlertsImpl(
                 onOpen = if (alert.severity == AlertSeverity.INFO) null else ({ openScreen(alert.source, alert.key) }),
                 // Only a card that is no alarm on this phone: what rings has a system notification of its own, and what was
                 // silenced or paused has none
-                inSystemTray = alert.severity == AlertSeverity.INFO || (quiet && !paused)
+                inSystemTray = alert.severity == AlertSeverity.INFO || (quiet && !paused),
+                silenced = silenced
             ),
             tellWatch = alert.tellWatch,
             breakThroughDnd = alert.breakThroughDnd,
             systemText = systemText(alert),
             vibrateOnly = vibrate
         )
-        // The end of a silence rings, and it brings the card of a dismissed alert back, also of a kind that is silent here
-        if (silenced && (dismissed || !quiet)) scheduleSilenceEnd(entry)
+        // The end of a silence rings, and it brings the card of a dismissed alert back. Also of a kind that is silent here:
+        // that one makes no sound, but its card must not say that it is silenced after the time is over
+        if (silenced) scheduleSilenceEnd(entry)
         if (ring && !quiet && !silenced) entry.told = alert.stage
         when {
             alert.severity == AlertSeverity.INFO     -> Unit
