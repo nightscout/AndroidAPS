@@ -230,7 +230,7 @@ See the `kmp-module-flip` skill.
 ### What exists (Libre 2)
 
 - An emulated sensor behind the driver's three ports (`Libre2SensorReader` for NFC, `Libre2LinkFactory` for
-  Bluetooth, `Libre2Algorithm` for the native decoding). `Libre2Manager` above them is the real driver. The option file
+  Bluetooth, `Libre2Algorithm` for the decoding). `Libre2Manager` above them is the real driver. The option file
   `emulate_libre2` switches it on. The scan steps of the wizard on the Libre 2 screen then have buttons in place of NFC: scan
   the sensor on the body, or put on a new one and scan it.
 - The sensor is a new one, as from the box. Its first scan activates and pairs it, it warms up for 60 minutes, and then

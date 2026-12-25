@@ -1,58 +1,115 @@
 package app.aaps.plugins.source.libre2.decoding
 
-import app.aaps.plugins.source.libre2.nativelib.Libre2Decoding
-import app.aaps.plugins.source.libre2.nativelib.Libre2GoldenCalls
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
-/** The Kotlin decoding gives the same as the C++ code gave, for every call the app makes (`libre2-calls.txt`). */
+/**
+ * The decoding gives the same as the C++ code of Juggluco gave, for every call the app makes. The calls and their results
+ * are in `libre2-calls.txt`, the format in `src/test/resources/README.md`.
+ */
 class Libre2DecoderGoldenTest {
+
+    /** The algorithm state that the next scan or frame gets. */
+    private var state: ByteArray? = null
+    private val saved = mutableMapOf<String, ByteArray?>()
 
     @Test
     fun `the decoding gives the golden results`() {
-        val golden = Libre2GoldenCalls(KotlinDecoding)
-        val differences = checkNotNull(javaClass.classLoader?.getResourceAsStream("libre2-calls.txt")).bufferedReader().useLines { golden.play(it) }
+        val differences = mutableListOf<String>()
+        var compared = 0
+        var section = ""
+        checkNotNull(javaClass.classLoader?.getResourceAsStream("libre2-calls.txt")).bufferedReader().useLines { lines ->
+            lines.forEachIndexed { index, line ->
+                when {
+                    line.isBlank()       -> Unit
+                    line.startsWith("#") -> section = line.drop(1).trim()
+                    " = " !in line       -> changeState(line.split(' '))
+                    else                 -> {
+                        val (call, expected) = line.split(" = ")
+                        val actual = run(call.split(' '))
+                        compared++
+                        if (actual != expected) differences += "line ${index + 1} ($section), ${call.substringBefore(' ')}: expected $expected, got $actual"
+                    }
+                }
+            }
+        }
 
-        assertThat(differences).isEmpty()
-        assertThat(golden.compared).isEqualTo(9203)
+        // After the first difference the state is another one, so more can follow from it.
+        assertThat(differences.take(10)).isEmpty()
+        assertThat(compared).isEqualTo(9203)
     }
 
-    private object KotlinDecoding : Libre2Decoding {
-
-        /** The golden file has the seconds of the sensor code, the decoder takes the time of the phone. */
-        private fun millis(now: Int) = (now + SENSOR_EPOCH_SECONDS) * 1000
-
-        override fun securityGeneration(info: ByteArray) = Libre2Decoder.securityGeneration(info)
-        override fun patchMetadata(info: ByteArray) =
-            Libre2Decoder.patchMetadata(info)?.let { intArrayOf(it.family, it.activationCommand, it.warmupMinutes, it.wearMinutes) }
-
-        override fun decryptFram(uid: ByteArray, info: ByteArray, fram: ByteArray) = Libre2Decoder.decryptFram(uid, info, fram)
-        override fun needsActivation(plainFram: ByteArray) = Libre2Decoder.needsActivation(plainFram)
-        override fun processScan(info: ByteArray, plainFram: ByteArray, state: ByteArray?, now: Int, knownStart: Int) =
-            Libre2Decoder.processScan(info, plainFram, state, millis(now), knownStart)?.let(::bytes)
-
-        override fun processStream(uid: ByteArray, info: ByteArray, packet: ByteArray, state: ByteArray?, now: Int, plaintext: Boolean) =
-            Libre2Decoder.processStream(uid, info, packet, state, millis(now), plaintext)?.let(::bytes)
-
-        override fun activationPayload(uid: ByteArray, info: ByteArray) = Libre2Decoder.activationPayload(uid, info)
-        override fun enableStreamingPayload(uid: ByteArray, info: ByteArray, code: Int) = Libre2Decoder.enableStreamingPayload(uid, info, code)
-        override fun streamingUnlockPayload(uid: ByteArray, info: ByteArray, code: Int, count: Int) =
-            Libre2Decoder.streamingUnlockPayload(uid, info, code, count)
-
-        /** The result in the layout of the native library, which the golden file has. */
-        private fun bytes(result: Libre2Result): ByteArray {
-            val head = ByteArray(22 + 6 * result.history.size)
-            head.putI32(0, result.status)
-            head.putI32(4, result.start.toInt())
-            listOf(result.minute, result.glucose, result.quality, result.rateHundredths, result.rateQuality, result.trend, result.history.size)
-                .forEachIndexed { i, value -> head.putU16(8 + 2 * i, value) }
-            result.history.forEachIndexed { i, point ->
-                head.putU16(22 + 6 * i, point.minute)
-                head.putU16(24 + 6 * i, point.quality)
-                head.putU16(26 + 6 * i, point.glucose)
-            }
-            return head + result.state
+    private fun changeState(words: List<String>) {
+        when (words[0]) {
+            "state"  -> state = null
+            "save"   -> saved[words[1]] = state
+            "load"   -> state = saved.getValue(words[1])
+            "resize" -> state = checkNotNull(state).copyOf(words[1].toInt())
+            "poke"   -> state = checkNotNull(state).copyOf().also { bytesOf(words[2]).copyInto(it, words[1].toInt()) }
+            else     -> error("unknown line: ${words[0]}")
         }
+    }
+
+    private fun run(words: List<String>): String {
+        fun bytesAt(index: Int) = bytesOf(words[index])
+        fun numberAt(index: Int) = words[index].toInt()
+        /** The golden file has the seconds of the sensor code, the decoder takes the time of the phone. */
+        fun millisAt(index: Int) = (numberAt(index) + SENSOR_EPOCH_SECONDS) * 1000
+        return when (words[0]) {
+            "generation"      -> Libre2Decoder.securityGeneration(bytesAt(1)).toString()
+            "metadata"        -> Libre2Decoder.patchMetadata(bytesAt(1))?.let { "${it.family} ${it.activationCommand} ${it.warmupMinutes} ${it.wearMinutes}" } ?: "-"
+            "decryptFram"     -> hexOrNone(Libre2Decoder.decryptFram(bytesAt(1), bytesAt(2), bytesAt(3)))
+            "needsActivation" -> if (Libre2Decoder.needsActivation(bytesAt(1))) "1" else "0"
+            "activation"      -> hexOrNone(Libre2Decoder.activationPayload(bytesAt(1), bytesAt(2)))
+            "enable"          -> hexOrNone(Libre2Decoder.enableStreamingPayload(bytesAt(1), bytesAt(2), numberAt(3)))
+            "unlock"          -> hexOrNone(Libre2Decoder.streamingUnlockPayload(bytesAt(1), bytesAt(2), numberAt(3), numberAt(4)))
+            "scan"            -> keepState(Libre2Decoder.processScan(bytesAt(1), bytesAt(2), state, millisAt(3), numberAt(4)))
+            "stream"          -> keepState(Libre2Decoder.processStream(bytesAt(1), bytesAt(2), bytesAt(3), state, millisAt(4), words[5] == "1"))
+            else              -> error("unknown call: ${words[0]}")
+        }
+    }
+
+    private fun keepState(result: Libre2Result?): String {
+        if (result == null) return "-"
+        state = result.state
+        val sums = listOf(checksum(historyOf(result), 0, POINT_SIZE * result.history.size)) +
+            STATE_PARTS.zipWithNext { from, to -> checksum(result.state, from, to) } +
+            checksum(result.state, STATE_PARTS.last(), result.state.size)
+        return hex(headOf(result)) + sums.joinToString("") { " $it" }
+    }
+
+    private fun headOf(result: Libre2Result): ByteArray {
+        val head = ByteArray(HEADER_SIZE)
+        head.putI32(0, result.status)
+        head.putI32(4, result.start.toInt())
+        listOf(result.minute, result.glucose, result.quality, result.rateHundredths, result.rateQuality, result.trend, result.history.size)
+            .forEachIndexed { i, value -> head.putU16(8 + 2 * i, value) }
+        return head
+    }
+
+    private fun historyOf(result: Libre2Result): ByteArray {
+        val points = ByteArray(POINT_SIZE * result.history.size)
+        result.history.forEachIndexed { i, point ->
+            points.putU16(POINT_SIZE * i, point.minute)
+            points.putU16(POINT_SIZE * i + 2, point.quality)
+            points.putU16(POINT_SIZE * i + 4, point.glucose)
+        }
+        return points
+    }
+
+    /** FNV-1a, 32 bit. */
+    private fun checksum(bytes: ByteArray, from: Int, to: Int): String {
+        var hash = 0x811c9dc5u
+        for (i in from until to) hash = (hash xor bytes[i].toUByte().toUInt()) * 0x01000193u
+        return hash.toString(16).padStart(8, '0')
+    }
+
+    private companion object {
+
+        const val HEADER_SIZE = 22
+        const val POINT_SIZE = 6
+
+        /** Where the parts of the state start: the settings, the raw records, the result, and what is behind it. */
+        val STATE_PARTS = listOf(0, 416, 896, 1260)
     }
 }

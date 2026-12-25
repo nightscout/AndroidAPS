@@ -15,7 +15,6 @@
  */
 package app.aaps.plugins.source.libre2.decoding
 
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 
 /** 2010-01-01 00:00:00 UTC in unix seconds. The sensor code counts its seconds from here. */

@@ -10,7 +10,6 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.plugin.EnforcedState
 import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
@@ -37,7 +36,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -64,8 +62,6 @@ class Libre2SourcePlugin(
         .icon(IcPluginLibre2)
         .pluginName(TextRef.AndroidRes(R.string.libre2_name))
         .preferencesVisibleInSimpleMode(false)
-        // Without the native decoding the driver could not read a value. It must be visibly off, not on and dead.
-        .enforce(EnforcedState.Disabled, TextRef.AndroidRes(R.string.libre2_native_missing)) { !manager.driverAvailable }
         .description(TextRef.AndroidRes(R.string.libre2_description)),
     ownPreferences = Libre2IntKey.entries,
     aapsLogger = aapsLogger, rh = rh, preferences = preferences, notificationManager = notificationManager
@@ -76,19 +72,7 @@ class Libre2SourcePlugin(
     /** AAPS reads the sensor itself, so urgent low exists (`_docs/ALARMS.md`, decision 20). */
     override val attention: StateFlow<CgmAttention?> get() = manager.attention
 
-    /**
-     * The core enables the BG source that the user chose at each start. When that is Libre 2 but the decoding does not
-     * load, the plugin is forced off and the core uses the default source: the user is told with an alert.
-     */
-    override fun setPluginEnabled(type: PluginType, newState: Boolean): Job? {
-        if (type == PluginType.BGSOURCE && newState && !manager.driverAvailable) manager.raiseDecodingMissing()
-        return super.setPluginEnabled(type, newState)
-    }
-
     override suspend fun onStart() {
-        // The core starts a plugin that it enabled also when the plugin is forced off. Without the decoding the driver
-        // must stay off: no Bluetooth link, no NFC scan.
-        if (!manager.driverAvailable) return
         manager.setActive(true)
     }
 

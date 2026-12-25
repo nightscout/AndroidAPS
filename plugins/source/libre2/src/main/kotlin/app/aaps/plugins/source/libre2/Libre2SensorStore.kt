@@ -115,7 +115,7 @@ data class Libre2Links(
 )
 
 /**
- * Saves each sensor and its native algorithm state on this phone only, in private files.
+ * Saves each sensor and its algorithm state on this phone only, in private files.
  *
  * Not in `Preferences` on purpose: the uid, the enable code and the provisioning data unlock the
  * sensor, so they must not go into a settings export, and a restored copy on another phone would

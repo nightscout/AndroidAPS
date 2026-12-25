@@ -8,8 +8,9 @@ import app.aaps.plugins.source.libre2.Libre2LogMarkers.ERROR
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.NFC
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.maskAddress
 import app.aaps.plugins.source.libre2.Libre2Serial
-import app.aaps.plugins.source.libre2.nativelib.Libre2Gen2
-import app.aaps.plugins.source.libre2.nativelib.Libre2Native
+import app.aaps.plugins.source.libre2.decoding.Libre2Decoder
+import app.aaps.plugins.source.libre2.decoding.Libre2Gen2Session
+import app.aaps.plugins.source.libre2.decoding.sensorSeconds
 import app.aaps.plugins.source.libre2.ports.AndroidLibre2Tag
 import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
 import app.aaps.plugins.source.libre2.ports.Libre2Tag
@@ -82,9 +83,9 @@ class Libre2Nfc(
                 }
                 throw NfcFailure.ReadFailed("patch info")
             }
-            val generation = Libre2Native.securityGeneration(info)
-            val meta = Libre2Native.patchMetadata(info) ?: throw NfcFailure.Unsupported(generation)
-            Libre2Log.i("$NFC: patch info gen=$generation family=${meta[0]} activationCommand=${meta[1]} warmup=${meta[2]}min wear=${meta[3]}min")
+            val generation = Libre2Decoder.securityGeneration(info)
+            val meta = Libre2Decoder.patchMetadata(info) ?: throw NfcFailure.Unsupported(generation)
+            Libre2Log.i("$NFC: patch info gen=$generation family=${meta.family} activationCommand=${meta.activationCommand} warmup=${meta.warmupMinutes}min wear=${meta.wearMinutes}min")
             if (generation != 1 && generation != 2) {
                 Libre2Log.e("$ERROR: NFC sensor generation $generation is not supported")
                 throw NfcFailure.Unsupported(generation)
@@ -93,13 +94,13 @@ class Libre2Nfc(
             var fram = readFram(nfc, uid, info, generation)
             Libre2Log.i("$NFC: FRAM read ${fram.size}b state=${fram[4].toInt() and 0xff}")
             var activated = false
-            if (Libre2Native.needsActivation(fram) && !allowActivation) {
+            if (Libre2Decoder.needsActivation(fram) && !allowActivation) {
                 Libre2Log.i("$NFC: new sensor, not activated: the user must agree first")
-                return NfcScan(uid, info, generation, meta[0], meta[1], meta[2], meta[3], fram, activated = false, streaming = null, needsActivation = true)
+                return NfcScan(uid, info, generation, meta.family, meta.activationCommand, meta.warmupMinutes, meta.wearMinutes, fram, activated = false, streaming = null, needsActivation = true)
             }
-            if (Libre2Native.needsActivation(fram)) {
+            if (Libre2Decoder.needsActivation(fram)) {
                 Libre2Log.i("$NFC: new sensor, activating")
-                val ok = if (generation == 2) activateGen2(nfc, uid) else activateGen1(nfc, uid, info, meta[1])
+                val ok = if (generation == 2) activateGen2(nfc, uid) else activateGen1(nfc, uid, info, meta.activationCommand)
                 if (!ok) {
                     Libre2Log.e("$ERROR: NFC activation failed")
                     throw NfcFailure.ReadFailed("activation")
@@ -117,7 +118,7 @@ class Libre2Nfc(
                 (enableStreaming || activated) && state in 1..3 -> Libre2Log.e("$ERROR: NFC enable streaming failed")
                 else                                            -> Libre2Log.i("$NFC: streaming not changed (asked=$enableStreaming state=$state)")
             }
-            return NfcScan(uid, info, generation, meta[0], meta[1], meta[2], meta[3], fram, activated, streaming)
+            return NfcScan(uid, info, generation, meta.family, meta.activationCommand, meta.warmupMinutes, meta.wearMinutes, fram, activated, streaming)
         }
     }
 
@@ -136,7 +137,7 @@ class Libre2Nfc(
         } else {
             val raw = readBlocks(nfc) ?: readFailed("FRAM", generation)
             onRawFram?.invoke(uid, info, raw)
-            Libre2Native.decryptFram(uid, info, raw) ?: readFailed("FRAM checksum", generation)
+            Libre2Decoder.decryptFram(uid, info, raw) ?: readFailed("FRAM checksum", generation)
         }
 
     /** Plain block reads, at most 3 blocks per command. */
@@ -154,35 +155,30 @@ class Libre2Nfc(
     }
 
     private fun activateGen1(nfc: NfcV, uid: ByteArray, info: ByteArray, activationCommand: Int): Boolean {
-        val payload = Libre2Native.activationPayload(uid, info) ?: return false
+        val payload = Libre2Decoder.activationPayload(uid, info) ?: return false
         if (payload.isEmpty()) return false
         return command(nfc, byteArrayOf(2, activationCommand.toByte(), 7) + payload) != null
     }
 
     private fun enableStreamingGen1(nfc: NfcV, uid: ByteArray, info: ByteArray, nowMillis: Long): StreamingInfo? {
-        val code = Libre2Native.algorithmNow(nowMillis)
-        val payload = Libre2Native.enableStreamingPayload(uid, info, code) ?: return null
+        val code = sensorSeconds(nowMillis)
+        val payload = Libre2Decoder.enableStreamingPayload(uid, info, code) ?: return null
         val reply = command(nfc, byteArrayOf(2, 0xA1.toByte(), 7) + payload) ?: return null
         if (reply.size < 7) return null
         return StreamingInfo(Libre2Serial.macAddress(reply.copyOfRange(1, 7)), code, null)
     }
 
-    // Gen 2 (Libre 2 Plus): every command needs an authenticated session.
+    // Gen 2 (Libre 2 Plus): every command needs a login of its own.
 
-    /** Returns the session and the filled request, or null. The caller must close the session. */
-    private fun prepareGen2(nfc: NfcV, uid: ByteArray, gen2Command: Int): Pair<Int, ByteArray>? {
+    /** Returns the login and the filled request, or null. */
+    private fun prepareGen2(nfc: NfcV, uid: ByteArray, gen2Command: Int): Pair<Libre2Gen2Session, ByteArray>? {
         val root = command(nfc, byteArrayOf(2, 0xA1.toByte(), uid[6], READ_ROOT_SLOT)) ?: return null
         if (root.size < 5) return null
         val rootSlot = (root[3].toInt() and 0xff) or ((root[4].toInt() and 0xff) shl 8)
         val challengeReply = command(nfc, byteArrayOf(2, 0xA1.toByte(), uid[6], READ_CHALLENGE)) ?: return null
         val challenge = challengeReply.copyOfRange(1, challengeReply.size)
-        val session = Libre2Gen2.openSession(rootSlot, uid)
-        if (session < 0) return null
-        val request = Libre2Gen2.nfcAuth(session, gen2Command, challenge)
-        if (request == null || request.size != AUTH_REQUEST_BYTES) {
-            Libre2Gen2.closeSession(session)
-            return null
-        }
+        val session = Libre2Gen2Session.open(rootSlot, uid) ?: return null
+        val request = session.nfcRequest(gen2Command, challenge) ?: return null
         request[0] = 2
         request[1] = 0xA1.toByte()
         request[2] = 7
@@ -192,53 +188,38 @@ class Libre2Nfc(
 
     private fun readFramGen2(nfc: NfcV, uid: ByteArray): ByteArray? {
         val (session, request) = prepareGen2(nfc, uid, AUTHENTICATE_FRAM_READ) ?: return null
-        try {
-            val response = command(nfc, request) ?: return null
-            if (!Libre2Gen2.acceptNfc(session, response.copyOfRange(1, response.size))) return null
-            val encrypted = ByteArray(FRAM_BLOCKS * BLOCK_BYTES)
-            var block = 0
-            while (block < FRAM_BLOCKS) {
-                val count = minOf(3, FRAM_BLOCKS - block)
-                val bytes = count * BLOCK_BYTES
-                val reply = command(nfc, byteArrayOf(2, 0xA1.toByte(), 7, READ_BLOCKS, block.toByte(), (count - 1).toByte())) ?: return null
-                if (reply.size < BLOCK_REPLY_HEADER + bytes) return null
-                System.arraycopy(reply, BLOCK_REPLY_HEADER, encrypted, block * BLOCK_BYTES, bytes)
-                block += count
-            }
-            val plain = Libre2Gen2.decryptNfc(session, 0, FRAM_BLOCKS, encrypted) ?: return null
-            return if (plain.size >= FRAM_BYTES) plain.copyOfRange(0, FRAM_BYTES) else null
-        } finally {
-            Libre2Gen2.closeSession(session)
+        val response = command(nfc, request) ?: return null
+        if (!session.acceptNfc(response.copyOfRange(1, response.size))) return null
+        val encrypted = ByteArray(FRAM_BLOCKS * BLOCK_BYTES)
+        var block = 0
+        while (block < FRAM_BLOCKS) {
+            val count = minOf(3, FRAM_BLOCKS - block)
+            val bytes = count * BLOCK_BYTES
+            val reply = command(nfc, byteArrayOf(2, 0xA1.toByte(), 7, READ_BLOCKS, block.toByte(), (count - 1).toByte())) ?: return null
+            if (reply.size < BLOCK_REPLY_HEADER + bytes) return null
+            System.arraycopy(reply, BLOCK_REPLY_HEADER, encrypted, block * BLOCK_BYTES, bytes)
+            block += count
         }
+        return session.decryptNfc(0, FRAM_BLOCKS, encrypted)
     }
 
     private fun activateGen2(nfc: NfcV, uid: ByteArray): Boolean {
         val (session, request) = prepareGen2(nfc, uid, ACTIVATE) ?: return false
-        try {
-            val response = transceive(nfc, request)
-            if (response == null || response.isEmpty()) return false
-            return Libre2Gen2.readNfcReply(session, response.copyOfRange(1, response.size), 5)?.size == 5
-        } finally {
-            Libre2Gen2.closeSession(session)
-        }
+        val response = transceive(nfc, request)
+        if (response == null || response.isEmpty()) return false
+        return session.readNfcReply(response.copyOfRange(1, response.size), 5) != null
     }
 
     private fun enableStreamingGen2(nfc: NfcV, uid: ByteArray): StreamingInfo? {
         val (session, request) = prepareGen2(nfc, uid, ENABLE_STREAMING) ?: return null
-        try {
-            val response = command(nfc, request) ?: return null
-            val reply = Libre2Gen2.readNfcReply(session, response.copyOfRange(1, response.size), 9)
-            if (reply == null || reply.size != 9) return null
-            val meta = Libre2Gen2.exportMeta(session, 9)
-            if (meta == null || meta.size != 9) return null
-            val provisioning = ByteArray(12)
-            System.arraycopy(meta, 0, provisioning, 0, 7)
-            System.arraycopy(reply, 6, provisioning, 7, 3)
-            System.arraycopy(meta, 7, provisioning, 10, 2)
-            return StreamingInfo(Libre2Serial.macAddress(reply.copyOfRange(0, 6)), 0, provisioning)
-        } finally {
-            Libre2Gen2.closeSession(session)
-        }
+        val response = command(nfc, request) ?: return null
+        val reply = session.readNfcReply(response.copyOfRange(1, response.size), 9) ?: return null
+        val meta = session.metadata()
+        val provisioning = ByteArray(12)
+        System.arraycopy(meta, 0, provisioning, 0, 7)
+        System.arraycopy(reply, 6, provisioning, 7, 3)
+        System.arraycopy(meta, 7, provisioning, 10, 2)
+        return StreamingInfo(Libre2Serial.macAddress(reply.copyOfRange(0, 6)), 0, provisioning)
     }
 
     private fun readFailed(step: String, generation: Int): Nothing {
@@ -272,8 +253,6 @@ class Libre2Nfc(
         const val RETRIES = 5
         const val BLOCK_BYTES = 8
         const val FRAM_BLOCKS = 43
-        const val FRAM_BYTES = FRAM_BLOCKS * BLOCK_BYTES
-        const val AUTH_REQUEST_BYTES = 19
         const val BLOCK_REPLY_HEADER = 9
         const val ACTIVATE = 0x1b
         const val ENABLE_STREAMING = 0x1e

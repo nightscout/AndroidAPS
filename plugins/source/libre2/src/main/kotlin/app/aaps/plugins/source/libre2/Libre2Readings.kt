@@ -1,6 +1,7 @@
 package app.aaps.plugins.source.libre2
 
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.SENSOR_EPOCH_SECONDS
 import app.aaps.core.data.model.TrendArrow
 import kotlin.math.abs
 
@@ -17,16 +18,12 @@ data class Libre2ReadingSet(val history: List<Libre2Reading>, val current: Libre
 }
 
 /**
- * Turns a native result into readings with real times. Pure Kotlin, so it can be unit tested
- * without the native library.
+ * Turns a result of the decoding into readings with real times.
  */
 object Libre2Readings {
 
-    /** Same value as `Libre2Native.BASE_SECS`, kept here so tests do not load the native library. */
-    const val BASE_SECS = 1262304000L
-
     /**
-     * The sensor's range in mg/dL. The native code gives 39 for a value under it and 501 for a value over it. Those are
+     * The sensor's range in mg/dL. The decoding gives 39 for a value under it and 501 for a value over it. Those are
      * not readings (acceptance B2): they are dropped, never stored as a real 39 or 501. As the Dexcom G7 driver does:
      * reject, do not coerce.
      */
@@ -58,7 +55,7 @@ object Libre2Readings {
         else -> TrendArrow.NONE
     }
 
-    fun startMillis(startAlgorithmSecs: Long): Long = (startAlgorithmSecs + BASE_SECS) * 1000
+    fun startMillis(startAlgorithmSecs: Long): Long = (startAlgorithmSecs + SENSOR_EPOCH_SECONDS) * 1000
 
     /**
      * The sensor insertion time to record, or null to record nothing (acceptance B5).

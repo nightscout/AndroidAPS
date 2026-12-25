@@ -9,8 +9,8 @@ import kotlin.math.abs
  *
  * - 1 minute: every value is stored as it is, with the sensor's own trend arrow.
  * - 2 to 5 minutes: a value is stored only when at least the interval minus 30 seconds has passed
- *   since the last stored value (see [minIntervalMs]). The value itself is not changed: the native
- *   algorithm already smooths it. The trend arrow is made from the change between the newest value
+ *   since the last stored value (see [minIntervalMs]). The value itself is not changed: the
+ *   decoding already smooths it. The trend arrow is made from the change between the newest value
  *   and the value about 15 minutes before it, in mg/dL per minute (see [trendOf]). This is the same
  *   way the Trio iOS app (LibreTransmitter) does it for five-minute values.
  *
@@ -56,7 +56,7 @@ class Libre2IntervalFilter {
 
     /**
      * Compares the newest value with the oldest one of the last 15 minutes. When there is not yet
-     * enough history (for example just after a restart), the native trend of [newest] is kept.
+     * enough history (for example just after a restart), the sensor's own trend of [newest] is kept.
      */
     private fun trendFor(newest: Libre2Reading): TrendArrow {
         val oldest = recent.minByOrNull { it.timestamp } ?: return newest.trend
@@ -103,7 +103,7 @@ class Libre2IntervalFilter {
         /** The oldest trend point is 15 minutes old. 30 seconds are added for timing jitter. */
         const val TREND_WINDOW_MS = 930_000L
 
-        /** With less history than this, the native trend is used. */
+        /** With less history than this, the sensor's own trend is used. */
         const val MIN_TREND_SPAN_MS = 300_000L
 
         /**

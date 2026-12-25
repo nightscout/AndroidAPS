@@ -1,6 +1,6 @@
 package app.aaps.plugins.source.libre2.decoding
 
-/** One line of a golden file: `name arguments = results`, see `src/golden/README.md`. */
+/** One line of a golden file: `name arguments = results`, see `src/test/resources/README.md`. */
 internal class GoldenLine(val number: Int, val section: String, val name: String, val arguments: List<String>, val results: List<String>)
 
 /** The calls of a golden file from the test resources, without its comments. */

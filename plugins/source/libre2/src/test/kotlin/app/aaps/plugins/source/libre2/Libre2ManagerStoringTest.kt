@@ -16,7 +16,7 @@ import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory

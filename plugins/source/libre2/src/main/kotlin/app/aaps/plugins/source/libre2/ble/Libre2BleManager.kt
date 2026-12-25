@@ -26,7 +26,7 @@ import app.aaps.plugins.source.libre2.Libre2LogMarkers.maskAddress
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.maskSerial
 import app.aaps.plugins.source.libre2.Libre2Sensor
 import app.aaps.plugins.source.libre2.ble.Libre2Timers.Timer
-import app.aaps.plugins.source.libre2.nativelib.Libre2Gen2
+import app.aaps.plugins.source.libre2.decoding.Libre2Gen2Session
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,7 +89,8 @@ class Libre2BleManager(
     private var gatt: BluetoothGatt? = null
     private var scanning = false
     private var phase = Phase.NONE
-    private var session = 0
+    /** The login of a gen 2 sensor on this link. Null without one, and always null for gen 1. */
+    private var session: Libre2Gen2Session? = null
     private var retries = 0
     /** Juggluco's `justenablednotification`: set when data is switched on, cleared by the first data notification. Kept across reconnects. */
     private var justEnabledData = false
@@ -453,13 +454,8 @@ class Libre2BleManager(
         if (challenge.size != 14 || provisioning == null || provisioning.size != 12) return dropConnection("bad challenge ${challenge.size}")
         closeSession()
         val rootSlot = (provisioning[10].toInt() and 0xff) or ((provisioning[11].toInt() and 0xff) shl 8)
-        val newSession = Libre2Gen2.openSession(rootSlot, target.uid)
-        if (newSession <= 0) return dropConnection("open session $newSession")
-        val request = Libre2Gen2.bleAuth(newSession, BLE_AUTH_COMMAND, provisioning, challenge)
-        if (request == null || request.size != 19) {
-            Libre2Gen2.closeSession(newSession)
-            return dropConnection("auth request")
-        }
+        val newSession = Libre2Gen2Session.open(rootSlot, target.uid) ?: return dropConnection("unknown root slot $rootSlot")
+        val request = newSession.bleRequest(BLE_AUTH_COMMAND, provisioning, challenge) ?: return dropConnection("auth request")
         session = newSession
         Libre2Log.i("$SESSION: $tag auth session open rootSlot=$rootSlot, send auth request")
         phase = Phase.GEN2_RESPONSE
@@ -475,7 +471,7 @@ class Libre2BleManager(
         }
         if (value.size != 18) return dropConnection("auth response length ${value.size}")
         value.copyInto(authResponse, 7)
-        if (session <= 0 || !Libre2Gen2.acceptBle(session, authResponse)) {
+        if (session?.acceptBle(authResponse) != true) {
             closeSession()
             logins.onRefused()
             // The login is over: the end of the link must not count as a second failure.
@@ -532,7 +528,7 @@ class Libre2BleManager(
         if (closed) return
         val target = sensor ?: return
         val gen2 = target.generation == 2
-        val plain = if (gen2) Libre2Gen2.decryptBle(session, raw) else raw
+        val plain = if (gen2) session?.decryptBle(raw) else raw
         if (plain == null) {
             Libre2Log.e("$ERROR: $tag frame decrypt failed")
             return
@@ -592,12 +588,8 @@ class Libre2BleManager(
     }
 
     private fun closeSession() {
-        val s = session
-        session = 0
-        if (s > 0) {
-            Libre2Gen2.closeSession(s)
-            Libre2Log.d("$SESSION: $tag auth session closed")
-        }
+        if (session != null) Libre2Log.d("$SESSION: $tag auth session closed")
+        session = null
     }
 
     /** Milliseconds since the last frame, -1 when there was none. */

@@ -1,10 +1,10 @@
 package app.aaps.plugins.source.libre2.emulator
 
-import app.aaps.plugins.source.libre2.Libre2Readings
 import app.aaps.plugins.source.libre2.Libre2Sensor
 import app.aaps.plugins.source.libre2.ble.Libre2BleListener
 import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.SENSOR_EPOCH_SECONDS
 import app.aaps.plugins.source.libre2.nfc.NfcFailure
 import app.aaps.plugins.source.libre2.nfc.NfcScan
 import app.aaps.plugins.source.libre2.nfc.StreamingInfo
@@ -32,7 +32,7 @@ class EmulatedLibre2Tag(override val id: ByteArray) : Libre2Tag
 /**
  * The emulator's own format between its parts, in place of the encrypted FRAM, frames and unlock. It is not the format
  * of a real sensor: the driver passes these bytes on to [EmulatedLibre2Algorithm] without reading them, as it does
- * with real ones and the native library.
+ * with real ones and `Libre2Decoder`.
  */
 internal object EmulatedLibre2Format {
 
@@ -105,7 +105,7 @@ class EmulatedLibre2Reader(private val emulator: Libre2Emulator) : Libre2SensorR
     }
 }
 
-/** The decoding of the emulator's format: what the native library does for a real sensor. */
+/** The decoding of the emulator's format: what `Libre2Decoder` does for a real sensor. */
 class EmulatedLibre2Algorithm(private val emulator: Libre2Emulator) : Libre2Algorithm {
 
     override fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result? {
@@ -128,7 +128,7 @@ class EmulatedLibre2Algorithm(private val emulator: Libre2Emulator) : Libre2Algo
         val value = emulator.valueAt(sensor, minute)
         return Libre2Result(
             status = 0,
-            start = sensor.startMs / 1000 - Libre2Readings.BASE_SECS,
+            start = sensor.startMs / 1000 - SENSOR_EPOCH_SECONDS,
             minute = minute,
             glucose = value ?: 0,
             quality = if (value == null) BAD else 0,

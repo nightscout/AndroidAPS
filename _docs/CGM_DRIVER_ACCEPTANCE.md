@@ -224,16 +224,15 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
 - **A5:** a Libre 2 has no alarm to confirm on the sensor, so its alerts have no action.
 - **T1, not met:** there is no unit test with the real bytes. A recording of a real sensor holds the sensor's uid and
   the glucose values of the person who wears it, so it is health data and is not in the repo. `Libre2Recorder`
-  (option file `record_libre2`) records the bytes, and `Libre2RecordingReplayTest` (instrumented, because the
-  decoding is native) decodes each line again and compares it with the recording. Without a recording on the device
-  the test is skipped, so CI does not run it: the recording is not in the repo (`.gitignore` has
-  `libre2-recording*.jsonl`). Last pass: 2026-12-16, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC scans, Bluetooth
-  frames and the unlock, recorded with the native code built with `-ffp-contract=off -fno-fast-math` and replayed on an
-  arm64 emulator only. The CI emulators are x86_64, and the replay did not run on one. A recording made before those
-  flags gives the same glucose, trend, rate and history, but a different algorithm state in its last bits, so it does
-  not pass any more. The test shows that the decoding gives the same result as when it was recorded, not that the
-  result is correct. The NFC data gives the sensor type, not a firmware version, so the firmware
-  is not known. The emulator has a format of its own, so it does not check the decoding.
+  (option file `record_libre2`) records the bytes, and `Libre2RecordingReplayTest` decodes each line again and
+  compares it with the recording. It is a unit test that gets the path of the recording in `LIBRE2_RECORDING`. Without
+  one it is skipped, so CI does not run it (`.gitignore` has `libre2-recording*.jsonl`). Last pass: 2026-12-16, with the
+  C++ code that the driver had then, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC scans, Bluetooth frames and the
+  unlock. Not run yet with the Kotlin decoding. The test shows that the decoding gives the same result as when it was
+  recorded, not that the result is correct. The NFC data gives the sensor type, not a firmware version, so the firmware
+  is not known. The emulator has a format of its own, so it does not check the decoding. What CI runs instead: the
+  decoding against golden files that the C++ code of Juggluco wrote for made-up bytes
+  (`plugins/source/libre2/src/test/resources/README.md`).
 - **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
   in for that client and the sensor together: `EmulatedLibre2Link` has only one rule of `Libre2BleManager`, the 2
   refused unlocks before "pairing lost". It waits a fixed 5 seconds before a new link. It has no back-off
@@ -244,8 +243,9 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
 - **T3:** `Libre2ManagerConsentTest` and `Libre2ManagerStoringTest` run the real `Libre2Manager` against the emulator on
   the JVM: the NFC part, and what is stored from scans and frames. The Bluetooth link is a stub. The JVM tests cover the
   other parts (readings, sensor clock, interval, storing sensor, signal check, expiry, alert rules, store).
-- **K1-K3:** Android only, a plain Android library: NFC, the GATT client and the JNI library have no iOS side. Moving
-  the logic to commonMain is later work.
+- **K1-K3:** Android only, a plain Android library: NFC and the GATT client have no iOS side. The decoding and the gen 2
+  login are Kotlin with no Android in them (`app.aaps.plugins.source.libre2.decoding`), but they are not in commonMain
+  yet, as the other logic. That is later work.
 - **E2:** the emulator (`app.aaps.plugins.source.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
   NFC and Bluetooth layouts that xDrip+ and Juggluco document. On 2026-12-15 all of it was checked against a real
   FreeStyle Libre 2 Plus (EU) sensor and matched: the reading each minute and the warm-up, what an NFC scan gives, which
@@ -282,5 +282,5 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   of both reviews (one storing sensor, the NFC consent bound to one sensor, the native build flags, the alert
   changes), except R4: a Libre 2 takes no calibration. "Sensor ends soon" was also checked on a real sensor in its
   last hour: after an app restart, the alert did not come again. Not done again since the changes to the sensor clock,
-  the storing rules, the refused logins and the wake alarm.
+  the storing rules, the refused logins and the wake alarm, and not since the decoding is in Kotlin.
 - **R11:** a Libre 2 sends nothing to a vendor cloud from AAPS, so it does not apply.

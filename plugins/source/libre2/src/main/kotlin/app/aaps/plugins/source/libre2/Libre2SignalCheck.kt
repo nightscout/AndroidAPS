@@ -1,6 +1,6 @@
 package app.aaps.plugins.source.libre2
 
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
 
 /**
  * Finds a sensor that sends data but marks its current value as bad (no signal, temperature out

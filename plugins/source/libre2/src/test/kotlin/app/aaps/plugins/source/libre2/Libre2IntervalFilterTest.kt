@@ -85,7 +85,7 @@ class Libre2IntervalFilterTest {
     }
 
     @Test
-    fun nativeTrendIsKeptWithoutEnoughHistory() {
+    fun theSensorsOwnTrendIsKeptWithoutEnoughHistory() {
         val filter = Libre2IntervalFilter()
         filter.knownStored(t0)
         filter.store(reading(3, 100, TrendArrow.NONE), 5)

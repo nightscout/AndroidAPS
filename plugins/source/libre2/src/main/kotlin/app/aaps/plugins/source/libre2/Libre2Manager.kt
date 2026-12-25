@@ -12,8 +12,8 @@ import app.aaps.plugins.source.libre2.alerts.Libre2AlertKind
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertRules
 import app.aaps.plugins.source.libre2.ble.Libre2BleListener
 import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
 import app.aaps.plugins.source.libre2.nfc.NfcFailure
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import app.aaps.plugins.source.libre2.ports.Libre2BluetoothState
@@ -131,7 +131,7 @@ data class Libre2SensorStatus(
  * Reads linked Libre sensors over NFC, keeps their Bluetooth links and stores their values.
  *
  * Values are only written to the database while [setActive] is true, that is while the plugin is
- * the selected BG source. The native algorithm state is saved after every result, because the
+ * the selected BG source. The algorithm state is saved after every result, because the
  * algorithm smooths over time and needs its history.
  *
  * Each sensor sends a value every minute. By default every one-minute value is stored, with the
@@ -244,31 +244,6 @@ class Libre2Manager(
 
     /** The alerts raised now, by key. Only used by [alertWatch], and by [stopAlertWatch] after it stopped. */
     private var raised: Map<String, Libre2AlertRules.Wanted> = emptyMap()
-
-    /** False when the decoding cannot run on this phone. Then the plugin cannot be enabled. */
-    val driverAvailable: Boolean get() = algorithm.available
-
-    /**
-     * Tells the user that Libre 2 was the BG source but cannot run, see [Libre2AlertKind.DECODING_MISSING]. A message:
-     * the plugin is off, so nothing could resolve a condition.
-     */
-    fun raiseDecodingMissing() {
-        Libre2Log.e("$ERROR: Libre 2 is the chosen BG source, but the native decoding did not load")
-        val kind = Libre2AlertKind.DECODING_MISSING
-        alerts.raise(
-            Alert(
-                kind = kind,
-                key = kind.id,
-                severity = kind.severity,
-                title = kind.title,
-                text = TextRef.AndroidRes(R.string.libre2_alert_decoding_missing_text),
-                // The time of this start, on purpose: each start while Libre 2 is still the chosen source is a new
-                // case of the problem. When the user selects another source, the core does not call this any more.
-                raisedAt = dateUtil.now(),
-                lifetime = AlertLifetime.EVENT
-            )
-        )
-    }
 
     /** Called by the plugin. When active, values go to the database and Bluetooth runs. */
     fun setActive(value: Boolean) {
@@ -689,7 +664,7 @@ class Libre2Manager(
                     saveSensor(next)
                 }
                 updateReadingError(next, now) { it.onResult(result, next.warmupMinutes, fromScan = false) }
-                // Every frame goes through the native algorithm, because it needs each minute. The
+                // Every frame goes through the algorithm, because it needs each minute. The
                 // filter decides what is stored. The history of the frame fills a gap after the link was
                 // lost (acceptance D5). Values that are stored already are skipped.
                 val readings = readingsOf(next, result, fromScan = false, now)

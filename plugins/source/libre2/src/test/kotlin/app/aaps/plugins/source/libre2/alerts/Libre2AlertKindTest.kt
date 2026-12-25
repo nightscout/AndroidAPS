@@ -16,8 +16,7 @@ class Libre2AlertKindTest {
             "libre2.libre2_alert_sensor_error",
             "libre2.libre2_alert_pairing_lost",
             "libre2.libre2_alert_sensor_ending",
-            "libre2.libre2_alert_sensor_ended",
-            "libre2.libre2_alert_decoding_missing"
+            "libre2.libre2_alert_sensor_ended"
         ).inOrder()
     }
 
@@ -43,7 +42,6 @@ class Libre2AlertKindTest {
         assertThat(Libre2AlertKind.SENSOR_ERROR.severity).isEqualTo(AlertSeverity.CRITICAL)
         assertThat(Libre2AlertKind.PAIRING_LOST.severity).isEqualTo(AlertSeverity.CRITICAL)
         assertThat(Libre2AlertKind.SENSOR_ENDED.severity).isEqualTo(AlertSeverity.CRITICAL)
-        assertThat(Libre2AlertKind.DECODING_MISSING.severity).isEqualTo(AlertSeverity.CRITICAL)
         assertThat(Libre2AlertKind.SENSOR_ENDING.severity).isEqualTo(AlertSeverity.WARNING)
     }
 

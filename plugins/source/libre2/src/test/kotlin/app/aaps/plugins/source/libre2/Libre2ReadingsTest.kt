@@ -1,7 +1,7 @@
 package app.aaps.plugins.source.libre2
 
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result.HistoryPoint
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result.HistoryPoint
 import app.aaps.core.data.model.TrendArrow
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -126,7 +126,7 @@ class Libre2ReadingsTest {
 
     @Test
     fun valuesOutOfTheSensorRangeAreNotReadings() {
-        // The native code gives 39 for "under 40" and 501 for "over 500". Neither is a real value (B2).
+        // The decoding gives 39 for "under 40" and 501 for "over 500". Neither is a real value (B2).
         assertThat(Libre2Readings.from(result(glucose = 39), time).all).isEmpty()
         assertThat(Libre2Readings.from(result(glucose = 501), time).all).isEmpty()
         assertThat(Libre2Readings.from(result(glucose = 40), time).all.single().mgdl).isEqualTo(40)

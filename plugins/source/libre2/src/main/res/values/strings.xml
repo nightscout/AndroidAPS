@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="libre2_name">Libre 2 / 2 Plus</string>
-    <string name="libre2_native_missing">This build has no Libre 2 decoding for the CPU of this phone.</string>
     <string name="libre2_description">Read glucose values directly from a FreeStyle Libre 2 or Libre 2 Plus sensor, over NFC and Bluetooth. No other app is needed.</string>
     <string name="libre2_reading_interval_title">Reading interval</string>
     <string name="libre2_reading_interval_summary">How often a glucose value is stored. At 1 minute every value from the sensor is stored. At 2 to 5 minutes only one value is stored in that time, and the trend arrow is made from the change over the last 15 minutes.</string>
@@ -105,8 +104,6 @@
     <string name="libre2_alert_pairing_lost">Libre Bluetooth pairing lost</string>
     <string name="libre2_alert_sensor_ending">Libre sensor ends soon</string>
     <string name="libre2_alert_sensor_ended">Libre sensor ended</string>
-    <string name="libre2_alert_decoding_missing">Libre 2 cannot run on this phone</string>
-    <string name="libre2_alert_decoding_missing_text">Libre 2 was the BG source, but this build has no Libre 2 decoding for the CPU of this phone. AAPS now uses the default BG source, so no values come from the Libre sensor. Select a BG source that works on this phone.</string>
     <string name="libre2_alert_sensor_error_text" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD gives no usable glucose value.">Libre sensor %1$s gives no usable glucose value.</string>
     <string name="libre2_alert_pairing_lost_text" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.">Libre sensor %1$s does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.</string>
     <string name="libre2_log">Driver log</string>

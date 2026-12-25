@@ -4,15 +4,15 @@ import android.nfc.Tag
 import app.aaps.plugins.source.libre2.Libre2Sensor
 import app.aaps.plugins.source.libre2.ble.Libre2BleListener
 import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
 import app.aaps.plugins.source.libre2.nfc.NfcScan
 import kotlinx.coroutines.flow.StateFlow
 
 /*
- * The three ports of the Libre 2 driver: the NFC scan, the Bluetooth link and the native decoding.
+ * The three ports of the Libre 2 driver: the NFC scan, the Bluetooth link and the decoding.
  *
  * `Libre2Manager` talks to the sensor only through them. The real ones are `Libre2Nfc`, `Libre2BleManager` and
- * `NativeLibre2Algorithm`. The emulator (`app.aaps.plugins.source.libre2.emulator`) gives all three, so the driver cannot tell
+ * `Libre2Decoder`. The emulator (`app.aaps.plugins.source.libre2.emulator`) gives all three, so the driver cannot tell
  * a test from a real sensor (`_docs/CGM_DRIVER_ACCEPTANCE.md`, D3).
  */
 
@@ -66,9 +66,6 @@ fun interface Libre2LinkFactory {
  * Times are phone times in ms. The algorithm state is kept by the caller.
  */
 interface Libre2Algorithm {
-
-    /** False when the decoding cannot run on this phone, for example when the native library is missing. */
-    val available: Boolean get() = true
 
     fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result?
 

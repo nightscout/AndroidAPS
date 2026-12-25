@@ -10,7 +10,7 @@ import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Algorithm
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Link
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
-import app.aaps.plugins.source.libre2.nativelib.NativeLibre2Algorithm
+import app.aaps.plugins.source.libre2.decoding.Libre2Decoder
 import app.aaps.plugins.source.libre2.nfc.Libre2Nfc
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import app.aaps.plugins.source.libre2.ports.Libre2BluetoothState
@@ -40,7 +40,7 @@ class Libre2EmulatorHost(val emulator: Libre2Emulator?)
 class Libre2RecorderHost(val recorder: Libre2Recorder?)
 
 /**
- * The ports of the Libre 2 driver: NFC, Bluetooth and the native decoding of a real sensor, or the emulator when the
+ * The ports of the Libre 2 driver: NFC, Bluetooth and the decoding of a real sensor, or the emulator when the
  * `emulate_libre2` option file is there (`_docs/CGM_DRIVER_ACCEPTANCE.md`, E). Also its alert kinds (A8).
  */
 @ContributesTo(AppScope::class)
@@ -57,7 +57,7 @@ object Libre2Bindings {
                 if (!emulator.restored) File(context.filesDir, EMULATED_STORE_DIR).deleteRecursively()
             }
         }
-        Libre2Log.i("$SESSION: Libre 2 emulator active - no NFC, no Bluetooth, no native decoding")
+        Libre2Log.i("$SESSION: Libre 2 emulator active - no NFC, no Bluetooth, no decoding of sensor bytes")
         return Libre2EmulatorHost(emulator)
     }
 
@@ -91,7 +91,7 @@ object Libre2Bindings {
     @Provides
     fun algorithm(host: Libre2EmulatorHost, recorderHost: Libre2RecorderHost): Libre2Algorithm {
         host.emulator?.let { return EmulatedLibre2Algorithm(it) }
-        return recorderHost.recorder?.let { RecordingLibre2Algorithm(NativeLibre2Algorithm, it) } ?: NativeLibre2Algorithm
+        return recorderHost.recorder?.let { RecordingLibre2Algorithm(Libre2Decoder, it) } ?: Libre2Decoder
     }
 
     /** Its kinds of alert, for the alert settings (`_docs/ALARMS.md`, section 6). */

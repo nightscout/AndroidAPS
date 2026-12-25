@@ -9,24 +9,6 @@ plugins {
 
 android {
     namespace = "app.aaps.plugins.source.libre2"
-    ndkVersion = "27.1.12297006"
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
-    // What the C++ decoding gives, and the reader that compares a decoding with it (src/golden/README.md)
-    sourceSets.getByName("androidTest") {
-        kotlin.directories.add("src/golden/kotlin")
-        assets.directories.add("src/golden/resources")
-    }
-    sourceSets.getByName("test") {
-        kotlin.directories.add("src/golden/kotlin")
-        resources.directories.add("src/golden/resources")
-    }
 }
 
 dependencies {

@@ -49,7 +49,7 @@ class Libre2DecoderInputTest {
     }
 
     @Test
-    fun `random memories, frames and states never throw`() {
+    fun `random memories and frames and states never throw`() {
         val info = info(0x31)
         val first = checkNotNull(Libre2Decoder.processScan(info, memory(600), null, times[1], 0)).state
         var accepted = 0

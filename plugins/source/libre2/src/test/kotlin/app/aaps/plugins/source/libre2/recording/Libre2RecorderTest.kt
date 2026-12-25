@@ -1,6 +1,6 @@
 package app.aaps.plugins.source.libre2.recording
 
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test

@@ -1,7 +1,7 @@
 package app.aaps.plugins.source.libre2.emulator
 
-import app.aaps.plugins.source.libre2.Libre2Readings
 import app.aaps.plugins.source.libre2.Libre2Serial
+import app.aaps.plugins.source.libre2.decoding.sensorSeconds
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmAlarm
@@ -17,14 +17,14 @@ import kotlin.math.sin
 
 /**
  * An emulated FreeStyle Libre 2 sensor of the first generation (`_docs/CGM_DRIVER_ACCEPTANCE.md`, section E). The
- * option file `emulate_libre2` puts it in place of NFC, Bluetooth and the native decoding ([EmulatedLibre2Reader],
+ * option file `emulate_libre2` puts it in place of NFC, Bluetooth and the decoding ([EmulatedLibre2Reader],
  * [EmulatedLibre2Link], [EmulatedLibre2Algorithm]). `Libre2Manager` above them is the real driver.
  *
- * Not emulated: the bytes on the air and the Abbott algorithm. Those are the native library's work and need recorded
+ * Not emulated: the bytes on the air and the Abbott algorithm. Those are the work of `Libre2Decoder` and need recorded
  * frames of a real sensor (acceptance T1). The emulator has its own simple format between its parts. So it tests the
  * rules of the driver - what is stored, once, when; the sensor change; the pairing; the alerts - not the decoding.
  *
- * What it copies of a real sensor, from the Juggluco sources the native code is ported from (2026-11) and the Libre 2
+ * What it copies of a real sensor, from the Juggluco sources the decoding is ported from (2026-11) and the Libre 2
  * NFC and BLE layouts that xDrip+ and Juggluco document. All of it was checked against a real FreeStyle Libre 2 Plus (EU)
  * sensor on 2026-12-15 and matched (`_docs/CGM_DRIVER_ACCEPTANCE.md`, E2):
  * - one reading each minute, at the sensor start plus the sensor minute; no readings in the 60 minute warm-up;
@@ -121,7 +121,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         var code: Int? = null
         if ((enableStreaming || activatedNow) && state in 1..3) {
             // A new code each pairing, as the real enable code is the time of the pairing.
-            code = ((now / 1000 - Libre2Readings.BASE_SECS).toInt()).coerceAtLeast(1).let { if (it == s.enableCode) it + 1 else it }
+            code = sensorSeconds(now).coerceAtLeast(1).let { if (it == s.enableCode) it + 1 else it }
             s.enableCode = code
             s.unlockCount = 0
             if (s.pairedMinute == null) s.pairedMinute = minute

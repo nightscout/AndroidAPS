@@ -2,6 +2,7 @@ package app.aaps.plugins.source.libre2
 
 import app.aaps.plugins.source.libre2.Libre2StoringSensor.Companion.SWITCH_AFTER_MS
 import app.aaps.plugins.source.libre2.Libre2StoringSensor.Decision
+import app.aaps.plugins.source.libre2.decoding.SENSOR_EPOCH_SECONDS
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -11,7 +12,7 @@ class Libre2StoringSensorTest {
 
     private fun sensor(serial: String, uid: Byte, state: Int = 3, pairingLostAt: Long = 0, startDaysAgo: Int = 3) = Libre2Sensor(
         uid = byteArrayOf(uid), info = byteArrayOf(0), generation = 1, serial = serial,
-        start = (now / 1000 - Libre2Readings.BASE_SECS) - startDaysAgo * 24 * 60 * 60L,
+        start = (now / 1000 - SENSOR_EPOCH_SECONDS) - startDaysAgo * 24 * 60 * 60L,
         address = "00:11:22:33:44:5$uid", sensorState = state, pairingLostAt = pairingLostAt
     )
 

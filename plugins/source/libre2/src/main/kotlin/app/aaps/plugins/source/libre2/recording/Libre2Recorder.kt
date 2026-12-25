@@ -3,7 +3,7 @@ package app.aaps.plugins.source.libre2.recording
 import app.aaps.plugins.source.libre2.Libre2Log
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.ERROR
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.SESSION
-import app.aaps.plugins.source.libre2.nativelib.Libre2Result
+import app.aaps.plugins.source.libre2.decoding.Libre2Result
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import java.io.File
 import java.io.IOException
@@ -12,7 +12,7 @@ import java.io.IOException
  * Records the bytes of a real sensor, for the unit tests with real bytes (`_docs/CGM_DRIVER_ACCEPTANCE.md`, T1). Only
  * while the option file `record_libre2` is there. One JSON object per line in [file], in the app's private storage:
  * - `raw_fram`: the FRAM of an NFC scan as the sensor sent it, before the decryption;
- * - `scan` and `stream`: what the native decoding got (the decrypted FRAM or the Bluetooth frame, the algorithm state
+ * - `scan` and `stream`: what the decoding got (the decrypted FRAM or the Bluetooth frame, the algorithm state
  *   before, the time) and what it gave;
  * - `unlock`: the Bluetooth unlock payload for an enable code and a count.
  *
@@ -83,8 +83,6 @@ class Libre2Recorder(
 
 /** The decoding of [delegate], with each call and its result written to [recorder]. */
 class RecordingLibre2Algorithm(private val delegate: Libre2Algorithm, private val recorder: Libre2Recorder) : Libre2Algorithm {
-
-    override val available: Boolean get() = delegate.available
 
     override fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result? =
         delegate.processScan(info, fram, state, nowMillis, knownStart).also { recorder.scan(info, fram, state, nowMillis, knownStart, it) }
