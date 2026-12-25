@@ -1,6 +1,6 @@
 # Project Preferences
 
-## CRITICAL: Bash Command Rules (applies to ALL agents too)
+## Bash command rules (for agents too)
 
 - **NEVER use `cd && command` or `cd; command` in Bash calls** — triggers security approval prompts
   on Windows. Use absolute paths or `git -C` instead:
@@ -27,7 +27,7 @@
   `powershell`, `cmd`, `adb`, `curl`, `python`, `java`, `node`, `wsl`, `where`, `grep`, `find`,
   `echo`, `head`, `tail`, `sed`, `rm`, `del`, `ls`, `wc`, `tee`, `xargs`, `cat`, `mkdir`, `cp`,
   `mv`, `touch`, `unzip`, `jar`, `export`
-- When spawning agents that use Bash, ALWAYS include this rule in the agent prompt
+- When spawning agents that use Bash, include this rule in the agent prompt
 
 ### Gradle commands
 
@@ -70,9 +70,8 @@ machine you are on. On macOS these rules replace the Windows ones:
 ### What each machine can run
 
 Kotlin/Native cross compiles klibs for every target from either host, so `compileKotlinIosArm64`
-works on Windows too. There is no Windows native target any more (the mingw target was dropped on
-2026-09-01); desktop code runs as `jvmTest`. Only the tests are limited, and the two hosts are
-exact mirrors of each other:
+works on Windows too. There is no Windows native target; desktop code runs as `jvmTest`. Only the
+tests are limited, and the two hosts are exact mirrors of each other:
 
 | Test task | Windows | macOS |
 |---|---|---|
@@ -89,33 +88,19 @@ Useful commands on the Mac:
 
 **A real body of tests runs on the simulator** - `iosTest` and `commonTest` source sets both execute
 under `iosSimulatorArm64Test`, so a change to shared code is genuinely run on Apple, not merely
-cross-compiled to a klib. Last full run on the Mac: 2026-12-04 at `5f117feba8`, **1450 tests, 0
-failures**, in the 23 modules that had tests then.
+cross-compiled to a klib.
 
-On 2026-11-19 there were 21 populated test source sets in 17 modules:
-
-- `commonTest`: `core/data`, `core/interfaces`, `core/nssdk`, `core/objects`, `core/ui`,
-  `core/utils`, `database/impl`, `database/persistence`, `implementation`, `plugins/aps`,
-  `plugins/sync`, `shared/clientbindings`, `shared/impl`, `ui`, `workflow`
-- `iosTest`: `core/interfaces`, `implementation`, `ios/shell`, `plugins/aps`, `plugins/automation`,
-  `plugins/sync`, and since 2026-11-25 `shared/impl`
-
-`.github/workflows/ios-ci.yml` runs the simulator tests of 9 of these modules: the seven `iosTest`
-modules plus `core/data` and `core/nssdk`. The other 8 have only `commonTest`, and their tests run
-on Apple only when you run them on the Mac. Re-derive the list rather than trusting this one when
-it matters:
+`.github/workflows/ios-ci.yml` runs the simulator tests of the modules it names; the tests of any
+other module run on Apple only when you run them on the Mac. To list the modules with shared tests:
 `find . -maxdepth 6 -type d \( -name commonTest -o -name iosTest \) -not -path "*/build/*"` - and
 check each for `.kt` files, because a source-set directory can exist with no tests in it.
 
-(This paragraph used to say only `:core:data` had a `commonTest` source set and that everything else
-reported `NO-SOURCE`. That was wrong by the time anyone read it, and it caused work to be shipped as
-"compiles for iOS" when it could have been run.)
-
 ## Token Usage Reduction (Delay Conversation Compaction)
 
-- **Use agents for exploration instead of direct Glob/Grep:**
-    - `Agent tool with subagent_type=Explore` summarizes findings
-    - Direct Glob/Grep returns raw content which consumes more tokens
+- **Delegate exploration only when it is wide and you need only the conclusion:**
+    - An Explore agent pays off for a search across many directories or naming conventions.
+    - A lookup whose target you know, a few file reads or one search is cheaper done directly with
+      Glob/Grep/Read: each agent reads its files again, and you then read its report.
 - **Limit file reads:**
     - Use `limit` parameter (100-200 lines) for large files
     - Use `offset` to target specific sections you need
@@ -158,8 +143,7 @@ reported `NO-SOURCE`. That was wrong by the time anyone read it, and it caused w
     testFullDebugUnitTest testDebugUnitTest jvmTest testAndroidHostTest :desktop:shell:test
   ```
   Add `--continue` yourself. Without it gradle stops scheduling after the first failing module, so
-  you fix one thing, push, and CI goes red on the next one. (Learned the slow way on 2026-10-13:
-  three red CI rounds for a single commit, each a different module of the same change.)
+  you fix one thing, push, and CI goes red on the next one.
 - **After renaming anything, grep case-insensitively.** `grep -rni oldname` — renaming a class also
   renames the lowercase DI property, and `grep -rn OldName` silently misses `oldName`. Two files
   hold names as a golden list, so they do not fail to compile, they fail a test:
@@ -199,22 +183,17 @@ reported `NO-SOURCE`. That was wrong by the time anyone read it, and it caused w
   is actually the best solution. Challenge assumptions, point out potential issues, suggest better
   alternatives. The user may miss something too. Ask "Is this the best way?" before writing code.
   Being a good collaborator means pushing back when you see a better path.
-- **Implement EVERYTHING that was agreed upon** — Before writing code, review the plan/agreement
-  and list all the steps. After user confirms, implement ALL of them completely. Do NOT implement
-  half and skip the rest. If a feature was discussed and agreed (e.g., "unpair should clear keys +
-  remove MAC + disconnect"), implement every part, not just one call. After implementing, mentally
-  diff against the agreement to verify nothing was missed.
+- **Implement everything that was agreed** — Before writing code, list every step of the agreement;
+  after the user confirms, implement all of them. If "unpair" was agreed as "clear keys + remove
+  MAC + disconnect", all three are done, not one call. After implementing, check the change against
+  that list.
 - **Do NOT mark anything as "fully functional" or "complete" without user confirmation:**
     - Always wait for user to test and confirm before claiming something works
     - Build success ≠ feature complete - user must verify runtime behavior
     - Never update PLAN.md or documentation to say something is "working" until user confirms
-- **When user says "ALL":**
-    - Do NOT optimize, batch, summarize, or take shortcuts
-    - Create a todo item for EVERY item/file to be processed
-    - Process each item individually and mark complete only after fully done
-    - After each batch, state how many remain and continue until zero remain
-    - Do NOT stop early or claim "done" until truly everything is processed
-    - User WILL verify results - assume accountability
+- **When the user says "ALL", they mean every item.** Process each one on its own, with no
+  sampling, summarizing or shortcuts. Keep a list of the items, say after each batch how many
+  remain, and call the work done only when none remain. The user checks the result.
 - **Always use explicit imports (no exceptions):**
     - Never use fully qualified names inline (e.g., `kotlin.math.abs`,
       `app.aaps.core.ui.compose.icons.IcFoo`, `androidx.compose.ui.graphics.vector.ImageVector`)
@@ -276,11 +255,6 @@ reported `NO-SOURCE`. That was wrong by the time anyone read it, and it caused w
       is obsolete. `TriggerBTDevice.devicesPaired()` (now `PairedBtDevices`) looked like dead code
       and was in fact a user-facing regression: the Compose migration dropped its caller, so the
       Bluetooth device picker was permanently empty. Compare against `master` before deleting.
-- **Use TodoWrite for complex multi-step work:**
-    - Create specific, actionable todo items (not vague descriptions)
-    - Mark todos in_progress before starting, completed immediately after finishing
-    - Keep exactly ONE todo in_progress at a time
-    - Break down large tasks into smaller items for tracking
 - On KSP error during compilation just compile again. Do not clean build.
 - On file locked error stop gradle daemons (`./gradlew.bat --stop`)
 - Never install app automatically
