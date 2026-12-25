@@ -113,6 +113,7 @@ internal fun OverviewStatusSectionCgmRowsPreview() {
                 ageStatus = StatusLevel.NORMAL,
                 level = "5.6 mmol/L at 14:05",
                 icon = Icons.Default.Circle,
+                compactText = "Ready",
                 compactLevel = false
             ),
             canPromoteSecondSensor = true,

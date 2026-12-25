@@ -335,6 +335,9 @@ class StatusViewModel(
      * The source owns the rule for when the sensor may be used and publishes the time left. This
      * screen has no copy of that rule, so it cannot show a different time than the one that counts.
      *
+     * The collapsed view has no room for these words. It says only that there is a pre-soak sensor, and when that
+     * sensor is ready: the one moment the user has something to do.
+     *
      * On a client the row shows the pre-soak sensor of the master ([CgmSecondSensorProvider] without the switch).
      */
     internal fun buildSecondSensorStatus(): StatusItem? {
@@ -364,6 +367,7 @@ class StatusViewModel(
             agePercent = percent,
             level = source.stagingEvidence.value?.let { secondSensorEvidence(it) },
             icon = IcGenericCgm,
+            compactText = rh.gs(if (state == StagingState.READY) UiStrings.overview_second_sensor_short_ready else UiStrings.overview_second_sensor_short),
             compactLevel = false
         )
     }

@@ -439,6 +439,7 @@ internal class StatusViewModelTest {
 
         assertThat(item.label).isEqualTo("overview_second_sensor_label")
         assertThat(item.age).isEqualTo("overview_second_sensor_warmup")
+        assertThat(item.compactText).isEqualTo("overview_second_sensor_short")
         assertThat(item.level).isEqualTo("overview_second_sensor_readings(0)")
         assertThat(item.agePercent).isEqualTo(-1f)
     }
@@ -458,6 +459,7 @@ internal class StatusViewModelTest {
         val item = viewModel.buildSecondSensorStatus()!!
         assertThat(item.age).isEqualTo("overview_second_sensor_ready_in(units_format_hours(9))")
         // The closed row has no room for the time left
+        assertThat(item.compactText).isEqualTo("overview_second_sensor_short")
         assertThat(item.level).isEqualTo("overview_second_sensor_last_value(6.6 mmol/L,14:07)")
         assertThat(item.agePercent).isWithin(0.001f).of(4f / (4f + 8f + 5f / 60f))
 
@@ -483,6 +485,7 @@ internal class StatusViewModelTest {
 
         val item = viewModel.buildSecondSensorStatus()!!
         assertThat(item.age).isEqualTo("overview_second_sensor_waiting_readings")
+        assertThat(item.compactText).isEqualTo("overview_second_sensor_short")
         assertThat(viewModel.canPromoteSecondSensor()).isFalse()
     }
 
@@ -500,6 +503,8 @@ internal class StatusViewModelTest {
 
         val state = viewModel.uiState.value
         assertThat(state.secondSensorStatus!!.age).isEqualTo("overview_second_sensor_ready")
+        // The closed row says it too: now the user has something to do
+        assertThat(state.secondSensorStatus.compactText).isEqualTo("overview_second_sensor_short_ready")
         assertThat(state.secondSensorStatus.ageStatus).isEqualTo(StatusLevel.NORMAL)
         assertThat(state.secondSensorStatus.agePercent).isEqualTo(-1f)
         assertThat(state.secondSensorStatus.level).isEqualTo("overview_second_sensor_last_value(6.1 mmol/L,14:07)")
