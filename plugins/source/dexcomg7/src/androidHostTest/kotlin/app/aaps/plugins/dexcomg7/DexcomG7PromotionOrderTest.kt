@@ -344,6 +344,26 @@ class DexcomG7PromotionOrderTest : TestBase() {
         verify(alertRaiser).update(eq(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR)), any(), anyOrNull(), any(), any(), anyOrNull())
     }
 
+    /** The overview shows it at once. The "Sensor issue" alert waits, because the problem often passes by itself. */
+    @Test
+    fun `a sensor that sends no usable value is a sensor problem from its first report until it reads again`() {
+        G7SensorStore(context, null).saveIdentity(G7SensorIdentity(pin = "4321", serial = "INUSE1"))
+        setPrivate("sensorAlertsRunning", true)
+        val before = System.currentTimeMillis()
+        assertThat(plugin.sensorProblem.value).isNull()
+
+        // 0x12: the sensor reports an error that is not final, and sends no value
+        plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.WARMING, sensorStateCode = 0x12))
+
+        assertThat(plugin.sensorProblem.value!!.sinceEpochMs).isAtLeast(before)
+        // A problem is not a warm-up: only one of the two rows is shown
+        assertThat(plugin.warmupStatus.value?.active ?: false).isFalse()
+
+        plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.READY))
+
+        assertThat(plugin.sensorProblem.value).isNull()
+    }
+
     /** A sensor in use is stored, and it has said that it failed. The plugin raises alerts. */
     private fun failedSensorInUse() {
         G7SensorStore(context, null).saveIdentity(G7SensorIdentity(pin = "4321", serial = "INUSE1"))
