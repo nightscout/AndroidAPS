@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Közlemények létrehozása szükséges szénhidrátból</string>
     <string name="pref_title_ns_slow_sync">Lassú szinkronizálás használata</string>
     <string name="pref_title_ns_allow_client_control">Kliens általi vezérlés engedélyezése</string>
+    <string name="pref_summary_ns_allow_client_control">Engedi, hogy a párosított kliensek aláírt parancsokat küldjenek a Nightscouton keresztül. Kapcsolja ki, ha le akarja állítani őket anélkül, hogy eltávolítaná őket. Amíg be van kapcsolva, ez a telefon folyamatosan nyitva tart egy WebSocket-kapcsolatot a Nightscouttal, ami jobban fogyasztja az akkumulátort.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Csak WiFi-n</string>
     <string name="pref_title_openhumans_charging_only">Csak töltés közben</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Az órára telepített számlap</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Komplikációs számlap</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Egyéni számlap</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Áttekintés számlap</string>
     <string name="pref_title_wear_notify_on_smb">Értesítés SMB-nél</string>
     <string name="pref_summary_wear_notify_on_smb">Értesítés küldése az órára, amikor SMB beadása történik.</string>
     <string name="pref_title_wear_broadcast_data">Adatok továbbítása az órára</string>
