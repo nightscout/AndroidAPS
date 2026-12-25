@@ -67,3 +67,9 @@ To check:
 ## Added 2026-11-29
 - device discard = Scarta (Scarta patch, Scarta pod); already one word in the app.
 - CareLevo titles and buttons use normal Italian case, not Title Case: "Rimuovi il nastro di sostegno", "Insulina bassa", "Avvia insulina", "BLE non connesso". Only the first word and names start with a capital letter.
+
+## Added 2026-12-25
+
+- Compatible phones (wiki page title) = Telefoni compatibili
+- Food is shared through Nightscout (wiki heading) = I cibi sono condivisi tramite Nightscout
+- %1$s copy %2$d = Copia %2$d %1$s

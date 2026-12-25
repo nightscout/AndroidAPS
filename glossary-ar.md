@@ -436,3 +436,18 @@ Home (scene icon label home_icon_label, a place) = المنزل
 - complication (watch) = عنصر واجهة الساعة (Complication) - is it clear, or is there a usual Arabic
   Wear OS word?
 - Home = الرئيسية for the main screen vs المنزل for the scene place label - check both.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = مقاوم +%1$d%%
+- Sensitive −x% (chip) = حساس −%1$d%%
+- Ends (scene) = وقت الانتهاء
+- Ongoing (one-off scene, always has an end) = الجاري
+- slow absorption = امتصاص بطيء
+- Liquor = مشروب كحولي قوي
+- Load target from = تحميل الهدف من
+- Status lights settings = إعدادات مؤشرات الحالة
+- Overview watchface = واجهة ساعة النظرة العامة
+- Glucose circle (watch) = دائرة سكر الدم
+- Insulin now (watch) = الأنسولين الآن
+- %1$s copy %2$d = نسخة %2$d من %1$s

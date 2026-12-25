@@ -247,3 +247,20 @@ To check:
 
 Open (native speaker to check):
 - Suspend (Omnipod pump screen button) = Suspendér: the wiki kept the accent as on screen (app SUSPENDÉR); the rule above says imperative labels without accent (Suspender)
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Resistent +%1$d%%
+- Sensitive −x% (chip) = Følsom −%1$d%%
+- Ends (scene) = Slutter
+- Ongoing (one-off scene, always has an end) = Igangværende
+- slow absorption = langsom absorption
+- Liquor = Spiritus
+- Load target from = Hent målværdi fra
+- Status lights settings = Indstillinger for statuslys
+- Compatible phones (wiki page title) = Kompatible telefoner
+- Food is shared through Nightscout (wiki heading) = Mad deles via Nightscout
+- Overview watchface = Urskive med oversigt
+- Glucose circle (watch) = Glukosecirkel
+- Insulin now (watch) = Insulin nu
+- %1$s copy %2$d = %1$s kopi %2$d

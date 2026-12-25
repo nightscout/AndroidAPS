@@ -136,3 +136,20 @@ To check:
 ## Added 2026-11-29
 - device discard = Утилизировать (one word for all buttons that throw away a used patch or pod, as discard_device): Утилизировать, Утилизировать патч, Утилизировать Pod. Texts that quote the button say «Утилизировать». Was "Завершить пользование" for EOPatch and Omnipod. Discarding unsaved changes (discard) stays Сбросить.
 - Using M8 with Ottai app (heading) = Использование M8 с приложением Ottai
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Резистентен +%1$d%%
+- Sensitive −x% (chip) = Чувствителен −%1$d%%
+- Ends (scene) = Завершится
+- Ongoing (one-off scene, always has an end) = Разовый
+- slow absorption = медленное усвоение
+- Liquor = Крепкий алкоголь
+- Load target from = Загрузить цель из
+- Status lights settings = Настройки индикаторов состояния
+- Compatible phones (wiki page title) = Совместимые телефоны
+- Food is shared through Nightscout (wiki heading) = Продукты синхронизируются через Nightscout
+- Overview watchface = Циферблат «Главный экран»
+- Glucose circle (watch) = Круг ГК
+- Insulin now (watch) = Инсулин сейчас
+- %1$s copy %2$d = Копия %2$d %1$s

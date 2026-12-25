@@ -180,3 +180,12 @@ To check:
 ## Added 2026-11-29 (review of unapproved wiki strings)
 - Discard (patch) = verwijderen (app: Patch verwijderen)
 - Cancel running mode override = Tijdelijke loopmodus annuleren (app)
+
+## Added 2026-12-25
+
+- Compatible phones (wiki page title) = Compatibele telefoons
+- Food is shared through Nightscout (wiki heading) = Voeding wordt gedeeld via Nightscout
+- Overview watchface = Wijzerplaat Overzicht
+- Glucose circle (watch) = Glucosecirkel
+- Insulin now (watch) = Insuline nu
+- %1$s copy %2$d = %1$s kopie %2$d

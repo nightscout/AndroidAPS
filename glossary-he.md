@@ -88,3 +88,64 @@ To check:
 - pills (Nightscout) = תגיות מידע
 - pull request = בקשת משיכה (PR)
 - complication (Wear OS) = complication (kept in Latin letters, as the wiki has it)
+
+## Android menu names (2026-11-29)
+Android and Google system menus, buttons and paths are translated with the usual Android wording of this language, the same word everywhere. Not checked on a real phone yet.
+- Settings (Android menu) = הגדרות (not checked on a phone)
+- About phone (Android menu) = מידע על הטלפון (not checked on a phone)
+- Software information (Samsung menu) = מידע על התוכנה (not checked on a phone)
+- Build number (Android menu) = מספר Build (not checked on a phone)
+- Developer options (Android menu) = אפשרויות למפתחים (not checked on a phone)
+- Auto system update (Android menu) = עדכוני מערכת אוטומטיים (not checked on a phone)
+- USB debugging (Android menu) = ניפוי באגים ב-USB (not checked on a phone)
+- Wireless debugging (Android menu) = ניפוי באגים אלחוטי (not checked on a phone)
+- ADB debugging (Wear OS menu) = ניפוי באגים ב-ADB (not checked on a phone)
+- Pair new device (Android menu) = התאמה של מכשיר חדש (not checked on a phone)
+- Apps from unverified developers (Android menu) = אפליקציות ממפתחים לא מאומתים (not checked on a phone)
+- Apps (Android menu) = אפליקציות (not checked on a phone)
+- See all apps (Android menu) = הצגת כל האפליקציות (not checked on a phone)
+- App info (Android menu) = פרטי האפליקציה (not checked on a phone)
+- Force stop (Android menu) = עצירה ידנית (not checked on a phone)
+- Storage (Android menu) = אחסון (not checked on a phone)
+- Clear cache (Android menu) = ניקוי המטמון (not checked on a phone)
+- Uninstall (Android menu) = הסרת התקנה (not checked on a phone)
+- OK (Android button) = אישור (not checked on a phone)
+- Battery (Android menu) = סוללה (not checked on a phone)
+- App battery usage (Android menu) = שימוש בסוללה של האפליקציה (not checked on a phone)
+- Unrestricted (Android menu) = ללא הגבלה (not checked on a phone)
+- Not optimized (Android menu, old versions) = ללא אופטימיזציה (not checked on a phone)
+- Allow background usage (Android menu) = הרשאה לשימוש ברקע (not checked on a phone)
+- Notifications (Android menu) = התראות (not checked on a phone)
+- All AAPS notifications (Android menu) = כל ההתראות של AAPS (not checked on a phone)
+- Permissions (Android menu) = הרשאות (not checked on a phone)
+- Nearby devices (Android permission) = מכשירים בקרבת מקום (not checked on a phone)
+- Allow all the time (Android permission) = הרשאה כל הזמן (not checked on a phone)
+- Allow from this source (Android menu) = הרשאה מהמקור הזה (not checked on a phone)
+- Allow notification access (Android menu) = מתן גישה להתראות (not checked on a phone)
+- Controlled by Restricted Setting (Android menu) = נשלט על ידי הגדרה מוגבלת (not checked on a phone)
+- Allow restricted settings (Android menu) = התרת הגדרות מוגבלות (not checked on a phone)
+- Forget (Android Bluetooth button) = ביטול התאמה (not checked on a phone)
+- System (Wear OS menu) = מערכת (not checked on a phone)
+- About (Wear OS menu) = מידע כללי (not checked on a phone)
+- Versions (Wear OS menu) = גרסאות (not checked on a phone)
+- About watch (Samsung watch menu) = אודות השעון (not checked on a phone)
+- Software info (Samsung watch menu) = מידע על התוכנה (not checked on a phone)
+- Software version (Samsung watch menu) = גרסת תוכנה (not checked on a phone)
+- Android menu paths in Hebrew text: English name with Hebrew in brackets replaced by the Hebrew name only; arrow → in a path changed to ←; &#062; / &gt; / > kept as they were.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = תנגודת +%1$d%%
+- Sensitive −x% (chip) = רגיש −%1$d%%
+- Ends (scene) = מסתיים
+- Ongoing (one-off scene, always has an end) = מתמשך
+- slow absorption = ספיגה איטית
+- Liquor = משקה חריף
+- Load target from = טעינת יעד מתוך
+- Status lights settings = הגדרות אורות חיווי
+- Compatible phones (wiki page title) = טלפונים תואמים
+- Food is shared through Nightscout (wiki heading) = המזון משותף דרך Nightscout
+- Overview watchface = פני שעון של המסך הראשי
+- Glucose circle (watch) = מעגל סוכר
+- Insulin now (watch) = אינסולין עכשיו
+- %1$s copy %2$d = %1$s (עותק %2$d)

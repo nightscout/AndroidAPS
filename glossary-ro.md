@@ -65,3 +65,12 @@ To check:
 
 ## Added 2026-11-29
 - device discard = Eliminați (one word for all buttons that throw away a used patch or pod): Eliminați pompa (Omnipod), Eliminați plasturele (patch). Not "Renunțați" (= give up); "Renunțați" stays for discarding unsaved changes.
+
+## Added 2026-12-25
+
+- Compatible phones (wiki page title) = Telefoane compatibile
+- Food is shared through Nightscout (wiki heading) = Alimentele sunt partajate prin Nightscout
+- Overview watchface = Cadran cu prezentare generală
+- Glucose circle (watch) = Cercul glicemiei
+- Insulin now (watch) = Insulina acum
+- %1$s copy %2$d = %1$s copie %2$d

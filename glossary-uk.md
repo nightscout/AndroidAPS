@@ -104,3 +104,20 @@ To check:
 
 - Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
 - remote control: app hardened_mode_info says "Дистанційне керування", glossary says віддалене керування - app inconsistency, to check.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Резист. +%1$d%%
+- Sensitive −x% (chip) = Чутлив. −%1$d%%
+- Ends (scene) = Завершення
+- Ongoing (one-off scene, always has an end) = Поточна
+- slow absorption = повільне засвоєння
+- Liquor = Міцний алкоголь
+- Load target from = Завантажити ціль з
+- Status lights settings = Налаштування покажчиків статусу
+- Compatible phones (wiki page title) = Сумісні телефони
+- Food is shared through Nightscout (wiki heading) = Їжа синхронізується через Nightscout
+- Overview watchface = Циферблат «Огляд»
+- Glucose circle (watch) = Коло глюкози
+- Insulin now (watch) = Інсулін зараз
+- %1$s copy %2$d = %1$s (копія %2$d)

@@ -74,5 +74,62 @@ To check:
 - native (Combo) driver = integruota tvarkyklė
 - Maintenance (app tab) = Servisas (app)
 - firewall = ugniasienė
-- App info / Force stop (Android) = Programos informacija / Priverstinai sustabdyti (in brackets after the English label)
+- App info / Force stop (Android) = Programos informacija / Priverstinai sustabdyti (Lithuanian first; English in brackets only where a string already had it; see "Android menu names")
 - Explanation (Diataxis doc type) = Paaiškinimas
+
+## Android menu names (2026-11-29)
+Android and Google system menus, buttons and paths are translated with the usual Android wording of this language, the same word everywhere. Not checked on a real phone yet.
+- Settings (Android menu) = Nustatymai (not checked on a phone)
+- Apps (Android menu) = Programos (not checked on a phone)
+- App info (Android menu) = Programos informacija (not checked on a phone)
+- Force stop (Android button) = Priverstinai sustabdyti (not checked on a phone)
+- Storage (Android menu) = Saugykla (not checked on a phone)
+- Clear cache (Android button) = Išvalyti talpyklą (not checked on a phone)
+- Uninstall (Android button) = Pašalinti (not checked on a phone)
+- OK (Android dialog button) = Gerai (not checked on a phone)
+- Notifications (Android menu) = Pranešimai (not checked on a phone)
+- All <app> notifications (Android toggle) = Visi <app> pranešimai (not checked on a phone)
+- Permissions (Android menu) = Leidimai (not checked on a phone)
+- Location (Android permission) = Vietovė (not checked on a phone)
+- Allow all the time (Android permission option) = Leisti visada (not checked on a phone)
+- Nearby devices (Android permission) = Netoliese esantys įrenginiai (not checked on a phone)
+- See all apps (Android menu) = Žr. visas programas (not checked on a phone)
+- Show system (Android menu) = Rodyti sistemą (not checked on a phone)
+- Battery (Android menu) = Akumuliatorius (not checked on a phone)
+- App battery usage (Android menu) = Programos akumuliatoriaus naudojimas (not checked on a phone)
+- Unrestricted (Android battery option) = Neribojama (not checked on a phone)
+- Not optimized (older Android battery option) = Neoptimizuota (not checked on a phone)
+- Allow background usage (Android battery option) = Leisti naudoti fone (not checked on a phone)
+- Special access > Battery optimization (Huawei menu) = Speciali prieiga > Akumuliatoriaus optimizavimas (not checked on a phone)
+- Allow notification access (Android toggle) = Leisti pasiekti pranešimus (not checked on a phone)
+- Controlled by Restricted Setting (Android note) = Valdoma apriboto nustatymo (not checked on a phone)
+- Allow restricted settings (Android menu) = Leisti apribotus nustatymus (not checked on a phone)
+- Allow from this source (Android toggle) = Leisti iš šio šaltinio (not checked on a phone)
+- Connected devices (Android menu) = Prijungti įrenginiai (not checked on a phone)
+- Forget (Android Bluetooth button) = Pamiršti (not checked on a phone)
+- About phone (Android menu) = Apie telefoną (not checked on a phone)
+- Software information (Samsung menu) = Programinės įrangos informacija (not checked on a phone)
+- Build number (Android menu) = Versijos numeris (not checked on a phone)
+- Developer options (Android menu) = Kūrėjo parinktys (not checked on a phone)
+- Auto system update (Android developer option) = Automatiniai sistemos naujiniai (not checked on a phone)
+- USB debugging (Android developer option) = USB derinimas (not checked on a phone)
+- Wireless debugging (Android developer option) = Belaidis derinimas (as in @203954; AOSP may say "Belaidžio ryšio derinimas"; not checked on a phone)
+- Pair new device (Android wireless debugging) = Susieti naują įrenginį (already in @203954; not checked on a phone)
+- Apps from unverified developers (Android developer option) = Programos iš nepatvirtintų kūrėjų (not checked on a phone)
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Atsparus +%1$d%%
+- Sensitive −x% (chip) = Jautrus −%1$d%%
+- Ends (scene) = Baigsis
+- Ongoing (one-off scene, always has an end) = Vienkartinis
+- slow absorption = lėtas įsisavinimas
+- Liquor = Stiprusis alkoholis
+- Load target from = Įkelti tikslą iš
+- Status lights settings = Būklės indikatorių nustatymai
+- Compatible phones (wiki page title) = Suderinami telefonai
+- Food is shared through Nightscout (wiki heading) = Maistas bendrinamas per Nightscout
+- Overview watchface = Pagrindinio ekrano ciferblatas
+- Glucose circle (watch) = Glikemijos apskritimas
+- Insulin now (watch) = Insulinas dabar
+- %1$s copy %2$d = %1$s kopija %2$d

@@ -244,3 +244,20 @@ To check:
 - CareLevo device in the app = patch (lowercase as the English; patch-a, patch-u, patch-em), masculine: "Patch je istekao", "Nijedan patch nije spojen". Not "pumpa" (about 70 CareLevo strings changed from pumpa). "Pump integration" in carelevo_description stays pumpa.
 - xDrip bridge (bridge device like MiaoMiao, table column) = xDrip most
 - The patch could not be reached (CareLevo warning) = Veza s patch-em nije uspostavljena (app carelevo_discarded_not_reached)
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Rezistentno +%1$d%%
+- Sensitive −x% (chip) = Osjetljivo −%1$d%%
+- Ends (scene) = Završava
+- Ongoing (one-off scene, always has an end) = Privremena
+- slow absorption = spora apsorpcija
+- Liquor = Žestoko piće
+- Load target from = Učitaj cilj iz predloška
+- Status lights settings = Postavke statusnih svjetala
+- Compatible phones (wiki page title) = Kompatibilni telefoni
+- Food is shared through Nightscout (wiki heading) = Hrana se dijeli putem Nightscouta
+- Overview watchface = Watchface Pregled
+- Glucose circle (watch) = Krug glukoze
+- Insulin now (watch) = Inzulin sada
+- %1$s copy %2$d = %1$s kopija %2$d

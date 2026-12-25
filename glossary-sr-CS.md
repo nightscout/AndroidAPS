@@ -487,3 +487,18 @@ Terms from the round 1 parts and reviews. App labels as they are on Crowdin now.
 - Round 1 terms marked as unsure by the parts: "Konačni kraj Pod-a" (Pod Hard End), "lažni TBR za
   pauzu", "Velnes", "Predmenstrualni period" (Pre-period), "Easy režim", "Bluetooth vezivanje",
   "Režim pojačane zaštite" (Hardened mode), "Nastavak" (Follow-up), "Upravljanje sa klijenta".
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Rezistentno +%1$d%%
+- Sensitive −x% (chip) = Osetljivo −%1$d%%
+- Ends (scene) = Završava se
+- Ongoing (one-off scene, always has an end) = Privremena
+- slow absorption = spora apsorpcija
+- Liquor = Žestoko piće
+- Load target from = Učitaj cilj iz šablona
+- Status lights settings = Podešavanja statusnih lampica
+- Overview watchface = Watchface Pregled
+- Glucose circle (watch) = Krug glukoze
+- Insulin now (watch) = Insulin sada
+- %1$s copy %2$d = %1$s kopija %2$d

@@ -231,3 +231,20 @@ To check:
 
 ## Added 2026-11-29 (review of unapproved wiki strings)
 - QuickLaunch (bar) = barra d'accés ràpid (app quick_launch_configure "Configurar l'accés ràpid")
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Resistent +%1$d%%
+- Sensitive −x% (chip) = Sensible −%1$d%%
+- Ends (scene) = Finalitza
+- Ongoing (one-off scene, always has an end) = Temporal
+- slow absorption = absorció lenta
+- Liquor = Licor
+- Load target from = Carregar objectiu des de
+- Status lights settings = Configuració dels llums d'estat
+- Compatible phones (wiki page title) = Telèfons compatibles
+- Food is shared through Nightscout (wiki heading) = Els aliments es comparteixen a través de Nightscout
+- Overview watchface = Watchface de resum
+- Glucose circle (watch) = Cercle de glucèmia
+- Insulin now (watch) = Insulina ara
+- %1$s copy %2$d = Còpia %2$d de %1$s

@@ -545,3 +545,20 @@ To check:
 
 ## Added 2026-11-29
 - device discard = Zahodit (one word for all buttons that throw away a used patch or pod): Zahodit Pod, Zahodit patch; Pod Discarded = Pod zahozen. This replaces the older "discard a pod = vyřadit pod" for app labels.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Rezistentní +%1$d%%
+- Sensitive −x% (chip) = Citlivější –%1$d%%
+- Ends (scene) = Skončí v
+- Ongoing (one-off scene, always has an end) = Probíhající
+- slow absorption = pomalé vstřebávání
+- Liquor = Tvrdý alkohol
+- Load target from = Načíst cíl z
+- Status lights settings = Nastavení stavových indikátorů
+- Compatible phones (wiki page title) = Kompatibilní telefony
+- Food is shared through Nightscout (wiki heading) = Potraviny se sdílejí přes Nightscout
+- Overview watchface = Ciferník Přehled
+- Glucose circle (watch) = Kruh glykémie
+- Insulin now (watch) = Inzulín nyní
+- %1$s copy %2$d = %1$s kopie %2$d

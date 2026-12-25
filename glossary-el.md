@@ -147,3 +147,20 @@ To check:
 
 ## Added 2026-11-29 (review of unapproved wiki strings)
 - Clone (profile button) = Κλωνοποίηση (app: ΚΛΩΝΟΠΟΙΗΣΗ ΠΡΟΦΙΛ)
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Αντίσταση +%1$d%%
+- Sensitive −x% (chip) = Ευαίσθητος −%1$d%%
+- Ends (scene) = Λήγει
+- Ongoing (one-off scene, always has an end) = Σε εξέλιξη
+- slow absorption = αργή απορρόφηση
+- Liquor = Δυνατό ποτό
+- Load target from = Φόρτωση στόχου από
+- Status lights settings = Ρυθμίσεις ενδείξεων κατάστασης
+- Compatible phones (wiki page title) = Συμβατά τηλέφωνα
+- Food is shared through Nightscout (wiki heading) = Τα τρόφιμα μοιράζονται μέσω του Nightscout
+- Overview watchface = Watchface Επισκόπησης
+- Glucose circle (watch) = Κύκλος γλυκόζης
+- Insulin now (watch) = Ινσουλίνη τώρα
+- %1$s copy %2$d = %1$s αντίγραφο %2$d

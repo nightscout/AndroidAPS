@@ -833,3 +833,12 @@ The app label or the page title above won over these words, which some pages use
   GettingHelp/WhereCanIGetHelp.md 在哪里可以获得帮助, 在哪里获得帮助, 获取帮助 -> 我可以在哪里获得帮助？;
   GettingHelp/GeneralTroubleshooting.md 常规故障排除 -> 故障排除;
   WearOS/WearOsSmartwatch.md Wear OS 智能手表 -> 在您的 Wear OS 手表上设置 AAPS
+
+## Added 2026-12-25
+
+- Compatible phones (wiki page title) = 兼容的手机
+- Food is shared through Nightscout (wiki heading) = 食物通过 Nightscout 共享
+- Overview watchface = 主界面表盘
+- Glucose circle (watch) = 血糖圆圈
+- Insulin now (watch) = 当前胰岛素
+- %1$s copy %2$d = %1$s 副本 %2$d

@@ -143,3 +143,20 @@ To check:
 - device discard = Usuń (one word for all buttons that throw away a used patch or pod, as discard_device): Usuń, Usuń Patch, Usuń Poda. Texts that quote the button say "Usuń". Was Odrzuć for EOPatch and CareLevo. Discarding unsaved changes (discard) stays Odrzuć.
 - sensor-augmented pump = pompa zintegrowana z sensorem
 - retrospective analysis = analiza retrospektywna
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Oporny +%1$d%%
+- Sensitive −x% (chip) = Wrażliwy −%1$d%%
+- Ends (scene) = Koniec
+- Ongoing (one-off scene, always has an end) = Bieżąca
+- slow absorption = wolne wchłanianie
+- Liquor = Mocny alkohol
+- Load target from = Wczytaj cel z
+- Status lights settings = Ustawienia wskaźników stanu
+- Compatible phones (wiki page title) = Zgodne telefony
+- Food is shared through Nightscout (wiki heading) = Żywność jest udostępniana przez Nightscout
+- Overview watchface = Tarcza z przeglądem
+- Glucose circle (watch) = Okrąg z glikemią
+- Insulin now (watch) = Insulina teraz
+- %1$s copy %2$d = %1$s kopia %2$d

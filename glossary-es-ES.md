@@ -136,3 +136,9 @@ To check:
 
 ## Added 2026-11-29 (review of unapproved wiki strings)
 - Clone (profile button) = Clonar (app: CLONAR PERFIL)
+
+## Added 2026-12-25
+
+- Compatible phones (wiki page title) = Teléfonos compatibles
+- Food is shared through Nightscout (wiki heading) = Los alimentos se comparten a través de Nightscout
+- %1$s copy %2$d = Copia %2$d de %1$s

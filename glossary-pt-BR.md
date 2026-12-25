@@ -85,3 +85,20 @@ To check:
 
 - Omnipod 5 and AP550 driver texts have no app strings yet: the wiki translates them; pump display labels and alarm codes (AP550 H1-L4) stay English with a short explanation; GitHub/OSAID web pages stay English.
 - AAPS Builder setup page (SettingUpAaps/BrowserBuildAapsBuilderSetup.md): its buttons are still English in all approved strings, so new strings kept them English for now (2026-11-28). To do later: translate the buttons in one pass over the whole page (about 10 approved strings, some raw HTML) and the texts that quote them.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Resistente +%1$d%%
+- Sensitive −x% (chip) = Sensível −%1$d%%
+- Ends (scene) = Termina
+- Ongoing (one-off scene, always has an end) = Em andamento
+- slow absorption = absorção lenta
+- Liquor = Destilado
+- Load target from = Carregar alvo de
+- Status lights settings = Configurações das luzes de status
+- Compatible phones (wiki page title) = Telefones compatíveis
+- Food is shared through Nightscout (wiki heading) = Os alimentos são compartilhados pelo Nightscout
+- Overview watchface = Mostrador Visão geral
+- Glucose circle (watch) = Círculo de glicemia
+- Insulin now (watch) = Insulina agora
+- %1$s copy %2$d = Cópia %2$d de %1$s

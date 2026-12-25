@@ -230,3 +230,20 @@ To check:
 
 ## Added 2026-11-29
 - device discard = Изхвърли (one word for all buttons that throw away a used patch or pod): Изхвърли Pod, Изхвърли Patch (EOPatch), Изхвърли пача (CareLevo); Pod Discarded = Pod е изхвърлен. Texts that quote the button say „Изхвърли“. Not Премахни / Отхвърляне / Откажи.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Резистентен +%1$d%%
+- Sensitive −x% (chip) = Чувствителен −%1$d%%
+- Ends (scene) = Край
+- Ongoing (one-off scene, always has an end) = Текущ
+- slow absorption = бавно усвояване
+- Liquor = Твърд алкохол
+- Load target from = Зареди цел от
+- Status lights settings = Настройки на индикаторите
+- Compatible phones (wiki page title) = Съвместими телефони
+- Food is shared through Nightscout (wiki heading) = Храните се споделят чрез Nightscout
+- Overview watchface = Циферблат с общ преглед
+- Glucose circle (watch) = Кръгче с КЗ
+- Insulin now (watch) = Инсулин сега
+- %1$s copy %2$d = %1$s копие %2$d

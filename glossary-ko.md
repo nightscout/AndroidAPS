@@ -66,3 +66,20 @@ To check:
 
 ## Added 2026-11-29
 - device discard = 폐기 (one word for all buttons that throw away a used patch or pod): 폐기, 패치 폐기, Pod 폐기. CareLevo buttons were 패치 종료 / 강제 종료.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = 저항성 +%1$d%%
+- Sensitive −x% (chip) = 민감 −%1$d%%
+- Ends (scene) = 종료
+- Ongoing (one-off scene, always has an end) = 진행 중
+- slow absorption = 느린 흡수
+- Liquor = 증류주
+- Load target from = 목표 불러오기
+- Status lights settings = 상태 등 설정
+- Compatible phones (wiki page title) = 호환 휴대폰
+- Food is shared through Nightscout (wiki heading) = 음식은 Nightscout를 통해 공유됩니다
+- Overview watchface = 개요 워치 페이스
+- Glucose circle (watch) = 혈당 원
+- Insulin now (watch) = 현재 인슐린 주입
+- %1$s copy %2$d = %1$s 복사본 %2$d

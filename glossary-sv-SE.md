@@ -60,3 +60,20 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 
 To check:
 - (no conflicts with the glossary found)
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Resistent +%1$d%%
+- Sensitive −x% (chip) = Känslig −%1$d%%
+- Ends (scene) = Avslutas
+- Ongoing (one-off scene, always has an end) = Pågående
+- slow absorption = långsam absorption
+- Liquor = Sprit
+- Load target from = Hämta målvärde från
+- Status lights settings = Inställningar för statuslampor
+- Compatible phones (wiki page title) = Kompatibla telefoner
+- Food is shared through Nightscout (wiki heading) = Mat delas via Nightscout
+- Overview watchface = Urtavla med översikt
+- Glucose circle (watch) = Glukoscirkel
+- Insulin now (watch) = Insulin nu
+- %1$s copy %2$d = %1$s kopia %2$d

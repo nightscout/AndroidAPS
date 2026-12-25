@@ -91,3 +91,20 @@ To check:
 
 ## Added 2026-11-29
 - device discard = Jeter (one word for all buttons that throw away a used patch or pod): Jeter, Jeter le Patch, Jeter le patch (CareLevo), Jeter le Pod. Texts that quote the button say « Jeter ». Not Retirer / Supprimer / Abandonner. Discarding unsaved changes (discard) stays Supprimer / Ignorer.
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Résistant +%1$d%%
+- Sensitive −x% (chip) = Sensible −%1$d%%
+- Ends (scene) = Fin
+- Ongoing (one-off scene, always has an end) = Temporaire
+- slow absorption = absorption lente
+- Liquor = Spiritueux
+- Load target from = Charger la cible depuis
+- Status lights settings = Paramètres des voyants d'état
+- Compatible phones (wiki page title) = Téléphones compatibles
+- Food is shared through Nightscout (wiki heading) = Les aliments sont partagés via Nightscout
+- Overview watchface = Cadran Aperçu
+- Glucose circle (watch) = Cercle de glycémie
+- Insulin now (watch) = Insuline maintenant
+- %1$s copy %2$d = %1$s copie %2$d

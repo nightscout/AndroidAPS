@@ -520,3 +520,13 @@ To check:
 
 ## Added 2026-11-29
 - device discard = Zahodiť (one word for all buttons that throw away a used patch or pod): Zahodiť Pod (was Vyradiť Pod); Pod Discarded = Pod zahodený.
+
+## Added 2026-12-25
+
+- Compatible phones (wiki page title) = Kompatibilné telefóny
+- Food is shared through Nightscout (wiki heading) = Jedlá sa zdieľajú cez Nightscout
+- Overview watchface = Ciferník Prehľad
+- Glucose circle (watch) = Kruh glykémie
+- Insulin now (watch) = Inzulín teraz
+- %1$s copy %2$d = %1$s kópia %2$d
+- Liquor = Tvrdý alkohol (not Likér)

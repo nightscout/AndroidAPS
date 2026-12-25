@@ -509,3 +509,18 @@ graph series short labels (PRED, DEV, ACT, -BGI, ABS, DEVSLOPE, HR, SENS%, VSENS
 - Kezelőpanel for Manage: clear enough, and different enough from Kezelések?
 - Elvetés for both Discard and Dismiss: fine, or should Dismiss be "Bezárás"?
 - Snackbólus, Glükózpentagon, látszólagos felfüggesztő átmeneti bázis, Pod végső lejárata: natural?
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Rezisztens +%1$d%%
+- Sensitive −x% (chip) = Érzékeny −%1$d%%
+- Ends (scene) = Befejeződik
+- Ongoing (one-off scene, always has an end) = Folyamatban
+- slow absorption = lassú felszívódás
+- Liquor = Tömény ital
+- Load target from = Célérték betöltése innen
+- Status lights settings = Állapotjelzők beállításai
+- Overview watchface = Áttekintés számlap
+- Glucose circle (watch) = Glükózkör
+- Insulin now (watch) = Inzulin most
+- %1$s copy %2$d = %1$s másolata %2$d

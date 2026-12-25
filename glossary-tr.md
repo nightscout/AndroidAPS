@@ -62,3 +62,9 @@ Driver labels with no app string yet (2026-11-28) - align when the driver string
 To check:
 - (no conflicts with the glossary found)
 - Omnipod 5 alarm title "Pod Hatası" (capital H, as the other alarm titles) vs app "Pod hatası": choose one when the driver strings arrive
+
+## Added 2026-12-25
+
+- Compatible phones (wiki page title) = Uyumlu telefonlar
+- Food is shared through Nightscout (wiki heading) = Yiyecekler Nightscout üzerinden paylaşılır
+- %1$s copy %2$d = %1$s kopya %2$d

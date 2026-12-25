@@ -398,7 +398,7 @@ caregiver and clock times were already above; only new details are listed here.
 
 ### Android and other tools
 - Do Not Disturb = Älä häiritse (Älä häiritse -tilassa); USB debugging = USB-virheenkorjaus
-- Android system labels in steps with English screenshots (Apps, See all apps, Install anyway ...) = kept English
+- Android system labels: translated since 2026-11-29, see "Android menu names" at the end (was: kept English)
 - SMS replies quoted in the wiki = the Finnish app text (the reply comes in the phone language)
 - "cleaning" apps = ”siivous”-sovellukset
 
@@ -415,3 +415,48 @@ Open (native speaker to check):
 - input profile (Autotune): syöteprofiili in prose, but the app button is "Päivitä lähtöprofiili"
 - target chip (main screen) = tavoitepainike (no app label, best effort)
 - activity (Wear main menu entry) = näkymä; the glossary uses näkymä for "screen"
+
+## Android menu names (2026-11-29)
+Android and Google system menus, buttons and paths are translated with the usual Android wording of this language, the same word everywhere. Not checked on a real phone yet.
+- See all apps (Android menu) = Näytä kaikki sovellukset (not checked on a phone)
+- App info (Android menu) = Sovelluksen tiedot (not checked on a phone)
+- Force stop (Android button) = Pakota lopetus (not checked on a phone)
+- Storage (Android app info) = Tallennustila (not checked on a phone)
+- Clear cache (Android button) = Tyhjennä välimuisti (not checked on a phone)
+- Uninstall (Android button) = Poista asennus (not checked on a phone)
+- Battery (Android app info) = Akku (not checked on a phone)
+- App battery usage (Android menu) = Sovelluksen akunkäyttö (not checked on a phone)
+- Unrestricted (Android battery option) = Rajoittamaton (not checked on a phone)
+- Not optimized (old Android battery option) = Ei optimoitu (not checked on a phone)
+- Allow background usage (Android setting) = Salli taustakäyttö (not checked on a phone)
+- Special access > Battery optimization (Huawei menu) = Erikoiskäyttö > Akun optimointi (not checked on a phone)
+- Allow restricted settings (Android menu) = Salli rajoitetut asetukset (not checked on a phone)
+- Allow notification access (Android switch) = Salli ilmoitusten käyttöoikeus (not checked on a phone)
+- Controlled by Restricted Setting (Android note) = Rajoitetun asetuksen hallitsema (not checked on a phone)
+- Forget (Android Bluetooth device) = Unohda (not checked on a phone)
+- Location (Android permission) = Sijainti (not checked on a phone)
+- Allow all the time (Android location permission) = Salli aina (not checked on a phone)
+- Nearby devices (Android permission) = Lähellä olevat laitteet (not checked on a phone)
+- System app (Android) = järjestelmäsovellus (not checked on a phone)
+- Apps > AAPS > Permissions (Android menu) = Sovellukset > AAPS > Luvat (not checked on a phone)
+- Allow from this source (Android setting) = Salli tästä lähteestä (not checked on a phone)
+- Developer options (Android menu) = Kehittäjäasetukset (not checked on a phone)
+- Wireless debugging (Android menu) = Langaton virheenkorjaus (not checked on a phone)
+- Build number (Android / Wear OS) = Koontiversion numero (not checked on a phone)
+
+## Added 2026-12-25
+
+- Resistant +x% (chip) = Resistentti +%1$d %%
+- Sensitive −x% (chip) = Herkkä −%1$d %%
+- Ends (scene) = Päättyy
+- Ongoing (one-off scene, always has an end) = Käynnissä oleva
+- slow absorption = hidas imeytyminen
+- Liquor = Väkevä alkoholi
+- Load target from = Lataa tavoite lähteestä
+- Status lights settings = Tilavalojen asetukset
+- Compatible phones (wiki page title) = Yhteensopivat puhelimet
+- Food is shared through Nightscout (wiki heading) = Ruoka jaetaan Nightscoutin kautta
+- Overview watchface = Yleisnäkymäkellotaulu
+- Glucose circle (watch) = Glukoosiympyrä
+- Insulin now (watch) = Insuliini nyt
+- %1$s copy %2$d = %1$s kopio %2$d
