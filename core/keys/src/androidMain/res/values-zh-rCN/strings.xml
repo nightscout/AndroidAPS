@@ -123,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">表盘已安装到手表</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">小工具表盘</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">自定义表盘</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">主界面表盘</string>
     <string name="pref_title_wear_notify_on_smb">SMB 输注时通知</string>
     <string name="pref_summary_wear_notify_on_smb">当执行微型大剂量（SMB）时，向手表发送通知。</string>
     <string name="pref_title_wear_broadcast_data">向手表广播数据</string>
