@@ -7,15 +7,13 @@ plugins {
 /**
  * Modules under `:plugins:` that are libraries, not feature plugins. They register nothing into the
  * plugin map, so this shell does not need them: the plugin that uses one depends on it directly.
- * They are also left out because they have no Apple targets, and listing one in commonMain would make
- * every iOS build of this module fail at dependency resolution.
  */
 val PLUGIN_LIBRARIES = setOf(
-    // KEKS authentication for Dexcom ONE+ / G7 (Android and JVM only).
+    // KEKS authentication for Dexcom ONE+ / G7.
     ":plugins:source:dexcomg7:libkeks",
-    // The Dexcom ONE+ / G7 BLE driver (Android only). The plugin itself is in :plugins:source:dexcomg7.
+    // The Dexcom ONE+ / G7 BLE driver. The plugin itself is in :plugins:source:dexcomg7.
     ":plugins:source:dexcomg7:driver",
-    // Its emulated sensors (Android only, as the driver).
+    // Its emulated sensors.
     ":plugins:source:dexcomg7:emulator",
 )
 

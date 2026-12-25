@@ -3,12 +3,13 @@ package app.aaps.plugins.dexcomg7.driver.session
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
+import app.aaps.plugins.dexcomg7.driver.oem.StandingConnect
 import app.aaps.plugins.dexcomg7.driver.reconnect.G7ReconnectPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * How the watch waits for the sensor's next cycle (`standingConnectWait`): with one standing connect
+ * How the watch waits for the sensor's next cycle (`standing`): with one standing connect
  * and no scan, where the phone scans all the time.
  *
  * Measured on a Galaxy Watch 5 with the scan wait: 34 minutes of Bluetooth scan in one hour, 18 % of
@@ -90,9 +91,7 @@ class G7BleSessionStandingConnectTest {
             requestNewSensorStart = false,
             beforeConnect = { _, attempt, scanMs -> beforeConnect(attempt, scanMs) },
             postCycleAdvGuardMs = 1L,
-            standingConnectWait = standing,
-            standingConnectMinGapMs = 1L,
-            standingConnectStartupScanMs = startupScanMs,
+            standing = StandingConnect(minGapMs = 1L, startupScanMs = startupScanMs, scanAfterMiss = true).takeIf { standing },
         )
 
     private fun session(gatt: G7GattClient, auth: G7SessionAuth, scans: Scans, standing: Boolean) =
@@ -200,7 +199,87 @@ class G7BleSessionStandingConnectTest {
         assertEquals(630_000L, DeviceProfileRegistry.Watch.autoConnectTimeoutMs)
         assertEquals(
             DeviceProfileRegistry.GenericFallback,
-            DeviceProfileRegistry.Watch.copy(autoConnectTimeoutMs = DeviceProfileRegistry.GenericFallback.autoConnectTimeoutMs),
+            DeviceProfileRegistry.Watch.copy(autoConnectTimeoutMs = DeviceProfileRegistry.GenericFallback.autoConnectTimeoutMs, standingConnect = null),
         )
+    }
+
+    // ---- iPhone: its timers stand still in the background, so a connect must always be in place ------------------------
+
+    private class Leases : G7CpuLease {
+
+        val holdsMs = mutableListOf<Long>()
+
+        override fun hold(maxMillis: Long): G7CpuLease.Hold {
+            holdsMs += maxMillis
+            return object : G7CpuLease.Hold {
+                override fun release() = Unit
+            }
+        }
+    }
+
+    private fun iPhoneSession(gatt: G7GattClient, auth: G7SessionAuth, scans: Scans, leases: Leases, minGapMs: Long) =
+        G7BleSessionSkeleton(
+            gatt = gatt,
+            auth = auth,
+            reconnectPolicy = NoRetryPause,
+            profile = DeviceProfileRegistry.Apple,
+            requestNewSensorStart = false,
+            beforeConnect = { _, attempt, scanMs -> scans.beforeConnect(attempt, scanMs).copy(advFresh = false) },
+            postCycleAdvGuardMs = GUARD_MS,
+            cpuLease = leases,
+            sensorClosedStatus = CLOSED_BY_SENSOR_ON_IOS,
+            standing = DeviceProfileRegistry.Apple.standingConnect?.copy(minGapMs = minGapMs),
+        )
+
+    @Test
+    fun `an iPhone places its connect at once at the start and never scans`() {
+        val gatt = FakeG7Gatt().apply { linkDownStatus = LOST_ON_IOS }
+        val auth = FailingAuth(stopAt = 3)
+        val scans = Scans(fresh = true)
+        val session = iPhoneSession(gatt, auth, scans, Leases(), minGapMs = 1L)
+        auth.session = session
+
+        session.startWithPairingCode(sensor, "1234")
+
+        assertEquals(listOf(true, true, true), gatt.autoConnects)
+        assertEquals(emptyList(), scans.waits)
+    }
+
+    @Test
+    fun `an iPhone stays awake through the end of the burst of a sensor that closed the link`() {
+        val gatt = FakeG7Gatt().apply { linkDownStatus = CLOSED_BY_SENSOR_ON_IOS }
+        val auth = FailingAuth(stopAt = 2)
+        val leases = Leases()
+        val session = iPhoneSession(gatt, auth, Scans(fresh = false), leases, minGapMs = 1L)
+        auth.session = session
+
+        session.startWithPairingCode(sensor, "1234")
+
+        assertEquals(listOf(true, true), gatt.autoConnects)
+        assertEquals(1, leases.holdsMs.count { it == GUARD_MS + G7BleSessionCyclePolicy.STANDING_CONNECT_GUARD_WAKE_LOCK_MARGIN_MS })
+    }
+
+    @Test
+    fun `an iPhone stays awake through the gap before the next connect`() {
+        val gatt = FakeG7Gatt().apply { linkDownStatus = LOST_ON_IOS }
+        val auth = FailingAuth(stopAt = 2)
+        val leases = Leases()
+        val session = iPhoneSession(gatt, auth, Scans(fresh = false), leases, minGapMs = 300L)
+        auth.session = session
+
+        session.startWithPairingCode(sensor, "1234")
+
+        assertEquals(listOf(true, true), gatt.autoConnects)
+        val margin = G7BleSessionCyclePolicy.STANDING_CONNECT_GUARD_WAKE_LOCK_MARGIN_MS
+        assertEquals(1, leases.holdsMs.count { it in margin + 1..margin + 300L }, "${leases.holdsMs}")
+    }
+
+    private companion object {
+
+        const val GUARD_MS = 5L
+
+        /** `CBError.peripheralDisconnected` and `CBError.connectionTimeout` */
+        const val CLOSED_BY_SENSOR_ON_IOS = 7
+        const val LOST_ON_IOS = 6
     }
 }

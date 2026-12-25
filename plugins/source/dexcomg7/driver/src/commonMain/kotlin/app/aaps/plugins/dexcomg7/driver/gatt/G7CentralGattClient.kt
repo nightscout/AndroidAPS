@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7.driver.gatt
 
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
+import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.BleBonding
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleException
@@ -35,6 +36,7 @@ import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -134,6 +136,8 @@ class G7CentralGattClient(
             androidNormalParameters = true,
             androidForgetServices = profile.useGattRefresh,
         )
+        // A connect with no time limit waits for Bluetooth too, or it would fail again and again while Bluetooth is off.
+        if (options.timeout == Duration.INFINITE) central.adapterState.first { it != AdapterState.OFF && it != AdapterState.UNAUTHORIZED }
         val link = when (val result = central.connect(target, options)) {
             is BleResult.Ok     -> result.value
 

@@ -12,6 +12,7 @@ import app.aaps.plugins.dexcomg7.driver.g7Sleep
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
+import app.aaps.plugins.dexcomg7.driver.oem.StandingConnect
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrateRx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationBoundsRx
 import app.aaps.plugins.dexcomg7.driver.parse.G7ExtendedVersionRx
@@ -147,7 +148,7 @@ internal object G7BleSessionCyclePolicy {
     const val ADV_WAIT_RESTART_DELAY_MS = 250L
 
     /**
-     * The least time between two standing connects of the watch (see `standingConnectWait` of
+     * The least time between two standing connects of the watch (see `standing` of
      * [G7BleSessionSkeleton]), counted from the start of the one before.
      *
      * A standing connect normally ends with the sensor, or after a whole cycle without it. One that
@@ -402,7 +403,7 @@ internal object G7BleSessionCyclePolicy {
     /** Android GATT status when the peer ended the link itself (HCI 0x13, remote user terminated). */
     const val GATT_STATUS_PEER_TERMINATED = 19
 
-    /** What to do after a failed cycle in persistent-ADV mode (Android; the iPhone holds a connect). */
+    /** What to do after a failed cycle in persistent-ADV mode. */
     enum class FailureRetry {
         /** Park an `autoConnect` at once, without waiting for an advertisement. */
         IMMEDIATE_AUTO_CONNECT,
@@ -417,7 +418,7 @@ internal object G7BleSessionCyclePolicy {
     /**
      * Picks the retry after a failed cycle.
      *
-     * A link the sensor closed itself ([GATT_STATUS_PEER_TERMINATED]) after we reached it means the
+     * A link the sensor closed itself ([sensorClosedStatus]) after we reached it means the
      * sensor is asleep until its next wake-up, about 4.5 min later. An `autoConnect` parked at once
      * cannot succeed then (field log 2026-11-14 06:47: 60 s park, no connect). After a lost link
      * (status 8, supervision timeout) the sensor is sometimes still awake, and the same immediate
@@ -433,8 +434,9 @@ internal object G7BleSessionCyclePolicy {
         lastConnectUsedAutoConnect: Boolean,
         nextAttempt: Int,
         autoConnectFromAttempt: Int,
+        sensorClosedStatus: Int = GATT_STATUS_PEER_TERMINATED,
     ): FailureRetry = when {
-        sensorReached && linkDownStatus == GATT_STATUS_PEER_TERMINATED -> FailureRetry.WAIT_AFTER_SENSOR_CLOSE
+        sensorReached && linkDownStatus == sensorClosedStatus -> FailureRetry.WAIT_AFTER_SENSOR_CLOSE
         skipAdvWaitAfterFailedConnect(lastConnectUsedAutoConnect, nextAttempt, autoConnectFromAttempt) ->
             FailureRetry.IMMEDIATE_AUTO_CONNECT
         else -> FailureRetry.WAIT_FOR_ADV
@@ -547,9 +549,11 @@ class G7BleSessionSkeleton(
     private val onLongWarmup: (G7ExtendedVersionRx) -> Unit = {},
     /** Warm-up length of this slot's sensor. */
     private val warmupMs: () -> Long = { G7WarmupClock.DEFAULT_WARMUP_MS },
+    /** What [G7GattClient.lastLinkDownStatus] says when the sensor closed the link itself. It is 7 on iOS. */
+    private val sensorClosedStatus: Int = G7BleSessionCyclePolicy.GATT_STATUS_PEER_TERMINATED,
     /**
-     * Wait for the sensor's next cycle with a standing connect (`autoConnect`), not with a scan.
-     * Only the watch passes true.
+     * Wait for the sensor's next cycle with a standing connect (`autoConnect`), not with a scan. The watch and the
+     * iPhone do; the iPhone for the reason in [app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry.Apple].
      *
      * The scan wait listens at full power for almost the whole 5 minutes between two readings. A
      * phone can afford that, and it is what keeps the sensor in a car or a metro. A watch cannot:
@@ -558,20 +562,17 @@ class G7BleSessionSkeleton(
      * - after a cycle that reached the sensor, one standing connect is placed and nothing scans.
      *   The Bluetooth chip waits for the sensor, and the processor may sleep;
      * - after a standing connect that ended without the sensor, one scan window follows before the
-     *   next one. It keeps the stale address diagnosis and catches a sensor that is advertising now;
-     * - two standing connects are at least [standingConnectMinGapMs] apart;
+     *   next one. It keeps the stale address diagnosis and catches a sensor that is advertising now.
+     *   Not on the iPhone ([StandingConnect.scanAfterMiss]);
+     * - two standing connects are at least [StandingConnect.minGapMs] apart;
      * - until the sensor was reached once in this session, the watch scans as the phone does, for at
-     *   most [standingConnectStartupScanMs]. A standing connect placed at an unknown moment of the
+     *   most [StandingConnect.startupScanMs]. A standing connect placed at an unknown moment of the
      *   sensor's cycle missed its next wake-up.
      * Every other rule of [G7BleSessionCyclePolicy] is unchanged.
      */
-    private val standingConnectWait: Boolean = false,
-    /** [G7BleSessionCyclePolicy.STANDING_CONNECT_MIN_GAP_MS]; a test shortens it, the app never does. */
-    private val standingConnectMinGapMs: Long = G7BleSessionCyclePolicy.STANDING_CONNECT_MIN_GAP_MS,
-    /** [G7BleSessionCyclePolicy.STANDING_CONNECT_STARTUP_SCAN_MS]; a test changes it, the app never does. */
-    private val standingConnectStartupScanMs: Long = G7BleSessionCyclePolicy.STANDING_CONNECT_STARTUP_SCAN_MS,
+    private val standing: StandingConnect? = profile.standingConnect,
     /**
-     * Wakes the watch for the sensor's next cycle. Used only together with [standingConnectWait].
+     * Wakes the watch for the sensor's next cycle. Used only together with [standing].
      *
      * A standing connect alone listens too little: on a Galaxy Watch 5 its link came up more than
      * 15 s after the sensor's reading time in a quarter of the rounds, and in 10 of 146 rounds not
@@ -667,7 +668,7 @@ class G7BleSessionSkeleton(
     /** When the connect of the current cycle finished (link up, services found); 0 = not reached. */
     private var cycleLinkReadyAtMs = 0L
 
-    /** When the last standing connect was placed (see `standingConnectWait`); 0 = none yet. */
+    /** When the last standing connect was placed (see `standing`); 0 = none yet. */
     private var lastStandingConnectAtMs = 0L
 
     /** True once a connect of this session reached the sensor: from then on its cycle is known. */
@@ -750,7 +751,7 @@ class G7BleSessionSkeleton(
     /**
      * True while the watch still looks for the sensor by scanning, as the phone does, and places no
      * standing connect: from the start of a session until the sensor was reached once, for at most
-     * [standingConnectStartupScanMs].
+     * [StandingConnect.startupScanMs].
      *
      * A standing connect placed right after a reading catches the sensor's next wake-up. One placed
      * at any other moment did not: on a Galaxy Watch 5 the first reading after each start of the
@@ -761,7 +762,7 @@ class G7BleSessionSkeleton(
     private fun startupScanRuns(nowMs: Long): Boolean {
         if (sensorReachedThisSession) return false
         if (startupScanStartedAtMs == 0L) startupScanStartedAtMs = nowMs
-        return nowMs - startupScanStartedAtMs < standingConnectStartupScanMs
+        return nowMs - startupScanStartedAtMs < (standing?.startupScanMs ?: 0L)
     }
 
     override fun startWithPairingCode(deviceAddress: String, pairingCode: String) {
@@ -1126,7 +1127,7 @@ class G7BleSessionSkeleton(
             enterReconnecting("waiting_for_next_adv")
             return CycleOutcome.RetryableFailure
         }
-        if (prep.blindFallback && !standingConnectWait) {
+        if (prep.blindFallback && standing == null) {
             G7Log.w(
                 "${G7LogMarkers.SESSION}: [$slot] blind connect — no ADV sighting, " +
                     "persistent wait escape (attempt=$attempt)",
@@ -1163,7 +1164,7 @@ class G7BleSessionSkeleton(
         // processor awake for that long would cost more than the scan it replaces. So the lock only
         // covers placing the connect, and the full one is taken when the link is up. In between, the
         // GATT client holds its own short lock from the moment the sensor connects.
-        val standingConnect = standingConnectWait && useAutoConnect
+        val standingConnect = standing != null && useAutoConnect
         if (standingConnect) {
             lastStandingConnectAtMs = nowMs()
             G7Log.i(
@@ -1397,10 +1398,11 @@ class G7BleSessionSkeleton(
             lastConnectUsedAutoConnect = lastConnectUsedAutoConnect,
             nextAttempt = nextAttempt,
             autoConnectFromAttempt = profile.autoConnectFromAttempt,
+            sensorClosedStatus = sensorClosedStatus,
         )
         // On the watch an autoConnect placed at once is a standing connect at an unknown moment of
         // the sensor's cycle. Until the sensor was reached once, the watch scans for it instead.
-        val startupScan = standingConnectWait &&
+        val startupScan = standing != null &&
             retry == G7BleSessionCyclePolicy.FailureRetry.IMMEDIATE_AUTO_CONNECT && startupScanRuns(nowMs())
         return when (if (startupScan) G7BleSessionCyclePolicy.FailureRetry.WAIT_FOR_ADV else retry) {
             G7BleSessionCyclePolicy.FailureRetry.IMMEDIATE_AUTO_CONNECT -> {
@@ -1487,7 +1489,7 @@ class G7BleSessionSkeleton(
         // Awake through the guard, or a sleeping watch ends it late, places the connect late and
         // misses the sensor. The placing takes its own lock. This one ends by itself: the wait that
         // follows must not hold it.
-        if (standingConnectWait && sensorWasJustHere) {
+        if (standing != null && sensorWasJustHere) {
             cpuLease?.hold(postCycleQuietMs + G7BleSessionCyclePolicy.STANDING_CONNECT_GUARD_WAKE_LOCK_MARGIN_MS)
         }
         if (postCycleQuietMs > 0L) {
@@ -1497,7 +1499,7 @@ class G7BleSessionSkeleton(
             )
             if (!sleepWhileRunning(postCycleQuietMs)) return null
         }
-        if (standingConnectWait && sensorWasJustHere) {
+        if (standing != null && sensorWasJustHere) {
             val timed = waitForSensorDue()
             if (!running) return null
             return G7ConnectPrep(advFresh = false, blindFallback = true, timed = timed)
@@ -1527,17 +1529,21 @@ class G7BleSessionSkeleton(
             advSilenceStartedMs = Clock.System.now().toEpochMilliseconds()
         }
         val silenceStartedMs = advSilenceStartedMs
-        if (standingConnectWait && lastStandingConnectAtMs != 0L) {
+        if (standing != null && lastStandingConnectAtMs != 0L) {
             // A standing connect that failed at once: no new one, and no scan, before the gap is over.
             val sinceLastMs = nowMs() - lastStandingConnectAtMs
-            if (sinceLastMs in 0 until standingConnectMinGapMs) {
+            if (sinceLastMs in 0 until standing.minGapMs) {
+                val waitMs = standing.minGapMs - sinceLastMs
                 G7Log.i(
                     "${G7LogMarkers.RECONNECT}: [$slot] the standing connect ended after ${sinceLastMs}ms — " +
-                        "waiting ${standingConnectMinGapMs - sinceLastMs}ms before the next one",
+                        "waiting ${waitMs}ms before the next one",
                 )
-                if (!sleepWhileRunning(standingConnectMinGapMs - sinceLastMs)) return null
+                // An iPhone that sleeps here has no connect in place, and only a connect wakes it.
+                if (!standing.scanAfterMiss) cpuLease?.hold(waitMs + G7BleSessionCyclePolicy.STANDING_CONNECT_GUARD_WAKE_LOCK_MARGIN_MS)
+                if (!sleepWhileRunning(waitMs)) return null
             }
         }
+        if (standing?.scanAfterMiss == false) return if (running) G7ConnectPrep(advFresh = false, blindFallback = true) else null
         var lastEmittedMinute = -1L
         var lastEmittedStale = false
         var foreignEverSeen: String? = null
@@ -1591,7 +1597,7 @@ class G7BleSessionSkeleton(
                 }
             }
 
-            if (standingConnectWait && !startupScanRuns(nowMs)) {
+            if (standing != null && !startupScanRuns(nowMs)) {
                 // The watch scans one window, not without end: the sensor did not answer the standing
                 // connect and is not advertising now, so the next standing connect waits for it.
                 enterReconnecting(
@@ -1611,7 +1617,7 @@ class G7BleSessionSkeleton(
                 if (lastBlindConnectAtMs == 0L) null else nowMs - lastBlindConnectAtMs
             // Not during the watch's start-up scan: its blind connect is a standing connect, and one
             // placed at an unknown moment is what the start-up scan is there to avoid.
-            if (!standingConnectWait && G7BleSessionCyclePolicy.authorizeBlindConnect(silenceMs, msSinceLastBlind)) {
+            if (standing == null && G7BleSessionCyclePolicy.authorizeBlindConnect(silenceMs, msSinceLastBlind)) {
                 G7Log.w(
                     "${G7LogMarkers.SCAN}: [$slot] ADV silent ${silenceMinutes}min — " +
                         "authorising one blind connect (escape from persistent wait)",

@@ -3,6 +3,7 @@ package app.aaps.plugins.dexcomg7.driver.session
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
+import app.aaps.plugins.dexcomg7.driver.oem.StandingConnect
 import app.aaps.plugins.dexcomg7.driver.reconnect.G7ReconnectPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -102,8 +103,7 @@ class G7BleSessionTimedConnectTest {
             // The first connect of the session comes from a sighting.
             beforeConnect = { _, attempt, _ -> G7ConnectPrep(advFresh = attempt == 0) },
             postCycleAdvGuardMs = 1L,
-            standingConnectWait = true,
-            standingConnectMinGapMs = 1L,
+            standing = StandingConnect(minGapMs = 1L, startupScanMs = G7BleSessionCyclePolicy.STANDING_CONNECT_STARTUP_SCAN_MS, scanAfterMiss = true),
             wakeAlarm = alarm,
             // Short, but long enough that a slow test machine is not past the moment before it is planned.
             sensorCycleMs = CYCLE_MS,

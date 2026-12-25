@@ -3,9 +3,9 @@ package app.aaps.plugins.dexcomg7.driver
 import kotlin.concurrent.Volatile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * The driver's one thread.
@@ -48,13 +48,9 @@ class G7BleExecutorTest {
     fun `a stopped executor refuses new work`() {
         val executor = g7BleExecutor()
         executor.shutdownNow()
-        try {
-            executor.execute { fail("a stopped executor ran a block") }
-            fail("a stopped executor accepted a block")
-        } catch (_: Throwable) {
-            // The JVM throws RejectedExecutionException; another platform may throw another type.
-            // The driver catches it either way; what matters is that it is not silent.
-        }
+        // The JVM throws RejectedExecutionException, iOS another type. The driver catches both.
+        // What matters is that it is not silent.
+        assertFails { executor.execute { } }
     }
 
     @Test

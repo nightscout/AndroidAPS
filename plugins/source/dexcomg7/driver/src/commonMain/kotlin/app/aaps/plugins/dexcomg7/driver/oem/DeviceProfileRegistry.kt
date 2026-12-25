@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7.driver.oem
 
 import app.aaps.plugins.dexcomg7.driver.G7Log
+import app.aaps.plugins.dexcomg7.driver.session.G7BleSessionCyclePolicy
 
 /**
  * Resolves OEM BLE defaults from [g7DeviceManufacturer] / [g7DeviceModel].
@@ -105,7 +106,7 @@ object DeviceProfileRegistry {
      * `autoConnect` that may wait for a whole sensor cycle.
      *
      * The watch waits for each cycle with one standing connect and does not scan (see
-     * `standingConnectWait` of `G7BleSessionSkeleton`). The connect is placed about 10 s after
+     * `standing` of `G7BleSessionSkeleton`). The connect is placed about 10 s after
      * a reading and the next one comes 5 min after it, so 150 s would end the wait too early, every
      * time.
      *
@@ -114,12 +115,50 @@ object DeviceProfileRegistry {
      * and must still be there for the second. On a Galaxy Watch 5 a connect placed 36 s before a
      * wake-up missed it and caught the next one after 340 s.
      */
-    val Watch: OemDeviceProfile = GenericFallback.copy(autoConnectTimeoutMs = 630_000L)
+    val Watch: OemDeviceProfile = GenericFallback.copy(
+        autoConnectTimeoutMs = 630_000L,
+        standingConnect = StandingConnect(
+            minGapMs = G7BleSessionCyclePolicy.STANDING_CONNECT_MIN_GAP_MS,
+            startupScanMs = G7BleSessionCyclePolicy.STANDING_CONNECT_STARTUP_SCAN_MS,
+            scanAfterMiss = true,
+        ),
+    )
+
+    /**
+     * iPhone. UNVERIFIED: no real sensor has been read with it yet.
+     *
+     * iOS stops an app in the background and runs it again only for a Bluetooth event. A scan wait needs timers, and
+     * those stand still then. So the iPhone waits with one connect that has no time limit: iOS keeps it at no cost and
+     * wakes the app when the sensor is there. It is placed at once, also at the start of a session: iOS, not the
+     * driver, decides how hard to listen.
+     *
+     * The pauses for Android's Bluetooth are zero. The central waits for the end of the last link by itself.
+     */
+    val Apple: OemDeviceProfile = OemDeviceProfile(
+        id = OemProfileId.APPLE,
+        connectTimeoutMs = 60_000L,
+        autoConnectTimeoutMs = NO_LIMIT_MS,
+        connectRetryCount = 5,
+        connectRetryDelayMs = 2_000L,
+        useForegroundService = false,
+        aggressiveReconnect = false,
+        postCloseSettleMs = 0L,
+        scanHandoffMs = 0L,
+        preConnectScanMs = 0L,
+        useGattRefresh = false,
+        autoConnectFromAttempt = 0,
+        postDiscoverDelayMs = 0L,
+        standingConnect = StandingConnect(minGapMs = 10_000L, startupScanMs = 0L, scanAfterMiss = false),
+    )
+
+    /** Longer than a [kotlin.time.Duration] can say, so it becomes an endless one. */
+    private const val NO_LIMIT_MS = Long.MAX_VALUE
 
     fun byId(id: OemProfileId): OemDeviceProfile = when (id) {
         OemProfileId.PIXEL -> PixelDefault
         OemProfileId.SAMSUNG -> SamsungDefault
         OemProfileId.MOTOROLA -> MotorolaDefault
+        OemProfileId.APPLE -> Apple
         OemProfileId.GENERIC_FALLBACK -> GenericFallback
     }
 
@@ -137,6 +176,7 @@ object DeviceProfileRegistry {
             isPixel(manufacturer) -> PixelDefault
             isSamsung(manufacturer) -> SamsungDefault
             isMotorola(manufacturer) -> MotorolaDefault
+            isApple(manufacturer) -> Apple
             else -> GenericFallback
         }
         G7Log.i(
@@ -166,4 +206,6 @@ object DeviceProfileRegistry {
         val m = manufacturer.lowercase()
         return m.contains("motorola")
     }
+
+    private fun isApple(manufacturer: String): Boolean = manufacturer.lowercase() == "apple"
 }

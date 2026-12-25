@@ -53,11 +53,26 @@ data class OemDeviceProfile(
      * (see driver). Later attempts connect by known MAC after a best-effort scan.
      */
     val requireAdvBeforeConnect: Boolean = false,
+    /** Wait for the sensor's next cycle with a connect that stays in place. Null: with a scan, as an Android phone does. */
+    val standingConnect: StandingConnect? = null,
+)
+
+/**
+ * How a device waits for the sensor's next cycle without a scan, see `standing` of `G7BleSessionSkeleton`.
+ */
+data class StandingConnect(
+    /** The least time between two of them, counted from the start of the one before. */
+    val minGapMs: Long,
+    /** The longest time the device scans at the start of a session before it places the first one. */
+    val startupScanMs: Long,
+    /** After one that ended without a reading: scan one window before the next one. */
+    val scanAfterMiss: Boolean,
 )
 
 enum class OemProfileId {
     PIXEL,
     SAMSUNG,
     MOTOROLA,
+    APPLE,
     GENERIC_FALLBACK,
 }

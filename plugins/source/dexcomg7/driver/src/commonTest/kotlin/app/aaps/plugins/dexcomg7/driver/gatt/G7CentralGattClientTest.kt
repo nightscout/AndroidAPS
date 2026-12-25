@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7.driver.gatt
 
+import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleResult
@@ -122,6 +123,35 @@ class G7CentralGattClientTest {
         assertTrue(client.isConnected())
         assertEquals(listOf("on extra", "on auth"), sensor.log.value)
         assertNull(client.lastLinkDownStatus())
+    }
+
+    @Test
+    fun `a connect with no time limit waits until Bluetooth is on`() {
+        val client = G7CentralGattClient(central, DeviceProfileRegistry.Apple, pause = {})
+        central.setAdapterState(AdapterState.OFF)
+        val connecting = CoroutineScope(Dispatchers.Default).async { client.connect(ADDRESS, autoConnect = true) }
+        runBlocking {
+            delay(100.milliseconds)
+            assertFalse(connecting.isCompleted)
+            central.setAdapterState(AdapterState.ON)
+            withTimeout(5.seconds) { connecting.await() }
+        }
+
+        assertTrue(client.isConnected())
+    }
+
+    @Test
+    fun `a connect with no time limit ends when the session stops`() {
+        sensor.answers = false
+        val client = G7CentralGattClient(central, DeviceProfileRegistry.Apple, pause = {})
+        val connecting = CoroutineScope(Dispatchers.Default).async { runCatching { client.connect(ADDRESS, autoConnect = true) } }
+        runBlocking {
+            delay(100.milliseconds)
+            client.disconnect()
+            assertTrue(withTimeout(5.seconds) { connecting.await() }.isFailure)
+        }
+
+        assertFalse(client.isConnected())
     }
 
     @Test

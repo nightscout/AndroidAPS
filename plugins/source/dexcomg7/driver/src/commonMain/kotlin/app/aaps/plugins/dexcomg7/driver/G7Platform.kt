@@ -5,10 +5,12 @@ import app.aaps.plugins.dexcomg7.driver.gatt.G7CentralGattClient
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
 import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
+import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7CentralScanner
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanLimit
+import app.aaps.plugins.dexcomg7.driver.session.G7BleSessionCyclePolicy
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
 import app.aaps.plugins.dexcomg7.driver.session.G7WakeAlarm
 
@@ -35,8 +37,14 @@ interface G7Platform {
     /** The phone's Bluetooth, or the emulated sensors. */
     val central: BleCentral
 
+    /** The waits that suit this phone. A watch does not ask, it has its own. */
+    fun phoneProfile(): OemDeviceProfile = DeviceProfileRegistry.resolve()
+
     /** The system's limit on scan starts, or null where there is none. */
     val scanLimit: G7ScanLimit? get() = null
+
+    /** The status of a link that the sensor closed itself: 19 on Android, also in the emulator, and 7 on iOS. */
+    val sensorClosedStatus: Int get() = G7BleSessionCyclePolicy.GATT_STATUS_PEER_TERMINATED
 
     /** What else the phone's radio does now (a car kit, a headset), for the log line of a lost link. */
     fun radioNote(): String = ""

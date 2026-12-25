@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.plugins.dexcomg7.driver.G7Platform
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
+import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
 import app.aaps.plugins.dexcomg7.driver.session.G7WakeAlarm
@@ -32,6 +33,8 @@ class EmulatedG7Platform(private val phone: G7Platform, clock: G7EmulatorClock) 
     override fun sensorPrefs(fileName: String): G7SensorPrefs = phone.sensorPrefs(PREFIX + fileName)
 
     override val central: BleCentral get() = sensors.central
+
+    override fun phoneProfile(): OemDeviceProfile = phone.phoneProfile()
 
     override fun cpuLease(slot: String): G7CpuLease = phone.cpuLease(slot)
 
