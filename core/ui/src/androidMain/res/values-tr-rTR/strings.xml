@@ -391,7 +391,7 @@
     <string name="scene_conflict_active_profile">Etkin profil değişimi değiştirilecek</string>
     <string name="scene_conflict_active_running_mode">Aktif çalışma modu değiştirilecek</string>
     <string name="scene_conflict_active_scene">Önce \"%1$s\" adlı etkin senaryo sonlandırılacak</string>
-    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">\"%1$s\" senaryosu çalışıyor. Önce senaryoyu değiştirin veya sonlandırın.</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">\"%1$s\" senaryosu çalışıyor. Değişikliği senaryoda yapın veya önce senaryoyu sonlandırın.</string>
     <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Geçici hedef ayarlanmadı: \"%1$s\" senaryosu çalışıyor</string>
     <string name="scene_action_tt">Geçici hedef: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profil: %1$s %2$d%%</string>
@@ -420,15 +420,15 @@
     <string name="scene_some_actions_failed">Bazı işlemler başarısız oldu</string>
     <string name="scene_no_active">Etkin senaryo yok</string>
     <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Bitiş</string>
-    <string name="scene_change_no_end">Bu senaryonun bir sonu yok, dolayısıyla başka bir yere taşınamaz.</string>
+    <string name="scene_change_no_end">Bu senaryonun bitişi yok, bu nedenle bitişi değiştirilemez.</string>
     <string name="scene_change_end_not_later">Yeni bitiş şu andan daha ileri bir zamanda olmalıdır.</string>
     <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Sürüyor</string>
-    <string name="scene_ongoing_needs_end">Devam eden senaryo sonlanmalıdır.</string>
-    <string name="scene_ongoing_other_started">Başka bir senaryoya öncelik verildi, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <string name="scene_ongoing_needs_end">Devam eden bir senaryonun bir bitişi olmalıdır.</string>
+    <string name="scene_ongoing_other_started">Önce başka bir senaryo başlatıldı, bu yüzden hiçbir şey değiştirilmedi.</string>
     <string name="scene_ongoing_summary">Profil yüzdesini, hedefi veya SMB\'yi bir süreliğine değiştirin</string>
     <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Uygula</string>
     <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Başlat</string>
-    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Sen bitirene kadar</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Siz bitirene kadar</string>
     <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Hiçbiri</string>
     <string name="scene_some_reverts_failed">Bazı geri alma işlemleri başarısız oldu</string>
     <string name="scene_no_profile_store">Profil deposu yok</string>
@@ -731,6 +731,7 @@
     <string name="no_profile_selected">Profil seçilmedi</string>
     <string name="missing_profile_name">Profil adı eksik</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s kopya</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s kopya %2$d</string>
     <string name="profile_not_saved_activate">Profil kaydedilmedi. Lütfen etkinleştirmeden önce profili kaydedin.</string>
     <string name="profile_basal_not_compatible_with_pump">Bazal oran mevcut pompa ile uyumlu değildir ve etkinleştirilemez. Yüzde değerini düşürün veya bazal oranı ayarlayın.</string>
     <string name="profile_basal_below_pump_minimum">Bazal oran mevcut pompanın minimum değerinin altındadır ve etkinleştirilemez. Yüzdeyi artırın veya bazal oranı ayarlayın.</string>
@@ -1098,7 +1099,7 @@
     <string name="label_fat_g">Yağ (g)</string>
     <string name="label_protein_g">Protein (g)</string>
     <string name="label_energy_kj">Enerji (kJ)</string>
-    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Elinde %1$s yiyeceği yok.</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Ana birimde %1$s yiyeceği yok.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Günlük ayarları</string>
     <string name="resettodefaults">Varsayılanlara sıfırla</string>

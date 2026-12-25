@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">חסום ע\"י הגדרות טעינה</string>
     <string name="blocked_by_connectivity">חסום ע\"י הגדרות חיבור</string>
     <string name="no_connectivity">אין חיבור</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s לא נתמך. יש לעדכן את Nightscout לגרסה %2$s ומעלה.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">לקוחות מורשים</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout הוגדר והטלפון מצומד. המכשיר הראשי יציג אותו כפעיל לאחר שיתחבר.</string>
     <string name="client_setup_done_ns_only">Nightscout הוגדר. כדי לשלוט במכשיר הראשי מטלפון זה, יש גם לצמד אותו.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS משתמש עכשיו ב-Nightscout בדרך חדשה. טלפון זה רק מעלה נתונים ל-Nightscout. הוא כבר לא מקבל טיפולים, יעדים זמניים או שינויי פרופיל שהוזנו ב-Nightscout או על ידי אפליקציות אחרות. כדי לבצע שינויים מטלפון אחר, יש להשתמש ב-AAPSClient עם שליטה ממכשיר עוקב (הגדרות NSClient ← שליטה מרחוק ← מתן אפשרות לשליטה ממכשיר עוקב). סנכרון מלא לוקח רק את הנתונים ש-AAPS כתב.</string>
+    <string name="nsclient_sync_changed_client">AAPS משתמש עכשיו ב-Nightscout בדרך חדשה. שינויים שנעשים באפליקציה זו מגיעים למכשיר הראשי רק דרך שליטה ממכשיר עוקב. יש לצמד טלפון זה למכשיר הראשי (ניהול ← צימוד למכשיר ראשי), ולהפעיל במכשיר הראשי את \'מתן אפשרות לשליטה ממכשיר עוקב\'.</string>
     <string name="clientcontrol_orphan_notification">מכשיר AAPS הראשי כבר אינו מזהה מכשיר זה. פתחו את מסך הניהול ← צימוד למכשיר הראשי כדי לצמד מחדש.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">כתובת URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">סנכרון מלא</string>
     <string name="full_sync_comment">סנכרון מלא? הפעולה עשויה להימשך שעות רבות, ועד לסיומה לא יוצגו נתונים חדשים ב-NS.</string>
     <string name="ns_alarm_options">אפשרויות התראה</string>
+    <string name="ns_alarms_need_websocket">פועל רק כאשר השליטה ממכשיר עוקב מופעלת או כאשר Nightscout הוא מקור ערכי הסוכר. רק אז הטלפון שומר על חיבור WebSocket ל-Nightscout.</string>
     <string name="ns_remote_control_options">שליטה מרחוק</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">אם האפשרות מופעלת, נתונים יישלחו לשרתי ניסוי במקום לשרתים הרגילים</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">הגדרות פני שעון מותאמים אישית</string>
     <string name="wear_custom_watchface">פני שעון מותאמים אישית: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">מתקין …</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">השעון מציג את פני השעון מסוג רכיבים. בחרו פני שעון מותאמים אישית כדי לראות את %1$s בשעון.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">מוצגים בשעון</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">יש לעדכן את AAPS בשעון כדי להשתמש בפני שעון אלה</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">הפעלה בשעון</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">פני השעון שנטענים למטה. ניתן לבחור עיצוב מהקהילה או ליצור עיצוב משלכם. לא ניתן לשנות אותם בשעון.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">כל הנתונים שלכם במבט אחד: גרף סוכר, ערך סוכר, IOB, COB, בזאלי ועוד, במיקומי הרכיבים של AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">פשוטים וקלים לקריאה, כמו המסך הראשי של AAPS: מעגל הסוכר, IOB, COB ומה שהלולאה עושה עם האינסולין.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">בשעון מוצגים כעת: %1$s. יש לבחור \'פני שעון מותאמים אישית\' כדי לראות את %2$s בשעון.</string>
     <string name="wear_pushed_watchface_confirm_title">להחליף את פני השעון בשעון?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s יחליף את %2$s בשעון.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s יחליף את %2$s בשעון. הרכיבים ששיניתם בעורך פני השעון יחזרו לברירות המחדל.</string>

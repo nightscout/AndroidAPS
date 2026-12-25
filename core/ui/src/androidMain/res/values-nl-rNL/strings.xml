@@ -441,7 +441,7 @@
     <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">De eenvoudige modus is ingeschakeld. Hierdoor zijn sommige instellingen verborgen. Deze modus kan worden uitgeschakeld via %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Alleen lezen</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Maaltijden</string>
-    <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Zorgverlener</string>
+    <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Verzorger</string>
     <string name="client_role_admin" comment="Short label of a client role on a segmented button: may also change settings and presets">Beheerder</string>
     <string name="client_role_title">Rol</string>
     <string name="client_role_line" comment="%1$s = the role of this phone on the main phone, e.g. Meals">Rol: %1$s</string>
@@ -731,6 +731,7 @@
     <string name="no_profile_selected">Geen profiel geselecteerd</string>
     <string name="missing_profile_name">Profielnaam ontbreekt</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s kopie</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s kopie %2$d</string>
     <string name="profile_not_saved_activate">Profiel niet opgeslagen. Sla het profiel op om het te activeren.</string>
     <string name="profile_basal_not_compatible_with_pump">Basaalstand is niet compatibel met de huidige pomp en kan niet worden geactiveerd. Verminder het percentage of pas de basaalstand aan.</string>
     <string name="profile_basal_below_pump_minimum">Basaalstand ligt onder het minimum van de huidige pomp en kan niet worden geactiveerd. Verhoog het percentage of pas de basaalstand aan.</string>

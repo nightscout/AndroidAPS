@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Užblokuota dėl įkrovimo parinkčių</string>
     <string name="blocked_by_connectivity">Užblokuota dėl ryšio parinkčių</string>
     <string name="no_connectivity">Nėra ryšio</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s nepalaikoma. Atnaujinkite Nightscout į %2$s arba naujesnę versiją.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autorizuoti klientai</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout nustatytas, telefonas susietas. Pagrindiniame įrenginyje jis bus rodomas kaip aktyvus, kai prisijungs.</string>
     <string name="client_setup_done_ns_only">Nightscout nustatytas. Kad galėtumėte iš šio telefono valdyti pagrindinį įrenginį, susiekite ir šį telefoną.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS dabar naudoja Nightscout naujai. Šis telefonas tik įkelia duomenis į Nightscout. Jis nebepriima terapijos įrašų, laikinų tikslų ar profilio keitimų, įvestų Nightscout arba kitose programėlėse. Norėdami atlikti pakeitimus iš kito telefono, naudokite AAPSClient su kliento valdymu (NSClient nustatymai → Nuotolinis valdymas → Leisti valdyti iš kliento). Pilna sinchronizacija ima tik tuos duomenis, kuriuos įrašė AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS dabar naudoja Nightscout naujai. Šioje programėlėje atlikti pakeitimai pagrindinį įrenginį pasiekia tik per kliento valdymą. Susiekite šį telefoną su pagrindiniu įrenginiu (Valdymas → Susieti su pagrindiniu įrenginiu) ir pagrindiniame įrenginyje įjunkite „Leisti valdyti iš kliento“.</string>
     <string name="clientcontrol_orphan_notification">Pagrindinis AAPS įrenginys šio įrenginio nebeatpažįsta. Atverkite Valdymas → Susieti su pagrindiniu įrenginiu ir susiekite iš naujo.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Pilna sinchronizacija</string>
     <string name="full_sync_comment">Vykdyti pilną sinchronizaciją? Tai gali užtrukti daug valandų, ir kol ji nebus užbaigta, nematysite naujų duomenų NS.</string>
     <string name="ns_alarm_options">Įspėjimų nustatymai</string>
+    <string name="ns_alarms_need_websocket">Veikia tik tada, kai įjungtas kliento valdymas arba Nightscout yra glikemijos šaltinis. Tik tada telefonas nuolat palaiko WebSocket ryšį su Nightscout.</string>
     <string name="ns_remote_control_options">Nuotolinis valdymas</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Įjungus duomenys bus įkeliami į bandomuosius, o ne įprastus serverius</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Pasirinktinių ciferblatų nustatymai</string>
     <string name="wear_custom_watchface">Pasirinktinis ekranas: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Diegiama…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Laikrodyje rodomas Elementų ciferblatas. Pasirinkite Pasirinktinį ciferblatą, kad laikrodyje matytumėte %1$s.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Laikrodyje</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Norėdami naudoti šį ciferblatą, atnaujinkite AAPS laikrodyje</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Naudoti laikrodyje</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Ciferblatas, kurį įkeliate žemiau. Pasirinkite bendruomenės dizainą arba sukurkite savo. Laikrodyje jo pakeisti negalima.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Visi duomenys vienu žvilgsniu: KG grafikas, glikemija, AIO, AAO, bazė ir kita AAPS ekrano elementų laukuose.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Paprastas ir lengvai skaitomas, kaip AAPS pagrindinis ekranas: glikemijos apskritimas, AIO, AAO ir tai, ką ciklas daro su insulinu.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Dabar laikrodyje rodoma: %1$s. Pasirinkite „Pasirinktinis ciferblatas“, kad laikrodyje matytumėte %2$s.</string>
     <string name="wear_pushed_watchface_confirm_title">Pakeisti laikrodžio ciferblatą?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s laikrodyje pakeis %2$s.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s pakeis %2$s laikrodyje. Laikrodžio ciferblato redaktoriuje pakeisti informaciniai laukeliai grąžinami į numatytuosius nustatymus.</string>

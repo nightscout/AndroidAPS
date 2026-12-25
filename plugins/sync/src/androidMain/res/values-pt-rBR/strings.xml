@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Bloqueado pelas opções de carregamento</string>
     <string name="blocked_by_connectivity">Bloqueado pelas opções de conectividade</string>
     <string name="no_connectivity">Sem conectividade</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">O Nightscout %1$s não é compatível. Atualize o Nightscout para a versão %2$s ou mais recente.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clientes autorizados</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">O Nightscout está configurado e o telefone está pareado. O dispositivo principal o mostra como ativo quando ele se conectar.</string>
     <string name="client_setup_done_ns_only">O Nightscout está configurado. Para controlar o dispositivo principal a partir deste telefone, pareie-o também.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">O AAPS agora usa o Nightscout de uma nova forma. Este telefone apenas envia dados para o Nightscout. Ele não aceita mais tratamentos, alvos temporários nem mudanças de perfil inseridos no Nightscout ou por outros apps. Para fazer alterações a partir de outro telefone, use o AAPSClient com o controle do cliente (configurações do NSClient → Controle remoto → Permitir controle pelo cliente). A Sincronização completa recebe apenas os dados que o AAPS gravou.</string>
+    <string name="nsclient_sync_changed_client">O AAPS agora usa o Nightscout de uma nova forma. As alterações feitas neste app chegam ao dispositivo principal apenas pelo controle do cliente. Pareie este telefone com o dispositivo principal (Gerenciar → Parear com o dispositivo principal) e ative Permitir controle pelo cliente no dispositivo principal.</string>
     <string name="clientcontrol_orphan_notification">O AAPS principal não reconhece mais este dispositivo. Abra a tela Gerenciar → Parear com o dispositivo principal para parear novamente.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Sincronização completa</string>
     <string name="full_sync_comment">Sincronização completa? Pode levar muitas horas e, até terminar, você não verá novos dados no NS.</string>
     <string name="ns_alarm_options">Opções de alarme</string>
+    <string name="ns_alarms_need_websocket">Funciona apenas quando o controle do cliente está ativado ou o Nightscout é a fonte de BG. Só nesses casos o telefone mantém uma conexão WebSocket com o Nightscout.</string>
     <string name="ns_remote_control_options">Controle remoto</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Se ativado, os uploads irão para servidores de teste em vez dos servidores normais</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Configurações personalizadas de Watchface</string>
     <string name="wear_custom_watchface">Watchface Personalizado: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instalando…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">O relógio está usando o mostrador Complications. Selecione o mostrador Custom para ver %1$s no relógio.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">No relógio</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Atualize o AAPS no relógio para usar este mostrador</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Usar no relógio</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">O mostrador que você carrega abaixo. Escolha um design da comunidade ou crie o seu. Não pode ser alterado no relógio.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Todos os seus dados de relance: gráfico de BG, glicemia, IOB, COB, basal e mais, nos espaços de complicação do AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Simples e fácil de ler, como a visão geral do AAPS: o círculo de glicemia, IOB, COB e o que o loop faz com a insulina.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">O relógio está mostrando: %1$s. Selecione Mostrador personalizado para ver %2$s no relógio.</string>
     <string name="wear_pushed_watchface_confirm_title">Mudar o mostrador do relógio?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s substituirá %2$s no relógio.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s substituirá %2$s no relógio. As complicações que você alterou no editor do mostrador voltam ao padrão.</string>

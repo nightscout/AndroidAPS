@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Петлю призупинено через перехід на літній/зимовий час</string>
     <string name="required">потрібно</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Потрібно %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s пізніше</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">повільне засвоєння</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">дуже швидко падає</string>
     <string name="a11y_arrow_double_down">швидко падає</string>
     <string name="a11y_arrow_single_down">падає</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">Активну зміну профілю буде замінено</string>
     <string name="scene_conflict_active_running_mode">Активний робочий режим буде замінено</string>
     <string name="scene_conflict_active_scene">Активну сцену «%1$s» спочатку буде завершено</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Сцена «%1$s» активна. Змініть це в сцені або спочатку завершіть сцену.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Тимчасову ціль не встановлено: активна сцена «%1$s»</string>
     <string name="scene_action_tt">Тимчасова ціль: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Профіль: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Профіль: %1$d%%</string>
@@ -414,6 +419,17 @@
     <string name="scene_duration_indefinite">Без обмеження (завершення вручну)</string>
     <string name="scene_some_actions_failed">Деякі дії не вдалися</string>
     <string name="scene_no_active">Немає активної сцени</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Завершення</string>
+    <string name="scene_change_no_end">Ця сцена не має часу завершення, тому його не можна перенести.</string>
+    <string name="scene_change_end_not_later">Новий час завершення має бути пізнішим, ніж зараз.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Поточна</string>
+    <string name="scene_ongoing_needs_end">Для поточної сцени потрібен час завершення.</string>
+    <string name="scene_ongoing_other_started">Спочатку було запущено іншу сцену, тому нічого не змінено.</string>
+    <string name="scene_ongoing_summary">Змінити на деякий час відсоток профілю, ціль або SMB</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Застосувати</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Почати</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Доки ви не завершите її</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Немає</string>
     <string name="scene_some_reverts_failed">Деякі дії скасування не вдалися</string>
     <string name="scene_no_profile_store">Сховище профілів недоступне</string>
     <string name="scene_no_actions">Сцена не має дій</string>
@@ -422,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Основний пристрій вимкнув віддалене керування. Керування сценами відновиться, коли його знову увімкнуть на основному пристрої.</string>
     <string name="master_offline_banner">Основний пристрій недоступний. Редагування вимкнено, доки зʼєднання не відновиться.</string>
     <string name="master_control_disabled_banner">Основний пристрій вимкнув дистанційне керування. Редагування вимкнено, доки його знову не ввімкнуть на основному пристрої.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Простий режим увімкнено, тому деякі налаштування приховано. Вимкнути його можна в розділі «%1$s».</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Лише читання</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Їжа</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Доглядач</string>
@@ -439,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Скасувати тимчасову ціль</string>
     <string name="clientcontrol_action_activate_scene">Активувати сцену %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Завершити сцену</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Змінити сцену %1$s</string>
     <string name="clientcontrol_action_update_settings">Оновити налаштування</string>
     <string name="clientcontrol_action_deliver_bolus">Ввести болюс</string>
     <string name="clientcontrol_action_eat_reminder">Змінити нагадування про їжу</string>
@@ -697,6 +715,7 @@
     <string name="uel_running_mode_updarted">РОБОЧИЙ РЕЖИМ ОНОВЛЕНО</string>
     <string name="uel_scene_activated">СЦЕНУ АКТИВОВАНО</string>
     <string name="uel_scene_deactivated">СЦЕНУ ДЕАКТИВОВАНО</string>
+    <string name="uel_scene_changed">СЦЕНУ ЗМІНЕНО</string>
     <string name="uel_remote_config_changed">ВІДДАЛЕНУ КОНФІГУРАЦІЮ ЗМІНЕНО</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Тимчасове низьке цільове значення</string>
@@ -712,6 +731,7 @@
     <string name="no_profile_selected">Профіль не вибрано</string>
     <string name="missing_profile_name">Відсутня назва профілю</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s (копія)</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s (копія %2$d)</string>
     <string name="profile_not_saved_activate">Профіль не збережено. Збережіть профіль перед активацією.</string>
     <string name="profile_basal_not_compatible_with_pump">Базальна швидкість несумісна з поточною помпою, тому її не можна активувати. Зменште відсоток або змініть базальну швидкість.</string>
     <string name="profile_basal_below_pump_minimum">Базальна швидкість нижча за мінімум поточної помпи, тому її не можна активувати. Збільште відсоток або змініть базальну швидкість.</string>
@@ -885,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Налаштування експортовано</string>
     <string name="export_result_message_failed">Експорт налаштувань НЕ ВДАВСЯ!</string>
+    <string name="export_result_message_cloud_failed">Налаштування експортовано локально, але експорт у хмарне сховище НЕ ВДАВСЯ!</string>
+    <string name="export_result_message_local_failed">Налаштування експортовано у хмарне сховище, але локальний експорт НЕ ВДАВСЯ!</string>
     <string name="export_result_message_about_to_expire">Налаштування експортовано: термін дії пароля скоро спливає. Експортуйте вручну та повторно введіть пароль.</string>
     <string name="export_result_message_expired">Експорт налаштувань скасовано: термін дії пароля минув. Експортуйте вручну і введіть пароль знову!</string>
     <string name="export_result_message_disabled">Попередження (автоматизація): експорт налаштувань не ввімкнено!</string>
@@ -1083,6 +1105,7 @@
     <string name="label_fat_g">Жири (г)</string>
     <string name="label_protein_g">Білки (г)</string>
     <string name="label_energy_kj">Енергія (кДж)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">На основному телефоні немає продукту «%1$s».</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Налаштування журналу</string>
     <string name="resettodefaults">Скинути до значень за замовчуванням</string>

@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Luo tiedotteet hiilihydraattitarpeesta</string>
     <string name="pref_title_ns_slow_sync">Käytä hidasta synkronointia</string>
     <string name="pref_title_ns_allow_client_control">Salli client-ohjaus</string>
+    <string name="pref_summary_ns_allow_client_control">Salli pariksi yhdistettyjen clientien lähettää allekirjoitettuja komentoja Nightscoutin kautta. Kytke tämä pois, jos haluat estää komennot poistamatta clienteja. Kun tämä on päällä, tämä puhelin pitää WebSocket-yhteyden Nightscoutiin auki, mikä kuluttaa enemmän akkua.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Vain WiFi</string>
     <string name="pref_title_openhumans_charging_only">Vain latauksen aikana</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Kelloon asennettu kellotaulu</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Komplikaatiokellotaulu</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Mukautettu kellotaulu</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Yleisnäkymäkellotaulu</string>
     <string name="pref_title_wear_notify_on_smb">Ilmoita SMB:stä</string>
     <string name="pref_summary_wear_notify_on_smb">Lähetä ilmoitus kelloon, kun SMB annetaan.</string>
     <string name="pref_title_wear_broadcast_data">Jaa tiedot kelloon</string>

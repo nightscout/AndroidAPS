@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Blokirano opcijama punjenja</string>
     <string name="blocked_by_connectivity">Blokirano opcijama povezivanja</string>
     <string name="no_connectivity">Nema veze</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s nije podržan. Ažurirajte Nightscout na %2$s ili noviju verziju.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Ovlašteni klijenti</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout je postavljen i telefon je uparen. Glavni uređaj prikazat će ga kao aktivnog kada se poveže.</string>
     <string name="client_setup_done_ns_only">Nightscout je postavljen. Za upravljanje glavnim uređajem s ovog telefona, uparite i njega.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS sada koristi Nightscout na nov način. Ovaj telefon samo prenosi podatke u Nightscout. Više ne prihvaća tretmane, privremene ciljeve ni promjene profila koji su uneseni u Nightscoutu ili iz drugih aplikacija. Za promjene s drugog telefona koristite AAPSClient s upravljanjem s klijenta (postavke NSClienta → Daljinsko upravljanje → Dopusti upravljanje s klijenta). Potpuna sinkronizacija preuzima samo podatke koje je zapisao AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS sada koristi Nightscout na nov način. Promjene napravljene u ovoj aplikaciji dolaze do glavnog uređaja samo putem upravljanja s klijenta. Uparite ovaj telefon s glavnim uređajem (Upravljanje → Upari s glavnim uređajem) i na glavnom uređaju uključite Dopusti upravljanje s klijenta.</string>
     <string name="clientcontrol_orphan_notification">Glavni AAPS više ne prepoznaje ovaj uređaj. Za ponovno uparivanje otvorite izbornik Upravljanje → Upari s glavnim uređajem.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Potpuna sinkronizacija</string>
     <string name="full_sync_comment">Potpuna sinkronizacija? Može potrajati mnogo sati, a dok ne završi, nećete vidjeti nove podatke u NS-u.</string>
     <string name="ns_alarm_options">Mogućnosti alarma</string>
+    <string name="ns_alarms_need_websocket">Radi samo kada je upravljanje s klijenta uključeno ili je Nightscout izvor GUK-a. Samo tada telefon održava WebSocket vezu s Nightscoutom.</string>
     <string name="ns_remote_control_options">Daljinsko upravljanje</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Ako je omogućeno, prijenos ide na testne poslužitelje umjesto na uobičajene</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Postavke prilagođenog Watchfacea</string>
     <string name="wear_custom_watchface">Prilagođeni Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instaliranje…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Sat prikazuje Watchface s komplikacijama. Odaberite prilagođeni Watchface kako biste vidjeli %1$s na satu.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Na satu</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Ažurirajte AAPS na satu za korištenje ovog Watchfacea</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Koristi na satu</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Watchface koji učitate ispod. Odaberite dizajn iz zajednice ili napravite vlastiti. Ne može se mijenjati na satu.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Svi vaši podaci na prvi pogled: GUK graf, glukoza, IOB, COB, bazal i drugo na mjestima za AAPS komplikacije.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Jednostavan i čitljiv, kao AAPS Pregled: krug GUK-a, IOB, COB i što petlja radi s inzulinom.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Na satu se prikazuje %1$s. Odaberite Prilagođeni Watchface da biste na satu vidjeli %2$s.</string>
     <string name="wear_pushed_watchface_confirm_title">Promijeniti Watchface na satu?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s zamijenit će %2$s na satu.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s zamijenit će %2$s na satu. Komplikacije koje ste promijenili u uređivaču Watchfacea vratit će se na zadane.</string>

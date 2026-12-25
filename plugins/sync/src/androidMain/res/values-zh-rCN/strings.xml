@@ -7,7 +7,7 @@
     <string name="blocked_by_charging">被充电选项阻止</string>
     <string name="blocked_by_connectivity">被连接选项阻止</string>
     <string name="no_connectivity">无网络连接</string>
-    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s 不支持。更新 Nightscout 到 %2$s 或更高版本。</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">不支持 Nightscout %1$s。请将 Nightscout 更新到 %2$s 或更高版本。</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">已授权的客户端</string>
@@ -106,7 +106,7 @@
     <string name="client_setup_done_ns_only">Nightscout 已配置完成。若要从这台手机控制主机，还需将其配对。</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
     <string name="nsclient_sync_changed_master">AAPS现在以新的方式使用Nightscout。此手机仅向Nightscout上传数据，不再接受在Nightscout中或由其他应用输入的治疗、临时目标或配置文件更改。要从另一部手机进行更改，请使用带有客户端控制的AAPSClient（NSClient设置 → 远程控制 → 允许客户端控制）。完全同步仅采用由AAPS写入的数据。</string>
-    <string name="nsclient_sync_changed_client">AAPS现在以新的方式使用Nightscout。在此应用中进行的更改仅通过客户端控制传达至主设备。请将此手机与主设备配对（管理 → 与主设备配对），并在主设备上开启“允许客户端控制”。</string>
+    <string name="nsclient_sync_changed_client">AAPS现在以新的方式使用Nightscout。在此应用中进行的更改仅通过客户端控制传达至主机。请将此手机与主机配对（管理 → 与主机配对），并在主机上开启“允许客户端控制”。</string>
     <string name="clientcontrol_orphan_notification">主机 AAPS 不再识别此设备。请打开“管理界面” → “与主机配对”以重新配对。</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL网址：</string>
@@ -176,11 +176,13 @@
     <string name="wear_custom_watchface_settings">自定义表盘设置</string>
     <string name="wear_custom_watchface">自定义表盘：%1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">正在安装…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">手表当前显示的是小工具表盘。请选择自定义表盘，以便在手表上查看 %1$s。</string>
     <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">在手表上</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">请更新手表上的 AAPS，以使用此表盘</string>
     <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">在手表上使用</string>
     <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">你将在下方加载表盘。可从社区中挑选一款设计，或自行制作。无法在手表上更改。</string>
     <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">一目了然地查看你的全部数据：在AAPS复杂功能槽位中显示血糖图表、血糖、IOB、COB、基础率等。</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">简单易读，与 AAPS 主界面类似：显示血糖圆圈、IOB、COB，以及闭环当前如何调整胰岛素。</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">手表当前显示的是%1$s。请选择自定义表盘，以便在手表上查看 %2$s。</string>
     <string name="wear_pushed_watchface_confirm_title">要在手表上更换表盘吗？</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s 将替换手表上的 %2$s。</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s 将替换手表上的 %2$s。您在表盘编辑器中更改过的小工具将恢复为默认值。</string>

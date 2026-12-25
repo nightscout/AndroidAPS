@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Tạo thông báo khi cần carb</string>
     <string name="pref_title_ns_slow_sync">Sử dụng đồng bộ chậm</string>
     <string name="pref_title_ns_allow_client_control">Cho phép thiết bị phụ điều khiển</string>
+    <string name="pref_summary_ns_allow_client_control">Cho phép các thiết bị phụ đã ghép đôi gửi các lệnh đã ký xác thực qua Nightscout. Tắt mục này để dừng các thiết bị đó mà không cần xóa chúng. Khi mục này đang bật, điện thoại này luôn giữ kết nối WebSocket với Nightscout, nên tốn pin hơn.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Chỉ dùng WiFi</string>
     <string name="pref_title_openhumans_charging_only">Chỉ sạc</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Đã cài mặt đồng hồ trên Watch</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Mặt đồng hồ tích hợp Tiện ích</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Mặt đồng hồ tùy chỉnh</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Mặt đồng hồ Tổng quan</string>
     <string name="pref_title_wear_notify_on_smb">Thông báo khi có SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Gửi thông báo đến đồng hồ khi SMB được thực hiện.</string>
     <string name="pref_title_wear_broadcast_data">Gửi dữ liệu tới đồng hồ</string>

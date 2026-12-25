@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Vytvářet oznámení z požadavků na sacharidy</string>
     <string name="pref_title_ns_slow_sync">Použít pomalou synchronizaci</string>
     <string name="pref_title_ns_allow_client_control">Povolit ovládání z klienta</string>
+    <string name="pref_summary_ns_allow_client_control">Dovolí spárovaným klientům posílat podepsané příkazy přes Nightscout. Vypnutím je zastavíte, aniž byste je museli odebrat. Když je tato volba zapnutá, telefon udržuje otevřené připojení WebSocket k Nightscoutu, což více spotřebovává baterii.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Pouze WiFi</string>
     <string name="pref_title_openhumans_charging_only">Pouze při nabíjení</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Ciferník nainstalován na hodinkách</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Ciferník komplikací</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Vlastní ciferník</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Ciferník Přehled</string>
     <string name="pref_title_wear_notify_on_smb">Upozornit na SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Odesílat oznámení na hodinky, když je podán SMB.</string>
     <string name="pref_title_wear_broadcast_data">Odesílat data na hodinky</string>

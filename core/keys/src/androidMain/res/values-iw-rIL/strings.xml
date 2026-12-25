@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">יצירת הכרזות מדרישות לפחמימות</string>
     <string name="pref_title_ns_slow_sync">שימוש בסנכרון איטי</string>
     <string name="pref_title_ns_allow_client_control">מתן אפשרות לשליטה ממכשיר עוקב</string>
+    <string name="pref_summary_ns_allow_client_control">מאפשר למכשירים עוקבים מצומדים לשלוח פקודות חתומות דרך Nightscout. כיבוי האפשרות עוצר אותם בלי להסיר אותם. כל עוד היא מופעלת, טלפון זה שומר על חיבור WebSocket פתוח ל-Nightscout, וזה צורך יותר סוללה.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Wi‑Fi בלבד</string>
     <string name="pref_title_openhumans_charging_only">רק בזמן טעינה</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">פני השעון שמותקנים בשעון</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">פני שעון עם רכיבים (Complications)</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">פני שעון מותאמים אישית</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">פני שעון של המסך הראשי</string>
     <string name="pref_title_wear_notify_on_smb">התראה בעת מתן SMB</string>
     <string name="pref_summary_wear_notify_on_smb">שליחת התראה לשעון כאשר ניתן SMB.</string>
     <string name="pref_title_wear_broadcast_data">שידור נתונים לשעון</string>

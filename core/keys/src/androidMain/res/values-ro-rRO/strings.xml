@@ -123,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Cadran instalat pe ceas</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Cadran cu complicații</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Cadran personalizat</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Cadran cu prezentare generală</string>
     <string name="pref_title_wear_notify_on_smb">Notificați despre SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Trimiteți notificări către ceas atunci când SMB este administrat.</string>
     <string name="pref_title_wear_broadcast_data">Transmiteți date către ceas</string>

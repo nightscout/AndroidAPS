@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">הלולאה הושהתה עקב שינוי שעון קיץ</string>
     <string name="required">נדרשים</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">דרושים %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s מאוחר יותר</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">ספיגה איטית</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">ירידה מהירה מאוד</string>
     <string name="a11y_arrow_double_down">ירידה מהירה</string>
     <string name="a11y_arrow_single_down">ירידה</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">החלפת הפרופיל הפעילה תוחלף</string>
     <string name="scene_conflict_active_running_mode">מצב ההפעלה הפעיל יוחלף</string>
     <string name="scene_conflict_active_scene">התרחיש הפעיל \"%1$s\" יסתיים תחילה</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">התרחיש \"%1$s\" פועל. יש לבצע את השינוי בתרחיש או לסיים קודם את התרחיש.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">היעד הזמני לא הוגדר: התרחיש \"%1$s\" פועל</string>
     <string name="scene_action_tt">יעד זמני: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">פרופיל: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">פרופיל: %1$d%%</string>
@@ -414,6 +419,17 @@
     <string name="scene_duration_indefinite">ללא הגבלת זמן (סיום ידני)</string>
     <string name="scene_some_actions_failed">חלק מהפעולות נכשלו</string>
     <string name="scene_no_active">אין תרחיש פעיל</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">מסתיים</string>
+    <string name="scene_change_no_end">לתרחיש זה אין זמן סיום, ולכן לא ניתן לשנות את זמן הסיום שלו.</string>
+    <string name="scene_change_end_not_later">זמן הסיום החדש חייב להיות מאוחר מהשעה הנוכחית.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">מתמשך</string>
+    <string name="scene_ongoing_needs_end">לתרחיש מתמשך חייב להיות זמן סיום.</string>
+    <string name="scene_ongoing_other_started">תרחיש אחר התחיל קודם, ולכן דבר לא השתנה.</string>
+    <string name="scene_ongoing_summary">שינוי אחוז הפרופיל, היעד או SMB לזמן מוגבל</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">החלה</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">התחלה</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">עד לסיום ידני</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">ללא</string>
     <string name="scene_some_reverts_failed">חלק מפעולות ההחזרה נכשלו</string>
     <string name="scene_no_profile_store">אין מאגר פרופילים זמין</string>
     <string name="scene_no_actions">לתרחיש אין פעולות</string>
@@ -422,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">השליטה מרחוק הושבתה במכשיר הראשי. השליטה בתרחישים תחזור כאשר היא תופעל מחדש במכשיר הראשי.</string>
     <string name="master_offline_banner">המכשיר הראשי אינו זמין. העריכה מושבתת עד שהחיבור ישוחזר.</string>
     <string name="master_control_disabled_banner">השליטה מרחוק הושבתה במכשיר הראשי. העריכה מושבתת עד שהיא תופעל מחדש במכשיר הראשי.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">המצב הפשוט פעיל, ולכן חלק מההגדרות מוסתרות. ניתן לכבות אותו תחת %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">קריאה בלבד</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">ארוחות</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">טיפול</string>
@@ -439,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">ביטול יעד זמני</string>
     <string name="clientcontrol_action_activate_scene">הפעלת התרחיש %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">סיום תרחיש</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">שינוי התרחיש %1$s</string>
     <string name="clientcontrol_action_update_settings">עדכון הגדרות</string>
     <string name="clientcontrol_action_deliver_bolus">מתן בולוס</string>
     <string name="clientcontrol_action_eat_reminder">שינוי תזכורת האכילה</string>
@@ -697,6 +715,7 @@
     <string name="uel_running_mode_updarted">מצב ההפעלה עודכן</string>
     <string name="uel_scene_activated">התרחיש הופעל</string>
     <string name="uel_scene_deactivated">התרחיש הסתיים</string>
+    <string name="uel_scene_changed">התרחיש שונה</string>
     <string name="uel_remote_config_changed">התצורה מרחוק שונתה</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">הערך התחתון של היעד הזמני</string>
@@ -712,6 +731,7 @@
     <string name="no_profile_selected">לא נבחר פרופיל</string>
     <string name="missing_profile_name">חסר שם לפרופיל</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s (עותק)</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s (עותק %2$d)</string>
     <string name="profile_not_saved_activate">הפרופיל לא נשמר. יש לשמור אותו לפני ההפעלה.</string>
     <string name="profile_basal_not_compatible_with_pump">הקצב הבזאלי אינו תואם למשאבה הנוכחית ולא ניתן להפעיל אותו. הפחיתו את האחוז או התאימו את הקצב הבזאלי.</string>
     <string name="profile_basal_below_pump_minimum">המינון הבזאלי נמוך מהמינימום של המשאבה הנוכחית ולא ניתן להפעיל אותו. יש להעלות את האחוז או לשנות את המינון הבזאלי.</string>
@@ -885,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">הגדרות יוצאו</string>
     <string name="export_result_message_failed">יצוא ההגדרות נכשל!</string>
+    <string name="export_result_message_cloud_failed">ההגדרות יוצאו מקומית, אבל הייצוא לאחסון בענן נכשל!</string>
+    <string name="export_result_message_local_failed">ההגדרות יוצאו לאחסון בענן, אבל הייצוא המקומי נכשל!</string>
     <string name="export_result_message_about_to_expire">ההגדרות יוצאו: תוקף הסיסמה עומד לפוג בקרוב. בצעו ייצוא ידני והזינו מחדש את הסיסמה.</string>
     <string name="export_result_message_expired">ייצוא ההגדרות בוטל: תוקף הסיסמה פג. בצעו ייצוא ידני והזינו את הסיסמה שוב!</string>
     <string name="export_result_message_disabled">אזהרה (אוטומציה): ייצוא הגדרות אינו מופעל!</string>
@@ -1080,6 +1102,7 @@
     <string name="label_fat_g">שומן (גר\')</string>
     <string name="label_protein_g">חלבון (גר\')</string>
     <string name="label_energy_kj">אנרגיה (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">המזון %1$s לא קיים במכשיר הראשי.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">הגדרות יומן</string>
     <string name="resettodefaults">איפוס לברירת המחדל</string>

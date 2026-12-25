@@ -731,6 +731,7 @@
     <string name="no_profile_selected">Niciun profil selectat</string>
     <string name="missing_profile_name">Lipsește numele profilului</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s copie</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s copie %2$d</string>
     <string name="profile_not_saved_activate">Profilul nu a fost salvat. Vă rugăm să salvați profilul înainte de activare.</string>
     <string name="profile_basal_not_compatible_with_pump">Rata bazală nu este compatibilă cu pompa curentă și nu poate fi activată. Reduceți procentajul sau ajustați rata bazală.</string>
     <string name="profile_basal_below_pump_minimum">Rata bazală este sub minimul pompei curente și nu poate fi activată. Măriți procentajul sau ajustați rata bazală.</string>
@@ -904,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Setări exportate</string>
     <string name="export_result_message_failed">Exportare setări EȘUATĂ!</string>
+    <string name="export_result_message_cloud_failed">Setările au fost exportate local, dar exportul în stocarea cloud A EȘUAT!</string>
+    <string name="export_result_message_local_failed">Setările au fost exportate în stocarea cloud, dar exportul local A EȘUAT!</string>
     <string name="export_result_message_about_to_expire">Setări exportate: parolă pe cale să expire în curând. Exportați manual și (re)introduceți parola.</string>
     <string name="export_result_message_expired">Exportul setărilor a fost anulat: parola a expirat. Exportați manual și introduceți din nou parola!</string>
     <string name="export_result_message_disabled">Avertisment (automatizare): Exportarea setărilor nu este activată!</string>
@@ -1099,6 +1102,7 @@
     <string name="label_fat_g">Grăsimi (g)</string>
     <string name="label_protein_g">Proteine (g)</string>
     <string name="label_energy_kj">Energie (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Dispozitivul principal nu are alimentul %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Setări jurnal</string>
     <string name="resettodefaults">Reveniți la valorile implicite</string>

@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Twórz powiadomienia w NS z wymaganych węglowodanów (sugestii dosłodzenia)</string>
     <string name="pref_title_ns_slow_sync">Użyj powolnej synchronizacji</string>
     <string name="pref_title_ns_allow_client_control">Zezwalaj na sterowanie z urządzenia opiekuna</string>
+    <string name="pref_summary_ns_allow_client_control">Pozwól sparowanym urządzeniom opiekuna wysyłać podpisane polecenia przez Nightscout. Wyłącz, aby je zatrzymać bez usuwania tych urządzeń. Gdy ta opcja jest włączona, ten telefon utrzymuje otwarte połączenie WebSocket z Nightscout, co zużywa więcej baterii.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Tylko przez WiFi</string>
     <string name="pref_title_openhumans_charging_only">Tylko podczas ładowania</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Tarcza zainstalowana na zegarku</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Tarcza z komplikacjami</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Własna tarcza</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Tarcza z przeglądem</string>
     <string name="pref_title_wear_notify_on_smb">Powiadamiaj o SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Wysyłaj powiadomienia na zegarek, gdy SMB zostanie podany.</string>
     <string name="pref_title_wear_broadcast_data">Wysyłaj dane do zegarka</string>

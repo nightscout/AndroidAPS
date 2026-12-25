@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">서머타임(DST)으로 루프 일시 중지됨</string>
     <string name="required">필요량</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s 필요</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s 예정</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">느린 흡수</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">초고속 하락</string>
     <string name="a11y_arrow_double_down">급속 하락</string>
     <string name="a11y_arrow_single_down">하락</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">활성 프로파일 전환이 대체됩니다</string>
     <string name="scene_conflict_active_running_mode">활성 실행 모드가 대체됩니다</string>
     <string name="scene_conflict_active_scene">활성 장면 \"%1$s\"이(가) 먼저 종료됩니다</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">장면 \"%1$s\"이(가) 실행 중입니다. 장면에서 변경하거나 먼저 장면을 종료하십시오.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">임시 목표가 설정되지 않음: 장면 \"%1$s\"이(가) 실행 중입니다</string>
     <string name="scene_action_tt">임시 목표: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">프로파일: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">프로파일: %1$d%%</string>
@@ -414,6 +419,17 @@
     <string name="scene_duration_indefinite">무기한 (직접 종료)</string>
     <string name="scene_some_actions_failed">일부 동작이 실패했습니다</string>
     <string name="scene_no_active">활성 장면 없음</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">종료</string>
+    <string name="scene_change_no_end">이 장면에는 종료 시간이 없으므로 종료 시간을 옮길 수 없습니다.</string>
+    <string name="scene_change_end_not_later">새 종료 시간은 현재 시간보다 늦어야 합니다.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">진행 중</string>
+    <string name="scene_ongoing_needs_end">진행 중인 장면에는 종료 시간이 필요합니다.</string>
+    <string name="scene_ongoing_other_started">다른 장면이 먼저 시작되어 아무것도 변경되지 않았습니다.</string>
+    <string name="scene_ongoing_summary">프로파일 퍼센트, 목표 또는 SMB를 잠시 변경합니다</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">적용</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">시작</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">직접 종료할 때까지</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">없음</string>
     <string name="scene_some_reverts_failed">일부 되돌리기 동작이 실패했습니다</string>
     <string name="scene_no_profile_store">사용할 수 있는 프로파일 저장소가 없음</string>
     <string name="scene_no_actions">장면에 동작이 없음</string>
@@ -422,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">마스터가 원격 제어를 비활성화했습니다. 마스터에서 다시 활성화하면 장면 제어를 다시 사용할 수 있습니다.</string>
     <string name="master_offline_banner">마스터 장치에 연결할 수 없습니다. 연결이 복구될 때까지 편집할 수 없습니다.</string>
     <string name="master_control_disabled_banner">마스터가 원격 제어를 비활성화했습니다. 마스터에서 다시 활성화할 때까지 편집할 수 없습니다.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">간단 모드가 켜져 있어 일부 설정이 숨겨져 있습니다. %1$s에서 끌 수 있습니다.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">읽기 전용</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">식사</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">보호자</string>
@@ -439,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">임시 목표 취소</string>
     <string name="clientcontrol_action_activate_scene">%1$s 장면 활성화</string>
     <string name="clientcontrol_action_deactivate_scene">장면 종료</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">%1$s 장면 변경</string>
     <string name="clientcontrol_action_update_settings">설정 업데이트</string>
     <string name="clientcontrol_action_deliver_bolus">볼러스 주입</string>
     <string name="clientcontrol_action_eat_reminder">식사 알림 변경</string>
@@ -697,6 +715,7 @@
     <string name="uel_running_mode_updarted">실행 모드 업데이트됨</string>
     <string name="uel_scene_activated">장면 활성화됨</string>
     <string name="uel_scene_deactivated">장면 비활성화됨</string>
+    <string name="uel_scene_changed">장면 변경됨</string>
     <string name="uel_remote_config_changed">원격 구성 변경됨</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">임시 목표 최저값</string>
@@ -712,6 +731,7 @@
     <string name="no_profile_selected">선택된 프로파일 없음</string>
     <string name="missing_profile_name">프로파일 이름 없음</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s 복사본</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s 복사본 %2$d</string>
     <string name="profile_not_saved_activate">프로파일이 저장되지 않았습니다. 활성화하기 전에 프로파일을 저장하십시오.</string>
     <string name="profile_basal_not_compatible_with_pump">기저 주입량이 현재 펌프와 맞지 않아 활성화할 수 없습니다. 퍼센트를 낮추거나 기저 주입량을 조정하십시오.</string>
     <string name="profile_basal_below_pump_minimum">기저 주입량이 현재 펌프의 최솟값보다 낮아 활성화할 수 없습니다. 퍼센트를 높이거나 기저 주입량을 조정하십시오.</string>
@@ -885,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">설정을 내보냈습니다</string>
     <string name="export_result_message_failed">설정 내보내기 실패!</string>
+    <string name="export_result_message_cloud_failed">설정을 로컬로 내보냈지만 클라우드 저장소로 내보내기는 실패했습니다!</string>
+    <string name="export_result_message_local_failed">설정을 클라우드 저장소로 내보냈지만 로컬 내보내기는 실패했습니다!</string>
     <string name="export_result_message_about_to_expire">설정을 내보냈습니다: 비밀번호가 곧 만료됩니다. 직접 내보내고 비밀번호를 (다시) 입력하십시오.</string>
     <string name="export_result_message_expired">설정 내보내기 취소됨: 비밀번호가 만료되었습니다. 직접 내보내고 비밀번호를 다시 입력하십시오!</string>
     <string name="export_result_message_disabled">경고 (자동화): 설정 내보내기가 활성화되지 않았습니다!</string>
@@ -1074,6 +1096,7 @@
     <string name="label_fat_g">지방 (g)</string>
     <string name="label_protein_g">단백질 (g)</string>
     <string name="label_energy_kj">에너지 (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">마스터에 음식 %1$s이(가) 없습니다.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">로그 설정</string>
     <string name="resettodefaults">기본값으로 초기화</string>

@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Заблоковано параметрами заряджання</string>
     <string name="blocked_by_connectivity">Заблоковано параметрами підключення</string>
     <string name="no_connectivity">Немає з’єднання</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s не підтримується. Оновіть Nightscout до %2$s або новішої версії.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Авторизовані клієнти</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout налаштовано, і телефон спарено. Основний пристрій покаже його як активний, коли він підключиться.</string>
     <string name="client_setup_done_ns_only">Nightscout налаштовано. Щоб керувати основним пристроєм із цього телефону, також спаруйте його.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">Тепер AAPS використовує Nightscout по-новому. Цей телефон лише вивантажує дані в Nightscout. Він більше не приймає записи терапії, тимчасові цілі та зміни профілю, введені в Nightscout або іншими застосунками. Щоб вносити зміни з іншого телефону, використовуйте AAPSClient з керуванням з клієнтів (Налаштування NSClient → Віддалене керування → Дозволити керування з клієнтів). Повна синхронізація бере лише дані, які записав AAPS.</string>
+    <string name="nsclient_sync_changed_client">Тепер AAPS використовує Nightscout по-новому. Зміни, зроблені в цьому застосунку, потрапляють на основний телефон лише через керування з клієнтів. Спаруйте цей телефон з основним (Керувати → Спарувати з основним пристроєм) і ввімкніть «Дозволити керування з клієнтів» на основному телефоні.</string>
     <string name="clientcontrol_orphan_notification">Основний AAPS більше не розпізнає цей пристрій. Відкрийте «Керування» → «Спарувати з основним пристроєм», щоб спарувати знову.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Повна синхронізація</string>
     <string name="full_sync_comment">Повна синхронізація? Це може тривати багато годин, і до завершення ви не бачитимете нових даних у NS.</string>
     <string name="ns_alarm_options">Параметри сповіщень</string>
+    <string name="ns_alarms_need_websocket">Працює, лише коли ввімкнено керування з клієнтів або Nightscout є джерелом ГК. Лише тоді телефон тримає відкритим з’єднання WebSocket з Nightscout.</string>
     <string name="ns_remote_control_options">Віддалене керування</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Якщо увімкнено, дані вивантажуватимуться на тестові сервери, а не на звичайні</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Налаштування власного циферблата</string>
     <string name="wear_custom_watchface">Власний циферблат: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Встановлення…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Годинник показує циферблат з віджетами. Виберіть власний циферблат, щоб побачити %1$s на годиннику.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">На годиннику</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Оновіть AAPS на годиннику, щоб використовувати цей циферблат</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Використати на годиннику</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Циферблат, який ви завантажуєте нижче. Виберіть дизайн від спільноти або створіть власний. На годиннику його не можна змінити.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Усі ваші дані одним поглядом: графік ГК, глюкоза, IOB, COB, базал та інше у віджетах AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Простий і легкий для читання, як огляд AAPS: коло ГК, IOB, COB і те, що петля робить з інсуліном.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Зараз на годиннику: %1$s. Виберіть «Власний циферблат», щоб побачити %2$s на годиннику.</string>
     <string name="wear_pushed_watchface_confirm_title">Змінити циферблат на годиннику?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s замінить %2$s на годиннику.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s замінить %2$s на годиннику. Віджети, які ви змінили в редакторі циферблата, повернуться до стандартних.</string>

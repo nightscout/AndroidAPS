@@ -31,6 +31,9 @@
     <string name="max_basal_multiplier">multiplikator för max basal</string>
     <string name="max_daily_basal_multiplier">multiplikator för daglig max basal</string>
     <string name="smb_disabled_in_preferences">SMB inaktiverat i Inställningar</string>
+    <string name="smb_disabled_by_scene" comment="%1$s=name of the running scene. Why SMB is not given now. Example: SMB turned off by scene Sport">SMB avstängt av scen %1$s</string>
+    <string name="smb_scene_turns_on" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB on. This setting applies again when the scene ends.">Scen %1$s aktiverar SMB. Denna inställning gäller igen när scenen avslutas.</string>
+    <string name="smb_scene_turns_off" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB off. This setting applies again when the scene ends.">Scen %1$s stänger av SMB. Denna inställning gäller igen när scenen avslutas.</string>
     <string name="uam_disabled_in_preferences">UAM är inaktiverat i inställningarna</string>
     <string name="autosens_disabled_in_preferences">Autosens inaktiverat i Inställningar</string>
     <!--    Verify if needed in safety-->

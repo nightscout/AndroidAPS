@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Αποκλεισμός από τις επιλογές φόρτισης</string>
     <string name="blocked_by_connectivity">Αποκλεισμός από τις επιλογές συνδεσιμότητας</string>
     <string name="no_connectivity">Χωρίς σύνδεση</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Το Nightscout %1$s δεν υποστηρίζεται. Ενημερώστε το Nightscout στην έκδοση %2$s ή νεότερη.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Εξουσιοδοτημένοι πελάτες</string>
@@ -48,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Το διακριτικό Nightscout αυτού του τηλεφώνου δεν είναι διακριτικό διαχειριστή (admin), οπότε δεν μπορεί να δημιουργήσει διακριτικό για τον πελάτη. Χρησιμοποιήστε εδώ διακριτικό διαχειριστή ή προσθέστε τον πελάτη με PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Το Nightscout έχει ήδη διακριτικό με αυτό το όνομα και άλλα δικαιώματα. Επιλέξτε άλλο όνομα.</string>
     <string name="authorized_clients_token_problem_name_in_use">Υπάρχει ήδη πελάτης με αυτό το όνομα στη λίστα. Επιλέξτε άλλο όνομα ή αφαιρέστε πρώτα αυτόν τον πελάτη.</string>
+    <string name="authorized_clients_secret_not_stored">Αυτό το τηλέφωνο δεν μπόρεσε να αποθηκεύσει το μυστικό σύζευξης, οπότε ο πελάτης δεν προστέθηκε. Ένας κωδικός PIN ή QR για αυτόν δεν θα λειτουργούσε. Το αρχείο καταγραφής AAPS έχει τις λεπτομέρειες.</string>
     <string name="authorized_clients_token_problem_failed">Το Nightscout δεν εμφάνισε το νέο διακριτικό στη λίστα, οπότε αφαιρέθηκε ξανά. Δεν έμεινε τίποτα. Δοκιμάστε ξανά.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Το Nightscout δεν εμφάνισε το νέο διακριτικό στη λίστα και δεν ήταν δυνατό να αφαιρεθεί ξανά. Διαγράψτε το διακριτικό %1$s στο Nightscout και δοκιμάστε ξανά.</string>
     <string name="authorized_clients_tokens_header">Μόνο ανάγνωση Nightscout</string>
@@ -103,6 +105,8 @@
     <string name="client_setup_done_paired">Το Nightscout ρυθμίστηκε και το τηλέφωνο έχει σύζευξη. Η κύρια συσκευή το εμφανίζει ως ενεργό όταν συνδεθεί.</string>
     <string name="client_setup_done_ns_only">Το Nightscout ρυθμίστηκε. Για να ελέγχετε την κύρια συσκευή από αυτό το τηλέφωνο, κάντε και σύζευξη.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">Το AAPS χρησιμοποιεί τώρα το Nightscout με νέο τρόπο. Αυτό το τηλέφωνο μόνο ανεβάζει δεδομένα στο Nightscout. Δεν δέχεται πια θεραπείες, προσωρινούς στόχους ή αλλαγές προφίλ που καταχωρίστηκαν στο Nightscout ή από άλλες εφαρμογές. Για να κάνετε αλλαγές από άλλο τηλέφωνο, χρησιμοποιήστε το AAPSClient με έλεγχο από πελάτες (Ρυθμίσεις NSClient → Απομακρυσμένος έλεγχος → Να επιτρέπεται ο έλεγχος από πελάτες). Ο πλήρης συγχρονισμός παίρνει μόνο τα δεδομένα που έγραψε το AAPS.</string>
+    <string name="nsclient_sync_changed_client">Το AAPS χρησιμοποιεί τώρα το Nightscout με νέο τρόπο. Οι αλλαγές που γίνονται σε αυτή την εφαρμογή φτάνουν στην κύρια συσκευή μόνο μέσω του ελέγχου από πελάτες. Κάντε σύζευξη αυτού του τηλεφώνου με την κύρια συσκευή (Διαχείριση → Σύζευξη με κύρια συσκευή) και ενεργοποιήστε στην κύρια συσκευή τη ρύθμιση Να επιτρέπεται ο έλεγχος από πελάτες.</string>
     <string name="clientcontrol_orphan_notification">Το κύριο AAPS δεν αναγνωρίζει πλέον αυτή τη συσκευή. Ανοίξτε Διαχείριση → Σύζευξη με κύρια συσκευή για νέα σύζευξη.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -114,6 +118,7 @@
     <string name="full_sync">Πλήρης συγχρονισμός</string>
     <string name="full_sync_comment">Πλήρης συγχρονισμός; Μπορεί να χρειαστούν πολλές ώρες και μέχρι να ολοκληρωθεί δεν θα βλέπετε νέα δεδομένα στο NS.</string>
     <string name="ns_alarm_options">Επιλογές συναγερμού</string>
+    <string name="ns_alarms_need_websocket">Λειτουργεί μόνο όταν ο έλεγχος από πελάτες είναι ενεργός ή όταν το Nightscout είναι η πηγή BG. Μόνο τότε το τηλέφωνο διατηρεί μια σύνδεση WebSocket με το Nightscout.</string>
     <string name="ns_remote_control_options">Απομακρυσμένος έλεγχος</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Αν είναι ενεργοποιημένο, τα δεδομένα θα ανεβαίνουν σε δοκιμαστικούς διακομιστές αντί για τους κανονικούς</string>
@@ -171,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Προσαρμοσμένες Ρυθμίσεις Watchface</string>
     <string name="wear_custom_watchface">Προσαρμοσμένο Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Εγκατάσταση…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Το ρολόι εμφανίζει το Watchface Complications. Επιλέξτε το Προσαρμοσμένο Watchface για να δείτε το %1$s στο ρολόι.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Στο ρολόι</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Ενημερώστε το AAPS στο ρολόι για να χρησιμοποιήσετε αυτό το watchface</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Χρήση στο ρολόι</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Το watchface που φορτώνετε παρακάτω. Επιλέξτε ένα σχέδιο από την κοινότητα ή φτιάξτε το δικό σας. Δεν αλλάζει από το ρολόι.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Όλα τα δεδομένα σας με μια ματιά: γράφημα BG, γλυκόζη, IOB, COB, βασικός ρυθμός και άλλα, στις θέσεις επιπλοκών του AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Απλό και ευανάγνωστο, όπως η επισκόπηση του AAPS: ο κύκλος BG, IOB, COB και τι κάνει το κύκλωμα με την ινσουλίνη.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Το ρολόι εμφανίζει το %1$s. Επιλέξτε το Προσαρμοσμένο Watchface για να δείτε το %2$s στο ρολόι.</string>
     <string name="wear_pushed_watchface_confirm_title">Αλλαγή του watchface στο ρολόι;</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">Το %1$s θα αντικαταστήσει το %2$s στο ρολόι.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">Το %1$s θα αντικαταστήσει το %2$s στο ρολόι. Τα Complications που αλλάξατε στον επεξεργαστή watchface επιστρέφουν στις προεπιλογές.</string>

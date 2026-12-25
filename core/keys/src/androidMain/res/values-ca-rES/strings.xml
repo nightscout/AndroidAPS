@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Crear avisos quan calen carbohidrats</string>
     <string name="pref_title_ns_slow_sync">Utilitzar sincronització lenta</string>
     <string name="pref_title_ns_allow_client_control">Permetre el control des dels clients</string>
+    <string name="pref_summary_ns_allow_client_control">Permet que els clients emparellats enviïn ordres signades a través de Nightscout. Desactiveu-ho per aturar-los sense eliminar-los. Mentre està activat, aquest telèfon manté oberta una connexió WebSocket amb Nightscout, i això gasta més bateria.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Només WiFi</string>
     <string name="pref_title_openhumans_charging_only">Només en càrrega</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Watchface instal·lat al rellotge</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Watchface de complicacions</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Watchface personalitzat</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Watchface de resum</string>
     <string name="pref_title_wear_notify_on_smb">Avisar quan hi ha SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Enviar avisos al rellotge quan es lliura un SMB.</string>
     <string name="pref_title_wear_broadcast_data">Difondre dades al rellotge</string>

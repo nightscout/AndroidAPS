@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Kurti pranešimus, kai reikia angliavandenių</string>
     <string name="pref_title_ns_slow_sync">Sinchronizuoti lėtai</string>
     <string name="pref_title_ns_allow_client_control">Leisti valdyti iš kliento</string>
+    <string name="pref_summary_ns_allow_client_control">Leisti susietiems klientams siųsti pasirašytas komandas per Nightscout. Išjunkite, jei norite juos sustabdyti, bet nepašalinti. Kol tai įjungta, šis telefonas nuolat palaiko WebSocket ryšį su Nightscout, todėl baterija naudojama greičiau.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Tik per Wi‑Fi</string>
     <string name="pref_title_openhumans_charging_only">Tik įkraunant</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Ciferblatas įdiegtas laikrodyje</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Elementų ciferblatas</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Pasirinktinis ciferblatas</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Pagrindinio ekrano ciferblatas</string>
     <string name="pref_title_wear_notify_on_smb">Pranešti apie SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Siųsti pranešimus į laikrodį, kai suleidžiami SMB.</string>
     <string name="pref_title_wear_broadcast_data">Siųsti duomenis į laikrodį</string>

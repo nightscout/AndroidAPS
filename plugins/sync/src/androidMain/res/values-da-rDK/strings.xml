@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Blokeret af opladningsmuligheder</string>
     <string name="blocked_by_connectivity">Blokeret af forbindelsesmuligheder</string>
     <string name="no_connectivity">Ingen forbindelse</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s understøttes ikke. Opdater Nightscout til %2$s eller nyere.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Godkendte klienter</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout er sat op, og telefonen er parret. Hovedenheden viser den som aktiv, når den har forbundet.</string>
     <string name="client_setup_done_ns_only">Nightscout er sat op. Par også telefonen for at styre hovedenheden fra denne telefon.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS bruger nu Nightscout på en ny måde. Denne telefon uploader kun til Nightscout. Den tager ikke længere imod behandlinger, midlertidige mål eller profilskift, der er indtastet i Nightscout eller af andre apps. Brug AAPSClient med klientstyring for at lave ændringer fra en anden telefon (NSClient-indstillinger → Fjernstyring → Tillad styring fra klienter). Fuld synkronisering tager kun de data, som AAPS har skrevet.</string>
+    <string name="nsclient_sync_changed_client">AAPS bruger nu Nightscout på en ny måde. Ændringer, der laves i denne app, når kun frem til hovedenheden via klientstyring. Par denne telefon med hovedenheden (Administrer → Par med hovedenhed), og slå Tillad styring fra klienter til på hovedenheden.</string>
     <string name="clientcontrol_orphan_notification">AAPS på hovedenheden genkender ikke længere denne enhed. Åbn Administrer → Par med hovedenhed for at parre igen.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Fuld synkronisering</string>
     <string name="full_sync_comment">Fuld synkronisering? Det kan tage mange timer, og indtil den er færdig, vil du ikke se nye data i NS.</string>
     <string name="ns_alarm_options">Indstillinger for alarm</string>
+    <string name="ns_alarms_need_websocket">Virker kun, når klientstyring er slået til, eller når Nightscout er BS-kilde. Kun da holder telefonen en WebSocket-forbindelse til Nightscout.</string>
     <string name="ns_remote_control_options">Fjernstyring</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Hvis aktiveret, går uploads til testservere i stedet for de normale</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Indstillinger for brugerdefineret urskive</string>
     <string name="wear_custom_watchface">Brugerdefineret urskive: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installerer…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Uret viser Komplikations-urskiven. Vælg Brugerdefineret urskive for at se %1$s på uret.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">På uret</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Opdater AAPS på uret for at bruge denne urskive</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Brug på uret</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Den urskive, du indlæser nedenfor. Vælg et design fra fællesskabet, eller lav dit eget. Kan ikke ændres på uret.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Alle dine data på ét sted: BS-graf, glukose, IOB, COB, basal og mere i AAPS-komplikationsfelter.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Enkel og let at læse, ligesom oversigten i AAPS: BS-cirklen, IOB, COB og hvad loopet gør med insulin.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Uret viser nu: %1$s. Vælg Brugerdefineret urskive for at se %2$s på uret.</string>
     <string name="wear_pushed_watchface_confirm_title">Skift urskiven på uret?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s erstatter %2$s på uret.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s erstatter %2$s på uret. Komplikationer, som du har ændret i urskive-editoren, går tilbage til standard.</string>

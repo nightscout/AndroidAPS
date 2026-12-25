@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Bloqué par les options de recharge</string>
     <string name="blocked_by_connectivity">Bloqué par les options de connectivité</string>
     <string name="no_connectivity">Aucune connectivité</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s n\'est pas pris en charge. Mettez à jour Nightscout vers la version %2$s ou plus récente.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clients autorisés</string>
@@ -48,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Le jeton Nightscout de ce téléphone n\'est pas un jeton administrateur, donc il ne peut donc pas créer de jeton pour le client. Utilisez un jeton admin ici, ou ajoutez le client avec le code PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout a un jeton avec ce nom et d\'autres droits. Choisissez un autre nom.</string>
     <string name="authorized_clients_token_problem_name_in_use">Un client portant ce nom est déjà dans la liste. Choisissez un autre nom ou supprimez d\'abord ce client.</string>
+    <string name="authorized_clients_secret_not_stored">Ce téléphone n\'a pas pu stocker le secret de l\'appairage, donc le client n\'a pas été ajouté. Un code PIN ou un code QR pour cela ne fonctionnerait pas. Le journal AAPS a les détails.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout n\'a pas répertorié le nouveau jeton, il a donc été supprimé à nouveau. Rien n\'a été laissé derrière. Réessayez.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout n\'a pas répertorié le nouveau jeton et il n\'a pas pu être retiré à nouveau. Supprimez le jeton %1$s dans Nightscout, puis réessayez.</string>
     <string name="authorized_clients_tokens_header">Lecture Nightscout uniquement</string>
@@ -103,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout est configuré et le téléphone est appairé. Le maître le montre comme actif lorsqu\'il c\'est connecté.</string>
     <string name="client_setup_done_ns_only">Nightscout est configuré. Pour contrôler le maître de ce téléphone, appairez-le également.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS utilise maintenant Nightscout d\'une nouvelle façon. Ce téléphone envoie seulement des données vers Nightscout. Il ne prend plus en compte les traitements, les cibles temporaires ni les changements de profil saisis dans Nightscout ou par d\'autres applications. Pour faire des modifications depuis un autre téléphone, utilisez AAPSClient avec le contrôle par le client (Paramètres NSClient → Contrôle à distance → Autoriser le contrôle client). La synchronisation complète prend uniquement les données écrites par AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS utilise maintenant Nightscout d\'une nouvelle façon. Les modifications faites dans cette application arrivent au maître uniquement par le contrôle par le client. Associez ce téléphone au maître (Gestion → Associer au maître), et activez Autoriser le contrôle client sur le maître.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS ne reconnaît plus ce périphérique. Ouvrez le menu Gestion → Associer avec le maître pour ré-associer.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL :</string>
@@ -114,6 +118,7 @@
     <string name="full_sync">Synchronisation complète</string>
     <string name="full_sync_comment">Synchronisation complète ? Cela peut prendre plusieurs heures et, tant qu\'elle n\'est pas terminée, vous ne verrez pas de nouvelles données dans NS.</string>
     <string name="ns_alarm_options">Options d\'alarme</string>
+    <string name="ns_alarms_need_websocket">Fonctionne seulement si le contrôle par le client est activé ou si Nightscout est la source de glycémie. Le téléphone garde une connexion WebSocket avec Nightscout uniquement dans ces cas.</string>
     <string name="ns_remote_control_options">Contrôle à distance</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Si activé, les envois iront vers les serveurs de test au lieu des serveurs habituels</string>
@@ -171,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Paramètres du Cadran Personnalisé</string>
     <string name="wear_custom_watchface">Cadran personnalisé : %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installation…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">La montre affiche le Cadran des complications. Sélectionnez Cadran personnalisé pour voir %1$s sur la montre.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Sur la montre</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Mettez à jour AAPS sur la montre pour utiliser ce cadran</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Utiliser sur la montre</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Le cadran que vous chargez ci-dessous. Choisissez un modèle de la communauté ou créez le vôtre. Non modifiable sur la montre.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Toutes vos données en un coup d\'œil : graphique de glycémie, glycémie, IA, GA, basal et plus encore dans les emplacements de complications AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Simple et facile à lire, comme l\'aperçu d\'AAPS : le cercle de glycémie, l\'IA, les GA et ce que la boucle fait avec l\'insuline.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">La montre affiche le %1$s. Sélectionnez Cadran personnalisé pour voir %2$s sur la montre.</string>
     <string name="wear_pushed_watchface_confirm_title">Changer le cadran de la montre ?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s remplacera le %2$s sur la montre.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s remplacera le %2$s sur la montre. Les complications que vous avez modifiées dans l\'éditeur de cadrans reviennent aux valeurs par défaut.</string>
