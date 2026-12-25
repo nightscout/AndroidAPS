@@ -52,6 +52,18 @@ class O5History(
         )
     }
 
+    /**
+     * The id for a new record. 0 lets the database count on from the highest id.
+     *
+     * The id is also the pump id of the AAPS record. AAPS knows a pump record by its pump id and the serial of the pod,
+     * and the serial of an Omnipod 5 pod is used again. The first id is thus the current time, as in the Dash history.
+     * If a new file started at 1, its ids could be the same as the ids of older AAPS records.
+     *
+     * Earlier versions did start at 1. A file with such ids goes on from the current time. Its old records do not change.
+     */
+    private suspend fun nextId(): Long =
+        if ((dao.highestId() ?: 0L) < FIRST_TIME_ID) nowMillis() else 0L
+
     suspend fun createRecord(
         commandType: OmnipodCommandType,
         date: Long = nowMillis(),
@@ -64,6 +76,7 @@ class O5History(
         resolvedAt: Long? = null
     ): Long = dao.save(
         HistoryRecordEntity(
+            id = nextId(),
             createdAt = nowMillis(),
             date = date,
             commandType = commandType,
@@ -99,4 +112,10 @@ class O5History(
 
     suspend fun getRecordsAfter(time: Long): List<HistoryRecord> =
         dao.allSince(time).map(mapper::toDomain)
+
+    companion object {
+
+        /** An id below this value is a count from 1. An id from this value on started as a time (2001 or later). */
+        internal const val FIRST_TIME_ID = 1_000_000_000_000L
+    }
 }
