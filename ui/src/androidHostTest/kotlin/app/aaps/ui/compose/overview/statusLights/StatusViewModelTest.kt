@@ -22,6 +22,8 @@ import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CgmSensorLifecycle
+import app.aaps.core.interfaces.source.CgmSensorProblem
+import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.interfaces.source.CgmStagingEvidence
 import app.aaps.core.interfaces.source.CgmWarmupProvider
@@ -299,6 +301,47 @@ internal class StatusViewModelTest {
 
         source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = null)
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("overview_cgm_warmup_waiting")
+    }
+
+    // ---- sensor issue row ----
+
+    @Test
+    fun `a sensor that sends no usable value shows a row with the time it began`() {
+        val source = givenCgmSource()
+        whenever(dateUtil.timeString(NOW - 7 * MINUTE_MS)).thenReturn("14:05")
+        source.sensorProblem.value = CgmSensorProblem(sinceEpochMs = NOW - 7 * MINUTE_MS)
+        val viewModel = newViewModel(NameText)
+
+        val item = viewModel.buildSensorProblemStatus()!!
+
+        assertThat(item.label).isEqualTo("overview_cgm_problem_label")
+        assertThat(item.age).isEqualTo("overview_cgm_problem_since(14:05)")
+        assertThat(item.ageStatus).isEqualTo(StatusLevel.WARNING)
+        // It takes the place of the warm-up row
+        viewModel.refreshCgmRows()
+        assertThat(viewModel.uiState.value.warmUpStatus).isEqualTo(item)
+    }
+
+    @Test
+    fun `the sensor issue row goes away when the sensor reads again`() {
+        val source = givenCgmSource()
+        whenever(dateUtil.timeString(any<Long>())).thenReturn("14:05")
+        source.sensorProblem.value = CgmSensorProblem(sinceEpochMs = NOW)
+        val viewModel = newViewModel(NameText)
+        viewModel.refreshCgmRows()
+        assertThat(viewModel.uiState.value.warmUpStatus).isNotNull()
+
+        source.sensorProblem.value = null
+        viewModel.refreshCgmRows()
+
+        assertThat(viewModel.uiState.value.warmUpStatus).isNull()
+    }
+
+    @Test
+    fun `a source that reports no sensor problem gets no sensor issue row`() {
+        whenever(activePlugin.activeBgSource).thenReturn(WarmupOnlyBgSource())
+
+        assertThat(newViewModel(NameText).buildSensorProblemStatus()).isNull()
     }
 
     @Test
@@ -645,10 +688,11 @@ internal class StatusViewModelTest {
     }
 
     /** BG source with a warm-up and a second sensor slot, so both rows can be built. */
-    private class FakeStagingBgSource : BgSource, CgmSensorStatusProvider {
+    private class FakeStagingBgSource : BgSource, CgmSensorStatusProvider, CgmSensorProblemProvider {
 
         override val sensorBatteryLevel = -1
         override val warmupStatus = MutableStateFlow<CgmWarmupStatus?>(null)
+        override val sensorProblem = MutableStateFlow<CgmSensorProblem?>(null)
         override val lifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
         override val stagingLifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
         override val stagingState = MutableStateFlow(StagingState.ABSENT)
