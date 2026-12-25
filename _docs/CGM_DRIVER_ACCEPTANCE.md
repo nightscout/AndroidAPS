@@ -8,6 +8,11 @@ Each requirement has an id (B1, D1, E1, ...) so a review, a PR or a test can nam
 **Should** is expected; a driver that does not do it says why. How to build it is in `CGM_DESIGN.md`. This file says
 what has to pass, not how.
 
+**A new driver meets every Must before it is merged, sections K and T2 included.** "Android first, the rest later" does
+not pass: a driver written without `BleCentral` and shared code has to be written twice, and tested on a real
+transmitter twice. Only the drivers named under "Exceptions" are still on the way, and no driver is added to them. A
+source that only receives readings from another app is not a driver: only section B is for it.
+
 ## B. Readings (every BG source)
 
 - **B1 No reading from the future.** A reading more than 2 minutes ahead of the phone is not stored. As the newest
@@ -81,11 +86,17 @@ How the core shows, rings and silences an alert is in `PUMP_DESIGN.md`, section 
 
 ## K. A driver in shared code (KMP)
 
+Must for a new driver. How to do it is in the `kmp-module-flip` skill and in `CGM_DESIGN.md`, section 6. Eversense is the
+example.
+
 - **K1** The driver logic, its screens and its view models are in commonMain; platform work is behind ports, with the
-  Android implementation in androidMain.
+  Android implementation in androidMain. The decoding of the readings and the login are driver logic: they are Kotlin,
+  not a native library, which would need a build of its own for each platform.
 - **K2** A platform without the driver's ports has no such driver: the driver is registered by a binding container
-  that each platform includes.
-- **K3** The driver's shared tests run on iOS (`.github/workflows/ios-ci.yml`).
+  that each platform includes. A port that iOS does not have yet (NFC, for example) keeps the driver out of the iOS app.
+  It does not excuse K1, K3 or T2.
+- **K3** The driver's shared code builds for iOS and its shared tests run there (`.github/workflows/ios-ci.yml`), also
+  while the iOS app does not have the driver (K2).
 
 ## E. Emulator (in the tree, next to the driver)
 
@@ -137,7 +148,8 @@ Each scenario also checks that AAPS stored only what the transmitter gave out: t
 - **T1** Must: each message seen on a real transmitter is parsed in a unit test with the real bytes, with the date and
   the firmware in a comment.
 - **T2** Must: the driver talks through the shared `BleCentral`, and its emulator is an `EmulatedPeripheral` on
-  `EmulatedBleCentral`. The driver has no Bluetooth code of its own.
+  `EmulatedBleCentral`. The driver has no Bluetooth code of its own: no `BluetoothGatt`, no scanner, no bond receiver.
+  Something the driver needs and `BleCentral` does not have is added to `BleCentral`, for every driver.
 - **T3** Should: the driver against its emulator on the JVM, in virtual time, so the unit run covers the link rules.
 - **T4** Must, with A7: every alarm code of the transmitter has its kind or is a glucose alarm the driver does not
   raise, a kind is protected exactly when one of its codes affects dosing, and it is in the CGM group of its effects
@@ -179,6 +191,10 @@ A requirement that a driver cannot meet stays visible:
 - a line in the PR that names the requirement and the reason.
 
 A requirement left out silently counts as not passed.
+
+"Not done yet" is not a reason for a new driver. The reason says what about the transmitter, the platform or the available
+hardware makes the requirement impossible. The "not yet" lines below are open work of the drivers named there. Each line
+goes when its driver meets it.
 
 Known exceptions on 2026-11-21 (the Eversense alarm line went on 2026-11-27: it raises through `Alerts` with kinds of
 its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
