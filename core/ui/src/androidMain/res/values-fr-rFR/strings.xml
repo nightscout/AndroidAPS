@@ -127,7 +127,7 @@
     <string name="no_profile_set">PAS DE PROFIL SELECTIONNÉ</string>
     <string name="profile_switch_no_insulin">Impossible de changer de profil : aucune insuline n\'est utilisée, et aucune insuline n\'a été sélectionnée.</string>
     <string name="scene_no_profile_before">Aucun profil n\'était utilisé avant le début du scénario.</string>
-    <string name="scene_profile_not_restored" comment="%1$s=scene name, %2$s=why, a complete sentence that already ends with its own full stop. Example: Scene Sick day has ended, but its profile is still in use. No profile was in use before the scene started. Activate a profile by hand.">Scénario %1$s est termin, mais son profil est toujours utilisé. %2$s Activez un profil à la main.</string>
+    <string name="scene_profile_not_restored" comment="%1$s=scene name, %2$s=why, a complete sentence that already ends with its own full stop. Example: Scene Sick day has ended, but its profile is still in use. No profile was in use before the scene started. Activate a profile by hand.">Le scénario %1$s est terminé, mais son profil est toujours utilisé. %2$s Activez un profil à la main.</string>
     <string name="profile_switch_insulin_not_permanent" comment="%1$s=insulin of the temporary profile switch, %2$s=insulin of the permanent profile under it. Example: This temporary switch has Fiasp, but the permanent profile under it has Novorapid. Activate the insulin that is in the pump in Insulin settings first.">Ce profile temporaire a du %1$s, mais le profil permanent a du %2$s. En premier, dans les paramètres de l\'insuline, sélectionnez la même insuline qui se trouve dans la pompe.</string>
     <string name="profile_switch_time_too_far" comment="%1$d = how many hours before or after the current time a profile switch may be set. Example: The profile switch time must be within 24 hours of now.">L\'heure du changement de profil doit être à moins de %1$d heures de maintenant.</string>
     <string name="temp_target_time_too_far" comment="%1$d = how many hours before or after the current time a temporary target may start. Example: The temporary target must start within 24 hours of now.">La cible temporaire doit commencer à moins de %1$d heures de maintenant.</string>
@@ -196,6 +196,10 @@
     <string name="notconfigured">Non configuré</string>
     <string name="loop_suspended_by_dst">Boucle suspendue par le changement d\'heure</string>
     <string name="required">requis</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s requis</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s plus tard</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">absorption lente</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">en baisse très rapide</string>
     <string name="a11y_arrow_double_down">en baisse rapide</string>
     <string name="a11y_arrow_single_down">en baisse</string>
@@ -380,13 +384,15 @@
     <string name="scene_ended">Scénario terminé</string>
     <string name="scene_end_active">Fin du scénario actif</string>
     <string name="scene_skip_to_label" comment="Confirmation line shown above the name of the follow-up scene that will start instead">Aller à</string>
-    <string name="scene_end_follow_up_not_started" comment="%1$s=name of the follow-up scene. Shown when ending a scene without starting its follow-up">La scène suivante %1$s ne démarrera pas</string>
+    <string name="scene_end_follow_up_not_started" comment="%1$s=name of the follow-up scene. Shown when ending a scene without starting its follow-up">Le scénario suivant %1$s ne démarrera pas</string>
     <string name="scene_confirm_activate">Activer le scénario \"%1$s \" ?</string>
     <string name="scene_confirm_deactivate">Mettre fin au scénario \"%1$s\" et annuler les modifications ?</string>
     <string name="scene_conflict_active_tt">La cible temporaire active sera remplacée</string>
     <string name="scene_conflict_active_profile">Le profil actif sera remplacé</string>
     <string name="scene_conflict_active_running_mode">Le mode actif sera remplacé</string>
     <string name="scene_conflict_active_scene">Le scénario actif «%1$s» sera terminée en premier</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Le scénario « %1$s » est en cours. Modifiez cette valeur dans le scénario ou terminez d\'abord le scénario.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Cible temporaire non définie : le scénario « %1$s » est en cours</string>
     <string name="scene_action_tt">Cible Temp : %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profil : %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profil : %1$d%%</string>
@@ -413,14 +419,26 @@
     <string name="scene_duration_indefinite">Indéfini (fin manuelle)</string>
     <string name="scene_some_actions_failed">Certaines actions ont échouées</string>
     <string name="scene_no_active">Aucun scénario actif</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Fin</string>
+    <string name="scene_change_no_end">Ce scénario n\'a pas de fin, sa fin ne peut donc pas être déplacée.</string>
+    <string name="scene_change_end_not_later">La nouvelle fin doit être plus tard que maintenant.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Temporaire</string>
+    <string name="scene_ongoing_needs_end">Un scénario temporaire doit avoir une fin.</string>
+    <string name="scene_ongoing_other_started">Un autre scénario a démarré avant, rien n\'a donc été modifié.</string>
+    <string name="scene_ongoing_summary">Modifier le pourcentage du profil, la cible ou les SMB pendant un certain temps</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Appliquer</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Démarrer</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Jusqu\'à ce que vous le terminiez</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Aucune</string>
     <string name="scene_some_reverts_failed">Certaines annulations d\'actions ont échouées</string>
     <string name="scene_no_profile_store">Aucun magasin de profil disponible</string>
     <string name="scene_no_actions">Le scénario n\'a pas d\'action</string>
     <string name="scene_profile_not_found">Profil « %1$s » introuvable</string>
     <string name="scene_lock_banner_master_offline">Appareil maître inaccessible. Les contrôles du scénario reprendront lorsque la connexion sera rétablie.</string>
-    <string name="scene_lock_banner_control_disabled">Master a désactivé le contrôle à distance. Les contrôles du scénario reprendront lorsqu\'il sera réactivé sur le maître.</string>
+    <string name="scene_lock_banner_control_disabled">Le maître a désactivé le contrôle à distance. Les contrôles du scénario reprendront lorsqu\'il sera réactivé sur le maître.</string>
     <string name="master_offline_banner">Appareil maître inaccessible. Les modifications sont désactivées jusqu\'à ce que la connexion soit rétablie.</string>
     <string name="master_control_disabled_banner">Le maître a désactivé le contrôle à distance. L\'édition est désactivée jusqu\'à ce qu\'elle soit réactivée sur le maître.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Le mode simple est activé, certains paramètres sont donc masqués. Vous pouvez le désactiver dans %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Lecture seule</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Repas</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Aidant</string>
@@ -428,7 +446,7 @@
     <string name="client_role_title">Rôle</string>
     <string name="client_role_line" comment="%1$s = the role of this phone on the main phone, e.g. Meals">Rôle : %1$s</string>
     <string name="client_roles_info_open">À propos des rôles</string>
-    <string name="client_roles_info">Chaque téléphone appairé a un rôle. Le téléphone principal le vérifie pour chaque commande, et le téléphone ne montre que ce que son rôle permet. Un nouveau rôle prend effet immédiatement, sans besoin de s\'appairer à nouveau.\n\nEn lecture seule : le téléphone reste appairé, mais n\'affiche que les données.\n\nRepas: bolus, assistant de bolus, QuickWizard et glucides. Il peut également arrêter un bolus en cours d\'injection. Les glucides entrés ici fait que la boucle donne plus d\'insuline.\n\nAidant: tout ce qu\'un utilisateur fait dans AAPS, comme les cibles temporaires, les changements de profil et d\'insuline, état de la boucle, basal temporaire, bolus étendus, scenarii, événements du careportail, calibrations et suppression d\'enregistrements. Il ne peut pas modifier les paramètres ou préréglages.\n\nAdmin: tout, paramètres et préréglages inclus (QuickWizard, paramétragedes cibles temporaires, scenarii, profiles, automation, insulin).</string>
+    <string name="client_roles_info">Chaque téléphone appairé a un rôle. Le téléphone principal le vérifie pour chaque commande, et le téléphone ne montre que ce que son rôle permet. Un nouveau rôle prend effet immédiatement, sans besoin de s\'appairer à nouveau.\n\nEn lecture seule : le téléphone reste appairé, mais n\'affiche que les données.\n\nRepas: bolus, assistant de bolus, QuickWizard et glucides. Il peut également arrêter un bolus en cours d\'injection. Les glucides entrés ici peuvent amener la boucle à donner plus d\'insuline.\n\nAidant: tout ce qu\'un utilisateur fait dans AAPS, comme les cibles temporaires, les changements de profil et d\'insuline, état de la boucle, basal temporaire, bolus étendus, scénarii, événements du careportail, calibrations et suppression d\'enregistrements. Il ne peut pas modifier les paramètres ou préréglages.\n\nAdmin: tout, paramètres et préréglages inclus (QuickWizard, préréglages de cibles temporaires, scénarii, profils, automatisation, insuline).</string>
     <string name="client_read_only_banner">Ce téléphone est en mode lecture seule sur le téléphone principal.</string>
     <string name="scene_lock_reason_master_offline">Maître déconnecté</string>
     <string name="scene_lock_reason_control_disabled">Contrôle à distance désactivé</string>
@@ -438,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Annuler la cible temporaire</string>
     <string name="clientcontrol_action_activate_scene">Activer le scénario %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Terminer le scénario</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Modifier le scénario %1$s</string>
     <string name="clientcontrol_action_update_settings">Mettre à jour les paramètres</string>
     <string name="clientcontrol_action_deliver_bolus">Injecter bolus</string>
     <string name="clientcontrol_action_eat_reminder">Changer le rappel du repas</string>
@@ -583,6 +602,7 @@
     <string name="absolute">Absolu</string>
     <string name="waitingforpumpresult">Attente de résultat</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB non autorisé actuellement</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$dg de glucides requis dans %2$d min.</string>
     <string name="basalrate">Basal</string>
@@ -695,6 +715,7 @@
     <string name="uel_running_mode_updarted">MODE EN COURS MISE À JOUR</string>
     <string name="uel_scene_activated">SCÉNARIO ACTIVÉ</string>
     <string name="uel_scene_deactivated">SCÉNARIO DÉSACTIVÉ</string>
+    <string name="uel_scene_changed">SCÉNARIO MODIFIÉ</string>
     <string name="uel_remote_config_changed">CONFIG DISTANTE CHANGÉE</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Valeur basse de la Cible Temporaire</string>
@@ -710,6 +731,7 @@
     <string name="no_profile_selected">Aucun profil séléctionné</string>
     <string name="missing_profile_name">Nom de profil manquant</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s copie</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s copie %2$d</string>
     <string name="profile_not_saved_activate">Profil non enregistré. Veuillez enregistrer le profil avant de l\'activer.</string>
     <string name="profile_basal_not_compatible_with_pump">Le débit de base n\'est pas compatible avec la pompe actuelle et ne peut pas être activé. Réduisez le pourcentage ou ajustez le débit de base.</string>
     <string name="profile_basal_below_pump_minimum">Le débit de base n\'est pas compatible avec la pompe actuelle et ne peut pas être activé. Augmentez le pourcentage ou ajustez le débit de base.</string>
@@ -883,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Paramètres exportés</string>
     <string name="export_result_message_failed">Échec de l\'export des paramètres !</string>
+    <string name="export_result_message_cloud_failed">Les paramètres ont été exportés localement, mais l\'exportation vers le cloud a échoué !</string>
+    <string name="export_result_message_local_failed">Les paramètres ont été exportés dans le cloud, mais l\'exportation locale a échoué !</string>
     <string name="export_result_message_about_to_expire">Paramètres exportés : le mot de passe va bientôt expirer. Exportez manuellement et (re)entrez le mot de passe.</string>
     <string name="export_result_message_expired">Export des paramètres annulé : le mot de passe a expiré. Exportez manuellement et saisissez à nouveau le mot de passe !</string>
     <string name="export_result_message_disabled">Avertissement (automatisation): L\'export des paramètres n\'est pas activée !</string>
@@ -975,7 +999,7 @@
     <string name="carousel_move_earlier" comment="Content description of the button that moves the centred carousel card one position towards the start of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">Déplacer avant</string>
     <string name="carousel_move_later" comment="Content description of the button that moves the centred carousel card one position towards the end of the list. Order-relative wording (not left/right) so it stays correct in right-to-left languages.">Déplacer après</string>
     <string name="carousel_show_card" comment="Screen-reader label for any control that only reveals more detail about the item next to it - a carousel card that shows its details below, or an info button that opens a tooltip. It never activates or applies anything.">Afficher les détails</string>
-    <string name="presets_changed_reorder_aborted">Les présélections ont été modifiées ailleurs. La nouvelle commande n\'a pas été enregistrée.</string>
+    <string name="presets_changed_reorder_aborted">Les présélections ont été modifiées ailleurs. Le nouvel ordre n\'a pas été enregistré.</string>
     <string name="carousel_position" comment="Compact position readout shown between the reorder buttons. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: 3 / 7">%1$d / %2$d</string>
     <string name="carousel_position_description" comment="Spoken form of carousel_position, read out by screen readers after each move. %1$d=position of the centred card starting at 1, %2$d=total cards. Example: Position 3 of 7">Position %1$d de %2$d</string>
     <string name="status">État</string>
@@ -1075,6 +1099,7 @@
     <string name="label_fat_g">Lipides (g)</string>
     <string name="label_protein_g">Protéines (g)</string>
     <string name="label_energy_kj">Énergie (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Le maître n\'a pas l\'aliment %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Paramètres des journaux</string>
     <string name="resettodefaults">Rétablir les valeurs par défaut</string>
