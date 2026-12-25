@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
+    <string name="equil_pump_description">Equil slanglös pump</string>
     <!--  start  -->
     <string name="equil_basal_speed">Grundbasal</string>
     <string name="equil_dressing">Byt reservoar</string>
@@ -130,6 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">Återuppta insulintillförsel</string>
     <string name="equil_common_wizard_exit_confirmation_text">Du har inte gjort alla steg än. Är du säker på att du vill avsluta?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Avsluta</string>
+    <string name="equil_not_supported">AAPS stödjer inte denna pump eller denna firmwareversion</string>
+    <string name="equil_password_tips">Du kan välja att ange ett lösenord för parkoppling med Equil-pumpen. Lösenordet används även för att ta bort parkopplingen i framtiden, så se till att komma ihåg det. Lösenordskrav: exakt 4 tecken, valda från ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Ange lösenord för parkoppling</string>
     <string name="equil_hint1">Efter installation av pumpen på bottenplattan, välj om du vill rensa luften från den inre nålen.</string>
     <string name="equil_unbind">Ta bort parkoppling av enhet</string>
