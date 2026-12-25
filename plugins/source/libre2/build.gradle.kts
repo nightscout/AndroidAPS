@@ -17,6 +17,12 @@ android {
             version = "3.22.1"
         }
     }
+
+    // What the C++ decoding gives, and the reader that compares a decoding with it (src/golden/README.md)
+    sourceSets.getByName("androidTest") {
+        kotlin.directories.add("src/golden/kotlin")
+        assets.directories.add("src/golden/resources")
+    }
 }
 
 dependencies {
