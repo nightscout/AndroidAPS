@@ -14,8 +14,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -50,8 +48,14 @@ interface EmulatedPeripheral {
      */
     suspend fun onBond(pin: String?): BleResult<Unit>? = onBond()
 
+    /** The phone removed its bond. The device keeps its own side of it, as a real one does. */
+    fun onBondRemoved() {}
+
     /** Ok makes the characteristic subscribed: [PeripheralLink.send] works on it from then on. */
     suspend fun onSubscribe(link: PeripheralLink, characteristic: CharacteristicId): BleResult<Unit>? = BleResult.Ok(Unit)
+
+    /** Ok ends the subscription: nothing sent on the characteristic arrives any more. */
+    suspend fun onUnsubscribe(link: PeripheralLink, characteristic: CharacteristicId): BleResult<Unit>? = BleResult.Ok(Unit)
 
     suspend fun onWrite(link: PeripheralLink, characteristic: CharacteristicId, data: ByteArray, type: WriteType): BleResult<Unit>?
 
@@ -80,8 +84,8 @@ class PeripheralLink internal constructor() {
         return true
     }
 
-    /** The device drops the link, as when it goes out of range. */
-    fun drop() = port.link.lost(BleFailure(BleFailure.Kind.NO_LINK, message = "the device dropped the link"))
+    /** The device drops the link, as when it goes out of range. [platformStatus]: the code a phone gives for that end. */
+    fun drop(platformStatus: Int? = null) = port.link.lost(BleFailure(BleFailure.Kind.NO_LINK, platformStatus, "the device dropped the link"))
 }
 
 /**
@@ -101,7 +105,6 @@ class EmulatedBleCentral(
 
     private val peripherals = MutableStateFlow<Map<DeviceId, EmulatedPeripheral>>(emptyMap())
     private val links = MutableStateFlow<Set<QueuedBleLink>>(emptySet())
-    private val scanning = Mutex()
 
     private val _adapterState = MutableStateFlow(AdapterState.ON)
     override val adapterState: StateFlow<AdapterState> = _adapterState
@@ -128,15 +131,13 @@ class EmulatedBleCentral(
     }
 
     override fun scan(filter: ScanFilter): Flow<Advertisement> = flow {
-        scanning.withLock {
-            while (true) {
-                unavailable()?.let { throw BleException(it) }
-                for (peripheral in peripherals.value.values) {
-                    val advertisement = peripheral.advertisement() ?: continue
-                    if (filter.matches(advertisement)) emit(advertisement)
-                }
-                delay(advertisingInterval)
+        while (true) {
+            unavailable()?.let { throw BleException(it) }
+            for (peripheral in peripherals.value.values) {
+                val advertisement = peripheral.advertisement() ?: continue
+                if (filter.matches(advertisement)) emit(advertisement)
             }
+            delay(advertisingInterval)
         }
     }
 
@@ -203,6 +204,15 @@ class EmulatedBleCentral(
             return true
         }
 
+        override fun startUnsubscribe(characteristic: CharacteristicId): Boolean {
+            scope.launch {
+                val result = peripheral.onUnsubscribe(peripheralLink, characteristic) ?: return@launch
+                if (result is BleResult.Ok) subscribed.update { it - characteristic }
+                link.subscribeDone(characteristic, result.failureOrNull())
+            }
+            return true
+        }
+
         override fun startMtu(wanted: Int): Boolean {
             mtu = wanted.coerceIn(DEFAULT_MTU, MAX_MTU)
             scope.launch { link.mtuDone(mtu, null) }
@@ -246,6 +256,7 @@ class EmulatedBleCentral(
 
         override suspend fun removeBond(device: DeviceId): BleResult<Unit> {
             states.update { it - device }
+            peripherals.value[device]?.onBondRemoved()
             return BleResult.Ok(Unit)
         }
     }

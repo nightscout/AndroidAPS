@@ -54,6 +54,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowPowerManager
 import java.time.Duration as JavaDuration
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -154,6 +155,58 @@ class AndroidBleCentralTest {
         val incoming = withTimeout(1.seconds) { link.incoming.first() }
         assertThat(incoming.characteristic).isEqualTo(notify)
         assertThat(incoming.data).isEqualTo(byteArrayOf(1, 2, 3))
+    }
+
+    @Test
+    fun anUnsubscribeTurnsTheNotificationsOffOnTheDevice() = runBlocking {
+        val (link, gatt) = connected()
+        val cccd = characteristic(gatt, notify).getDescriptor(CCCD)
+        assertThat(link.subscribe(notify, timeout = 1.seconds)).isEqualTo(BleResult.Ok(Unit))
+        @Suppress("DEPRECATION")
+        assertThat(cccd.value).isEqualTo(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+
+        assertThat(link.unsubscribe(notify, timeout = 1.seconds)).isEqualTo(BleResult.Ok(Unit))
+
+        @Suppress("DEPRECATION")
+        assertThat(cccd.value).isEqualTo(BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE)
+    }
+
+    /**
+     * A Dexcom sensor was seen to store link parameters with a latency of 40: each answer then took 2.5 s, and the sensor
+     * hung up before its reading. The callback is hidden in the SDK, so the test calls it by name, as Android does.
+     */
+    @Test
+    fun aLinkThatMaySkipEventsIsAskedBackToNormalAtMostThreeTimes() {
+        val (_, gatt) = connected(ConnectOptions(timeout = 5.seconds, androidNormalParameters = true))
+
+        assertThat(asksForNormal(gatt, latency = 0)).isFalse()
+        repeat(3) { assertThat(asksForNormal(gatt, latency = 40)).isTrue() }
+        assertThat(asksForNormal(gatt, latency = 40)).isFalse()
+    }
+
+    /** Every other driver keeps the parameters its device chose. */
+    @Test
+    fun aLinkKeepsItsParametersWhenTheDriverDoesNotAsk() {
+        val (_, gatt) = connected()
+
+        assertThat(asksForNormal(gatt, latency = 40)).isFalse()
+    }
+
+    @Test
+    fun theLinkParametersAreReadableInTheLog() {
+        assertThat(linkParametersText(interval = 48, latency = 40, timeout = 600, status = 0)).isEqualTo("link interval=60.0ms latency=40 timeout=6000ms status=0")
+    }
+
+    /** The system makes this connect while the phone may sleep; a connect the driver waits for needs no lock of its own. */
+    @Test
+    fun aLinkFromABackgroundConnectKeepsTheProcessorAwakeForAMoment() {
+        ShadowPowerManager.clearWakeLocks()
+        connected()
+        assertThat(ShadowPowerManager.getLatestWakeLock()).isNull()
+
+        connected(ConnectOptions(timeout = 5.seconds, androidAutoConnect = true))
+
+        assertThat(ShadowPowerManager.getLatestWakeLock().isHeld).isTrue()
     }
 
     @Test
@@ -292,6 +345,41 @@ class AndroidBleCentralTest {
         assertThat(found.single().rssi).isEqualTo(-60)
         collector.cancel()
         await("the scan stopped") { scanner.scanCallbacks.isEmpty() }
+    }
+
+    /** The system must look for both, or a sleeping phone does not hear the one that is missing in the filters. */
+    @Test
+    fun aScanForAServiceOrOneDeviceAsksTheSystemForBoth() = runBlocking {
+        val scanner = shadowOf(adapter.bluetoothLeScanner)
+        val collector = scope.launch { central.scan(ScanFilter(services = listOf(service), orDevice = DEVICE)).collect { } }
+        await("the scan started") { scanner.activeScans.isNotEmpty() }
+
+        val filters = scanner.activeScans.single().scanFilters()
+
+        assertThat(filters.mapNotNull { it.serviceUuid?.uuid }).containsExactly(UUID.fromString(service.value))
+        assertThat(filters.mapNotNull { it.deviceAddress }).containsExactly(ADDRESS)
+        collector.cancel()
+    }
+
+    /** A CGM scans most of the time while it waits for its sensor: a pump's scan must not wait for the end of that one. */
+    @Test
+    fun twoScansRunSideBySideAndEachEndsAlone() = runBlocking {
+        val scanner = shadowOf(adapter.bluetoothLeScanner)
+        val cgm = scope.launch { central.scan(ScanFilter(namePrefix = "SENSOR")).collect { fail("not for the first scan: $it") } }
+        await("the first scan started") { scanner.scanCallbacks.size == 1 }
+        val found = CopyOnWriteArrayList<Advertisement>()
+        val pump = scope.launch { central.scan(ScanFilter(namePrefix = "PUMP")).collect { found += it } }
+        await("the second scan started") { scanner.scanCallbacks.size == 2 }
+
+        @Suppress("DEPRECATION")
+        scanner.scanCallbacks.forEach { it.onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(remote, null, -60, 0L)) }
+        await("the device found") { found.isNotEmpty() }
+
+        pump.cancel()
+        await("only the second scan stopped") { scanner.scanCallbacks.size == 1 }
+        assertThat(cgm.isActive).isTrue()
+        cgm.cancel()
+        await("both scans stopped") { scanner.scanCallbacks.isEmpty() }
     }
 
     /**
@@ -563,6 +651,33 @@ class AndroidBleCentralTest {
         assertThat(shadowOf(gatt).isClosed).isTrue()
     }
 
+    /** A Dexcom sensor bonds in the middle of its login. A discovery while the bond of the link before still runs fails. */
+    @Test
+    fun aConnectWaitsForABondThatRunsBeforeTheDiscovery() = runBlocking {
+        shadowOf(remote).setBondState(BluetoothDevice.BOND_BONDING)
+        val result = scope.async { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds, androidWaitForRunningBond = true)) }
+        val gatt = awaitGatt()
+        shadowOf(gatt).addDiscoverableService(BluetoothGattService(UUID.fromString(service.value), BluetoothGattService.SERVICE_TYPE_PRIMARY))
+        shadowOf(remote).simulateGattConnectionChange(BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED)
+        Thread.sleep(300)
+        assertThat(gatt.services).isEmpty()
+        assertThat(result.isActive).isTrue()
+
+        shadowOf(remote).setBondState(BluetoothDevice.BOND_BONDED)
+
+        assertThat(withTimeout(2.seconds) { result.await() } is BleResult.Ok).isTrue()
+        assertThat(gatt.services).isNotEmpty()
+    }
+
+    @Test
+    fun aBondOnALinkOverLeAsksForLe() = runBlocking {
+        shadowOf(remote).setBondState(BluetoothDevice.BOND_NONE)
+        shadowOf(remote).setCreatedBond(true)
+        connected(ConnectOptions(timeout = 5.seconds, androidBondOverLe = true))
+
+        assertThat(withTimeout(2.seconds) { readingCentral.bonding!!.createBond(DEVICE, 5.seconds) }).isEqualTo(BleResult.Ok(Unit))
+    }
+
     @Test
     fun aDeviceBondedBeforeIsOkAtOnce() = runBlocking {
         shadowOf(remote).setBondState(BluetoothDevice.BOND_BONDED)
@@ -596,8 +711,10 @@ class AndroidBleCentralTest {
     // ---- Helpers ------------------------------------------------------------------------------------------------
 
     /** Connected and discovered, with the service of a pump. */
-    private fun connected(): Pair<BleLink, BluetoothGatt> = runBlocking {
-        val result = scope.async { central.connect(DEVICE, ConnectOptions(timeout = 5.seconds)) }
+    private fun connected(options: ConnectOptions = ConnectOptions(timeout = 5.seconds)): Pair<BleLink, BluetoothGatt> = runBlocking {
+        val before = shadowOf(remote).bluetoothGatts.size
+        val result = scope.async { central.connect(DEVICE, options) }
+        await("a new GATT") { shadowOf(remote).bluetoothGatts.size > before }
         val gatt = awaitGatt()
         val pumpService = BluetoothGattService(UUID.fromString(service.value), BluetoothGattService.SERVICE_TYPE_PRIMARY)
         val notifying = BluetoothGattCharacteristic(UUID.fromString(notify.characteristic.value), BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0)
@@ -621,6 +738,21 @@ class AndroidBleCentralTest {
     private fun awaitGatt(): BluetoothGatt {
         await("a GATT") { shadowOf(remote).bluetoothGatts.isNotEmpty() }
         return shadowOf(remote).bluetoothGatts.last()
+    }
+
+    /**
+     * Android reports the link's parameters after each change, with a callback that is hidden in the SDK. True when the
+     * central then asks for the normal ones: the shadow keeps the last priority asked for, so it is set to another first.
+     */
+    private fun asksForNormal(gatt: BluetoothGatt, latency: Int): Boolean {
+        gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+        assertThat(shadowOf(gatt).connectionPriority).isEqualTo(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+        val callback = shadowOf(gatt).gattCallback
+        val int = Int::class.javaPrimitiveType
+        callback.javaClass.getMethod("onConnectionUpdated", BluetoothGatt::class.java, int, int, int, int)
+            .apply { isAccessible = true }
+            .invoke(callback, gatt, 48, latency, 600, BluetoothGatt.GATT_SUCCESS)
+        return shadowOf(gatt).connectionPriority == BluetoothGatt.CONNECTION_PRIORITY_BALANCED
     }
 
     /** Robolectric shows no started read, so give the operation a moment to reach the stack. */

@@ -72,6 +72,8 @@ class O5CentralConnectionTest {
             return BleResult.Ok(Unit)
         }
 
+        override suspend fun unsubscribe(characteristic: CharacteristicId, timeout: Duration): BleResult<Unit> = BleResult.Ok(Unit)
+
         override suspend fun write(characteristic: CharacteristicId, data: ByteArray, type: WriteType, timeout: Duration): BleResult<Unit> {
             did += "write ${name(characteristic)} $type ${data.toHex()}"
             return BleResult.Ok(Unit)

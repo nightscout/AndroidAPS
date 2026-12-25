@@ -21,6 +21,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelUuid
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -60,13 +61,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -130,8 +128,6 @@ class AndroidBleCentral(
      * A test makes it long to see what the broadcasts alone do.
      */
     internal var bondReadInterval: Duration = 100.milliseconds
-
-    private val scanning = Mutex()
 
     /**
      * The devices whose last link this app closed while it was up, until the system reports that link down. When its
@@ -203,12 +199,10 @@ class AndroidBleCentral(
      * Runs off the thread that collects it. Android's startScan waits until the system has registered the scanner, and
      * on a busy Bluetooth stack that takes seconds. A screen collects a scan on the main thread, so it waited there and
      * the app did not answer (ANR, Crashlytics 2026-11, on the Eversense pairing screen).
+     *
+     * Each scan has its own callback, so scans run side by side and the end of one does not touch the others.
      */
-    override fun scan(filter: ScanFilter): Flow<Advertisement> = flow {
-        scanning.withLock { emitAll(scanOnce(filter)) }
-    }.flowOn(Dispatchers.IO)
-
-    private fun scanOnce(filter: ScanFilter): Flow<Advertisement> = callbackFlow {
+    override fun scan(filter: ScanFilter): Flow<Advertisement> = callbackFlow {
         unavailable(scan = true)?.let { throw BleException(it) }
         val scanner = adapter?.bluetoothLeScanner ?: throw BleException(BleFailure(BleFailure.Kind.BLUETOOTH_OFF, message = "no scanner"))
         val callback = object : ScanCallback() {
@@ -238,7 +232,7 @@ class AndroidBleCentral(
                 aapsLogger.debug(LTag.PUMPBTCOMM, "BLE scan stop: ${e.message}")
             }
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     /**
      * The part of [filter] the system can check itself. Android stops a scan with no filter while the screen is off, so
@@ -250,11 +244,14 @@ class AndroidBleCentral(
             // No data: any data of this company matches.
             filter.manufacturerId?.let { setManufacturerData(it, ByteArray(0)) }
         }
-        return when {
+        val fields = when {
             filter.services.isNotEmpty()  -> filter.services.map { builder().setServiceUuid(ParcelUuid(UUID.fromString(it.value))).build() }
             filter.manufacturerId != null -> listOf(builder().build())
-            else                          -> null
+            else                          -> return null
         }
+        // The system takes a device that matches one filter of the list. A bad address cannot be a filter.
+        val device = filter.orDevice?.value?.takeIf { BluetoothAdapter.checkBluetoothAddress(it) } ?: return fields
+        return fields + SystemScanFilter.Builder().setDeviceAddress(device).build()
     }
 
     private fun advertisementOf(result: ScanResult): Advertisement {
@@ -285,10 +282,10 @@ class AndroidBleCentral(
         val remote = remote(device) ?: return notAnAddress(device)
         watchLinkEnds()
         awaitLastLinkDown(remote)
-        val connection = Connection(device)
+        val connection = Connection(device, options)
         liveConnections.add(connection)
         val result = try {
-            withTimeoutOrNull(options.timeout) { connection.open(remote, options) }
+            withTimeoutOrNull(options.timeout) { connection.open(remote) }
                 ?: BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT, message = "$device did not connect in ${options.timeout}"))
         } catch (e: CancellationException) {
             connection.release()
@@ -343,7 +340,7 @@ class AndroidBleCentral(
      * One [BluetoothGatt]: first the connect and the discovery, then the port of its [QueuedBleLink]. Android calls back
      * on its own threads; [QueuedBleLink] takes the ends from any thread.
      */
-    private inner class Connection(private val device: DeviceId) : BluetoothGattCallback(), BleLinkPort {
+    private inner class Connection(private val device: DeviceId, private val options: ConnectOptions) : BluetoothGattCallback(), BleLinkPort {
 
         private val lock = Any()
         @Volatile private var gatt: BluetoothGatt? = null
@@ -355,12 +352,19 @@ class AndroidBleCentral(
         /** The system reported the link down. */
         private var reportedDown = false
         @Volatile private var mtu = DEFAULT_MTU
+        /** See [ConnectOptions.androidNormalParameters]. Only on the thread of the callbacks. */
+        private var normalParametersAsked = 0
 
         /** Null when connected; else why not. */
         private val connected = CompletableDeferred<BleFailure?>()
         private val discovered = CompletableDeferred<BleFailure?>()
 
-        suspend fun open(remote: BluetoothDevice, options: ConnectOptions): BleResult<BleLink> {
+        /** A bond made now is made on this link, over LE: see [ConnectOptions.androidBondOverLe]. */
+        val bondsOverLe: Boolean get() = options.androidBondOverLe && synchronized(lock) { wasUp && !reportedDown }
+
+        fun isTo(address: String): Boolean = device.value == address
+
+        suspend fun open(remote: BluetoothDevice): BleResult<BleLink> {
             val gatt = remote.connectGatt(context, options.androidAutoConnect, this, BluetoothDevice.TRANSPORT_LE)
                 ?: return BleResult.Failed(BleFailure(BleFailure.Kind.REFUSED, message = "the system gave no GATT"))
             this.gatt = gatt
@@ -370,6 +374,8 @@ class AndroidBleCentral(
                 val bonded = bonding.createBond(device, options.timeout)
                 if (bonded is BleResult.Failed) return bonded
             }
+            // The outer time limit ends this wait too.
+            if (options.androidWaitForRunningBond) while (currentBondState(remote) == BondState.BONDING) delay(RUNNING_BOND_READ_INTERVAL)
             if (!gatt.discoverServices()) return BleResult.Failed(BleFailure(BleFailure.Kind.REFUSED, message = "the service discovery did not start"))
             discovered.await()?.let { return BleResult.Failed(it) }
             val link = QueuedBleLink(device, servicesOf(gatt), this, aapsLogger)
@@ -387,12 +393,26 @@ class AndroidBleCentral(
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED    -> {
                     synchronized(lock) { wasUp = true }
+                    if (options.androidAutoConnect) holdAwake()
                     connected.complete(null)
                 }
 
                 BluetoothProfile.STATE_DISCONNECTED ->
                     down(BleFailure(BleFailure.Kind.NO_LINK, status, "disconnected"), BleFailure(BleFailure.Kind.REFUSED, status, "disconnected while connecting"))
             }
+        }
+
+        /**
+         * Android reports the link's parameters after each change. Hidden in the SDK since API 26, so there is no
+         * `override`: Android calls it because it is the same method of [BluetoothGattCallback].
+         */
+        @Suppress("unused")
+        fun onConnectionUpdated(gatt: BluetoothGatt, interval: Int, latency: Int, timeout: Int, status: Int) {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "BLE $device: ${linkParametersText(interval, latency, timeout, status)}")
+            if (!options.androidNormalParameters || status != BluetoothGatt.GATT_SUCCESS || latency == 0) return
+            if (normalParametersAsked >= MAX_NORMAL_PARAMETER_REQUESTS) return
+            normalParametersAsked++
+            requestPriority(LinkPriority.BALANCED)
         }
 
         /** Bluetooth was switched off: the link is gone, whether Android reports it or not. */
@@ -485,9 +505,20 @@ class AndroidBleCentral(
             val cccd = target.getDescriptor(CCCD) ?: return false
             if (!gatt.setCharacteristicNotification(target, true)) return false
             val value = if (kind == Subscription.INDICATE) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE else BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) gatt.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
-            else writeDescriptorOnAndroid12(gatt, cccd, value)
+            return writeCccd(gatt, cccd, value)
         }
+
+        override fun startUnsubscribe(characteristic: CharacteristicId): Boolean {
+            val gatt = gatt ?: return false
+            val target = find(characteristic) ?: return false
+            val cccd = target.getDescriptor(CCCD) ?: return false
+            gatt.setCharacteristicNotification(target, false)
+            return writeCccd(gatt, cccd, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE)
+        }
+
+        private fun writeCccd(gatt: BluetoothGatt, cccd: BluetoothGattDescriptor, value: ByteArray): Boolean =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) gatt.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
+            else writeDescriptorOnAndroid12(gatt, cccd, value)
 
         override fun startMtu(wanted: Int): Boolean = gatt?.requestMtu(wanted) == true
 
@@ -515,6 +546,7 @@ class AndroidBleCentral(
             // Android keeps the physical link for a while: the next connect to this device waits for it (closedLinks).
             // A link the system reported down is gone already.
             if (stillUp) closedLinks.getOrPut(gatt.device.address) { CompletableDeferred() }
+            if (options.androidForgetServices) forgetServices(gatt)
             try {
                 gatt.disconnect()
             } catch (e: Exception) {
@@ -524,6 +556,15 @@ class AndroidBleCentral(
                 gatt.close()
             } catch (e: Exception) {
                 aapsLogger.debug(LTag.PUMPBTCOMM, "BLE $device: close: ${e.message}")
+            }
+        }
+
+        /** Not in the public API. */
+        private fun forgetServices(gatt: BluetoothGatt) {
+            try {
+                BluetoothGatt::class.java.getMethod("refresh").invoke(gatt)
+            } catch (e: Exception) {
+                aapsLogger.debug(LTag.PUMPBTCOMM, "BLE $device: the stored services stay: ${e.message}")
             }
         }
 
@@ -537,6 +578,46 @@ class AndroidBleCentral(
 
         private fun failureOf(status: Int): BleFailure? =
             if (status == BluetoothGatt.GATT_SUCCESS) null else BleFailure(BleFailure.Kind.REFUSED, status)
+    }
+
+    /**
+     * Keeps the processor awake for a moment after the system has made a background connect
+     * ([ConnectOptions.androidAutoConnect]). The phone or the watch may sleep then, and a sleeping processor stretches the
+     * waits of the discovery and the first messages (a wait of 500 ms took 27.7 s, field log of a Dexcom sensor
+     * 2026-08-26) until the device gives up. It ends by itself; a driver that needs longer takes its own.
+     */
+    private fun holdAwake() {
+        try {
+            context.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS::BleLinkUp")
+                .acquire(LINK_UP_WAKE_LOCK.inWholeMilliseconds)
+        } catch (e: Exception) {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "BLE wake lock: ${e.message}")
+        }
+    }
+
+    private fun currentBondState(remote: BluetoothDevice): BondState =
+        try {
+            bondStateOf(remote.bondState)
+        } catch (_: SecurityException) {
+            BondState.NONE
+        }
+
+    private fun bondStateOf(state: Int): BondState = when (state) {
+        BluetoothDevice.BOND_BONDED  -> BondState.BONDED
+        BluetoothDevice.BOND_BONDING -> BondState.BONDING
+        else                         -> BondState.NONE
+    }
+
+    private fun startBond(remote: BluetoothDevice): Boolean {
+        if (liveConnections.none { it.isTo(remote.address) && it.bondsOverLe }) return remote.createBond()
+        return try {
+            // Not in the public API. The public one lets Android choose between classic Bluetooth and LE.
+            BluetoothDevice::class.java.getMethod("createBond", Int::class.javaPrimitiveType).invoke(remote, BluetoothDevice.TRANSPORT_LE) == true || remote.createBond()
+        } catch (e: ReflectiveOperationException) {
+            aapsLogger.debug(LTag.PUMPBTCOMM, "BLE ${remote.address}: no bond over LE by name: ${e.message}")
+            remote.createBond()
+        }
     }
 
     private fun servicesOf(gatt: BluetoothGatt): GattServices =
@@ -642,7 +723,7 @@ class AndroidBleCentral(
                         when (state) {
                             BondState.BONDED  -> true
                             BondState.BONDING -> false // started before: wait for its end
-                            BondState.NONE    -> if (remote.createBond()) false else true.also { refused = true }
+                            BondState.NONE    -> if (startBond(remote)) false else true.also { refused = true }
                         }
                     } else state != BondState.BONDING
                 }
@@ -678,19 +759,6 @@ class AndroidBleCentral(
                 }
             }
         }
-
-        private fun currentBondState(remote: BluetoothDevice): BondState =
-            try {
-                bondStateOf(remote.bondState)
-            } catch (_: SecurityException) {
-                BondState.NONE
-            }
-
-        private fun bondStateOf(state: Int): BondState = when (state) {
-            BluetoothDevice.BOND_BONDED  -> BondState.BONDED
-            BluetoothDevice.BOND_BONDING -> BondState.BONDING
-            else                         -> BondState.NONE
-        }
     }
 
     private fun deviceOf(intent: Intent): BluetoothDevice? =
@@ -703,8 +771,19 @@ class AndroidBleCentral(
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         const val DEFAULT_MTU = 23
         const val ATT_HEADER = 3
+
+        /** Android can take the device's own parameters again after the discovery, so one request may not be enough. */
+        const val MAX_NORMAL_PARAMETER_REQUESTS = 3
+        val RUNNING_BOND_READ_INTERVAL = 100.milliseconds
+
+        /** The discovery and the subscriptions of a Dexcom sensor took 1.8 s on a Galaxy Watch 5. */
+        val LINK_UP_WAKE_LOCK = 6.seconds
     }
 }
+
+/** The link's parameters for the log. Android gives the interval in 1.25 ms and the time limit in 10 ms. */
+internal fun linkParametersText(interval: Int, latency: Int, timeout: Int, status: Int): String =
+    "link interval=${interval * 125 / 100.0}ms latency=$latency timeout=${timeout * 10}ms status=$status"
 
 /**
  * The manufacturer data blocks of a raw advertisement (`ScanRecord.getBytes`), in the order they came. Android's own
