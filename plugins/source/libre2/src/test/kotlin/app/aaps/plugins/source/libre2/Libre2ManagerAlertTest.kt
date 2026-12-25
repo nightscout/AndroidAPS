@@ -38,7 +38,7 @@ class Libre2ManagerAlertTest {
     @TempDir lateinit var dir: File
 
     private val now = 1_800_000_000_000L
-    private val emulator = Libre2Emulator(null) { now }
+    private val emulator = Libre2Emulator(null) { now }.also { it.control.setAgeOfLastReading(0L) }   // it runs already
 
     private val linkFactory = Libre2LinkFactory {
         object : Libre2Link {
@@ -60,7 +60,8 @@ class Libre2ManagerAlertTest {
         alerts = alerts,
         reader = EmulatedLibre2Reader(emulator),
         linkFactory = linkFactory,
-        algorithm = algorithm
+        algorithm = algorithm,
+        bluetooth = { true }
     )
 
     /** A paired sensor that ends in 30 minutes. */

@@ -135,11 +135,21 @@ class Libre2IntervalFilterTest {
         assertThat(kept).containsExactly(reading(0, 100), reading(30, 120)).inOrder()
     }
 
+    /** The time of a minute can move a little. Its value must not come a second time from the history. */
     @Test
-    fun backfillKeepsEverythingAtOneMinute() {
+    fun backfillFillsOnlyRealGapsAtOneMinute() {
         val filter = Libre2IntervalFilter()
         val history = listOf(reading(0, 100), reading(15, 110), reading(30, 120))
-        assertThat(filter.backfill(history, listOf(t0 + 15 * minute + 40_000L), 1)).containsExactlyElementsIn(history).inOrder()
+        val stored = (5..20).map { t0 + it * minute + 25_000L }
+        assertThat(filter.backfill(history, stored, 1)).containsExactly(reading(0, 100), reading(30, 120)).inOrder()
+    }
+
+    /** Stored while the phone clock was an hour ahead: it must not stop the values for an hour. */
+    @Test
+    fun aLastValueInTheFutureDoesNotBlock() {
+        val filter = Libre2IntervalFilter()
+        filter.knownStored(t0 + 60 * minute)
+        assertThat(filter.offer(reading(0, 100), 5)).isNotNull()
     }
 
     @Test

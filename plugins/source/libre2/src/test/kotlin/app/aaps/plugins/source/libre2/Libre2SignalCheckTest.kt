@@ -56,6 +56,13 @@ class Libre2SignalCheckTest {
     }
 
     @Test
+    fun framesThatCannotBeDecodedAreBadOnes() {
+        assertThat(check.onUndecoded()).isFalse()
+        check.onResult(bad(), warmup, fromScan = false)
+        assertThat(check.onUndecoded()).isTrue()
+    }
+
+    @Test
     fun badValuesDuringWarmupAreIgnored() {
         repeat(5) { check.onResult(bad(minute = 30), warmup, fromScan = false) }
         assertThat(check.onResult(bad(minute = 30), warmup, fromScan = true)).isFalse()

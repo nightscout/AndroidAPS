@@ -8,8 +8,11 @@ import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
+import app.aaps.plugins.source.libre2.nfc.NfcScan
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
+import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
+import app.aaps.plugins.source.libre2.ports.Libre2Tag
 import app.aaps.core.data.model.GV
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.configuration.Config
@@ -43,7 +46,7 @@ class Libre2ManagerConsentTest {
     @TempDir lateinit var dir: File
 
     private val now = 1_800_000_000_000L
-    private val emulator = Libre2Emulator(null) { now }
+    private val emulator = Libre2Emulator(null) { now }.also { it.control.setAgeOfLastReading(0L) }   // it runs already
 
     private val persistenceLayer: PersistenceLayer = mock {
         onBlocking { getBgReadingsDataFromTimeToTime(any(), any(), any()) } doReturn emptyList()
@@ -64,6 +67,18 @@ class Libre2ManagerConsentTest {
         }.also { links += it }
     }
 
+    private var refusePairing = false
+
+    /** The emulated reader. With [refusePairing] the sensor is read, but does not take the pairing, as a real one can. */
+    private val reader = object : Libre2SensorReader {
+        private val real = EmulatedLibre2Reader(emulator)
+        override fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan =
+            real.scan(tag, enableStreaming, allowActivation, nowMillis).let {
+                if (!refusePairing) it
+                else NfcScan(it.uid, it.info, it.generation, it.family, it.activationCommand, it.warmupMinutes, it.wearMinutes, it.fram, it.activated, streaming = null, it.needsActivation)
+            }
+    }
+
     private val manager by lazy {
         Libre2Manager(
             dateUtil = mock<DateUtil> { on { now() } doReturn now },
@@ -71,9 +86,10 @@ class Libre2ManagerConsentTest {
             persistenceLayer = persistenceLayer,
             store = Libre2SensorStore(mock<Context> { on { filesDir } doReturn dir }, mock<Config>()),
             alerts = mock<Alerts>(),
-            reader = EmulatedLibre2Reader(emulator),
+            reader = reader,
             linkFactory = linkFactory,
-            algorithm = EmulatedLibre2Algorithm(emulator)
+            algorithm = EmulatedLibre2Algorithm(emulator),
+            bluetooth = { true }
         )
     }
 
@@ -121,6 +137,25 @@ class Libre2ManagerConsentTest {
         assertThat(emulator.control.state().pairings).isEqualTo(1)
         assertThat(manager.sensors.value.map { it.serial }).containsExactly(outcome.serial)
         assertThat(manager.sensors.value.single().streamingEnabled).isTrue()
+    }
+
+    @Test
+    fun aPairingTheSensorDidNotTakeIsReportedAndCanBeTriedAgain() {
+        manager.setActive(true)
+        val asked = scan(consent = null) as Libre2ScanOutcome.NeedsConsent
+
+        refusePairing = true
+        val failed = scan(asked.consent) as Libre2ScanOutcome.Success
+        assertThat(failed.pairingFailed).isTrue()
+        assertThat(manager.sensors.value.single().streamingEnabled).isFalse()
+
+        refusePairing = false
+        val paired = scan(asked.consent) as Libre2ScanOutcome.Success
+        assertThat(paired.pairingFailed).isFalse()
+        assertThat(paired.streaming).isTrue()
+
+        // A plain read of a paired sensor tries no pairing, so none has failed.
+        assertThat((scan(consent = null) as Libre2ScanOutcome.Success).pairingFailed).isFalse()
     }
 
     @Test

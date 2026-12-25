@@ -8,17 +8,20 @@
         android:usesPermissionFlags="neverForLocation" />
 
     <application>
-        <!-- Holding the sensor to the phone opens the app on the Libre 2 screen. -->
-        <activity
-            android:name="app.aaps.ComposeMainActivity"
-            android:exported="true">
+        <!-- Holding the sensor to the phone opens the app on the Libre 2 screen. Off until Libre 2 is the BG source:
+             see Libre2NfcEntry. An alias, so the main activity itself never takes NFC tags. -->
+        <activity-alias
+            android:name="app.aaps.plugins.source.libre2.NfcEntry"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity="app.aaps.ComposeMainActivity">
             <intent-filter>
                 <action android:name="android.nfc.action.TECH_DISCOVERED" />
             </intent-filter>
             <meta-data
                 android:name="android.nfc.action.TECH_DISCOVERED"
                 android:resource="@xml/libre2_nfc_tech" />
-        </activity>
+        </activity-alias>
     </application>
 
     <uses-feature

@@ -20,8 +20,8 @@ class Libre2AlertRulesTest {
     private val end = Libre2Expiry.endMillis(running)!!
     private val now = end - 2 * 24 * hour
 
-    private fun kinds(sensors: List<Libre2Sensor>, lastFrames: Map<String, Long> = emptyMap(), at: Long = now) =
-        Libre2AlertRules.wanted(sensors, lastFrames, at).map { it.kind to it.serial }
+    private fun kinds(sensors: List<Libre2Sensor>, lastGood: Map<String, Long> = emptyMap(), at: Long = now) =
+        Libre2AlertRules.wanted(sensors, lastGood, at).map { it.kind to it.serial }
 
     @Test
     fun aGoodSensorHasNoAlert() {
@@ -57,9 +57,21 @@ class Libre2AlertRulesTest {
         val other = sensor("B", start = running.start + 3 * 24 * 3600)
         assertThat(kinds(listOf(broken, other), mapOf("B" to now - minute))).isEmpty()
         // A sensor that has not sent for longer does not count.
-        assertThat(kinds(listOf(broken, other), mapOf("B" to now - Libre2Expiry.RECENT_FRAME_MS))).containsExactly(
+        assertThat(kinds(listOf(broken, other), mapOf("B" to now - Libre2Expiry.RECENT_VALUE_MS))).containsExactly(
             Libre2AlertKind.SENSOR_ERROR to "A", Libre2AlertKind.PAIRING_LOST to "A"
         )
+    }
+
+    /** The user has put on the next sensor, and it warms up: there is nothing more to do for the old one. */
+    @Test
+    fun noErrorWhenANewerSensorIsPaired() {
+        val broken = sensor("A", errorSince = now - hour, pairingLostAt = now - hour)
+        val next = sensor("B", start = running.start + 3 * 24 * 3600, state = 2).copy(address = "00:11:22:33:44:55")
+        assertThat(kinds(listOf(broken, next))).isEmpty()
+        // Not when the next one cannot give values, or when it is the older one.
+        assertThat(kinds(listOf(broken, next.copy(address = null)))).hasSize(2)
+        assertThat(kinds(listOf(broken, next.copy(sensorState = 5)))).hasSize(2)
+        assertThat(kinds(listOf(broken, next.copy(start = running.start - 3600)))).hasSize(2)
     }
 
     @Test

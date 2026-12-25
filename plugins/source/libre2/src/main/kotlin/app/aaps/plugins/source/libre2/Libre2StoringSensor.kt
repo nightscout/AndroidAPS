@@ -28,7 +28,7 @@ class Libre2StoringSensor(initial: String?, lastGood: Map<String, Long>, initial
         /** [Libre2StoringSensor.serial] stores. */
         data object Store : Decision
 
-        /** The sensor takes over from [previous] (null when no sensor stored before). */
+        /** The sensor can take over from [previous] (null when no sensor stored before), see [switchTo]. */
         data class Switch(val previous: String?) : Decision
 
         /** Another sensor stores. The values of this one are not stored. */
@@ -39,7 +39,7 @@ class Libre2StoringSensor(initial: String?, lastGood: Map<String, Long>, initial
     var serial: String? = initial
         private set
 
-    /** Values of [serial] at or before this time are not stored. 0 when no sensor stored before it. */
+    /** Values of [serial] at or before this time are not stored. 0 when there was no value before it. */
     var storingFrom: Long = initialStoringFrom
         private set
 
@@ -58,9 +58,17 @@ class Libre2StoringSensor(initial: String?, lastGood: Map<String, Long>, initial
         lastGood[serial] = now
     }
 
-    /** Sets [storingFrom] after a [Decision.Switch]: the time of the last value that the sensor before stored. */
-    fun storeFrom(time: Long) {
-        storingFrom = time
+    /**
+     * Makes [serial] the storing sensor after a [Decision.Switch]. Call it only when the database write has worked: after
+     * a failed write the next value decides again, and nothing of the switch is lost.
+     *
+     * @param from the new [storingFrom]: the time of the last value that is stored already, 0 when there is none.
+     */
+    fun switchTo(serial: String, from: Long, now: Long) {
+        this.serial = serial
+        storingFrom = from
+        // It gives values now, so it must not count as stopped before its next good value is noted.
+        lastGood[serial] = maxOf(lastGood[serial] ?: 0L, now)
     }
 
     /** Forgets a removed sensor. */
@@ -68,15 +76,15 @@ class Libre2StoringSensor(initial: String?, lastGood: Map<String, Long>, initial
         lastGood -= serial
     }
 
-    /** Decides whether the values of [candidate] are stored, and switches to it when the storing sensor stopped. */
-    fun decide(candidate: Libre2Sensor, sensors: List<Libre2Sensor>, now: Long): Decision {
+    /**
+     * Decides whether the values of [candidate] are stored, or whether it takes over because the storing sensor stopped.
+     * Changes nothing: see [switchTo]. A sensor takes over from another one only with [hasGoodValue]: a sensor in its
+     * warm-up has nothing to store yet.
+     */
+    fun decide(candidate: Libre2Sensor, sensors: List<Libre2Sensor>, now: Long, hasGoodValue: Boolean): Decision {
         val current = serial
         if (current == candidate.serial) return Decision.Store
-        if (current != null && !stopped(sensors.find { it.serial == current }, now)) return Decision.NotStoring(current)
-        serial = candidate.serial
-        storingFrom = 0L
-        // It gives values now, so it must not count as stopped before its next good value is noted.
-        lastGood[candidate.serial] = maxOf(lastGood[candidate.serial] ?: 0L, now)
+        if (current != null && (!hasGoodValue || !stopped(sensors.find { it.serial == current }, now))) return Decision.NotStoring(current)
         return Decision.Switch(current)
     }
 

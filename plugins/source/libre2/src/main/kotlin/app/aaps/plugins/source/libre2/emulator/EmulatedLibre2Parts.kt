@@ -111,14 +111,14 @@ class EmulatedLibre2Algorithm(private val emulator: Libre2Emulator) : Libre2Algo
     override fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result? {
         val (uid, minute) = EmulatedLibre2Format.readFram(fram) ?: return null
         val sensor = emulator.sensorFor(uid) ?: return null
-        return result(sensor, minute, Libre2Emulator.scanMinutes(minute))
+        return result(sensor, minute, Libre2Emulator.historyOfScan(minute))
     }
 
     override fun processStream(uid: ByteArray, info: ByteArray, frame: ByteArray, state: ByteArray?, nowMillis: Long, plaintext: Boolean): Libre2Result? {
         val (frameUid, minute) = EmulatedLibre2Format.readFrame(frame) ?: return null
         if (!frameUid.contentEquals(uid)) return null
         val sensor = emulator.sensorFor(uid) ?: return null
-        return result(sensor, minute, Libre2Emulator.frameMinutes(minute))
+        return result(sensor, minute, Libre2Emulator.historyOfFrame(minute))
     }
 
     override fun streamingUnlockPayload(uid: ByteArray, info: ByteArray, enableCode: Int, count: Int): ByteArray =

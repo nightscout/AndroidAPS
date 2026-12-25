@@ -41,7 +41,7 @@ class Libre2SensorStoreTest {
             storing = "0M0001",
             storingFrom = 4_000L,
             lastGood = mapOf("0M0001" to 1_000L, "0M0002" to 2_000L),
-            lastFrame = mapOf("0M0001" to 3_000L),
+            times = mapOf("0M0001" to Libre2SensorTime(3_000L, late = 1, done = setOf(30, 15)), "0M0002" to Libre2SensorTime(5L)),
             removedStarts = mapOf("0M0003" to 500_000_000L),
             endingNotified = setOf("0M0001", "0M0002")
         )
@@ -63,7 +63,7 @@ class Libre2SensorStoreTest {
     fun theLinksFileIsNotLoadedAsASensor() {
         val sensor = Libre2Sensor(uid = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8), info = byteArrayOf(9, 8, 7, 6, 5, 4), generation = 1, serial = "0M0001")
         store().save(sensor)
-        store().saveLinks(Libre2Links(storing = "0M0001", lastFrame = mapOf("0M0001" to 3_000L)))
+        store().saveLinks(Libre2Links(storing = "0M0001", lastGood = mapOf("0M0001" to 3_000L)))
 
         assertThat(store().loadAll()).containsExactly(sensor)
     }
@@ -115,27 +115,6 @@ class Libre2SensorStoreTest {
         assertThat(store.loadAll()).containsExactly(second)
         assertThat(store.loadState(first)).isNull()
         assertThat(store.loadState(second)).isEqualTo(byteArrayOf(4, 5, 6))
-    }
-
-    @Test
-    fun migratesTheExistingSensorAndStateWithoutLosingAnotherSensor() {
-        val first = Libre2Sensor(uid = ByteArray(8), info = ByteArray(6), generation = 1, serial = "X", unlockCount = 7)
-        val second = first.copy(uid = ByteArray(8) { 1 }, serial = "Y")
-        val store = store()
-        store.save(first)
-        store.saveState(first, byteArrayOf(1, 2, 3))
-        val files = File(dir, "libre2")
-        assertThat(File(files, "0000000000000000.properties").renameTo(File(files, "sensor.properties"))).isTrue()
-        assertThat(File(files, "0000000000000000.bin").renameTo(File(files, "state.bin"))).isTrue()
-        store.save(second)
-        store.saveState(second, byteArrayOf(4, 5, 6))
-
-        assertThat(store.loadAll()).containsExactly(first, second)
-        assertThat(store.loadState(first)).isEqualTo(byteArrayOf(1, 2, 3))
-        assertThat(store.loadState(second)).isEqualTo(byteArrayOf(4, 5, 6))
-        assertThat(File(files, "sensor.properties").exists()).isFalse()
-        assertThat(File(files, "state.bin").exists()).isFalse()
-        assertThat(store().loadAll()).containsExactly(first, second)
     }
 
     @Test

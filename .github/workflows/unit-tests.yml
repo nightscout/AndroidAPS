@@ -139,6 +139,13 @@ jobs:
             testFullDebugUnitTest testDebugUnitTest jvmTest testAndroidHostTest :desktop:shell:test \
             2>&1 | tee unit-tests.log
 
+      # The unit suite does not build native code, so a C++ error in the Libre 2 decoding would only show up when somebody
+      # builds an APK. The two versions are the ones in plugins/source/libre2/build.gradle.kts.
+      - name: Build the Libre 2 native code
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" "cmake;3.22.1"
+          ./gradlew --console=plain --no-daemon :plugins:source:libre2:externalNativeBuildDebug
+
       # A separate invocation on purpose: running a compile task and jacocoAllDebugReport together
       # trips Gradle's implicit-dependency validation on `:core:data`'s jvm classes and fails the
       # build before the report is written.

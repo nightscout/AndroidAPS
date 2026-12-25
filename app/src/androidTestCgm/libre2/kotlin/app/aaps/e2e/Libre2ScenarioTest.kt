@@ -1,5 +1,6 @@
 package app.aaps.e2e
 
+import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.plugins.source.libre2.Libre2Consent
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertKind
@@ -25,6 +26,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -32,9 +34,8 @@ import kotlin.time.Duration.Companion.minutes
  * The CGM scenarios with the emulated FreeStyle Libre 2. The user pairs a sensor with an NFC scan, and scans again to
  * repair the pairing or to start a new sensor.
  *
- * A Libre 2 sends one value each minute and keeps a short history: a Bluetooth frame has 6 older minutes and the last
- * quarter hours, a scan the last 15 minutes and the quarter hours of 8 hours. So a minute is "given out" only when it
- * was in a frame or a scan (`Libre2Emulator.givenOut`). Some scenarios are changed for that or for the one storing
+ * A Libre 2 sends one value each minute, and its history has only a value each 15 minutes. So a minute is "given out" only
+ * when a frame or a scan brought it (`Libre2Emulator.givenOut`). Some scenarios are changed for that or for the one storing
  * sensor, see their KDoc.
  */
 @RunWith(AndroidJUnit4::class)
@@ -83,8 +84,8 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
     }
 
     /**
-     * The phone is away for two minutes. No frame was sent for them, but the frames after it have them in their trend
-     * (2 and 4 minutes back): AAPS gets them from there.
+     * The phone is away for two minutes. A Libre 2 does not send them again, so the gap stays, and the values go on after
+     * it. A quarter hour in a longer gap comes from the history 17 minutes later: `Libre2ManagerStoringTest` has that.
      */
     @Test
     override fun outOfRangeAndBackFillsTheGap() {
@@ -99,19 +100,17 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
         scenario.awaitTrue("the sensor measures two minutes the phone does not get", MINUTES_3_MS) { emulator.sensorMinute() >= last + MISSED + 1 }
         scenario.control.setOutOfRange(false)
 
-        scenario.awaitTrue("frames for the minutes after the gap", MINUTES_8_MS) { emulator.sensorMinute() >= last + MISSED + RECOVERY_MINUTES }
+        scenario.awaitTrue("frames after the gap", MINUTES_5_MS) { emulator.sensorMinute() >= last + MISSED + AFTER_MINUTES }
         scenario.awaitNewReading()
         val given = scenario.control.state().readings.map { it.atMs }
-        for (missed in 1..MISSED)
-            assertWithMessage("minute $missed of the gap is in a later frame").that(given).contains(emulator.timeOfMinute(last + missed))
+        assertWithMessage("the second minute of the gap").that(given).doesNotContain(emulator.timeOfMinute(last + MISSED))
         scenario.checkNoGap()
         scenario.checkReadings()
         scenario.checkStillPaired()
     }
 
     /**
-     * One frame is lost on the way. The Libre 2 does not send it again: the frame 2 minutes later has it in its trend.
-     * The link stays up.
+     * One frame is lost on the way. The Libre 2 does not send it again, so AAPS never gets that minute. The link stays up.
      */
     @Test
     override fun aLostAnswerKeepsTheLink() {
@@ -123,10 +122,10 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
 
         check(scenario.control.loseAnswer(EmulatedCgmRequest.READING)) { "The emulator cannot lose a frame" }
         val lost = emulator.sensorMinute() + 1
-        scenario.awaitTrue("the frame 2 minutes after the lost one", MINUTES_5_MS) { emulator.sensorMinute() >= lost + 2 }
+        scenario.awaitTrue("frames after the lost one", MINUTES_5_MS) { emulator.sensorMinute() >= lost + 2 }
         scenario.awaitNewReading()
 
-        assertWithMessage("the lost minute is in a later frame").that(scenario.control.state().readings.map { it.atMs }).contains(emulator.timeOfMinute(lost))
+        assertWithMessage("the lost minute").that(scenario.control.state().readings.map { it.atMs }).doesNotContain(emulator.timeOfMinute(lost))
         scenario.checkNoGap()
         scenario.checkReadings()
         assertWithMessage("links").that(scenario.control.state().links).isEqualTo(links)
@@ -172,18 +171,16 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
 
     private companion object {
 
-        /** Minutes the phone misses. Both are 2 and 4 minutes back in later frames. */
+        /** Minutes the phone misses. */
         const val MISSED = 2
 
-        /** Enough frames after the gap for each missed minute to be in one of them twice. */
-        const val RECOVERY_MINUTES = 6
+        const val AFTER_MINUTES = 3
 
         /** Frames of the new sensor that AAPS gets before the check: each must not record a sensor change. */
         const val WARMUP_FRAMES = 2
 
         const val MINUTES_3_MS = 180_000L
         const val MINUTES_5_MS = 300_000L
-        const val MINUTES_8_MS = 480_000L
     }
 }
 
@@ -195,12 +192,15 @@ private class Libre2UnderTest : CgmUnderTest {
     override val readingInterval: Duration = 1.minutes
 
     /**
-     * A Libre 2 keeps the last 15 minutes and the quarter hours. AAPS gets every minute the sensor gave out, but there
-     * are not one per minute in the history. The last hours always have more than 8 quarter hours.
+     * The history of a Libre 2 has only the quarter hours, not a value per minute. The first scan gives 31 of them.
      */
     override fun readingsIn(history: Duration): Int = 8
 
     override fun control(): CgmEmulatorControl = emulator().control
+
+    override fun forgetSavedEmulator(context: Context) {
+        File(context.filesDir, Libre2Emulator.SAVE_FILE).delete()
+    }
 
     /** The first scan activates the sensor if it is new, and pairs it. Every value is stored: the reading interval is 1 minute. */
     override fun pair(scenario: CgmScenario) {

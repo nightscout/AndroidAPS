@@ -32,7 +32,7 @@ object Libre2Readings {
      */
     const val MIN_MGDL = 40
     const val MAX_MGDL = 500
-    /** A time this far ahead of the phone is still accepted (acceptance B1 allows 2 minutes). */
+    /** A sensor start this far ahead of the phone is still accepted. */
     const val MAX_FUTURE_MS = 60_000L
     /** The loop's doubled-value guard rejects gaps of 20 seconds or less. */
     const val MIN_SPACING_MS = 20_000L
@@ -48,9 +48,6 @@ object Libre2Readings {
             }
         }
     }
-
-    /** When the time from the sensor start is further than this from now, we use now instead. */
-    private const val MAX_CLOCK_DIFF = 15 * 60 * 1000L
 
     fun trend(code: Int): TrendArrow = when (code) {
         1    -> TrendArrow.SINGLE_DOWN
@@ -72,31 +69,19 @@ object Libre2Readings {
         startAlgorithmSecs.takeIf { it > 0 }?.let { startMillis(it) }?.takeIf { it <= nowMillis + MAX_FUTURE_MS }
 
     /**
-     * The current reading and the valid history points, oldest first.
-     *
-     * Times come from the sensor start plus the sensor minute. That gives the same time for the
-     * same point on every scan, which the database needs to find duplicates. When that time does
-     * not fit the phone clock, the current reading is put at [nowMillis] and history is counted back
-     * from it.
+     * The current reading and the valid history points, oldest first. [time] gives each sensor minute its phone time: the
+     * current value is never in the future (acceptance B1), see [Libre2SensorTime.seen].
      */
-    fun from(result: Libre2Result, nowMillis: Long, withHistory: Boolean): Libre2ReadingSet {
+    fun from(result: Libre2Result, time: Libre2SensorTime): Libre2ReadingSet {
         if (result.status != 0) return Libre2ReadingSet(emptyList(), null)
-        val fromStart = result.start > 0 && abs(startMillis(result.start) + result.minute * 60_000L - nowMillis) <= MAX_CLOCK_DIFF
-        fun timeOf(minute: Int): Long =
-            if (fromStart) startMillis(result.start) + minute * 60_000L
-            else nowMillis - (result.minute - minute) * 60_000L
-
-        fun notAhead(reading: Libre2Reading) = reading.timestamp <= nowMillis + MAX_FUTURE_MS
-        // A current value whose time is too far ahead is dropped. The newest history point must not take its place:
-        // it is older, and it has no trend.
-        val current = Libre2Reading(timeOf(result.minute), result.glucose, trend(result.trend))
-            .takeIf { result.hasGlucose && inRange(result.glucose) && notAhead(it) }
-        val history = if (!withHistory) emptyList() else result.history
-            .filter { it.isValid && it.minute < result.minute && inRange(it.glucose) }
+        // A history point never takes the place of a missing current value: it is older, and it has no trend.
+        val current = Libre2Reading(time.timeOf(result.minute), result.glucose, trend(result.trend))
+            .takeIf { result.hasGlucose && inRange(result.glucose) }
+        val history = result.history
+            .filter { it.isValid && it.minute < result.minute && it.minute !in time.done && inRange(it.glucose) }
             .sortedBy { it.minute }
-            .map { Libre2Reading(timeOf(it.minute), it.glucose, TrendArrow.NONE) }
-            .filter { notAhead(it) }
-            .distinctBy { it.timestamp }
+            .distinctBy { it.minute }
+            .map { Libre2Reading(time.timeOf(it.minute), it.glucose, TrendArrow.NONE) }
         return Libre2ReadingSet(history, current)
     }
 

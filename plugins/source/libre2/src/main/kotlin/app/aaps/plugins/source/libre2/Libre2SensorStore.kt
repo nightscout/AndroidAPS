@@ -96,9 +96,9 @@ data class Libre2Sensor(
  * @property storing the serial of the sensor whose values are stored (see [Libre2StoringSensor]).
  * @property storingFrom values of [storing] at or before this phone time are not stored, see
  *   [Libre2StoringSensor.storingFrom].
- * @property lastGood the phone time of the last good value of each sensor.
- * @property lastFrame the phone time of the last Bluetooth frame of each sensor, so the alerts after a restart know which
- *   sensor still sends.
+ * @property lastGood the phone time of the last good value of each sensor, so the alerts after a restart know which
+ *   sensor still gives values.
+ * @property times the clock of each sensor, see [Libre2SensorTime].
  * @property removedStarts the start (algorithm seconds) of each sensor the user removed. When the user scans it again,
  *   the start stays the same. A start made again from the scan can differ by up to 59 seconds, and then every value
  *   and the sensor change would be stored a second time (acceptance B4, B5).
@@ -109,7 +109,7 @@ data class Libre2Links(
     val storing: String? = null,
     val storingFrom: Long = 0L,
     val lastGood: Map<String, Long> = emptyMap(),
-    val lastFrame: Map<String, Long> = emptyMap(),
+    val times: Map<String, Libre2SensorTime> = emptyMap(),
     val removedStarts: Map<String, Long> = emptyMap(),
     val endingNotified: Set<String> = emptySet()
 )
@@ -130,17 +130,6 @@ class Libre2SensorStore(private val context: Context, private val config: Config
 
     @Synchronized
     fun loadAll(): List<Libre2Sensor> {
-        val legacySensor = File(dir, "sensor.properties")
-        if (legacySensor.exists()) {
-            val sensor = readSensor(legacySensor)
-            save(sensor)
-            val legacyState = File(dir, "state.bin")
-            if (legacyState.exists()) {
-                saveState(sensor, legacyState.readBytes())
-                check(legacyState.delete()) { "Could not remove old Libre state" }
-            }
-            check(legacySensor.delete()) { "Could not remove old Libre sensor" }
-        }
         if (!dir.exists()) return emptyList()
         // Each sensor has its own properties file. The links file is in the same folder, but it is not a sensor.
         return (dir.listFiles { file -> file.extension == "properties" && file.name != LINKS_FILE } ?: throw IOException("Could not read Libre sensors"))
@@ -221,9 +210,11 @@ class Libre2SensorStore(private val context: Context, private val config: Config
         val p = Properties().apply { runCatching { file.inputStream().use { load(it) } } }
         fun times(prefix: String) = p.stringPropertyNames().filter { it.startsWith(prefix) }
             .mapNotNull { key -> p.getProperty(key).toLongOrNull()?.let { key.removePrefix(prefix) to it } }.toMap()
+        val sensorTimes = p.stringPropertyNames().filter { it.startsWith("time.") }
+            .mapNotNull { key -> Libre2SensorTime.read(p.getProperty(key))?.let { key.removePrefix("time.") to it } }.toMap()
         return Libre2Links(
             storing = p.getProperty("storing"), storingFrom = p.getProperty("storingFrom")?.toLongOrNull() ?: 0L,
-            lastGood = times("lastGood."), lastFrame = times("lastFrame."), removedStarts = times("removedStart."),
+            lastGood = times("lastGood."), times = sensorTimes, removedStarts = times("removedStart."),
             endingNotified = p.getProperty("endingNotified")?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
         )
     }
@@ -235,7 +226,7 @@ class Libre2SensorStore(private val context: Context, private val config: Config
         p.setProperty("storingFrom", links.storingFrom.toString())
         if (links.endingNotified.isNotEmpty()) p.setProperty("endingNotified", links.endingNotified.joinToString(","))
         links.lastGood.forEach { (serial, time) -> p.setProperty("lastGood.$serial", time.toString()) }
-        links.lastFrame.forEach { (serial, time) -> p.setProperty("lastFrame.$serial", time.toString()) }
+        links.times.forEach { (serial, time) -> p.setProperty("time.$serial", time.write()) }
         links.removedStarts.forEach { (serial, start) -> p.setProperty("removedStart.$serial", start.toString()) }
         val out = ByteArrayOutputStream()
         p.store(out, null)

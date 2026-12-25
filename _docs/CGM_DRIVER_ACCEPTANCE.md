@@ -212,11 +212,12 @@ Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-15 (`:plugins:source:
 
 Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugins:source:libre2`, branch `libre2plus`):
 
-- **B3:** a reading gets the time of the sensor start plus its sensor minute. When that time is more than 15 minutes
-  from the phone clock, the driver uses the phone time instead (`Libre2Readings.from`), so then it is not the sensor's
-  time.
+- **B3:** a reading gets the time of its sensor minute on a clock that the driver keeps for each sensor
+  (`Libre2SensorTime`). It starts with the sensor start and follows the phone clock in small steps, because the clock of
+  the sensor drifts. After a big difference (a changed phone clock, or a long time without a link) it takes the phone
+  time at once. So history values from a long gap can be some minutes off.
 - **D6:** pairing is an NFC scan, not the shared wizard steps. The NFC pairing gives the Bluetooth address, so the
-  driver normally does not scan: it calls `connectGatt` with `autoConnect = true` to that address. Only without a known
+  driver normally does not scan for it: it calls `connectGatt` with `autoConnect = true` to that address. Only without a known
   address does it scan, by the name (which holds the serial) and by the address, never by a service. When Bluetooth is
   off, the link tries again every 60 seconds and does not end.
 - **D7:** the driver makes no bond, so there is no bond to remove.
@@ -236,26 +237,29 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
 - **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
   in for that client and the sensor together: `EmulatedLibre2Link` has only one rule of `Libre2BleManager`, the 2
   refused unlocks before "pairing lost". It waits a fixed 5 seconds before a new link. It has no back-off
-  (`Libre2Backoff`), no wait after a link that this app closed (`Libre2RelinkWait`), and no "status 19 after the data
-  enable" rule. So the scenarios do not run `Libre2BleManager`, and its rules have only their JVM tests. S4
-  `bluetoothOffAndOn` is not built.
-- **T3:** `Libre2ManagerConsentTest` runs the real `Libre2Manager` against the emulator on the JVM, but only the NFC
-  part: the Bluetooth link is a stub. The JVM tests cover the other parts (readings, interval, storing sensor, signal
-  check, expiry, alert rules, store).
+  (`Libre2Backoff`), no wait after a link that this app closed (`Libre2RelinkWait`), no "status 19 after the data
+  enable" rule, no count of refused gen 2 logins (`Libre2LoginFailures`) and no wake alarm (`Libre2Timers`,
+  `Libre2WakeAlarm`). So the scenarios do not run `Libre2BleManager`, and its rules have only their JVM tests. The gen 2
+  login count and the wake alarm did not run with a real sensor yet. S4 `bluetoothOffAndOn` is not built.
+- **T3:** `Libre2ManagerConsentTest` and `Libre2ManagerStoringTest` run the real `Libre2Manager` against the emulator on
+  the JVM: the NFC part, and what is stored from scans and frames. The Bluetooth link is a stub. The JVM tests cover the
+  other parts (readings, sensor clock, interval, storing sensor, signal check, expiry, alert rules, store).
 - **K1-K3:** Android only, a plain Android library: NFC, the GATT client and the JNI library have no iOS side. Moving
   the logic to commonMain is later work.
 - **E2:** the emulator (`app.aaps.plugins.source.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
   NFC and Bluetooth layouts that xDrip+ and Juggluco document. On 2026-12-15 all of it was checked against a real
   FreeStyle Libre 2 Plus (EU) sensor and matched: the reading each minute and the warm-up, what an NFC scan gives, which
   minutes a Bluetooth frame carries (2, 4, 6, 7, 12 and 15 minutes back, and the last 3 quarter hours), the unlock, and
-  a failed sensor.
+  a failed sensor. The decoding uses the trend minutes, but does not give them out: AAPS gets the newest minute, and the
+  quarter hours that are 17 minutes old or more (a frame has the newest one, a scan 31). The emulator gives the same.
 - **S1:** `fullRun` makes no calibration (see S7). A sensor can be removed on its screen, but `fullRun` does not end
   with that.
 - **S2 and S4, changed:** a Libre 2 keeps only a short history, so a minute counts as given out only when it was in a
-  frame or a scan. `CgmUnderTest.readingsIn` is 8 for a Libre 2, against 30 for the G7 (2.5 hours at 5 minutes): a
-  Libre 2 keeps the last 15 minutes and then one value each quarter hour, so `checkNoGap` can only expect the 8 or more
-  quarter hours that are always in the last 2.5 hours. `outOfRangeAndBackFillsTheGap` and `aLostAnswerKeepsTheLink` are its own versions: the missed
-  minutes come in the trend of later frames. A Libre 2 does not answer a request, so there is no lost history answer.
+  frame or a scan that reached the phone. `CgmUnderTest.readingsIn` is 8 for a Libre 2, against 30 for the G7 (2.5 hours
+  at 5 minutes): the history has one value each quarter hour, so `checkNoGap` can only expect the 8 or more quarter hours
+  that are always in the last 2.5 hours. `outOfRangeAndBackFillsTheGap` and `aLostAnswerKeepsTheLink` are its own
+  versions: the missed minutes stay missing, and the values go on after them. A longer gap gets its quarter hours
+  (`Libre2ManagerStoringTest`). A Libre 2 does not answer a request, so there is no lost history answer.
 - **S6:** the driver raises its alert after 3 bad values in a row, with no other wait.
 - **S7:** `CalibrationMode.AAPS`: a Libre 2 is calibrated in the factory and takes no calibration. Both tests are
   `@Ignore`d with that reason.
@@ -266,16 +270,17 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   shared test. But the sensor change is not recorded at the scan: only one Libre 2 stores, and the new sensor takes
   over when it gives values and the failed one has stopped. The new sensor is in its 60 minute warmup, so its sensor
   change comes after the warmup, at its insertion time. The Libre 2 version checks that two frames in the warmup
-  record no sensor change. The takeover has JVM tests (`Libre2StoringSensorTest`), but no test checks the sensor
-  change that the takeover records.
+  record no sensor change. The takeover and its sensor change have JVM tests (`Libre2StoringSensorTest`,
+  `Libre2ManagerStoringTest`).
 - **`appKilledAndStartedAgain`, changed:** run 1 waits for the first frame. A value comes each minute, so the shared
   "end before the first live reading" leaves no time for that step.
-- **U1-U6 and C2, not met:** there is no screen test. `Libre2ViewModelTest` covers the view model only (the sensor
-  pages, the history and the scan).
+- **U1-U6 and C2, not met:** there is no screen test. `Libre2StatusStateTest` covers what the status shows, and
+  `Libre2ViewModelTest` the view model (which sensor is on which tab, and the scan).
 - **C1 and C3, not checked:** CircleCI and Codecov did not run on this PR. `Libre2ScenarioTest` has no time in
   `part_seconds`, and the coverage is not known.
 - **R1-R10:** done again on 2026-12-16 with a real FreeStyle Libre 2 Plus (EU) sensor, on the build with the changes
   of both reviews (one storing sensor, the NFC consent bound to one sensor, the native build flags, the alert
   changes), except R4: a Libre 2 takes no calibration. "Sensor ends soon" was also checked on a real sensor in its
-  last hour: after an app restart, the alert did not come again.
+  last hour: after an app restart, the alert did not come again. Not done again since the changes to the sensor clock,
+  the storing rules, the refused logins, the wake alarm and the NFC start.
 - **R11:** a Libre 2 sends nothing to a vendor cloud from AAPS, so it does not apply.

@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.CgmDriver
+import app.aaps.core.interfaces.source.CgmSecondSensorProvider
 import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.interfaces.source.CgmWarmupProvider
@@ -247,7 +248,7 @@ class StatusViewModel(
         val source = activePlugin.activeBgSource
         val warming = (source as? CgmWarmupProvider)?.warmupStatus?.value?.active == true
         val problem = (source as? CgmSensorProblemProvider)?.sensorProblem?.value != null
-        val staging = (source as? CgmSensorStatusProvider)?.stagingState?.value.let { it != null && it != StagingState.ABSENT }
+        val staging = (source as? CgmSecondSensorProvider)?.stagingState?.value.let { it != null && it != StagingState.ABSENT }
         val shown = _uiState.value.let { it.warmUpStatus != null || it.secondSensorStatus != null }
         return warming || problem || staging || shown
     }
@@ -334,13 +335,14 @@ class StatusViewModel(
      * screen has no copy of that rule, so it cannot show a different time than the one that counts.
      */
     internal fun buildSecondSensorStatus(): StatusItem? {
-        val source = activePlugin.activeBgSource as? CgmSensorStatusProvider ?: return null
+        val source = activePlugin.activeBgSource as? CgmSecondSensorProvider ?: return null
         val state = source.stagingState.value
         val settleRemainingMs = source.stagingSettleRemainingMs.value?.takeIf { it > 0L }
         val age = when (state) {
             StagingState.ABSENT   -> return null
             StagingState.WARMUP   -> rh.gs(UiStrings.overview_second_sensor_warmup)
-            StagingState.READY    -> rh.gs(UiStrings.overview_second_sensor_ready)
+            // Without a switch for the user, the source takes the sensor into use by itself.
+            StagingState.READY    -> rh.gs(if (source is CgmSensorStatusProvider) UiStrings.overview_second_sensor_ready else UiStrings.overview_second_sensor_ready_auto)
             // Whole hours, rounded up: "ready in 1 h" until the last minute, never "ready in 0 h".
             // With no time left the source still waits for enough readings.
             StagingState.SETTLING ->

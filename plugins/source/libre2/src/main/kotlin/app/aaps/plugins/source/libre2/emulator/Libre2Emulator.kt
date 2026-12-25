@@ -28,13 +28,17 @@ import kotlin.math.sin
  * NFC and BLE layouts that xDrip+ and Juggluco document. All of it was checked against a real FreeStyle Libre 2 Plus (EU)
  * sensor on 2026-12-15 and matched (`_docs/CGM_DRIVER_ACCEPTANCE.md`, E2):
  * - one reading each minute, at the sensor start plus the sensor minute; no readings in the 60 minute warm-up;
- * - an NFC scan gives the 16 newest minutes and a point each 15 minutes for 8 hours (FRAM trend and history);
- * - a Bluetooth frame gives the newest minute, 6 older minutes (2, 4, 6, 7, 12 and 15 minutes back) and the last 3
- *   quarter-hour points;
+ * - an NFC scan gives the newest minute and a point each 15 minutes for almost 8 hours. The newest point is 17 to 31
+ *   minutes old. The decoding uses the trend minutes that the sensor also sends, but does not give them out;
+ * - a Bluetooth frame gives the newest minute and only the newest of these points. A minute without a link is missing;
  * - Bluetooth unlocks with the enable code of the last NFC pairing and a count that must go up for each link;
  * - a failed sensor says so in the NFC state (6); over Bluetooth its values are only bad.
  *
- * The sensor clock is the phone clock (E3). [saveState] writes [saveFile], and a new emulator reads it once (E4).
+ * The first sensor is a new one, as from the box: a scan starts it, and it warms up for 60 minutes. A test that needs one
+ * that runs already asks for it with [CgmEmulatorControl.setAgeOfLastReading].
+ *
+ * The sensor clock is the phone clock (E3). Each change of a sensor is saved in [saveFile], and a new emulator reads it
+ * (E4). So the sensor stays over an app restart, as a real one does. It wears on meanwhile.
  * It never reaches Abbott or a real sensor (E5): its uid is made up, and its address is not a real one.
  */
 class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long = System::currentTimeMillis) {
@@ -56,7 +60,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         val problems: MutableList<Pair<Int, Int?>> = mutableListOf(),
         /** The last minute it was on the body, null while it is. */
         var removedAfter: Int? = null,
-        /** The minutes it put in a scan or a frame for a paired phone. Only those can reach AAPS. */
+        /** The minutes that a scan or a frame brought to a paired phone. Only those can reach AAPS. */
         val offered: MutableSet<Int> = sortedSetOf()
     ) {
 
@@ -66,7 +70,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
 
     private val lock = Any()
     private var number = 1
-    private var sensor: Sensor = newSensorAt(number, started = true)
+    private var sensor: Sensor = newSensorAt(number)
 
     /** Glucose set by a test from a time on: time to mg/dL, or null for the emulator's own curve again. */
     private val glucose = TreeMap<Long, Int?>()
@@ -83,7 +87,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     /** The sensors taken off the body. Their readings were given out too. */
     private val retired = mutableListOf<Sensor>()
 
-    /** True when this emulator was read from a saved state: the app restart test, run 2. */
+    /** True when this emulator was read from [saveFile]: the driver may still know its sensors. */
     var restored: Boolean = false
         private set
 
@@ -123,7 +127,8 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
             if (s.pairedMinute == null) s.pairedMinute = minute
             pairings++
         }
-        if (s.pairedMinute != null) s.offered += scanMinutes(minute) + minute
+        if (s.pairedMinute != null) s.offered += historyOfScan(minute) + minute
+        save()
         ScanAnswer(s.uid.copyOf(), minute, state, activatedNow, code, address(s))
     }
 
@@ -133,6 +138,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         if (s.enableCode == 0 || enableCode != s.enableCode || count <= s.unlockCount) return false
         s.unlockCount = count
         links++
+        save()
         true
     }
 
@@ -148,8 +154,6 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         val minute = minuteOf(s, clock())
         if (minute < 0 || minute >= WEAR_MINUTES || (minute <= lastMinute && !sendNow)) return null
         sendNow = false
-        // Also a frame that is lost on the way was sent: its minutes come again in later frames.
-        s.offered += frameMinutes(minute) + minute
         when {
             breakNextFrame -> {
                 breakNextFrame = false
@@ -162,7 +166,10 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
                 Frame(minute, null)
             }
 
-            else           -> Frame(minute, frameBytes(s, minute))
+            else           -> {
+                s.offered += historyOfFrame(minute) + minute
+                Frame(minute, frameBytes(s, minute))
+            }
         }
     }
 
@@ -185,14 +192,15 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         override fun readNow(): Boolean = synchronized(lock) { sendNow = true; true }
 
         override fun setAgeOfLastReading(ageMs: Long): Boolean = synchronized(lock) {
-            // Only for a running sensor no phone has paired with: a paired one keeps its times.
-            if (sensor.pairedMinute != null || !sensor.activated) return false
+            // Only for a sensor no phone has paired with: a paired one keeps its times. It then has run for 3 days.
+            if (sensor.pairedMinute != null) return false
             val age = ageMs.coerceIn(0L, MINUTE_MS - 1000L)
             sensor.startMs = (clock() - age) / 1000 * 1000 - RUNNING_MINUTES * MINUTE_MS
+            save()
             true
         }
 
-        override fun setGlucose(mgdl: Int?): Boolean = synchronized(lock) { glucose[clock()] = mgdl; true }
+        override fun setGlucose(mgdl: Int?): Boolean = synchronized(lock) { glucose[clock()] = mgdl; save(); true }
 
         override fun setOutOfRange(outOfRange: Boolean): Boolean = synchronized(lock) { this@Libre2Emulator.outOfRange = outOfRange; true }
 
@@ -213,6 +221,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         override fun forgetPhone(): Boolean = synchronized(lock) {
             sensor.enableCode = 0
             outOfRangeOnce = true
+            save()
             true
         }
 
@@ -225,6 +234,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
                 EmulatedCgmAlarm.SENSOR_PROBLEM -> sensor.problems += next to null
                 EmulatedCgmAlarm.SENSOR_FAILED  -> sensor.failedFrom = next
             }
+            save()
             true
         }
 
@@ -233,6 +243,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
             val open = sensor.problems.indexOfLast { it.second == null }
             if (open < 0) return false
             sensor.problems[open] = sensor.problems[open].first to minuteOf(sensor, clock()) + 1
+            save()
             true
         }
 
@@ -246,15 +257,20 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
             )
         }
 
+        // Also what the frames since the last change gave out.
         override fun saveState(): Boolean = synchronized(lock) { save() }
     }
 
     /** The user puts on a new sensor. It is activated by the next NFC scan, and warms up. */
-    fun newSensor() = synchronized(lock) {
+    fun newSensor(): Unit = synchronized(lock) {
         number++
-        sensor.removedAfter = minuteOf(sensor, clock())
-        retired += sensor
-        sensor = newSensorAt(number, started = false)
+        // One that was never started gave nothing out.
+        if (sensor.activated) {
+            sensor.removedAfter = minuteOf(sensor, clock())
+            retired += sensor
+        }
+        sensor = newSensorAt(number)
+        save()
     }
 
     /** The NFC uid of the sensor on the body, for the tag a test gives to the driver. */
@@ -269,9 +285,9 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     // ---- Inside ----
 
     /**
-     * Every reading the sensor gave out: each minute with a good value that it put in a scan or in a frame (see
-     * [Sensor.offered]). A minute it measured while no link was up is not one: no frame has it, and a scan only has it
-     * when it is a quarter hour or one of the last 15 minutes. That is the real Libre 2 too.
+     * Every reading the sensor gave out: each minute with a good value that a scan or a frame brought to the phone (see
+     * [Sensor.offered]). A minute it measured while no link was up is not one, unless it is a quarter hour: the history
+     * has only those. That is the real Libre 2 too.
      */
     private fun givenOut(s: Sensor): List<EmulatedReading> =
         s.offered.mapNotNull { m -> valueAt(s, m)?.let { EmulatedReading(s.startMs + m * MINUTE_MS, it) } }
@@ -288,56 +304,79 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
 
     private fun address(s: Sensor): String = "E0:00:00:00:%02X:%02X".format(s.uid[1].toInt() and 0xff, s.uid[0].toInt() and 0xff)
 
-    private fun newSensorAt(n: Int, started: Boolean): Sensor {
+    private fun newSensorAt(n: Int): Sensor {
         // Made up: Libre uids end in E0 07. Not the uid of a real sensor.
         val uid = byteArrayOf(n.toByte(), (n shr 8).toByte(), 0x4c, 0x32, 0x45, 0x4d, 0x07, 0xe0.toByte())
-        val start = if (started) clock() / 1000 * 1000 - RUNNING_MINUTES * MINUTE_MS else 0L
-        return Sensor(uid, start)
+        return Sensor(uid, startMs = 0L)
     }
 
     /** A slow wave between 90 and 150 mg/dL, the same for the same time. */
     private fun curve(atMs: Long): Int = (120 + 30 * sin(2 * PI * atMs / CURVE_PERIOD_MS)).roundToInt()
 
+    /** Written to a temporary file first, so a killed app never leaves half a file. False when it cannot be written. */
     private fun save(): Boolean {
         val file = saveFile ?: return false
         val p = Properties()
-        val s = sensor
+        val sensors = retired + sensor
         p["number"] = number.toString()
-        p["uid"] = s.uid.joinToString("") { "%02x".format(it) }
-        p["start"] = s.startMs.toString()
-        p["enableCode"] = s.enableCode.toString()
-        p["unlockCount"] = s.unlockCount.toString()
-        s.pairedMinute?.let { p["pairedMinute"] = it.toString() }
-        s.failedFrom?.let { p["failedFrom"] = it.toString() }
-        p["offered"] = s.offered.joinToString(",")
-        p["links"] = links.toString()
-        p["pairings"] = pairings.toString()
-        file.parentFile?.mkdirs()
-        file.outputStream().use { p.store(it, null) }
-        return true
+        p["sensors"] = sensors.size.toString()
+        sensors.forEachIndexed { i, s -> write(p, "$i.", s) }
+        p["glucose"] = glucose.entries.joinToString(",") { (at, mgdl) -> "$at:${mgdl ?: ""}" }
+        return runCatching {
+            file.parentFile?.mkdirs()
+            val temp = File(file.path + ".tmp")
+            temp.outputStream().use { p.store(it, null) }
+            temp.renameTo(file)
+        }.getOrDefault(false)
     }
 
-    /** Reads a saved state once: an app restart finds the same sensor, and a later fresh start does not. */
+    private fun write(p: Properties, prefix: String, s: Sensor) {
+        p[prefix + "uid"] = s.uid.joinToString("") { "%02x".format(it) }
+        p[prefix + "start"] = s.startMs.toString()
+        p[prefix + "enableCode"] = s.enableCode.toString()
+        p[prefix + "unlockCount"] = s.unlockCount.toString()
+        s.pairedMinute?.let { p[prefix + "pairedMinute"] = it.toString() }
+        s.failedFrom?.let { p[prefix + "failedFrom"] = it.toString() }
+        s.removedAfter?.let { p[prefix + "removedAfter"] = it.toString() }
+        p[prefix + "problems"] = s.problems.joinToString(",") { (from, to) -> "$from:${to ?: ""}" }
+        p[prefix + "offered"] = s.offered.joinToString(",")
+    }
+
+    private fun read(p: Properties, prefix: String): Sensor {
+        fun int(key: String) = p.getProperty(prefix + key)?.toInt()
+        return Sensor(
+            uid = p.getProperty(prefix + "uid").chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+            startMs = p.getProperty(prefix + "start").toLong(),
+            enableCode = int("enableCode") ?: 0,
+            unlockCount = int("unlockCount") ?: 0,
+            pairedMinute = int("pairedMinute"),
+            failedFrom = int("failedFrom"),
+            problems = list(p, prefix + "problems").map { it.substringBefore(':').toInt() to it.substringAfter(':').toIntOrNull() }.toMutableList(),
+            removedAfter = int("removedAfter"),
+            offered = list(p, prefix + "offered").map { it.toInt() }.toSortedSet()
+        )
+    }
+
+    private fun list(p: Properties, key: String): List<String> = p.getProperty(key).orEmpty().split(",").filter { it.isNotEmpty() }
+
+    /**
+     * Reads the saved sensors. The file stays, so each app start finds them. A file that cannot be read counts as none.
+     * The links and pairings of before are not counted again: a restart test checks that nothing new is paired.
+     */
     private fun restore() {
         val file = saveFile?.takeIf { it.exists() } ?: return
-        val p = Properties()
-        file.inputStream().use { p.load(it) }
-        file.delete()
-        val uid = p.getProperty("uid")?.chunked(2)?.map { it.toInt(16).toByte() }?.toByteArray() ?: return
-        number = p.getProperty("number")?.toIntOrNull() ?: 1
-        sensor = Sensor(
-            uid = uid,
-            startMs = p.getProperty("start")?.toLongOrNull() ?: 0L,
-            enableCode = p.getProperty("enableCode")?.toIntOrNull() ?: 0,
-            unlockCount = p.getProperty("unlockCount")?.toIntOrNull() ?: 0,
-            pairedMinute = p.getProperty("pairedMinute")?.toIntOrNull(),
-            failedFrom = p.getProperty("failedFrom")?.toIntOrNull(),
-            offered = p.getProperty("offered").orEmpty().split(",").mapNotNull { it.toIntOrNull() }.toSortedSet()
-        )
-        // The links and pairings of run 1 are not counted again: run 2 checks that it pairs nothing new.
-        links = 0
-        pairings = 0
-        restored = true
+        runCatching {
+            val p = Properties()
+            file.inputStream().use { p.load(it) }
+            val sensors = List(p.getProperty("sensors").toInt()) { read(p, "$it.") }
+            val values = list(p, "glucose").associate { it.substringBefore(':').toLong() to it.substringAfter(':').toIntOrNull() }
+            // Only now, so a damaged file changes nothing.
+            number = p.getProperty("number").toInt()
+            sensor = sensors.last()
+            retired += sensors.dropLast(1)
+            glucose += values
+            restored = true
+        }
     }
 
     /** What a scan gives. [enableCode] is set when the scan paired the phone. */
@@ -358,34 +397,34 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
 
         val KEY = PumpEmulators.Key<Libre2Emulator>("libre2")
 
+        /** The name of the save file, in the private files of the app. */
+        const val SAVE_FILE = "libre2-emulator.properties"
+
         /** Libre 2 serials start with 3. */
         const val FAMILY = 3
         const val MINUTE_MS = 60_000L
         const val WARMUP_MINUTES = 60
         const val WEAR_MINUTES = 14 * 24 * 60
 
-        /** The sensor at the start has run for 3 days. */
+        /** How long the sensor of a test has run, see [CgmEmulatorControl.setAgeOfLastReading]. */
         const val RUNNING_MINUTES = 3 * 24 * 60L
 
-        /** An NFC scan has the trend of the last 16 minutes and history points each 15 minutes for 8 hours. */
-        const val TREND_MINUTES = 15
+        /** The history has a point each 15 minutes, and a scan gives 31 of them. */
         const val QUARTER = 15
-        const val HISTORY_MINUTES = 8 * 60
+        const val HISTORY_POINTS = 31
 
         private const val CURVE_PERIOD_MS = 4 * 60 * 60 * 1000L
 
-        /** Minutes back of the older values in a Bluetooth frame. Checked against a real sensor, see the class KDoc. */
-        private val FRAME_TREND_BACK = listOf(2, 4, 6, 7, 12, 15)
-
-        /** The older minutes an NFC scan at [minute] gives: the last 15 minutes and the quarter hours of 8 hours. */
-        fun scanMinutes(minute: Int): List<Int> =
-            (minute - HISTORY_MINUTES until minute).filter { it >= 0 && (it % QUARTER == 0 || it >= minute - TREND_MINUTES) }
-
-        /** The older minutes a Bluetooth frame at [minute] gives: 6 trend minutes and the last 3 quarter hours. */
-        fun frameMinutes(minute: Int): List<Int> {
-            val trend = FRAME_TREND_BACK.map { minute - it }
-            val quarters = (minute - 3 * QUARTER until minute).filter { it % QUARTER == 0 }
-            return (trend + quarters).filter { it >= 0 }.distinct().sorted()
+        /** The older minutes that an NFC scan at [minute] gives. */
+        fun historyOfScan(minute: Int): List<Int> {
+            val newest = newestPoint(minute) ?: return emptyList()
+            return (maxOf(1, newest - HISTORY_POINTS + 1)..newest).map { it * QUARTER }
         }
+
+        /** The older minutes that a Bluetooth frame at [minute] gives: one, or none. */
+        fun historyOfFrame(minute: Int): List<Int> = listOfNotNull(newestPoint(minute)?.let { it * QUARTER })
+
+        /** The number of the newest history point. The decoding gives a point only when it also has the next one. */
+        private fun newestPoint(minute: Int): Int? = ((minute - 2) / QUARTER - 1).takeIf { it >= 1 }
     }
 }

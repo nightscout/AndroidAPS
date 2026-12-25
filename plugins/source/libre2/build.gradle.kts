@@ -25,6 +25,8 @@ dependencies {
     implementation(project(":core:keys"))
     implementation(project(":core:objects"))
     implementation(project(":core:ui"))
+    // The readings list that every BG source shows, as the Dexcom G7 and Eversense drivers
+    implementation(project(":plugins:source"))
 
     implementation(libs.org.slf4j.api)
     implementation(libs.jetbrains.compose.ui.tooling.preview)

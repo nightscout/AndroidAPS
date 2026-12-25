@@ -4,7 +4,7 @@ import app.aaps.plugins.source.libre2.nativelib.Libre2Result
 
 /**
  * Finds a sensor that sends data but marks its current value as bad (no signal, temperature out
- * of range and so on).
+ * of range and so on), or whose data cannot be decoded.
  *
  * A Bluetooth frame comes every minute and one bad value is normal, so the error is only set after
  * [BAD_IN_ROW] bad frames in a row. In the same way it is only cleared after [GOOD_IN_ROW] good frames
@@ -38,6 +38,14 @@ class Libre2SignalCheck(
             badInRow = if (fromScan) BAD_IN_ROW else badInRow + 1
             if (badInRow >= BAD_IN_ROW) hasError = true
         }
+        return hasError
+    }
+
+    /** A frame that the algorithm could not decode counts as a bad one. Returns [hasError]. */
+    fun onUndecoded(): Boolean {
+        goodInRow = 0
+        badInRow++
+        if (badInRow >= BAD_IN_ROW) hasError = true
         return hasError
     }
 

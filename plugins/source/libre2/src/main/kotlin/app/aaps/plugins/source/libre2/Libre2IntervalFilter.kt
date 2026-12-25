@@ -48,7 +48,9 @@ class Libre2IntervalFilter {
         if (recent.none { it.timestamp == reading.timestamp }) recent.addLast(reading)
         // Keep only the window that the trend needs.
         recent.removeAll { it.timestamp < reading.timestamp - TREND_WINDOW_MS || it.timestamp > reading.timestamp }
-        if (reading.timestamp - lastStored < minIntervalMs(intervalMinutes)) return null
+        // A last value far in the future was stored with a wrong phone clock. It must not block the values until then.
+        val since = reading.timestamp - lastStored
+        if (since > -MAX_AHEAD_MS && since < minIntervalMs(intervalMinutes)) return null
         return if (intervalMinutes <= 1) reading else reading.copy(trend = trendFor(reading))
     }
 
@@ -64,13 +66,11 @@ class Libre2IntervalFilter {
     }
 
     /**
-     * Older values (from an NFC scan) are only kept when they are not close to a value that is
-     * already stored (see [backfillGapMs]). At 1 minute all of them are kept. [stored] are the times
-     * of the stored values.
+     * Older values are only kept when they are not close to a value that is already stored (see
+     * [backfillGapMs]), so they fill only real gaps. [stored] are the times of the stored values.
      */
     fun backfill(readings: List<Libre2Reading>, stored: List<Long>, intervalMinutes: Int): List<Libre2Reading> {
         val gap = backfillGapMs(intervalMinutes)
-        if (gap <= 0) return readings
         val kept = mutableListOf<Long>().apply { addAll(stored) }
         return readings.filter { reading ->
             val far = kept.none { abs(it - reading.timestamp) < gap }
@@ -88,13 +88,17 @@ class Libre2IntervalFilter {
         fun minIntervalMs(intervalMinutes: Int): Long = intervalMinutes.coerceAtLeast(1) * 60_000L - 30_000L
 
         /**
-         * A back filled value must be at least this far away from a stored one: one minute less than
-         * [minIntervalMs]. 0 (keep all) at 1 minute, 3.5 minutes at 5 minutes.
+         * A back filled value must be at least this far away from a stored one: half of the interval plus a minute.
+         * 1.5 minutes at 1 minute, 3.5 minutes at 5 minutes. The time of a minute can move a little between the
+         * value and its history point (see [Libre2SensorTime]), and then the same value must not be stored twice.
          */
-        fun backfillGapMs(intervalMinutes: Int): Long = (minIntervalMs(intervalMinutes) - 60_000L).coerceAtLeast(0L)
+        fun backfillGapMs(intervalMinutes: Int): Long = intervalMinutes.coerceAtLeast(1) * 30_000L + 60_000L
 
         /** The largest back fill gap, for reading the stored values around back filled ones. */
         const val MAX_BACKFILL_GAP_MS = 210_000L
+
+        /** A last stored value further ahead than this has a wrong time. */
+        private const val MAX_AHEAD_MS = 5 * 60_000L
 
         /** The oldest trend point is 15 minutes old. 30 seconds are added for timing jitter. */
         const val TREND_WINDOW_MS = 930_000L

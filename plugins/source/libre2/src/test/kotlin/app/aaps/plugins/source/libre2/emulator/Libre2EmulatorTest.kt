@@ -18,7 +18,10 @@ class Libre2EmulatorTest {
     private var now = 1_800_000_000_000L
     private val minute = Libre2Emulator.MINUTE_MS
 
-    private fun emulator(file: File? = File(dir, "save")) = Libre2Emulator(file) { now }
+    private fun freshEmulator(file: File? = File(dir, "save")) = Libre2Emulator(file) { now }
+
+    /** With a sensor that has run for 3 days, or the saved one. */
+    private fun emulator(file: File? = File(dir, "save")) = freshEmulator(file).also { if (!it.restored) it.control.setAgeOfLastReading(0L) }
 
     private fun Libre2Emulator.pair() = EmulatedLibre2Reader(this).scan(EmulatedLibre2Tag(tagId()), enableStreaming = true, allowActivation = true, nowMillis = now)
 
@@ -41,6 +44,23 @@ class Libre2EmulatorTest {
         assertThat(emulator.control.state().pairings).isEqualTo(1)
     }
 
+    /** As from the box: the scan starts it, and there are no values for an hour. */
+    @Test
+    fun theFirstSensorIsNewAndWarmsUp() {
+        val emulator = freshEmulator()
+        val uid = emulator.tagId()
+        assertThat(emulator.reachable(uid)).isFalse()
+
+        val scan = emulator.pair()
+        assertThat(scan.activated).isTrue()
+        assertThat(scan.sensorState).isEqualTo(2)
+        val sensor = checkNotNull(emulator.sensorFor(uid))
+        now += 59 * minute
+        assertThat(emulator.valueAt(sensor, emulator.sensorMinute())).isNull()
+        now += minute
+        assertThat(emulator.valueAt(sensor, emulator.sensorMinute())).isNotNull()
+    }
+
     @Test
     fun aNewSensorIsNotStartedWithoutConsent() {
         val emulator = emulator()
@@ -61,8 +81,9 @@ class Libre2EmulatorTest {
         }
     }
 
+    /** As the decoding of a real sensor: the trend minutes are not given out, and the newest point is some time old. */
     @Test
-    fun theScanGivesTheLast15MinutesAndTheQuarterHours() {
+    fun theScanGivesTheQuarterHours() {
         val emulator = emulator()
         val scan = emulator.pair()
         val result = checkNotNull(EmulatedLibre2Algorithm(emulator).processScan(scan.info, scan.fram, null, now, 0))
@@ -72,11 +93,20 @@ class Libre2EmulatorTest {
         assertThat(result.hasGlucose).isTrue()
         assertThat(Libre2Readings.startMillis(result.start)).isEqualTo(emulator.timeOfMinute(0))
         val minutes = result.history.map { it.minute }
-        assertThat(minutes).containsAtLeastElementsIn((minuteNow - 15 until minuteNow).toList())
-        assertThat(minutes.filter { it < minuteNow - 15 }.all { it % 15 == 0 }).isTrue()
-        assertThat(minutes.first()).isAtLeast(minuteNow - 8 * 60)
+        assertThat(minutes).hasSize(31)
+        assertThat(minutes.all { it % 15 == 0 }).isTrue()
+        assertThat(minuteNow - minutes.last()).isIn(17..31)
         // The emulator counts each of them as given out.
         assertThat(emulator.control.state().readings).hasSize(minutes.size + 1)
+    }
+
+    @Test
+    fun theNewestPointComes17MinutesLater() {
+        assertThat(Libre2Emulator.historyOfFrame(31)).isEmpty()
+        assertThat(Libre2Emulator.historyOfFrame(32)).containsExactly(15)
+        assertThat(Libre2Emulator.historyOfFrame(46)).containsExactly(15)
+        assertThat(Libre2Emulator.historyOfFrame(47)).containsExactly(30)
+        assertThat(Libre2Emulator.historyOfScan(62)).containsExactly(15, 30, 45).inOrder()
     }
 
     @Test
@@ -113,21 +143,22 @@ class Libre2EmulatorTest {
     }
 
     @Test
-    fun theFrameHasTheValueAndItsTrend() {
+    fun theFrameHasTheValueAndTheNewestQuarterHour() {
         val emulator = emulator()
         val scan = emulator.pair()
         val frame = checkNotNull(emulator.nextFrame(emulator.tagId(), -1))
         val result = checkNotNull(EmulatedLibre2Algorithm(emulator).processStream(scan.uid, scan.info, checkNotNull(frame.bytes), null, now, false))
 
         assertThat(result.minute).isEqualTo(frame.minute)
-        assertThat(result.history.map { it.minute }).containsAtLeastElementsIn(listOf(2, 4, 6, 7, 12, 15).map { frame.minute - it })
+        assertThat(result.history.map { it.minute }).containsExactlyElementsIn(Libre2Emulator.historyOfFrame(frame.minute))
+        assertThat(result.history).hasSize(1)
         // Another sensor's frame is not this sensor's.
         assertThat(EmulatedLibre2Algorithm(emulator).processStream(ByteArray(8), scan.info, frame.bytes!!, null, now, false)).isNull()
     }
 
-    /** A lost frame was sent: its minute counts as given out, and the frame 2 minutes later has it. */
+    /** The sensor does not send a lost frame again: AAPS never gets that minute. */
     @Test
-    fun aLostFrameComesInTheTrendOfALaterOne() {
+    fun aLostFrameIsNotGivenOut() {
         val emulator = emulator()
         emulator.pair()
         val uid = emulator.tagId()
@@ -140,11 +171,12 @@ class Libre2EmulatorTest {
         assertThat(lost.bytes).isNull()
         now += 2 * minute
         val later = checkNotNull(emulator.nextFrame(uid, lost.minute))
-        assertThat(Libre2Emulator.frameMinutes(later.minute)).contains(lost.minute)
-        assertThat(emulator.control.state().readings.map { it.atMs }).contains(emulator.timeOfMinute(lost.minute))
+        val given = emulator.control.state().readings.map { it.atMs }
+        assertThat(given).contains(emulator.timeOfMinute(later.minute))
+        assertThat(given).doesNotContain(emulator.timeOfMinute(lost.minute))
     }
 
-    /** No frame while out of range: those minutes are not given out, unless a later frame or scan has them. */
+    /** No frame while out of range: those minutes are not given out, unless the history has them later. */
     @Test
     fun outOfRangeSendsNothing() {
         val emulator = emulator()
@@ -243,9 +275,9 @@ class Libre2EmulatorTest {
         assertThat(emulator.control.state().calibrations).isEmpty()
     }
 
-    /** E4: the next emulator reads the saved sensor once, and counts no pairing or link of before. */
+    /** E4: every next emulator reads the saved sensor, and counts no pairing or link of before. */
     @Test
-    fun aSavedSensorComesBackOnce() {
+    fun aSavedSensorComesBackAtEachStart() {
         val file = File(dir, "save")
         val first = emulator(file)
         first.pair()
@@ -258,10 +290,60 @@ class Libre2EmulatorTest {
         assertThat(second.tagId()).isEqualTo(first.tagId())
         assertThat(second.control.state().readings).isEqualTo(given)
         assertThat(second.control.state().pairings).isEqualTo(0)
-        assertThat(file.exists()).isFalse()
 
         val third = emulator(file)
-        assertThat(third.restored).isFalse()
+        assertThat(third.restored).isTrue()
+        assertThat(third.tagId()).isEqualTo(first.tagId())
+    }
+
+    /** Nobody asks for a save when the app is killed: each change is saved by itself. */
+    @Test
+    fun aChangeIsSavedByItself() {
+        assertThat(emulator().restored).isFalse()
+        val first = emulator()
+        val code = checkNotNull(first.pair().streaming).enableCode
+        assertThat(first.unlock(first.tagId(), code, 1)).isTrue()
+        first.control.setGlucose(45)
+        first.control.raise(EmulatedCgmAlarm.SENSOR_PROBLEM)
+        now += 5 * minute
+
+        val second = emulator()
+        // Paired with the same phone, and the count goes on.
+        assertThat(second.unlock(second.tagId(), code, 1)).isFalse()
+        assertThat(second.unlock(second.tagId(), code, 2)).isTrue()
+        val sensor = checkNotNull(second.sensorFor(second.tagId()))
+        assertThat(second.valueAt(sensor, second.sensorMinute())).isNull()
+        second.control.drop(EmulatedCgmAlarm.SENSOR_PROBLEM)
+        now += minute
+
+        val third = emulator()
+        assertThat(third.valueAt(checkNotNull(third.sensorFor(third.tagId())), third.sensorMinute())).isEqualTo(45)
+    }
+
+    @Test
+    fun aNewSensorAndTheOneBeforeComeBack() {
+        val first = emulator()
+        first.pair()
+        first.newSensor()
+        first.pair()
+        now += 10 * minute
+
+        val second = emulator()
+        assertThat(second.tagId()).isEqualTo(first.tagId())
+        assertThat(second.sensorMinute()).isEqualTo(10)
+        assertThat(second.control.state().readings).isEqualTo(first.control.state().readings)
+        assertThat(second.control.state().readings).isNotEmpty()
+        // The next one is another sensor again.
+        second.newSensor()
+        assertThat(second.tagId()).isNotEqualTo(first.tagId())
+    }
+
+    @Test
+    fun aDamagedFileGivesANewSensor() {
+        File(dir, "save").writeText("sensors=2\nnumber=1\n0.uid=zz\n")
+        val emulator = emulator()
+        assertThat(emulator.restored).isFalse()
+        assertThat(emulator.pair().streaming).isNotNull()
     }
 
     @Test

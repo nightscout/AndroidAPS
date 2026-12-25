@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.source
 
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import kotlinx.coroutines.flow.StateFlow
 
 interface BgSource {
 
@@ -21,11 +22,12 @@ interface BgSource {
 
     /**
      * How long the sensor in use lasts, in hours, when this source knows it (a CGM driver that knows its sensor model),
-     * or 0. The master keeps it in `IntNonKey.SensorLifetimeHours`: the sensor age limits follow it ([SensorLifetime]),
-     * on every phone, and the manual limits are hidden. A source whose value changes writes the key itself.
+     * or 0. The source only reports it. Core keeps it in `IntNonKey.SensorLifetimeHours` on the master: the sensor age
+     * limits follow it ([SensorLifetime]) on every phone, and the manual limits are hidden. A 0 does not clear the kept
+     * value, because the overview still shows the age of the last sensor. Only a change of the BG source clears it.
      */
-    val sensorLifetimeHours: Int
-        get() = 0
+    val sensorLifetimeHours: StateFlow<Int>
+        get() = SensorLifetime.UNKNOWN
 
     /**
      * The Android packages of the vendor app this source takes its readings from, as the CGM app catalog lists

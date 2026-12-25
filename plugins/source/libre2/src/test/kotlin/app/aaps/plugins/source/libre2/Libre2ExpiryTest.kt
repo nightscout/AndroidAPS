@@ -69,7 +69,7 @@ class Libre2ExpiryTest {
         // An older sensor that has not ended yet does not hide the notice of the newest one.
         val older = sensor("OLDER", start = 1_000L - 2 * 24 * 3600, wearMinutes = 20 * 24 * 60)
         val now = end - 30 * minute
-        assertThat(Libre2Expiry.notices(listOf(older, old), mapOf("OLDER" to now - Libre2Expiry.RECENT_FRAME_MS), now))
+        assertThat(Libre2Expiry.notices(listOf(older, old), mapOf("OLDER" to now - Libre2Expiry.RECENT_VALUE_MS), now))
             .isEqualTo(Libre2Expiry.Notices(expiring = Libre2Expiry.Expiring("OLD", end)))
     }
 
@@ -90,7 +90,7 @@ class Libre2ExpiryTest {
     @Test
     fun nextCheckSeesAnotherSensorGoSilent() {
         val now = end - 10 * hour
-        assertThat(Libre2Expiry.nextCheckIn(listOf(old), mapOf("NEW" to now - minute), now)).isEqualTo(Libre2Expiry.RECENT_FRAME_MS - minute)
+        assertThat(Libre2Expiry.nextCheckIn(listOf(old), mapOf("NEW" to now - minute), now)).isEqualTo(Libre2Expiry.RECENT_VALUE_MS - minute)
     }
 
     @Test

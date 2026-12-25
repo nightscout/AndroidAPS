@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.nfc.NfcAdapter
+import android.nfc.Tag
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
@@ -52,6 +54,7 @@ import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ConfigBuilder
+import app.aaps.core.interfaces.configuration.awaitInitialized
 import app.aaps.core.interfaces.constraints.Objectives
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -92,8 +95,6 @@ import app.aaps.core.ui.compose.FallbackViewModelFactory
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
 import app.aaps.core.ui.compose.navigation.NavigationRequest
-import android.nfc.NfcAdapter
-import android.nfc.Tag
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.utils.isRunningRealPumpTest
 import app.aaps.implementation.alerts.AndroidAlertPlatform
@@ -138,6 +139,7 @@ import app.aaps.ui.search.SearchViewModel
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.disposables.CompositeDisposable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import app.aaps.core.ui.R as CoreUiR
@@ -365,7 +367,12 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         val openForNfc by _openForNfc
         LaunchedEffect(openForNfc) {
             openForNfc?.let { plugin ->
-                handleNavigationRequest(NavigationRequest.Plugin(plugin), navController)
+                // The screen that is open already takes the tag. A second one on top of it would need two Backs.
+                val shown = navController.currentBackStackEntry
+                    ?.takeIf { it.destination.route == AppRoute.PluginContent.route }
+                    ?.arguments?.getInt("pluginIndex", -1)
+                    ?.let { activePlugin.getPluginsList().getOrNull(it) }
+                if (shown == null || shown::class.simpleName != plugin) handleNavigationRequest(NavigationRequest.Plugin(plugin), navController)
                 _openForNfc.value = null
             }
         }
@@ -663,8 +670,28 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         if (intent?.action == NfcAdapter.ACTION_TECH_DISCOVERED) {
             @Suppress("DEPRECATION")
             val tag = intent.getParcelableExtra<Tag>(NfcAdapter.EXTRA_TAG) ?: return
-            // The first handler that takes the tag gets it. A tag that no active driver takes is ignored.
-            nfcTagHandlers.firstNotNullOfOrNull { it.offerTag(tag) }?.let { _openForNfc.value = it }
+            if (!offerTag(tag) && !config.appInitialized) offerTagAfterStart(tag)
+        }
+    }
+
+    /** The first handler that takes the tag gets it. A tag that no active driver takes is ignored. */
+    private fun offerTag(tag: Tag): Boolean {
+        val plugin = nfcTagHandlers.firstNotNullOfOrNull { it.offerTag(tag) } ?: return false
+        _openForNfc.value = plugin
+        return true
+    }
+
+    /**
+     * The tag started the app, and no driver runs yet. A driver starts in the background, so it can need a moment more
+     * after the app has started.
+     */
+    private fun offerTagAfterStart(tag: Tag) {
+        lifecycleScope.launch {
+            config.awaitInitialized(NFC_START_TIMEOUT_MS)
+            repeat(NFC_DRIVER_TRIES) {
+                if (offerTag(tag)) return@launch
+                delay(NFC_DRIVER_RETRY_MS)
+            }
         }
     }
 
@@ -677,6 +704,11 @@ class ComposeMainActivity : MetroAppCompatActivity() {
 
         /** The language this screen was shown in, to notice a recreate in another one (see onCreate). */
         const val STATE_LANGUAGE = "appLanguage"
+
+        /** How long an NFC tag that started the app waits for the start, and then for its driver. */
+        const val NFC_START_TIMEOUT_MS = 120_000L
+        const val NFC_DRIVER_TRIES = 20
+        const val NFC_DRIVER_RETRY_MS = 500L
     }
 
     override fun onDestroy() {

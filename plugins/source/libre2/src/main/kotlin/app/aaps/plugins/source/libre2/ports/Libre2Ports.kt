@@ -77,3 +77,18 @@ interface Libre2Algorithm {
     /** Gen 1 only. [count] goes up by one for every Bluetooth connection. */
     fun streamingUnlockPayload(uid: ByteArray, info: ByteArray, enableCode: Int, count: Int): ByteArray?
 }
+
+/** Whether the phone's Bluetooth is on, for the screen. */
+fun interface Libre2BluetoothState {
+
+    fun isOn(): Boolean
+}
+
+/**
+ * Whether a sensor held to the phone opens AAPS. Only while Libre 2 is the BG source: the system would else offer AAPS
+ * for each NFC tag of this type, also to a user without a Libre sensor.
+ */
+fun interface Libre2NfcEntry {
+
+    fun setEnabled(enabled: Boolean)
+}

@@ -53,6 +53,7 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
      */
     fun bringUp(restartable: Boolean = false) {
         startFresh(cgm.emulatorOption, restartable)
+        cgm.forgetSavedEmulator(instrumentation.targetContext)
         val preferences = testGraphs.preferences
         preferences.put(BooleanNonKey.GeneralSetupWizardProcessed, true)
         preferences.put(StringKey.GeneralUnits, "mg/dl")

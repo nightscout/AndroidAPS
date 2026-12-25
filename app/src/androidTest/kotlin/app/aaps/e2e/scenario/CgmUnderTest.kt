@@ -1,5 +1,6 @@
 package app.aaps.e2e.scenario
 
+import android.content.Context
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import kotlin.time.Duration
@@ -33,6 +34,9 @@ interface CgmUnderTest {
 
     /** The test hooks of the emulator in the graph now. After an app restart this is a new object for the same transmitter. */
     fun control(): CgmEmulatorControl
+
+    /** Before the app starts: deletes what an emulator saved by itself, so each scenario starts with a new sensor. */
+    fun forgetSavedEmulator(context: Context) = Unit
 
     /** Pairs a transmitter whose sensor runs and has readings. Returns once it has answered. */
     fun pair(scenario: CgmScenario)

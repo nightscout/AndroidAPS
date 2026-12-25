@@ -17,7 +17,7 @@ enum class SensorSlot { PRODUCTION, STAGING }
  * - [ABSENT] no staging sensor started.
  * - [WARMUP] staging sensor warming up / reconnecting (no glucose yet).
  * - [SETTLING] warmed up, collecting glucose, not settled long enough to promote.
- * - [READY] settled and producing valid glucose → promotion allowed.
+ * - [READY] settled and producing valid glucose → promotion allowed, or the source takes it into use by itself.
  */
 enum class StagingState { ABSENT, WARMUP, SETTLING, READY }
 
@@ -79,15 +79,10 @@ sealed interface PromotionResult {
 }
 
 /**
- * Implemented by a [BgSource] that can overlap a second (staging) sensor over production.
- * Extends [CgmWarmupProvider]: production warm-up stays the source of truth for the warm-up display.
- *
- * The STAGING slot is collect-only until [promoteStagingToProduction].
+ * Implemented by a [BgSource] that can have a second (staging) sensor next to the one in use. Only to show it: the
+ * source can take the second sensor into use by itself. When the user does that, see [CgmSensorStatusProvider].
  */
-interface CgmSensorStatusProvider : CgmWarmupProvider {
-
-    /** Production sensor lifecycle, or null when unknown / no sensor. */
-    val lifecycle: StateFlow<CgmSensorLifecycle?>
+interface CgmSecondSensorProvider {
 
     /** Staging sensor lifecycle, or null when there is no staging sensor. */
     val stagingLifecycle: StateFlow<CgmSensorLifecycle?>
@@ -106,6 +101,18 @@ interface CgmSensorStatusProvider : CgmWarmupProvider {
      * kept its own copy of the threshold would drift from the rule that really gates promotion.
      */
     val stagingSettleRemainingMs: StateFlow<Long?>
+}
+
+/**
+ * Implemented by a [BgSource] whose second (staging) sensor is taken into use by the user.
+ * Extends [CgmWarmupProvider]: production warm-up stays the source of truth for the warm-up display.
+ *
+ * The STAGING slot is collect-only until [promoteStagingToProduction].
+ */
+interface CgmSensorStatusProvider : CgmWarmupProvider, CgmSecondSensorProvider {
+
+    /** Production sensor lifecycle, or null when unknown / no sensor. */
+    val lifecycle: StateFlow<CgmSensorLifecycle?>
 
     /**
      * Promote the staging sensor to production. This is the only action that changes

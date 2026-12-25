@@ -25,6 +25,7 @@ import app.aaps.plugins.source.libre2.Libre2LogMarkers.SESSION
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.maskAddress
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.maskSerial
 import app.aaps.plugins.source.libre2.Libre2Sensor
+import app.aaps.plugins.source.libre2.ble.Libre2Timers.Timer
 import app.aaps.plugins.source.libre2.nativelib.Libre2Gen2
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +45,8 @@ interface Libre2BleListener {
 
     /**
      * The sensor hung up (status 19) right after data was switched on and before any frame, or
-     * refused the unlock twice. Its pairing is probably lost. [link] is the link that reports it and
+     * refused the login several times (see [Libre2LoginFailures]). Its pairing is probably lost.
+     * [link] is the link that reports it and
      * [sensor] is the pairing that link used. Both can be old when an NFC scan paired the sensor again.
      */
     fun onPairingLost(link: Libre2Link, sensor: Libre2Sensor)
@@ -76,6 +78,11 @@ class Libre2BleManager(
     private val thread = HandlerThread("Libre2Ble").apply { start() }
     private val handler = Handler(thread.looper)
 
+    /** The waits of the link. They also run while the phone sleeps: the alarm wakes it. */
+    private val runTimers = Runnable { onTimers() }
+    private val wakeAlarm = Libre2WakeAlarm(context) { handler.post(runTimers) }
+    private val timers = Libre2Timers(SystemClock::elapsedRealtime, ::planTimers)
+
     private val bluetoothManager get() = context.getSystemService(BluetoothManager::class.java)
 
     private var sensor: Libre2Sensor? = null
@@ -86,7 +93,7 @@ class Libre2BleManager(
     private var retries = 0
     /** Juggluco's `justenablednotification`: set when data is switched on, cleared by the first data notification. Kept across reconnects. */
     private var justEnabledData = false
-    private var unlockFailures = 0
+    private val logins = Libre2LoginFailures()
     /** Wait before the next connect, longer for each link that brings no data. */
     private val backoff = Libre2Backoff()
     private val relinkWait = Libre2RelinkWait(SystemClock::elapsedRealtime)
@@ -109,9 +116,20 @@ class Libre2BleManager(
         handler.post { connectInternal(sensor) }
     }
 
+    private fun onTimers() = timers.onWake()
+
+    private fun planTimers(delayMs: Long?) {
+        handler.removeCallbacks(runTimers)
+        if (delayMs == null) return wakeAlarm.cancel()
+        handler.postDelayed(runTimers, delayMs)
+        if (delayMs > 0) wakeAlarm.wakeIn(delayMs) else wakeAlarm.cancel()
+    }
+
     private fun connectInternal(newSensor: Libre2Sensor) {
         stopInternal()
-        unlockFailures = 0
+        // stopInternal removes all that waits on the handler, also the end that close() posted.
+        if (closed) return closeInternal()
+        logins.reset(newSensor.generation)
         justEnabledData = false
         backoff.reset()
         sensor = newSensor
@@ -130,6 +148,7 @@ class Libre2BleManager(
 
     private fun closeInternal() {
         stopInternal()
+        wakeAlarm.close()
         sensor = null
         _state.value = Libre2ConnectionState.IDLE
         thread.quitSafely()
@@ -137,6 +156,7 @@ class Libre2BleManager(
 
     private fun stopInternal() {
         handler.removeCallbacksAndMessages(null)
+        timers.stopAll()
         stopScan()
         closeSession()
         gatt?.let {
@@ -157,7 +177,7 @@ class Libre2BleManager(
             // This app closed a link that was up: a connect now could land on the old radio link.
             Libre2Log.i("$RECONNECT: $tag own link closed, wait ${wait}ms before the next link")
             _state.value = Libre2ConnectionState.WAITING
-            handler.postDelayed({ if (gatt == null && !scanning) startScan() }, wait)
+            timers.start(Timer.RETRY, wait, ::connectIfIdle)
             return
         }
         // A known sensor only advertises for a moment each minute. A background connect catches it, a scan can miss it.
@@ -180,7 +200,7 @@ class Libre2BleManager(
             scanner.startScan(filters, settings, scanCallback)
             scanning = true
             _state.value = Libre2ConnectionState.SCANNING
-            handler.postDelayed(scanTimeout, SCAN_TIMEOUT)
+            timers.start(Timer.SCAN, SCAN_TIMEOUT, ::onScanTimeout)
             Libre2Log.i("$SCAN: $tag started filters=${filters.size} timeoutMs=$SCAN_TIMEOUT")
         } catch (e: Exception) {
             Libre2Log.e("$ERROR: $tag scan start failed: ${e.message}", e)
@@ -189,7 +209,7 @@ class Libre2BleManager(
     }
 
     private fun stopScan() {
-        handler.removeCallbacks(scanTimeout)
+        timers.stop(Timer.SCAN)
         if (!scanning) return
         scanning = false
         runCatching { bluetoothManager?.adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
@@ -198,7 +218,7 @@ class Libre2BleManager(
     }
 
     /** No advert seen: try a direct background connect to the known address. */
-    private val scanTimeout = Runnable {
+    private fun onScanTimeout() {
         Libre2Log.i("$SCAN: $tag no advert after ${SCAN_TIMEOUT / 1000}s")
         stopScan()
         val address = sensor?.address
@@ -265,7 +285,11 @@ class Libre2BleManager(
         val delay = backoff.nextDelay(minimum)
         Libre2Log.i("$RECONNECT: $tag next try in ${delay}ms triesWithoutData=${backoff.failures}")
         _state.value = Libre2ConnectionState.WAITING
-        handler.postDelayed({ if (gatt == null && !scanning) startScan() }, delay)
+        timers.start(Timer.RETRY, delay, ::connectIfIdle)
+    }
+
+    private fun connectIfIdle() {
+        if (gatt == null && !scanning) startScan()
     }
 
     private fun dropConnection(reason: String) {
@@ -289,22 +313,26 @@ class Libre2BleManager(
                     Libre2Log.i("$SESSION: $tag link priority BALANCED asked=$asked")
                     if (!g.discoverServices()) dropConnection("discoverServices")
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    val pairingLost = unlockFailures >= UNLOCK_FAILURE_LIMIT || status == STATUS_REMOTE_TERMINATED && justEnabledData
+                    if (status == STATUS_REMOTE_TERMINATED && phase in GEN2_LOGIN) {
+                        logins.onRefused()
+                        Libre2Log.w("$SESSION: $tag the sensor ended the link in the login, failures=${logins.count}")
+                    }
+                    val pairingLost = logins.pairingLost || status == STATUS_REMOTE_TERMINATED && justEnabledData
                     Libre2Log.i(
                         "$SESSION: $tag down status=$status phase=$phase justEnabledData=$justEnabledData " +
-                            "unlockFailures=$unlockFailures lastFrameAgoMs=${lastFrameAgo()}"
+                            "loginFailures=${logins.count} lastFrameAgoMs=${lastFrameAgo()}"
                     )
                     closeSession()
                     runCatching { g.close() }
                     gatt = null
                     phase = Phase.NONE
                     relinkWait.onLinkDown()
-                    handler.removeCallbacks(watchdog)
-                    handler.removeCallbacks(linkTimeout)
+                    timers.stop(Timer.FRAMES)
+                    timers.stop(Timer.LINK)
                     if (pairingLost) {
                         justEnabledData = false
                         // Same as Juggluco resetbluetooth: stop and wait for an NFC scan to pair again.
-                        Libre2Log.e("$ERROR: $tag pairing lost (unlockFailures=$unlockFailures, status=$status), wait for an NFC scan")
+                        Libre2Log.e("$ERROR: $tag pairing lost (loginFailures=${logins.count}, status=$status), wait for an NFC scan")
                         if (!closed) sensor?.let { listener.onPairingLost(this@Libre2BleManager, it) }
                         return@post
                     }
@@ -386,11 +414,11 @@ class Libre2BleManager(
                 if (phase != Phase.GEN1_UNLOCK) return@post
                 // Same rule as Juggluco: two failed unlocks in a row mean the sensor no longer accepts our pairing.
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    unlockFailures++
-                    Libre2Log.e("$ERROR: $tag unlock refused status=$status failures=$unlockFailures")
-                    return@post dropConnection("unlock write status=$status, failures=$unlockFailures")
+                    logins.onRefused()
+                    Libre2Log.e("$ERROR: $tag unlock refused status=$status failures=${logins.count}")
+                    return@post dropConnection("unlock write status=$status, failures=${logins.count}")
                 }
-                unlockFailures = 0
+                logins.onAccepted()
                 Libre2Log.i("$SESSION: $tag the sensor accepted the unlock, enable data")
                 enableData(g)
             }
@@ -449,9 +477,13 @@ class Libre2BleManager(
         value.copyInto(authResponse, 7)
         if (session <= 0 || !Libre2Gen2.acceptBle(session, authResponse)) {
             closeSession()
-            Libre2Log.e("$ERROR: $tag the sensor answer to the login was not accepted")
+            logins.onRefused()
+            // The login is over: the end of the link must not count as a second failure.
+            phase = Phase.NONE
+            Libre2Log.e("$ERROR: $tag the sensor answer to the login was not accepted, failures=${logins.count}")
             return dropConnection("auth not accepted")
         }
+        logins.onAccepted()
         Libre2Log.i("$SESSION: $tag login accepted, enable data")
         enableData(g)
     }
@@ -517,14 +549,12 @@ class Libre2BleManager(
     }
 
     private fun armWatchdog() {
-        handler.removeCallbacks(linkTimeout)
-        handler.removeCallbacks(watchdog)
-        handler.postDelayed(watchdog, WATCHDOG_TIMEOUT)
+        timers.stop(Timer.LINK)
+        timers.start(Timer.FRAMES, WATCHDOG_TIMEOUT, ::onNoFrame)
     }
 
     private fun armLinkTimeout() {
-        handler.removeCallbacks(linkTimeout)
-        handler.postDelayed(linkTimeout, LINK_TIMEOUT)
+        timers.start(Timer.LINK, LINK_TIMEOUT, ::onLinkTimeout)
     }
 
     /**
@@ -534,10 +564,10 @@ class Libre2BleManager(
      *
      * So when no data comes in [LINK_TIMEOUT] after a connect, close the request and connect again. This needs no
      * NFC scan: the new connect uses the same address and unlock data. Data from the sensor stops this timer,
-     * then the frame [watchdog] takes over.
+     * then [onNoFrame] takes over.
      */
-    private val linkTimeout = Runnable {
-        val g = gatt ?: return@Runnable
+    private fun onLinkTimeout() {
+        val g = gatt ?: return
         Libre2Log.w("$RECONNECT: $tag no data ${LINK_TIMEOUT / 1000}s after connect, phase=$phase, connect again")
         relinkWait.onOwnClose()
         closeSession()
@@ -549,8 +579,8 @@ class Libre2BleManager(
     }
 
     /** The sensor sends a frame every minute. A link that stays silent is dead, even if Android did not report it. */
-    private val watchdog = Runnable {
-        val g = gatt ?: return@Runnable
+    private fun onNoFrame() {
+        val g = gatt ?: return
         Libre2Log.w("$RECONNECT: $tag no frame for ${WATCHDOG_TIMEOUT / 1000}s, the link is dead, connect again")
         relinkWait.onOwnClose()
         closeSession()
@@ -649,12 +679,14 @@ class Libre2BleManager(
         private const val WATCHDOG_TIMEOUT = 180_000L
 
         /**
-         * The time a connect can take before [linkTimeout] starts a new one. The sensor advertises only once a
+         * The time a connect can take before [onLinkTimeout] starts a new one. The sensor advertises only once a
          * minute, and a real log showed a background connect that took almost 5 minutes and then worked. 6 minutes
          * does not stop such a connect.
          */
         private const val LINK_TIMEOUT = 360_000L
         private const val STATUS_REMOTE_TERMINATED = 19
-        private const val UNLOCK_FAILURE_LIMIT = 2
+
+        /** The phases in which a gen 2 sensor checks the login. */
+        private val GEN2_LOGIN = setOf(Phase.GEN2_NOTIFY_LOGIN, Phase.GEN2_CHALLENGE, Phase.GEN2_RESPONSE)
     }
 }
