@@ -37,6 +37,8 @@
     <string name="setupwizard_permissions_info">يحتاج تطبيق AAPS إلى إذن الوصول إلى التخزين وصلاحيات أخرى ليعمل بشكل صحيح. يرجى منح الصلاحيات المطلوبة أدناه.</string>
     <string name="setupwizard_pump_riley_link_status">حالة RileyLink:</string>
     <string name="setupwizard_client_control_title">التحكم من العميل</string>
+    <string name="setupwizard_client_control_info">قم بإقران الأجهزة العميلة حتى تتمكن من إرسال أوامر موقّعة إلى هذا الجهاز الرئيسي عبر Nightscout. هذه هي الطريقة الموصى بها للتحكم في AAPS عن بعد. يبقى التحكم من العميل معطّلًا حتى تقوم بتفعيله في \"العملاء المصرح لهم\".</string>
+    <string name="setupwizard_master_ns_info">لا يقبل هذا الهاتف التغييرات من الهواتف الأخرى إلا عبر التحكم من العميل. ولا يقبل العلاجات أو الأهداف المؤقتة أو تغييرات الملف الشخصي أو تغييرات وضع التشغيل أو عمليات الحذف التي تتم في Nightscout، مثلًا على الموقع الإلكتروني أو في تطبيقات أخرى. لا تتأثر أوامر الرسائل القصيرة SMS.\n\nيرفع هذا الهاتف جميع بياناته إلى Nightscout. إذا كان يحصل على سكر الدم من Nightscout، فسيستمر في الحصول عليه منه.\n\nلتحميل السجل على هاتف جديد، استخدم المزامنة الكاملة في NSClient.</string>
     <string name="setupwizard_pair_with_master_info">قم بإقران هذا العميل بجهاز AAPS الرئيسي الخاص بك حتى يتمكن من إرسال الأوامر عبر قناة آمنة. بعد الاقتران، يكتمل الإعداد.</string>
     <string name="setupwizard_setup_from_master_title">الإعداد من الجهاز الرئيسي</string>
     <string name="setupwizard_setup_from_master_info">على الجهاز الرئيسي، افتح العملاء المصرح لهم وأضف هذا الهاتف باستخدام رمز الاستجابة السريعة QR. يؤدي مسح الرمز إلى إعداد Nightscout برمز مميز خاص به، ويمكنه إقران الهاتف أيضًا. بعد المسح، يكتمل الإعداد. بدون رمز الاستجابة السريعة QR، تخط هذه الخطوة وقم بإعداد Nightscout بنفسك.</string>
