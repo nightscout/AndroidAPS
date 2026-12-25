@@ -1,22 +1,20 @@
 package app.aaps.implementation.logging
 
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.IosLogFile
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.LTag
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDate
-import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLock
 import platform.Foundation.NSISO8601DateFormatter
 import platform.Foundation.NSLog
-import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
@@ -53,7 +51,7 @@ import platform.Foundation.writeData
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 class AAPSLoggerIos(
-    private val fileName: String = "aaps.log",
+    private val fileName: String = IosLogFile.NAME,
     private val maxBytes: Long = 5L * 1024 * 1024,
     /** Reads the stored per-tag switches. Null before the graph can supply one - see [enabled]. */
     private val logConfig: (() -> L)? = null
@@ -199,11 +197,7 @@ class AAPSLoggerIos(
         manager.moveItemAtPath(path, previous, null)
     }
 
-    private fun logPath(): String? {
-        val documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)
-            .firstOrNull() as? String ?: return null
-        return "$documents/$fileName"
-    }
+    private fun logPath(): String? = IosLogFile.directory()?.let { "$it/$fileName" }
 
     /** Where the log file is, so the app can offer it for sharing once there is a way to. */
     fun logFileUrl(): NSURL? = logPath()?.let { NSURL.fileURLWithPath(it) }

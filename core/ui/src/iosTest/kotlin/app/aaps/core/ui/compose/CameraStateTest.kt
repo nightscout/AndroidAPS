@@ -1,4 +1,4 @@
-package app.aaps.plugins.sync.nsclientV3.clientcontrol.compose
+package app.aaps.core.ui.compose
 
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
 import platform.AVFoundation.AVAuthorizationStatusDenied
@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 /**
  * The one part of the scanner that can be tested without a camera.
  *
- * Everything else in `QrScanner.ios.kt` needs a real device: the simulator has no camera, so the
+ * Everything else in `CameraCodeScanner.ios.kt` needs a real device: the simulator has no camera, so the
  * capture session, the preview and the permission prompt can only be exercised on a phone.
  */
 class CameraStateTest {

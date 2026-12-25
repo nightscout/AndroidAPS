@@ -2,6 +2,7 @@ package app.aaps.implementation.maintenance.cloud
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.ui.compose.topViewController
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -9,7 +10,6 @@ import dev.zacsweers.metro.SingleIn
 import platform.Foundation.NSURL
 import platform.SafariServices.SFSafariViewController
 import platform.UIKit.UIApplication
-import platform.UIKit.UIViewController
 
 /**
  * The Google sign in page, shown over AAPS rather than in Safari.
@@ -51,20 +51,6 @@ class IosAuthBrowser(private val aapsLogger: AAPSLogger) : AuthBrowser {
     override fun dismiss() {
         presented?.dismissViewControllerAnimated(true, completion = null)
         presented = null
-    }
-
-    /**
-     * The screen currently in front.
-     *
-     * Walking down from the root rather than presenting on the root itself: the maintenance screen
-     * may already have a sheet open, and presenting on a controller that is itself covered does
-     * nothing at all - silently, which is the worst way for this to fail.
-     */
-    private fun topViewController(): UIViewController? {
-        var controller = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return null
-        while (true) {
-            controller = controller.presentedViewController ?: return controller
-        }
     }
 
     private companion object {

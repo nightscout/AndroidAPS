@@ -1,9 +1,11 @@
 package app.aaps.ios.shell.missing
 
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.IosLogFile
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.maintenance.ExportResult
 import app.aaps.core.interfaces.maintenance.Maintenance
+import app.aaps.core.ui.compose.showShareSheet
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -11,15 +13,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSURL
-import platform.Foundation.NSUserDomainMask
-import platform.UIKit.UIActivityViewController
-import platform.UIKit.UIApplication
-import platform.UIKit.UIViewController
-import platform.UIKit.popoverPresentationController
 
 /*
  * Maintenance and cloud export.
@@ -40,7 +35,7 @@ import platform.UIKit.popoverPresentationController
 class IosMaintenance(
     private val aapsLogger: AAPSLogger,
     /** Overridden in a test, so it neither reads the real log nor deletes it. */
-    private val logDirectory: String? = defaultLogDirectory()
+    private val logDirectory: String? = IosLogFile.directory()
 ) : Maintenance {
 
     /**
@@ -63,19 +58,10 @@ class IosMaintenance(
             aapsLogger.error(LTag.CORE, "There is no log file to send")
             return@withContext ExportResult(localSuccess = false)
         }
-        val host = topViewController()
-        if (host == null) {
+        if (!showShareSheet(files)) {
             aapsLogger.error(LTag.CORE, "There is no screen to show the share sheet over")
             return@withContext ExportResult(localSuccess = false)
         }
-
-        val share = UIActivityViewController(activityItems = files, applicationActivities = null)
-        // An iPad shows this as a popover, and presenting one with nowhere to point it raises.
-        share.popoverPresentationController?.let { popover ->
-            popover.sourceView = host.view
-            popover.sourceRect = host.view.bounds
-        }
-        host.presentViewController(share, animated = true, completion = null)
         aapsLogger.debug(LTag.CORE, "Offered ${files.size} log file(s) to share")
         ExportResult(localSuccess = true)
     }
@@ -95,29 +81,14 @@ class IosMaintenance(
         val names = manager.contentsOfDirectoryAtPath(directory, null) as? List<String> ?: return emptyList()
 
         val rotated = names
-            .mapNotNull { name -> name.removePrefix("$LOG_NAME.").toIntOrNull()?.takeIf { name != it.toString() }?.let { it to name } }
+            .mapNotNull { name -> name.removePrefix("${IosLogFile.NAME}.").toIntOrNull()?.takeIf { name != it.toString() }?.let { it to name } }
             .sortedBy { (index, _) -> index }
             .map { (_, name) -> name }
 
-        return (listOf(LOG_NAME) + rotated)
+        return (listOf(IosLogFile.NAME) + rotated)
             .map { "$directory/$it" }
             .filter { manager.fileExistsAtPath(it) }
             .map { NSURL.fileURLWithPath(it) }
-    }
-
-    /**
-     * The screen currently in front.
-     *
-     * Walking down from the root rather than presenting on the root itself: the maintenance sheet is
-     * already open when this runs, and presenting on a controller that is itself covered does
-     * nothing at all - silently, which is the worst way for this to fail. Same reasoning as
-     * `IosAuthBrowser`.
-     */
-    private fun topViewController(): UIViewController? {
-        var controller = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return null
-        while (true) {
-            controller = controller.presentedViewController ?: return controller
-        }
     }
 
     /**
@@ -148,7 +119,7 @@ class IosMaintenance(
         // rotating logger uses, and the opposite of what a plain name sort gives. Ordered by the
         // number rather than as text, so a hypothetical `.10` does not sort between `.1` and `.2`.
         val rotated = names
-            .mapNotNull { name -> name.removePrefix("$LOG_NAME.").toIntOrNull()?.takeIf { name != it.toString() }?.let { it to name } }
+            .mapNotNull { name -> name.removePrefix("${IosLogFile.NAME}.").toIntOrNull()?.takeIf { name != it.toString() }?.let { it to name } }
             .sortedBy { (index, _) -> index }
             .map { (_, name) -> name }
 
@@ -157,15 +128,4 @@ class IosMaintenance(
             aapsLogger.debug(LTag.CORE, "Deleted the old log file $name")
         }
     }
-
-    private companion object {
-
-        /** The name `AAPSLoggerIos` writes, and rotates as `aaps.log.1`. */
-        private const val LOG_NAME = "aaps.log"
-    }
 }
-
-/** Where `AAPSLoggerIos` puts the log: the app's Documents directory. */
-@OptIn(ExperimentalForeignApi::class)
-private fun defaultLogDirectory(): String? =
-    NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).firstOrNull() as? String
