@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.pump.ble
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -15,6 +16,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class EmulatedBleCentralTest {
@@ -189,6 +191,19 @@ class EmulatedBleCentralTest {
 
         assertEquals(BleFailure.Kind.BLUETOOTH_OFF, assertIs<LinkState.Lost>(link.state.value).failure.kind)
         assertEquals(BleFailure.Kind.BLUETOOTH_OFF, assertIs<BleResult.Failed>(central.connect(pump.device)).failure.kind)
+    }
+
+    /** On an iPhone a connect can wait for hours. Android and iOS both end it when Bluetooth goes off. */
+    @Test
+    fun bluetoothOffEndsAConnectThatWaits() = runTest {
+        val central = central()
+        val connecting = async { central.connect(DeviceId("NOBODY"), ConnectOptions(timeout = Duration.INFINITE)) }
+        runCurrent()
+        assertFalse(connecting.isCompleted, "it waits for the device")
+
+        central.setAdapterState(AdapterState.OFF)
+
+        assertEquals(BleFailure.Kind.BLUETOOTH_OFF, assertIs<BleResult.Failed>(connecting.await()).failure.kind)
     }
 
     /** A device that bonds with a PIN gets the one the phone gave, and can refuse a wrong one. */
