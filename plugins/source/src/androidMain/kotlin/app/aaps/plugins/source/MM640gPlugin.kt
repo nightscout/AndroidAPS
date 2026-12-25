@@ -2,6 +2,7 @@ package app.aaps.plugins.source
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.aaps.core.data.model.GV
@@ -25,6 +26,8 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.workflow.LoggingWorker
 import app.aaps.core.objects.workflow.MetroWorkerCreator
 import app.aaps.core.ui.compose.icons.IcPluginMM640G
+import app.aaps.core.utils.receivers.DataInbox
+import app.aaps.core.utils.receivers.Inbox
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -35,6 +38,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
@@ -75,7 +79,8 @@ class MM640gPlugin(
         fabricPrivacy: FabricPrivacy,
         private val mM640gPlugin: MM640gPlugin,
         private val dateUtil: DateUtil,
-        private val persistenceLayer: PersistenceLayer
+        private val persistenceLayer: PersistenceLayer,
+        private val dataInbox: DataInbox
     ) : LoggingWorker(context, params, Dispatchers.IO, aapsLogger, fabricPrivacy) {
 
         /**
@@ -88,14 +93,15 @@ class MM640gPlugin(
             override fun create(context: Context, params: WorkerParameters): MM640gWorker
         }
 
-        @SuppressLint("CheckResult")
-        override suspend fun doWorkAndLog(): Result {
-            var ret = Result.success()
+        override suspend fun doWorkAndLog(): Result =
+            dataInbox.processAll(MM640gInbox, mM640gPlugin.isEnabled(), aapsLogger) { processBundle(it) }
 
-            if (!mM640gPlugin.isEnabled()) return Result.success(workDataOf("Result" to "Plugin not enabled"))
-            val collection = inputData.getString("collection") ?: return Result.failure(workDataOf("Error" to "missing collection"))
+        @SuppressLint("CheckResult")
+        private suspend fun processBundle(bundle: Bundle): Result {
+            var ret = Result.success()
+            val collection = bundle.getString("collection") ?: return Result.failure(workDataOf("Error" to "missing collection"))
             if (collection == "entries") {
-                val data = inputData.getString("data")
+                val data = bundle.getString("data")
                 aapsLogger.debug(LTag.BGSOURCE, "Received MM640g Data: $data")
                 if (!data.isNullOrEmpty()) {
                     try {
@@ -119,6 +125,9 @@ class MM640gPlugin(
                         }
                         try {
                             persistenceLayer.insertCgmSourceData(Sources.MM640g, glucoseValues, emptyList(), null)
+                        } catch (e: CancellationException) {
+                            // The inbox puts this data back for the next run.
+                            throw e
                         } catch (e: Exception) {
                             ret = Result.failure(workDataOf("Error" to e.toString()))
                         }
@@ -134,3 +143,5 @@ class MM640gPlugin(
         }
     }
 }
+
+object MM640gInbox : Inbox<Bundle>("mm640g-bg", MM640gPlugin.MM640gWorker::class.java)

@@ -9,8 +9,11 @@ import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.utils.receivers.DataInbox
+import app.aaps.plugins.source.received
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
@@ -18,10 +21,10 @@ import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import kotlin.test.assertIs
 
 class InstaraWorkerTest : TestBaseWithProfile() {
 
@@ -29,10 +32,13 @@ class InstaraWorkerTest : TestBaseWithProfile() {
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var mockedRxBus: RxBus
     @Mock lateinit var workerParameters: WorkerParameters
+    @Mock lateinit var dataInbox: DataInbox
 
-    private fun worker(data: String?) =
-        InstaraPlugin.InstaraWorker(context, workerParameters, aapsLogger, fabricPrivacy, instaraPlugin, persistenceLayer, mockedRxBus, preferences)
-            .also { whenever(workerParameters.inputData).thenReturn(if (data == null) workDataOf() else workDataOf("data" to data)) }
+    private fun worker(data: String?): InstaraPlugin.InstaraWorker {
+        val bundles = if (data == null) received() else received("data" to data)
+        whenever(dataInbox.drain(eq(InstaraInbox))).thenReturn(bundles)
+        return InstaraPlugin.InstaraWorker(context, workerParameters, aapsLogger, fabricPrivacy, instaraPlugin, persistenceLayer, mockedRxBus, preferences, dataInbox)
+    }
 
     @Test
     fun `disabled plugin returns not enabled`() = runTest {

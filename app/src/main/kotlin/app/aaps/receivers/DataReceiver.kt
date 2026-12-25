@@ -24,14 +24,14 @@ import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.plugins.source.AidexPlugin
 import app.aaps.plugins.source.DexcomInbox
 import app.aaps.plugins.source.GlimpPlugin
-import app.aaps.plugins.source.MM640gPlugin
-import app.aaps.plugins.source.PatchedSiAppPlugin
-import app.aaps.plugins.source.PatchedSinoAppPlugin
-import app.aaps.plugins.source.PoctechPlugin
-import app.aaps.plugins.source.SyaiPlugin
+import app.aaps.plugins.source.MM640gInbox
+import app.aaps.plugins.source.PatchedSiAppInbox
+import app.aaps.plugins.source.PatchedSinoAppInbox
+import app.aaps.plugins.source.PoctechInbox
+import app.aaps.plugins.source.SyaiInbox
 import app.aaps.plugins.source.TomatoPlugin
 import app.aaps.plugins.source.XdripInbox
-import app.aaps.plugins.source.instara.InstaraPlugin
+import app.aaps.plugins.source.instara.InstaraInbox
 import app.aaps.plugins.sync.smsCommunicator.SmsInbox
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
@@ -60,12 +60,7 @@ open class DataReceiver : MetroBroadcastReceiver() {
                 dataInbox.putAndEnqueue(XdripInbox, bundle)
 
             Intents.POCTECH_BG                        ->
-                enqueueInline(
-                    PoctechPlugin.PoctechWorker::class.java,
-                    Data.Builder().also {
-                        it.copyString("data", bundle)
-                    }.build()
-                )
+                dataInbox.putAndEnqueue(PoctechInbox, bundle)
 
             Intents.GLIMP_BG                          ->
                 enqueueInline(
@@ -87,50 +82,20 @@ open class DataReceiver : MetroBroadcastReceiver() {
                 )
 
             Intents.NS_EMULATOR                       ->
-                enqueueInline(
-                    MM640gPlugin.MM640gWorker::class.java,
-                    Data.Builder().also {
-                        it.copyString("collection", bundle)
-                        it.copyString("data", bundle)
-                    }.build()
-                )
+                dataInbox.putAndEnqueue(MM640gInbox, bundle)
 
             Intents.OTTAI_APP, Intents.OTTAI_APP_CN,
             Intents.SYAI_APP                          ->
-                enqueueInline(
-                    SyaiPlugin.SyaiWorker::class.java,
-                    Data.Builder().also {
-                        it.copyString("collection", bundle)
-                        it.copyString("data", bundle)
-                    }.build()
-                )
+                dataInbox.putAndEnqueue(SyaiInbox, bundle)
 
             Intents.SI_APP, Intents.SIB_APP           ->
-                enqueueInline(
-                    PatchedSiAppPlugin.PatchedSiAppWorker::class.java,
-                    Data.Builder().also {
-                        it.copyString("collection", bundle)
-                        it.copyString("data", bundle)
-                    }.build()
-                )
+                dataInbox.putAndEnqueue(PatchedSiAppInbox, bundle)
 
             Intents.SINO_APP                          ->
-                enqueueInline(
-                    PatchedSinoAppPlugin.PatchedSinoAppWorker::class.java,
-                    Data.Builder().also {
-                        it.copyString("collection", bundle)
-                        it.copyString("data", bundle)
-                    }.build()
-                )
+                dataInbox.putAndEnqueue(PatchedSinoAppInbox, bundle)
 
             Intents.INSTARA_APP                       ->
-                enqueueInline(
-                    InstaraPlugin.InstaraWorker::class.java,
-                    Data.Builder().also {
-                        it.copyString("collection", bundle)
-                        it.copyString("data", bundle)
-                    }.build()
-                )
+                dataInbox.putAndEnqueue(InstaraInbox, bundle)
 
             Telephony.Sms.Intents.SMS_RECEIVED_ACTION ->
                 dataInbox.putAndEnqueue(SmsInbox, bundle)
@@ -175,6 +140,8 @@ open class DataReceiver : MetroBroadcastReceiver() {
 
         // Shared unique-work name for receivers whose payloads inline into Data;
         // preserves the serialization the original DataWorkerStorage.enqueue used.
+        // Only for a few short values: Data is limited to 10 KB, and a longer text from another app would
+        // crash AAPS. A source that sends such a text needs an inbox.
         private const val INLINE_WORK_NAME = "data"
     }
 }
