@@ -2,6 +2,7 @@ package app.aaps.plugins.constraints.safety
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
+import app.aaps.core.data.model.RM
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.interfaces.configuration.Config
@@ -89,9 +90,17 @@ class SafetyPlugin(
         return value
     }
 
+    /**
+     * No SMB in open loop. An SMB comes together with a zero or low temp basal, and accepting a suggestion
+     * sets only the temp basal: the user would get less basal and no SMB (#5817).
+     *
+     * The running mode is asked here and not in [isClosedLoopAllowed]. That one says if the user may choose
+     * closed loop, so with the mode in it nobody could leave open loop.
+     */
     override suspend fun isSMBModeEnabled(value: Constraint<Boolean>): Constraint<Boolean> {
         val closedLoop = constraintChecker.isClosedLoopAllowed()
-        if (!closedLoop.value()) value.set(false, rh.gs(ConstraintsStrings.smbnotallowedinopenloopmode), this)
+        if (!closedLoop.value() || persistenceLayer.getRunningModeActiveAt(dateUtil.now()).mode == RM.Mode.OPEN_LOOP)
+            value.set(false, rh.gs(ConstraintsStrings.smbnotallowedinopenloopmode), this)
         return value
     }
 
