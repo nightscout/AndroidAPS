@@ -10,6 +10,8 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -20,6 +22,8 @@ import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CgmSensorLifecycle
+import app.aaps.core.interfaces.source.CgmSensorProblem
+import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.interfaces.source.CgmStagingEvidence
 import app.aaps.core.interfaces.source.CgmWarmupProvider
@@ -297,6 +301,47 @@ internal class StatusViewModelTest {
 
         source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = null)
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("overview_cgm_warmup_waiting")
+    }
+
+    // ---- sensor issue row ----
+
+    @Test
+    fun `a sensor that sends no usable value shows a row with the time it began`() {
+        val source = givenCgmSource()
+        whenever(dateUtil.timeString(NOW - 7 * MINUTE_MS)).thenReturn("14:05")
+        source.sensorProblem.value = CgmSensorProblem(sinceEpochMs = NOW - 7 * MINUTE_MS)
+        val viewModel = newViewModel(NameText)
+
+        val item = viewModel.buildSensorProblemStatus()!!
+
+        assertThat(item.label).isEqualTo("overview_cgm_problem_label")
+        assertThat(item.age).isEqualTo("overview_cgm_problem_since(14:05)")
+        assertThat(item.ageStatus).isEqualTo(StatusLevel.WARNING)
+        // It takes the place of the warm-up row
+        viewModel.refreshCgmRows()
+        assertThat(viewModel.uiState.value.warmUpStatus).isEqualTo(item)
+    }
+
+    @Test
+    fun `the sensor issue row goes away when the sensor reads again`() {
+        val source = givenCgmSource()
+        whenever(dateUtil.timeString(any<Long>())).thenReturn("14:05")
+        source.sensorProblem.value = CgmSensorProblem(sinceEpochMs = NOW)
+        val viewModel = newViewModel(NameText)
+        viewModel.refreshCgmRows()
+        assertThat(viewModel.uiState.value.warmUpStatus).isNotNull()
+
+        source.sensorProblem.value = null
+        viewModel.refreshCgmRows()
+
+        assertThat(viewModel.uiState.value.warmUpStatus).isNull()
+    }
+
+    @Test
+    fun `a source that reports no sensor problem gets no sensor issue row`() {
+        whenever(activePlugin.activeBgSource).thenReturn(WarmupOnlyBgSource())
+
+        assertThat(newViewModel(NameText).buildSensorProblemStatus()).isNull()
     }
 
     @Test
@@ -643,10 +688,11 @@ internal class StatusViewModelTest {
     }
 
     /** BG source with a warm-up and a second sensor slot, so both rows can be built. */
-    private class FakeStagingBgSource : BgSource, CgmSensorStatusProvider {
+    private class FakeStagingBgSource : BgSource, CgmSensorStatusProvider, CgmSensorProblemProvider {
 
         override val sensorBatteryLevel = -1
         override val warmupStatus = MutableStateFlow<CgmWarmupStatus?>(null)
+        override val sensorProblem = MutableStateFlow<CgmSensorProblem?>(null)
         override val lifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
         override val stagingLifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
         override val stagingState = MutableStateFlow(StagingState.ABSENT)
@@ -728,6 +774,49 @@ internal class StatusViewModelTest {
         awaitValue(finished, 1)
 
         assertThat(viewModel.uiState.value.insulinStatus?.level).isEqualTo("50+ U")
+        screen.cancelAndJoin()
+    }
+
+    /** The Patch row's Change starts the driver's own change, when the driver has one. */
+    @Test
+    fun `the patch row offers the change of a driver that opens its own`() = runBlocking<Unit> {
+        givenStatusData()
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>(extraInterfaces = arrayOf(PatchPump::class)))
+        val viewModel = newViewModel()
+
+        val screen = show(viewModel)
+        awaitValue(finished, 1)
+
+        assertThat(viewModel.uiState.value.showPatchChange).isTrue()
+        screen.cancelAndJoin()
+    }
+
+    @Test
+    fun `a tubed pump has no patch change`() = runBlocking<Unit> {
+        givenStatusData()
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>())
+        val viewModel = newViewModel()
+
+        val screen = show(viewModel)
+        awaitValue(finished, 1)
+
+        assertThat(viewModel.uiState.value.showPatchChange).isFalse()
+        screen.cancelAndJoin()
+    }
+
+    /** The pump is on the master's phone, so a client cannot open its change. */
+    @Test
+    fun `a client has no patch change`() = runBlocking<Unit> {
+        givenStatusData()
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(processedDeviceStatusData.pumpData).thenReturn(ProcessedDeviceStatusData.PumpData())
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>(extraInterfaces = arrayOf(PatchPump::class)))
+        val viewModel = newViewModel()
+
+        val screen = show(viewModel)
+        awaitValue(finished, 1)
+
+        assertThat(viewModel.uiState.value.showPatchChange).isFalse()
         screen.cancelAndJoin()
     }
 

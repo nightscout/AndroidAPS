@@ -12,7 +12,7 @@ the goal of a working UI in `:appshell` commonMain.
 This is a medical device codebase. A screen that silently stops rendering, or a string that silently
 shows its raw name instead of its text, is a real harm. Prefer a small verified move over a large unverified one, always.
 
-## CRITICAL: Bash rules
+## Bash rules
 
 Breaking these triggers security prompts that stall you.
 

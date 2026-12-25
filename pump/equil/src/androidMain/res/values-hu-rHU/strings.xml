@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 vagy újabb tapaszpumpa</string>
     <!--  start  -->
     <string name="equil_basal_speed">Alap bázisütem</string>
     <string name="equil_dressing">Tartálycsere</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Beadás folytatása</string>
     <string name="equil_common_wizard_exit_confirmation_text">Még nem végzett el minden lépést. Biztosan kilép?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Kilépés</string>
-    <string name="equil_support_error">Túl régi firmware verzió. Nem támogatott</string>
-    <string name="equil_password_tips">Ha akarja, beállíthat jelszót az Equil v5.3 pumpa párosításához. Ezt a jelszót a párosítás későbbi törléséhez is használni kell, ezért feltétlenül jegyezze meg. Jelszószabály: 4 karakter hosszú legyen, ezekből: ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Párosítási jelszó beállítása</string>
     <string name="equil_hint1">Miután a pumpát felhelyezte a talplemezre, válassza ki, hogy eltávolítja-e a levegőt a bent maradó tűből.</string>
     <string name="equil_unbind">Eszköz párosításának törlése</string>

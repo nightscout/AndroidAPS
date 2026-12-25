@@ -95,6 +95,8 @@
     <string name="mute">Mute</string>
     <string name="alarm_silence_for" comment="Button on an alarm, in its notification and on the alarm screen. It stops the alarm on this phone for a time. %1$s=time, for example: 30 min">Silence for %1$s</string>
     <string name="alarm_silence_for_label" comment="Label on the alarm screen above a row of buttons with times (15 min, 30 min, 1 h). One tap stops the sound for that time and closes the screen.">Silence for</string>
+    <string name="alarm_silenced_until" comment="Line on the card and on the alarm screen of an alarm that the user has silenced. %1$s=time of day when its sound can come back, for example: 01:25">Silenced until %1$s</string>
+    <string name="alarm_card_silenced" comment="Text of the card of an alarm that is silenced. %1$s=the text of the card, for example: Low: 3.2 mmol/l. %2$s=the line that says until when, for example: Silenced until 01:25">%1$s\n%2$s</string>
     <string name="pump_alert_action_failed">The pump did not confirm. Try again.</string>
     <string name="pump_alert_text" comment="Text of the card of a pump alarm. %1$s=title of the alarm, for example: Occlusion. %2$s=what to do, for example: Replace the patch.">%1$s\n%2$s</string>
     <string name="success">Success</string>
@@ -247,6 +249,7 @@
     <string name="login">Login</string>
     <string name="logout">Logout</string>
     <string name="prime_fill">Prime/Fill</string>
+    <string name="patch_change" comment="Menu entry and button that start the change of a patch or a pod (or the reservoir of an Equil pump) with the steps of the pump's own screen.">Change patch</string>
     <string name="prime_not_available">This pump fills and primes itself during activation. Prime/Fill from AAPS is not available.</string>
     <string name="btn_status_cannula_change" comment="Button on the Cannula row of the overview status section. Opens the Prime/Fill dialog.">Change</string>
     <string name="btn_status_insulin_fill" comment="Button on the Insulin row of the overview status section. Opens the Prime/Fill dialog.">Fill</string>
@@ -545,6 +548,7 @@
     <string name="treatment_battery_change_desc">Record pump battery change</string>
     <string name="treatment_cannula_change_desc">Record cannula/infusion set change</string>
     <string name="treatment_fill_desc">Prime and fill cannula</string>
+    <string name="treatment_patch_change_desc">Remove the old patch or pod and put on a new one</string>
     <string name="temp_basal">Temp basal</string>
     <string name="tbr_state_above_profile" comment="Spoken state of the temp basal chip when the running rate is higher than the profile basal. Said after the chip name: Temp basal, above profile.">Above profile</string>
     <string name="tbr_state_below_profile" comment="Spoken state of the temp basal chip when the running rate is lower than the profile basal. Said after the chip name: Temp basal, below profile.">Below profile</string>
@@ -944,6 +948,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Settings exported</string>
     <string name="export_result_message_failed">Settings export FAILED!</string>
+    <string name="export_result_message_cloud_failed">Settings exported locally, but the export to cloud storage FAILED!</string>
+    <string name="export_result_message_local_failed">Settings exported to cloud storage, but the local export FAILED!</string>
     <string name="export_result_message_about_to_expire">Settings exported: password about to expire soon. Export manually and (re)enter password.</string>
     <string name="export_result_message_expired">Settings export canceled: password expired. Export manually and enter the password again!</string>
     <string name="export_result_message_disabled">Warning (automation): Settings export not enabled!</string>

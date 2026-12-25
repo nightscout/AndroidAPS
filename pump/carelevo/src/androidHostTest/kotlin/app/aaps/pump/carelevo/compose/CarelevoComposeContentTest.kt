@@ -16,6 +16,7 @@ import androidx.compose.ui.text.AnnotatedString
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.protection.ProtectionCheck
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ScreenAction
@@ -134,7 +135,8 @@ class CarelevoComposeContentTest {
         protectionCheck = protectionCheck,
         bleReadyCheck = bleReadyCheck,
         central = central,
-        config = config
+        config = config,
+        pendingPatchChange = PendingPatchChange()
     )
 
     /** Renders the overview route exactly as `Render` composes it for `activeWorkflowScreen == null`. */
@@ -145,7 +147,8 @@ class CarelevoComposeContentTest {
                     CarelevoOverviewScreen(
                         viewModel = viewModel,
                         snackbarHostState = snackbarHostState,
-                        onStartWorkflow = { startedWorkflows += it }
+                        onStartWorkflow = { startedWorkflows += it },
+                        requestProtection = { it() }
                     )
                 }
             }
@@ -252,7 +255,8 @@ class CarelevoComposeContentTest {
                     CarelevoOverviewScreen(
                         viewModel = viewModel,
                         snackbarHostState = snackbarHostState,
-                        onStartWorkflow = { startedWorkflows += it }
+                        onStartWorkflow = { startedWorkflows += it },
+                        requestProtection = { it() }
                     )
                 }
             }

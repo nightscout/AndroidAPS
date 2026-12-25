@@ -143,18 +143,20 @@ class MedtrumOverviewViewModel(
     fun onClickChangePatch() {
         aapsLogger.debug(LTag.PUMP, "ChangePatch clicked!")
         viewModelScope.launch {
-            val nextStep = when {
-                medtrumPump.pumpState in listOf(MedtrumPumpState.STOPPED, MedtrumPumpState.NONE)                                                    ->
-                    PatchStep.PREPARE_PATCH
-
-                medtrumPump.pumpState <= MedtrumPumpState.EJECTED && !(medtrumPump.pumpState < MedtrumPumpState.PRIMING && medtrumPump.patchPrimed) ->
-                    PatchStep.RETRY_ACTIVATION
-
-                else                                                                                                                                ->
-                    PatchStep.START_DEACTIVATION
-            }
-            _events.tryEmit(MedtrumOverviewEvent.StartPatchWorkflow(nextStep))
+            _events.tryEmit(MedtrumOverviewEvent.StartPatchWorkflow(changePatchStep()))
         }
+    }
+
+    /** Where the patch change starts in the patch's state now: a new patch, the activation again, or the old one off first. */
+    fun changePatchStep(): PatchStep = when {
+        medtrumPump.pumpState in listOf(MedtrumPumpState.STOPPED, MedtrumPumpState.NONE)                                                    ->
+            PatchStep.PREPARE_PATCH
+
+        medtrumPump.pumpState <= MedtrumPumpState.EJECTED && !(medtrumPump.pumpState < MedtrumPumpState.PRIMING && medtrumPump.patchPrimed) ->
+            PatchStep.RETRY_ACTIVATION
+
+        else                                                                                                                                ->
+            PatchStep.START_DEACTIVATION
     }
 
     fun onUnpairClick() {

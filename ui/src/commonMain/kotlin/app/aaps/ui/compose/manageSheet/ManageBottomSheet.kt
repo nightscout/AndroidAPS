@@ -90,7 +90,7 @@ fun ManageBottomSheet(
     cancelTempBasalText: String,
     cancelExtendedBolusText: String,
     // Pump
-    isPatchPump: Boolean,
+    showPatchChange: Boolean,
     pumpPlugin: PluginBase,
     cgmPlugin: PluginBase?,
     customActions: List<CustomAction>,
@@ -122,7 +122,7 @@ fun ManageBottomSheet(
             showPump = showPump,
             cancelTempBasalText = cancelTempBasalText,
             cancelExtendedBolusText = cancelExtendedBolusText,
-            isPatchPump = isPatchPump,
+            showPatchChange = showPatchChange,
             pumpPlugin = pumpPlugin,
             cgmPlugin = cgmPlugin,
             customActions = customActions,
@@ -154,7 +154,7 @@ internal fun ManageBottomSheetContent(
     showPump: Boolean = true,
     cancelTempBasalText: String,
     cancelExtendedBolusText: String,
-    isPatchPump: Boolean = false,
+    showPatchChange: Boolean = false,
     pumpPlugin: PluginBase? = null,
     cgmPlugin: PluginBase? = null,
     customActions: List<CustomAction>,
@@ -324,6 +324,16 @@ internal fun ManageBottomSheetContent(
                         onNavigate = onNavigate,
                         modifier = modifier
                     )
+                }
+                if (showPatchChange) { // section already gated by showMutatingActions
+                    add(ElementType.PATCH_CHANGE) { modifier ->
+                        ManageGridItem(
+                            elementType = ElementType.PATCH_CHANGE,
+                            onDismiss = onDismiss,
+                            onNavigate = onNavigate,
+                            modifier = modifier
+                        )
+                    }
                 }
                 if (showFill) { // section already gated by showMutatingActions
                     add(ElementType.FILL) { modifier ->

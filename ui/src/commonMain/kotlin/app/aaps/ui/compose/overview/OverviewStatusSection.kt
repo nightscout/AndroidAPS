@@ -85,6 +85,8 @@ fun OverviewStatusSection(
     onDismissPromotionMessage: () -> Unit = {},
     showFill: Boolean,
     showPumpBatteryChange: Boolean,
+    // The pump driver opens its own patch change. Then the Patch row's button starts it, in place of the Fill dialog.
+    showPatchChange: Boolean = false,
     // The status-row action buttons (fill / sensor insert / battery change) open mutating screens — hidden on an
     // unpaired client (null callback drops just the button; the status row's age/level stays visible). Same gate as nav/Manage/chips.
     commandsAllowed: Boolean = true,
@@ -178,7 +180,9 @@ fun OverviewStatusSection(
                         onSensorInsertClick = if (commandsAllowed && role.allows(ElementType.SENSOR_INSERT.role)) {
                             { onNavigate(NavigationRequest.Element(ElementType.SENSOR_INSERT)) }
                         } else null,
-                        onFillClick = if (showFill && commandsAllowed && role.allows(ElementType.CANNULA_CHANGE.role)) {
+                        onFillClick = if (showPatchChange && commandsAllowed && role.allows(ElementType.PATCH_CHANGE.role)) {
+                            { onNavigate(NavigationRequest.Element(ElementType.PATCH_CHANGE)) }
+                        } else if (showFill && commandsAllowed && role.allows(ElementType.CANNULA_CHANGE.role)) {
                             { onNavigate(NavigationRequest.Element(ElementType.CANNULA_CHANGE)) }
                         } else null,
                         onInsulinChangeClick = if (showFill && commandsAllowed && role.allows(ElementType.FILL.role)) {

@@ -44,6 +44,7 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.implementation.notifications.CommonNotificationManager
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -813,6 +814,58 @@ class AlertsImplTest : TestBase() {
         assertThat(systemPlatform.soundingKey).isEqualTo(card().instanceKey)
         assertThat(alertPlatform.screens).hasSize(2)
         assertThat(alertPlatform.withdrawals).contains("occlusion")
+    }
+
+    /** A silence keeps the card of an alert that lasts. The card says until when: without it the silence looked as if it did nothing. */
+    @Test
+    fun `a silenced card says until when and the line goes when the silence ends`() {
+        whenever(dateUtil.timeString(now + 60 * 60_000L)).thenReturn("01:25")
+        whenever(rh.gs(eq(CoreUiStrings.alarm_silenced_until), anyVararg())).thenReturn("Silenced until 01:25")
+        whenever(rh.gs(eq(CoreUiStrings.alarm_card_silenced), anyVararg())).thenReturn("occlusion, silenced")
+        sut.raise(alert())
+        assertThat(card().text).isEqualTo("occlusion")
+
+        sut.silence("pump", "occlusion", 60)
+
+        assertThat(card().text).isEqualTo("occlusion, silenced")
+        verify(rh, atLeastOnce()).gs(CoreUiStrings.alarm_card_silenced, "occlusion", "Silenced until 01:25")
+        verify(rh, atLeastOnce()).gs(CoreUiStrings.alarm_silenced_until, "01:25")
+        assertThat(sut.silenceNote("pump", "occlusion")).isEqualTo("Silenced until 01:25")
+
+        now += 60 * 60_000L
+        sut.checkSilences()
+
+        assertThat(card().text).isEqualTo("occlusion")
+        assertThat(sut.silenceNote("pump", "occlusion")).isNull()
+    }
+
+    /** The bell of the overview reads it: quiet while every card is silenced. */
+    @Test
+    fun `the card of an alert is marked silenced until the silence ends`() {
+        sut.raise(alert())
+        assertThat(card().alertCard?.silenced).isFalse()
+
+        sut.silence("pump", "occlusion", 15)
+        assertThat(card().alertCard?.silenced).isTrue()
+
+        pass(15)
+        assertThat(card().alertCard?.silenced).isFalse()
+    }
+
+    /** It makes no sound at the end, but its card must not say "Silenced until 01:25" after 01:25. */
+    @Test
+    fun `the end of a silence clears the mark of a silent kind too, without a sound`() {
+        sut.setChoice(occlusion, AlertChoice.SILENT)
+        sut.raise(alert(kind = occlusion))
+        sut.silence("pump", "occlusion", 15)
+        assertThat(card().alertCard?.silenced).isTrue()
+
+        pass(15)
+
+        assertThat(card().alertCard?.silenced).isFalse()
+        assertThat(card().sound).isNull()
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(alertPlatform.ringing).isEmpty()
     }
 
     @Test

@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.ui.UiInteraction
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.stringResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -71,10 +72,17 @@ fun AlertScreen(
     if (alert == null) return
 
     val lasts = alert.lifetime == AlertLifetime.CONDITION
+    val text = alert.text?.let { stringResource(it) }
+    // Opened again from its card while it is silenced: the screen says until when, as the card does
+    val silenced = alerts.silenceNote(source, key)
 
     ErrorScreen(
         title = stringResource(alert.title),
-        status = alert.text?.let { stringResource(it) } ?: "",
+        status = when {
+            silenced == null -> text ?: ""
+            text == null     -> silenced
+            else             -> stringResource(CoreUiStrings.alarm_card_silenced, text, silenced)
+        },
         // A fault that lasts has none: it is silenced, or its cause is dealt with
         onDismiss = if (alert.canDismiss) {
             {

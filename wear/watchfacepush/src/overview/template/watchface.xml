@@ -1,0 +1,591 @@
+<WatchFace clipShape="CIRCLE" height="450" width="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+
+    <!-- What the always-on screen shows besides the time and the BG circle, in the watch face editor -->
+    <UserConfigurations>
+        <BooleanConfiguration id="aodIobCob" displayName="@string/aod_iob_cob" defaultValue="TRUE" />
+        <BooleanConfiguration id="aodInsulinNow" displayName="@string/aod_insulin_now" defaultValue="TRUE" />
+    </UserConfigurations>
+
+    <!-- The overview face. Written by wear/watchfacepush/tools/overview/gen_watchface_xml.py: change the
+         layout there, see the README. Black, with as little as possible and large text. -->
+
+    <Scene backgroundColor="#ff000000">
+
+        <!-- Time, also in ambient mode -->
+        <DigitalClock x="75" y="12" width="300" height="58">
+            <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
+                x="0" y="0" width="300" height="58">
+                <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
+            </TimeText>
+        </DigitalClock>
+
+        <!-- The circle picture. Tapping it opens the BG graph. -->
+        <ComplicationSlot
+            name="GlucoseCircle"
+            slotId="0"
+            displayName="Glucose circle"
+            isCustomizable="FALSE"
+            supportedTypes="SMALL_IMAGE EMPTY"
+            x="95" y="62" width="260" height="260">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.circle.GlucoseCircleComplication"
+                primaryProviderType="SMALL_IMAGE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="260" height="260" />
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="0" y="0" width="260" height="260">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- The age of the reading in both modes, and the ambient reading with its ring. It also gets the taps on
+             the circle. After the circle picture, so the age is drawn over it. -->
+        <ComplicationSlot
+            name="GlucoseCircleAmbient"
+            slotId="1"
+            displayName="Glucose circle always-on"
+            isCustomizable="FALSE"
+            supportedTypes="LONG_TEXT EMPTY"
+            x="95" y="62" width="260" height="260">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.circle.GlucoseCircleAmbientComplication"
+                primaryProviderType="LONG_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="260" height="260" />
+            <Complication type="LONG_TEXT">
+                <!-- Only in ambient mode: the ring and the reading. -->
+                <Group name="ambientCircle" x="0" y="0" width="260" height="260" alpha="0">
+                <Variant mode="AMBIENT" target="alpha" value="255" />
+                <!-- The ring of the circle as a picture without the reading: the same ring, trend mark, running-mode
+                     arrow, SMB mark and delta as while awake. It comes with the reading, as the complication's small
+                     image. A long text, not a short one: Watch Face Format gives a face the small image of a long
+                     text, and of a short text only a one-colour icon. The icon is named here too: a Galaxy Watch5
+                     drew the small image only in the build that had both, and it draws the picture, not the icon. -->
+                <PartImage x="0" y="0" width="260" height="260" tintColor="#ffbdbdbd">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+                <PartImage x="0" y="0" width="260" height="260" alpha="200">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+                <!-- A short reading (6.6, 120) as large as in the awake picture; a long one (10.6) at the size
+                     the picture shrinks it to, so it still fits the ring. The
+                     wear app draws the line through an old reading into the ring picture, at this place and for
+                     these sizes: OverviewFace in the wear app has the same numbers. -->
+                <Condition>
+                    <Expressions>
+                        <Expression name="shortReading"><![CDATA[textLength([COMPLICATION.TEXT]) <= 3]]></Expression>
+                    </Expressions>
+                    <Compare expression="shortReading">
+                <PartText x="25" y="76" width="210" height="102">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="87" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Default>
+                <PartText x="30" y="83" width="200" height="88">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="75" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Default>
+                </Condition>
+                </Group>
+                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading. -->
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasAge">
+                <PartText x="40" y="171" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="29" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                </Condition>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- The running-mode arrow opens the running mode, as a tap on it does on the phone. Invisible: the arrow
+             is in the circle picture. After the circle's slots, so it gets the tap there. -->
+        <ComplicationSlot
+            name="RunningMode"
+            slotId="8"
+            displayName="Running mode"
+            isCustomizable="FALSE"
+            supportedTypes="MONOCHROMATIC_IMAGE EMPTY"
+            alpha="0"
+            x="104" y="122" width="58" height="152">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.RunningModeComplication"
+                primaryProviderType="MONOCHROMATIC_IMAGE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="58" height="152" />
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="0" y="0" width="58" height="58">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- IOB -->
+                <Group name="IOBLabel" x="0" y="0" width="450" height="450">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="IOBLabelTrue" x="0" y="0" width="450" height="450">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
+        <PartText x="70" y="306" width="150" height="24">
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ff64b5f6">IOB</Font>
+            </Text>
+        </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="IOBLabelFalse" x="0" y="0" width="450" height="450">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+        <PartText x="70" y="306" width="150" height="24">
+            <Text align="CENTER" ellipsis="TRUE">
+                <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ff64b5f6">IOB</Font>
+            </Text>
+        </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
+        <ComplicationSlot
+            name="IOB"
+            slotId="2"
+            displayName="IOB"
+            isCustomizable="FALSE"
+            supportedTypes="SHORT_TEXT EMPTY"
+            x="70" y="330" width="150" height="44">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.OverviewIobComplication"
+                primaryProviderType="SHORT_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="150" height="44" />
+            <Complication type="SHORT_TEXT">
+                <Group name="IOBValue" x="0" y="0" width="150" height="44">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="IOBValueTrue" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
+                <PartText x="0" y="0" width="100" height="44">
+                    <Transform target="width" value="clamp(75.0 + (21.5 * (textLength([COMPLICATION.TEXT]) - 1) + 8 - 17) / 2, 0, 133)" />
+                    <Text align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartText x="100" y="13" width="50" height="28">
+                    <Transform target="x" value="clamp(75.0 + (21.5 * (textLength([COMPLICATION.TEXT]) - 1) + 8 - 17) / 2, 0, 133) + 3" />
+                    <Text align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="22" weight="NORMAL" slant="NORMAL" color="#ffb0b0b0"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="IOBValueFalse" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <PartText x="0" y="0" width="100" height="44">
+                    <Transform target="width" value="clamp(75.0 + (21.5 * (textLength([COMPLICATION.TEXT]) - 1) + 8 - 17) / 2, 0, 133)" />
+                    <Text align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartText x="100" y="13" width="50" height="28">
+                    <Transform target="x" value="clamp(75.0 + (21.5 * (textLength([COMPLICATION.TEXT]) - 1) + 8 - 17) / 2, 0, 133) + 3" />
+                    <Text align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="22" weight="NORMAL" slant="NORMAL" color="#ffb0b0b0"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- COB -->
+        <ComplicationSlot
+            name="COB"
+            slotId="3"
+            displayName="COB"
+            isCustomizable="FALSE"
+            supportedTypes="SHORT_TEXT EMPTY"
+            x="230" y="306" width="150" height="68">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.OverviewCobComplication"
+                primaryProviderType="SHORT_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="150" height="68" />
+            <Complication type="SHORT_TEXT">
+                <Group name="COBLabel" x="0" y="0" width="150" height="24">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="COBLabelTrue" x="0" y="0" width="150" height="24">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
+                <Condition>
+                    <Expressions>
+                        <Expression name="later"><![CDATA[textLength([COMPLICATION.TITLE]) > 0]]></Expression>
+                    </Expressions>
+                    <Compare expression="later">
+                <PartText x="0" y="0" width="150" height="24">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Default>
+                <PartText x="0" y="0" width="150" height="24">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d">COB</Font>
+                    </Text>
+                </PartText>
+                    </Default>
+                </Condition>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="COBLabelFalse" x="0" y="0" width="150" height="24">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <Condition>
+                    <Expressions>
+                        <Expression name="later"><![CDATA[textLength([COMPLICATION.TITLE]) > 0]]></Expression>
+                    </Expressions>
+                    <Compare expression="later">
+                <PartText x="0" y="0" width="150" height="24">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Default>
+                <PartText x="0" y="0" width="150" height="24">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d">COB</Font>
+                    </Text>
+                </PartText>
+                    </Default>
+                </Condition>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
+                <Group name="COBValue" x="0" y="24" width="150" height="44">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="COBValueTrue" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
+                <PartText x="0" y="0" width="100" height="44">
+                    <Transform target="width" value="clamp(75.0 + (21.5 * textLength([COMPLICATION.TEXT]) - 17) / 2, 0, 133)" />
+                    <Text align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartText x="100" y="13" width="50" height="28">
+                    <Transform target="x" value="clamp(75.0 + (21.5 * textLength([COMPLICATION.TEXT]) - 17) / 2, 0, 133) + 3" />
+                    <Text align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="22" weight="NORMAL" slant="NORMAL" color="#ffb0b0b0">g</Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="COBValueFalse" x="0" y="0" width="150" height="44">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <PartText x="0" y="0" width="100" height="44">
+                    <Transform target="width" value="clamp(75.0 + (21.5 * textLength([COMPLICATION.TEXT]) - 17) / 2, 0, 133)" />
+                    <Text align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="38" weight="BOLD" slant="NORMAL" color="#ffffffff">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartText x="100" y="13" width="50" height="28">
+                    <Transform target="x" value="clamp(75.0 + (21.5 * textLength([COMPLICATION.TEXT]) - 17) / 2, 0, 133) + 3" />
+                    <Text align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="22" weight="NORMAL" slant="NORMAL" color="#ffb0b0b0">g</Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
+            </Complication>
+            <Complication type="EMPTY">
+                <Group name="COBLabelEmpty" x="0" y="0" width="150" height="24">
+                <BooleanConfiguration id="aodIobCob">
+                <BooleanOption id="TRUE">
+                    <Group name="COBLabelEmptyTrue" x="0" y="0" width="150" height="24">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
+                <PartText x="0" y="0" width="150" height="24">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d">COB</Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="COBLabelEmptyFalse" x="0" y="0" width="150" height="24">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <PartText x="0" y="0" width="150" height="24">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="19" weight="BOLD" slant="NORMAL" color="#ffffa74d">COB</Font>
+                    </Text>
+                </PartText>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Insulin now, or why the loop gives none: the line of the overview's insulin-now chip, as a centred
+             picture the wear app draws, with the SMB in the insulin colour; Watch Face Format cannot centre an icon
+             with a text, nor give a text two colours. In ambient mode the face dims it, as IOB and COB: a picture
+             that the wear app drew again in dimmer colours came a moment after the other parts had dimmed. One
+             picture for both modes: a face has 8 slots at most. -->
+        <ComplicationSlot
+            name="InsulinNow"
+            slotId="4"
+            displayName="Insulin now"
+            isCustomizable="FALSE"
+            supportedTypes="SMALL_IMAGE EMPTY"
+            x="80" y="385" width="290" height="36">
+            <DefaultProviderPolicy
+                primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.InsulinNowComplication"
+                primaryProviderType="SMALL_IMAGE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="290" height="36" />
+            <Complication type="SMALL_IMAGE">
+                <Group name="InsulinNow" x="0" y="0" width="290" height="36">
+                <BooleanConfiguration id="aodInsulinNow">
+                <BooleanOption id="TRUE">
+                    <Group name="InsulinNowTrue" x="0" y="0" width="290" height="36">
+                        <Variant mode="AMBIENT" target="alpha" value="165" />
+                <PartImage x="0" y="0" width="290" height="36">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+                    </Group>
+                </BooleanOption>
+                <BooleanOption id="FALSE">
+                    <Group name="InsulinNowFalse" x="0" y="0" width="290" height="36">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                <PartImage x="0" y="0" width="290" height="36">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+                    </Group>
+                </BooleanOption>
+                </BooleanConfiguration>
+                </Group>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <!-- Optional side bars: the phone battery on the left, the reservoir on the right -->
+        <ComplicationSlot
+            name="SideLeft"
+            slotId="5"
+            displayName="@string/side_left"
+            isCustomizable="TRUE"
+            supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT EMPTY"
+            x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="217.5" endAngle="308.0" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="291">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="259">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="endAngle" value="259 + 32 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="32" y="111" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="253.5" endAngle="217.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="291">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="259">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="endAngle" value="259 + 32 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="32" y="111" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="253.5" endAngle="217.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="32" y="111" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="253.5" endAngle="217.5" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+        <ComplicationSlot
+            name="SideRight"
+            slotId="6"
+            displayName="@string/side_right"
+            isCustomizable="TRUE"
+            supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT EMPTY"
+            x="0" y="0" width="450" height="450">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="52.0" endAngle="142.5" />
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="69" endAngle="101">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="101" endAngle="101">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="startAngle" value="101 - 32 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="394" y="111" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="142.5" endAngle="106.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="450" height="450">
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="69" endAngle="101">
+                        <Stroke color="#ff262626" thickness="16" cap="ROUND" />
+                    </Arc>
+                    <Arc centerX="225" centerY="225" width="415" height="415" startAngle="101" endAngle="101">
+                        <Stroke color="#ffbdbdbd" thickness="16" cap="ROUND" />
+                        <Transform target="startAngle" value="101 - 32 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)" />
+                    </Arc>
+                </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="394" y="111" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="142.5" endAngle="106.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasIcon">
+                        <PartImage x="394" y="111" width="24" height="24" tintColor="#ffa8a8a8">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+                <PartText x="0" y="0" width="450" height="450">
+                    <TextCircular centerX="225" centerY="225" width="416" height="416" startAngle="142.5" endAngle="106.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="#ffb0b0b0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+
+    </Scene>
+</WatchFace>

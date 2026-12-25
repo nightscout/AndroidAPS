@@ -2,6 +2,7 @@ package app.aaps.plugins.sync.wear
 
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
@@ -47,11 +48,14 @@ class WearPluginTest : TestBaseWithProfile() {
     private val temporaryTargets = MutableSharedFlow<List<TT>>()
     private val runningModes = MutableSharedFlow<List<RM>>()
     private val eatReminderState = MutableStateFlow<EatReminderState?>(null)
+    private val switchSource: SmbSwitch = mock()
+    private val smbState = MutableStateFlow(SmbSwitch.State(isOn = true, sceneName = null))
 
     @BeforeEach fun prepare() {
         rateLimit = RateLimit(dateUtil)
         whenever(eatReminder.state).thenReturn(eatReminderState)
-        wearPlugin = WearPlugin(aapsLogger, rh, preferences, rxBus, context, dataHandlerMobile, dataLayerListenerServiceMobileHelper, config, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), persistenceLayer, scenes, eatReminder, mock())
+        whenever(switchSource.observe()).thenReturn(smbState)
+        wearPlugin = WearPlugin(aapsLogger, rh, preferences, rxBus, context, dataHandlerMobile, dataLayerListenerServiceMobileHelper, config, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), persistenceLayer, scenes, eatReminder, switchSource, mock())
         whenever(persistenceLayer.observeChanges(TT::class)).thenReturn(temporaryTargets)
         whenever(persistenceLayer.observeChanges(RM::class)).thenReturn(runningModes)
     }
@@ -154,6 +158,25 @@ class WearPluginTest : TestBaseWithProfile() {
         runCurrent()
 
         assertThat(reasons).containsExactly("EventLoopUpdateGui")
+    }
+
+    /** The SMB mark of the overview watchface follows the switch, and nothing else sends when only that changes. */
+    @Test
+    fun `a change of the SMB switch is resent, its first value and another scene with the same switch are not`() = runTest {
+        val reasons = collectResends()
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertThat(reasons).isEmpty()
+
+        smbState.value = SmbSwitch.State(isOn = true, sceneName = "Sport")
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertThat(reasons).isEmpty()
+
+        smbState.value = SmbSwitch.State(isOn = false, sceneName = "Sport")
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertThat(reasons).containsExactly("SmbSwitchChange")
     }
 
     @Test

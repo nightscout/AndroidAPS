@@ -40,7 +40,9 @@ import app.aaps.pump.carelevo.presentation.viewmodel.CarelevoOverviewViewModel
 internal fun CarelevoOverviewScreen(
     viewModel: CarelevoOverviewViewModel,
     snackbarHostState: SnackbarHostState,
-    onStartWorkflow: (CarelevoScreenType) -> Unit
+    onStartWorkflow: (CarelevoScreenType) -> Unit,
+    // Asks for the protection of a patch operation and runs the action when it is granted
+    requestProtection: (onGranted: () -> Unit) -> Unit
 ) {
     val baseState by viewModel.overviewUiState.collectAsStateWithLifecycle()
     val actionState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -90,7 +92,7 @@ internal fun CarelevoOverviewScreen(
                 CarelevoOverviewEvent.ShowPumpResumeDialog -> showResumeDialog = true
                 CarelevoOverviewEvent.ShowPumpStopDurationSelectDialog -> showSuspendTimePicker = true
                 CarelevoOverviewEvent.StartConnectionFlow -> onStartWorkflow(CarelevoScreenType.CONNECTION_FLOW_START)
-                CarelevoOverviewEvent.ShowPumpDiscardDialog -> showDiscardDialog = true
+                CarelevoOverviewEvent.ShowPumpDiscardDialog -> requestProtection { showDiscardDialog = true }
                 CarelevoOverviewEvent.ClickPumpStopResumeBtn,
                 CarelevoOverviewEvent.NoAction -> Unit
             }

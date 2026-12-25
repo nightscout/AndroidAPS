@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalConfig
@@ -208,6 +209,7 @@ fun OverviewScreenSplit(
                         promotionMessage = statusState.promotionMessage,
                         onDismissPromotionMessage = { statusViewModel.clearPromotionMessage() },
                         showFill = statusState.showFill,
+                        showPatchChange = statusState.showPatchChange,
                         showPumpBatteryChange = statusState.showPumpBatteryChange,
                         commandsAllowed = commandsAllowed,
                         onNavigate = onNavigate,

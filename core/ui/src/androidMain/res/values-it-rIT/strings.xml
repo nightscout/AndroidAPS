@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Loop sospeso per il cambio dell\'ora legale</string>
     <string name="required">ric</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s richiesto</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s più tardi</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">assorbimento lento</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">discesa molto rapida</string>
     <string name="a11y_arrow_double_down">discesa rapida</string>
     <string name="a11y_arrow_single_down">discesa</string>
@@ -269,7 +272,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Basale temporanea: annullamento non riuscito</string>
     <string name="canceling_eb_failed">Bolo esteso: annullamento non riuscito</string>
-    <string name="virtualpump_uploadstatus_title">Carica stato micro su NS o Tidepool</string>
     <string name="iob_label">Insulina attiva (IOB)</string>
     <string name="loopstatus_targets">TARGET:</string>
     <string name="loopstatus_OAPS_result">RISULTATO OAPS:</string>
@@ -389,6 +391,8 @@
     <string name="scene_conflict_active_profile">Il cambio profilo attivo verrà sostituito</string>
     <string name="scene_conflict_active_running_mode">La modalità di esecuzione attiva verrà sostituita</string>
     <string name="scene_conflict_active_scene">La scena attiva \"%1$s\" verrà prima terminata</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scena \"%1$s\" è in esecuzione. Modificala nella scena o termina prima la scena.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Obiettivo temporaneo non impostato: scena \"%1$s\" è in esecuzione</string>
     <string name="scene_action_tt">Target temporaneo: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profilo: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profilo: %1$d%%</string>
@@ -400,9 +404,6 @@
     <string name="scene_management_desc">Crea, modifica e gestisci scene</string>
     <string name="scene_start_from_template">Inizia da un modello</string>
     <string name="scene_editor_target">Target</string>
-    <string name="scene_editor_tt_preset">Preset TT</string>
-    <string name="scene_editor_no_tt_presets">Nessun preset TT configurato</string>
-    <string name="scene_editor_select_tt_preset">Seleziona Preset</string>
     <string name="scene_editor_percentage">Percentuale</string>
     <string name="scene_editor_profile">Profilo</string>
     <string name="scene_editor_keep_current_profile">-- Mantieni corrente --</string>
@@ -418,6 +419,17 @@
     <string name="scene_duration_indefinite">Indefinito (fine manuale)</string>
     <string name="scene_some_actions_failed">Alcune azioni fallite</string>
     <string name="scene_no_active">Nessuna scena attiva</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Termina</string>
+    <string name="scene_change_no_end">Questa scena non ha fine, quindi la sua fine non può essere spostata.</string>
+    <string name="scene_change_end_not_later">La nuova fine deve essere più tardi di ora.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">In corso</string>
+    <string name="scene_ongoing_needs_end">Una scena in corso ha bisogno di una fine.</string>
+    <string name="scene_ongoing_other_started">Un\'altra scena è stata iniziata prima, quindi niente è cambiato.</string>
+    <string name="scene_ongoing_summary">Cambia la percentuale del profilo, l\'obiettivo o SMB per un po \'</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Applica</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Avvia</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Fino alla fine</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Nessuno</string>
     <string name="scene_some_reverts_failed">Alcune azioni di ripristino non sono riuscite</string>
     <string name="scene_no_profile_store">Nessun archivio profilo disponibile</string>
     <string name="scene_no_actions">La scena non ha azioni</string>
@@ -426,9 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Il master ha disabilitato il controllo remoto. I controlli delle scene riprenderanno quando saranno riattivati sul master.</string>
     <string name="master_offline_banner">Dispositivo master irraggiungibile. La modifica è disabilitata fino al ripristino della connessione.</string>
     <string name="master_control_disabled_banner">Il Master ha disabilitato il controllo remoto. La modifica è disabilitata fino a quando non viene riattivata sul master.</string>
-    <string name="hardened_mode_on">Modalità protetta attiva</string>
-    <string name="hardened_mode_title">Modalità protetta</string>
-    <string name="hardened_mode_info_open">Info sulla modalità protetta</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">La modalità semplice è attiva, quindi alcune impostazioni sono nascoste. Puoi disattivarla in %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Sola lettura</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Pasti</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Caregiver</string>
@@ -438,7 +448,6 @@
     <string name="client_roles_info_open">Info sui ruoli</string>
     <string name="client_roles_info">Ogni telefono associato ha un ruolo. Il telefono principale lo controlla per ogni comando, e il telefono mostra solo ciò che il suo ruolo consente. Un nuovo ruolo ha effetto subito, senza associarsi di nuovo.\n\nSolo lettura: il telefono rimane associato, ma mostra solo i dati.\n\nPasti: bolo, calcolatore bolo, Assistente Rapido e carboidrati. Può anche fermare un bolo in corso. I carboidrati inseriti qui possono far dare più insulina al loop.\n\nCaregiver: tutto ciò che un utente fa in AAPS, come target temporanei, cambi di profilo e di insulina, modalità del loop, basale temporanea, bolo esteso, scene, eventi del careportale, calibrazioni e rimozione dei record. Non può modificare impostazioni o preset.\n\nAdmin: tutto, impostazioni e preset inclusi (Assistente Rapido, preset dei target temporanei, scene, profili, automazione, insulina).</string>
     <string name="client_read_only_banner">Questo telefono è in modalità di sola lettura sul telefono principale.</string>
-    <string name="hardened_mode_info">Il telefono principale accetta modifiche solo dai client associati. Non accetta trattamenti, target temporanei, cambi di profilo, cambi di modalità di esecuzione o eliminazioni fatti direttamente in Nightscout, ad esempio sul sito web o in altre app. Le impostazioni per accettare dati da Nightscout sono nascoste mentre la modalità protetta è attiva. I comandi SMS non cambiano.\n\nIl telefono principale carica comunque tutti i dati su Nightscout, glicemia inclusa. Se riceve la glicemia da Nightscout, continua a prenderla da lì.\n\nPer caricare la cronologia su un nuovo telefono principale, usa la Sincronizzazione completa in NSClient. La sincronizzazione completa prende tutto ciò che è in Nightscout, profili inclusi.\n\nIl controllo remoto dai client ha bisogno di una connessione WebSocket funzionante a Nightscout, sul telefono principale e sui client associati. La modalità semplice attiva sempre la modalità protetta. Per disattivarla, esci dalla modalità semplice e disattiva il controllo client sul telefono principale.</string>
     <string name="scene_lock_reason_master_offline">Master disconnesso</string>
     <string name="scene_lock_reason_control_disabled">Controllo remoto disabilitato</string>
     <string name="scene_lock_reason_scene_active">Ferma prima la scena in esecuzione</string>
@@ -447,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Annulla target temporaneo</string>
     <string name="clientcontrol_action_activate_scene">Attiva scena %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Termina scena</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Cambia scena %1$s</string>
     <string name="clientcontrol_action_update_settings">Aggiorna le impostazioni</string>
     <string name="clientcontrol_action_deliver_bolus">Eroga bolo</string>
     <string name="clientcontrol_action_eat_reminder">Cambia promemoria del pasto</string>
@@ -705,6 +715,7 @@
     <string name="uel_running_mode_updarted">MODALITÀ ESECUZIONE AGGIORNATA</string>
     <string name="uel_scene_activated">SCENA ATTIVATA</string>
     <string name="uel_scene_deactivated">SCENA DISATTIVATA</string>
+    <string name="uel_scene_changed">CAMBIAMENTO DI SCENA</string>
     <string name="uel_remote_config_changed">CONFIG REMOTA MODIFICATA</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Valore inferiore target temporaneo</string>
@@ -893,6 +904,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Impostazioni esportate</string>
     <string name="export_result_message_failed">Esportazione Impostazioni FALLITA!</string>
+    <string name="export_result_message_cloud_failed">Impostazioni esportate localmente, ma l\'esportazione su cloud è FALLITA!</string>
+    <string name="export_result_message_local_failed">Impostazioni esportate su cloud, ma l\'esportazione locale è FALLITA!</string>
     <string name="export_result_message_about_to_expire">Impostazioni esportate: la password sta per scadere presto. Esporta manualmente e (re)inserisci la password.</string>
     <string name="export_result_message_expired">Esportazione impostazioni annullata: password scaduta. Esporta manualmente e inserisci di nuovo la password!</string>
     <string name="export_result_message_disabled">Attenzione (automazione): Esportazione impostazioni non abilitata!</string>
@@ -1072,7 +1085,6 @@
     <string name="search_history_remove">Rimuovi dalle ricerche recenti</string>
     <!--    Food Management -->
     <string name="food_management">Cibo</string>
-    <string name="food_deleted">Cibo eliminato</string>
     <string name="edit_food">Modifica cibo</string>
     <string name="add_food">Aggiungi cibo</string>
     <string name="name">Nome</string>
@@ -1080,13 +1092,13 @@
     <string name="subcategory">Sottocategoria</string>
     <string name="portion">Porzione</string>
     <string name="unit_label">Unità</string>
-    <string name="undo">Annulla</string>
     <string name="no_data">Nessun dato</string>
     <string name="manage_food_desc">Gestisci voci del database degli alimenti</string>
     <string name="label_carbs_g">Carboidrati (g)</string>
     <string name="label_fat_g">Grassi (g)</string>
     <string name="label_protein_g">Proteine (g)</string>
     <string name="label_energy_kj">Energia (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Il master non ha il cibo %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Impostazioni Log</string>
     <string name="resettodefaults">Ripristina valori predefiniti</string>

@@ -15,8 +15,9 @@ of that file still has to meet:
 - **T1** with the date and the firmware of each real packet, and **R14**.
 - The R tests that each change touches, on a real pump.
 
-Four drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
-`e65ec50654`), Dana RS / Dana-i, Diaconn G8 and Equil (December 2026). This skill is written from them. Each step names the Dana commits:
+Six drivers have moved: Carelevo (November 2026, the first one; Bluetooth version 2 itself came with it,
+`e65ec50654`), Dana RS / Dana-i, Diaconn G8 and Equil (December 2026), and Omnipod Dash and Omnipod 5 (December 2026,
+on the branch `o5`; the real-pod tests of the move are still owed). This skill is written from them. Each step names the Dana commits:
 read them when a step is not clear. How to flip a module to KMP is in the `kmp-module-flip` skill, how to build an
 emulator and its scenarios is in the `pump-emulator-scenarios` skill. This skill does not repeat them.
 
@@ -54,7 +55,7 @@ driver has moved, remove it from "Drivers still on version 1" at the end.
 | # | Step | Dana commits | Real pump after it |
 |---|---|---|---|
 | 0 | Capture: the pump's packets, timing and alarms | `54155b6433` | - |
-| 1 | Alarms through `Alerts` | `90dbaab35b` | a status read; R14 (on the emulator if no alarm is harmless) |
+| 1 | Alarms through `Alerts` | `90dbaab35b` (Omnipod: `04d291ea99`, `b8a4ce8277`, `3332a29d8e`) | a status read; R14 (on the emulator if no alarm is harmless) |
 | 2 | Emulator: one pump side behind both radios | `cdff353260` | - (emulator only) |
 | 3 | Pair wizard: scan and bond through the central | `7ed7ff7919` | R1 with a new pairing |
 | 4 | The driver's link on `BleCentral`/`BleLink`, version 1 deleted | `f5865993d4` | R1-R12 |
@@ -97,6 +98,15 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   times the alerts were raised) goes into the golden list `app/src/testFull/resources/prefs-schema.txt`.
 - The emulator raises the pump's alarms with the real bytes, so S9 runs. Before, the Dana RS emulator sent none and
   S9 was `@Ignore`d, which looked like a pass.
+- A pump that the user changes (a pod, a patch): no new alert while the change runs, the user is already at it. A
+  fault first found then still goes into the history once: the alert core writes the announcement only of an alert
+  that rings, so the driver writes this one (`OmnipodAlerts.update` gives it back; Dash and Omnipod 5, 2026-12-09).
+- A fault rings in the words of the user's own device when two drivers share kinds: the kind's title stays neutral
+  for the alert settings, and each driver gives the title and text of the alert (`PodFaultTexts`).
+- Before deleting a notification id, a string or a key, search every source type (`.kt`, `.java`, `.xml`). Eros is
+  Java: a search in `.kt` only removed two ids that Eros still used, and only the Eros compile found it.
+- A new `pluginScope.launch` (an announcement written in the background, for example) goes into the golden list of
+  `PluginLifetimeWorkScanTest`, with what a cancel would do.
 - R14 needs an alarm that does no harm on the real pump. With none, test the alarm screen on the emulator
   (`DanaRSUiTest.aPumpAlarmRingsAndIsSilencedOrDismissed`, `acf2d5105f`) and write the exception. Only a CRITICAL alert
   opens the alarm screen; a WARNING is a card with one sound. A screen test that pairs through the screens waits for
@@ -271,6 +281,35 @@ pump needs it", the 50 ms before each write and the 1.6 s after the notification
 connected; dropped the 200 ms twice around a reconnect and the 2 s after a disconnect (both for the Android stack, which
 the central now waits for), and the 10 s after a bond request (it held the queue; the bond goes on by itself).
 
+A driver with Bluetooth interfaces of its own (Omnipod Dash, December 2026, tested on two real pods): its code above
+the radio waits on threads (`BleConnection`, `BleCharacteristicIO`). The new classes implement those interfaces on
+`BleLink` with `runBlocking` (`comm/central`), and the protocol above them is not touched. They become suspend when the
+code moves to commonMain.
+
+- Read three things from a log of the real pump first, because version 2 makes the driver choose what Android chose
+  before: the properties of each characteristic (Android wrote without response when the characteristic offers it; the
+  driver now names the write type), notifications or indications, and how the pump advertises. The central scans for
+  the old kind of advertisement only: the `eventType` of a logged scan result has bit `0x10` for it. A driver that
+  scanned with `setLegacy(false)` may have a pump that needs more.
+- An operation that gets no result in its time closes the link in version 2. A driver that went on after a late write
+  confirmation ("sent, not confirmed") now loses the answer on that link. Look in the logs how often it happened.
+- A binding of the driver's old interface with no qualifier may be injected by a sister driver: Omnipod 5 took the
+  `BleDeviceManager` of the Dash bindings. Search for every injector before you change what the binding gives.
+- When the scan and the link sit behind one emulator, they move in one commit: the test hooks (out of range, a new
+  pump) live in one radio, and a driver that scans through one and connects through the other tests neither.
+- The emulated pump may get a new address (a new pod). `EmulatedBleCentral` keeps a device under the address it had
+  when it was added, so the device is removed and added again then (`PodEmulatorPeripheral`, its `onNewPod`).
+- A second driver on the same interfaces (Omnipod 5, December 2026) needs only what differs from the first: its
+  connection class fills the hooks of the shared one (`CentralBleConnection`: `prepareLink`, `hello`,
+  `createSession`), and it has its own scan. Read how its pump advertises from a logged scan result before you trust
+  the scan of the first driver for it.
+- A pump whose packets are longer than 20 bytes asks for a larger MTU (`link.requestMtu`) before its first long
+  write. Version 2 refuses a write longer than `maxWriteLength`. The emulated central starts every link at 23 too, so
+  a driver that forgets the request fails on the emulator already.
+- Before you delete the version 1 classes, search for code that only they kept alive. Omnipod 5 had a second pairing
+  entry point that nothing called (`O5PairingCoordinator`); it went with them, after a look that the pairing in use
+  does all it did.
+
 What the Equil link kept of version 1 (December 2026, `EquilBLE.runLink`):
 
 - **Android's auto connect** (`ConnectOptions.androidAutoConnect`): the link comes up as soon as the pump is in range,
@@ -338,6 +377,49 @@ fill their own fields through `MetroMemberInjector`, which Android's `MainApp` p
 dependencies to its packets and needs none. The database file goes in Application Support
 (`applicationSupportPath` in `:core:interfaces`).
 
+### Omnipod Dash and Omnipod 5: how they moved
+
+Both moved in December 2026 on the branch `o5`, after their alerts and Bluetooth version 2. Each step was one commit
+with its tests and an emulator run (`DashScenarioTest`, `O5UiTest`, `O5ScenarioTest` and the app kill pair). The
+real pods test the whole move once, at the end (decided 2026-12-18). Only Android registers the two drivers.
+
+1. `:pump:omnipod:common` was flipped with its code in androidMain (`d34d1d366d`) and made ready in place: a shared
+   byte buffer for `java.nio.ByteBuffer` (`64a2b12aec`), Kotlin sets and one CRC-32 (`dfbba0390e`), the shared crypto
+   of `:core:utils` (`49a031758a`), `AapsLock` (`acb461d28c`), the link and the pod state without Rx and
+   `java.time` (`a820ccbb74` ... `e2b4f8828e`), and the saved pod state in kotlinx JSON, with Gson golden tests
+   first (`0885652a95` ... `a21a7cae5f`).
+2. Dash: the manager on flows (`0056b7aac5`), its history with suspend calls (`a794a7eec4`), the plugin on coroutines
+   (`d602ed5cb4`), the flip (`b2cc1dcb16`), the strings (`71d0ace378`), the history database (`a979fbee0f`), the
+   emulator (`a9bf0cd52c`, `7b7520c145`), the registration (`5a45c42005`) and the move (`17e06df71f`).
+3. Omnipod 5 in the same order: no Rx (`9969e74952`), the flip (`945ba8201b`), strings, time, coroutines, crypto,
+   number texts, JSON, the certificate list, the history database (`e32081f53f`), the registration (`9658368062`) and
+   the move (`8dd913d932`).
+4. The tests without Mockito went to commonTest (`0a871893d6`, `5968fc7276`). The protocol tests in the Dash module
+   tested code of `:pump:omnipod:common`, so they went to that module.
+
+What iOS needs before it can register them:
+
+- Omnipod 5: a Keychain implementation of `O5RegistrationCipher` (Android: `AndroidKeystoreAesCipher`), which keeps
+  the certificate list, and a web import of the certificate (`O5CredentialWebImport`; iOS and the desktop show "not
+  supported"). The optional registration installers come from `ServiceLoader` on Android and the JVM; iOS has none.
+- Both: an iOS `OmnipodTimeAgo` (the plural texts), and the history file opened on iOS (Dash has
+  `DashHistoryIosBindings`; Omnipod 5 opens its file in `openO5HistoryDatabase`, Android only).
+
+What still holds:
+
+- **`:pump:omnipod:eros` depends on `:pump:omnipod:common` too**, and on `:pump:rileylink`. It stays Android only and
+  must keep working, and nobody could test it on a pod so far. Build its instrumented tests in the gate
+  (`:pump:omnipod:eros:assembleDebugAndroidTest`).
+- **An update must keep the pod on the body.** The code reads the stored pod state of both drivers
+  (`DashStringNonPreferenceKey.PodState`, `O5StringNonPreferenceKey.PodState`) as the old build wrote it, with both
+  JSON names of the segments of `BasalProgram`. The registration data of Omnipod 5 is never exported, and the pod state
+  is useless without it. The history databases keep their rows: Omnipod 5 opens the same file with the same migration
+  (`O5HistoryDatabaseAndroidTest`). To test it, install the new build over the old one with a running pod.
+- **What pins the behaviour:** `RealDashPodResponseTest` and the Omnipod 5 packet tests (bytes of real pods),
+  `PodStateReloadTest`, `O5PumpPluginTest`, `DashScenarioTest` and `O5ScenarioTest`.
+- A pod runs 80 hours and cannot be paired again, so each new pairing costs a pod.
+- Never send a temp basal while another runs: it stopped a real Omnipod 5 pod for good (fault 0x31, 2026-12-16).
+
 ## Real-pump tests per change
 
 | Change | Run on the real pump |
@@ -401,8 +483,6 @@ Remove a line when its driver has moved.
 
 - **Medtrum**: the serial comes from manufacturer data 18305, which is `Advertisement.manufacturerData` as it is. The
   600 ms between two subscriptions stays in the driver (`BleCentral` says so). The real-pump tests need a patch.
-- **Omnipod Dash**: has a Bluetooth stack of its own, not `BleTransport`: two characteristics (CMD and DATA), write
-  confirmations, the MTU, and the pod id in nine advertised service UUIDs. The hardest one; it moves last.
 - **EOPatch2** (`:pump:eopatch`): has a Bluetooth stack of its own on RxAndroidBle (`Patch`, `PatchScanner`,
   `PatchManagerExecutor`), not `BleTransport`, and RxJava throughout. It needs an emulator before anything moves.
 - **Medtronic and Omnipod Eros** talk to a RileyLink with Bluetooth code of their own (`:pump:rileylink`).

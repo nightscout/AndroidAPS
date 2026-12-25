@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Slot names in the watch face editor. The editor ignores a literal displayName on a
+     customizable slot, so they must be string resources. -->
+<resources>
+    <string name="side_left">Left of the circle</string>
+    <string name="side_right">Right of the circle</string>
+    <!-- Switches in the watch face editor: what the always-on screen shows besides the time and the BG circle -->
+    <string name="aod_iob_cob">Always-on: IOB and COB</string>
+    <string name="aod_insulin_now">Always-on: insulin now</string>
+</resources>

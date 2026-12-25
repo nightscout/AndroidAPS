@@ -12,6 +12,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import app.aaps.plugins.dexcomg7.driver.G7Log
 import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
+import app.aaps.plugins.dexcomg7.driver.g7Sleep
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattUuids
 import app.aaps.plugins.dexcomg7.driver.identity.G7AdvCandidate
 import app.aaps.plugins.dexcomg7.driver.identity.G7AdvSlot
@@ -146,6 +147,7 @@ class G7BleScannerAndroid(
         val leScanner = adapter?.bluetoothLeScanner
         if (adapter == null || !adapter.isEnabled || leScanner == null) {
             G7Log.e("${G7LogMarkers.SCAN}: [$slot] awaitTarget adapter unavailable")
+            waitForAdapter(timeoutMs)
             return G7AdvWaitResult()
         }
         val target = normalizeTargetAddress(address)
@@ -433,6 +435,21 @@ class G7BleScannerAndroid(
         }
     }
 
+    /**
+     * Bluetooth is off: wait for it here, up to [timeoutMs], and do not return at once. The caller asks
+     * again as soon as this returns, so with Bluetooth off it asked about 4 times a second and wrote 3 log
+     * lines each time (S10+, 2026-12-22). Checked every [ADAPTER_OFF_POLL_MS], so the next scan starts
+     * within that time after Bluetooth is on again.
+     */
+    private fun waitForAdapter(timeoutMs: Long) {
+        val until = SystemClock.elapsedRealtime() + timeoutMs
+        while (true) {
+            if (bluetoothManager.adapter?.isEnabled == true) return
+            val left = until - SystemClock.elapsedRealtime()
+            if (left <= 0L || !g7Sleep(minOf(ADAPTER_OFF_POLL_MS, left))) return
+        }
+    }
+
     companion object {
 
         /**
@@ -440,6 +457,9 @@ class G7BleScannerAndroid(
          * probe. Five, so a quiet sensor does not pay for a probe on every pair of 3 s waits.
          */
         const val UNFILTERED_THROTTLE_PROBE_EVERY = 5
+
+        /** How often a scan with Bluetooth off checks whether it is on again. */
+        const val ADAPTER_OFF_POLL_MS = 1_000L
 
         /** Length of the unfiltered throttle probe. Short: it only needs to hear *anything*. */
         const val UNFILTERED_THROTTLE_PROBE_MS = 1_000L

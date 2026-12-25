@@ -326,6 +326,26 @@ internal class NSDeviceStatusHandlerTest {
         assertThat(openAPSData.clockSuggested).isEqualTo(7_000L)
     }
 
+    /**
+     * A newer loop result that this client cannot read, for example from a newer master, takes away the
+     * older one. The time still moves. The older reason was shown with the newer time, as if the master
+     * had decided it then (#5800).
+     */
+    @Test
+    fun aNewerResultThatCannotBeReadTakesAwayTheOlderOne() {
+        givenResults(APSResult.Algorithm.SMB)
+        sut.handleNewData(arrayOf(deviceStatusAt(TIME_1, enacted = true)))
+        assertThat(openAPSData.suggested).isNotNull()
+        assertThat(openAPSData.enacted).isNotNull()
+
+        sut.handleNewData(arrayOf(deviceStatusAt(TIME_2, readable = false, enacted = true)))
+
+        assertThat(openAPSData.clockSuggested).isEqualTo(6_000L)
+        assertThat(openAPSData.suggested).isNull()
+        assertThat(openAPSData.clockEnacted).isEqualTo(6_000L)
+        assertThat(openAPSData.enacted).isNull()
+    }
+
     /** The one warning of the batch. */
     private fun oneWarning(): String {
         val message = argumentCaptor<String>()
@@ -350,16 +370,22 @@ internal class NSDeviceStatusHandlerTest {
         return results
     }
 
-    /** @param readable false leaves out a field the loop result must have, so it cannot be decoded */
-    private fun deviceStatusAt(time: String, deliverAt: String? = null, readable: Boolean = true, date: Long? = null) = NSDeviceStatus(
-        device = "openaps://test",
-        date = date,
-        openaps = NSDeviceStatus.OpenAps(suggested = buildJsonObject {
+    /**
+     * @param readable false leaves out a field the loop result must have, so it cannot be decoded
+     * @param enacted true sends the same loop result as the enacted one too
+     */
+    private fun deviceStatusAt(time: String, deliverAt: String? = null, readable: Boolean = true, date: Long? = null, enacted: Boolean = false): NSDeviceStatus {
+        val result = buildJsonObject {
             put("timestamp", time)
             deliverAt?.let { put("deliverAt", it) }
             if (readable) put("runningDynamicIsf", false)
-        })
-    )
+        }
+        return NSDeviceStatus(
+            device = "openaps://test",
+            date = date,
+            openaps = NSDeviceStatus.OpenAps(suggested = result, enacted = result.takeIf { enacted })
+        )
+    }
 
     private companion object {
 

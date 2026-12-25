@@ -40,6 +40,7 @@ import app.aaps.core.interfaces.queue.SmbPause
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
+import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.smsCommunicator.SmsCommunicator
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
@@ -61,6 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -1770,6 +1772,35 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         assertThat(commandQueue.statusInQueue()).isTrue()
     }
 
+    @Test
+    fun aReadStatusThatWaitsMoreThan15Minutes_isReportedOnce() = runTest {
+        // The queue does not move, and KeepAlive asks for the status every 5 minutes (#5801).
+        backgroundScope.launch { commandQueue.readStatus("waiting") }
+        yield()
+
+        for (minute in 0L..30L step 5) {
+            whenever(dateUtil.now()).thenReturn(now + minute * 60_000L)
+            assertThat(commandQueue.isReadStatusScheduled()).isTrue()
+        }
+
+        verify(fabricPrivacy, times(1)).logCustom("CommandExecutorStuck")
+    }
+
+    @Test
+    fun aReadStatusThatRan_isNotReportedAfterALongGap() = runTest {
+        backgroundScope.launch { commandQueue.readStatus("runs") }
+        yield()
+        assertThat(commandQueue.isReadStatusScheduled()).isTrue()
+        // The executor takes it: it is no longer waiting in the queue.
+        commandQueue.pickup()
+
+        // The next question comes after a long gap, as in Doze (#5801).
+        whenever(dateUtil.now()).thenReturn(now + 20 * 60_000L)
+
+        assertThat(commandQueue.isReadStatusScheduled()).isFalse()
+        verify(fabricPrivacy, never()).logCustom("CommandExecutorStuck")
+    }
+
     private class CustomCommand1 : CustomCommand {
 
         override val statusDescription: String
@@ -2297,5 +2328,24 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         yield()
 
         assertThat(bolusProgressData.state.value).isNull()
+    }
+
+    /**
+     * The pump screens update the queue text only on [EventQueueChanged]. A queue dropped because no connection was
+     * possible sent none, so the Pod screen kept showing "DEACTIVATE POD" after the pod was discarded.
+     */
+    @Test
+    fun `a dropped queue tells the screens`() = runTest {
+        backgroundScope.launch { commandQueue.readStatus("test") }
+        runCurrent()
+        assertThat(commandQueue.size()).isEqualTo(1)
+        var changes = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { rxBus.toFlow(EventQueueChanged::class).collect { changes++ } }
+
+        commandQueue.clear()
+        runCurrent()
+
+        assertThat(commandQueue.size()).isEqualTo(0)
+        assertThat(changes).isEqualTo(1)
     }
 }

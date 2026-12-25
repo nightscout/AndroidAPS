@@ -2,6 +2,7 @@ package app.aaps.ui.compose.overview.statusLights
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,12 +16,14 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.CgmDriver
+import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.interfaces.source.CgmWarmupProvider
 import app.aaps.core.interfaces.source.CgmWarmupStatus
@@ -161,7 +164,7 @@ class StatusViewModel(
 
             // Build status items (without expensive TDD calculation)
             val sensorStatus = buildSensorStatus()
-            val warmUpStatus = buildWarmUpStatus()
+            val warmUpStatus = buildSensorStateStatus()
             val secondSensorStatus = buildSecondSensorStatus()
             val insulinStatus = buildInsulinStatus(isPatchPump, pumpDescription.maxReservoirReading.toDouble())
             val cannulaChange = withContext(aapsIoDispatcher) {
@@ -189,6 +192,8 @@ class StatusViewModel(
                     } ?: cannulaStatus,
                     batteryStatus = batteryStatus,
                     showFill = pumpDescription.isRefillingCapable && isInitialized,
+                    // The driver opens its own change, also while no patch is on. A client has no driver.
+                    showPatchChange = !config.AAPSCLIENT && activePlugin.activePumpInternal is PatchPump,
                     showPumpBatteryChange = pumpDescription.isBatteryReplaceable || pump.isBatteryChangeLoggingEnabled(),
                     isPatchPump = isPatchPump
                 )
@@ -234,21 +239,22 @@ class StatusViewModel(
     }
 
     /**
-     * True while the active source reports a warm-up or a second sensor, or while one of the two rows
+     * True while the active source reports a warm-up, a sensor issue or a second sensor, or while one of the two rows
      * is still shown. The last part makes the row go away on the next tick once the source stops
      * reporting it, instead of staying until the next full refresh.
      */
     private fun cgmRowsMayChange(): Boolean {
         val source = activePlugin.activeBgSource
         val warming = (source as? CgmWarmupProvider)?.warmupStatus?.value?.active == true
+        val problem = (source as? CgmSensorProblemProvider)?.sensorProblem?.value != null
         val staging = (source as? CgmSensorStatusProvider)?.stagingState?.value.let { it != null && it != StagingState.ABSENT }
         val shown = _uiState.value.let { it.warmUpStatus != null || it.secondSensorStatus != null }
-        return warming || staging || shown
+        return warming || problem || staging || shown
     }
 
     /** Rebuilds only the two CGM rows. They come from StateFlows of the source, so this is cheap. */
     internal fun refreshCgmRows() {
-        val warmUpStatus = buildWarmUpStatus()
+        val warmUpStatus = buildSensorStateStatus()
         val secondSensorStatus = buildSecondSensorStatus()
         val canPromote = secondSensorStatus != null && canPromoteSecondSensor()
         _uiState.update {
@@ -295,6 +301,29 @@ class StatusViewModel(
             compactLevel = false
         )
     }
+
+    /**
+     * The sensor in use sends no usable glucose value, for any source that reports it: "Sensor issue, since 14:05".
+     * Shown from the first report, so the user sees on the overview why no glucose comes. The alert of the source comes
+     * later, because the problem often passes by itself. Null for every other source and when the problem is over.
+     */
+    internal fun buildSensorProblemStatus(): StatusItem? {
+        val problem = (activePlugin.activeBgSource as? CgmSensorProblemProvider)?.sensorProblem?.value ?: return null
+        return StatusItem(
+            label = rh.gs(UiStrings.overview_cgm_problem_label),
+            age = rh.gs(UiStrings.overview_cgm_problem_since, dateUtil.timeString(problem.sinceEpochMs)),
+            ageStatus = StatusLevel.WARNING,
+            agePercent = -1f,
+            icon = Icons.Filled.Warning,
+            compactLevel = false
+        )
+    }
+
+    /**
+     * The one row for the state of the sensor in use: its warm-up, or its problem. Never both: a sensor that reports a
+     * problem is not in its warm-up.
+     */
+    private fun buildSensorStateStatus(): StatusItem? = buildWarmUpStatus() ?: buildSensorProblemStatus()
 
     /**
      * A second sensor that warms up next to the one in use, for any source that supports it.

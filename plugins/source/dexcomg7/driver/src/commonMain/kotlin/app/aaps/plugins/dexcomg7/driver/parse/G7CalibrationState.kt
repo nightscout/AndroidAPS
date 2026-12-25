@@ -98,6 +98,13 @@ enum class G7CalibrationState(val value: Int) {
     fun warmingUp(): Boolean = this == WarmingUp
 
     /**
+     * The sensor is in its warm-up: it says so, or it was just started. The driver gives the phase
+     * WARMING also to other states with no usable value (noise, a temporary problem, a calibration
+     * request), so this tells the real warm-up from those.
+     */
+    fun inWarmup(): Boolean = this == WarmingUp || this == SensorStarted
+
+    /**
      * The sensor says it has failed. The same set as xDrip's `failed`: `SensorFailed11` and
      * `SensorFailedStart2` are not in it there, so they are not here either (see [reportsProblem]).
      */
@@ -155,7 +162,8 @@ object G7CalibrationMapper {
 
     /**
      * Maps calibration byte + optional session age (seconds from EGV2) into [G7WarmupState].
-     * When warming up without exact remaining, uses [G7WarmupClock] fallback of [warmupMs] from [nowMs].
+     * When warming up without a session age, uses [G7WarmupClock] fallback of [warmupMs] from [nowMs].
+     * A session age past [warmupMs] gives no time left, not a new countdown.
      *
      * @param warmupMs warm-up length of this sensor: about 1 hour for a G7 15-day, read from its 0x52
      *   answer. The 30 min default fits a 10-day G7 and a ONE+.
@@ -178,8 +186,11 @@ object G7CalibrationMapper {
         warmupMs: Long,
     ): G7WarmupState {
         return when {
-            state.warmingUp() || state == G7CalibrationState.SensorStarted -> {
-                if (sessionAgeSeconds != null && sessionAgeSeconds in 0 until warmupMs.toInt() / 1000) {
+            state.inWarmup() -> {
+                // A sensor can stay in its warm-up a little past the length it gave. Then no time is
+                // left, and the sensor says it is ready in a later round. Before, the countdown started
+                // again with the full warm-up, so the overview showed 27 min again near the end.
+                if (sessionAgeSeconds != null && sessionAgeSeconds >= 0) {
                     val remaining = (warmupMs - sessionAgeSeconds * 1000L).coerceAtLeast(0L)
                     G7WarmupState(
                         phase = G7WarmupState.Phase.WARMING,

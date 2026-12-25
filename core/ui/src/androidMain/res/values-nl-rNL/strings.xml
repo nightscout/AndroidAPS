@@ -196,6 +196,10 @@
     <string name="notconfigured">Niet ingesteld</string>
     <string name="loop_suspended_by_dst">Loop onderbroken voor zomer/wintertijd (DST)</string>
     <string name="required">nodig</string>
+    <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s benodigd</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s later</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">langzame absorptie</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">heel snel dalend</string>
     <string name="a11y_arrow_double_down">snel dalend</string>
     <string name="a11y_arrow_single_down">dalend</string>
@@ -268,7 +272,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Annuleren van tijdelijke basaalstand mislukt</string>
     <string name="canceling_eb_failed">Annuleren van verlengde bolus mislukt</string>
-    <string name="virtualpump_uploadstatus_title">Upload pompstatus naar NS of Tidepool</string>
     <string name="iob_label">Insuline aan boord (IOB)</string>
     <string name="loopstatus_targets">DOELWAARDE:</string>
     <string name="loopstatus_OAPS_result">OAPS RESULTAAT:</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">Het actieve profiel wordt vervangen</string>
     <string name="scene_conflict_active_running_mode">De actieve loopmodus wordt vervangen</string>
     <string name="scene_conflict_active_scene">Actieve scène \"%1$s\" zal eerst worden beëindigd</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scène \"%1$s\" is actief. Wijzig de instelling in de scène of beëindig de scène eerst.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Tijdelijk streefdoel niet ingesteld: scène ‘%1$s’ is actief</string>
     <string name="scene_action_tt">Tijdelijk streefdoel %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profiel: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profiel: %1$d%%</string>
@@ -399,9 +404,6 @@
     <string name="scene_management_desc">Maak, bewerk en beheer scènes</string>
     <string name="scene_start_from_template">Aanmaken op basis van een sjabloon</string>
     <string name="scene_editor_target">Streefdoel</string>
-    <string name="scene_editor_tt_preset">Tijdelijk streefdoel (TT)</string>
-    <string name="scene_editor_no_tt_presets">Geen tijdelijk streefdoel geconfigureerd</string>
-    <string name="scene_editor_select_tt_preset">Kies een voorinstelling voor het tijdelijk streefdoel</string>
     <string name="scene_editor_percentage">Percentage</string>
     <string name="scene_editor_profile">Profiel</string>
     <string name="scene_editor_keep_current_profile">-- Huidige behouden --</string>
@@ -417,6 +419,17 @@
     <string name="scene_duration_indefinite">Onbeperkt (handmatig einde)</string>
     <string name="scene_some_actions_failed">Sommige acties zijn mislukt</string>
     <string name="scene_no_active">Geen scène actief</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Eindigt</string>
+    <string name="scene_change_no_end">Deze scène heeft geen eindtijd. De eindtijd kan daarom niet worden verschoven.</string>
+    <string name="scene_change_end_not_later">De nieuwe eindtijd moet in de toekomst liggen.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Actief</string>
+    <string name="scene_ongoing_needs_end">Een actieve scène moet een eindtijd hebben.</string>
+    <string name="scene_ongoing_other_started">Omdat eerst een andere scène is gestart, zijn er geen wijzigingen aangebracht.</string>
+    <string name="scene_ongoing_summary">Het profielpercentage, het streefdoel of SMB tijdelijk aanpassen</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Toepassen</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Start</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Totdat de scène wordt beëindigd</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Geen</string>
     <string name="scene_some_reverts_failed">Sommige wijzigingen konden niet worden teruggedraaid</string>
     <string name="scene_no_profile_store">Geen profielopslag beschikbaar</string>
     <string name="scene_no_actions">Scène heeft geen acties</string>
@@ -425,9 +438,7 @@
     <string name="scene_lock_banner_control_disabled">De master heeft bediening op afstand uitgeschakeld. De scènebesturing wordt hervat zodra dit op de master weer wordt ingeschakeld.</string>
     <string name="master_offline_banner">Het masterapparaat is niet bereikbaar. Bewerken is uitgeschakeld totdat de verbinding is hersteld.</string>
     <string name="master_control_disabled_banner">De master heeft bediening op afstand uitgeschakeld. Bewerken is niet mogelijk totdat deze functie op de master weer is ingeschakeld.</string>
-    <string name="hardened_mode_on">Beveiligde modus ingeschakeld</string>
-    <string name="hardened_mode_title">Beveiligde modus</string>
-    <string name="hardened_mode_info_open">Over de beveiligde modus</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">De eenvoudige modus is ingeschakeld. Hierdoor zijn sommige instellingen verborgen. Deze modus kan worden uitgeschakeld via %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Alleen lezen</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Maaltijden</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Zorgverlener</string>
@@ -437,7 +448,6 @@
     <string name="client_roles_info_open">Over rollen</string>
     <string name="client_roles_info">Elke gekoppelde telefoon heeft een rol. De mastertelefoon controleert deze voor elke opdracht en de gekoppelde telefoon toont alleen wat de rol toestaat. Een nieuwe rol wordt onmiddellijk actief, zonder opnieuw te koppelen.\n\nAlleen lezen: de telefoon blijft gekoppeld, maar toont alleen gegevens.\n\nMaaltijden: bolus, boluswizard, QuickWizard en koolhydraten. De telefoon kan ook een lopende bolus stoppen. Koolhydraten die hier worden ingevoerd, kunnen de loop meer insuline laten toedienen.\n\nVerzorger: alles wat een gebruiker doet in AAPS, zoals tijdelijke streefdoelen, profiel- en insulinewisselingen, loopmodus, tijdelijke basaalstand, verlengde bolus, scènes, CarePortal-gebeurtenissen, kalibraties en het verwijderen van registraties. Deze rol kan geen instellingen of voorinstellingen wijzigen.\n\nBeheerder: alles, inclusief instellingen en voorinstellingen (QuickWizard, voorinstellingen voor tijdelijke streefdoelen, scènes, profielen, automatisering en insuline).</string>
     <string name="client_read_only_banner">Deze telefoon heeft op de master alleen leestoegang.</string>
-    <string name="hardened_mode_info">De master accepteert wijzigingen alleen van gekoppelde clients. Wijzigingen die rechtstreeks in Nightscout worden aangebracht, bijvoorbeeld via de website of andere apps, worden niet overgenomen. Dit geldt voor behandelgegevens, tijdelijke streefdoelen, profielwijzigingen, wijzigingen van de loopmodus en verwijderingen. De instellingen voor het accepteren van gegevens uit Nightscout zijn verborgen zolang de beveiligde modus is ingeschakeld. SMS-opdrachten worden hierdoor niet beïnvloed.\n\nDe master blijft wel alle gegevens naar Nightscout uploaden, inclusief BG-gegevens. Als Nightscout de bron van de BG-gegevens is, blijft de master deze daar ook ophalen.\n\nGebruik ‘Volledige synchronisatie’ in NSClient om de geschiedenis op een nieuwe mastertelefoon te laden. Volledige synchronisatie haalt alle gegevens op die in Nightscout staan, inclusief profielen.\n\nVoor bediening op afstand via clients is een werkende WebSocket-verbinding met Nightscout nodig, zowel op de master als op gekoppelde clients. In de eenvoudige modus wordt de beveiligde modus altijd ingeschakeld. Verlaat de eenvoudige modus en schakel de bediening door clients op de master uit om de beveiligde modus uit te schakelen.</string>
     <string name="scene_lock_reason_master_offline">Master niet verbonden</string>
     <string name="scene_lock_reason_control_disabled">Bediening op afstand uitgeschakeld</string>
     <string name="scene_lock_reason_scene_active">Stop eerst de lopende scène</string>
@@ -446,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Annuleer tijdelijk streefdoel</string>
     <string name="clientcontrol_action_activate_scene">Scène %1$s activeren</string>
     <string name="clientcontrol_action_deactivate_scene">Scène beëindigen</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Scène %1$s aanpassen</string>
     <string name="clientcontrol_action_update_settings">Instellingen bijwerken</string>
     <string name="clientcontrol_action_deliver_bolus">Bolus toedienen</string>
     <string name="clientcontrol_action_eat_reminder">Eetmomentherinnering wijzigen</string>
@@ -591,6 +602,7 @@
     <string name="absolute">Absoluut</string>
     <string name="waitingforpumpresult">Wachtend op resultaat</string>
     <string name="smb_shortname">SMB</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB is nu niet toegestaan</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g extra koolhydraten nodig binnen %2$d minuten</string>
     <string name="basalrate">Basaal</string>
@@ -703,6 +715,7 @@
     <string name="uel_running_mode_updarted">LOOPMODUS GEWIJZIGD</string>
     <string name="uel_scene_activated">SCÈNE GEACTIVEERD</string>
     <string name="uel_scene_deactivated">SCÈNE GEDEACTIVEERD</string>
+    <string name="uel_scene_changed">SCÈNE AANGEPAST</string>
     <string name="uel_remote_config_changed">CONFIGURATIE OP AFSTAND GEWIJZIGD</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Tijdelijk streefdoel ondergrens</string>
@@ -891,6 +904,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Instellingen geëxporteerd</string>
     <string name="export_result_message_failed">Instellingen exporteren MISLUKT!</string>
+    <string name="export_result_message_cloud_failed">De instellingen zijn lokaal geëxporteerd, maar het opslaan in de cloud is MISLUKT!</string>
+    <string name="export_result_message_local_failed">De instellingen zijn opgeslagen in de cloud, maar de lokale export is MISLUKT!</string>
     <string name="export_result_message_about_to_expire">Instellingen geëxporteerd: wachtwoord verloopt binnenkort. Exporteer handmatig en voer het wachtwoord (opnieuw) in.</string>
     <string name="export_result_message_expired">Export van instellingen geannuleerd: het wachtwoord is verlopen. Exporteer de instellingen handmatig en voer het wachtwoord opnieuw in!</string>
     <string name="export_result_message_disabled">Waarschuwing (automatisering): export van instellingen niet ingeschakeld!</string>
@@ -1001,7 +1016,7 @@
     <!-- Site Rotation -->
     <string name="select_location">Tik op de plek van aanbrengen</string>
     <!-- About -->
-    <string name="cta_dont_kill_my_app_info">Sluit mijn app niet af?</string>
+    <string name="cta_dont_kill_my_app_info">Don\'t kill my app?</string>
     <string name="fabric_upload_disabled">Upload van crashrapporten is uitgeschakeld!</string>
     <string name="about_link_urls">\n\nDocumentatie:\nhttps://wiki.aaps.app\n\nFacebook:\nhttps://www.facebook.com/groups/AndroidAPSUsers</string>
     <plurals name="days">
@@ -1070,7 +1085,6 @@
     <string name="search_history_remove">Verwijder uit recente zoekopdrachten</string>
     <!--    Food Management -->
     <string name="food_management">Voeding</string>
-    <string name="food_deleted">Voedingsmiddel verwijderd</string>
     <string name="edit_food">Voedingsmiddel bewerken</string>
     <string name="add_food">Voedingsmiddel toevoegen</string>
     <string name="name">Naam</string>
@@ -1078,13 +1092,13 @@
     <string name="subcategory">Subcategorie</string>
     <string name="portion">Portie</string>
     <string name="unit_label">Eenheid</string>
-    <string name="undo">Ongedaan maken</string>
     <string name="no_data">Geen data</string>
     <string name="manage_food_desc">Voedingsmiddelen beheren</string>
     <string name="label_carbs_g">Koolhydraten (g)</string>
     <string name="label_fat_g">Vet (g)</string>
     <string name="label_protein_g">Eiwit (g)</string>
     <string name="label_energy_kj">Energie (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">De master kent het voedingsmiddel %1$s niet.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Logboekinstellingen</string>
     <string name="resettodefaults">Terug naar standaardinstellingen</string>

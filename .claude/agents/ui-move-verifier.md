@@ -14,7 +14,7 @@ You do **not** fix anything. Read, grep and run builds only. Never edit, never c
 `git stash`, never `git checkout --`: the working tree holds the mover's uncommitted work, and you must
 leave it exactly as you found it.
 
-## CRITICAL: Bash rules
+## Bash rules
 
 - Follow the Bash rules in CLAUDE.md for the machine you are on (`uname` tells you). Gradle is
   `./gradlew.bat --no-daemon` on Windows and `./gradlew --no-daemon` on macOS.

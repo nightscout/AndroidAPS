@@ -542,13 +542,19 @@ val NORMALIZER_Y = listOf(0.0, 0.0)
 fun normalizerX(maxX: Double): List<Double> = listOf(0.0, maxX)
 
 /**
+ * Half the width of the base of a marker triangle, as a share of the width of its box. The BG graph
+ * uses it too, to place an amount right beside the triangle as it is drawn.
+ */
+internal const val TRIANGLE_BASE_SHARE = 0.3f
+
+/**
  * Triangle shape pointing upward (apex at top center, flat base at bottom).
  *
  * Used for rendering SMB markers on graphs. The triangle sits on the X axis
  * with the point facing up, making it visually distinct from circle dots.
  */
 val TriangleShape: Shape = GenericShape { size, _ ->
-    val baseHalf = size.width * 0.3f         // Narrow base for sharper triangle
+    val baseHalf = size.width * TRIANGLE_BASE_SHARE         // Narrow base for sharper triangle
     val cx = size.width / 2f
     moveTo(cx, 0f)                           // Top center (apex)
     lineTo(cx + baseHalf, size.height / 2f)  // Right base
@@ -564,7 +570,7 @@ val TriangleShape: Shape = GenericShape { size, _ ->
  * point. The BG graph uses it to keep a marker's tip outside the reading dot.
  */
 fun invertedTriangleShape(tipInset: Float = 0f): Shape = GenericShape { size, _ ->
-    val baseHalf = size.width * 0.3f * (1f - 2f * tipInset)   // Narrow base for sharper triangle
+    val baseHalf = size.width * TRIANGLE_BASE_SHARE * (1f - 2f * tipInset)   // Narrow base for sharper triangle
     val cx = size.width / 2f
     moveTo(cx - baseHalf, 0f)                                 // Top left (base)
     lineTo(cx + baseHalf, 0f)                                 // Top right (base)
@@ -587,7 +593,7 @@ val TriangleBelowShape: Shape = triangleBelowShape()
 
 /** [TriangleBelowShape] with its apex [tipInset] of the box below the box centre, see [invertedTriangleShape]. */
 fun triangleBelowShape(tipInset: Float = 0f): Shape = GenericShape { size, _ ->
-    val baseHalf = size.width * 0.3f * (1f - 2f * tipInset)   // Narrow base for sharper triangle
+    val baseHalf = size.width * TRIANGLE_BASE_SHARE * (1f - 2f * tipInset)   // Narrow base for sharper triangle
     val cx = size.width / 2f
     moveTo(cx, size.height * (0.5f + tipInset))               // Top center (apex), at the data point
     lineTo(cx + baseHalf, size.height)                        // Right base

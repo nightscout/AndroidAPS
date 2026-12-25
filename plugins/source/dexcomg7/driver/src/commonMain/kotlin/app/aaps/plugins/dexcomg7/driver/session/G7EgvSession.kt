@@ -143,6 +143,7 @@ class G7EgvSession(
      *
      * @param notifyTimeoutMs per-wait for Control indication (Ob1 uses ~10s)
      * @param rewriteIntervalMs re-issue EGlucoseTx after idle
+     * @throws IllegalStateException when the EGV request fails [MAX_FAILED_EGV_WRITES] times in a row: the link is gone
      */
     fun run(
         shouldContinue: () -> Boolean,
@@ -163,9 +164,26 @@ class G7EgvSession(
         // Ob1 speakSlowly() — give CCCD write time before Control write.
         if (!g7Sleep(CCCD_SETTLE_MS)) return
 
+        // When Bluetooth on the phone goes off, Android may not report that the link is down: the
+        // client stays "connected" and every write fails. The loop then asked again every 10 s and
+        // never reconnected, also after Bluetooth was on again: no reading until AAPS was restarted
+        // (S10+, 2026-12-22, 143 failed writes in 24 min). So some failed writes in a row end the
+        // cycle as a failure, and the session closes the link and connects again.
+        var failedWrites = 0
+        fun requestEgv(short: Boolean) {
+            if (writeEgvRequest(preferShort = short)) {
+                failedWrites = 0
+                return
+            }
+            failedWrites++
+            if (failedWrites >= MAX_FAILED_EGV_WRITES) {
+                throw IllegalStateException("G7_GATT: Control write failed $failedWrites times in a row, the link is gone")
+            }
+        }
+
         // Juggluco getdatacmd / Ob1 doGetData (G7): Control CCCD → 0x4E only.
         var lastWriteMs = 0L
-        writeEgvRequest(preferShort = true)
+        requestEgv(short = true)
         lastWriteMs = Clock.System.now().toEpochMilliseconds()
 
         var preferShort = true
@@ -181,7 +199,7 @@ class G7EgvSession(
                 continue
             }
             if (now - lastWriteMs >= rewriteIntervalMs) {
-                writeEgvRequest(preferShort = preferShort)
+                requestEgv(short = preferShort)
                 lastWriteMs = now
             }
             val packet = gatt.awaitControlNotify(notifyTimeoutMs)
@@ -216,11 +234,11 @@ class G7EgvSession(
                     gatt.isConnected()
                 ) {
                     performSessionStart(reason = "egv_timeout_new_start", shouldContinue = shouldContinue)
-                    writeEgvRequest(preferShort = preferShort)
+                    requestEgv(short = preferShort)
                     lastWriteMs = Clock.System.now().toEpochMilliseconds()
                     continue
                 }
-                writeEgvRequest(preferShort = preferShort)
+                requestEgv(short = preferShort)
                 lastWriteMs = Clock.System.now().toEpochMilliseconds()
                 continue
             }
@@ -535,22 +553,25 @@ class G7EgvSession(
         }
     }
 
-    private fun writeEgvRequest(preferShort: Boolean) {
+    /** Writes the EGV request; false when the write failed. */
+    private fun writeEgvRequest(preferShort: Boolean): Boolean {
         val payload = if (preferShort) {
             G7EGlucoseTx.requestShort()
         } else {
             G7EGlucoseTx.requestWithCrc()
         }
-        try {
+        return try {
             gatt.writeControl(payload)
             G7Log.d(
                 "${G7LogMarkers.SESSION}: wrote EGlucoseTx short=$preferShort " +
                     "opcode=0x${(G7EGlucoseTx.OPCODE.toInt() and 0xff).toString(16)}",
             )
+            true
         } catch (t: Throwable) {
             val msg = t.message ?: "G7_CONTROL_WRITE_FAILED"
             G7Log.e("${G7LogMarkers.ERROR}: $msg", t)
             onError(msg, false)
+            false
         }
     }
 
@@ -717,6 +738,12 @@ class G7EgvSession(
 
     companion object {
         const val CCCD_SETTLE_MS: Long = 200L
+
+        /**
+         * EGV requests that fail in a row before the link counts as gone. One can fail while the stack is
+         * busy; three in a row (about 20 s with the 10 s notify wait) is no busy stack.
+         */
+        const val MAX_FAILED_EGV_WRITES: Int = 3
         const val DEFAULT_NOTIFY_TIMEOUT_MS: Long = 10_000L
         const val DEFAULT_REWRITE_INTERVAL_MS: Long = 5 * 60_000L
         const val SESSION_START_TIMEOUT_MS: Long = 15_000L

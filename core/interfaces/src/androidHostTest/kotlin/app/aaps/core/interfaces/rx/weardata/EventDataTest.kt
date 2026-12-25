@@ -171,6 +171,15 @@ class EventDataTest {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
+        EventData.WatchFacePushStatus(supported = true, installedFace = "overview", knownFaces = listOf("wfs", "cwf", "overview")).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        // From a wear app that does not send its faces yet: the list is empty, and the phone knows what that means
+        EventData.WatchFacePushStatus(supported = true, installedFace = "wfs").serialize().let { old ->
+            assertThat(old).doesNotContain("knownFaces")
+            assertThat((EventData.deserialize(old) as EventData.WatchFacePushStatus).knownFaces).isEmpty()
+        }
         EventData.Status(
             dataset = 0, externalStatus = "st", iobSum = "1", iobDetail = "2", cob = "3", currentBasal = "4",
             battery = "5", rigBattery = "6", openApsStatus = 7L, bgi = "8", batteryLevel = 9, patientName = "p",

@@ -37,13 +37,19 @@ enum class PushedFace(val id: String) {
     WFS(PushedWatchfaceId.WFS),
 
     /** The face that shows the wearer's own Custom watchface zip as a picture */
-    CWF(PushedWatchfaceId.CWF);
+    CWF(PushedWatchfaceId.CWF),
+
+    /** The simple face with the overview's BG circle, IOB, COB and what the loop does with insulin */
+    OVERVIEW(PushedWatchfaceId.OVERVIEW);
 
     val assetApk: String get() = "watchfacepush/$id.apk"
     val assetToken: String get() = "watchfacepush/${id}_token.txt"
     fun packageName(appPackage: String): String = "$appPackage.watchfacepush.$id"
 
     companion object {
+
+        /** The ids of the faces this wear app has, for the phone: it offers no other face to this watch */
+        val ids: List<String> get() = entries.map { it.id }
 
         /** The face for a stored id; an unknown id - never written by this app - falls back to [CWF], the default */
         fun fromId(id: String?): PushedFace = entries.firstOrNull { it.id == id } ?: CWF
@@ -55,10 +61,10 @@ enum class PushedFace(val id: String) {
  * available on Wear OS 6+ (API 36) — the watches that no longer support the code-based AAPS
  * watchfaces and therefore have no other way to get an AAPS face.
  *
- * Two faces are embedded (see [PushedFace]) but Watch Face Push gives an app **one** slot, measured
+ * Several faces are embedded (see [PushedFace]) but Watch Face Push gives an app **one** slot, measured
  * as `slots used=1 remaining=0` on a Galaxy Watch 4. So the wearer chooses one on the phone, the
  * choice arrives with the preferences and is kept in [selectedFace], and this helper makes sure the
- * slot holds that face: a change of choice updates the slot with the other APK, which the API allows
+ * slot holds that face: a change of choice updates the slot with another APK, which the API allows
  * ("a completely different watch face"), at the price of resetting that face's own editor settings.
  *
  * The face APKs and their validation tokens are generated at build time (see `EmbedWatchFaceTask`
@@ -263,11 +269,12 @@ class WatchFacePushHelper(
             val packageName = listOwnFaces(createManager()).installedWatchFaceDetails.firstOrNull()?.packageName
             EventData.WatchFacePushStatus(
                 supported = true,
-                installedFace = PushedFace.entries.firstOrNull { it.packageName(context.packageName) == packageName }?.id
+                installedFace = PushedFace.entries.firstOrNull { it.packageName(context.packageName) == packageName }?.id,
+                knownFaces = PushedFace.ids
             )
         } catch (e: Exception) {
             aapsLogger.error(LTag.WEAR, "WatchFacePush: status listing failed", e)
-            EventData.WatchFacePushStatus(supported = true)
+            EventData.WatchFacePushStatus(supported = true, knownFaces = PushedFace.ids)
         }
 
     /**

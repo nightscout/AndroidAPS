@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Патч-помпа Equil 5.3 или новее</string>
     <!--  start  -->
     <string name="equil_basal_speed">Базовая скорость базала</string>
     <string name="equil_dressing">Замена резервуара</string>
@@ -131,8 +130,6 @@
     <string name="equil_common_overview_button_resume_delivery">Возобновить ввод</string>
     <string name="equil_common_wizard_exit_confirmation_text">Еще Не выполнены все шаги. Действительно хотите выйти?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Выйти</string>
-    <string name="equil_support_error">Версия прошивки слишком мала. Не поддерживается</string>
-    <string name="equil_password_tips">При необходимости задайте пароль для сопряжения с помпой Equil v5.3. Этот пароль понадобится и для разрыва сопряжения в будущем, поэтому обязательно запомните его. Правило для пароля: ровно 4 символа из набора ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Установите пароль сопряжения</string>
     <string name="equil_hint1">После установки помпы на платформу выберите, следует ли выдуть воздух из иглы.</string>
     <string name="equil_unbind">Разорвать сопряжение с устройством</string>

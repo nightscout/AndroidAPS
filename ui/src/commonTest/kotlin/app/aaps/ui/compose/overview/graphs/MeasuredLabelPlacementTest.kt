@@ -82,4 +82,78 @@ class MeasuredLabelPlacementTest {
 
         assertNull(result.single())
     }
+
+    // The amount of a bolus or of carbs. The triangle is 40 px wide and 20 px high.
+
+    private fun amount(marker: Rect, above: Boolean = true, taken: List<Rect> = emptyList(), others: List<Rect> = emptyList()) =
+        treatmentLabelPlace(marker, textSize, above, air, graph, taken, others)
+
+    @Test
+    fun theAmountOfABolusIsWrittenAboveItsMarker() {
+        val place = amount(Rect(80f, 80f, 120f, 100f))
+
+        assertEquals(LabelSide.ABOVE, place?.side)
+        assertEquals(Rect(75f, 40f, 125f, 70f), place?.box)
+    }
+
+    @Test
+    fun theAmountOfABolusAtTheTopOfTheGraphIsWrittenOnItsRight() {
+        // The case this pins: a bolus at the top of the automatic scale. There is no room above its
+        // marker, and the amount was not drawn at all
+        val place = amount(Rect(80f, 10f, 120f, 30f))
+
+        assertEquals(LabelSide.RIGHT, place?.side)
+        assertEquals(Rect(130f, 5f, 180f, 35f), place?.box)
+    }
+
+    @Test
+    fun anotherMarkerOnTheRightSendsTheAmountToTheLeft() {
+        val place = amount(Rect(80f, 10f, 120f, 30f), others = listOf(Rect(140f, 0f, 180f, 40f)))
+
+        assertEquals(LabelSide.LEFT, place?.side)
+        assertEquals(Rect(20f, 5f, 70f, 35f), place?.box)
+    }
+
+    @Test
+    fun anAmountWithAMarkerOnBothSidesIsLeftOut() {
+        // Beside its own marker it would stand on a neighbour and be read as the amount of that one
+        val others = listOf(Rect(140f, 0f, 180f, 40f), Rect(20f, 0f, 60f, 40f))
+
+        assertNull(amount(Rect(80f, 10f, 120f, 30f), others = others))
+    }
+
+    @Test
+    fun anAmountAlreadyDrawnOnTheRightSendsTheAmountToTheLeft() {
+        val place = amount(Rect(80f, 10f, 120f, 30f), taken = listOf(Rect(150f, 0f, 200f, 30f)))
+
+        assertEquals(LabelSide.LEFT, place?.side)
+    }
+
+    @Test
+    fun anAmountHigherThanItsMarkerAtTheTopIsMovedDownNotLeftOut() {
+        // The text is 30 px high, the triangle 10 px: centred on the triangle it would stand 8 px
+        // out of the top of the graph
+        val place = amount(Rect(80f, 2f, 120f, 12f))
+
+        assertEquals(LabelSide.RIGHT, place?.side)
+        assertEquals(Rect(130f, 0f, 180f, 30f), place?.box)
+    }
+
+    @Test
+    fun aBolusAtTheTopRightUnderTheEditButtonIsWrittenOnItsLeft() {
+        // No room above, no room on the right, the edit button over the corner
+        val editButton = Rect(960f, 0f, 1000f, 40f)
+        val place = amount(Rect(950f, 10f, 970f, 30f), taken = listOf(editButton))
+
+        assertEquals(LabelSide.LEFT, place?.side)
+        assertEquals(Rect(890f, 5f, 940f, 35f), place?.box)
+    }
+
+    @Test
+    fun theAmountOfCarbsAtTheBottomOfTheGraphIsWrittenOnItsRight() {
+        val place = amount(Rect(80f, 560f, 120f, 580f), above = false)
+
+        assertEquals(LabelSide.RIGHT, place?.side)
+        assertEquals(Rect(130f, 555f, 180f, 585f), place?.box)
+    }
 }

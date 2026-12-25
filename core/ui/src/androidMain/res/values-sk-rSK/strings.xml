@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Uzavretý okruh pozastavený kvôli zmene času</string>
     <string name="required">pož.</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Vyžaduje sa %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">O %1$s neskôr</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">pomalé vstrebávanie sacharidov</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">veľmi rýchlo klesajúca</string>
     <string name="a11y_arrow_double_down">rýchly pokles</string>
     <string name="a11y_arrow_single_down">klesajúca</string>
@@ -269,7 +272,6 @@
     <string name="isf_short">ISF</string>
     <string name="canceling_tbr_failed">Zrušenie dočasného bazálu zlyhalo</string>
     <string name="canceling_eb_failed">Zastavenie predĺženého bolusu zlyhalo</string>
-    <string name="virtualpump_uploadstatus_title">Nahrávať stav pumpy do NS, alebo Tidepoolu</string>
     <string name="iob_label">Aktívny inzulín (IOB)</string>
     <string name="loopstatus_targets">CIELE:</string>
     <string name="loopstatus_OAPS_result">VÝSLEDOK OAPS:</string>
@@ -389,6 +391,8 @@
     <string name="scene_conflict_active_profile">Aktívne prepnutie profilu bude nahradené</string>
     <string name="scene_conflict_active_running_mode">Aktívny režim prevádzky bude nahradený</string>
     <string name="scene_conflict_active_scene">Aktívna scéna \"%1$s\" bude najskôr ukončená</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scéna \"%1$s“ je spustená. Vykonajte zmenu v scéne alebo najprv scénu ukončite.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Dočasný cieľ nebol nastavený: je spustená scéna \"%1$s“</string>
     <string name="scene_action_tt">Dočasný cieľ: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profil: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profil: %1$d%%</string>
@@ -400,9 +404,6 @@
     <string name="scene_management_desc">Vytvorenie, úprava a správa scén</string>
     <string name="scene_start_from_template">Začať od šablóny</string>
     <string name="scene_editor_target">Cieľ</string>
-    <string name="scene_editor_tt_preset">Predvoľba DC</string>
-    <string name="scene_editor_no_tt_presets">Žiadne predvoľby DC nie sú nastavené</string>
-    <string name="scene_editor_select_tt_preset">Vyberte predvoľbu</string>
     <string name="scene_editor_percentage">Percento</string>
     <string name="scene_editor_profile">Profil</string>
     <string name="scene_editor_keep_current_profile">-- Zachovať súčasný --</string>
@@ -418,6 +419,17 @@
     <string name="scene_duration_indefinite">Neurčitý (manuálne ukončenie)</string>
     <string name="scene_some_actions_failed">Niektoré akcie zlyhali</string>
     <string name="scene_no_active">Žiadna aktívna scéna</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Končí o</string>
+    <string name="scene_change_no_end">Táto scéna nemá nastavený čas ukončenia, preto ho nie je možné posunúť.</string>
+    <string name="scene_change_end_not_later">Nový čas ukončenia musí byť neskorší ako aktuálny čas.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Prebiehajúca</string>
+    <string name="scene_ongoing_needs_end">Prebiehajúca scéna musí mať nastavený čas ukončenia.</string>
+    <string name="scene_ongoing_other_started">Bola spustená skôr iná scéna, preto nedošlo k žiadnej zmene.</string>
+    <string name="scene_ongoing_summary">Dočasne zmeniť percento profilu, cieľovú glykémiu alebo SMB</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Použiť</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Spustiť</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Kým ju neukončíte</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Žiadny</string>
     <string name="scene_some_reverts_failed">Niektoré návraty akcií zlyhali</string>
     <string name="scene_no_profile_store">Nie je k dispozícii úložisko profilov</string>
     <string name="scene_no_actions">Scéna nemá žiadne akcie</string>
@@ -426,9 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Hlavné zariadenie (Master) má zakázané vzdialené ovládanie. Ovládanie scén sa obnoví, keď bude znovu povolené na hlavnom zariadení.</string>
     <string name="master_offline_banner">Hlavné zariadenie je nedostupné. Úpravy sú zakázané, kým sa pripojenie neobnoví.</string>
     <string name="master_control_disabled_banner">Hlavné zariadenie (Master) má zakázané diaľkové ovládanie. Úprava je zakázaná, dokiaľ nie je diaľkové ovládanie znovu povolené na hlavnom zariadení.</string>
-    <string name="hardened_mode_on">Režim zvýšeného zabezpečenia je zapnutý</string>
-    <string name="hardened_mode_title">Režim zvýšeného zabezpečenia</string>
-    <string name="hardened_mode_info_open">O režime zvýšeného zabezpečenia</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Jednoduchý režim je zapnutý, preto sú niektoré nastavenia skryté. Môžete ho vypnúť v %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Len na čítanie</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Jedlá</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Opatrovateľ</string>
@@ -438,7 +448,6 @@
     <string name="client_roles_info_open">O rolách</string>
     <string name="client_roles_info">Každý spárovaný telefón má priradenú rolu. Hlavný telefón ju kontroluje pri každom príkaze a klientsky telefón zobrazuje iba funkcie, ktoré jeho rola povoľuje. Zmena roly sa prejaví okamžite, bez potreby opätovného párovania.\n\nLen na čítanie: Telefón zostáva spárovaný, ale iba zobrazuje údaje.\n\nJedlá: Bolus, bolusový kalkulátor, Rýchly sprievodca a sacharidy. Umožňuje tiež zastaviť prebiehajúci bolus. Zadané sacharidy môžu spôsobiť, že okruh podá viac inzulínu.\n\nOpatrovateľ: Všetky bežné používateľské funkcie AAPS, ako sú dočasné ciele, prepínanie profilov a inzulínov, režim okruhu, dočasný bazál, predĺžený bolus, scény, udalosti v Starostlivosti, kalibrácie a odstraňovanie záznamov. Nemôže meniť nastavenia ani predvoľby.\n\nAdministrátor: Všetky funkcie vrátane nastavení a predvolieb (Rýchly sprievodca, predvoľby dočasných cieľov, scény, profily, automatizácia, inzulín).</string>
     <string name="client_read_only_banner">Tento telefón má na hlavnom telefóne nastavený režim len na čítanie.</string>
-    <string name="hardened_mode_info">Hlavný telefón prijíma zmeny iba zo spárovaných klientov. Neprijíma záznamy o liečbe, dočasné ciele, zmeny profilov, zmeny režimu prevádzky ani požiadavky na odstránenie záznamov vykonané priamo v Nightscoute, napríklad cez webovú stránku alebo iné aplikácie. Nastavenia prijímania údajov z Nightscoutu sú počas zapnutého režimu zvýšeného zabezpečenia skryté. SMS príkazy nie sú ovplyvnené.\n\nHlavný telefón naďalej odosiela všetky údaje do Nightscoutu vrátane hodnôt glykémie. Ak získava hodnoty glykémie z Nightscoutu, naďalej ich odtiaľ prijíma.\n\nAk chcete načítať históriu do nového hlavného telefónu, použite Úplnú synchronizáciu v NSClient. Úplná synchronizácia načíta všetky údaje uložené v Nightscoute vrátane profilov.\n\nVzdialené ovládanie z klientov vyžaduje funkčné pripojenie WebSocket k Nightscoutu na hlavnom telefóne aj na spárovaných klientoch. Jednoduchý režim vždy zapína režim zvýšeného zabezpečenia. Ak ho chcete vypnúť, ukončite jednoduchý režim a vypnite ovládanie z klientov na hlavnom telefóne.</string>
     <string name="scene_lock_reason_master_offline">Hlavné zariadenie je odpojené</string>
     <string name="scene_lock_reason_control_disabled">Vzdialené ovládanie je zakázané</string>
     <string name="scene_lock_reason_scene_active">Najprv zastavte prebiehajúcu scénu</string>
@@ -447,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Zrušiť dočasný cieľ</string>
     <string name="clientcontrol_action_activate_scene">Aktivovať scénu %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Ukončiť scénu</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Zmeniť scénu %1$s</string>
     <string name="clientcontrol_action_update_settings">Aktualizovať nastavenia</string>
     <string name="clientcontrol_action_deliver_bolus">Podať bolus</string>
     <string name="clientcontrol_action_eat_reminder">Zmeniť pripomienku jedla</string>
@@ -705,6 +715,7 @@
     <string name="uel_running_mode_updarted">REŽIM PREVÁDZKY AKTUALIZOVANÝ</string>
     <string name="uel_scene_activated">SCÉNA AKTIVOVANÁ</string>
     <string name="uel_scene_deactivated">SCÉNA DEAKTIVOVANÁ</string>
+    <string name="uel_scene_changed">SCÉNA ZMENENÁ</string>
     <string name="uel_remote_config_changed">VZDIALENÁ KONFIGURÁCIA ZMENENÁ</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Dolná hodnota dočasného cieľa</string>
@@ -1078,7 +1089,6 @@
     <string name="search_history_remove">Odstrániť z nedávnych vyhľadávaní</string>
     <!--    Food Management -->
     <string name="food_management">Jedlo</string>
-    <string name="food_deleted">Jedlo odstránené</string>
     <string name="edit_food">Upraviť jedlo</string>
     <string name="add_food">Pridať jedlo</string>
     <string name="name">Názov</string>
@@ -1086,7 +1096,6 @@
     <string name="subcategory">Podkategória</string>
     <string name="portion">Porcia</string>
     <string name="unit_label">Jednotka</string>
-    <string name="undo">Krok späť</string>
     <string name="no_data">Žiadne dáta</string>
     <string name="manage_food_desc">Spravovať databázu jedál</string>
     <string name="label_carbs_g">Sacharidy (g)</string>

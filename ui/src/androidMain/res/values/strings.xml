@@ -230,6 +230,7 @@
     <string name="a11y_bg_graph_summary" comment="Screen-reader description of the glucose graph, which is drawn and so cannot be read otherwise. %1$s=the recent glucose values newest first, already joined and carrying their unit, %2$s=insulin on board with its label, %3$s=carbs on board with its label. Example: Glucose graph. Recent values 7.2, 7.0, 6.8. IOB: 1.20 U. COB: 45 g">Glucose graph. Recent values %1$s. %2$s. %3$s</string>
     <string name="a11y_show_controls" comment="Screen-reader action of the overview that brings back the top bar, menu and toolbar on a short screen, where they hide by themselves.">Show controls</string>
     <string name="a11y_notifications" comment="Screen-reader name of the notification button on the main screen. %1$d=number of notifications. Example: Notifications: 3">Notifications: %1$d</string>
+    <string name="a11y_notifications_silenced" comment="Screen-reader state of the notification button on the main screen when the user has silenced every alert behind it. Said after its name. Example: Notifications: 2, silenced">silenced</string>
     <string name="a11y_tt_none" comment="Screen-reader state of the temp target chip when no temp target is running; the chip then shows the profile target.">no temp target, profile target</string>
     <string name="a11y_tt_adjusted" comment="Screen-reader state of the temp target chip when the loop has changed the target; on screen this is only a colour.">adjusted by the loop</string>
     <string name="a11y_profile_entry" comment="Screen-reader name of one value field in the profile editor. %1$s=the list it belongs to, with its unit (e.g. Basal [U/h]), %2$s=the start time of that entry. Example: Basal [U/h] at 08:00">%1$s at %2$s</string>
@@ -383,10 +384,6 @@
     <string name="loop_accept_perform">Perform</string>
 
     <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
-    <string name="widget_rm_lgs">LGS</string>
-    <string name="widget_rm_disabled">Disabled</string>
-    <string name="widget_rm_suspended">Suspended</string>
-    <string name="widget_rm_resume">Resume</string>
 
     <!-- Calibration preflight messages shown in the dialog before submit -->
     <string name="cal_precheck_warmup">Sensor still in warm-up. Calibration available at %1$s.</string>
@@ -507,6 +504,8 @@
     <!-- CGM warm-up and second sensor rows in the Overview status card -->
     <string name="overview_cgm_warmup_label">Warm-up</string>
     <string name="overview_cgm_warmup_waiting" comment="Shown in the warm-up row when the time left is not known yet">Waiting</string>
+    <string name="overview_cgm_problem_label" comment="Row on the overview: the CGM sensor is connected but sends no usable glucose value now. The same words as the alert 'Sensor issue'">Sensor issue</string>
+    <string name="overview_cgm_problem_since" comment="%1$s=time when the CGM sensor first sent no usable glucose value. Example: Since 14:05">Since %1$s</string>
     <string name="overview_second_sensor_label" comment="A second CGM sensor that warms up next to the one in use, before the loop switches to it">Pre-soak sensor</string>
     <string name="overview_second_sensor_warmup">Warming up</string>
     <string name="overview_second_sensor_ready_in" comment="%1$s=whole hours before the pre-soak sensor may be used by the loop, with its unit. Example: Ready in 8 h">Ready in %1$s</string>
