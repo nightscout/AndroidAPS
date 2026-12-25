@@ -172,6 +172,7 @@
 				AA2000700000000000000 /* Frameworks */,
 				AA2000800000000000000 /* Resources */,
 				AA2009500000000000000 /* Copy the Firebase config */,
+				AA2009400000000000000 /* Upload the dSYM to Crashlytics */,
 			);
 			buildRules = (
 			);
@@ -195,6 +196,7 @@
 				AA3000700000000000000 /* Frameworks */,
 				AA3000800000000000000 /* Resources */,
 				AA3009500000000000000 /* Copy the Firebase config */,
+				AA3009400000000000000 /* Upload the dSYM to Crashlytics */,
 			);
 			buildRules = (
 			);
@@ -218,6 +220,7 @@
 				AA4000700000000000000 /* Frameworks */,
 				AA4000800000000000000 /* Resources */,
 				AA4009500000000000000 /* Copy the Firebase config */,
+				AA4009400000000000000 /* Upload the dSYM to Crashlytics */,
 			);
 			buildRules = (
 			);
@@ -241,6 +244,7 @@
 				AA5000700000000000000 /* Frameworks */,
 				AA5000800000000000000 /* Resources */,
 				AA5009500000000000000 /* Copy the Firebase config */,
+				AA5009400000000000000 /* Upload the dSYM to Crashlytics */,
 			);
 			buildRules = (
 			);
@@ -370,6 +374,22 @@
 			shellPath = /bin/sh;
 			shellScript = "# Each target gets the plist from its own folder, keyed on TARGET_NAME.\n# A missing file is a warning, not an error: a clone without the config must still build and\n# simply not report, which is what CrashlyticsCrashReporter.start() is written to do.\nSRC=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDST=\"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\nif [ -f \"$SRC\" ]; then\n  cp \"$SRC\" \"$DST\"\nelse\n  # Remove a copy an earlier build left behind. Without this, deleting the config does\n  # not stop reporting: the stale plist stays in the bundle and the warning below lies.\n  rm -f \"$DST\"\n  echo \"warning: no $TARGET_NAME/GoogleService-Info.plist, so this build has no crash reporting\"\nfi\n";
 		};
+		AA2009400000000000000 /* Upload the dSYM to Crashlytics */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DWARF_DSYM_FOLDER_PATH)/$(DWARF_DSYM_FILE_NAME)/Contents/Resources/DWARF/$(EXECUTABLE_NAME)",
+				"$(SRCROOT)/$(TARGET_NAME)/GoogleService-Info.plist",
+			);
+			name = "Upload the dSYM to Crashlytics";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Crashlytics can only read a crash report of a build when it has the dSYM of that same build.\n# Xcode leaves the dSYM beside the archive and nothing sends it, so without this step every frame\n# of a crash in the console stays a bare address.\n#\n# One dSYM is enough. The Kotlin framework is linked statically (isStatic in\n# ios/shell/build.gradle.kts), so the whole app, Kotlin and Swift together, is in this one file.\n#\n# A missing config, a missing dSYM or a failed upload is a note or a warning, never an error. The\n# build is finished and the app works; only the readability of a later crash report is at stake.\n#\n# .github/workflows/ios-testflight.yml does the same upload in a step of its own, after the build\n# has reached TestFlight, and turns the job red when it fails. That is the right order for a\n# release, so this phase stays out of the way there. What it covers is every other build - above\n# all the ones a self-builder makes, whose dSYM nobody else will ever have.\nif [ -n \"$GITHUB_ACTIONS\" ]; then\n  echo \"note: the workflow uploads the dSYM in a step of its own once the build is on TestFlight\"\n  exit 0\nfi\nPLIST=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDSYM=\"$DWARF_DSYM_FOLDER_PATH/$DWARF_DSYM_FILE_NAME\"\nUPLOAD=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\nif [ ! -f \"$PLIST\" ]; then\n  echo \"note: no $TARGET_NAME/GoogleService-Info.plist, so there is no project to send the dSYM to\"\n  exit 0\nfi\nif [ ! -d \"$DSYM\" ]; then\n  # Only a Release build makes a dSYM (see DEBUG_INFORMATION_FORMAT), so a Debug build ends here.\n  echo \"note: a $CONFIGURATION build has no dSYM, so none is uploaded\"\n  exit 0\nfi\nif [ ! -x \"$UPLOAD\" ]; then\n  echo \"warning: no upload-symbols at $UPLOAD, so the dSYM of this build is not uploaded\"\n  exit 0\nfi\n# Waits for the upload instead of putting it in the background, which is what the Crashlytics `run`\n# script does: xcodebuild ends the whole process group when it is done and would stop an upload\n# that is still running. A release is built once, so the wait is worth it.\n#\n# `--` ends the flags. upload-symbols reads the word after a flag that takes no value as that\n# flag's value, so a path written right after one is lost.\nif \"$UPLOAD\" -gsp \"$PLIST\" -p ios -- \"$DSYM\"; then\n  echo \"note: the dSYM of $TARGET_NAME $CONFIGURATION went to Crashlytics\"\nelse\n  echo \"warning: the dSYM upload to Crashlytics failed, so a crash of this build cannot be read. Send $DSYM by hand from the Crashlytics page of the Firebase console.\"\nfi\n";
+		};
 		AA3009500000000000000 /* Copy the Firebase config */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -385,6 +405,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Each target gets the plist from its own folder, keyed on TARGET_NAME.\n# A missing file is a warning, not an error: a clone without the config must still build and\n# simply not report, which is what CrashlyticsCrashReporter.start() is written to do.\nSRC=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDST=\"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\nif [ -f \"$SRC\" ]; then\n  cp \"$SRC\" \"$DST\"\nelse\n  # Remove a copy an earlier build left behind. Without this, deleting the config does\n  # not stop reporting: the stale plist stays in the bundle and the warning below lies.\n  rm -f \"$DST\"\n  echo \"warning: no $TARGET_NAME/GoogleService-Info.plist, so this build has no crash reporting\"\nfi\n";
+		};
+		AA3009400000000000000 /* Upload the dSYM to Crashlytics */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DWARF_DSYM_FOLDER_PATH)/$(DWARF_DSYM_FILE_NAME)/Contents/Resources/DWARF/$(EXECUTABLE_NAME)",
+				"$(SRCROOT)/$(TARGET_NAME)/GoogleService-Info.plist",
+			);
+			name = "Upload the dSYM to Crashlytics";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Crashlytics can only read a crash report of a build when it has the dSYM of that same build.\n# Xcode leaves the dSYM beside the archive and nothing sends it, so without this step every frame\n# of a crash in the console stays a bare address.\n#\n# One dSYM is enough. The Kotlin framework is linked statically (isStatic in\n# ios/shell/build.gradle.kts), so the whole app, Kotlin and Swift together, is in this one file.\n#\n# A missing config, a missing dSYM or a failed upload is a note or a warning, never an error. The\n# build is finished and the app works; only the readability of a later crash report is at stake.\n#\n# .github/workflows/ios-testflight.yml does the same upload in a step of its own, after the build\n# has reached TestFlight, and turns the job red when it fails. That is the right order for a\n# release, so this phase stays out of the way there. What it covers is every other build - above\n# all the ones a self-builder makes, whose dSYM nobody else will ever have.\nif [ -n \"$GITHUB_ACTIONS\" ]; then\n  echo \"note: the workflow uploads the dSYM in a step of its own once the build is on TestFlight\"\n  exit 0\nfi\nPLIST=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDSYM=\"$DWARF_DSYM_FOLDER_PATH/$DWARF_DSYM_FILE_NAME\"\nUPLOAD=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\nif [ ! -f \"$PLIST\" ]; then\n  echo \"note: no $TARGET_NAME/GoogleService-Info.plist, so there is no project to send the dSYM to\"\n  exit 0\nfi\nif [ ! -d \"$DSYM\" ]; then\n  # Only a Release build makes a dSYM (see DEBUG_INFORMATION_FORMAT), so a Debug build ends here.\n  echo \"note: a $CONFIGURATION build has no dSYM, so none is uploaded\"\n  exit 0\nfi\nif [ ! -x \"$UPLOAD\" ]; then\n  echo \"warning: no upload-symbols at $UPLOAD, so the dSYM of this build is not uploaded\"\n  exit 0\nfi\n# Waits for the upload instead of putting it in the background, which is what the Crashlytics `run`\n# script does: xcodebuild ends the whole process group when it is done and would stop an upload\n# that is still running. A release is built once, so the wait is worth it.\n#\n# `--` ends the flags. upload-symbols reads the word after a flag that takes no value as that\n# flag's value, so a path written right after one is lost.\nif \"$UPLOAD\" -gsp \"$PLIST\" -p ios -- \"$DSYM\"; then\n  echo \"note: the dSYM of $TARGET_NAME $CONFIGURATION went to Crashlytics\"\nelse\n  echo \"warning: the dSYM upload to Crashlytics failed, so a crash of this build cannot be read. Send $DSYM by hand from the Crashlytics page of the Firebase console.\"\nfi\n";
 		};
 		AA4000900000000000000 /* Build shared framework */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -416,6 +452,22 @@
 			shellPath = /bin/sh;
 			shellScript = "# Each target gets the plist from its own folder, keyed on TARGET_NAME.\n# A missing file is a warning, not an error: a clone without the config must still build and\n# simply not report, which is what CrashlyticsCrashReporter.start() is written to do.\nSRC=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDST=\"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\nif [ -f \"$SRC\" ]; then\n  cp \"$SRC\" \"$DST\"\nelse\n  # Remove a copy an earlier build left behind. Without this, deleting the config does\n  # not stop reporting: the stale plist stays in the bundle and the warning below lies.\n  rm -f \"$DST\"\n  echo \"warning: no $TARGET_NAME/GoogleService-Info.plist, so this build has no crash reporting\"\nfi\n";
 		};
+		AA4009400000000000000 /* Upload the dSYM to Crashlytics */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DWARF_DSYM_FOLDER_PATH)/$(DWARF_DSYM_FILE_NAME)/Contents/Resources/DWARF/$(EXECUTABLE_NAME)",
+				"$(SRCROOT)/$(TARGET_NAME)/GoogleService-Info.plist",
+			);
+			name = "Upload the dSYM to Crashlytics";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Crashlytics can only read a crash report of a build when it has the dSYM of that same build.\n# Xcode leaves the dSYM beside the archive and nothing sends it, so without this step every frame\n# of a crash in the console stays a bare address.\n#\n# One dSYM is enough. The Kotlin framework is linked statically (isStatic in\n# ios/shell/build.gradle.kts), so the whole app, Kotlin and Swift together, is in this one file.\n#\n# A missing config, a missing dSYM or a failed upload is a note or a warning, never an error. The\n# build is finished and the app works; only the readability of a later crash report is at stake.\n#\n# .github/workflows/ios-testflight.yml does the same upload in a step of its own, after the build\n# has reached TestFlight, and turns the job red when it fails. That is the right order for a\n# release, so this phase stays out of the way there. What it covers is every other build - above\n# all the ones a self-builder makes, whose dSYM nobody else will ever have.\nif [ -n \"$GITHUB_ACTIONS\" ]; then\n  echo \"note: the workflow uploads the dSYM in a step of its own once the build is on TestFlight\"\n  exit 0\nfi\nPLIST=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDSYM=\"$DWARF_DSYM_FOLDER_PATH/$DWARF_DSYM_FILE_NAME\"\nUPLOAD=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\nif [ ! -f \"$PLIST\" ]; then\n  echo \"note: no $TARGET_NAME/GoogleService-Info.plist, so there is no project to send the dSYM to\"\n  exit 0\nfi\nif [ ! -d \"$DSYM\" ]; then\n  # Only a Release build makes a dSYM (see DEBUG_INFORMATION_FORMAT), so a Debug build ends here.\n  echo \"note: a $CONFIGURATION build has no dSYM, so none is uploaded\"\n  exit 0\nfi\nif [ ! -x \"$UPLOAD\" ]; then\n  echo \"warning: no upload-symbols at $UPLOAD, so the dSYM of this build is not uploaded\"\n  exit 0\nfi\n# Waits for the upload instead of putting it in the background, which is what the Crashlytics `run`\n# script does: xcodebuild ends the whole process group when it is done and would stop an upload\n# that is still running. A release is built once, so the wait is worth it.\n#\n# `--` ends the flags. upload-symbols reads the word after a flag that takes no value as that\n# flag's value, so a path written right after one is lost.\nif \"$UPLOAD\" -gsp \"$PLIST\" -p ios -- \"$DSYM\"; then\n  echo \"note: the dSYM of $TARGET_NAME $CONFIGURATION went to Crashlytics\"\nelse\n  echo \"warning: the dSYM upload to Crashlytics failed, so a crash of this build cannot be read. Send $DSYM by hand from the Crashlytics page of the Firebase console.\"\nfi\n";
+		};
 		AA5000900000000000000 /* Build shared framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -445,6 +497,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Each target gets the plist from its own folder, keyed on TARGET_NAME.\n# A missing file is a warning, not an error: a clone without the config must still build and\n# simply not report, which is what CrashlyticsCrashReporter.start() is written to do.\nSRC=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDST=\"$BUILT_PRODUCTS_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\nif [ -f \"$SRC\" ]; then\n  cp \"$SRC\" \"$DST\"\nelse\n  # Remove a copy an earlier build left behind. Without this, deleting the config does\n  # not stop reporting: the stale plist stays in the bundle and the warning below lies.\n  rm -f \"$DST\"\n  echo \"warning: no $TARGET_NAME/GoogleService-Info.plist, so this build has no crash reporting\"\nfi\n";
+		};
+		AA5009400000000000000 /* Upload the dSYM to Crashlytics */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DWARF_DSYM_FOLDER_PATH)/$(DWARF_DSYM_FILE_NAME)/Contents/Resources/DWARF/$(EXECUTABLE_NAME)",
+				"$(SRCROOT)/$(TARGET_NAME)/GoogleService-Info.plist",
+			);
+			name = "Upload the dSYM to Crashlytics";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Crashlytics can only read a crash report of a build when it has the dSYM of that same build.\n# Xcode leaves the dSYM beside the archive and nothing sends it, so without this step every frame\n# of a crash in the console stays a bare address.\n#\n# One dSYM is enough. The Kotlin framework is linked statically (isStatic in\n# ios/shell/build.gradle.kts), so the whole app, Kotlin and Swift together, is in this one file.\n#\n# A missing config, a missing dSYM or a failed upload is a note or a warning, never an error. The\n# build is finished and the app works; only the readability of a later crash report is at stake.\n#\n# .github/workflows/ios-testflight.yml does the same upload in a step of its own, after the build\n# has reached TestFlight, and turns the job red when it fails. That is the right order for a\n# release, so this phase stays out of the way there. What it covers is every other build - above\n# all the ones a self-builder makes, whose dSYM nobody else will ever have.\nif [ -n \"$GITHUB_ACTIONS\" ]; then\n  echo \"note: the workflow uploads the dSYM in a step of its own once the build is on TestFlight\"\n  exit 0\nfi\nPLIST=\"$SRCROOT/$TARGET_NAME/GoogleService-Info.plist\"\nDSYM=\"$DWARF_DSYM_FOLDER_PATH/$DWARF_DSYM_FILE_NAME\"\nUPLOAD=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\nif [ ! -f \"$PLIST\" ]; then\n  echo \"note: no $TARGET_NAME/GoogleService-Info.plist, so there is no project to send the dSYM to\"\n  exit 0\nfi\nif [ ! -d \"$DSYM\" ]; then\n  # Only a Release build makes a dSYM (see DEBUG_INFORMATION_FORMAT), so a Debug build ends here.\n  echo \"note: a $CONFIGURATION build has no dSYM, so none is uploaded\"\n  exit 0\nfi\nif [ ! -x \"$UPLOAD\" ]; then\n  echo \"warning: no upload-symbols at $UPLOAD, so the dSYM of this build is not uploaded\"\n  exit 0\nfi\n# Waits for the upload instead of putting it in the background, which is what the Crashlytics `run`\n# script does: xcodebuild ends the whole process group when it is done and would stop an upload\n# that is still running. A release is built once, so the wait is worth it.\n#\n# `--` ends the flags. upload-symbols reads the word after a flag that takes no value as that\n# flag's value, so a path written right after one is lost.\nif \"$UPLOAD\" -gsp \"$PLIST\" -p ios -- \"$DSYM\"; then\n  echo \"note: the dSYM of $TARGET_NAME $CONFIGURATION went to Crashlytics\"\nelse\n  echo \"warning: the dSYM upload to Crashlytics failed, so a crash of this build cannot be read. Send $DSYM by hand from the Crashlytics page of the Firebase console.\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
