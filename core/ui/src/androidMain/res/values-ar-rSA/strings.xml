@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">تم تعليق الحلقة بسبب التوقيت الصيفي (DST)</string>
     <string name="required">مطلوب</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">مطلوب %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s لاحقًا</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">امتصاص بطيء</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">ينخفض بسرعة كبيرة</string>
     <string name="a11y_arrow_double_down">ينخفض بسرعة</string>
     <string name="a11y_arrow_single_down">ينخفض</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">سيتم استبدال تبديل الملف الشخصي المفعّل</string>
     <string name="scene_conflict_active_running_mode">سيتم استبدال وضع التشغيل المفعّل</string>
     <string name="scene_conflict_active_scene">سيتم إنهاء المشهد المفعّل \"%1$s\" أولاً</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">المشهد \"%1$s\" قيد التشغيل. أجرِ التغيير في المشهد أو قم بإنهاء المشهد أولًا.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">لم يتم تعيين الهدف المؤقت: المشهد \"%1$s\" قيد التشغيل</string>
     <string name="scene_action_tt">هدف مؤقت: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">الملف الشخصي: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">الملف الشخصي: %1$d%%</string>
@@ -414,6 +419,17 @@
     <string name="scene_duration_indefinite">غير محدد (إنهاء يدوي)</string>
     <string name="scene_some_actions_failed">فشلت بعض الإجراءات</string>
     <string name="scene_no_active">لا يوجد مشهد مفعّل</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">وقت الانتهاء</string>
+    <string name="scene_change_no_end">ليس لهذا المشهد وقت انتهاء، لذلك لا يمكن تغيير وقت انتهائه.</string>
+    <string name="scene_change_end_not_later">يجب أن يكون وقت الانتهاء الجديد بعد الوقت الحالي.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">الجاري</string>
+    <string name="scene_ongoing_needs_end">يحتاج المشهد الجاري إلى وقت انتهاء.</string>
+    <string name="scene_ongoing_other_started">تم بدء مشهد آخر أولًا، لذلك لم يتم تغيير شيء.</string>
+    <string name="scene_ongoing_summary">تغيير نسبة الملف الشخصي أو الهدف أو الجرعات التصحيحية الصغيرة SMB لفترة من الوقت</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">تطبيق</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">بدء</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">حتى تقوم بإنهائه</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">بدون</string>
     <string name="scene_some_reverts_failed">فشل التراجع عن بعض الإجراءات</string>
     <string name="scene_no_profile_store">مخزن الملفات الشخصية غير متاح</string>
     <string name="scene_no_actions">المشهد لا يحتوي على إجراءات</string>
@@ -422,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">قام الجهاز الرئيسي بتعطيل التحكم عن بعد. ستستأنف عناصر التحكم بالمشهد عند تفعيلها من الجهاز الرئيسي.</string>
     <string name="master_offline_banner">تعذر الوصول للجهاز الرئيسي. التعديل معطل حتى استعادة الاتصال.</string>
     <string name="master_control_disabled_banner">قام الجهاز الرئيسي بتعطيل التحكم عن بعد. التعديل معطل حتى يتم تفعيله من جديد في الجهاز الرئيسي.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">الوضع المبسط مفعّل، لذلك بعض الإعدادات مخفية. يمكنك تعطيله في %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">قراءة فقط</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">الوجبات</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">مقدم الرعاية</string>
@@ -439,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">إلغاء الهدف المؤقت</string>
     <string name="clientcontrol_action_activate_scene">تفعيل المشهد %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">إنهاء المشهد</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">تغيير المشهد %1$s</string>
     <string name="clientcontrol_action_update_settings">تحديث الإعدادات</string>
     <string name="clientcontrol_action_deliver_bolus">ضخ الجرعة</string>
     <string name="clientcontrol_action_eat_reminder">تغيير تذكير الأكل</string>
@@ -697,6 +715,7 @@
     <string name="uel_running_mode_updarted">تم تحديث وضع التشغيل</string>
     <string name="uel_scene_activated">تم تفعيل المشهد</string>
     <string name="uel_scene_deactivated">تم إنهاء المشهد</string>
+    <string name="uel_scene_changed">تم تغيير المشهد</string>
     <string name="uel_remote_config_changed">تم تغيير التهيئة عن بعد</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">الحد الأدنى للهدف المؤقت</string>
@@ -712,6 +731,7 @@
     <string name="no_profile_selected">لم يتم تحديد ملف شخصي</string>
     <string name="missing_profile_name">اسم الملف الشخصي مفقود</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">نسخة من %1$s</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">نسخة %2$d من %1$s</string>
     <string name="profile_not_saved_activate">لم يتم حفظ الملف الشخصي. يرجى حفظ الملف الشخصي قبل التفعيل.</string>
     <string name="profile_basal_not_compatible_with_pump">معدل الأنسولين القاعدي غير متوافق مع المضخة الحالية ولا يمكن تفعيله. قم بتقليل النسبة المئوية أو تعديل المعدل القاعدي.</string>
     <string name="profile_basal_below_pump_minimum">المعدل القاعدي أدنى من الحد الأدنى للمضخة الحالية ولا يمكن تفعيله. ارفع النسبة المئوية أو عدّل المعدل القاعدي.</string>
@@ -885,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">تم تصدير الإعدادات</string>
     <string name="export_result_message_failed">فشل تصدير الإعدادات!</string>
+    <string name="export_result_message_cloud_failed">تم تصدير الإعدادات محليا، لكن فشل التصدير إلى التخزين السحابي!</string>
+    <string name="export_result_message_local_failed">تم تصدير الإعدادات إلى التخزين السحابي، لكن فشل التصدير المحلي!</string>
     <string name="export_result_message_about_to_expire">تم تصدير الإعدادات: كلمة المرور على وشك الانتهاء. قم بالتصدير يدويًا و(إعادة) إدخال كلمة المرور.</string>
     <string name="export_result_message_expired">تم إلغاء تصدير الإعدادات: انتهت صلاحية كلمة المرور. قم بالتصدير يدويًا وأدخل كلمة المرور مرة أخرى!</string>
     <string name="export_result_message_disabled">تحذير (الأتمتة): تصدير الإعدادات غير مفعّل!</string>
@@ -998,6 +1020,30 @@
     <string name="cta_dont_kill_my_app_info">منع إيقاف التطبيق؟</string>
     <string name="fabric_upload_disabled">تم تعطيل رفع سجلات الأعطال!</string>
     <string name="about_link_urls">\n\nالتوثيق:\nhttps://wiki.aaps.app\n\nفيسبوك:\nhttps://www.facebook.com/groups/AndroidAPSUsers</string>
+    <plurals name="days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يوماً</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="zero">%1$d ساعة</item>
+        <item quantity="one">ساعة واحدة</item>
+        <item quantity="two">ساعتان</item>
+        <item quantity="few">%1$d ساعات</item>
+        <item quantity="many">%1$d ساعة</item>
+        <item quantity="other">%1$d ساعة</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="zero">%1$d دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%1$d دقائق</item>
+        <item quantity="many">%1$d دقيقة</item>
+        <item quantity="other">%1$d دقيقة</item>
+    </plurals>
     <!--    Maintenance-->
     <string name="cleanup_db_confirm">هل ترغب في تنظيف قاعدة البيانات؟\nسيؤدي ذلك إلى إزالة التغييرات المتتبعة والبيانات التاريخية التي يعود تاريخها لأكثر من 3 أشهر.</string>
     <string name="cleanup_db_confirm_sync">هل ترغب في تنظيف قاعدة البيانات؟\nسيؤدي ذلك إلى إزالة التغييرات المتتبعة والبيانات التاريخية التي يعود تاريخها لأكثر من 3 أشهر.\nسيؤدي ذلك إلى تسريع المزامنة الكاملة بشكل كبير.</string>
@@ -1065,6 +1111,7 @@
     <string name="label_fat_g">دهون (غ)</string>
     <string name="label_protein_g">بروتين (غ)</string>
     <string name="label_energy_kj">الطاقة (كيلو جول)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">الطعام %1$s غير موجود على الجهاز الرئيسي.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">إعدادات السجل</string>
     <string name="resettodefaults">إعادة تعيين إلى الافتراضي</string>
