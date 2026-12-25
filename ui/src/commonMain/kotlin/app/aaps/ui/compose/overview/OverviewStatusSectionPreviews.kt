@@ -108,10 +108,10 @@ internal fun OverviewStatusSectionCgmRowsPreview() {
                 compactLevel = false
             ),
             secondSensorStatus = StatusItem(
-                label = "New sensor",
+                label = "Pre-soak sensor",
                 age = "Ready to switch",
                 ageStatus = StatusLevel.NORMAL,
-                level = "Readings: 72",
+                level = "5.6 mmol/L at 14:05",
                 icon = Icons.Default.Circle,
                 compactLevel = false
             ),

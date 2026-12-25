@@ -511,7 +511,8 @@
     <string name="overview_second_sensor_ready_in" comment="%1$s=whole hours before the pre-soak sensor may be used by the loop, with its unit. Example: Ready in 8 h">Ready in %1$s</string>
     <string name="overview_second_sensor_waiting_readings">Waiting for readings</string>
     <string name="overview_second_sensor_ready">Ready to switch</string>
-    <string name="overview_second_sensor_readings" comment="%1$d=number of valid glucose readings the pre-soak sensor has sent so far. Example: Readings: 12">Readings: %1$d</string>
+    <string name="overview_second_sensor_readings" comment="Shown until the pre-soak sensor has sent its first reading. %1$d=number of valid glucose readings it has sent so far. Example: Readings: 0">Readings: %1$d</string>
+    <string name="overview_second_sensor_last_value" comment="%1$s=last glucose reading of the pre-soak sensor with its unit, %2$s=time of that reading. Example: 5.6 mmol/L at 14:05">%1$s at %2$s</string>
     <string name="overview_second_sensor_switch" comment="Button: the loop uses the pre-soak sensor from now on">Switch</string>
     <string name="overview_second_sensor_switch_confirm">Use the pre-soak sensor for the loop from now on? The loop stops using the sensor it uses now.</string>
     <string name="overview_second_sensor_switch_ok">The loop now uses the pre-soak sensor.</string>

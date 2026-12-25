@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventAppInitialized
+import app.aaps.core.interfaces.source.MasterCgmState
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
@@ -89,6 +90,7 @@ class AppStartSequenceTest {
     private val automationRuntime: AutomationRuntime = mock()
     private val eatReminder: EatReminder = mock()
     private val bgAlarms: BgAlarms = mock()
+    private val masterCgmState: MasterCgmState = mock()
     private val localAlertUtils: LocalAlertUtils = mock()
     private val rxBus: RxBus = mock()
     private val platform: AppStartPlatform = mock()
@@ -123,7 +125,7 @@ class AppStartSequenceTest {
         aapsLogger, config, preferences, store, persistenceLayer, dateUtil, profileUtil, hardLimits, rh, fabricPrivacy,
         notificationManager, snackbarNotificationFallback, profileRepository, profileFunction, insulinManager, pluginStore,
         configBuilder, runningModeReconciler, runningModeExpiryScheduler, profileSwitchScheduler, automationRuntime,
-        eatReminder, bgAlarms, localAlertUtils, rxBus, backgroundScope
+        eatReminder, bgAlarms, masterCgmState, localAlertUtils, rxBus, backgroundScope
     )
 
     private fun postedNotifications(): List<NotificationId> =
@@ -134,7 +136,7 @@ class AppStartSequenceTest {
 
         val order = inOrder(
             snackbarNotificationFallback, preferences, profileRepository, pluginStore, configBuilder, runningModeReconciler,
-            runningModeExpiryScheduler, profileSwitchScheduler, automationRuntime, eatReminder, bgAlarms, persistenceLayer, platform,
+            runningModeExpiryScheduler, profileSwitchScheduler, automationRuntime, eatReminder, bgAlarms, masterCgmState, persistenceLayer, platform,
             localAlertUtils, config, rxBus
         )
         order.verify(snackbarNotificationFallback).start()
@@ -154,6 +156,7 @@ class AppStartSequenceTest {
         order.verify(automationRuntime).start()
         order.verify(eatReminder).restore()
         order.verify(bgAlarms).start()
+        order.verify(masterCgmState).start()
         order.verify(platform).startServices()
         // The pre-snooze before the keep-alive, whose first check can run at once.
         order.verify(localAlertUtils).preSnoozeAlarms()

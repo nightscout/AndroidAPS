@@ -9,6 +9,10 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CgmSecondSensorProvider
+import app.aaps.core.interfaces.source.CgmSensorProblemProvider
+import app.aaps.core.interfaces.source.CgmWarmupProvider
+import app.aaps.core.interfaces.source.MasterCgmState
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.ui.compose.icons.IcPluginNsClientBg
@@ -30,7 +34,10 @@ class NSClientSourcePlugin(
     override val rh: TextResolver,
     aapsLogger: AAPSLogger,
     config: Config,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    // On a client: the state of the master's CGM sensor (warm-up, sensor issue, pre-soak sensor). Nightscout carries
+    // only the readings, so the overview of a client would show no reason when none come. On a master it reports nothing.
+    masterCgmState: MasterCgmState
 ) : PluginBase(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -53,4 +60,5 @@ class NSClientSourcePlugin(
         // quietly reach another platform.
         .setDefault(config.AAPSCLIENT || config.platform == AppPlatform.Ios),
     aapsLogger, rh, notificationManager
-), BgSource, NSClientSource
+), BgSource, NSClientSource,
+    CgmWarmupProvider by masterCgmState, CgmSensorProblemProvider by masterCgmState, CgmSecondSensorProvider by masterCgmState

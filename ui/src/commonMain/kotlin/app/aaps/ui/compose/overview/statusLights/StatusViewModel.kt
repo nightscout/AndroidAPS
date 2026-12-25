@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -23,10 +24,11 @@ import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.CgmDriver
+import app.aaps.core.interfaces.source.CgmSecondSensorProvider
 import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
+import app.aaps.core.interfaces.source.CgmStagingEvidence
 import app.aaps.core.interfaces.source.CgmWarmupProvider
-import app.aaps.core.interfaces.source.CgmWarmupStatus
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
 import app.aaps.core.interfaces.source.StagingState
@@ -85,6 +87,7 @@ class StatusViewModel(
     private val rh: TextResolver,
     private val activePlugin: ActivePlugin,
     private val profileFunction: ProfileFunction,
+    private val profileUtil: ProfileUtil,
     private val config: Config,
     private val persistenceLayer: PersistenceLayer,
     private val dateUtil: DateUtil,
@@ -247,7 +250,7 @@ class StatusViewModel(
         val source = activePlugin.activeBgSource
         val warming = (source as? CgmWarmupProvider)?.warmupStatus?.value?.active == true
         val problem = (source as? CgmSensorProblemProvider)?.sensorProblem?.value != null
-        val staging = (source as? CgmSensorStatusProvider)?.stagingState?.value.let { it != null && it != StagingState.ABSENT }
+        val staging = (source as? CgmSecondSensorProvider)?.stagingState?.value.let { it != null && it != StagingState.ABSENT }
         val shown = _uiState.value.let { it.warmUpStatus != null || it.secondSensorStatus != null }
         return warming || problem || staging || shown
     }
@@ -274,11 +277,9 @@ class StatusViewModel(
      */
     internal fun buildWarmUpStatus(): StatusItem? {
         val status = (activePlugin.activeBgSource as? CgmWarmupProvider)?.warmupStatus?.value ?: return null
-        if (!status.active) return null
         val now = dateUtil.now()
+        if (!status.isWarmUp(now)) return null
         val endsAt = status.endsAtEpochMs
-        val isWarmUp = status.phase == CgmWarmupStatus.Phase.WARMING || (endsAt != null && endsAt > now)
-        if (!isWarmUp) return null
 
         val remainingMs = endsAt?.let { (it - now).coerceAtLeast(0L) } ?: status.remainingMs?.coerceAtLeast(0L)
         // Rounded up, so it reads "1 min" until the time is really over and never "0 min" while warming.
@@ -327,14 +328,17 @@ class StatusViewModel(
 
     /**
      * A second sensor that warms up next to the one in use, for any source that supports it.
-     * Shows how far it is, and how many valid readings it has sent: the readings are the only sign
-     * that a sensor whose values do not go to the loop is really working.
+     * Shows how far it is, and its last reading with the time of it: the readings are the only sign
+     * that a sensor whose values do not go to the loop is really working, and the value can be compared
+     * with the glucose in use. Before the first reading it shows the count of readings, which is 0.
      *
      * The source owns the rule for when the sensor may be used and publishes the time left. This
      * screen has no copy of that rule, so it cannot show a different time than the one that counts.
+     *
+     * On a client the row shows the pre-soak sensor of the master ([CgmSecondSensorProvider] without the switch).
      */
     internal fun buildSecondSensorStatus(): StatusItem? {
-        val source = activePlugin.activeBgSource as? CgmSensorStatusProvider ?: return null
+        val source = activePlugin.activeBgSource as? CgmSecondSensorProvider ?: return null
         val state = source.stagingState.value
         val settleRemainingMs = source.stagingSettleRemainingMs.value?.takeIf { it > 0L }
         val age = when (state) {
@@ -358,10 +362,18 @@ class StatusViewModel(
             age = age,
             ageStatus = if (state == StagingState.READY) StatusLevel.NORMAL else StatusLevel.UNSPECIFIED,
             agePercent = percent,
-            level = source.stagingEvidence.value?.let { rh.gs(UiStrings.overview_second_sensor_readings, it.validCount) },
+            level = source.stagingEvidence.value?.let { secondSensorEvidence(it) },
             icon = IcGenericCgm,
             compactLevel = false
         )
+    }
+
+    private fun secondSensorEvidence(evidence: CgmStagingEvidence): String {
+        val value = evidence.lastValueMgdl
+        val at = evidence.lastValueAtEpochMs
+        return if (value != null && at != null)
+            rh.gs(UiStrings.overview_second_sensor_last_value, profileUtil.fromMgdlToStringWithUnits(value), dateUtil.timeString(at))
+        else rh.gs(UiStrings.overview_second_sensor_readings, evidence.validCount)
     }
 
     /** The second sensor is ready, so the loop may switch to it. */

@@ -243,6 +243,36 @@ internal class RunningConfigurationImplTest {
         sut.applyHot(NSRunningConfiguration())
         verify(preferences).put(StringNonKey.AlertSharedSilences, "[]")
     }
+
+    // -- the state of the master's CGM sensor for its clients -----------------------------------------
+
+    private val cgmState = """{"problemSince":1798162753000}"""
+
+    /** The state of the master's sensor rides the hot doc, and a change of it publishes the doc. */
+    @Test
+    fun theHotDocCarriesTheCgmState() {
+        whenever(preferences.get(StringNonKey.SharedCgmState)).thenReturn(cgmState)
+
+        assertEquals(Json.parseToJsonElement(cgmState), sut.hotConfiguration()["cgmState"])
+        assertTrue(StringNonKey.SharedCgmState in sut.hotKeys())
+    }
+
+    @Test
+    fun theHotDocHasNoCgmStateWhenTheSensorHasNothingToShow() {
+        whenever(preferences.get(StringNonKey.SharedCgmState)).thenReturn("")
+
+        assertNull(sut.hotConfiguration()["cgmState"])
+    }
+
+    /** A client keeps the master's state as it is. None in the doc: nothing to show, or an older master. */
+    @Test
+    fun applyHotKeepsTheMastersCgmState() {
+        sut.applyHot(NSRunningConfiguration(cgmState = Json.parseToJsonElement(cgmState).jsonObject))
+        verify(preferences).put(StringNonKey.SharedCgmState, Json.parseToJsonElement(cgmState).toString())
+
+        sut.applyHot(NSRunningConfiguration())
+        verify(preferences).put(StringNonKey.SharedCgmState, "")
+    }
     /** No timer in the hot doc ends the client's copy: the master stopped it, or an older master has none. */
     @Test
     fun applyHotWithoutATimerEndsTheCopy() {

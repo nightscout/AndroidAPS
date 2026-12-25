@@ -32,6 +32,7 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventAppInitialized
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
+import app.aaps.core.interfaces.source.MasterCgmState
 import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.HardLimits
@@ -113,6 +114,7 @@ class AppStartSequence(
     private val automationRuntime: AutomationRuntime,
     private val eatReminder: EatReminder,
     private val bgAlarms: BgAlarms,
+    private val masterCgmState: MasterCgmState,
     private val localAlertUtils: LocalAlertUtils,
     private val rxBus: RxBus,
     // Plain CoroutineScope, not @ApplicationScope: that qualifier is javax and cannot appear in
@@ -368,6 +370,8 @@ class AppStartSequence(
         eatReminder.restore()
         // The BG alarms, on the master and on every client: they watch the readings from now on.
         bgAlarms.start()
+        // The state of the CGM sensor for the clients: the master writes it from its BG source, a client shows it.
+        masterCgmState.start()
     }
 
     /**
