@@ -433,7 +433,6 @@ its own permission (it wipes the app). When asked:
 - Drive the UI with **`uiautomator`** (dump hierarchy → tap by element `bounds`), not screenshots.
 - Verify behaviour from **`logcat`** (clear before the action, dump after, grep the relevant markers).
 - Use redirect-not-pipe for any gradle build/test so the real exit code shows (see caveat above).
-- Ask connected devices are test devices.
 
 ## Project Info
 
