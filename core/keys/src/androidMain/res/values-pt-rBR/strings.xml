@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Criar anúncios a partir de solicitações de carboidratos</string>
     <string name="pref_title_ns_slow_sync">Usar sincronização lenta</string>
     <string name="pref_title_ns_allow_client_control">Permitir controle pelo cliente</string>
+    <string name="pref_summary_ns_allow_client_control">Permite que clientes pareados enviem comandos assinados pelo Nightscout. Desative para interrompê-los sem remover os clientes. Enquanto estiver ativado, este telefone mantém aberta uma conexão WebSocket com o Nightscout, o que consome mais bateria.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Somente Wi-Fi</string>
     <string name="pref_title_openhumans_charging_only">Somente durante o carregamento</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Mostrador instalado no relógio</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Mostrador de complicações</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Mostrador personalizado</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Mostrador Visão geral</string>
     <string name="pref_title_wear_notify_on_smb">Notificar sobre SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Enviar notificações para o relógio quando SMB for administrado.</string>
     <string name="pref_title_wear_broadcast_data">Transmitir dados para o relógio</string>
