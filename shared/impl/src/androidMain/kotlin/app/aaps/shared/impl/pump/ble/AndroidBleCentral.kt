@@ -1,4 +1,4 @@
-package app.aaps.implementation.pump.ble
+package app.aaps.shared.impl.pump.ble
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -47,10 +47,6 @@ import app.aaps.core.interfaces.pump.ble.QueuedBleLink
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.Subscription
 import app.aaps.core.interfaces.pump.ble.WriteType
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -80,12 +76,11 @@ import android.bluetooth.le.ScanFilter as SystemScanFilter
  * the GATT callbacks into the ends of its operations.
  *
  * Nothing is done at construction: the graph is built in tests and at app start, before Bluetooth is needed.
+ *
+ * In this module because the watch uses it too. The phone and the watch each provide it in their own graph.
  */
 // Every entry point checks the permissions first, in unavailable(), and turns a SecurityException into a failure.
 @SuppressLint("MissingPermission")
-@ContributesBinding(AppScope::class)
-@SingleIn(AppScope::class)
-@Inject
 class AndroidBleCentral(
     private val context: Context,
     private val aapsLogger: AAPSLogger

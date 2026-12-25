@@ -1,4 +1,4 @@
-package app.aaps.implementation.pump.ble
+package app.aaps.shared.impl.pump.ble
 
 import android.Manifest
 import android.app.Application
@@ -18,7 +18,6 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Looper
-import androidx.test.core.app.ApplicationProvider
 import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.core.interfaces.pump.ble.BleException
@@ -33,7 +32,6 @@ import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.LinkState
 import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.WriteType
-import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +49,9 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
@@ -72,17 +72,17 @@ import kotlin.time.Duration.Companion.seconds
 @Config(sdk = [35])
 class AndroidBleCentralTest {
 
-    private val context: Application = ApplicationProvider.getApplicationContext()
+    private val context: Application = RuntimeEnvironment.getApplication()
     private val adapter: BluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
     private val remote: BluetoothDevice get() = adapter.getRemoteDevice(ADDRESS)
     /**
      * Reads no bond state, so a test sees what the broadcasts alone do. Robolectric's createBond() makes the device
      * BONDED at once, where a real system says BONDING, so a read would end every bond wait at its first look.
      */
-    private val central = AndroidBleCentral(context, AAPSLoggerTest()).apply { bondReadInterval = 1.hours }
+    private val central = AndroidBleCentral(context, mock()).apply { bondReadInterval = 1.hours }
 
     /** Reads the bond state as in the app. */
-    private val readingCentral = AndroidBleCentral(context, AAPSLoggerTest())
+    private val readingCentral = AndroidBleCentral(context, mock())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val service = BleUuid.of("fff0")
@@ -398,7 +398,7 @@ class AndroidBleCentralTest {
         }
         val collectorThread = Executors.newSingleThreadExecutor { Thread(it, COLLECTOR_THREAD) }.asCoroutineDispatcher()
         try {
-            val collector = scope.launch(collectorThread) { AndroidBleCentral(recording, AAPSLoggerTest()).scan(ScanFilter(namePrefix = "PUMP")).collect { } }
+            val collector = scope.launch(collectorThread) { AndroidBleCentral(recording, mock()).scan(ScanFilter(namePrefix = "PUMP")).collect { } }
             await("the scan started") { shadowOf(adapter.bluetoothLeScanner).scanCallbacks.isNotEmpty() }
 
             assertThat(scanCheckedOn.get()).isNotNull()

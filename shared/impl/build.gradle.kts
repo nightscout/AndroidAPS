@@ -69,6 +69,9 @@ kotlin {
                 implementation(libs.com.google.truth)
                 implementation(libs.joda.time)
                 implementation(libs.org.apache.commons.lang3)
+                implementation(libs.org.robolectric)
+                // Robolectric tests are JUnit 4.
+                runtimeOnly(libs.org.junit.vintage.engine)
                 runtimeOnly(libs.org.junit.platform.launcher)
             }
         }
