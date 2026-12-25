@@ -22,7 +22,7 @@ class G7EmulatedSensorsTest {
     private val phone = TestPhone()
     private val sensors = EmulatedG7Platform(phone, time.clock).sensors
 
-    private fun heard() = sensors.advertisements().map { it.name }
+    private fun heard() = sensors.central.devices.mapNotNull { it.advertisement()?.name }
 
     private fun pair(sensor: G7EmulatedSensor) {
         sensor.bond()
@@ -54,8 +54,9 @@ class G7EmulatedSensorsTest {
             val identity = requireNotNull(G7Gs1ApplicatorParser.parse(sensor.applicatorCode)) { sensor.applicatorCode }
             assertThat(identity.pin).isEqualTo(sensor.code)
             assertThat(identity.serial).isEqualTo(sensor.serial)
-            val heard = sensors.advertisements().single { it.address == sensor.address }
-            assertThat(G7AdvSlot.matchesSerialCrc(heard.serialCrc16, identity.serial)).isTrue()
+            val heard = sensors.central.devices.single { it.device.value == sensor.address }.advertisement()!!
+            val serialCrc = G7AdvSlot.serialCrc16(heard.manufacturerData[G7AdvSlot.DEXCOM_COMPANY_ID])
+            assertThat(G7AdvSlot.matchesSerialCrc(serialCrc, identity.serial)).isTrue()
         }
     }
 

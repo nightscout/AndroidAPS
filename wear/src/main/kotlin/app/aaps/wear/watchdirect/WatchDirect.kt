@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData
@@ -68,7 +69,8 @@ class WatchDirect(
     private val aapsLogger: AAPSLogger,
     private val repository: ComplicationDataRepository,
     private val dataHandler: DataHandlerWear,
-    private val watchLowAlarm: WatchLowAlarm
+    private val watchLowAlarm: WatchLowAlarm,
+    private val bleCentral: () -> BleCentral
 ) {
 
     /** One at a time: the link's callbacks and the phone's messages are handled in order. */
@@ -77,7 +79,7 @@ class WatchDirect(
 
     val isSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    private val link: WatchSensorLink? by lazy { if (isSupported) G7WatchSensorLink(context) else null }
+    private val link: WatchSensorLink? by lazy { if (isSupported) G7WatchSensorLink(context, bleCentral) else null }
 
     /**
      * The time of the newest reading the phone has: the reading's own time, not when its message

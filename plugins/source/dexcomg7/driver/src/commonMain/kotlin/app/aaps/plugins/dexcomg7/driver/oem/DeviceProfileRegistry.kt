@@ -9,19 +9,17 @@ object DeviceProfileRegistry {
 
     const val LOG_MARKER = "DEXCOM_G7_OEM_PROFILE"
 
-    /** Pixel 6/7/8 family — Juggluco never requestMtu before discover on Dex path. */
+    /** Pixel 6/7/8 family. */
     val PixelDefault: OemDeviceProfile = OemDeviceProfile(
         id = OemProfileId.PIXEL,
         connectTimeoutMs = 30_000L,
         connectRetryCount = 3,
         connectRetryDelayMs = 2_000L,
-        preferredMtu = 517,
         useForegroundService = true,
         aggressiveReconnect = false,
         postCloseSettleMs = 2_000L,
         scanHandoffMs = 500L,
         preConnectScanMs = 2_000L,
-        requestMtuOnConnect = false,
         useGattRefresh = true,
         autoConnectFromAttempt = 2,
         postDiscoverDelayMs = 0L,
@@ -36,13 +34,11 @@ object DeviceProfileRegistry {
         connectTimeoutMs = 45_000L,
         connectRetryCount = 5,
         connectRetryDelayMs = 10_000L,
-        preferredMtu = 517,
         useForegroundService = true,
         aggressiveReconnect = true,
         postCloseSettleMs = 6_000L,
         scanHandoffMs = 500L,
         preConnectScanMs = 8_000L,
-        requestMtuOnConnect = false,
         useGattRefresh = true,
         autoConnectFromAttempt = 0,
         postDiscoverDelayMs = 1_000L,
@@ -59,22 +55,17 @@ object DeviceProfileRegistry {
      * profile takes the two settings that fixed Samsung — wait for the ADV, and let the platform
      * hold the connection with `autoConnect` from the first attempt — with a scan window long enough
      * to actually hear a sensor that advertises on its own duty cycle.
-     *
-     * MTU stays at the safe 185: there is no field measurement on this stack yet, and
-     * [OemDeviceProfile.requestMtuOnConnect] is false anyway.
      */
     val MotorolaDefault: OemDeviceProfile = OemDeviceProfile(
         id = OemProfileId.MOTOROLA,
         connectTimeoutMs = 45_000L,
         connectRetryCount = 5,
         connectRetryDelayMs = 8_000L,
-        preferredMtu = 185,
         useForegroundService = true,
         aggressiveReconnect = true,
         postCloseSettleMs = 4_000L,
         scanHandoffMs = 500L,
         preConnectScanMs = 8_000L,
-        requestMtuOnConnect = false,
         useGattRefresh = true,
         autoConnectFromAttempt = 0,
         postDiscoverDelayMs = 1_000L,
@@ -98,13 +89,11 @@ object DeviceProfileRegistry {
         autoConnectTimeoutMs = 150_000L,
         connectRetryCount = 5,
         connectRetryDelayMs = 8_000L,
-        preferredMtu = 185,
         useForegroundService = true,
         aggressiveReconnect = true,
         postCloseSettleMs = 4_000L,
         scanHandoffMs = 500L,
         preConnectScanMs = 8_000L,
-        requestMtuOnConnect = false,
         useGattRefresh = true,
         autoConnectFromAttempt = 0,
         postDiscoverDelayMs = 1_000L,
@@ -153,10 +142,10 @@ object DeviceProfileRegistry {
         G7Log.i(
             "$LOG_MARKER id=${profile.id} manufacturer=$manufacturer model=$model " +
                 "override=$override connectTimeoutMs=${profile.connectTimeoutMs} " +
-                "retry=${profile.connectRetryCount} mtu=${profile.preferredMtu} " +
+                "retry=${profile.connectRetryCount} " +
                 "fgsFlag=${profile.useForegroundService} aggressiveReconnect=${profile.aggressiveReconnect} " +
                 "settleMs=${profile.postCloseSettleMs} preScanMs=${profile.preConnectScanMs} " +
-                "mtuOnConnect=${profile.requestMtuOnConnect} autoConnectFrom=${profile.autoConnectFromAttempt} " +
+                "autoConnectFrom=${profile.autoConnectFromAttempt} " +
                 "requireAdv=${profile.requireAdvBeforeConnect}",
         )
         return profile

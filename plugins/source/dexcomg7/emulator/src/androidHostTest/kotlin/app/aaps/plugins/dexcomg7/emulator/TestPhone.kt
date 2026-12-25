@@ -1,12 +1,13 @@
 package app.aaps.plugins.dexcomg7.emulator
 
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.plugins.dexcomg7.driver.G7Platform
+import app.aaps.plugins.dexcomg7.driver.gatt.G7CentralGattClient
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
-import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
-import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
-import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
+import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
+import kotlin.time.Duration.Companion.seconds
 
 /** A phone with files and no Bluetooth: nothing may ask it for a radio when the sensors are emulated. */
 internal class TestPhone : G7Platform {
@@ -16,9 +17,7 @@ internal class TestPhone : G7Platform {
 
     override fun sensorPrefs(fileName: String): G7SensorPrefs = synchronized(files) { files.getOrPut(fileName) { MemoryPrefs() } }
 
-    override fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner = error("the real Bluetooth was asked for")
-
-    override fun gattClient(profile: OemDeviceProfile): G7GattClient = error("the real Bluetooth was asked for")
+    override val central: BleCentral get() = error("the real Bluetooth was asked for")
 
     override fun cpuLease(slot: String): G7CpuLease = object : G7CpuLease {
         override fun hold(maxMillis: Long): G7CpuLease.Hold? = null
@@ -53,11 +52,21 @@ internal class MemoryPrefs : G7SensorPrefs {
     }.block()
 }
 
-/** A clock that stands still until a test moves it or something waits on it, so no test has to wait. */
-internal class TestClock(var nowMs: Long = 1_797_000_000_000L) {
+/** A clock that stands still until a test moves it, so no test has to wait for the sensor's times. */
+internal class TestClock(@Volatile var nowMs: Long = 1_797_000_000_000L) {
 
-    val clock = G7EmulatorClock(elapsedMs = { nowMs }, nowMs = { nowMs }, sleep = { nowMs += it })
+    val clock = G7EmulatorClock(elapsedMs = { nowMs }, nowMs = { nowMs })
 }
 
-/** The phone's clocks. `SystemClock` gives 0 in a unit test, and its sleep does not wait. */
-internal val realClock = G7EmulatorClock(elapsedMs = { System.nanoTime() / 1_000_000 }, sleep = { Thread.sleep(it) })
+/** The phone's clocks. `SystemClock` gives 0 in a unit test. */
+internal val realClock = G7EmulatorClock(elapsedMs = { System.nanoTime() / 1_000_000 })
+
+/** The driver's own client, without its pauses for real hardware, and with a short wait for a sensor that sleeps. */
+internal fun EmulatedG7Platform.testClient(): G7GattClient =
+    G7CentralGattClient(central, DeviceProfileRegistry.GenericFallback.copy(connectTimeoutMs = 2_000, autoConnectTimeoutMs = 10_000), pause = {})
+
+/** The end of a link reaches the phone a moment after the sensor ends it. */
+internal fun G7GattClient.awaitLinkEnd() {
+    val end = System.nanoTime() + 5.seconds.inWholeNanoseconds
+    while (isConnected() && System.nanoTime() < end) Thread.sleep(5)
+}

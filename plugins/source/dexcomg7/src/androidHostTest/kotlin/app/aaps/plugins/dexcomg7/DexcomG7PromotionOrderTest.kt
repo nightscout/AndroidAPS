@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
@@ -82,7 +83,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         whenever(persistenceLayer.insertCgmSourceData(any(), any(), any(), anyOrNull()))
             .thenReturn(PersistenceLayer.TransactionResult())
         plugin = DexcomG7Plugin(
-            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
+            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, { EmulatedBleCentral() }) { error("the log is not read here") }, persistenceLayer,
             activePlugin, rxBus, alertRaiser,
         )
     }
@@ -635,7 +636,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     /** Platform and store, without `attach`: that call reads `Build.MANUFACTURER`. */
     private fun bindDriverContext(driver: G7CgmDriverReal) {
         G7CgmDriverReal::class.java.getDeclaredField("platform")
-            .apply { isAccessible = true }.set(driver, G7AndroidPlatform(context))
+            .apply { isAccessible = true }.set(driver, G7AndroidPlatform(context) { EmulatedBleCentral() })
         G7CgmDriverReal::class.java.getDeclaredField("sensorStore")
             .apply { isAccessible = true }
             .set(driver, G7SensorStore(context, G7CgmDrivers.STAGING_NAMESPACE))

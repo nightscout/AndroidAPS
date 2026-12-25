@@ -89,7 +89,7 @@ private data class PersistentRetry(
  * - after a failed `autoConnect` it does not retry at once ([skipAdvWaitAfterFailedConnect]), and
  *   it connects without an ADV at most once per silence window ([authorizeBlindConnect]). Both
  *   stop a burst of connects on a busy radio;
- * - the link never asks for `CONNECTION_PRIORITY_HIGH` (`OemDeviceProfile.forceHighConnectionPriority`).
+ * - the link never asks for fast link parameters (`G7CentralGattClient`).
  *
  * `G7BleSessionCyclePolicyTest` holds these rules for every OEM profile. On Android the GATT
  * client logs the Bluetooth audio state on every link loss, so a field log shows whether a car

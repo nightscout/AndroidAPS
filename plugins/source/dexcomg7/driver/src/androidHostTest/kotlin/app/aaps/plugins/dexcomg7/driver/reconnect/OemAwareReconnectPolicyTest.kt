@@ -24,7 +24,6 @@ class OemAwareReconnectPolicyTest {
         val profile = DeviceProfileRegistry.SamsungDefault
         assertThat(profile.aggressiveReconnect).isTrue()
         assertThat(profile.connectRetryDelayMs).isEqualTo(10_000L)
-        assertThat(profile.requestMtuOnConnect).isFalse()
         assertThat(profile.autoConnectFromAttempt).isEqualTo(0)
         assertThat(profile.requireAdvBeforeConnect).isTrue()
         assertThat(profile.preConnectScanMs).isEqualTo(8_000L)

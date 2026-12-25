@@ -4,10 +4,9 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
 import kotlin.concurrent.Volatile
 
 /**
- * BLE scan façade for ONE+ / G7-family ADV.
+ * Hears a sensor of the ONE+ / G7 family that a scan found.
  *
- * ⚠️ ASYNC IMPACT: Android `ScanCallback` runs on the binder thread;
- * [G7ScanListener.onDevice] may be invoked off the main thread — hop to main for UI.
+ * [onDevice] is called on a background thread: go to the main thread for the UI.
  */
 fun interface G7ScanListener {
     fun onDevice(result: G7ScanResult)
@@ -48,12 +47,19 @@ interface G7BleScanner {
      * Block until [address] is seen in ADV (or timeout), also reporting any other ONE+ family
      * transmitter heard in the same window.
      *
-     * A [stopScan] from the screen must not cut this wait short. Android gets that from a private
-     * `ScanCallback`. Each platform owes the guarantee, not the mechanism.
-     *
-     * ⚠️ ASYNC IMPACT: blocks the calling thread; the platform delivers results on its own thread.
+     * A [stopScan] from the screen does not cut this wait short: it is a scan of its own.
      */
     fun awaitTarget(address: String, timeoutMs: Long): G7AdvWaitResult = G7AdvWaitResult()
+}
+
+/**
+ * A system that gives no more results to an app that starts scans too often: Android. See [G7ScanBudget]. iOS and the
+ * emulator have no such limit.
+ */
+fun interface G7ScanLimit {
+
+    /** Whether the screen is on. Android gives no results of a scan without a filter while it is off. */
+    fun screenOn(): Boolean
 }
 
 /**

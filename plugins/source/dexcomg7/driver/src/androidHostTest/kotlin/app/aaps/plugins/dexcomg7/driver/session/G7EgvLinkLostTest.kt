@@ -57,11 +57,9 @@ class G7EgvLinkLostTest {
         override fun enableControlIndications() = Unit
         override fun enableBackfillNotifications() = Unit
         override fun isBonded(): Boolean = true
-        override fun createBond(): Boolean = true
+        override fun bond(timeoutMs: Long): Boolean = true
         override fun removeBond(): Boolean = false
-        override fun awaitBondComplete(timeoutMs: Long): Boolean = true
         override fun awaitKeksNotify(timeoutMs: Long): G7KeksNotify? = null
-        override fun awaitNotify(timeoutMs: Long): ByteArray? = null
         override fun awaitControlNotify(timeoutMs: Long): ByteArray? = null
         override fun awaitBackfillNotify(timeoutMs: Long): ByteArray? = null
     }

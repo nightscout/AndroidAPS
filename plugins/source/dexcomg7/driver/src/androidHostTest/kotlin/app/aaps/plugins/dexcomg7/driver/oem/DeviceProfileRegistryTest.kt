@@ -6,15 +6,6 @@ import org.junit.jupiter.api.Test
 class DeviceProfileRegistryTest {
 
     @Test
-    fun pixel_doesNotRequestMtuBeforeDiscover() {
-        // Juggluco Dex path never requestMtu before discover; Pixel previously did and
-        // could race CCCD/auth on fragile stacks.
-        assertThat(DeviceProfileRegistry.PixelDefault.requestMtuOnConnect).isFalse()
-        assertThat(DeviceProfileRegistry.SamsungDefault.requestMtuOnConnect).isFalse()
-        assertThat(DeviceProfileRegistry.GenericFallback.requestMtuOnConnect).isFalse()
-    }
-
-    @Test
     fun samsung_requiresAdvOnFirstAttemptAndAutoConnectFromStart() {
         val s = DeviceProfileRegistry.SamsungDefault
         assertThat(s.autoConnectFromAttempt).isEqualTo(0)
@@ -39,7 +30,6 @@ class DeviceProfileRegistryTest {
         assertThat(m.requireAdvBeforeConnect).isTrue()
         assertThat(m.autoConnectFromAttempt).isEqualTo(0)
         assertThat(m.preConnectScanMs).isAtLeast(8_000L)
-        assertThat(m.requestMtuOnConnect).isFalse()
     }
 
     @Test

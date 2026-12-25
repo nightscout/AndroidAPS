@@ -1,13 +1,10 @@
 package app.aaps.plugins.dexcomg7.emulator
 
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.plugins.dexcomg7.driver.G7Platform
-import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
-import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
-import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
-import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
 import app.aaps.plugins.dexcomg7.driver.session.G7WakeAlarm
 
@@ -20,7 +17,7 @@ import app.aaps.plugins.dexcomg7.driver.session.G7WakeAlarm
  *
  * @param phone the real platform. It keeps the files and the processor awake.
  */
-class EmulatedG7Platform(private val phone: G7Platform, private val clock: G7EmulatorClock) : G7Platform {
+class EmulatedG7Platform(private val phone: G7Platform, clock: G7EmulatorClock) : G7Platform {
 
     val sensors = G7EmulatedSensors(phone.sensorPrefs(SENSORS_FILE), clock)
 
@@ -34,12 +31,7 @@ class EmulatedG7Platform(private val phone: G7Platform, private val clock: G7Emu
 
     override fun sensorPrefs(fileName: String): G7SensorPrefs = phone.sensorPrefs(PREFIX + fileName)
 
-    override fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner = scanner()
-
-    /** A scanner for the start wizard, which has no slot. */
-    fun scanner(): G7BleScanner = EmulatedG7Scanner(sensors, clock)
-
-    override fun gattClient(profile: OemDeviceProfile): G7GattClient = EmulatedG7GattClient(sensors, profile, clock)
+    override val central: BleCentral get() = sensors.central
 
     override fun cpuLease(slot: String): G7CpuLease = phone.cpuLease(slot)
 

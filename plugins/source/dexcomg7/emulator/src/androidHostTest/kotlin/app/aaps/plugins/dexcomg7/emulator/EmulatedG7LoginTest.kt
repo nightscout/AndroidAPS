@@ -3,7 +3,6 @@ package app.aaps.plugins.dexcomg7.emulator
 import app.aaps.plugins.dexcomg7.driver.G7DisplaySlot
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.gatt.G7KeksNotify
-import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.parse.G7EGlucoseTx
@@ -11,6 +10,11 @@ import app.aaps.plugins.dexcomg7.driver.session.AuthResult
 import app.aaps.plugins.dexcomg7.driver.session.G7SessionAuthKeks
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.time.Duration.Companion.minutes
@@ -23,7 +27,7 @@ class EmulatedG7LoginTest {
     private val phone = TestPhone()
     private val platform = EmulatedG7Platform(phone, time.clock)
     private val sensor = platform.sensors.unpaired(G7SensorKind.RUNNING)
-    private val client = platform.gattClient(DeviceProfileRegistry.GenericFallback)
+    private val client = platform.testClient()
     private val certs = G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE)).load()
 
     /** @param onAnswer called after each answer of the sensor, before the login reads it */
@@ -50,6 +54,8 @@ class EmulatedG7LoginTest {
     /** The sensor is on the air again with a new reading. */
     private fun nextReading() {
         client.disconnect()
+        // A reading at the moment of the last one would be the one that the phone has already.
+        time.nowMs += 1.seconds.inWholeMilliseconds
         sensor.readNow()
         time.nowMs += 3.seconds.inWholeMilliseconds
     }
@@ -157,14 +163,21 @@ class EmulatedG7LoginTest {
         login()
         assertThat(client.glucose()).isNotNull()
 
+        time.nowMs += 4.seconds.inWholeMilliseconds
         assertThat(client.awaitControlNotify(20_000)).isNull()
+        assertThat(client.isConnected()).isFalse()
         assertThat(client.lastLinkDownStatus()).isEqualTo(19)
         assertThrows<IllegalStateException> { client.writeControl(G7EGlucoseTx.requestShort()) }
         assertThrows<IllegalStateException> { client.connect(sensor.address, autoConnect = false) }
 
         // A connect that waits long enough gets the sensor at its next reading.
-        time.nowMs += 3.minutes.inWholeMilliseconds
-        client.connect(sensor.address, autoConnect = true)
+        val connecting = CoroutineScope(Dispatchers.Default).async { client.connect(sensor.address, autoConnect = true) }
+        runBlocking {
+            delay(200)
+            assertThat(client.isConnected()).isFalse()
+            time.nowMs += 5.minutes.inWholeMilliseconds - 1.seconds.inWholeMilliseconds
+            connecting.await()
+        }
         assertThat(client.isConnected()).isTrue()
     }
 
@@ -173,6 +186,7 @@ class EmulatedG7LoginTest {
         login()
         sensor.inRange = false
 
+        client.awaitLinkEnd()
         assertThat(client.isConnected()).isFalse()
         assertThat(client.lastLinkDownStatus()).isEqualTo(8)
     }

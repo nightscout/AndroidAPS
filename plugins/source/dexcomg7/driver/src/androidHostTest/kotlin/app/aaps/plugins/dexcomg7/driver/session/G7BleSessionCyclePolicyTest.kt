@@ -450,9 +450,6 @@ class G7BleSessionCyclePolicyTest {
         for (id in OemProfileId.entries) {
             val profile = DeviceProfileRegistry.byId(id)
 
-            // Asking for more radio time than audio leaves us correlated with peer status 19.
-            assertThat(profile.forceHighConnectionPriority).isFalse()
-
             // Never a terminal failure once the sensor has sent Control traffic.
             assertThat(G7BleSessionCyclePolicy.recoverExhaustedBudgetWithPersistentWait(true)).isTrue()
             assertThat(G7BleSessionCyclePolicy.applyFailureBudget(preparedPostCollectionAdvertisement = true)).isFalse()

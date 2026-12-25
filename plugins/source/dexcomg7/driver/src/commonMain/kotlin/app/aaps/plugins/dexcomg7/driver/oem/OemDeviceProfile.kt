@@ -23,8 +23,6 @@ data class OemDeviceProfile(
     val connectRetryCount: Int,
     /** Delay between connect retries. */
     val connectRetryDelayMs: Long,
-    /** Preferred ATT MTU request (OS may negotiate lower). */
-    val preferredMtu: Int,
     /** When true, `DexcomG7SessionService` runs as a connectedDevice foreground service. */
     val useForegroundService: Boolean,
     /** Faster / denser reconnect backoff when true. */
@@ -41,12 +39,7 @@ data class OemDeviceProfile(
      * 0 = skip (MAC-only connectGatt).
      */
     val preConnectScanMs: Long = 0L,
-    /**
-     * When true, request MTU on CONNECTED before discover.
-     * When false, discover (+ CCCD) first — Ob1 never requests MTU; safer on Samsung.
-     */
-    val requestMtuOnConnect: Boolean = true,
-    /** Call hidden BluetoothGatt.refresh() before close / reconnect. */
+    /** Android forgets the sensor's services when a link ends, so the next connect reads them again. */
     val useGattRefresh: Boolean = false,
     /**
      * Use connectGatt(autoConnect=true) when attempt index >= this.
@@ -60,19 +53,6 @@ data class OemDeviceProfile(
      * (see driver). Later attempts connect by known MAC after a best-effort scan.
      */
     val requireAdvBeforeConnect: Boolean = false,
-    /**
-     * Force `BluetoothGatt.CONNECTION_PRIORITY_HIGH` (7.5 ms interval) on connect. Juggluco's
-     * Dex / ONE+ path does **not** — an aggressive interval correlated with the transmitter
-     * terminating the link (peer status 19) right after the post-auth `0x4E`. Default off: let
-     * the OS negotiate the interval, as Juggluco does.
-     */
-    val forceHighConnectionPriority: Boolean = false,
-    /**
-     * Request a larger ATT MTU. Juggluco's Dex / ONE+ path **never** requests MTU (stays at 23,
-     * which fits an EGV frame); requesting 517→23 mid-connection is an extra exchange the ONE+
-     * dislikes. Default off. [requestMtuOnConnect] only chooses *when* to request, if this is on.
-     */
-    val requestMtu: Boolean = false,
 )
 
 enum class OemProfileId {

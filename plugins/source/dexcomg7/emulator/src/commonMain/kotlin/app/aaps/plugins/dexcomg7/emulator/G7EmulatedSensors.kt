@@ -2,9 +2,11 @@ package app.aaps.plugins.dexcomg7.emulator
 
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
+import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
-import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Every emulated sensor near the phone: the paired ones, and one new sensor of each [G7SensorKind]. When a new one is
@@ -18,6 +20,9 @@ class G7EmulatedSensors internal constructor(private val prefs: G7SensorPrefs, p
     /** One lock for all sensors: the scan and the links of two sensors run on threads of their own. */
     internal val lock = AapsLock()
 
+    /** The phone's Bluetooth, with these sensors near it and nothing else. */
+    internal val central = EmulatedBleCentral().apply { advertisingInterval = ADVERTISES_EVERY }
+
     private var sensors: List<G7EmulatedSensor> = load().map(::sensor)
 
     init {
@@ -30,11 +35,6 @@ class G7EmulatedSensors internal constructor(private val prefs: G7SensorPrefs, p
     /** The sensor of this [kind] that no phone has paired with yet. */
     fun unpaired(kind: G7SensorKind): G7EmulatedSensor = all.first { it.kind == kind && !it.paired }
 
-    /** What a scan hears at this moment. */
-    internal fun advertisements(): List<G7ScanResult> = lock.withLock { sensors.mapNotNull { it.advertisement() } }
-
-    internal fun find(address: String): G7EmulatedSensor? = all.firstOrNull { it.address.equals(address, ignoreCase = true) }
-
     private fun sensor(saved: SavedG7Sensor): G7EmulatedSensor = G7EmulatedSensor(saved, clock, lock, onChanged = ::tidyAndSave)
 
     private fun tidyAndSave(): Unit = lock.withLock {
@@ -45,6 +45,15 @@ class G7EmulatedSensors internal constructor(private val prefs: G7SensorPrefs, p
             if (ofKind.all { it.paired }) sensors += sensor(SavedG7Sensor(kind, number = (ofKind.maxOfOrNull { it.saved.number } ?: 0) + 1))
         }
         prefs.edit { putString(KEY_SENSORS, json.encodeToString(sensors.map { it.saved })) }
+        putOnAir()
+    }
+
+    /** The radio keeps each sensor it has, with its link. */
+    private fun putOnAir() {
+        val near = sensors.associateBy { DeviceId(it.address) }
+        val onAir = central.devices.map { it.device }.toSet()
+        (onAir - near.keys).forEach(central::remove)
+        for (device in near.keys - onAir) central.add(EmulatedG7Peripheral(near.getValue(device), this), bonded = near.getValue(device).saved.bondedOnPhone)
     }
 
     /** What cannot be read is from another version of the emulator. The sensors start again then. */
@@ -57,6 +66,9 @@ class G7EmulatedSensors internal constructor(private val prefs: G7SensorPrefs, p
     private companion object {
 
         const val KEY_SENSORS = "sensors"
+
+        /** Made up. */
+        val ADVERTISES_EVERY = 200.milliseconds
         val json = Json { ignoreUnknownKeys = true }
     }
 }

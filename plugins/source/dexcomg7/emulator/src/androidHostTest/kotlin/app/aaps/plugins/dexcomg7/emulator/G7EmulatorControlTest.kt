@@ -2,7 +2,6 @@ package app.aaps.plugins.dexcomg7.emulator
 
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmAlarm
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
-import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrateTx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
@@ -22,7 +21,7 @@ class G7EmulatorControlTest {
     private val phone = TestPhone()
     private val platform = EmulatedG7Platform(phone, time.clock)
     private val control = platform.control
-    private val client = platform.gattClient(DeviceProfileRegistry.GenericFallback)
+    private val client = platform.testClient()
     private val certs = G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE)).load()
 
     private fun pair(kind: G7SensorKind = G7SensorKind.RUNNING): ByteArray {
@@ -37,6 +36,8 @@ class G7EmulatorControlTest {
     /** The next link of the phone that has paired with [key], at a new reading. */
     private fun linkAgain(key: ByteArray) {
         client.disconnect()
+        // A reading at the moment of the last one would be the one that the phone has already.
+        time.nowMs += 1.seconds.inWholeMilliseconds
         assertThat(control.readNow()).isTrue()
         time.nowMs += 3.seconds.inWholeMilliseconds
         val sensor = platform.sensors.all.single { it.paired }
@@ -153,6 +154,7 @@ class G7EmulatorControlTest {
     fun `out of range there is no link`() {
         pair()
         control.setOutOfRange(true)
+        client.awaitLinkEnd()
         assertThat(client.isConnected()).isFalse()
 
         control.setOutOfRange(false)
