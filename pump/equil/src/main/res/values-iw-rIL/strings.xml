@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
+    <string name="equil_pump_description">Equil, משאבה ללא צינורית</string>
     <!--  start  -->
     <string name="equil_basal_speed">קצב בזאלי בסיסי</string>
     <string name="equil_dressing">החלפת מכל</string>
@@ -130,6 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">חידוש מתן אינסולין</string>
     <string name="equil_common_wizard_exit_confirmation_text">עוד לא סיימתם את כל השלבים. אתם בטוחים שברצונכם לצאת?</string>
     <string name="equil_common_wizard_exit_confirmation_title">יציאה</string>
+    <string name="equil_not_supported">AAPS לא תומך במשאבה זו או בגרסת הקושחה שלה</string>
+    <string name="equil_password_tips">ניתן להגדיר סיסמה לצימוד עם משאבת Equil (לא חובה). סיסמה זו תשמש בעתיד גם לביטול הצימוד, ולכן חשוב מאוד לזכור אותה. כלל הסיסמה: אורך של 4 תווים בדיוק, מתוך ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">הגדרת סיסמת צימוד</string>
     <string name="equil_hint1">לאחר חיבור המשאבה לבסיס ההדבקה, יש לבחור אם למלא את הצינורית ולהוציא ממנה אוויר.</string>
     <string name="equil_unbind">ביטול צימוד המשאבה</string>
