@@ -147,11 +147,11 @@ class DexcomG7AlertRaiserTest : TestBase() {
     }
 
     @Test
-    fun `no usable value waits twenty minutes from its start`() {
-        update(CgmSensorAlertState.SensorIssue(now), at = now + 19 * minute)
+    fun `no usable value waits fifteen minutes from its start`() {
+        update(CgmSensorAlertState.SensorIssue(now), at = now + 14 * minute)
         assertThat(alerts.raised).isEmpty()
 
-        update(CgmSensorAlertState.SensorIssue(now), at = now + 20 * minute)
+        update(CgmSensorAlertState.SensorIssue(now), at = now + 15 * minute)
         assertThat(alerts.raised.single().kind).isEqualTo(DexcomG7AlertKind.SENSOR_ISSUE)
         assertThat(alerts.raised.single().raisedAt).isEqualTo(now)
 

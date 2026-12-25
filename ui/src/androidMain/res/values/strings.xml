@@ -503,6 +503,8 @@
     <!-- CGM warm-up and second sensor rows in the Overview status card -->
     <string name="overview_cgm_warmup_label">Warm-up</string>
     <string name="overview_cgm_warmup_waiting" comment="Shown in the warm-up row when the time left is not known yet">Waiting</string>
+    <string name="overview_cgm_problem_label" comment="Row on the overview: the CGM sensor is connected but sends no usable glucose value now. The same words as the alert 'Sensor issue'">Sensor issue</string>
+    <string name="overview_cgm_problem_since" comment="%1$s=time when the CGM sensor first sent no usable glucose value. Example: Since 14:05">Since %1$s</string>
     <string name="overview_second_sensor_label" comment="A second CGM sensor that warms up next to the one in use, before the loop switches to it">Pre-soak sensor</string>
     <string name="overview_second_sensor_warmup">Warming up</string>
     <string name="overview_second_sensor_ready_in" comment="%1$s=whole hours before the pre-soak sensor may be used by the loop, with its unit. Example: Ready in 8 h">Ready in %1$s</string>

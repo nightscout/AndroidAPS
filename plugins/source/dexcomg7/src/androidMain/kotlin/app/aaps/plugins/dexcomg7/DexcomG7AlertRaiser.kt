@@ -249,8 +249,11 @@ class DexcomG7AlertRaiser(
         /** "Ending soon" comes this long before the end. */
         const val ENDING_SOON_LEAD_MS = 12L * 60L * MINUTE_MS
 
-        /** No usable value often passes by itself within some readings, so the alert waits this long. */
-        const val ISSUE_DELAY_MS = 20L * MINUTE_MS
+        /**
+         * No usable value often passes by itself within some readings, so the alert waits this long. 15 minutes: 20 was a
+         * long time with no glucose and no alert, 10 is only two missed readings (PR #5815, 2026-12-24).
+         */
+        const val ISSUE_DELAY_MS = 15L * MINUTE_MS
 
         /** "Warm-up done" is news for this long only. */
         private const val WARMUP_DONE_SHOWN_MS = 30L * MINUTE_MS

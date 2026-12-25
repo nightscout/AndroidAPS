@@ -26,6 +26,8 @@ import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.source.CgmSensorLifecycle
+import app.aaps.core.interfaces.source.CgmSensorProblem
+import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.interfaces.source.CgmStagingEvidence
 import app.aaps.core.interfaces.source.CgmWarmupProvider
@@ -130,7 +132,7 @@ class DexcomG7Plugin @Inject constructor(
     preferences,
     config,
     notificationManager,
-), CgmDriver, G7GlucoseWatcher, CgmSensorStatusProvider {
+), CgmDriver, G7GlucoseWatcher, CgmSensorStatusProvider, CgmSensorProblemProvider {
 
     private val resources: TextResolver = rh
 
@@ -250,6 +252,14 @@ class DexcomG7Plugin @Inject constructor(
         promoteStagingToProduction(allowEarly = true) !is PromotionResult.Rejected
     }
 
+    private val _sensorProblem = MutableStateFlow<CgmSensorProblem?>(null)
+
+    /**
+     * The sensor in use sends no usable value: from its first report, long before the "Sensor issue" alert, which waits
+     * [DexcomG7AlertRaiser.ISSUE_DELAY_MS]. With the same start as that alert. Set by [refreshAlerts].
+     */
+    override val sensorProblem: StateFlow<CgmSensorProblem?> = _sensorProblem.asStateFlow()
+
     /** The newest reading of the production sensor, for the calibration checks. */
     @Volatile
     private var lastProductionReading: G7GlucoseSample? = null
@@ -356,6 +366,10 @@ class DexcomG7Plugin @Inject constructor(
                 nowMs = now,
             )
             alertRaiser.phoneLink(if (sensorStored) _bondRepair.value else G7BondRepairState.NONE, _feed.value, now)
+            // After the raiser: it keeps the start of the problem, also over an app restart
+            _sensorProblem.value = (state as? CgmSensorAlertState.SensorIssue)?.let {
+                CgmSensorProblem(preferences.get(DexcomG7LongKey.SensorIssueSince).takeIf { kept -> kept > 0L } ?: it.sinceEpochMs)
+            }
         }
         // Outside the lock: it reads the pre-soak buffer under its own lock.
         if (productionOut) maybeAutoPromote()
@@ -620,6 +634,7 @@ class DexcomG7Plugin @Inject constructor(
     override suspend fun onStop() {
         sensorAlertsLock.withLock {
             sensorAlertsRunning = false
+            _sensorProblem.value = null
             stopStep("alerts") { alertRaiser.stop() }
         }
         // First: from here on no new work may start, also not from a callback that arrives while
