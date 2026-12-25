@@ -5,10 +5,10 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.LastBgData
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.profile.ProfileFunction
@@ -30,7 +30,6 @@ import app.aaps.ui.compose.overview.OverviewStates
 import app.aaps.ui.compose.overview.chips.sensitivityWords
 import app.aaps.ui.compose.overview.chips.toDescription
 import app.aaps.ui.compose.overview.shownSmb
-import app.aaps.ui.compose.overview.smbState
 import app.aaps.ui.compose.overview.spokenRef
 import app.aaps.ui.widget.directionToDrawableRes
 import dev.zacsweers.metro.Inject
@@ -58,8 +57,8 @@ class WidgetStateLoader(
     private val loop: Loop,
     private val config: Config,
     private val preferences: Preferences,
-    private val constraintsChecker: ConstraintsChecker,
-    private val smbSwitch: SmbSwitch
+    private val smbSwitch: SmbSwitch,
+    private val insulinNowProvider: InsulinNowProvider
 ) {
 
     suspend fun loadState(appWidgetId: Int): WidgetRenderState {
@@ -133,7 +132,7 @@ class WidgetStateLoader(
 
         val mode = loop.runningMode()
         val runningModeText = overviewStates.modeName(mode)
-        val smb = smbState(smbSwitch.inForce().isOn, config, constraintsChecker)
+        val smb = insulinNowProvider.smbState(smbSwitch.inForce().isOn)
 
         return WidgetRenderState(
             bgText = bgText,
