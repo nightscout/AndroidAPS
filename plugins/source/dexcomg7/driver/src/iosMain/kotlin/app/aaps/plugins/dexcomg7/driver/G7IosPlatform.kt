@@ -2,9 +2,10 @@ package app.aaps.plugins.dexcomg7.driver
 
 import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
 import app.aaps.core.interfaces.pump.ble.BleCentral
-import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
-import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefsInStore
+import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefsAsJson
+import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStateKey
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
 
 /**
@@ -13,11 +14,15 @@ import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
  * It has no limit on scans and no exact alarm. The driver waits for the sensor with a connect that iOS keeps, see
  * [app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry.Apple].
  *
+ * @param preferences has [G7SensorStateKey] registered
  * @param phone gives the phone's Bluetooth. A function: the first use makes iOS ask the user for Bluetooth
  */
-class G7IosPlatform(private val store: KeyValueStore, private val phone: () -> BleCentral) : G7Platform {
+class G7IosPlatform(private val preferences: Preferences, private val phone: () -> BleCentral) : G7Platform {
 
-    override fun sensorPrefs(fileName: String): G7SensorPrefs = G7SensorPrefsInStore(store, fileName)
+    override fun sensorPrefs(fileName: String): G7SensorPrefs = G7SensorPrefsAsJson(
+        read = { preferences.get(G7SensorStateKey.File, fileName) },
+        write = { preferences.put(G7SensorStateKey.File, fileName, value = it) }
+    )
 
     override val central: BleCentral get() = phone()
 

@@ -366,7 +366,9 @@ class G7CentralGattClient(
     }
 
     private fun Session.dropLoginData() {
-        while (login.tryReceive().isSuccess) Unit
+        while (login.tryReceive().isSuccess) {
+            // Data of the login before
+        }
     }
 
     private fun problemOf(what: String, result: BleResult<Unit>): String? =

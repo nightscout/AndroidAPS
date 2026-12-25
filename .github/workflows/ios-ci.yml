@@ -236,6 +236,7 @@ jobs:
             :implementation:iosSimulatorArm64Test :ios:shell:iosSimulatorArm64Test \
             :plugins:sync:iosSimulatorArm64Test :plugins:aps:iosSimulatorArm64Test \
             :plugins:automation:iosSimulatorArm64Test :plugins:constraints:iosSimulatorArm64Test \
+            :plugins:source:dexcomg7:iosSimulatorArm64Test \
             :plugins:source:dexcomg7:driver:iosSimulatorArm64Test \
             :plugins:source:dexcomg7:emulator:iosSimulatorArm64Test \
             :plugins:source:dexcomg7:libkeks:iosSimulatorArm64Test \
@@ -295,6 +296,7 @@ jobs:
           check ":plugins:aps" plugins/aps
           check ":plugins:automation" plugins/automation
           check ":plugins:constraints" plugins/constraints
+          check ":plugins:source:dexcomg7" plugins/source/dexcomg7
           check ":plugins:source:dexcomg7:driver" plugins/source/dexcomg7/driver
           check ":plugins:source:dexcomg7:emulator" plugins/source/dexcomg7/emulator
           check ":plugins:source:dexcomg7:libkeks" plugins/source/dexcomg7/libkeks
@@ -367,6 +369,7 @@ jobs:
             implementation/build/test-results/iosSimulatorArm64Test/**
             ios/shell/build/test-results/iosSimulatorArm64Test/**
             plugins/*/build/test-results/iosSimulatorArm64Test/**
+            plugins/source/dexcomg7/build/test-results/iosSimulatorArm64Test/**
             plugins/source/dexcomg7/driver/build/test-results/iosSimulatorArm64Test/**
             plugins/source/dexcomg7/emulator/build/test-results/iosSimulatorArm64Test/**
             plugins/source/dexcomg7/libkeks/build/test-results/iosSimulatorArm64Test/**

@@ -7,4 +7,4 @@ import platform.posix.clock_gettime_nsec_np
 
 /** On Apple systems this clock counts the time asleep too, as Android's `elapsedRealtime` does. */
 @OptIn(ExperimentalForeignApi::class)
-internal actual fun g7ElapsedMs(): Long = (clock_gettime_nsec_np(CLOCK_MONOTONIC.convert()) / 1_000_000u).toLong()
+actual fun g7ElapsedMs(): Long = (clock_gettime_nsec_np(CLOCK_MONOTONIC.convert()) / 1_000_000u).toLong()
