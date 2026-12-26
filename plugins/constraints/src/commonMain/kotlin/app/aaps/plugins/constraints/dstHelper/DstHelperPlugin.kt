@@ -33,7 +33,6 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
