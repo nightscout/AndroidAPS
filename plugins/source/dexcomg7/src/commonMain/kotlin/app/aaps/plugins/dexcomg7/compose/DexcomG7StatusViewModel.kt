@@ -69,6 +69,7 @@ class DexcomG7StatusViewModel(
         val sentCalibration: G7SentCalibration?,
         val nowMs: Long,
         val sensor: DexcomG7SensorFacts,
+        val sensorReading: GV?,
         val bluetoothOff: Boolean,
         val presoak: DexcomG7PresoakInput,
     )
@@ -92,6 +93,7 @@ class DexcomG7StatusViewModel(
                     sentCalibration = driver.lastSentCalibration(),
                     nowMs = dateUtil.now(),
                     sensor = plugin.sensorFacts(),
+                    sensorReading = plugin.lastSensorReading(),
                     bluetoothOff = !host.bluetoothOn(),
                     presoak = DexcomG7PresoakInput(
                         state = plugin.stagingState.value,
@@ -126,6 +128,7 @@ class DexcomG7StatusViewModel(
             sessionUp = driver.sessionUp,
             lifecycle = lifecycle,
             newestGlucose = glucose,
+            sensorReading = driver.sensorReading,
             calibrationOutcome = driver.calibrationOutcome,
             calibrationWaiting = driver.calibrationWaiting,
             sentCalibration = driver.sentCalibration,

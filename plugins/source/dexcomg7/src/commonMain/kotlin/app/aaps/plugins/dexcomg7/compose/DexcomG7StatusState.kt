@@ -38,6 +38,8 @@ data class DexcomG7StatusInput(
     val lifecycle: CgmSensorLifecycle?,
     /** The newest reading in the database, from any source. Only this driver's own is shown. */
     val newestGlucose: GV?,
+    /** The newest reading the phone got from the sensor in use, stored or not. Null after an app start, until the next one. */
+    val sensorReading: GV? = null,
     val calibrationOutcome: G7CalibrationOutcome?,
     val calibrationWaiting: Boolean,
     /** The last value written to the sensor in use, or null when none was. */
@@ -277,14 +279,16 @@ object DexcomG7StatusState {
         input.sensor?.startedAtMs ?: input.lifecycle?.startedAtEpochMs
 
     /**
-     * The newest reading when it is of the sensor in use. The newest value in the database can come from another kind of
-     * sensor, and after a sensor change it is still the last one of the sensor before. That one goes on sending after the
-     * new one was put on, so a reading newer than the start is not enough: a sensor that warms up has no reading at all.
+     * The newest reading of the sensor in use, stored or only heard. The newest value in the database can come from another
+     * kind of sensor, which can also be why the loop did not get the value of this one. After a sensor change both can
+     * still be of the sensor before. That one goes on sending after the new one was put on, so a reading newer than the
+     * start is not enough: a sensor that warms up has no reading at all.
      */
     private fun ownReading(input: DexcomG7StatusInput): GV? {
         if (warmsUp(input)) return null
         val earliest = startedAtMs(input)?.let { it + FIRST_READING_EARLIEST_MS }
-        return input.newestGlucose?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_G7 && (earliest == null || it.timestamp >= earliest) }
+        val stored = input.newestGlucose?.takeIf { it.sourceSensor == SourceSensor.DEXCOM_G7 }
+        return listOfNotNull(stored, input.sensorReading).maxByOrNull { it.timestamp }?.takeIf { earliest == null || it.timestamp >= earliest }
     }
 
     private fun readingAgeMs(input: DexcomG7StatusInput): Long? =
