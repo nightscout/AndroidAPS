@@ -42,6 +42,13 @@ replay_pid*.log
 .claude/settings.local.json
 tmpclaude-*
 ios/app/Signing.local.xcconfig
+
+# The Firebase config of the full app. The clients' ones are committed, because app.aaps.client,
+# .client2 and .client3 are the project's own published apps. The full app is not: its bundle id is
+# app.aaps.<teamid>.full, so this file would carry one person's Apple team id into a public repo,
+# and it would be the wrong file for everybody else anyway. Register your own app in Firebase and
+# put its plist here.
+ios/app/AAPS/GoogleService-Info.plist
 ios/app/build*/
 **/xcuserdata/
 
