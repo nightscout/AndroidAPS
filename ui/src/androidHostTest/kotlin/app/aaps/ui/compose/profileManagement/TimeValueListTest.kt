@@ -174,7 +174,7 @@ class TimeValueListTest {
                 val fields = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
                 if (fields.isEmpty()) problems += "$size: no value field"
                 fields.forEach { field ->
-                    val layout = mutableListOf<TextLayoutResult>().also { field.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.single()
+                    val layout = mutableListOf<TextLayoutResult>().also { val _ = field.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.single()
                     val textWidth = layout.getLineRight(0) - layout.getLineLeft(0)
                     if (field.boundsInRoot.width < textWidth + padding) problems += "$size: field ${field.boundsInRoot.width} for text $textWidth"
                 }
@@ -219,7 +219,7 @@ class TimeValueListTest {
     /** The layout of the text in this node or below it. */
     private fun SemanticsNode.textLayout(): TextLayoutResult {
         val action = config.getOrNull(SemanticsActions.GetTextLayoutResult)
-        return if (action != null) mutableListOf<TextLayoutResult>().also { action.action?.invoke(it) }.single()
+        return if (action != null) mutableListOf<TextLayoutResult>().also { val _ = action.action?.invoke(it) }.single()
         else children.first { it.config.contains(SemanticsActions.GetTextLayoutResult) || it.children.isNotEmpty() }.textLayout()
     }
 

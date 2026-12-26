@@ -64,7 +64,7 @@ import app.aaps.core.ui.compose.is24HourClock
 import app.aaps.core.ui.compose.rememberBringIntoViewOnExpand
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -146,7 +146,7 @@ fun ProfileActivationScreen(
 
     // Time picker modal
     if (showTimePicker) {
-        val localTime = Instant.fromEpochMilliseconds(eventTime).toLocalDateTime(TimeZone.currentSystemDefault())
+        val localTime = Instant.fromEpochMilliseconds(eventTime).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         TimePickerModal(
             initialHour = localTime.hour,
             initialMinute = localTime.minute,

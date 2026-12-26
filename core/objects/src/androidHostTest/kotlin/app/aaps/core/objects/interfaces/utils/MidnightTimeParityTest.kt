@@ -2,6 +2,7 @@ package app.aaps.core.objects.interfaces.utils
 
 import app.aaps.core.interfaces.utils.MidnightTime
 import com.google.common.truth.Truth.assertWithMessage
+import kotlinx.datetime.TimeZoneContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -9,7 +10,6 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.TimeZone
-import kotlinx.datetime.TimeZone as KotlinxTimeZone
 
 /**
  * Pins [MidnightTime] against the `java.time` implementation it is being converted away from.
@@ -45,7 +45,7 @@ class MidnightTimeParityTest {
      * The zone every call below passes, read fresh so it follows the default pinned above. The alias
      * is needed because this file also uses `java.util.TimeZone` to move that default.
      */
-    private fun zone() = KotlinxTimeZone.currentSystemDefault()
+    private fun zone() = TimeZoneContext.System.currentTimeZone()
 
     // ------------------------------------------------------------------ the reference
 

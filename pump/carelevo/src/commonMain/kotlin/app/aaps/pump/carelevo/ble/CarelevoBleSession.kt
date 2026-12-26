@@ -77,7 +77,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * active before invoking a session.
  */
 @SingleIn(AppScope::class)
-class CarelevoBleSession @Inject constructor(
+@Inject
+class CarelevoBleSession(
     @CarelevoCentral private val central: BleCentral,
     private val aapsLogger: AAPSLogger
 ) {

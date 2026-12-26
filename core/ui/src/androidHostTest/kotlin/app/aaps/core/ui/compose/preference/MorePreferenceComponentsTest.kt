@@ -138,7 +138,7 @@ class MorePreferenceComponentsTest {
         }
 
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(0.5f) }
         compose.waitForIdle()
 
         assertThat(calls).containsExactly(5.0)

@@ -68,7 +68,7 @@ class DexcomG7SessionService : MetroService() {
          * service is worse off, but it must still run.
          */
         fun start(context: Context) {
-            runCatching {
+            val _ = runCatching {
                 val intent = Intent(context, DexcomG7SessionService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
@@ -80,7 +80,7 @@ class DexcomG7SessionService : MetroService() {
 
         /** Give the privilege back. Safe when the service is not running. */
         fun stop(context: Context) {
-            runCatching {
+            val _ = runCatching {
                 context.stopService(Intent(context, DexcomG7SessionService::class.java))
             }
         }

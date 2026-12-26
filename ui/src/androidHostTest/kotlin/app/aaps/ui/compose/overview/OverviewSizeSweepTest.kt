@@ -177,7 +177,7 @@ class OverviewSizeSweepTest {
                         compose.onAllNodesWithContentDescription(expandLabel).fetchSemanticsNodes().forEach { _ ->
                             val expand = compose.onAllNodesWithContentDescription(expandLabel)[0]
                             // In a short window the card is below the visible part, where a click does nothing. No scroll: it is in view.
-                            runCatching { expand.performScrollTo() }
+                            val _ = runCatching { expand.performScrollTo() }
                             expand.performClick()
                             compose.waitForIdle()
                         }

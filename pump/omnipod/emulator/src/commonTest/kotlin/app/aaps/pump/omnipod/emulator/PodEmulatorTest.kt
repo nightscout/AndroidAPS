@@ -180,7 +180,7 @@ class PodEmulatorTest {
 
         val basal = emulator.snapshot(linkUp = false).basal
         assertNotNull(basal)
-        assertEquals(24, basal!!.size)
+        assertEquals(24, basal.size)
         basal.forEach { assertEquals(0.75, it, 0.0001) }
     }
 

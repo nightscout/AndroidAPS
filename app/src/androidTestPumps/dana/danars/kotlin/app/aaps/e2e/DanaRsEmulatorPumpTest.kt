@@ -156,20 +156,20 @@ class DanaRsEmulatorPumpTest {
         // keeps talking to the pump and posting notifications into whichever test comes next, whose
         // UI then recomposes under uiautomator (SetupWizardE2ETest died with a
         // StaleObjectException that way, CI build 40253). Drain it before anything else.
-        runCatching { commandQueue.clear() }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
-        runCatching { danaRSPlugin.disconnect("test end") }
+        val _ = runCatching { commandQueue.clear() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { danaRSPlugin.disconnect("test end") }
         // Disconnect first, then drain: the emulator defers some responses onto their own threads
         // (v1's pairing key most of all), and one still in flight when the next test starts throws
         // from a thread that has nothing to do with it. sendResponse drops them once disconnected;
         // this makes sure they are actually done before the component goes.
-        runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
+        val _ = runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
         // Stop the driver before the component dies: onStop drops its service, so nothing of this
         // test's graph talks to the pump after the test.
-        runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
         // SharedPreferences outlive the graph, so don't leave sibling instrumented tests
         // in this process believing a Dana pump is configured.
-        runCatching {
+        val _ = runCatching {
             preferences.remove(DanaStringNonKey.RsName)
             preferences.remove(DanaStringNonKey.MacAddress)
             preferences.remove(DanaStringNonKey.Password)

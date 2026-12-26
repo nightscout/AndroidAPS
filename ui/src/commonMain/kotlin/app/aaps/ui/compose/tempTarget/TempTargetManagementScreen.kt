@@ -77,7 +77,7 @@ import app.aaps.ui.compose.components.CarouselReorderConfig
 import app.aaps.ui.compose.components.ContentContainer
 import app.aaps.ui.compose.components.ManagementCarousel
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -168,7 +168,7 @@ fun TempTargetManagementScreen(
                 selectedMillis?.let {
                     // Keep the time of day the user already chose, move only the date.
                     val current = Instant.fromEpochMilliseconds(uiState.eventTime)
-                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                     viewModel.updateEventTime(
                         viewModel.dateUtil.mergeHourMinuteToTimestamp(it, current.hour, current.minute, true)
                     )
@@ -182,7 +182,7 @@ fun TempTargetManagementScreen(
     // Time picker modal
     if (showTimePicker) {
         val eventLocal = Instant.fromEpochMilliseconds(uiState.eventTime)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
 
         TimePickerModal(
             onTimeSelected = { hour, minute ->

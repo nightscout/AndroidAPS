@@ -2,6 +2,7 @@ package app.aaps.core.interfaces.overview
 
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration.Companion.hours
@@ -22,7 +23,7 @@ interface OverviewData {
  */
 fun liveGraphWindowEnd(now: Instant, zone: TimeZone): Long {
     val local = now.toLocalDateTime(zone)
-    val nextHour = LocalDateTime(local.year, local.month, local.day, local.hour, 0).toInstant(zone) + 1.hours
+    val nextHour = LocalDateTime(local.year, local.month, local.day, local.hour, 0).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE) + 1.hours
     return nextHour.toEpochMilliseconds() + LIVE_GRAPH_WINDOW_END_NUDGE_MS
 }
 

@@ -27,7 +27,7 @@ object BundleMock {
         doAnswer { invocation: InvocationOnMock -> map.containsKey(invocation.arguments[0]) }.whenever(bundle).containsKey(ArgumentMatchers.anyString())
         doAnswer { invocation: InvocationOnMock -> map.remove(invocation.arguments[0]) }.whenever(bundle).remove(ArgumentMatchers.anyString())
         doAnswer { map.keys }.whenever(bundle).keySet()
-        doAnswer { BundleMock::class.java.simpleName + "{map=" + map.toString() + "}" }.whenever(bundle).toString()
+        val _ = doAnswer { BundleMock::class.java.simpleName + "{map=" + map.toString() + "}" }.whenever(bundle).toString()
         doAnswer { invocation: InvocationOnMock -> map[invocation.arguments[0] as String] = invocation.arguments[1] }.whenever(bundle).putBoolean(ArgumentMatchers.anyString(), ArgumentMatchers.anyBoolean())
         whenever(bundle.getBoolean(ArgumentMatchers.anyString())).thenAnswer(get)
         whenever(bundle.getBoolean(ArgumentMatchers.anyString(), ArgumentMatchers.anyBoolean())).thenAnswer(getOrDefault)

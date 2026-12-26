@@ -12,6 +12,7 @@ import app.aaps.pump.carelevo.ble.CarelevoGatt
 import app.aaps.pump.carelevo.ext.convertBytesToHex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -82,6 +83,7 @@ class BleLinkGattConnection(
      * Ends the link. Safe to call more than once; an operation waiting on the link fails with it.
      * The close runs also when [scope] is already cancelled: it starts in any case and is not cut once started.
      */
+    @OptIn(DelicateCoroutinesApi::class)
     override fun close() {
         scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { link.close() } }
     }

@@ -85,7 +85,7 @@ class AutomationEditScreenTest {
         var moved: Pair<Int, Int>? = null
         setScreen(2) { from, to -> moved = from to to }
 
-        compose.onAllNodesWithContentDescription(reorder).fetchSemanticsNodes().first()
+        val _ = compose.onAllNodesWithContentDescription(reorder).fetchSemanticsNodes().first()
             .config[SemanticsActions.CustomActions].single { it.label == moveDown }.action()
 
         assertThat(moved).isEqualTo(0 to 1)

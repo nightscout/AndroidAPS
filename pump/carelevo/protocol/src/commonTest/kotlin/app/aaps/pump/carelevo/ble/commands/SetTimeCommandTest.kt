@@ -4,12 +4,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 
 internal class SetTimeCommandTest {
 
-    private val fixed = LocalDateTime(2026, 7, 15, 8, 30, 45).toInstant(TimeZone.currentSystemDefault()) // yy=26, MM=7, dd=15, HH=8, mm=30, ss=45
+    private val fixed = LocalDateTime(2026, 7, 15, 8, 30, 45).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE) // yy=26, MM=7, dd=15, HH=8, mm=30, ss=45
 
     @Test
     fun `encode packs opcode subId datetime volume aidMode`() {

@@ -186,7 +186,7 @@ internal class WizardDialogViewModelTest {
         val wizards = givenWizardsThatCalculate()
         var first = true
         persistenceLayer.stub {
-            onBlocking { getTemporaryTargetActiveAt(any()) } doSuspendableAnswer {
+            on { getTemporaryTargetActiveAt(any()) } doSuspendableAnswer {
                 if (first) {
                     first = false
                     delay(1_000)
@@ -211,8 +211,8 @@ internal class WizardDialogViewModelTest {
         mainDispatcher.scheduler.advanceUntilIdle()
         whenever(profileRepository.profile).thenReturn(MutableStateFlow(mock<ProfileStore>()))
         profileFunction.stub {
-            onBlocking { getProfile() } doReturn mock<EffectiveProfile>()
-            onBlocking { getProfileName() } doReturn "Test"
+            on { getProfile() } doReturn mock<EffectiveProfile>()
+            on { getProfileName() } doReturn "Test"
         }
         whenever(constraintChecker.applyCarbsConstraints(any())).thenAnswer { it.arguments[0] }
         val wizards = mutableListOf<BolusWizard>()

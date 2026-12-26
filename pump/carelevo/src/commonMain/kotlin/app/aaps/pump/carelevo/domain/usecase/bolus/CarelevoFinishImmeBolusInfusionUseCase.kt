@@ -11,7 +11,8 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
-class CarelevoFinishImmeBolusInfusionUseCase @Inject constructor(
+@Inject
+class CarelevoFinishImmeBolusInfusionUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository,
     private val infusionInfoRepository: CarelevoInfusionInfoRepository
 ) {

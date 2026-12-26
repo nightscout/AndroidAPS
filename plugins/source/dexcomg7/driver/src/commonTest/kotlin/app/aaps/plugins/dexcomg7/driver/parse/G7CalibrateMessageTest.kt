@@ -39,7 +39,7 @@ class G7CalibrateMessageTest {
         val packet = G7CalibrateTx.build(glucoseMgdl = 150, dexTimeSeconds = 123_456)
 
         assertNotNull(packet)
-        assertEquals(G7CalibrateTx.PACKET_LENGTH, packet!!.size)
+        assertEquals(G7CalibrateTx.PACKET_LENGTH, packet.size)
     }
 
     private fun reply(result: Int): ByteArray {

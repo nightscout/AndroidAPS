@@ -8,7 +8,8 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 @ContributesBinding(AppScope::class)
-class CarelevoPatchInfoDataSourceImpl @Inject constructor(
+@Inject
+class CarelevoPatchInfoDataSourceImpl(
     private val patchInfoDao: CarelevoPatchInfoDao
 ) : CarelevoPatchInfoDataSource {
 

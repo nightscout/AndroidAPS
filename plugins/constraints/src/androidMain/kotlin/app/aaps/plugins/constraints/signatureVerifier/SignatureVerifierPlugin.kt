@@ -219,8 +219,8 @@ class SignatureVerifierPlugin(
             aapsLogger.error("Error in SignatureVerifierPlugin", e)
             // The saved file cannot be read. Drop it and use the list shipped in the assets, so
             // the next start does not fail in the same way again.
-            runCatching { revokedCertsFile?.delete() }
-            runCatching {
+            val _ = runCatching { revokedCertsFile?.delete() }
+            val _ = runCatching {
                 synchronized(lock) { this.revokedCerts = parseRevokedCertsFile(readRevokedCertsInAssets()) }
             }
         }

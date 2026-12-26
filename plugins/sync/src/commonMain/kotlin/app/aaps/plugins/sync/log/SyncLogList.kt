@@ -31,7 +31,7 @@ import androidx.compose.ui.text.withStyle
 import app.aaps.core.interfaces.sync.SyncLogEntry
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.compose.AapsSpacing
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -189,6 +189,6 @@ private fun ClickableAnnotatedText(
 // Only used by Compose previews and tests, where there is no DateUtil. Hand-padded because
 // String.format is JVM only.
 private fun previewTime(millis: Long): String =
-    Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault()).let {
+    Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).let {
         "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}:${it.second.toString().padStart(2, '0')}"
     }

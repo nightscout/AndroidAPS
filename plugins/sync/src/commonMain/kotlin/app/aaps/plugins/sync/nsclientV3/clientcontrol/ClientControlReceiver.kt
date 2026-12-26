@@ -828,7 +828,9 @@ class ClientControlReceiver(
             // already bolusing, so the queue rejected this one), disarm now so a LATER unrelated master bolus isn't
             // mirrored to this client during the remaining arm-TTL. Skip if it IS streaming (its terminal Cleared
             // frame disarms instead); compareAndSet so a newer commit's arm is never clobbered (fires sync OR async).
-            if (!progressDelivering) progressClientId.compareAndSet(entry.clientId, null)
+            if (!progressDelivering) {
+                val _ = progressClientId.compareAndSet(entry.clientId, null)
+            }
             // The reason travels with the late ack: a command dropped on purpose must not ring the client's alarm,
             // and this callback is the only place that knows — by now confirm() has long returned.
             val reason = if (failure.cancelled) FailureReason.Cancelled else FailureReason.ExecutionFailed

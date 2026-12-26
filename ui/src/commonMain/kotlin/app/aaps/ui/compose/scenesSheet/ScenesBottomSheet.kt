@@ -22,7 +22,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +35,7 @@ import app.aaps.core.ui.compose.icons.IcAutomation
 import app.aaps.core.ui.compose.masterEditingEnabled
 import app.aaps.core.ui.compose.navigation.color
 import app.aaps.core.ui.compose.navigation.label
+import app.aaps.core.ui.compose.rememberFullSheetState
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.compose.scenes.SceneIcons
@@ -57,7 +57,7 @@ fun ScenesBottomSheet(
     onApplySceneChange: (SceneChange) -> Unit = {},
     onEndScene: () -> Unit = {}
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberFullSheetState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,

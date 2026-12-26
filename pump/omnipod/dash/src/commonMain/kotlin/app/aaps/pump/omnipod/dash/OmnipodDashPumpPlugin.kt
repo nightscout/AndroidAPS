@@ -1785,7 +1785,7 @@ class OmnipodDashPumpPlugin(
         pre()
         if (checkNoActiveCommand) podStateManager.requireNoActiveCommand()
         if (avoidSequenceClash) avoidSequenceClash()
-        activeCommandEntry(historyEntry())
+        val _ = activeCommandEntry(historyEntry())
         try {
             command.collect()
         } catch (e: Exception) {

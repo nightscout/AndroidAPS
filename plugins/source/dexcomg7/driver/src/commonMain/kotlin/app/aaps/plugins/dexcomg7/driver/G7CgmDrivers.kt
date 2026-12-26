@@ -85,7 +85,7 @@ object G7CgmDrivers {
             both
         }
         // Outside the lock: shutdown disconnects GATT.
-        instances.forEach { runCatching { it.shutdown() } }
+        instances.forEach { val _ = runCatching { it.shutdown() } }
     }
 
     /**

@@ -149,7 +149,7 @@ class AlertScreenTest {
     /** The whole text is drawn: `hasVisualOverflow` is true for a centred text that fits, so it does not tell. */
     private fun assertNotCut(text: String) {
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val _ = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         val layout = results.single()
         assertThat(layout.multiParagraph.didExceedMaxLines).isFalse()
         assertThat(layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)).isEqualTo(text.length)

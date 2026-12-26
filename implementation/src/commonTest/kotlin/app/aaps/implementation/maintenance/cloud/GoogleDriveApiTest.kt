@@ -233,6 +233,6 @@ class GoogleDriveApiTest {
             respond(ByteReadChannel("""{"files":[]}"""), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }
 
-        GoogleDriveApi(HttpClient(engine), accessToken = { _ -> Result.success("access-1") }).listSettingsFiles("f", null).getOrThrow()
+        val _ = GoogleDriveApi(HttpClient(engine), accessToken = { _ -> Result.success("access-1") }).listSettingsFiles("f", null).getOrThrow()
     }
 }

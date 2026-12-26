@@ -273,7 +273,7 @@ class WizardDialogContentTest {
         if (atBottom) {
             val scroll = compose.onNode(hasScrollAction())
             val range = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-            scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, range.maxValue()) }
+            scroll.performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, range.maxValue()) }
             compose.runOnIdle { assertThat(range.value()).isEqualTo(range.maxValue()) }
         }
         val top = plus.fetchSemanticsNode().boundsInRoot.top

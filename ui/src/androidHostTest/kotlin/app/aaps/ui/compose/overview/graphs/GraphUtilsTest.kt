@@ -266,7 +266,7 @@ internal class GraphUtilsTest {
                     val label = "axis=$min..$max height=$axisHeight labelMax=$labelMax labels=$labels"
                     if (min <= 0.0) assertWithMessage(label).that(labels.size).isAtLeast(2)
                     else assertWithMessage(label).that(labels).isNotEmpty()
-                    labels.zipWithNext { a, b ->
+                    val _ = labels.zipWithNext { a, b ->
                         assertWithMessage(label).that((b - a) / (max - min) * axisHeight).isAtLeast(20.0 - TOLERANCE)
                     }
                 }

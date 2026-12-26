@@ -1,7 +1,7 @@
 package app.aaps.pump.diaconn.emulator
 
 import com.google.common.truth.Truth.assertWithMessage
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -30,7 +30,7 @@ class DiaconnPumpClockParityTest {
         var checked = 0
         for (id in ZONES) {
             val javaZone = ZoneId.of(id)
-            val zone = TimeZone.of(id)
+            val zone = TimeZoneContext.System.get(id)
             for (offsetMs in OFFSETS) {
                 var at = YEAR_START
                 while (at < YEAR_END) {

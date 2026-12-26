@@ -25,6 +25,7 @@ import app.aaps.core.objects.workflow.WorkOutcome
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -45,6 +46,7 @@ import kotlin.time.Duration.Companion.minutes
  * The keep-alive checks, as every platform runs them. `KeepAliveWorkerTest` covers what only Android has: the
  * WorkManager schedule and the WorkManager database checks.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class KeepAliveRunnerTest : TestBaseWithProfile() {
 
     private lateinit var runner: KeepAliveRunner

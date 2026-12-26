@@ -221,7 +221,7 @@ class StatusSectionContentTest {
 
     private fun assertWhole(text: String) {
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         val layout = layouts.single()
         assertWithMessage("$text: lines").that(layout.lineCount).isEqualTo(1)
         assertWithMessage("$text: cut at the end").that(layout.isLineEllipsized(0)).isFalse()

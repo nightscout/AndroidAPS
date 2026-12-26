@@ -35,7 +35,8 @@ import dev.zacsweers.metro.binding
  * this actually round-trips correctly on a real device/emulator before relying on it.
  */
 @ContributesBinding(AppScope::class, binding = binding<O5RegistrationCipher>())
-class AndroidKeystoreAesCipher @Inject constructor() : O5RegistrationCipher {
+@Inject
+class AndroidKeystoreAesCipher : O5RegistrationCipher {
 
     private val keyAlias: String = DEFAULT_KEY_ALIAS
 

@@ -35,7 +35,7 @@ class G7SessionStopMessageTest {
 
         val rx = G7SessionStopRx.parse(packet)
         assertNotNull(rx)
-        assertTrue(rx!!.isOkay())
+        assertTrue(rx.isOkay())
         assertEquals(50, rx.sessionStopTime)
         assertEquals(60, rx.transmitterTime)
     }

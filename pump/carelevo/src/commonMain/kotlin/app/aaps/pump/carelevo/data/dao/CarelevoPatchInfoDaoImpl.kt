@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class CarelevoPatchInfoDaoImpl @Inject constructor(
+@Inject
+class CarelevoPatchInfoDaoImpl(
     private val preferences: Preferences
 ) : CarelevoPatchInfoDao {
 

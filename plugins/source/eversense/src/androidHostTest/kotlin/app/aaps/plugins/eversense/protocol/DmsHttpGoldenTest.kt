@@ -44,7 +44,7 @@ class DmsHttpGoldenTest {
     private class Gateway(private val generation: String, region: Boolean) {
 
         private val prefix = "app.aaps.plugins.eversense"
-        val owner: Any = Class.forName("$prefix.util.EversenseHttp${generation}Util").getField("Companion").get(null)
+        val owner: Any = Class.forName("$prefix.util.EversenseHttp${generation}Util").getField("Companion").get(null)!!
         val values = mutableMapOf<String, Any?>(
             "eversense_state_secure" to """{"username":"test+ä@example.test","password":"test&=password","isEuropeanRegion":$region}""",
             "eversense_access_token" to "cached-token", "eversense_access_token_expiry" to Long.MAX_VALUE

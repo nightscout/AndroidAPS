@@ -367,7 +367,7 @@ class BLEComm(
 
     /** Drops what is queued and not written yet. */
     private fun clearWrites() {
-        writes?.pieces?.let { pieces -> while (pieces.tryReceive().isSuccess) Unit }
+        writes?.pieces?.let { pieces -> while (pieces.tryReceive().isSuccess) { /* dropped */ } }
     }
 
     /** The bond state now. A device the phone cannot use (no Bluetooth, not an address) counts as not bonded. */

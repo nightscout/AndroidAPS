@@ -7,6 +7,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
@@ -144,9 +145,9 @@ open class DanaRSPacket {
          * back as itself.
          */
         fun localTimeToMillis(local: LocalDateTime, zone: TimeZone = SystemTimeZone.current()): Long {
-            val inGap = local.toInstant(zone).toLocalDateTime(zone) != local
+            val inGap = local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toLocalDateTime(zone) != local
             val existing = if (inGap) local.toInstant(TimeZone.UTC).plus(1.hours).toLocalDateTime(TimeZone.UTC) else local
-            return existing.toInstant(zone).toEpochMilliseconds()
+            return existing.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         }
 
         /** [time] as the pump takes it, in [zone]: year - 2000, month, day, hour, minute, second. */

@@ -25,7 +25,8 @@ interface O5Clock {
 
 /** The real clock of the phone. */
 @ContributesBinding(AppScope::class, binding = binding<O5Clock>())
-class SystemO5Clock @Inject constructor() : O5Clock {
+@Inject
+class SystemO5Clock : O5Clock {
 
     override fun markNow(): TimeMark = TimeSource.Monotonic.markNow()
 

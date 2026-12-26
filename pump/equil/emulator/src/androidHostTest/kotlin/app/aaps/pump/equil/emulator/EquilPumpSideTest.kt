@@ -8,7 +8,8 @@ import app.aaps.pump.equil.manager.Utils
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -155,6 +156,6 @@ class EquilPumpSideTest {
 
     private fun advertisedClock(status: ByteArray): Long {
         fun byte(index: Int) = status[index].toInt() and 0xFF
-        return LocalDateTime(2000 + byte(0), byte(1), byte(2), byte(3), byte(4), byte(5)).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        return LocalDateTime(2000 + byte(0), byte(1), byte(2), byte(3), byte(4), byte(5)).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 }

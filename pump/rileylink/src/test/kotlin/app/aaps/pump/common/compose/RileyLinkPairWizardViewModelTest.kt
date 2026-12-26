@@ -119,7 +119,7 @@ internal class RileyLinkPairWizardViewModelTest {
 
         // The Android stubs of a JVM test return null from ScanFilter.Builder, so the call ends
         // there with a NullPointerException. The broadcast is sent before that.
-        runCatching { sut.startScan() }
+        val _ = runCatching { sut.startScan() }
 
         verify(rileyLinkUtil).sendBroadcastMessage(RileyLinkConst.Intents.RileyLinkDisconnect)
     }

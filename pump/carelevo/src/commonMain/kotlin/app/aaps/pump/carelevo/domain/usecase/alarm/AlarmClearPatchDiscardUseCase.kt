@@ -7,7 +7,8 @@ import app.aaps.pump.carelevo.domain.repository.CarelevoUserSettingInfoRepositor
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 
-class AlarmClearPatchDiscardUseCase @Inject constructor(
+@Inject
+class AlarmClearPatchDiscardUseCase(
     private val alarmRepository: CarelevoAlarmInfoRepository,
     private val patchInfoRepository: CarelevoPatchInfoRepository,
     private val userSettingInfoRepository: CarelevoUserSettingInfoRepository,

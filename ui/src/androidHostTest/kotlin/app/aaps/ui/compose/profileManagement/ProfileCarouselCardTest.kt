@@ -167,7 +167,7 @@ class ProfileCarouselCardTest {
 
     private fun nameLayout(name: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val _ = compose.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
         return results.single()
     }
 

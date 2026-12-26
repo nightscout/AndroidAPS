@@ -13,7 +13,8 @@ import dev.zacsweers.metro.Inject
  * entirely in [CarelevoAlarmActionHandler], driven directly from the action of each pump alert
  * ([app.aaps.pump.carelevo.common.CarelevoAlarmNotifier.toAlert]); this shell does not sit in that path.
  */
-class CarelevoAlarmViewModel @Inject constructor(
+@Inject
+class CarelevoAlarmViewModel(
     alarmActionHandler: CarelevoAlarmActionHandler,
     private val rh: TextResolver
 ) : ViewModel() {

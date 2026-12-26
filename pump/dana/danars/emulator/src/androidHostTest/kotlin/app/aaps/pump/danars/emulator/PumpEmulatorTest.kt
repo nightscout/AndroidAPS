@@ -7,7 +7,8 @@ import app.aaps.pump.danars.encryption.BleEncryption
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -437,7 +438,7 @@ class PumpEmulatorTest {
      * (see `HistoryEventStoreTest`, which owns the zone semantics).
      */
     private fun fromParams(millis: Long): ByteArray {
-        val d = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault())
+        val d = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         return byteArrayOf(
             (d.year - 2000).toByte(), d.month.number.toByte(), d.day.toByte(),
             d.hour.toByte(), d.minute.toByte(), d.second.toByte()
@@ -447,7 +448,7 @@ class PumpEmulatorTest {
     /** Records are written in local time, so build the instants in the same zone to stay TZ-agnostic. */
     private fun localTimestamp(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): Long =
         LocalDateTime(year, month, day, hour, minute, second)
-            .toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     private fun recordCodesOf(messages: List<SpontaneousMessage>) =
         messages.filter { it.data.size == 10 }.map { it.data[0].toInt() and 0xFF }
@@ -458,6 +459,6 @@ class PumpEmulatorTest {
 
         /** Any fixed instant: tests that do not assert on the date only need records to sort. */
         private val NOW = LocalDateTime(2026, 7, 16, 12, 0, 0)
-            .toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 }

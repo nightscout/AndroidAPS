@@ -13,7 +13,7 @@ internal fun openO5HistoryDatabase(context: Context, name: String = O5HistoryDat
 
 /** Version 1 had no `resolvedAt`. */
 private val MIGRATION_1_2 = object : Migration(1, 2) {
-    override fun migrate(database: SupportSQLiteDatabase) {
-        database.execSQL("ALTER TABLE historyrecords ADD COLUMN resolvedAt INTEGER")
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE historyrecords ADD COLUMN resolvedAt INTEGER")
     }
 }

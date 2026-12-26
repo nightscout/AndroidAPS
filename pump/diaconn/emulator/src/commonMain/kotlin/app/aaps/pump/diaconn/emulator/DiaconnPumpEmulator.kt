@@ -22,6 +22,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -546,7 +548,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     private fun timeSetting(request: ByteArray, now: Long): PendingSetting {
         val time = runCatching { LocalDateTime(2000 + request.u8(4), request.u8(5), request.u8(6), request.u8(7), request.u8(8), request.u8(9)) }.getOrNull()
         // A time that the clock skips in spring moves on by the skipped hour; one it runs twice in autumn is the first
-        val sentAt = time?.toInstant(TimeZone.currentSystemDefault())?.toEpochMilliseconds()
+        val sentAt = time?.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)?.toEpochMilliseconds()
         val refusal = {
             when {
                 sentAt == null                                         -> PARAMETER_ERROR
@@ -857,9 +859,9 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     private fun patternRate(at: Long): Double = state.basalRates[pumpLocal(at).hour]
 
     /** The wall clock of the pump at phone time [at], in whole seconds. */
-    private fun pumpLocal(at: Long): LocalDateTime = pumpLocal(at, state.clockOffsetMs, TimeZone.currentSystemDefault())
+    private fun pumpLocal(at: Long): LocalDateTime = pumpLocal(at, state.clockOffsetMs, TimeZoneContext.System.currentTimeZone())
 
-    private fun nextHourStart(at: Long): Long = nextHourStart(at, state.clockOffsetMs, TimeZone.currentSystemDefault())
+    private fun nextHourStart(at: Long): Long = nextHourStart(at, state.clockOffsetMs, TimeZoneContext.System.currentTimeZone())
 
     /**
      * The time of a log record at phone time [at], see [DiaconnLog]. UNVERIFIED: a clock that was never set counts the
@@ -959,7 +961,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
         state.todayBasal = 0.0
         state.todayBolus = 0.0
         state.battery = percent
-        state.clockOffsetMs = BATTERY_CHANGE_CLOCK.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() - now
+        state.clockOffsetMs = BATTERY_CHANGE_CLOCK.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds() - now
         state.clockNeverSet = false
         val seconds = logSeconds(now)
         record(DiaconnLog.RESET_SYS, seconds) { u8(percent).u8(RESET_BATTERY_REPLACED).u16(RESET_RCON1).u16(RESET_RCON2) }
@@ -1114,7 +1116,7 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
             val local = Instant.fromEpochMilliseconds(at + offsetMs).toLocalDateTime(zone)
             val next = if (local.hour == 23) LocalDateTime(local.date.plus(1, DateTimeUnit.DAY), LocalTime(0, 0))
             else LocalDateTime(local.date, LocalTime(local.hour + 1, 0))
-            return maxOf(next.toInstant(zone).toEpochMilliseconds() - offsetMs, at + 1)
+            return maxOf(next.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds() - offsetMs, at + 1)
         }
 
         /** In 0.01 U, rounded down as the pump fields are. */

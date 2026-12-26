@@ -253,7 +253,7 @@ private fun PinEntrySection(
                 modifier = Modifier.weight(1f)
             )
             Button(
-                onClick = { onSubmitPin() },
+                onClick = { val _ = onSubmitPin() },
                 enabled = pinText.length == PAIRING_PIN_SIZE
             ) {
                 Text(stringResource(app.aaps.core.ui.R.string.ok))

@@ -59,7 +59,7 @@ abstract class AppScenario {
     }
 
     protected fun cancelWorkers() {
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
     }
 
     protected fun cleanUp() {
@@ -87,9 +87,9 @@ abstract class AppScenario {
     private fun grantPermissions() {
         val automation = instrumentation.uiAutomation
         val pkg = instrumentation.targetContext.packageName
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
     }
 
     protected fun activeAlerts(): List<AlertKind> = testGraphs.alerts.active.value.map { it.kind }

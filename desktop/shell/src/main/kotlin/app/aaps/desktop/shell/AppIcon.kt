@@ -76,7 +76,7 @@ internal fun loadAwtAppIcon(path: String): Image? = runCatching {
  */
 internal fun applyDockIcon(path: String) {
     val image = loadAwtAppIcon(path) ?: return
-    runCatching {
+    val _ = runCatching {
         val taskbar = Taskbar.getTaskbar()
         if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) taskbar.iconImage = image
     }

@@ -1,7 +1,7 @@
 package app.aaps.plugins.constraints.versionChecker
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,7 +24,7 @@ object AllowedVersions {
     fun endDateToMilliseconds(endDate: String): Long? =
         try {
             val date = LocalDate.parse(endDate)
-            date.atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            date.atStartOfDayIn(TimeZoneContext.System.currentTimeZone()).toEpochMilliseconds()
         } catch (_: Exception) {
             null
         }

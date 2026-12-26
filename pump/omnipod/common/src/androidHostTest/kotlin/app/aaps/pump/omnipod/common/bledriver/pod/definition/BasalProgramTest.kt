@@ -75,7 +75,7 @@ class BasalProgramTest {
         val program = BasalProgram(listOf(BasalProgram.Segment(0, 24, 100)))
 
         @Suppress("UNCHECKED_CAST")
-        runCatching { (program.segments as MutableList<BasalProgram.Segment>).add(BasalProgram.Segment(24, 48, 200)) }
+        val _ = runCatching { (program.segments as MutableList<BasalProgram.Segment>).add(BasalProgram.Segment(24, 48, 200)) }
 
         assertThat(program.segments).hasSize(1)
     }

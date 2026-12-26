@@ -127,7 +127,7 @@ class MealLinkItemTest {
     private fun lineCount(text: String): Int {
         val layouts = mutableListOf<TextLayoutResult>()
         val getLayout = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
-        getLayout.action?.invoke(layouts)
+        val _ = getLayout.action?.invoke(layouts)
         return layouts.single().lineCount
     }
 }

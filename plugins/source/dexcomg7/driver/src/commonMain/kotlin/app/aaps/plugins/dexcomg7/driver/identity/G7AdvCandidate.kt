@@ -140,9 +140,9 @@ object G7AdvCandidate {
         var score = rssi
         val serialCrcMatch = G7AdvSlot.matchesSerialCrc(serialCrc16, session?.identity?.serial)
         val nameSticky = !session?.lastDeviceName.isNullOrBlank() &&
-            name.equals(session?.lastDeviceName, ignoreCase = true)
+            name.equals(session.lastDeviceName, ignoreCase = true)
         val macSticky = !session?.lastMac.isNullOrBlank() &&
-            address.equals(session?.lastMac, ignoreCase = true)
+            address.equals(session.lastMac, ignoreCase = true)
         if (serialCrcMatch) score += SERIAL_CRC_MATCH_BOOST
         if (nameSticky) score += 10_000
         if (macSticky) score += 5_000

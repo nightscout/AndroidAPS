@@ -3,7 +3,7 @@ package app.aaps.pump.equil.compose
 import app.aaps.pump.equil.manager.Utils
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.junit.jupiter.api.Test
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -22,7 +22,7 @@ class EquilHistoryTextParityTest {
         val start = 1_767_225_600_000L // 2026-01-01 00:00 UTC
         for (id in zones) {
             val old = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone(id) }
-            val zone = TimeZone.of(id)
+            val zone = TimeZoneContext.System.get(id)
             var millis = start
             while (millis < start + 366L * 24 * 3600 * 1000) {
                 // 7 minutes and 13 seconds apart, so the seconds and every minute of the hour come round

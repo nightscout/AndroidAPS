@@ -5,7 +5,7 @@ import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.plugins.automation.asJsonObject
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
@@ -14,7 +14,7 @@ import org.skyscreamer.jsonassert.JSONAssert
 class TriggerRecurringTimeTest : TriggerTestBase() {
 
     @BeforeEach fun mock() {
-        now = MidnightTime.last(TimeZone.currentSystemDefault()) + T.mins(95).msecs() // 95 min from midnight
+        now = MidnightTime.last(TimeZoneContext.System.currentTimeZone()) + T.mins(95).msecs() // 95 min from midnight
         whenever(dateUtil.now()).thenReturn(now)
     }
 

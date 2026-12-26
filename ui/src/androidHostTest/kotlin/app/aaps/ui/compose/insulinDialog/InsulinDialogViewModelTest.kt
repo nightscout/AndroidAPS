@@ -110,7 +110,7 @@ internal class InsulinDialogViewModelTest {
         whenever(preferences.get(StringNonKey.TempTargetPresets)).thenReturn("[]")
         whenever(nsClient.clientRole).thenReturn(role)
         // For the tests that run Main: runTest runs the loop-mode check that init queued before the test body.
-        loop.stub { onBlocking { runningMode() } doReturn RM.Mode.CLOSED_LOOP }
+        loop.stub { on { runningMode() } doReturn RM.Mode.CLOSED_LOOP }
         sut = create()
     }
 

@@ -37,7 +37,8 @@ import dev.zacsweers.metro.Inject
  * took.
  */
 @Stable
-class O5OmnipodWizardViewModel @Inject constructor(
+@Inject
+class O5OmnipodWizardViewModel(
     private val o5PumpPlugin: O5PumpPlugin,
     private val podStateManager: O5PodStateManager,
     private val preferences: Preferences,

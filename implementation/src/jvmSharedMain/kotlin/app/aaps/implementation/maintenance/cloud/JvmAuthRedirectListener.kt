@@ -86,7 +86,7 @@ class JvmAuthRedirectListener(private val aapsLogger: AAPSLogger) : AuthRedirect
 
     override fun stop() {
         server?.let { open ->
-            runCatching { open.close() }
+            val _ = runCatching { open.close() }
             aapsLogger.debug(LTag.CORE, "$TAG stopped listening")
         }
         server = null

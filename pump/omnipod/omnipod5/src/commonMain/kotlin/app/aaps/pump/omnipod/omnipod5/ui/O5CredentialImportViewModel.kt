@@ -52,7 +52,8 @@ sealed class ImportResult {
  * certificates [O5RegistrationData] knows about, nothing about pairing, connection, or
  * pod control.
  */
-class O5CredentialImportViewModel @Inject constructor(
+@Inject
+class O5CredentialImportViewModel(
     private val secureO5RegistrationStorage: SecureO5RegistrationStorage,
     private val podStateManager: O5PodStateManager,
     private val preferences: Preferences,

@@ -2236,7 +2236,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
 
         assertThat(refused).isEqualTo(MasterActionExecutor.PrepareResult.Error("An SMB is being delivered right now. Try again when it has finished."))
         // Refused before the calculation: the SMB is not in IOB yet.
-        verify(bolusWizardProvider, never()).invoke()
+        val _ = verify(bolusWizardProvider, never()).invoke()
         assertThat(smbPause.isActive()).isFalse()
     }
 

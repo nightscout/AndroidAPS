@@ -19,7 +19,8 @@ import kotlin.time.Clock
 // a view model injects to have one owner. It is a stateless view over the app-scoped DAOs, so one
 // instance is also the only sensible number.
 @SingleIn(AppScope::class)
-class CarelevoPatchForceDiscardUseCase @Inject constructor(
+@Inject
+class CarelevoPatchForceDiscardUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository,
     private val infusionInfoRepository: CarelevoInfusionInfoRepository,
     private val userSettingInfoRepository: CarelevoUserSettingInfoRepository,

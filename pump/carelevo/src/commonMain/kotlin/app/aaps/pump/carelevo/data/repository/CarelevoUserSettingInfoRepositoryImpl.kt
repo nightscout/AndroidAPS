@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @ContributesBinding(AppScope::class)
-class CarelevoUserSettingInfoRepositoryImpl @Inject constructor(
+@Inject
+class CarelevoUserSettingInfoRepositoryImpl(
     private val userSettingInfoDataSource: CarelevoUserSettingInfoDataSource
 ) : CarelevoUserSettingInfoRepository {
 

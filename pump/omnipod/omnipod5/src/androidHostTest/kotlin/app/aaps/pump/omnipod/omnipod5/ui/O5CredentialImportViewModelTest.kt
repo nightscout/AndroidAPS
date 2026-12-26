@@ -11,6 +11,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateMana
 import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -31,6 +32,7 @@ import java.util.Base64
  * so every test cleans it up in @BeforeEach/@AfterEach to avoid cross-test pollution (same
  * discipline as [app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5CertificateStoreTest] etc).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class O5CredentialImportViewModelTest {
 
     private val secureO5RegistrationStorage = mock<SecureO5RegistrationStorage>()

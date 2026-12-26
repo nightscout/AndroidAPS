@@ -30,7 +30,7 @@ class G7GlucoseParserEgvTest {
 
         val parsed = G7GlucoseParser.parseControlPacket(raw)
         assertNotNull(parsed)
-        assertEquals(G7CalibrationState.Ok, parsed!!.calibration)
+        assertEquals(G7CalibrationState.Ok, parsed.calibration)
         assertTrue(parsed.usable)
         assertEquals(120.0, parsed.sample!!.mgdl)
     }
@@ -52,7 +52,7 @@ class G7GlucoseParserEgvTest {
 
         val parsed = G7GlucoseParser.parseControlPacket(buf.array())
         assertNotNull(parsed)
-        assertEquals(G7CalibrationState.WarmingUp, parsed!!.calibration)
+        assertEquals(G7CalibrationState.WarmingUp, parsed.calibration)
         assertFalse(parsed.usable)
         assertNull(parsed.sample)
     }

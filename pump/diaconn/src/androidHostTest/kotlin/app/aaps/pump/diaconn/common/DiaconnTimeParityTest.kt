@@ -3,6 +3,7 @@ package app.aaps.pump.diaconn.common
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -34,7 +35,7 @@ class DiaconnTimeParityTest {
         var skipped = 0
         for (id in ZONES) {
             val joda = DateTimeZone.forID(id)
-            val zone = TimeZone.of(id)
+            val zone = TimeZoneContext.System.get(id)
             var day = DateTime(2026, 1, 1, 12, 0, joda)
             while (day.year == 2026) {
                 for (hour in 0..23) for (minute in MINUTES) {
@@ -56,8 +57,8 @@ class DiaconnTimeParityTest {
     @Test
     fun aClockFieldOutOfRangeIsNoRealTime() {
         // A clock never set answered minute 65 (2026-11-11)
-        assertWithMessage("minute 65").that(DiaconnTime.localMillis(2025, 3, 19, 0, 65, 21, TimeZone.of("Europe/Prague"))).isNull()
-        assertWithMessage("month 13").that(DiaconnTime.localMillis(2025, 13, 1, 0, 0, 0, TimeZone.of("Europe/Prague"))).isNull()
+        assertWithMessage("minute 65").that(DiaconnTime.localMillis(2025, 3, 19, 0, 65, 21, TimeZoneContext.System.get("Europe/Prague"))).isNull()
+        assertWithMessage("month 13").that(DiaconnTime.localMillis(2025, 13, 1, 0, 0, 0, TimeZoneContext.System.get("Europe/Prague"))).isNull()
     }
 
     @Test
@@ -65,7 +66,7 @@ class DiaconnTimeParityTest {
         val differences = mutableListOf<String>()
         for (id in ZONES) {
             val joda = DateTimeZone.forID(id)
-            val zone = TimeZone.of(id)
+            val zone = TimeZoneContext.System.get(id)
             var at = YEAR_START
             while (at < YEAR_END) {
                 val jodaTime = DateTime(at, joda)
@@ -97,7 +98,7 @@ class DiaconnTimeParityTest {
         val differences = mutableListOf<String>()
         var checked = 0
         for (id in LOG_ZONES) {
-            val zone = TimeZone.of(id)
+            val zone = TimeZoneContext.System.get(id)
             // Every 7 minutes of 2026, so every hour the clock changes in is checked at several minutes
             var local = LocalDateTime(2026, 1, 1, 0, 0, 5)
             while (local.year == 2026) {
@@ -116,7 +117,7 @@ class DiaconnTimeParityTest {
     /** The hour that the change back to standard time runs twice counts as standard time: the later of the two. */
     @Test
     fun aLogTimeThatRunsTwiceIsTheLaterOne() {
-        val prague = TimeZone.of("Europe/Prague")
+        val prague = TimeZoneContext.System.get("Europe/Prague")
         // 01:30 is summer time; 02:30 runs twice that night, at 00:30 and at 01:30 UTC
         val summer = DiaconnTime.logMillis("2026-10-25 01:30:00", prague)
         val twice = DiaconnTime.logMillis("2026-10-25 02:30:00", prague)

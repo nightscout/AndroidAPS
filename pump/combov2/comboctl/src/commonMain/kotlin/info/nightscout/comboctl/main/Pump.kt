@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -2159,7 +2160,7 @@ class Pump(
             val tddHistoryEntries = mutableListOf<TDDHistoryEntry>()
 
             val currentSystemDateTime = Clock.System.now()
-            val currentSystemTimeZone = TimeZone.currentSystemDefault()
+            val currentSystemTimeZone = TimeZoneContext.System.currentTimeZone()
             val currentLocalDate = currentSystemDateTime.toLocalDateTime(currentSystemTimeZone).date
 
             fun processTDDScreen(dailyTotalsScreen: ParsedScreen.MyDataDailyTotalsScreen) {
@@ -2804,7 +2805,7 @@ class Pump(
         // are the most recent ones, and we are particularly interested
         // in details about the last (standard) bolus. By traversing
         // in reverse, we encounter the last (standard) bolus first.
-        historyDelta.reversed().onEach { entry ->
+        historyDelta.reversed().forEach { entry ->
             block(entry)
 
             val timestamp = entry.timestamp.toInstant(currentPumpUtcOffset!!)
@@ -3166,7 +3167,7 @@ class Pump(
         val currentPumpLocalDateTime = pumpIO.readCMDDateTime()
         val currentPumpDateTime = currentPumpLocalDateTime.toInstant(currentPumpUtcOffset!!)
         val currentSystemDateTime = Clock.System.now()
-        val currentSystemTimeZone = TimeZone.currentSystemDefault()
+        val currentSystemTimeZone = TimeZoneContext.System.currentTimeZone()
         val currentSystemUtcOffset = currentSystemTimeZone.offsetAt(currentSystemDateTime)
         val dateTimeDelta = (currentSystemDateTime - currentPumpDateTime)
         var needsPumpDateTimeAdjustment = false

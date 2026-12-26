@@ -21,6 +21,6 @@ internal fun WithFontScale(fontScale: Float, content: @Composable () -> Unit) {
 /** Number of lines the text of this node is laid out in. A text squeezed too narrow shows more than one. */
 internal fun SemanticsNodeInteraction.textLineCount(): Int {
     val results = mutableListOf<TextLayoutResult>()
-    fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+    val _ = fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
     return results.single().lineCount
 }

@@ -613,7 +613,7 @@ class MasterActionExecutorImpl(
         // Nothing to do after caps/clamps (e.g. negative carbs with no COB to remove): a no-op, NOT a delivery
         // error — the caller renders the neutral "no action selected" message, never the bolus-error title.
         // Unless the temp target the scene left out was all there was to do: then the user is told why.
-            return if (ttLeftOut) MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.scene_running_refuses_change, runningScene?.scene?.name.orEmpty()))
+            return if (ttLeftOut) MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.scene_running_refuses_change, runningScene.scene.name))
             else MasterActionExecutor.PrepareResult.NoAction
         // Only a dose the pump gives waits for SMBs. The amounts are fixed, not calculated, so the pause can start
         // here, after every check: a temp target or a record-only entry is never held up by an SMB.

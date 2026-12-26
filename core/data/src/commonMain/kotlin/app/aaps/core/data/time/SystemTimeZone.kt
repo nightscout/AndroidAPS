@@ -3,6 +3,7 @@ package app.aaps.core.data.time
 import kotlinx.datetime.TimeZone
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * Time zone offset in milliseconds for a given moment, DST aware.
@@ -82,7 +83,7 @@ object SystemTimeZone {
             val age = nowMillis - held.readAtMillis
             if (age in 0..<RECHECK_INTERVAL_MILLIS) return held.zone
         }
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         kept = Kept(zone, nowMillis)
         return zone
     }

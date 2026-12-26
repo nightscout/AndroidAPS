@@ -54,7 +54,7 @@ class ActionButtonsTest {
 
     private fun textLayout(label: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+        val _ = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         return results.first()
     }

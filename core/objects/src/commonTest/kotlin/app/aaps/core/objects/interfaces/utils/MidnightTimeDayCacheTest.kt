@@ -3,6 +3,7 @@ package app.aaps.core.objects.interfaces.utils
 import app.aaps.core.interfaces.utils.MidnightTime
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -44,7 +45,7 @@ class MidnightTimeDayCacheTest {
         "Australia/Lord_Howe", // DST of 30 minutes
         "Pacific/Apia",        // skipped 30 December 2011 completely
         "Africa/Casablanca"    // DST stopped for Ramadan
-    ).map { TimeZone.of(it) }
+    ).map { TimeZoneContext.System.get(it) }
 
     private fun time(year: Int, month: Int, day: Int) = LocalDateTime(year, month, day, 0, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
 

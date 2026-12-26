@@ -22,6 +22,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -299,7 +301,7 @@ class PumpEmulator(val state: PumpState = PumpState(), private val aapsLogger: A
      */
     private fun updateCurrentBasal() {
         val profile = state.basalProfiles.getOrNull(state.activeProfileNumber) ?: return
-        val hour = Instant.fromEpochMilliseconds(state.pumpTimeMillis).toLocalDateTime(TimeZone.currentSystemDefault()).hour
+        val hour = Instant.fromEpochMilliseconds(state.pumpTimeMillis).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).hour
         state.currentBasal = profile[hour]
     }
 
@@ -311,7 +313,7 @@ class PumpEmulator(val state: PumpState = PumpState(), private val aapsLogger: A
         result[1] = 0 // bolus type
         putIntToArray(result, 2, 0) // initial bolus
         // Report last bolus hour:minute in UTC (for Dana-i/BLE5) or local time
-        val tz = if (state.usingUTC) TimeZone.UTC else TimeZone.currentSystemDefault()
+        val tz = if (state.usingUTC) TimeZone.UTC else TimeZoneContext.System.currentTimeZone()
         val ldt = Instant.fromEpochMilliseconds(state.lastBolusTime).toLocalDateTime(tz)
         result[4] = ldt.hour.toByte()
         result[5] = ldt.minute.toByte()
@@ -519,7 +521,7 @@ class PumpEmulator(val state: PumpState = PumpState(), private val aapsLogger: A
 
     private fun processGetPumpTime(): ByteArray {
         val ldt = Instant.fromEpochMilliseconds(state.pumpTimeMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         return byteArrayOf(
             (ldt.year - 2000).toByte(),
             ldt.month.number.toByte(),
@@ -571,8 +573,8 @@ class PumpEmulator(val state: PumpState = PumpState(), private val aapsLogger: A
             val minute = params[4].toInt() and 0xFF
             val second = params[5].toInt() and 0xFF
             val ldt = LocalDateTime(year, month, day, hour, minute, second)
-            val tz = TimeZone.currentSystemDefault()
-            state.pumpTimeMillis = ldt.toInstant(tz).toEpochMilliseconds()
+            val tz = TimeZoneContext.System.currentTimeZone()
+            state.pumpTimeMillis = ldt.toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         }
         return byteArrayOf(0x00) // OK
     }

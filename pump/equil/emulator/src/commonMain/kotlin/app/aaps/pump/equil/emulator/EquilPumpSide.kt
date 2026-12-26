@@ -23,7 +23,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.concurrent.Volatile
@@ -428,7 +428,7 @@ class EquilPumpSide(
     fun statusBlock(): ByteArray {
         val (newest, basalSpeed) = emulator.advertised()
         val data = ByteArray(STATUS_BLOCK_SIZE)
-        val clock = Instant.fromEpochMilliseconds(now() + pumpState.clockOffsetMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        val clock = Instant.fromEpochMilliseconds(now() + pumpState.clockOffsetMs).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         data[0] = (clock.year - 2000).toByte()
         data[1] = clock.month.number.toByte()
         data[2] = clock.day.toByte()

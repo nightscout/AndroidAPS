@@ -53,7 +53,8 @@ import kotlin.concurrent.Volatile
  */
 @ContributesBinding(AppScope::class, binding = binding<O5PodStateManager>())
 @SingleIn(AppScope::class)
-class PersistedO5PodStateManager @Inject constructor(
+@Inject
+class PersistedO5PodStateManager(
     private val logger: AAPSLogger,
     private val preferences: Preferences
 ) : O5PodStateManager {

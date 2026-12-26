@@ -115,7 +115,7 @@ internal fun RunningModeContent(
         if (!state.reasons.isNullOrEmpty()) {
             SectionCard(title = stringResource(CoreUiStrings.constraints)) {
                 Text(
-                    text = state.reasons!!,
+                    text = state.reasons,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

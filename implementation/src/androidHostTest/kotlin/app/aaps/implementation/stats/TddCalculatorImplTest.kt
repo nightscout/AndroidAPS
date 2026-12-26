@@ -21,7 +21,7 @@ import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -48,7 +48,7 @@ class TddCalculatorImplTest : TestBase() {
     private lateinit var tddCalculator: TddCalculatorImpl
 
     private val now = 1000000000L
-    private val midnight = MidnightTime.before(now, TimeZone.currentSystemDefault())
+    private val midnight = MidnightTime.before(now, TimeZoneContext.System.currentTimeZone())
 
     @BeforeEach
     fun setup() {
@@ -698,8 +698,8 @@ class TddCalculatorImplTest : TestBase() {
         whenever(persistenceLayer.getCarbsFromTimeToTimeExpanded(any(), any(), any())).thenReturn(emptyList())
         givenTemporaryBasals { absolute(1.0) }
 
-        val windowStart = MidnightTime.daysBack(now, 7, TimeZone.currentSystemDefault())
-        val profileFrom = MidnightTime.before(windowStart + T.days(profileAvailableFromDay.toLong()).msecs(), TimeZone.currentSystemDefault())
+        val windowStart = MidnightTime.daysBack(now, 7, TimeZoneContext.System.currentTimeZone())
+        val profileFrom = MidnightTime.before(windowStart + T.days(profileAvailableFromDay.toLong()).msecs(), TimeZoneContext.System.currentTimeZone())
         whenever(profileFunction.getProfile(any())).thenAnswer { invocation ->
             if (invocation.getArgument<Long>(0) >= profileFrom) profile else null
         }
@@ -732,7 +732,7 @@ class TddCalculatorImplTest : TestBase() {
             val expected = Instant.ofEpochMilli(startMs).atZone(javaZone)
                 .plusDays(days)
                 .toInstant().toEpochMilli()
-            val actual = addDaysInLocalZone(startMs, days, TimeZone.of(zoneId))
+            val actual = addDaysInLocalZone(startMs, days, TimeZoneContext.System.get(zoneId))
 
             assertThat(actual).isEqualTo(expected)
         }

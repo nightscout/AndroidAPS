@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.pump.ble.Advertisement
 import app.aaps.pump.equil.manager.Utils
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 
 /**
@@ -41,7 +42,7 @@ object EquilAdvertisement {
     fun clockOf(status: ByteArray, zone: TimeZone): Long? {
         fun byte(index: Int) = status[index].toInt() and 0xff
         return runCatching {
-            LocalDateTime(2000 + byte(0), byte(1), byte(2), byte(3), byte(4), byte(5)).toInstant(zone).toEpochMilliseconds()
+            LocalDateTime(2000 + byte(0), byte(1), byte(2), byte(3), byte(4), byte(5)).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         }.getOrNull()
     }
 }

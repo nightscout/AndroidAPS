@@ -180,7 +180,7 @@ internal class AapsOmnipodErosManagerBehaviourTest {
     }
 
     private fun givenPumpState(state: PumpSync.PumpState) {
-        pumpSync.stub { onBlocking { expectedPumpState() } doReturn state }
+        pumpSync.stub { on { expectedPumpState() } doReturn state }
     }
 
     @Test fun `no temporary basal at all means no suspended fake tbr`() {

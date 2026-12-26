@@ -26,7 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -439,10 +440,10 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
 
     private companion object {
 
-        val PRAGUE = TimeZone.of("Europe/Prague")
+        val PRAGUE = TimeZoneContext.System.get("Europe/Prague")
 
         /** The first instant of this wall clock time in Prague. */
         fun millisAt(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): Long =
-            LocalDateTime(year, month, day, hour, minute, second).toInstant(PRAGUE).toEpochMilliseconds()
+            LocalDateTime(year, month, day, hour, minute, second).toInstant(PRAGUE, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 }

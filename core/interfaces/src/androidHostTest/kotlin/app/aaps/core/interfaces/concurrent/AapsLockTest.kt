@@ -33,7 +33,7 @@ class AapsLockTest {
     @Test
     fun releasesWhenTheActionThrows() {
         val lock = AapsLock()
-        runCatching { lock.withLock { error("boom") } }
+        val _ = runCatching { lock.withLock { error("boom") } }
         // Would block forever if the failed call had kept the lock.
         assertThat(lock.withLock { "still usable" }).isEqualTo("still usable")
     }

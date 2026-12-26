@@ -85,7 +85,7 @@ class ComboV2PluginErrorLockoutTest {
     /** The status reads the timer asked for. The first one sees the error again, as a pump that still shows it. */
     private val statusReads = AtomicInteger()
     private val commandQueue: CommandQueue = mock {
-        onBlocking { readStatus(any()) } doSuspendableAnswer {
+        on { readStatus(any()) } doSuspendableAnswer {
             if (statusReads.incrementAndGet() == 1) plugin.notifyAboutComboAlert(occlusion)
             mock()
         }

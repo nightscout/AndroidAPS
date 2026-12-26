@@ -3,6 +3,7 @@ package app.aaps.plugins.sync.tidepool.compose
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.plugins.sync.tidepool.auth.AuthFlowOut
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -14,6 +15,7 @@ import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 
 @ExtendWith(MockitoExtension::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class TidepoolRepositoryTest {
 
     @Mock lateinit var aapsLogger: AAPSLogger

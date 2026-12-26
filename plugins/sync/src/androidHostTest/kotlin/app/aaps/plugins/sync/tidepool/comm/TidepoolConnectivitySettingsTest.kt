@@ -9,6 +9,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.sync.tidepool.keys.TidepoolBooleanKey
 import app.aaps.plugins.sync.tidepool.keys.TidepoolStringKey
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -23,6 +24,7 @@ import org.mockito.kotlin.whenever
  * Tests for [TidepoolConnectivitySettings] (#2993): Tidepool follows the Nightscout connection settings
  * while the switch is on, and its own settings when it is off.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TidepoolConnectivitySettingsTest {
 
     private val preferences: Preferences = mock()

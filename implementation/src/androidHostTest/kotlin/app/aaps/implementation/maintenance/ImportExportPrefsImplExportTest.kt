@@ -21,6 +21,7 @@ import app.aaps.implementation.maintenance.cloud.CloudStorageManager
 import app.aaps.implementation.maintenance.formats.EncryptedPrefsFormat
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -42,6 +43,7 @@ import org.mockito.kotlin.whenever
  *
  * Also the unattended export, which must wait for the cloud upload before it reports (#5796).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ImportExportPrefsImplExportTest : TestBaseWithProfile() {
 
     @Mock lateinit var sp: KeyValueStore

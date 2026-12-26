@@ -98,8 +98,8 @@ abstract class BleTransportContract {
     @After
     fun closeTransport() {
         collectors.cancel()
-        runCatching { transport.scanner.stopScan() }
-        runCatching { transport.gatt.close() }
+        val _ = runCatching { transport.scanner.stopScan() }
+        val _ = runCatching { transport.gatt.close() }
     }
 
     // ---- Permissions and the adapter --------------------------------------------------------------
@@ -228,7 +228,7 @@ abstract class BleTransportContract {
     fun withoutTheScanPermissionNoScanStarts() {
         shadowOf(context).denyPermissions(Manifest.permission.BLUETOOTH_SCAN)
 
-        runCatching { transport.scanner.startScan() }
+        val _ = runCatching { transport.scanner.startScan() }
 
         assertTrue(shadowOf(adapter.bluetoothLeScanner).scanCallbacks.isEmpty())
     }

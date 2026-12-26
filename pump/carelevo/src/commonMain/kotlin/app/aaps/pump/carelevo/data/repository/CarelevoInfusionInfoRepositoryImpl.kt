@@ -19,7 +19,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @ContributesBinding(AppScope::class)
-class CarelevoInfusionInfoRepositoryImpl @Inject constructor(
+@Inject
+class CarelevoInfusionInfoRepositoryImpl(
     private val infusionInfoDataSource: CarelevoInfusionInfoDataSource
 ) : CarelevoInfusionInfoRepository {
 

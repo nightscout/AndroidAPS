@@ -7,6 +7,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZoneContext
 
 class GraphClockChangeTest {
     private val dst = Instant.parse("2020-10-25T01:00:00Z").toEpochMilliseconds()
@@ -14,7 +15,7 @@ class GraphClockChangeTest {
     private fun reading(time: Long, minutes: Int?) =
         BgDataPoint(time, 100.0, BgRange.IN_RANGE, BgType.REGULAR, utcOffset = minutes?.times(minute))
     private fun changes(points: List<BgDataPoint>, zone: String = "UTC") =
-        graphClockChanges(dst - minute, dst + 10 * minute, TimeZone.of(zone), points)
+        graphClockChanges(dst - minute, dst + 10 * minute, TimeZoneContext.System.get(zone), points)
 
     @Test
     fun oldHistoryAndNewestFirstReadingsShowTravelAtTheFirstNewOffset() {

@@ -13,6 +13,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -75,7 +76,7 @@ class DanaRSPacketBolusGetStepBolusInformation(
     private fun atTime(date: LocalDate, hours: Int, minutes: Int, zone: TimeZone, prefer: Long?): Long {
         val local = LocalDateTime(date, LocalTime(hours, minutes))
         val withPreferredOffset = prefer?.let { local.toInstant(zone.offsetAt(Instant.fromEpochMilliseconds(it))) }
-        val instant = if (withPreferredOffset != null && withPreferredOffset.toLocalDateTime(zone) == local) withPreferredOffset else local.toInstant(zone)
+        val instant = if (withPreferredOffset != null && withPreferredOffset.toLocalDateTime(zone) == local) withPreferredOffset else local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
         return instant.toEpochMilliseconds()
     }
 

@@ -37,7 +37,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * resurrects on the next cold load or foreground refresh.
  */
 @SingleIn(AppScope::class)
-class CarelevoAlarmActionHandler @Inject constructor(
+@Inject
+class CarelevoAlarmActionHandler(
     private val aapsLogger: AAPSLogger,
     private val commandQueue: CommandQueue,
     private val alarmUseCase: CarelevoAlarmInfoUseCase,

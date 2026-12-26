@@ -9,7 +9,8 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.wear.R
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -406,10 +407,10 @@ class BgGraphBuilder(
         val xAxisValues: MutableList<AxisValue> = ArrayList()
 
         //get the time-tick at the full hour after start_time
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         val startLocal = kotlin.time.Instant.fromEpochMilliseconds(startingTime).toLocalDateTime(tz)
         val truncatedHour = LocalDateTime(startLocal.year, startLocal.month, startLocal.day, startLocal.hour, 0)
-        var hourInstant = truncatedHour.toInstant(tz).plus(1, DateTimeUnit.HOUR, tz)
+        var hourInstant = truncatedHour.toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).plus(1, DateTimeUnit.HOUR, tz)
 
         //Display current time on the graph
         xAxisValues.add(AxisValue(fuzz(timeNow)).setLabel(dateUtil.timeString(timeNow)))

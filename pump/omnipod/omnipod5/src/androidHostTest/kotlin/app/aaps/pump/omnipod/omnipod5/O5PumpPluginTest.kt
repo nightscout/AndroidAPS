@@ -27,6 +27,7 @@ import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5PodFaultTexts
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.generatedTextResolver
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -109,6 +110,7 @@ import java.util.EnumSet
  * transitions (the exact thing that caused the queue-deadlock bug during development), and
  * `executeCustomCommand` routing.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class O5PumpPluginTest : TestBaseWithProfile() {
 
     @Mock lateinit var bleManager: O5BleManager
@@ -354,7 +356,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.executeCustomCommand(CommandPairNewPod())
 
         assertThat(result).isNotNull()
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).pairNewPod(any())
     }
@@ -368,7 +370,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.executeCustomCommand(unknown)
 
         assertThat(result).isNotNull()
-        assertThat(result!!.success).isFalse()
+        assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
     }
 
@@ -379,7 +381,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).reset()
@@ -420,7 +422,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
         assertThat(plugin.lastBolusTime.value).isNull()
     }
@@ -454,7 +456,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(sentCommands).hasSize(2)
         val cancelAll = requireNotNull(sentCommands[0] as? StopDeliveryCommand)
         assertThat(cancelAll.toString()).contains("deliveryType=ALL")
@@ -490,7 +492,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(sentCommands).hasSize(2)
         assertThat(sentCommands[0]).isInstanceOf(GetStatusCommand::class.java)
         assertThat(sentCommands[1]).isInstanceOf(DeactivateCommand::class.java)
@@ -525,7 +527,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isFalse()
+        assertThat(result.success).isFalse()
         assertThat(sentCommands).hasSize(2)
         assertThat(sentCommands[0]).isInstanceOf(DeactivateCommand::class.java)
         assertThat(sentCommands[1]).isInstanceOf(GetStatusCommand::class.java)
@@ -560,7 +562,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         verify(podStateManager).reset()
     }
 
@@ -589,7 +591,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(sentCommands).hasSize(1)
         assertThat(sentCommands.single()).isInstanceOf(DeactivateCommand::class.java)
     }
@@ -604,7 +606,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isFalse()
+        assertThat(result.success).isFalse()
         verify(bleManager).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
         verify(bleManager, never()).sendCommand(argThat { this is DeactivateCommand }, any(), any())
         verify(podStateManager, never()).reset()
@@ -622,7 +624,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
-        assertThat(result!!.success).isFalse()
+        assertThat(result.success).isFalse()
         verify(podStateManager).deliverySuspended = true
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), argThat { cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
@@ -648,7 +650,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandSilenceAlerts())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
     }
@@ -659,7 +661,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandSilenceAlerts())
 
-        assertThat(result!!.success).isFalse()
+        assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
     }
@@ -671,7 +673,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandSuspendDelivery())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).deliverySuspended = true
@@ -684,7 +686,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandPlayTestBeep())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
     }
@@ -698,7 +700,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
             val result = plugin.executeCustomCommand(CommandResumeDelivery())
 
-            assertThat(result!!.success).isFalse()
+            assertThat(result.success).isFalse()
             assertThat(result.enacted).isFalse()
             verify(bleManager, never()).sendCommand(any(), any(), any())
         }
@@ -713,7 +715,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
             val result = plugin.executeCustomCommand(CommandHandleTimeChange(true))
 
-            assertThat(result!!.success).isFalse()
+            assertThat(result.success).isFalse()
             assertThat(result.enacted).isFalse()
             verify(bleManager, never()).sendCommand(any(), any(), any())
         }
@@ -865,7 +867,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
     }
@@ -876,7 +878,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
     }
@@ -893,7 +895,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandUpdateAlertConfiguration())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).syncedAlertSettings = any()
@@ -905,7 +907,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh))
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
     }
@@ -918,7 +920,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDisableSuspendAlerts(rh))
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).suspendAlertsEnabled = false
@@ -928,7 +930,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `executeCustomCommand rejects CommandDeliverBasalCorrection when drift compensation is disabled - the default`() {
         val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
     }
@@ -952,7 +954,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
         verify(podStateManager, never()).lastBasalCorrectionTime = anyOrNull()
@@ -964,7 +966,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
 
-        assertThat(result!!.enacted).isFalse()
+        assertThat(result.enacted).isFalse()
         verify(bleManager, never()).sendCommand(any(), any(), any())
     }
 
@@ -1065,7 +1067,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
 
-        assertThat(result!!.success).isFalse()
+        assertThat(result.success).isFalse()
         assertThat(result.enacted).isFalse()
         verify(podStateManager, never()).basalExpected = any()
         // The open dose is checked on the pod with a status read. What must not go out is a dose.
@@ -2351,7 +2353,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         stubAcceptedDoseCommands()
         val result = plugin.executeCustomCommand(CommandResumeDelivery())
 
-        assertThat(result!!.success).isTrue()
+        assertThat(result.success).isTrue()
         verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.OMNIPOD_5), eq("12345"), any())
     }
 

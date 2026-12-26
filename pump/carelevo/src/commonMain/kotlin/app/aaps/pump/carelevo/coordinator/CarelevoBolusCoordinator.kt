@@ -45,7 +45,6 @@ import app.aaps.pump.carelevo.domain.usecase.bolus.CarelevoStartImmeBolusInfusio
 import app.aaps.pump.carelevo.domain.usecase.bolus.model.StartImmeBolusInfusionResponseModel
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -64,13 +63,14 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @SingleIn(AppScope::class)
-class CarelevoBolusCoordinator @Inject constructor(
+@Inject
+class CarelevoBolusCoordinator(
     private val aapsLogger: AAPSLogger,
     private val rh: TextResolver,
     private val dateUtil: DateUtil,
     private val bolusProgressData: BolusProgressData,
     private val pumpSync: PumpSync,
-    private val pumpEnactResultProvider: Provider<PumpEnactResult>,
+    private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val carelevoPatch: CarelevoPatch,
     private val bleSession: CarelevoBleSession,
     private val startImmeBolusInfusionUseCase: CarelevoStartImmeBolusInfusionUseCase,

@@ -4,7 +4,8 @@ import app.aaps.pump.carelevo.domain.repository.CarelevoUserSettingInfoRepositor
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 
-class CarelevoUpdateLowInsulinNoticeAmountUseCase @Inject constructor(
+@Inject
+class CarelevoUpdateLowInsulinNoticeAmountUseCase(
     private val userSettingInfoRepository: CarelevoUserSettingInfoRepository
 ) {
 

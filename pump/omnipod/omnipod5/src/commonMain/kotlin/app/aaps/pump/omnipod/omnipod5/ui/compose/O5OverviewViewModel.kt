@@ -79,7 +79,8 @@ import kotlin.time.Duration.Companion.minutes
  * rather than adding matching complexity to the state manager.
  */
 @Stable
-class O5OverviewViewModel @Inject constructor(
+@Inject
+class O5OverviewViewModel(
     private val rh: TextResolver,
     private val o5PumpPlugin: O5PumpPlugin,
     private val podStateManager: O5PodStateManager,

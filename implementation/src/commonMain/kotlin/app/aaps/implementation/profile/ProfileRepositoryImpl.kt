@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -709,7 +709,7 @@ class ProfileRepositoryImpl(
                             put("target_low", target.lowToJsonArray())
                             put("target_high", target.highToJsonArray())
                             put("units", if (mgdl) GlucoseUnit.MGDL.asText else GlucoseUnit.MMOL.asText)
-                            put("timezone", TimeZone.currentSystemDefault().id)
+                            put("timezone", TimeZoneContext.System.currentTimeZone().id)
                         }
                     }
                 }

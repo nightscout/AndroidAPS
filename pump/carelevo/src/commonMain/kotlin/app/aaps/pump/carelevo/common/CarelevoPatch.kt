@@ -81,7 +81,8 @@ import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
-class CarelevoPatch @Inject constructor(
+@Inject
+class CarelevoPatch(
     @CarelevoCentral private val central: BleCentral,
     private val rxBus: RxBus,
     private val preferences: Preferences,

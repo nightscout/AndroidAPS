@@ -40,7 +40,7 @@ class G7SessionStartMessageTest {
 
         val rx = G7SessionStartRx.parse(packet)
         assertNotNull(rx)
-        assertTrue(rx!!.isOkay())
+        assertTrue(rx.isOkay())
         assertEquals(20, rx.sessionStartTime)
         assertEquals(30, rx.transmitterTime)
         assertEquals("OK", rx.message())

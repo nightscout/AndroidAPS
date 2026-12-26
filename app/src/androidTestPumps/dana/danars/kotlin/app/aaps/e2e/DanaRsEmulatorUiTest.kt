@@ -91,13 +91,13 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
     }
 
     override fun tearDownPump() {
-        runCatching { danaRSPlugin.disconnect("test end") }
+        val _ = runCatching { danaRSPlugin.disconnect("test end") }
         // Disconnect first, then await: the emulator defers some responses onto their own threads
         // (v1's pairing key most of all); sendResponse drops them once disconnected, and this makes
         // sure they are actually done before the next test seeds a fresh pump.
-        runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
+        val _ = runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
         // Unbind before the graph dies, or the service crashes the process.
-        runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
     }
 
     override fun requestStatusRead() {
@@ -551,7 +551,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
 
     /** The exact inputs ComposeMainActivity's `showPumpSetup` reads, sampled at failure time. */
     private fun logPumpState(tag: String) {
-        runCatching {
+        val _ = runCatching {
             val pump = activePlugin.activePumpInternal as PluginBase
             android.util.Log.e(
                 tag,
@@ -560,7 +560,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
                     "suspended=${activePlugin.activePump.isSuspended()}"
             )
         }
-        runCatching {
+        val _ = runCatching {
             val s = emulator.pumpState
             android.util.Log.e(
                 tag,

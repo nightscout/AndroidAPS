@@ -7,6 +7,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.math.abs
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
@@ -58,7 +59,7 @@ class IosFreeStorage(
     private val aapsLogger: AAPSLogger
 ) : FreeStorage {
 
-    @OptIn(ExperimentalForeignApi::class)
+    @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
     override fun availableMb(): Long {
         // The app's home, not Application Support where the database is: the same volume, but iOS does not create
         // Application Support (the database builder does), and a path that does not exist has no volume to ask. On a

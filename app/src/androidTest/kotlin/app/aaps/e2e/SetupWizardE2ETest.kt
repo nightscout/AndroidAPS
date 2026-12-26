@@ -93,7 +93,7 @@ class SetupWizardE2ETest {
         // Start logcat fresh so the DB-insert assertions only match THIS run's records.
         device.executeShellCommand("logcat -c")
         // Grant notifications up-front so the wizard's permission step is a no-op.
-        runCatching {
+        val _ = runCatching {
             instrumentation.uiAutomation.grantRuntimePermission(PKG, "android.permission.POST_NOTIFICATIONS")
         }
     }
@@ -429,9 +429,9 @@ class SetupWizardE2ETest {
     private fun visitPreferences() {
         openVia("Settings", expect = "Protection")     // toolbar Settings (desc) → all-preferences screen
         repeat(PREF_SWEEPS) {
-            runCatching { device.findObject(byDesc("Expand"))?.click() } // expand the topmost collapsed category
+            val _ = runCatching { device.findObject(byDesc("Expand"))?.click() } // expand the topmost collapsed category
             device.waitForIdle(IDLE_MS)
-            runCatching { device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.6f) } // reveal the next
+            val _ = runCatching { device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.6f) } // reveal the next
             device.waitForIdle(IDLE_MS)
         }
         returnToOverview()
@@ -535,7 +535,7 @@ class SetupWizardE2ETest {
     /** Clicks [label], retrying until [appears] is visible — for occasionally-flaky open transitions. */
     private fun clickUntilVisible(label: String, appears: BySelector, attempts: Int = 3) {
         repeat(attempts) {
-            runCatching { click(label) } // tolerate a stale-exhausted click; the loop retries the open
+            val _ = runCatching { click(label) } // tolerate a stale-exhausted click; the loop retries the open
             if (device.wait(Until.findObject(appears), STEP_TIMEOUT) != null) return
         }
         error("'$appears' never appeared after $attempts clicks on '$label'")
@@ -703,7 +703,7 @@ class SetupWizardE2ETest {
 
     /** Logs every on-screen text/content-desc under [tag] (chunked; logcat truncates long lines). */
     private fun logScreen(tag: String) {
-        runCatching {
+        val _ = runCatching {
             val items = device.findObjects(By.pkg(PKG)).mapNotNull { o ->
                 val txt = runCatching { o.text }.getOrNull()?.takeIf { it.isNotBlank() }
                 val desc = runCatching { o.contentDescription }.getOrNull()?.takeIf { it.isNotBlank() }

@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.map
 
 /** AAPS is in front while the process lifecycle is at least STARTED, as Android counts it for the whole app. */
 @ContributesBinding(AppScope::class)
-class AndroidCarelevoAppForeground @Inject constructor() : CarelevoAppForeground {
+@Inject
+class AndroidCarelevoAppForeground : CarelevoAppForeground {
 
     override fun isInForeground(): Boolean = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 

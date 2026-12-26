@@ -75,7 +75,7 @@ object KeyVaults {
         try {
             if (!canary.contentEquals(vault.load(alias))) throw KeyVaultUnavailableException("${vault.name} returned something other than what was stored")
         } finally {
-            runCatching { vault.delete(alias) }
+            val _ = runCatching { vault.delete(alias) }
         }
     }
 }

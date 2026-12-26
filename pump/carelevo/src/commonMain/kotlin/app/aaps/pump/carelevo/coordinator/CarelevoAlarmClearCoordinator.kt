@@ -29,7 +29,8 @@ import kotlinx.coroutines.sync.withLock
  * destructive force-quit path. Each caller keeps its own alarm-cause branching, alarm-queue state and UI.
  */
 @SingleIn(AppScope::class)
-class CarelevoAlarmClearCoordinator @Inject constructor(
+@Inject
+class CarelevoAlarmClearCoordinator(
     private val aapsLogger: AAPSLogger,
     private val commandQueue: CommandQueue,
     private val carelevoPatch: CarelevoPatch,

@@ -54,7 +54,7 @@ class DexcomG7UiTest {
         clearAppSettings(instrumentation.targetContext)
         EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_DEXCOM_G7)
         listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.POST_NOTIFICATIONS).forEach {
-            runCatching { instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, it) }
+            val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, it) }
         }
         device.executeShellCommand("settings put global heads_up_notifications_enabled 0")
         testGraphs.preferences.put(BooleanNonKey.GeneralSetupWizardProcessed, true)
@@ -68,7 +68,7 @@ class DexcomG7UiTest {
 
     @After
     fun tearDown() {
-        runCatching { runBlocking { g7.setPluginEnabledAwaiting(PluginType.BGSOURCE, false) } }
+        val _ = runCatching { runBlocking { g7.setPluginEnabledAwaiting(PluginType.BGSOURCE, false) } }
         EmulatedOptions.enabled = emptySet()
         clearAppSettings(instrumentation.targetContext)
     }

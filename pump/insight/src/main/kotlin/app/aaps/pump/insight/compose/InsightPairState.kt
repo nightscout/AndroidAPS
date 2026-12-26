@@ -179,7 +179,7 @@ internal class InsightPairState(
     @SuppressLint("MissingPermission")
     private fun stopBLScan() {
         if (!scanning) return
-        runCatching { context.unregisterReceiver(broadcastReceiver) }
+        val _ = runCatching { context.unregisterReceiver(broadcastReceiver) }
         val bluetoothAdapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
         bluetoothAdapter?.cancelDiscovery()
         scanning = false

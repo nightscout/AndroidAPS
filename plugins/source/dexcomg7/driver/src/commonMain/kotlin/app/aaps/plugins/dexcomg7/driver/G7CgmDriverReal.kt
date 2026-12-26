@@ -234,14 +234,14 @@ class G7CgmDriverReal(
     /** Changes the stored value with [change] and returns the result, or null when there is none. */
     private fun updateSentCalibration(change: (G7SentCalibration) -> G7SentCalibration): G7SentCalibration? {
         val next = change(sentCalibration() ?: return null)
-        runCatching { sensorStore?.saveCalibration(next) }
+        val _ = runCatching { sensorStore?.saveCalibration(next) }
         return next
     }
 
     /** Right before the write: from here on the value counts as sent, whatever happens next. */
     private fun onCalibrationWrite(glucoseMgdl: Int, bloodAtMs: Long, dexTimeSeconds: Int) {
         unwrittenCalibration = null
-        runCatching { sensorStore?.saveCalibration(G7SentCalibration.written(glucoseMgdl, bloodAtMs, dexTimeSeconds)) }
+        val _ = runCatching { sensorStore?.saveCalibration(G7SentCalibration.written(glucoseMgdl, bloodAtMs, dexTimeSeconds)) }
     }
 
     /**
@@ -251,7 +251,7 @@ class G7CgmDriverReal(
      */
     private fun takeCalibrationToFollow(): G7SentCalibration? {
         val sent = sentCalibration()?.takeIf { it.wantsStateRead() } ?: return null
-        runCatching { sensorStore?.saveCalibration(sent.stateReadStarted()) }
+        val _ = runCatching { sensorStore?.saveCalibration(sent.stateReadStarted()) }
         return sent
     }
 
@@ -837,15 +837,15 @@ class G7CgmDriverReal(
             // Read `sensorStore` on every call, like savedSharedKeyProvider: a promotion rebinds it.
             // The watch only reads the sensor; the phone asks.
             askSensorInfo = { !watchMode && runCatching { sensorStore?.shouldAskSensorInfo() == true }.getOrDefault(false) },
-            onSensorInfoAsked = { runCatching { sensorStore?.noteSensorInfoAsked() } },
+            onSensorInfoAsked = { val _ = runCatching { sensorStore?.noteSensorInfoAsked() } },
             onSensorInfo = { info ->
                 ifCurrentOperation(generation) {
-                    runCatching { sensorStore?.saveSensorInfo(info) }
+                    val _ = runCatching { sensorStore?.saveSensorInfo(info) }
                 }
             },
             onLongWarmup = { info ->
                 ifCurrentOperation(generation) {
-                    runCatching {
+                    val _ = runCatching {
                         val store = sensorStore ?: return@runCatching
                         if (store.loadSensorInfo() != null) return@runCatching
                         store.saveSensorInfo(info)

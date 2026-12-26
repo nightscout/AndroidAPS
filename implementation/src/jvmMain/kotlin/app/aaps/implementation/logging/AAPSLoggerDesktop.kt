@@ -94,7 +94,7 @@ class AAPSLoggerDesktop(
     }
 
     private fun appendToFile(line: String) {
-        runCatching {
+        val _ = runCatching {
             file.parentFile?.mkdirs()
             if (file.length() > maxBytes) rotate()
             file.appendText(line + "\n")
