@@ -30,6 +30,7 @@ import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.crypto.platformCryptoPrimitives
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.implementation.maintenance.cloud.CloudConstants
 import app.aaps.implementation.maintenance.cloud.CloudStorageManager
 import app.aaps.implementation.maintenance.formats.ExportMetadata
@@ -80,7 +81,7 @@ class LocalImportExportPrefs(
     private val appScope: CoroutineScope,
     private val applier: PreferenceImportApplier,
     secureEncrypt: SecureEncrypt,
-    textResolver: TextResolver
+    private val textResolver: TextResolver
 ) : ImportExportPrefs {
 
     private val codec = PrefsFormatCodec(platformCryptoPrimitives(), textResolver, secureEncrypt)
@@ -237,7 +238,11 @@ class LocalImportExportPrefs(
 
     /** The platform finds the device name; [ExportMetadata] decides what an export is stamped with. */
     private fun metadataForExport(): Map<PrefsMetadataKey, PrefMetadata> = ExportMetadata.forExport(
-        deviceName = platformDeviceName(),
+        deviceName = ExportMetadata.deviceName(
+            instanceName = preferences.get(StringKey.GeneralInstanceName),
+            defaultInstanceName = textResolver.gs(CoreUiStrings.patient_name_default),
+            systemName = platformDeviceName()
+        ),
         createdAt = dateUtil.toISOString(dateUtil.now()),
         version = config.VERSION_NAME,
         flavour = config.FLAVOR,
