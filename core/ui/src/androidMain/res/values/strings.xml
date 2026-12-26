@@ -1150,6 +1150,11 @@
     <string name="food_management">Food</string>
     <string name="edit_food">Edit Food</string>
     <string name="add_food">Add Food</string>
+    <string name="food_calculator">Food carbohydrate calculator</string>
+    <string name="back_to_food_list">Back to food list</string>
+    <string name="quantity">Quantity</string>
+    <string name="total_carbs">Total carbohydrates</string>
+    <string name="continue_to_wizard">Continue to Bolus Wizard</string>
     <string name="name">Name</string>
     <string name="category">Category</string>
     <string name="subcategory">Subcategory</string>

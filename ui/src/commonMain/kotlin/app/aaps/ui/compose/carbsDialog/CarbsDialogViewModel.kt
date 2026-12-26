@@ -113,6 +113,7 @@ class CarbsDialogViewModel(
 
         _uiState.update {
             CarbsDialogUiState(
+                initialized = true,
                 carbs = 0,
                 timeOffsetMinutes = 0,
                 durationHours = 0,

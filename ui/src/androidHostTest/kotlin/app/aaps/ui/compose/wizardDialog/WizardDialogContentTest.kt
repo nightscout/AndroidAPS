@@ -113,6 +113,15 @@ class WizardDialogContentTest {
         assertThat(back).isTrue()
     }
 
+    @Test
+    fun foodButtonFiresNavigateToFood() {
+        var navigateToFood = false
+        setWizard(uiState = { WizardDialogUiState() }, onNavigateToFood = { navigateToFood = true })
+        val foodLabel = RuntimeEnvironment.getApplication().getString(CoreUiR.string.food_management)
+        compose.onNodeWithText(foodLabel).performScrollTo().performClick()
+        assertThat(navigateToFood).isTrue()
+    }
+
     /** The first frames are drawn from the default state, which has no BG. That must not open the BG input. */
     @Test
     fun bgInputStaysClosedWhenTheLoadedBgIsFresh() {
@@ -339,6 +348,7 @@ class WizardDialogContentTest {
     private fun setWizard(
         uiState: () -> WizardDialogUiState,
         onNavigateBack: () -> Unit = {},
+        onNavigateToFood: () -> Unit = {},
         onProfileSelect: (Int) -> Unit = {},
         onPercentageChange: (Double) -> Unit = {},
         onDirectCorrectionChange: (Double) -> Unit = {},
@@ -387,6 +397,7 @@ class WizardDialogContentTest {
                     onAlarmToggle = {},
                     onCalculationExpandToggle = {},
                     onNavigateBack = onNavigateBack,
+                    onNavigateToFood = onNavigateToFood,
                     onConfirmClick = {},
                     onSettingsClick = {}
                 )

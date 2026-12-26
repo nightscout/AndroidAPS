@@ -3,8 +3,11 @@ package app.aaps.ui.compose.foodManagement
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -14,6 +17,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.aaps.core.ui.R as CoreUiR
+import app.aaps.core.data.model.FD
 
 /** Robolectric composable test for [FoodEditorContent]: renders the editor fields + save/cancel actions. */
 @RunWith(RobolectricTestRunner::class)
@@ -58,5 +62,37 @@ class FoodEditorContentTest {
         }
         compose.onNodeWithText(saveLabel).assertIsDisplayed()
         compose.onNodeWithText(cancelLabel).assertIsDisplayed()
+    }
+
+    @Test
+    fun rendersCalculatorWithTotalAndContinue() {
+        var continued = false
+        compose.setContent {
+            MaterialTheme {
+                FoodCalculatorContent(
+                    state = FoodManagementUiState(
+                        showCalculator = true,
+                        calculatorEntries = listOf(
+                            FoodCalculatorEntry(
+                                food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12),
+                                quantityText = "50",
+                                rawCarbs = 6.0
+                            )
+                        ),
+                        calculatorTotal = 6
+                    ),
+                    onBackToFoodList = {},
+                    onQuantityChange = { _, _ -> },
+                    onRemove = {},
+                    onCancel = {},
+                    onContinue = { continued = true }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Rice").assertIsDisplayed()
+        compose.onAllNodesWithText("6 g").assertCountEquals(2)
+        compose.onNodeWithText("Continue to Bolus Wizard").performClick()
+        assert(continued)
     }
 }

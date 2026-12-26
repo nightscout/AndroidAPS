@@ -5,6 +5,7 @@ import app.aaps.core.data.model.GlucoseUnit
 
 @Immutable
 data class CarbsDialogUiState(
+    val initialized: Boolean = false,
     // User input
     val carbs: Int = 0,
     val timeOffsetMinutes: Int = 0,

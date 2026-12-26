@@ -54,6 +54,7 @@ class FoodManagementViewModel(
     private val config: Config,
 ) : ViewModel() {
 
+    private val foodCalculator = FoodCalculator()
     private val _uiState = MutableStateFlow(FoodManagementUiState())
     val uiState: StateFlow<FoodManagementUiState> = _uiState.asStateFlow()
 
@@ -257,6 +258,73 @@ class FoodManagementViewModel(
         BatchAction.Remove.of(BatchAction.Remove.Kind.FOOD, listOf(food))?.let { removal.request(listOf(it)) }
         closeEditor()
     }
+
+    fun openCalculator(food: FD) {
+        val entries = foodCalculator.addFood(uiState.value.calculatorEntries, food)
+        _uiState.update {
+            it.copy(
+                showCalculator = true,
+                calculatorCollapsed = false,
+                calculatorEntries = entries,
+                calculatorTotal = foodCalculator.totalCarbs(entries)
+            )
+        }
+    }
+
+    fun returnToFoodList() {
+        _uiState.update {
+            it.copy(
+                showCalculator = false,
+                calculatorCollapsed = it.calculatorEntries.isNotEmpty()
+            )
+        }
+    }
+
+    fun expandCalculator() {
+        _uiState.update {
+            it.copy(
+                showCalculator = true,
+                calculatorCollapsed = false
+            )
+        }
+    }
+
+    fun closeCalculator() {
+        _uiState.update {
+            it.copy(
+                showCalculator = false,
+                calculatorCollapsed = false,
+                calculatorEntries = emptyList(),
+                calculatorTotal = 0
+            )
+        }
+    }
+
+    fun updateCalculatorQuantity(foodId: Long, quantity: String) {
+        val entries = foodCalculator.updateQuantity(uiState.value.calculatorEntries, foodId, quantity)
+        _uiState.update {
+            it.copy(
+                calculatorEntries = entries,
+                calculatorTotal = foodCalculator.totalCarbs(entries)
+            )
+        }
+    }
+
+    fun removeCalculatorFood(foodId: Long) {
+        val entries = foodCalculator.removeFood(uiState.value.calculatorEntries, foodId)
+        _uiState.update {
+            it.copy(
+                calculatorEntries = entries,
+                calculatorTotal = foodCalculator.totalCarbs(entries)
+            )
+        }
+    }
+
+    fun continueCalculator(onNavigateToWizard: (carbs: Int, notes: String) -> Unit) {
+        val state = uiState.value
+        val notes = foodCalculator.wizardNotes(state.calculatorEntries)
+        onNavigateToWizard(state.calculatorTotal, notes)
+    }
 }
 
 @Immutable
@@ -286,4 +354,9 @@ data class FoodManagementUiState(
     // Whether food can be changed here, and why not (null when it can). Closed until the state is known.
     val editAllowed: Boolean = false,
     val readOnlyReason: String? = null,
+    // Calculator
+    val showCalculator: Boolean = false,
+    val calculatorCollapsed: Boolean = false,
+    val calculatorEntries: List<FoodCalculatorEntry> = emptyList(),
+    val calculatorTotal: Int = 0,
 )
