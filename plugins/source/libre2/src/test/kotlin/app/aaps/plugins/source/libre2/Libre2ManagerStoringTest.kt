@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.source.libre2.alerts.Libre2AlertKind
 import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Algorithm
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Format
@@ -34,6 +35,8 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 import java.io.File
 import java.io.IOException
 
@@ -91,13 +94,15 @@ class Libre2ManagerStoringTest {
             real.streamingUnlockPayload(uid, info, enableCode, count)
     }
 
+    private val alerts = mock<Alerts>()
+
     private val manager by lazy {
         Libre2Manager(
             dateUtil = mock<DateUtil> { on { now() } doAnswer { now } },
             preferences = mock<Preferences> { on { get(Libre2IntKey.ReadingInterval) } doReturn 1 },
             persistenceLayer = persistenceLayer,
             store = Libre2SensorStore(mock<Context> { on { filesDir } doReturn dir }, mock<Config>()),
-            alerts = mock<Alerts>(),
+            alerts = alerts,
             reader = EmulatedLibre2Reader(emulator),
             linkFactory = linkFactory,
             algorithm = algorithm,
@@ -127,9 +132,14 @@ class Libre2ManagerStoringTest {
 
     private fun started() = emulator.timeOfMinute(0)
 
+    /**
+     * Waits until the driver has stopped: resolving its alerts is the last thing it does. Without the wait it can still
+     * write a file while JUnit deletes [dir], and the test fails.
+     */
     @AfterEach
     fun stop() {
         manager.setActive(false)
+        verify(alerts, timeout(5_000)).resolveAll(Libre2AlertKind.SOURCE)
     }
 
     @Test

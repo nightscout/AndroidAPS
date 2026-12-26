@@ -1,6 +1,7 @@
 package app.aaps.plugins.source.libre2
 
 import android.content.Context
+import app.aaps.plugins.source.libre2.alerts.Libre2AlertKind
 import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Algorithm
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
@@ -32,6 +33,8 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.timeout
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import java.io.File
 
@@ -78,13 +81,15 @@ class Libre2ManagerConsentTest {
             }
     }
 
+    private val alerts = mock<Alerts>()
+
     private val manager by lazy {
         Libre2Manager(
             dateUtil = mock<DateUtil> { on { now() } doReturn now },
             preferences = mock<Preferences> { on { get(Libre2IntKey.ReadingInterval) } doReturn 1 },
             persistenceLayer = persistenceLayer,
             store = Libre2SensorStore(mock<Context> { on { filesDir } doReturn dir }, mock<Config>()),
-            alerts = mock<Alerts>(),
+            alerts = alerts,
             reader = reader,
             linkFactory = linkFactory,
             algorithm = EmulatedLibre2Algorithm(emulator),
@@ -102,9 +107,14 @@ class Libre2ManagerConsentTest {
 
     private fun yesToAll(tag: ByteArray = emulator.tagId()) = Libre2Consent.forTag(tag, activate = true, pair = true)
 
+    /**
+     * Waits until the driver has stopped: resolving its alerts is the last thing it does. Without the wait it can still
+     * write a file while JUnit deletes [dir], and the test fails.
+     */
     @AfterEach
     fun stop() {
         manager.setActive(false)
+        verify(alerts, timeout(5_000)).resolveAll(Libre2AlertKind.SOURCE)
     }
 
     @Test
