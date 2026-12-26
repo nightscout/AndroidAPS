@@ -131,6 +131,7 @@
     <string name="taskname">اسم المهمة</string>
     <string name="edit_short">تعديل</string>
     <string name="preconditions">الشروط المسبقة:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">تم التوقف، الشرط غير متحقق الآن: %1$s</string>
     <string name="user_action">إجراء المستخدم</string>
     <string name="system_automation">أتمتة النظام</string>
     <string name="run_automations">تشغيل الأتمتة</string>

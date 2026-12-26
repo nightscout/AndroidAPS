@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Estetty latausasetusten vuoksi</string>
     <string name="blocked_by_connectivity">Estetty yhteysasetusten vuoksi</string>
     <string name="no_connectivity">Ei yhteyttä</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s ei ole tuettu. Päivitä Nightscout versioon %2$s tai uudempaan.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Valtuutetut clientit</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout on määritetty ja puhelin on yhdistetty pariksi. Master näyttää sen aktiivisena, kun se on ottanut yhteyden.</string>
     <string name="client_setup_done_ns_only">Nightscout on määritetty. Jos haluat ohjata masteria tästä puhelimesta, yhdistä myös se pariksi.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS käyttää nyt Nightscoutia uudella tavalla. Tämä puhelin vain lähettää tietoja Nightscoutiin. Se ei enää ota vastaan hoitoja, tilapäisiä tavoitteita tai profiilimuutoksia, jotka on syötetty Nightscoutissa tai muissa sovelluksissa. Jos haluat tehdä muutoksia toisesta puhelimesta, käytä AAPSClientia ja client-ohjausta (NSClient-asetukset → Etäohjaus → Salli client-ohjaus). Täysi synkronointi ottaa vain tiedot, jotka AAPS on kirjoittanut.</string>
+    <string name="nsclient_sync_changed_client">AAPS käyttää nyt Nightscoutia uudella tavalla. Tässä sovelluksessa tehdyt muutokset menevät masteriin vain client-ohjauksen kautta. Yhdistä tämä puhelin pariksi masterin kanssa (Hallinta → Yhdistä pariksi masterin kanssa) ja kytke masterissa päälle Salli client-ohjaus.</string>
     <string name="clientcontrol_orphan_notification">Master-AAPS ei enää tunnista tätä laitetta. Avaa Hallinta-paneeli → Yhdistä pariksi masterin kanssa ja yhdistä uudelleen.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Täysi synkronointi</string>
     <string name="full_sync_comment">Täysi synkronointi? Se voi kestää monta tuntia, etkä näe uusia tietoja NS:ssä ennen kuin se on valmis.</string>
     <string name="ns_alarm_options">Hälytysasetukset</string>
+    <string name="ns_alarms_need_websocket">Toimii vain, kun client-ohjaus on päällä tai verensokerilähde on Nightscout. Vain silloin puhelin pitää WebSocket-yhteyden Nightscoutiin auki.</string>
     <string name="ns_remote_control_options">Etäohjaus</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Kun tämä on käytössä, tiedot lähetetään testipalvelimille tavallisten palvelimien sijaan</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Mukautetun kellotaulun asetukset</string>
     <string name="wear_custom_watchface">Mukautettu kellotaulu: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Asennetaan…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Kello näyttää Komplikaatiokellotaulun. Valitse Mukautettu kellotaulu, niin näet kellotaulun %1$s kellossa.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Kellossa</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Päivitä kellon AAPS, jotta voit käyttää tätä kellotaulua</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Käytä kellossa</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Kellotaulu, jonka lataat alla. Valitse yhteisön tekemä malli tai tee oma. Ei muutettavissa kellossa.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Kaikki tietosi yhdellä silmäyksellä: VS-kuvaaja, glukoosi, IOB, COB, basaali ja paljon muuta AAPS-komplikaatiopaikoissa.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Yksinkertainen ja helppolukuinen, kuten AAPS:n yleisnäkymä: verensokeriympyrä, IOB, COB ja se, mitä loop tekee insuliinille.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Kellossa näkyy nyt %1$s. Valitse Mukautettu kellotaulu, niin %2$s näkyy kellossa.</string>
     <string name="wear_pushed_watchface_confirm_title">Vaihdetaanko kellon kellotaulu?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s korvaa kellossa nyt olevan kellotaulun (%2$s).</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s korvaa kellossa nyt olevan kellotaulun (%2$s). Kellotaulun muokkaimessa muuttamasi komplikaatiot palaavat oletuksiin.</string>

@@ -7,9 +7,16 @@ plugins {
 
 registerKeyStrings("dexcomG7")
 
+compose.resources {
+    packageOfResClass = "app.aaps.plugins.dexcomg7.resources"
+    publicResClass = false
+}
+
 // The Dexcom G7 / ONE+ source: the AAPS plugin with its screens, settings and alerts. :plugins:source does not depend
 // on it; it depends on :plugins:source for the shared BG source base and the readings screen. The Bluetooth driver
-// is a module of its own (:driver), because the watch app uses it too.
+// is a module of its own (:driver), because the watch app uses it too. Its code is in commonMain; androidMain and iosMain
+// have the host, the camera and the registration of their platform. The desktop has no sensor: it builds, but it
+// registers nothing.
 kotlin {
     android {
         namespace = "app.aaps.plugins.dexcomg7"
@@ -25,6 +32,9 @@ kotlin {
             implementation(project(":core:ui"))
             implementation(project(":core:utils"))
             implementation(project(":plugins:source"))
+            implementation(project(":plugins:source:dexcomg7:driver"))
+            // Emulated sensors, switched on by an option file. Not part of the driver, so the watch app does not get them.
+            implementation(project(":plugins:source:dexcomg7:emulator"))
 
             api(libs.jetbrains.compose.runtime)
             api(libs.jetbrains.compose.foundation)
@@ -32,14 +42,11 @@ kotlin {
             api(libs.jetbrains.compose.material3)
             api(libs.jetbrains.lifecycle.viewmodel.compose)
             api(libs.jetbrains.lifecycle.runtime.compose)
+            implementation(libs.jetbrains.compose.material.icons.extended)
+            // The picture of the status screen (src/commonMain/composeResources)
+            implementation(libs.jetbrains.compose.components.resources)
         }
         androidMain.dependencies {
-            // Android only: the driver has no other target yet, so the plugin, its host and its screens live in
-            // androidMain. commonMain keeps only the code that does not need the driver.
-            implementation(project(":plugins:source:dexcomg7:driver"))
-            // Emulated sensors, switched on by an option file. Not part of the driver, so the watch app does not get them.
-            implementation(project(":plugins:source:dexcomg7:emulator"))
-
             implementation(libs.androidx.appcompat)
             implementation(libs.jetbrains.compose.material3)
             implementation(libs.jetbrains.compose.runtime)
@@ -53,6 +60,9 @@ kotlin {
             implementation(libs.androidx.camera.lifecycle)
             implementation(libs.androidx.camera.view)
             implementation(libs.com.google.zxing.core)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
         // Hand written: the test convention plugins apply com.android.library, which a multiplatform module cannot.
         getByName("androidHostTest").dependencies {

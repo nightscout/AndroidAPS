@@ -197,7 +197,8 @@
     <string name="loop_suspended_by_dst">Vòng lặp bị tạm dừng do thay đổi múi giờ</string>
     <string name="required">req</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">yêu cầu %1$s</string>
-    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">sau %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s nạp sau</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">hấp thu chậm</string>
     <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">đang giảm rất nhanh</string>
     <string name="a11y_arrow_double_down">giảm nhanh</string>
@@ -390,6 +391,8 @@
     <string name="scene_conflict_active_profile">Chuyển đổi cấu hình đang hoạt động sẽ được thay thế</string>
     <string name="scene_conflict_active_running_mode">Chế độ đang hoạt động sẽ được thay thế</string>
     <string name="scene_conflict_active_scene">Ngữ cảnh đang hoạt động “%1$s” sẽ được kết thúc trước</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Ngữ cảnh “%1$s” đang chạy. Hãy thay đổi trong ngữ cảnh đó hoặc kết thúc ngữ cảnh trước.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Chưa đặt mục tiêu tạm thời: ngữ cảnh “%1$s” đang chạy</string>
     <string name="scene_action_tt">Mục tiêu tạm thời: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Cấu hình: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Cấu hình: %1$d%%</string>
@@ -416,6 +419,17 @@
     <string name="scene_duration_indefinite">Không thời hạn (kết thúc thủ công)</string>
     <string name="scene_some_actions_failed">Một số hành động thất bại</string>
     <string name="scene_no_active">Không có ngữ cảnh nào đang hoạt động</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Kết thúc</string>
+    <string name="scene_change_no_end">Ngữ cảnh này không có thời điểm kết thúc, nên không thể dời thời điểm kết thúc.</string>
+    <string name="scene_change_end_not_later">Thời điểm kết thúc mới phải muộn hơn hiện tại.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Đang diễn ra</string>
+    <string name="scene_ongoing_needs_end">Ngữ cảnh đang diễn ra cần có thời điểm kết thúc.</string>
+    <string name="scene_ongoing_other_started">Một ngữ cảnh khác đã bắt đầu trước, nên không có gì thay đổi.</string>
+    <string name="scene_ongoing_summary">Thay đổi tỷ lệ phần trăm cấu hình, mục tiêu hoặc SMB trong một thời gian</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Áp dụng</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Bắt đầu</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Cho đến khi bạn kết thúc</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Không</string>
     <string name="scene_some_reverts_failed">Một số hành động hoàn tác thất bại</string>
     <string name="scene_no_profile_store">Không có kho cấu hình khả dụng</string>
     <string name="scene_no_actions">Ngữ cảnh không có hành động nào</string>
@@ -424,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Thiết bị chính đã tắt điều khiển từ xa. Chức năng điều khiển ngữ cảnh sẽ hoạt động trở lại khi tính năng này được bật lại trên thiết bị chính.</string>
     <string name="master_offline_banner">Không thể kết nối với thiết bị chính. Không thể chỉnh sửa cho đến khi kết nối được khôi phục.</string>
     <string name="master_control_disabled_banner">Thiết bị chính đã tắt điều khiển từ xa. Việc chỉnh sửa bị vô hiệu hóa cho đến khi tính năng này được bật lại trên thiết bị chính.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Chế độ đơn giản đang bật, nên một số cài đặt bị ẩn. Bạn có thể tắt chế độ này trong mục %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Chỉ đọc</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Bữa ăn</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Người chăm sóc</string>
@@ -441,6 +456,7 @@
     <string name="clientcontrol_action_cancel_temp_target">Hủy mục tiêu tạm thời</string>
     <string name="clientcontrol_action_activate_scene">Kích hoạt ngữ cảnh “%1$s”</string>
     <string name="clientcontrol_action_deactivate_scene">Kết thúc ngữ cảnh</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Thay đổi ngữ cảnh “%1$s”</string>
     <string name="clientcontrol_action_update_settings">Cập nhật cài đặt</string>
     <string name="clientcontrol_action_deliver_bolus">Tiêm liều bolus</string>
     <string name="clientcontrol_action_eat_reminder">Thay đổi nhắc nhở ăn uống</string>
@@ -699,6 +715,7 @@
     <string name="uel_running_mode_updarted">ĐÃ CẬP NHẬT CHẾ ĐỘ THỂ DỤC</string>
     <string name="uel_scene_activated">ĐÃ KÍCH HOẠT NGỮ CẢNH</string>
     <string name="uel_scene_deactivated">ĐÃ TẮT NGỮ CẢNH</string>
+    <string name="uel_scene_changed">ĐÃ THAY ĐỔI NGỮ CẢNH</string>
     <string name="uel_remote_config_changed">CẤU HÌNH TỪ XA ĐÃ THAY ĐỔI</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Giá trị dưới của mục tiêu tạm thời</string>
@@ -714,6 +731,7 @@
     <string name="no_profile_selected">Chưa chọn hồ sơ</string>
     <string name="missing_profile_name">Thiếu tên cấu hình</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s bản sao</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s bản sao %2$d</string>
     <string name="profile_not_saved_activate">Cấu hình điều trị chưa được lưu. Vui lòng lưu trước khi kích hoạt.</string>
     <string name="profile_basal_not_compatible_with_pump">Tỷ lệ liều nền không tương thích với máy bơm hiện tại và không thể được kích hoạt. Hãy giảm tỷ lệ phần trăm hoặc điều chỉnh tỷ lệ liều nền.</string>
     <string name="profile_basal_below_pump_minimum">Tốc độ liều nền thấp hơn mức tối thiểu của bơm hiện tại nên không thể kích hoạt. Hãy tăng tỷ lệ phần trăm hoặc điều chỉnh tốc độ liều nền.</string>
@@ -887,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Đã xuất cài đặt</string>
     <string name="export_result_message_failed">Xuất cài đặt THẤT BẠI!</string>
+    <string name="export_result_message_cloud_failed">Đã xuất cài đặt cục bộ, nhưng xuất lên lưu trữ đám mây THẤT BẠI!</string>
+    <string name="export_result_message_local_failed">Đã xuất cài đặt lên lưu trữ đám mây, nhưng xuất cục bộ THẤT BẠI!</string>
     <string name="export_result_message_about_to_expire">Đã xuất cài đặt: mật khẩu sắp hết hạn. Vui lòng xuất thủ công và nhập lại mật khẩu.</string>
     <string name="export_result_message_expired">Đã hủy xuất cài đặt: mật khẩu đã hết hạn. Vui lòng xuất thủ công và nhập lại mật khẩu!</string>
     <string name="export_result_message_disabled">Cảnh báo (tự động hoá): Xuất cài đặt chưa được bật!</string>
@@ -1076,6 +1096,7 @@
     <string name="label_fat_g">Chất béo (g)</string>
     <string name="label_protein_g">Chất đạm (g)</string>
     <string name="label_energy_kj">Năng lượng (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Thiết bị chính không có món ăn %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Cài đặt nhật ký</string>
     <string name="resettodefaults">Đặt lại về mặc định</string>

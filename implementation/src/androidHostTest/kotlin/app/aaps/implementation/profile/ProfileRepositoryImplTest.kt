@@ -13,6 +13,7 @@ import app.aaps.core.objects.extensions.singleTargetBlock
 import app.aaps.core.objects.extensions.toJsonArray
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import java.util.TimeZone
+import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Covers [ProfileRepositoryImpl.reorder] — the commit path behind the profile carousel's sort mode.
@@ -634,5 +635,16 @@ class ProfileRepositoryImplTest : TestBaseWithProfile() {
         sut.loadFromNs(getValidProfileStore())
 
         assertThat(sut.revision.value).isGreaterThan(revisionBefore)
+    }
+
+    @Test
+    fun `every clone gets a name of its own`() = runTest {
+        whenever(rh.gs(CoreUiR.string.profile_clone_name)).thenReturn("%1\$s copy")
+        whenever(rh.gs(CoreUiR.string.profile_clone_name_numbered)).thenReturn("%1\$s copy %2\$d")
+        val sut = sutWith("A")
+
+        repeat(3) { assertThat(sut.clone(0).isSuccess).isTrue() }
+
+        assertThat(sut.names()).containsExactly("A", "A copy", "A copy 2", "A copy 3").inOrder()
     }
 }

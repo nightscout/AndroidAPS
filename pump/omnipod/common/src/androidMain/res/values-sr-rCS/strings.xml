@@ -167,6 +167,26 @@
     <string name="omnipod_common_less_than_a_minute_ago">Pre manje od jednog minuta</string>
     <string name="omnipod_common_composite_time">%1$s i %2$s</string>
     <string name="omnipod_common_time_ago">pre %1$s</string>
+    <plurals name="omnipod_common_minutes">
+        <item quantity="one">%1$d minut</item>
+        <item quantity="few">%1$d minuta</item>
+        <item quantity="other">%1$d minuta</item>
+    </plurals>
+    <plurals name="omnipod_common_hours">
+        <item quantity="one">%1$d sat</item>
+        <item quantity="few">%1$d sata</item>
+        <item quantity="other">%1$d sati</item>
+    </plurals>
+    <plurals name="omnipod_common_days">
+        <item quantity="one">%1$d dan</item>
+        <item quantity="few">%1$d dana</item>
+        <item quantity="other">%1$d dana</item>
+    </plurals>
+    <plurals name="omnipod_common_pod_alerts">
+        <item quantity="one">Pod alarm: %1$s</item>
+        <item quantity="few">Pod alarmi: %1$s</item>
+        <item quantity="other">Pod alarmi: %1$s</item>
+    </plurals>
     <string name="omnipod_common_overview_pod_hard_end_date">Konačni kraj Pod-a</string>
     <string name="omnipod_common_overview_pod_hard_end_value" comment="%1$s=date and time when the pod stops delivering insulin, %2$s=time left until then. Example: 21.10.2026 18:34 (17m remaining)">%1$s (%2$s)</string>
     <!-- Omnipod - History -->

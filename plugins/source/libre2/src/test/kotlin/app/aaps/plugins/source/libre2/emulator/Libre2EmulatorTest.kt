@@ -191,6 +191,25 @@ class Libre2EmulatorTest {
         assertThat(emulator.reachable(uid)).isTrue()
     }
 
+    /** No link and no frame while the phone's Bluetooth is off. */
+    @Test
+    fun bluetoothOffSendsNothing() {
+        val emulator = emulator()
+        emulator.pair()
+        val uid = emulator.tagId()
+        assertThat(emulator.bluetoothOn).isTrue()
+
+        assertThat(emulator.control.setBluetoothOn(false)).isTrue()
+        assertThat(emulator.bluetoothOn).isFalse()
+        assertThat(emulator.reachable(uid)).isFalse()
+        val given = emulator.control.state().readings.size
+        now += 3 * minute
+        assertThat(emulator.control.state().readings).hasSize(given)
+
+        assertThat(emulator.control.setBluetoothOn(true)).isTrue()
+        assertThat(emulator.reachable(uid)).isTrue()
+    }
+
     @Test
     fun aBrokenLinkEndsOnce() {
         val emulator = emulator()

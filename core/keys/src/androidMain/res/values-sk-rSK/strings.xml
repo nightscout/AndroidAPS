@@ -123,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Ciferník nainštalovaný v hodinkách</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Ciferník s komplikáciami</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Vlastný ciferník</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Ciferník Prehľad</string>
     <string name="pref_title_wear_notify_on_smb">Upozorniť na SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Odosielať oznámenia na hodinky, keď je podané SMB.</string>
     <string name="pref_title_wear_broadcast_data">Odosielať dáta na hodinky</string>

@@ -16,6 +16,9 @@ internal interface G7LinkPhone {
     fun onExtraData(payload: ByteArray)
     fun onControl(payload: ByteArray)
     fun onBackfill(payload: ByteArray)
+
+    /** The link has ended. @param status what Android gives for that end */
+    fun onEnd(status: Int)
 }
 
 /**
@@ -29,10 +32,6 @@ internal class G7SensorLink(
 ) {
 
     private val login = G7SensorLogin(sensor, phone) { end(STATUS_SLOT_REFUSED) }
-
-    /** The phone turned the notifications of the characteristic on. Without that, nothing sent there arrives. */
-    private var controlOn = false
-    private var backfillOn = false
 
     private var lastTrafficMs = clock.elapsedMs()
     private var servedReadingMs: Long? = null
@@ -58,6 +57,7 @@ internal class G7SensorLink(
         if (downStatus != null) return
         downStatus = status
         sensor.linkEnded(servedReadingMs)
+        phone.onEnd(status)
     }
 
     fun writeAuthentication(payload: ByteArray) {
@@ -68,16 +68,6 @@ internal class G7SensorLink(
     fun writeExtraData(payload: ByteArray) {
         traffic()
         login.onExtraData(payload)
-    }
-
-    fun turnControlOn() {
-        traffic()
-        controlOn = true
-    }
-
-    fun turnBackfillOn() {
-        traffic()
-        backfillOn = true
     }
 
     /** The system has made the bond. */
@@ -95,26 +85,26 @@ internal class G7SensorLink(
         when (read(payload, at = 0, size = 1)) {
             GLUCOSE           -> {
                 servedReadingMs = sensor.lastReading()?.atMs
-                answer(EmulatedCgmRequest.READING) { sendControl(G7SensorMessages.glucose(sensor)) }
+                answer(EmulatedCgmRequest.READING) { phone.onControl(G7SensorMessages.glucose(sensor)) }
             }
 
             CALIBRATE         -> {
                 val glucose = read(payload, at = 1, size = 2) ?: return
                 val time = read(payload, at = 3, size = 4) ?: return
                 val taken = sensor.calibrate(glucose, time)
-                answer(EmulatedCgmRequest.CALIBRATION) { sendControl(G7SensorMessages.calibration(taken)) }
+                answer(EmulatedCgmRequest.CALIBRATION) { phone.onControl(G7SensorMessages.calibration(taken)) }
             }
 
-            CALIBRATION_STATE -> sendControl(G7SensorMessages.calibrationState(sensor))
+            CALIBRATION_STATE -> phone.onControl(G7SensorMessages.calibrationState(sensor))
             // UNVERIFIED whether the sensor ignores other requests after the backfill too, so it still answers them.
-            SESSION_INFO      -> if (backfillSentMs == null && !sensor.ignoresSensorInfo) sendControl(G7SensorMessages.sensorInfo(sensor.kind))
+            SESSION_INFO      -> if (backfillSentMs == null && !sensor.ignoresSensorInfo) phone.onControl(G7SensorMessages.sensorInfo(sensor.kind))
 
             BACKFILL          -> {
                 val from = read(payload, at = 1, size = 4) ?: return
                 val to = read(payload, at = 5, size = 4) ?: return
                 answer(EmulatedCgmRequest.HISTORY) {
-                    sendControl(G7SensorMessages.BACKFILL_STARTS)
-                    if (backfillOn) sensor.history(from, to).forEach { phone.onBackfill(G7SensorMessages.backfill(sensor, it)) }
+                    phone.onControl(G7SensorMessages.BACKFILL_STARTS)
+                    sensor.history(from, to).forEach { phone.onBackfill(G7SensorMessages.backfill(sensor, it)) }
                     backfillSentMs = clock.elapsedMs()
                 }
             }
@@ -128,11 +118,8 @@ internal class G7SensorLink(
         Fault.LINK_LOST   -> end(STATUS_TIMEOUT)
     }
 
-    private fun sendControl(message: ByteArray) {
-        if (controlOn) phone.onControl(message)
-    }
-
-    private fun traffic() {
+    /** The phone did something on the link, so it is not quiet. */
+    fun traffic() {
         lastTrafficMs = clock.elapsedMs()
     }
 

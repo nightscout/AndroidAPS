@@ -75,6 +75,11 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     /** Glucose set by a test from a time on: time to mg/dL, or null for the emulator's own curve again. */
     private val glucose = TreeMap<Long, Int?>()
     private var outOfRange = false
+
+    /** The Bluetooth of the phone, for the emulated link and for the Libre 2 screen. */
+    @Volatile internal var bluetoothOn = true
+        private set
+
     private var loseNextFrame = false
     private var breakNextFrame = false
     private var sendNow = false
@@ -145,7 +150,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     /** Whether a link to [uid] can be up now. */
     internal fun reachable(uid: ByteArray): Boolean = synchronized(lock) {
         val s = sensor
-        !outOfRange && s.uid.contentEquals(uid) && s.activated && minuteOf(s, clock()) < WEAR_MINUTES
+        !outOfRange && bluetoothOn && s.uid.contentEquals(uid) && s.activated && minuteOf(s, clock()) < WEAR_MINUTES
     }
 
     /** The next frame for a link that last got [lastMinute], or null when there is none yet. */
@@ -203,6 +208,8 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         override fun setGlucose(mgdl: Int?): Boolean = synchronized(lock) { glucose[clock()] = mgdl; save(); true }
 
         override fun setOutOfRange(outOfRange: Boolean): Boolean = synchronized(lock) { this@Libre2Emulator.outOfRange = outOfRange; true }
+
+        override fun setBluetoothOn(on: Boolean): Boolean = synchronized(lock) { bluetoothOn = on; true }
 
         // A Libre 2 sends a frame each minute by itself. Only the reading has an "answer" that can be lost.
         override fun loseAnswer(request: EmulatedCgmRequest): Boolean = synchronized(lock) {

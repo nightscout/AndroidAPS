@@ -1,6 +1,5 @@
 package app.aaps.plugins.dexcomg7.emulator
 
-import app.aaps.core.interfaces.concurrent.sleepBlocking
 import kotlin.time.Clock
 
 /**
@@ -10,12 +9,10 @@ import kotlin.time.Clock
  * A parameter, because the Android clocks do nothing in a unit test.
  *
  * @param nowMs milliseconds since the epoch
- * @param elapsedMs the clock the driver reads for the age of an advertisement (`G7ScanResult.seenElapsedMs`). On
- *   Android that is `SystemClock.elapsedRealtime()`.
- * @param sleep blocks the thread for some milliseconds
+ * @param elapsedMs a clock that nobody can set, for the times within one link. On Android that is
+ *   `SystemClock.elapsedRealtime()`.
  */
 class G7EmulatorClock(
     val elapsedMs: () -> Long,
     val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-    val sleep: (Long) -> Unit = ::sleepBlocking,
 )

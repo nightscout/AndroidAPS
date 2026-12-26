@@ -82,10 +82,13 @@ object Libre2Bindings {
         else Libre2LinkFactory { listener -> Libre2BleManager(context.applicationContext, listener) }
     }
 
-    /** An emulated sensor needs no radio. A phone that does not tell its state counts as on, as in the Dexcom G7 driver. */
+    /**
+     * An emulated sensor needs no radio: the emulator has a Bluetooth switch of its own, for the tests. A phone that does
+     * not tell its state counts as on, as in the Dexcom G7 driver.
+     */
     @Provides
     fun bluetoothState(host: Libre2EmulatorHost, context: Context): Libre2BluetoothState = Libre2BluetoothState {
-        host.emulator != null || context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
+        host.emulator?.bluetoothOn ?: (context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false)
     }
 
     @Provides

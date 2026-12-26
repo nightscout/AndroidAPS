@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">إنشاء إعلانات عند الحاجة إلى الكربوهيدرات</string>
     <string name="pref_title_ns_slow_sync">استخدام المزامنة البطيئة</string>
     <string name="pref_title_ns_allow_client_control">السماح بالتحكم من العميل</string>
+    <string name="pref_summary_ns_allow_client_control">السماح للعملاء المقترنين بإرسال أوامر موقّعة عبر Nightscout. عطّل هذا الخيار لإيقافهم دون إزالتهم. أثناء تفعيله، يُبقي هذا الهاتف اتصال WebSocket مع Nightscout مفتوحًا، مما يستهلك المزيد من البطارية.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">واي فاي فقط</string>
     <string name="pref_title_openhumans_charging_only">أثناء الشحن فقط</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">واجهة الساعة المثبتة على الساعة</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">واجهة ساعة بعناصر (Complications)</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">واجهة ساعة مخصصة</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">واجهة ساعة النظرة العامة</string>
     <string name="pref_title_wear_notify_on_smb">الإشعار عند إعطاء الجرعات التصحيحية الصغيرة SMB</string>
     <string name="pref_summary_wear_notify_on_smb">إرسال إشعارات إلى الساعة عند إعطاء الجرعات التصحيحية الصغيرة SMB.</string>
     <string name="pref_title_wear_broadcast_data">بث البيانات إلى الساعة</string>

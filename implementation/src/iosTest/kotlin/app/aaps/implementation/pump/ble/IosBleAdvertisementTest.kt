@@ -2,6 +2,7 @@ package app.aaps.implementation.pump.ble
 
 import app.aaps.core.interfaces.pump.ble.BleUuid
 import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.ScanFilter
 import platform.CoreBluetooth.CBAdvertisementDataLocalNameKey
 import platform.CoreBluetooth.CBAdvertisementDataManufacturerDataKey
 import platform.CoreBluetooth.CBAdvertisementDataServiceDataKey
@@ -34,6 +35,17 @@ class IosBleAdvertisementTest {
         assertEquals(listOf(BleUuid.of("fff0")), advertisement.serviceUuids)
         assertContentEquals(byteArrayOf(0x11, 0x22, 0x33), advertisement.manufacturerData[0x4779])
         assertContentEquals(byteArrayOf(7), advertisement.serviceData[BleUuid.of("fff1")])
+    }
+
+    /** iOS runs one scan for the app. It must find what each of the running scans wants, also the one that names no service. */
+    @Test
+    fun theOneScanLooksForTheServicesOfAllTheScans() {
+        val sensor = ScanFilter(services = listOf(BleUuid.of("febc")))
+        val pump = ScanFilter(services = listOf(BleUuid.of("fff0"), BleUuid.of("febc")))
+
+        assertEquals(listOf(BleUuid.of("febc")), servicesForAll(listOf(sensor)))
+        assertEquals(listOf(BleUuid.of("febc"), BleUuid.of("fff0")), servicesForAll(listOf(sensor, pump)))
+        assertEquals(emptyList(), servicesForAll(listOf(sensor, ScanFilter(namePrefix = "PUMP"))))
     }
 
     @Test

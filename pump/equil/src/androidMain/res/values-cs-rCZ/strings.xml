@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
+    <string name="equil_pump_description">Patch pumpa Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">Základní bazál</string>
     <string name="equil_dressing">Vyměnit zásobník</string>
@@ -130,6 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">Obnovit podávání inzulínu</string>
     <string name="equil_common_wizard_exit_confirmation_text">Dosud jste nedokončili všechny kroky. Jste si jisti, že chcete skončit?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Odejít</string>
+    <string name="equil_not_supported">AAPS nepodporuje tuto pumpu nebo verzi jejího firmwaru</string>
+    <string name="equil_password_tips">Volitelně nastavte heslo pro párování s pumpou Equil. Toto heslo bude v budoucnu potřeba i pro zrušení párování, proto si ho dobře zapamatujte. Pravidlo pro heslo: musí mít 4 znaky vybrané z ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Nastavit heslo pro párování</string>
     <string name="equil_hint1">Po připojení pumpy k základně zvolte, zda chcete vyprázdnit vzduch z vnitřní jehly.</string>
     <string name="equil_unbind">Zrušit párování zařízení</string>

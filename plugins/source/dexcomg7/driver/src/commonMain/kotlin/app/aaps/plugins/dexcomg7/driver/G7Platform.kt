@@ -1,28 +1,28 @@
 package app.aaps.plugins.dexcomg7.driver
 
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.plugins.dexcomg7.driver.gatt.G7CentralGattClient
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
 import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
+import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
 import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
 import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
+import app.aaps.plugins.dexcomg7.driver.scan.G7CentralScanner
+import app.aaps.plugins.dexcomg7.driver.scan.G7ScanLimit
+import app.aaps.plugins.dexcomg7.driver.session.G7BleSessionCyclePolicy
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
 import app.aaps.plugins.dexcomg7.driver.session.G7WakeAlarm
 
 /**
  * Everything the driver needs from the phone it is running on.
  *
- * This used to be an Android `Context` handed to `G7CgmDriver.setContext`. A `Context` is four
- * different favours rolled into one - a private key-value file, an LE scanner, a GATT stack and a
- * wake lock - and only the first of those means anything on a second platform. So the favours are
- * named here instead, and each platform answers the four it can answer.
+ * The driver gets it once, in [G7CgmDriver.attach], and keeps it as long as it lives: a session is rebuilt on every
+ * reconnect and needs a new [gattClient] each time.
  *
- * The driver asks for these once, in [G7CgmDriver.attach], and keeps the platform for as long
- * as it lives: a session is rebuilt on every reconnect and needs a fresh GATT client each time.
- *
- * ⚠️ Nothing here may return something that pretends to work. A platform that cannot honour one of
- * these says so - [cpuLease] returns a lease that hands back null, and a GATT client refuses the
- * calls it cannot make. A CGM that quietly reports nothing is read by the dosing engine as "no
- * glucose", which is not the same as a reading.
+ * ⚠️ Nothing here may return something that pretends to work. A platform that cannot do one of these says so:
+ * [cpuLease] returns a lease that hands back null. A CGM that quietly reports nothing is read by the dosing engine as
+ * "no glucose", which is not the same as a reading.
  */
 interface G7Platform {
 
@@ -34,11 +34,26 @@ interface G7Platform {
      */
     fun sensorPrefs(fileName: String): G7SensorPrefs
 
-    /** The LE scanner for [slot], ranking what it hears against [hint]. */
-    fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner
+    /** The phone's Bluetooth, or the emulated sensors. */
+    val central: BleCentral
 
-    /** A fresh GATT client for one connection attempt, honouring the quirks in [profile]. */
-    fun gattClient(profile: OemDeviceProfile): G7GattClient
+    /** The waits that suit this phone. A watch does not ask, it has its own. */
+    fun phoneProfile(): OemDeviceProfile = DeviceProfileRegistry.resolve()
+
+    /** The system's limit on scan starts, or null where there is none. */
+    val scanLimit: G7ScanLimit? get() = null
+
+    /** The status of a link that the sensor closed itself: 19 on Android, also in the emulator, and 7 on iOS. */
+    val sensorClosedStatus: Int get() = G7BleSessionCyclePolicy.GATT_STATUS_PEER_TERMINATED
+
+    /** What else the phone's radio does now (a car kit, a headset), for the log line of a lost link. */
+    fun radioNote(): String = ""
+
+    /** The scanner for [slot], ranking what it hears against [hint]. */
+    fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner = G7CentralScanner(central, hint, slot, scanLimit)
+
+    /** A new client for one session, with the waits of [profile]. */
+    fun gattClient(profile: OemDeviceProfile): G7GattClient = G7CentralGattClient(central, profile, ::radioNote)
 
     /** Keeps the processor awake while [slot] connects and authenticates. */
     fun cpuLease(slot: String): G7CpuLease

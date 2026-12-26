@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Blokirano zbog opcija punjenja</string>
     <string name="blocked_by_connectivity">Blokirano zbog opcija povezivanja</string>
     <string name="no_connectivity">Nema veze</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s nije podržan. Ažurirajte Nightscout na %2$s ili noviju verziju.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Ovlašćeni klijenti</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout je podešen i telefon je uparen. Glavni uređaj ga prikazuje kao aktivnog kada se poveže.</string>
     <string name="client_setup_done_ns_only">Nightscout je podešen. Da biste sa ovog telefona upravljali glavnim uređajem, uparite i njega.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS sada koristi Nightscout na nov način. Ovaj telefon samo otprema podatke u Nightscout. Više ne prihvata tretmane, privremene ciljeve ni promene profila koji su uneti u Nightscout-u ili iz drugih aplikacija. Za promene sa drugog telefona koristite AAPSClient sa upravljanjem sa klijenta (podešavanja NSClient-a → Daljinsko upravljanje → Dozvoli upravljanje sa klijenta). Puna sinhronizacija preuzima samo podatke koje je upisao AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS sada koristi Nightscout na nov način. Promene napravljene u ovoj aplikaciji stižu do glavnog uređaja samo preko upravljanja sa klijenta. Uparite ovaj telefon sa glavnim uređajem (Upravljanje → Upari sa glavnim uređajem) i na glavnom uređaju uključite „Dozvoli upravljanje sa klijenta“.</string>
     <string name="clientcontrol_orphan_notification">Glavni AAPS više ne prepoznaje ovaj uređaj. Otvorite Upravljanje → Upari sa glavnim uređajem da biste ga ponovo uparili.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Puna sinhronizacija</string>
     <string name="full_sync_comment">Potpuna sinhronizacija? Može da traje mnogo sati, a dok se ne završi nećete videti nove podatke u NS-u.</string>
     <string name="ns_alarm_options">Opcije alarma</string>
+    <string name="ns_alarms_need_websocket">Radi samo kada je upravljanje sa klijenta uključeno ili je Nightscout izvor GUK-a. Samo tada telefon održava WebSocket vezu sa Nightscout-om.</string>
     <string name="ns_remote_control_options">Daljinsko upravljanje</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Ako je uključeno, otpremanje ide na test servere umesto na redovne</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Podešavanja prilagođenog Watchface-a</string>
     <string name="wear_custom_watchface">Prilagođeni Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instaliranje…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Sat prikazuje Watchface sa komplikacijama. Izaberite Prilagođeni watchface da biste videli %1$s na satu.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Na satu</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Ažurirajte AAPS na satu da biste koristili ovaj watchface</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Koristi na satu</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Watchface koji učitate ispod. Izaberite dizajn iz zajednice ili napravite svoj. Ne može da se menja na satu.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Svi vaši podaci na prvi pogled: grafikon GUK-a, glukoza, IOB, COB, bazal i drugo na mestima za AAPS komplikacije.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Jednostavan i lak za čitanje, kao AAPS Pregled: krug GUK-a, IOB, COB i šta petlja radi sa insulinom.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Na satu se prikazuje %1$s. Izaberite „Prilagođeni watchface“ da biste na satu videli %2$s.</string>
     <string name="wear_pushed_watchface_confirm_title">Da li želite da promenite watchface na satu?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s će zameniti %2$s na satu.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s će zameniti %2$s na satu. Komplikacije koje ste promenili u uređivaču watchface-a vraćaju se na podrazumevane.</string>
@@ -247,7 +257,7 @@
     <string name="smscommunicator_temptarget_with_code">Da biste postavili privremeni cilj %1$s, odgovorite kodom %2$s</string>
     <string name="smscommunicator_temptarget_cancel">Da biste otkazali privremeni cilj, odgovorite kodom %1$s</string>
     <string name="smscommunicator_stops_ns_with_code">Da biste isključili SMS uslugu na daljinu, odgovorite kodom %1$s.\n\nImajte na umu da ćete moći ponovo da je uključite samo direktno sa glavnog pametnog telefona sa AAPS-om.</string>
-    <string name="smscommunicator_stopped_sms">SMS usluga na daljinu je zaustavljen. Da bi je ponovo aktivirali, koristite AAPS na glavnom pametnom telefonu.</string>
+    <string name="smscommunicator_stopped_sms">SMS usluga na daljinu je zaustavljena. Da biste je ponovo aktivirali, koristite AAPS na glavnom pametnom telefonu.</string>
     <string name="smscommunicator_calibration_reply_with_code">Da biste poslali kalibraciju %1$.2f, odgovorite kodom %2$s</string>
     <string name="smscommunicator_bolus_failed">Bolus nije uspeo. Proverite stvarno stanje pre slanja nove komande!</string>
     <string name="smscommunicator_bolus_delivered">Bolus %1$.2f J je uspešno isporučen</string>
@@ -264,7 +274,7 @@
     <string name="smscommunicator_reconnect">Pumpa je ponovo povezana</string>
     <string name="smscommunicator_remote_command_not_allowed">Daljinska komanda nije dozvoljena</string>
     <string name="smscommunicator_remote_command_not_possible">Daljinska komanda nije moguća</string>
-    <string name="smscommunicator_remote_bolus_not_allowed">Daljinski bolus nije dostupan. Pokušaj ponovo kasnije.</string>
+    <string name="smscommunicator_remote_bolus_not_allowed">Daljinski bolus nije dostupan. Pokušajte ponovo kasnije.</string>
     <string name="smscommunicator_basal_reply_with_code">Da biste pokrenuli bazal %1$.2f J/h na %2$d min, odgovorite kodom %3$s</string>
     <string name="smscommunicator_profile_reply_with_code">Da biste promenili profil na %1$s %2$d%%, odgovorite kodom %3$s</string>
     <string name="smscommunicator_extended_reply_with_code">Da biste pokrenuli produženi bolus %1$.2f J na %2$d min, odgovorite kodom %3$s</string>

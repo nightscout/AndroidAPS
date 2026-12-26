@@ -131,6 +131,7 @@
     <string name="taskname">Tên tác vụ</string>
     <string name="edit_short">SỬA</string>
     <string name="preconditions">Điều kiện cần trước:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Đã dừng, hiện không đúng: %1$s</string>
     <string name="user_action">Thao tác người dùng</string>
     <string name="system_automation">Tự động hóa hệ thống</string>
     <string name="run_automations">Chạy các tự động hóa</string>

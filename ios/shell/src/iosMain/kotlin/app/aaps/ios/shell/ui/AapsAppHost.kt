@@ -64,7 +64,7 @@ import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.rememberOwnViewModelStoreOwner
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.utils.gitRemoteShort
-import app.aaps.implementation.lifecycle.IosBackgroundTime
+import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
 import app.aaps.implementation.lifecycle.IosProtectionLifecycle
 import app.aaps.implementation.logging.AAPSLoggerIos
 import app.aaps.implementation.plugin.IosPermissionState

@@ -62,6 +62,16 @@
     <!-- RileyLink - Preferences -->
     <string name="riley_link_show_battery_level">Prikaži nivo baterije koji prijavljuju OrangeLink/EmaLink/DiaLink</string>
     <string name="riley_link_show_battery_level_summary">NE RADI sa originalnim RileyLink-om. Možda neće raditi ni sa drugim RileyLink alternativama.</string>
+    <plurals name="duration_days">
+        <item quantity="one">%1$d dan</item>
+        <item quantity="few">%1$d dana</item>
+        <item quantity="other">%1$d dana</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%1$d sat</item>
+        <item quantity="few">%1$d sata</item>
+        <item quantity="other">%1$d sati</item>
+    </plurals>
     <string name="orange_use_scanning_level">Koristi skeniranje</string>
     <string name="orange_use_scanning_level_summary">Skeniranje pre povezivanja sa OrangeLink-om trebalo bi da poboljša vezu (može se koristiti i sa drugim RileyLink klonovima, ako je potrebno)</string>
     <string name="rileylink_pair">Upari RileyLink</string>

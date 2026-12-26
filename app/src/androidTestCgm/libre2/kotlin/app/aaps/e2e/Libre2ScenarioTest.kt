@@ -88,7 +88,16 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
      * it. A quarter hour in a longer gap comes from the history 17 minutes later: `Libre2ManagerStoringTest` has that.
      */
     @Test
-    override fun outOfRangeAndBackFillsTheGap() {
+    override fun outOfRangeAndBackFillsTheGap() =
+        missMinutes { missing -> check(scenario.control.setOutOfRange(missing)) { "The emulator cannot be out of range" } }
+
+    /** As [outOfRangeAndBackFillsTheGap], but the phone's Bluetooth is off. */
+    @Test
+    override fun bluetoothOffAndOn() =
+        missMinutes { missing -> check(scenario.control.setBluetoothOn(!missing)) { "The emulator cannot switch Bluetooth off" } }
+
+    /** @param miss with true, the phone gets nothing from the sensor until it is called with false */
+    private fun missMinutes(miss: (Boolean) -> Unit) {
         scenario.bringUp()
         scenario.pair()
         scenario.awaitNewReading()
@@ -96,9 +105,9 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
         val emulator = Libre2UnderTest.emulator()
 
         val last = emulator.sensorMinute()
-        check(scenario.control.setOutOfRange(true)) { "The emulator cannot be out of range" }
+        miss(true)
         scenario.awaitTrue("the sensor measures two minutes the phone does not get", MINUTES_3_MS) { emulator.sensorMinute() >= last + MISSED + 1 }
-        scenario.control.setOutOfRange(false)
+        miss(false)
 
         scenario.awaitTrue("frames after the gap", MINUTES_5_MS) { emulator.sensorMinute() >= last + MISSED + AFTER_MINUTES }
         scenario.awaitNewReading()

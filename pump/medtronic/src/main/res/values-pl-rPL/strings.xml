@@ -48,7 +48,7 @@
     <string name="medtronic_error_pump_incorrect_basal_profile_selected">Profil bazowy ustawiony na pompie nie jest właściwy (musi być STD).</string>
     <string name="medtronic_error_pump_wrong_tbr_type_set">Ustawiony na pompie typ dawki tymczasowej jest niewłaściwy (musi być całkowity - Absolute).</string>
     <string name="medtronic_error_pump_wrong_max_bolus_set">Ustawiony na pompie typ Bolus Maksymalny jest niewłaściwy (musi być %1$.2f).</string>
-    <string name="medtronic_error_pump_wrong_max_basal_set">Ustawiony na pompie typ Bolus Maksymalny jest niewłaściwy (musi być %1$.2f).</string>
+    <string name="medtronic_error_pump_wrong_max_basal_set">Ustawiona na pompie maksymalna dawka bazowa jest niewłaściwa (musi być %1$.2f).</string>
     <string name="medtronic_error_operation_not_possible_no_configuration">To działanie nie jest możliwe.\n\n Musisz skonfigurować pompę Medtronic Pump, przed uruchomieniem tego działania.</string>
     <string name="medtronic_error_pump_24h_time_change_requested">Wymagana jest zmiana ustawień czasu na 24h.</string>
     <!-- MDT History -->

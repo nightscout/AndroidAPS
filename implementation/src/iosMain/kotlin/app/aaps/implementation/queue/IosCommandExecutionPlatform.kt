@@ -1,6 +1,6 @@
 package app.aaps.implementation.queue
 
-import app.aaps.implementation.lifecycle.IosBackgroundTime
+import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject

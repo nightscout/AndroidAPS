@@ -8,6 +8,11 @@ Each requirement has an id (B1, D1, E1, ...) so a review, a PR or a test can nam
 **Should** is expected; a driver that does not do it says why. How to build it is in `CGM_DESIGN.md`. This file says
 what has to pass, not how.
 
+**A new driver meets every Must before it is merged, sections K and T2 included.** "Android first, the rest later" does
+not pass: a driver written without `BleCentral` and shared code has to be written twice, and tested on a real
+transmitter twice. Only the drivers named under "Exceptions" are still on the way, and no driver is added to them. A
+source that only receives readings from another app is not a driver: only section B is for it.
+
 ## B. Readings (every BG source)
 
 - **B1 No reading from the future.** A reading more than 2 minutes ahead of the phone is not stored. As the newest
@@ -81,11 +86,17 @@ How the core shows, rings and silences an alert is in `PUMP_DESIGN.md`, section 
 
 ## K. A driver in shared code (KMP)
 
+Must for a new driver. How to do it is in the `kmp-module-flip` skill and in `CGM_DESIGN.md`, section 6. Eversense is the
+example.
+
 - **K1** The driver logic, its screens and its view models are in commonMain; platform work is behind ports, with the
-  Android implementation in androidMain.
+  Android implementation in androidMain. The decoding of the readings and the login are driver logic: they are Kotlin,
+  not a native library, which would need a build of its own for each platform.
 - **K2** A platform without the driver's ports has no such driver: the driver is registered by a binding container
-  that each platform includes.
-- **K3** The driver's shared tests run on iOS (`.github/workflows/ios-ci.yml`).
+  that each platform includes. A port that iOS does not have yet (NFC, for example) keeps the driver out of the iOS app.
+  It does not excuse K1, K3 or T2.
+- **K3** The driver's shared code builds for iOS and its shared tests run there (`.github/workflows/ios-ci.yml`), also
+  while the iOS app does not have the driver (K2).
 
 ## E. Emulator (in the tree, next to the driver)
 
@@ -113,8 +124,7 @@ Each scenario also checks that AAPS stored only what the transmitter gave out: t
 - **S2** Readings: `outOfRangeAndBackFillsTheGap`. Not built: `aReadingFromTheFutureIsNotStored` and
   `aTransmitterClockOffIsSet`, for a transmitter that sends times. The first one that does (Eversense) brings them.
 - **S3** The sensor: `aFailedSensorAlertsUntilTheNextOne` (the new sensor is recorded once, at its insertion time).
-- **S4** The link: `aLostAnswerKeepsTheLink`, `aTransmitterThatForgotThePhoneIsPairedAgain`. Not built:
-  `bluetoothOffAndOn`, which needs a driver on `BleCentral` (T2).
+- **S4** The link: `aLostAnswerKeepsTheLink`, `aTransmitterThatForgotThePhoneIsPairedAgain`, `bluetoothOffAndOn`.
 - **S5** The driver itself: `aDriverReloadKeepsTheTransmitter`, `aSourceSwitchedAwayAndBackKeepsTheTransmitter`.
 - **S6** Alarms: `aFailedSensorAlertsUntilTheNextOne`, `aDroppedAlarmIsResolved`, `aStopResolvesAllAlarms`, and
   `aLowGlucoseIsTheCoresAlarm` (a low reading rings once, from the core's BG alarm, not from the driver).
@@ -137,7 +147,8 @@ Each scenario also checks that AAPS stored only what the transmitter gave out: t
 - **T1** Must: each message seen on a real transmitter is parsed in a unit test with the real bytes, with the date and
   the firmware in a comment.
 - **T2** Must: the driver talks through the shared `BleCentral`, and its emulator is an `EmulatedPeripheral` on
-  `EmulatedBleCentral`. The driver has no Bluetooth code of its own.
+  `EmulatedBleCentral`. The driver has no Bluetooth code of its own: no `BluetoothGatt`, no scanner, no bond receiver.
+  Something the driver needs and `BleCentral` does not have is added to `BleCentral`, for every driver.
 - **T3** Should: the driver against its emulator on the JVM, in virtual time, so the unit run covers the link rules.
 - **T4** Must, with A7: every alarm code of the transmitter has its kind or is a glucose alarm the driver does not
   raise, a kind is protected exactly when one of its codes affects dosing, and it is in the CGM group of its effects
@@ -180,6 +191,10 @@ A requirement that a driver cannot meet stays visible:
 
 A requirement left out silently counts as not passed.
 
+"Not done yet" is not a reason for a new driver. The reason says what about the transmitter, the platform or the available
+hardware makes the requirement impossible. The "not yet" lines below are open work of the drivers named there. Each line
+goes when its driver meets it.
+
 Known exceptions on 2026-11-21 (the Eversense alarm line went on 2026-11-27: it raises through `Alerts` with kinds of
 its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
 
@@ -195,16 +210,22 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
 - **Eversense, R:** only R1 in part, on a test 365 without a sensor (2026-11-21): pairing, sign-in, registration,
   full sync; no readings. Nothing on an E3.
 
-Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-15 (`:plugins:source:dexcomg7:driver`, branch `dexcom`):
+Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-25 (`:plugins:source:dexcomg7`, branch `dexcom`; it is on
+`BleCentral` and in shared code since then, so the T2, D2, K1-K3 and S4 lines went):
 
-- **T2 and D2:** it has its own scanner and GATT client. It does not use `BleCentral` yet.
-- **K1-K3:** Android only. The session code is in commonMain, but no iOS target builds it.
+- **T2, not run with a sensor:** since the driver uses `BleCentral`, it has run only against its emulator: no real
+  sensor on a phone or on the watch.
+- **K2, not run on an iPhone:** the driver is in the iOS app, and its rules for an iPhone (a connect without a time
+  limit, no scan) pass against the emulator (`EmulatedG7OnIPhoneTest`). It has not paired with a real sensor from an
+  iPhone. Not known: whether the iPhone's camera gives the separators (`0x1D`) of the applicator's code. Without them
+  the user types the code.
 - **E2:** the emulator (`:plugins:source:dexcomg7:emulator`) is built from the driver's code and the field logs in its
   comments. Nothing was recorded for it, so all of it is `UNVERIFIED`.
-- **S1:** a G7 has no unpairing. **S2:** it sends the age of a reading, not a time, so its clock cannot be off. **S4:**
-  no `bluetoothOffAndOn` before T2. **S9:** the pre-soak has no scenario. Its switch needs 6 readings (about 30
-  minutes), too long for CI; `DexcomG7UiTest` covers the start of a pre-soak.
-- **T3:** `EmulatedG7DriverTest` and `EmulatedG7LoginTest` run on the real clock, not in virtual time.
+- **S1:** a G7 has no unpairing. **S2:** it sends the age of a reading, not a time, so its clock cannot be off. **S9:**
+  the pre-soak has no scenario. Its switch needs 6 readings (about 30 minutes), too long for CI; `DexcomG7UiTest`
+  covers the start of a pre-soak.
+- **T3:** `EmulatedG7DriverTest`, `EmulatedG7OnIPhoneTest` and `EmulatedG7LoginTest` run on the real clock, not in
+  virtual time.
 - **U1-U6 and C2:** `DexcomG7UiTest` covers U1 with two sensors, and what the overview shows of them. U2-U6 have no test.
 - **A1b:** the watch raises a low alarm of its own with direct-to-watch, only while the phone has sent nothing for 15
   minutes.
@@ -235,17 +256,17 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   (`plugins/source/libre2/src/test/resources/README.md`).
 - **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
   in for that client and the sensor together: `EmulatedLibre2Link` has only one rule of `Libre2BleManager`, the 2
-  refused unlocks before "pairing lost". It waits a fixed 5 seconds before a new link. It has no back-off
-  (`Libre2Backoff`), no wait after a link that this app closed (`Libre2RelinkWait`), no "status 19 after the data
+  refused unlocks before "pairing lost". It waits a fixed 5 seconds before a new link. It takes a new link at once when
+  Bluetooth is on again, and the real one looks every 60 seconds. It has no back-off (`Libre2Backoff`), no wait after a link that this app closed (`Libre2RelinkWait`), no "status 19 after the data
   enable" rule, no count of refused gen 2 logins (`Libre2LoginFailures`) and no wake alarm (`Libre2Timers`,
   `Libre2WakeAlarm`). So the scenarios do not run `Libre2BleManager`, and its rules have only their JVM tests. The gen 2
-  login count and the wake alarm did not run with a real sensor yet. S4 `bluetoothOffAndOn` is not built.
+  login count and the wake alarm did not run with a real sensor yet.
 - **T3:** `Libre2ManagerConsentTest` and `Libre2ManagerStoringTest` run the real `Libre2Manager` against the emulator on
   the JVM: the NFC part, and what is stored from scans and frames. The Bluetooth link is a stub. The JVM tests cover the
   other parts (readings, sensor clock, interval, storing sensor, signal check, expiry, alert rules, store).
 - **K1-K3:** Android only, a plain Android library: NFC and the GATT client have no iOS side. The decoding and the gen 2
   login are Kotlin with no Android in them (`app.aaps.plugins.source.libre2.decoding`), but they are not in commonMain
-  yet, as the other logic. That is later work.
+  yet, as the other logic. That is the next step, before the merge.
 - **E2:** the emulator (`app.aaps.plugins.source.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
   NFC and Bluetooth layouts that xDrip+ and Juggluco document. On 2026-12-15 all of it was checked against a real
   FreeStyle Libre 2 Plus (EU) sensor and matched: the reading each minute and the warm-up, what an NFC scan gives, which
@@ -257,9 +278,10 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
 - **S2 and S4, changed:** a Libre 2 keeps only a short history, so a minute counts as given out only when it was in a
   frame or a scan that reached the phone. `CgmUnderTest.readingsIn` is 8 for a Libre 2, against 30 for the G7 (2.5 hours
   at 5 minutes): the history has one value each quarter hour, so `checkNoGap` can only expect the 8 or more quarter hours
-  that are always in the last 2.5 hours. `outOfRangeAndBackFillsTheGap` and `aLostAnswerKeepsTheLink` are its own
-  versions: the missed minutes stay missing, and the values go on after them. A longer gap gets its quarter hours
-  (`Libre2ManagerStoringTest`). A Libre 2 does not answer a request, so there is no lost history answer.
+  that are always in the last 2.5 hours. `outOfRangeAndBackFillsTheGap`, `bluetoothOffAndOn` (not run yet) and
+  `aLostAnswerKeepsTheLink` are its own versions: the missed minutes stay missing, and the values go on after them. A
+  longer gap gets its quarter hours (`Libre2ManagerStoringTest`). A Libre 2 does not answer a request, so there is no
+  lost history answer.
 - **S6:** the driver raises its alert after 3 bad values in a row, with no other wait.
 - **S7:** `CalibrationMode.AAPS`: a Libre 2 is calibrated in the factory and takes no calibration. Both tests are
   `@Ignore`d with that reason.

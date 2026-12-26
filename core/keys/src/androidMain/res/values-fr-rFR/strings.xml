@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Créer des annonces à partir des glucides requis</string>
     <string name="pref_title_ns_slow_sync">Utiliser la synchro lente</string>
     <string name="pref_title_ns_allow_client_control">Autoriser le contrôle client</string>
+    <string name="pref_summary_ns_allow_client_control">Permet aux clients associés d\'envoyer des commandes signées via Nightscout. Désactivez cette option pour les arrêter sans les supprimer. Quand elle est activée, ce téléphone garde une connexion WebSocket ouverte avec Nightscout, ce qui consomme plus de batterie.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">WiFi uniquement</string>
     <string name="pref_title_openhumans_charging_only">Charge uniquement</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Cadran installé sur la montre</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Cadran des complications</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Cadran personnalisé</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Cadran Aperçu</string>
     <string name="pref_title_wear_notify_on_smb">Notifier en cas de SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Envoyer des notifications à la montre lorsqu\'un SMB est injecté.</string>
     <string name="pref_title_wear_broadcast_data">Diffuser les données à la montre</string>

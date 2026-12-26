@@ -13,7 +13,7 @@ section 7 is a design, not built. The decisions are in section 9.
 | Kind | What it does | Today |
 |---|---|---|
 | Receiver | Another app talks to the sensor. AAPS gets the readings by broadcast, content provider or notification. | xDrip, BYODA, Glimp, Glunovo, Intelligo, Instara, the notification reader and others. Android only. |
-| CGM driver | AAPS talks to the transmitter itself, over Bluetooth. It owns the link, the pairing, the calibration and the alarms. | Eversense E3 and 365. Android and iOS. |
+| CGM driver | AAPS talks to the transmitter itself, over Bluetooth. It owns the link, the pairing, the calibration and the alarms. | Eversense E3 and 365, Dexcom G7 and ONE+. Android and iOS. |
 
 A CGM driver holds the only link the transmitter allows, so the vendor app is stopped while AAPS runs it. **AAPS is
 then the only app that can warn the user**, about the glucose and about the transmitter. This is the main
@@ -212,8 +212,10 @@ See the `kmp-module-flip` skill.
 
 ### What exists (Dexcom G7)
 
-- Emulated sensors behind the driver's own `G7Platform`, as the driver does not use `BleCentral` yet. Several run at the
-  same time, so the pre-soak can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
+- Emulated sensors on `EmulatedBleCentral`, one `EmulatedPeripheral` each. Several run at the same time, so the pre-soak
+  can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
+- The driver's rules differ per phone (`DeviceProfile`). A test gives the emulated phone the rules of an iPhone, so they
+  are tested on every platform.
 - One unpaired sensor of each kind is always near. The pairing code is the last 4 digits of the name. `DX021001` (code
   1001) is a new 15-day sensor and warms up for 62 minutes. `DX022001` (code 2001) is a 10-day sensor that has run for
   3 days and gives readings at once. Each closes the link 3.27 s after its backfill and does not answer 0x52

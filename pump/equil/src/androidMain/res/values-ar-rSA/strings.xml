@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
+    <string name="equil_pump_description">المضخة اللاصقة Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">الأنسولين القاعدي الأساسي</string>
     <string name="equil_dressing">تغيير الخزان</string>
@@ -130,6 +131,8 @@
     <string name="equil_common_overview_button_resume_delivery">استئناف الضخ</string>
     <string name="equil_common_wizard_exit_confirmation_text">لم تقم بإكمال جميع الخطوات بعد. هل أنت متأكد من رغبتك في الخروج؟</string>
     <string name="equil_common_wizard_exit_confirmation_title">خروج</string>
+    <string name="equil_not_supported">لا يدعم AAPS هذه المضخة أو إصدار البرنامج الثابت الخاص بها</string>
+    <string name="equil_password_tips">يمكنك تعيين كلمة مرور للاقتران بمضخة Equil (اختياري). ستستخدم كلمة المرور هذه أيضا لإلغاء الاقتران في المستقبل، لذلك يرجى الحرص على تذكرها. قاعدة كلمة المرور: يجب أن تتكون من 4 أحرف أو أرقام من ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">تعيين كلمة مرور الاقتران</string>
     <string name="equil_hint1">بعد تثبيت المضخة على لوحة القاعدة، حدد ما إذا كنت تريد تفريغ الهواء من الإبرة الغارزة.</string>
     <string name="equil_unbind">إلغاء إقران الجهاز</string>

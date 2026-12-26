@@ -187,7 +187,11 @@ class EmulatedLibre2Link(private val emulator: Libre2Emulator, private val liste
         var lastMinute = -1
         while (scope.isActive) {
             _state.value = Libre2ConnectionState.SCANNING
-            while (!emulator.reachable(sensor.uid)) delay(POLL_MS)
+            while (!emulator.reachable(sensor.uid)) {
+                // With Bluetooth off the real link does not scan. It waits and tries again.
+                _state.value = if (emulator.bluetoothOn) Libre2ConnectionState.SCANNING else Libre2ConnectionState.WAITING
+                delay(POLL_MS)
+            }
             _state.value = Libre2ConnectionState.AUTHENTICATING
             val unlock = listener.gen1UnlockPayload(sensor)?.let(EmulatedLibre2Format::readUnlock)
             if (unlock == null || !emulator.unlock(sensor.uid, unlock.first, unlock.second)) {

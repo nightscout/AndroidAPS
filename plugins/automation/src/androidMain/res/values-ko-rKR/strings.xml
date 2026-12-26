@@ -131,6 +131,7 @@
     <string name="taskname">작업명</string>
     <string name="edit_short">편집</string>
     <string name="preconditions">전제 조건:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">중지됨, 현재 조건이 맞지 않음: %1$s</string>
     <string name="user_action">사용자 동작</string>
     <string name="system_automation">시스템 자동화</string>
     <string name="run_automations">자동화 실행</string>

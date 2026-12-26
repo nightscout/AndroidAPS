@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Blockerad av laddningsinställningar</string>
     <string name="blocked_by_connectivity">Blockerad av anslutningsinställningar</string>
     <string name="no_connectivity">Ingen anslutning</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s stöds inte. Uppdatera Nightscout till %2$s eller senare.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Auktoriserade klienter</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout är konfigurerad och telefonen är parkopplad. Huvudenheten visar telefonen som aktiv när den har anslutit.</string>
     <string name="client_setup_done_ns_only">Nightscout är konfigurerad. För att styra huvudenheten från den här telefonen måste du även parkoppla den.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS använder nu Nightscout på ett nytt sätt. Den här telefonen laddar bara upp data till Nightscout. Den tar inte längre emot behandlingar, tillfälliga målvärden eller profilbyten som matats in i Nightscout eller av andra appar. För att göra ändringar från en annan telefon använder du AAPSClient med klientkontroll (NSClient-inställningar → Fjärrstyrning → Tillåt klientstyrning). Full synkronisering hämtar bara data som AAPS har skrivit.</string>
+    <string name="nsclient_sync_changed_client">AAPS använder nu Nightscout på ett nytt sätt. Ändringar som görs i den här appen når huvudenheten endast genom klientkontroll. Parkoppla den här telefonen med huvudenheten (Hantera → Parkoppla med huvudenheten) och slå på Tillåt klientstyrning på huvudenheten.</string>
     <string name="clientcontrol_orphan_notification">Huvudenheten i AAPS känner inte längre igen den här enheten. Öppna Hantera → Parkoppla med huvudenheten för att parkoppla igen.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Full synkronisering</string>
     <string name="full_sync_comment">Full synkronisering? Det kan ta många timmar och du ser inte nya data i NS förrän den är klar.</string>
     <string name="ns_alarm_options">Larminställningar</string>
+    <string name="ns_alarms_need_websocket">Fungerar bara när klientkontroll är påslaget eller när Nightscout är källa till blodsockervärden. Endast då håller telefonen en WebSocket-koppling till Nightscout.</string>
     <string name="ns_remote_control_options">Fjärrstyrning</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Om detta är på skickas uppladdningar till testservrar i stället för de vanliga</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Inställningar för anpassad urtavla</string>
     <string name="wear_custom_watchface">Anpassad urtavla: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installerar...</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Klockan visar urtavlan Komplikationer. Välj Anpassad urtavla för att se %1$s på klockan.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">På klockan</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Uppdatera AAPS på klockan för att använda den här urtavlan</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Använd på klockan</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Urtavlan som du laddar in nedan. Välj en design från communityn eller skapa en egen. Kan inte ändras på själva klockan.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">All din data i en överblick: blodsockergraf, glukosvärde, IOB, COB, basalnivå med mera – i AAPS-komplikationsfält.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Enkel och lätt att läsa, som översikten i AAPS: BG-cirkeln, IOB, COB och vad loopen gör med insulin.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Klockan visar nu: %1$s. Välj Anpassad urtavla för att se %2$s på klockan.</string>
     <string name="wear_pushed_watchface_confirm_title">Ändra urtavlan på klockan?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s kommer att ersätta %2$s på klockan.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s ersätter %2$s på klockan. Komplikationer som du har ändrat i urtavlans redigerare återställs till standard.</string>

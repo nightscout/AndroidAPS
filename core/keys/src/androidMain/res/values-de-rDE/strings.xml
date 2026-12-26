@@ -123,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Watchface auf Smartwatch installiert</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Watchface mit Komplikationen</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Benutzerdefiniertes Watchface</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Zifferblatt Übersicht</string>
     <string name="pref_title_wear_notify_on_smb">Bei SMB benachrichtigen</string>
     <string name="pref_summary_wear_notify_on_smb">Bei Abgabe eines SMB eine Benachrichtigung an die Uhr senden.</string>
     <string name="pref_title_wear_broadcast_data">Daten an Smartwatch senden</string>

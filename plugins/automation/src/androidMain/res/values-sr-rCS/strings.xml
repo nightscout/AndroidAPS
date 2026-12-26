@@ -131,6 +131,7 @@
     <string name="taskname">Naziv zadatka</string>
     <string name="edit_short">IZMENI</string>
     <string name="preconditions">Preuslovi:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Zaustavljeno, trenutno nije ispunjeno: %1$s</string>
     <string name="user_action">Radnja korisnika</string>
     <string name="system_automation">Sistemska automatizacija</string>
     <string name="run_automations">Pokreni automatizacije</string>

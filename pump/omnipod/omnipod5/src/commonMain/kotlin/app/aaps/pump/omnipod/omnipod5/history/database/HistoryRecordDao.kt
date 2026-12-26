@@ -13,6 +13,10 @@ abstract class HistoryRecordDao {
     @Query("SELECT * FROM historyrecords WHERE createdAt >= :since ORDER BY createdAt DESC")
     abstract suspend fun allSince(since: Long): List<HistoryRecordEntity>
 
+    /** The highest id in the file, or null when there is no record. */
+    @Query("SELECT MAX(id) FROM historyrecords")
+    abstract suspend fun highestId(): Long?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun save(record: HistoryRecordEntity): Long
 

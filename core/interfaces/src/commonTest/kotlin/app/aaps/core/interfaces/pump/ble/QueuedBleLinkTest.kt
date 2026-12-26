@@ -54,6 +54,19 @@ class QueuedBleLinkTest {
     }
 
     @Test
+    fun anUnsubscribeIsOkOnlyWhenTheDeviceConfirmsIt() = runTest {
+        val off = async { link.unsubscribe(notifyOnly) }
+        runCurrent()
+        assertEquals(listOf<CharacteristicId?>(notifyOnly), port.unsubscribed)
+        assertTrue(off.isActive, "not confirmed yet")
+
+        link.subscribeDone(notifyOnly, null)
+
+        assertIs<BleResult.Ok<Unit>>(off.await())
+        assertEquals(BleFailure.Kind.NOT_SUPPORTED, assertIs<BleResult.Failed>(link.unsubscribe(missing)).failure.kind)
+    }
+
+    @Test
     fun aWriteLongerThanOnePacketIsRefusedBeforeTheStack() = runTest {
         val result = link.write(writeOnly, ByteArray(21), WriteType.WITHOUT_RESPONSE)
 
@@ -229,6 +242,7 @@ class QueuedBleLinkTest {
     private class RecordingPort : BleLinkPort {
 
         val started = mutableListOf<Started>()
+        val unsubscribed = mutableListOf<CharacteristicId?>()
         var startResult = true
         var released = 0
 
@@ -244,6 +258,11 @@ class QueuedBleLinkTest {
 
         override fun startSubscribe(characteristic: CharacteristicId, kind: Subscription): Boolean {
             started += Started(characteristic, kind = kind)
+            return startResult
+        }
+
+        override fun startUnsubscribe(characteristic: CharacteristicId): Boolean {
+            unsubscribed += characteristic
             return startResult
         }
 

@@ -177,11 +177,13 @@
     <string name="wear_custom_watchface_settings">自訂錶盤設定</string>
     <string name="wear_custom_watchface">自訂錶盤: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">正在安裝…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">手錶目前顯示小工具錶面。選擇自訂錶面即可在手錶上看到 %1$s。</string>
     <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">已在手錶上</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">更新手錶上的 AAPS，以使用此錶盤</string>
     <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">在手錶上使用</string>
     <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">您在下方載入的錶盤。從社群挑選設計，或自行設計。無法在手錶上變更。</string>
     <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">一目瞭然掌握所有資料：AAPS 錶盤複雜功能欄位可顯示血糖圖表、血糖、IOB、COB、基礎率等。</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">簡單易讀，如同 AAPS 總覽：血糖圓圈、活性胰島素、活性碳水化合物，以及循環對胰島素所做的調整。</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">手錶目前顯示的是 %1$s。選取「自訂錶盤」，即可在手錶上查看 %2$s。</string>
     <string name="wear_pushed_watchface_confirm_title">要變更手錶上的錶面嗎？</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s 將取代手錶上的 %2$s。</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s 將取代手錶上的 %2$s。你在錶面編輯器中變更的 Complication 將恢復為預設值。</string>

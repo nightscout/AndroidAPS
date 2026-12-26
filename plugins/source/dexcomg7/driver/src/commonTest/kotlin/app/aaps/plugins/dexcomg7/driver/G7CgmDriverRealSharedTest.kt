@@ -1,5 +1,7 @@
 package app.aaps.plugins.dexcomg7.driver
 
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
@@ -188,6 +190,8 @@ class G7CgmDriverRealSharedTest {
             prefsAsked += fileName
             return files.getOrPut(fileName) { FakePrefs() }
         }
+
+        override val central: BleCentral = EmulatedBleCentral()
 
         override fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner = scanner
 

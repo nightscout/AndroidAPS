@@ -171,6 +171,7 @@ danars_v3_pairing_key_%s|DanaStringComposedKey|true
 danars_v3_randompairing_key_%s|DanaStringComposedKey|true
 danars_v3_randomsync_key_%s|DanaStringComposedKey|true
 device_type|MedtrumIntNonKey|true
+dexcom_g7_state_%s|G7SensorStateKey|false
 dexcom_lognssensorchange|BooleanKey|true
 dexcom_oneplus_ending_soon_answered_for|DexcomG7LongKey|false
 dexcom_oneplus_own_sensor_change_at|DexcomG7LongKey|false

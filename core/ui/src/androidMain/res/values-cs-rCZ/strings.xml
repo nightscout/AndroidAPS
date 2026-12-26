@@ -197,6 +197,9 @@
     <string name="loop_suspended_by_dst">Smyčka pozastavena kvůli změně času</string>
     <string name="required">pož</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">Požadováno %1$s</string>
+    <string name="carbs_later_amount" comment="In the place of the COB name in the overview: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 50 g later">%1$s později</string>
+    <string name="cob_slow_absorption" comment="Under the COB value in the overview: carbs absorb slower than AAPS expects, so COB may be too high. Keep it short.">pomalé vstřebávání</string>
+    <string name="cob_with_future_carbs" comment="COB and the carbs entered for a later time, not counted in COB yet. %1$s=COB with its unit, %2$s=the later carbs with their unit. Example: 16 g (50 g)">%1$s (%2$s)</string>
     <string name="a11y_arrow_triple_down">velmi rychle klesá</string>
     <string name="a11y_arrow_double_down">rychle klesající</string>
     <string name="a11y_arrow_single_down">klesající</string>
@@ -388,6 +391,8 @@
     <string name="scene_conflict_active_profile">Aktivní přepnutí profilu bude nahrazeno</string>
     <string name="scene_conflict_active_running_mode">Aktivní režim běhu bude nahrazen</string>
     <string name="scene_conflict_active_scene">Aktivní scéna \"%1$s\" bude nejprve ukončena</string>
+    <string name="scene_running_refuses_change" comment="%1$s=name of the running scene. A temp target or profile change was asked for while a scene runs. Example: Scene &quot;Sport&quot; is running. Change it in the scene or end the scene first.">Scéna „%1$s“ je spuštěna. Změňte to v nastavení scény nebo ji nejprve ukončete.</string>
+    <string name="scene_running_temp_target_not_set" comment="%1$s=name of the running scene. Confirmation line: the temp target of this action is left out, the rest is done. Example: Temp target not set: scene &quot;Sport&quot; is running">Dočasný cíl není nastaven: scéna „%1$s“ je spuštěna</string>
     <string name="scene_action_tt">Dočasný cíl: %1$s</string>
     <string name="scene_action_profile" comment="%1$s=profile name, %2$d=percentage. Example: Profile: Default 150%">Profil: %1$s %2$d%%</string>
     <string name="scene_action_profile_pct_only" comment="%1$d=percentage, used when no specific named profile. Example: Profile: 150%">Profil: %1$d%%</string>
@@ -414,6 +419,17 @@
     <string name="scene_duration_indefinite">Neurčený (ruční ukončení)</string>
     <string name="scene_some_actions_failed">Některé akce selhaly</string>
     <string name="scene_no_active">Žádná aktivní scéna</string>
+    <string name="scene_change_ends" comment="Label of the new end time of a running scene, in a confirmation line Ends: 15:30">Skončí v</string>
+    <string name="scene_change_no_end">Tato scéna nemá konec, takže její konec nelze přesunout.</string>
+    <string name="scene_change_end_not_later">Nový konec musí být později než nyní.</string>
+    <string name="scene_ongoing" comment="Name of a scene made directly in the scenes sheet from a few values (profile %, target, SMB, end). It is not saved in the list of scenes and always has an end.">Probíhající</string>
+    <string name="scene_ongoing_needs_end">U probíhající scény je nutné nastavit konec.</string>
+    <string name="scene_ongoing_other_started">Dříve byla spuštěna jiná scéna, takže se nic nezměnilo.</string>
+    <string name="scene_ongoing_summary">Na chvíli změňte procento profilu, cíl nebo SMB</string>
+    <string name="scene_apply" comment="Button on the running scene card that applies the changed values">Použít</string>
+    <string name="scene_start" comment="Button that starts the ongoing scene with the values set on its card">Spustit</string>
+    <string name="scene_until_ended" comment="Shown as the end time of a running scene that has no end">Dokud ji neukončíte</string>
+    <string name="scene_target_none" comment="Shown as the target of a scene that sets no temporary target">Žádný</string>
     <string name="scene_some_reverts_failed">Některé akce vrácení selhaly</string>
     <string name="scene_no_profile_store">Není k dispozici úložiště profilů</string>
     <string name="scene_no_actions">Scéna nemá žádné akce</string>
@@ -422,6 +438,7 @@
     <string name="scene_lock_banner_control_disabled">Hlavní zařízení má vypnuté vzdálené ovládání. Ovládání scén se obnoví, jakmile bude znovu povoleno.</string>
     <string name="master_offline_banner">Hlavní zařízení je nedostupné. Úprava je zakázána, dokud není připojení obnoveno.</string>
     <string name="master_control_disabled_banner">Hlavní zařízení má zakázáno vzdálené ovládání. Úprava je zakázána, dokud nebude znovu povoleno na hlavním zařízení.</string>
+    <string name="simple_mode_banner" comment="Banner at the top of a settings screen. %1$s = name of the settings section that holds the Simple mode switch. Example: Simple mode is on, so some settings are hidden. You can turn it off in General.">Zjednodušený režim je zapnutý, takže některá nastavení jsou skrytá. Můžete ho vypnout v části %1$s.</string>
     <string name="client_role_read_only" comment="Short label of a client role on a segmented button: the phone may only show data">Pouze pro čtení</string>
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Jídlo</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Pečovatel</string>
@@ -437,8 +454,9 @@
     <!-- Client-control action labels (shown in the pending/failure modal as "Couldn't {label}") -->
     <string name="clientcontrol_action_set_temp_target">Spustit dočasný cíl</string>
     <string name="clientcontrol_action_cancel_temp_target">Zrušit dočasný cíl</string>
-    <string name="clientcontrol_action_activate_scene">Aktivovat scénu \"%1$s</string>
+    <string name="clientcontrol_action_activate_scene">Aktivovat scénu %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">Ukončit scénu</string>
+    <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Změnit scénu %1$s</string>
     <string name="clientcontrol_action_update_settings">Aktualizovat nastavení</string>
     <string name="clientcontrol_action_deliver_bolus">Odeslat bolus</string>
     <string name="clientcontrol_action_eat_reminder">Změnit připomenutí jídla</string>
@@ -496,7 +514,7 @@
     <string name="insulin_management" comment="Name of the screen for editing insulin types (DIA, peak). Must NOT translate to the same word as overview_insulin_label, which names the bolus action - both can sit next to each other on the quick launch toolbar, and one of them delivers insulin.">Nastavení inzulínu</string>
     <string name="manage_insulin_desc">Spravovat a aktivovat konfigurace inzulínů</string>
     <string name="concentration_disable_blocked">Nelze zakázat podporu koncentrací, pokud existují jiné než U100 inzulíny. Odstraňte všechny konfigurace jiných než U100 inzulínů a nejprve přepněte na U100 profil.</string>
-    <string name="simple_mode_blocked_by_concentration">Nelze povolit jednoduchý režim při použití jiného než U100 inzulínu. Nejprve přepněte na U100 inzulín.</string>
+    <string name="simple_mode_blocked_by_concentration">Nelze povolit zjednodušený režim při použití jiného než U100 inzulínu. Nejprve přepněte na U100 inzulín.</string>
     <string name="manage_profile_desc">Spravovat a aktivovat profily</string>
     <string name="manage_temp_target_desc">Spravovat a nastavit dočasné cíle</string>
     <string name="manage_temp_basal_desc">Spustit dočasný bazál</string>
@@ -697,6 +715,7 @@
     <string name="uel_running_mode_updarted">REŽIM SMYČKY AKTUALIZOVÁN</string>
     <string name="uel_scene_activated">SCÉNA AKTIVOVÁNA</string>
     <string name="uel_scene_deactivated">SCÉNA DEAKTIVOVÁNA</string>
+    <string name="uel_scene_changed">SCÉNA ZMĚNĚNA</string>
     <string name="uel_remote_config_changed">VZDÁLENÁ KONFIGURACE ZMĚNĚNA</string>
     <!-- HardLimits -->
     <string name="temp_target_low_target">Dolní hodnota dočasného cíle</string>
@@ -712,6 +731,7 @@
     <string name="no_profile_selected">Nebyl vybrán žádný profil</string>
     <string name="missing_profile_name">Chybí název profilu</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s kopie</string>
+    <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s kopie %2$d</string>
     <string name="profile_not_saved_activate">Profil nebyl uložen. Před aktivací prosím uložte profil.</string>
     <string name="profile_basal_not_compatible_with_pump">Bazál není kompatibilní s aktuální pumpou a nemůže být aktivován. Snížte procenta nebo upravte bazální dávku.</string>
     <string name="profile_basal_below_pump_minimum">Bazál není kompatibilní s aktuální pumpou a nemůže být aktivován. Zvyšte procenta nebo upravte bazální dávku.</string>
@@ -885,6 +905,8 @@
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Nastavení exportováno</string>
     <string name="export_result_message_failed">Nastavení NEJSOU správně exportována!</string>
+    <string name="export_result_message_cloud_failed">Nastavení exportováno lokálně, ale export do cloudového úložiště SELHAL!</string>
+    <string name="export_result_message_local_failed">Nastavení exportováno do cloudového úložiště, ale lokální export SELHAL!</string>
     <string name="export_result_message_about_to_expire">Nastavení exportováno: heslo brzy vyprší. Exportujte ručně a (znovu) zadejte heslo.</string>
     <string name="export_result_message_expired">Export nastavení zrušen: platnost hesla vypršela. Exportujte ručně a zadejte heslo znovu!</string>
     <string name="export_result_message_disabled">Varování (automatizace): Není povolen export nastavení!</string>
@@ -1083,6 +1105,7 @@
     <string name="label_fat_g">Tuky (g)</string>
     <string name="label_protein_g">Bílkoviny (g)</string>
     <string name="label_energy_kj">Kalorie (kJ)</string>
+    <string name="food_not_on_master" comment="%1$s=name of the food. Example: Apple">Hlavní zařízení nemá potravinu %1$s.</string>
     <!--    Log Settings-->
     <string name="nav_logsettings">Nastavení logování</string>
     <string name="resettodefaults">Vrátit na výchozí</string>

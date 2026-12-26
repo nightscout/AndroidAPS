@@ -131,6 +131,7 @@
     <string name="taskname">Feladat neve</string>
     <string name="edit_short">SZERK</string>
     <string name="preconditions">Előfeltételek:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Leállítva, most nem teljesül: %1$s</string>
     <string name="user_action">Felhasználói művelet</string>
     <string name="system_automation">Rendszerautomatizálás</string>
     <string name="run_automations">Automatizálások futtatása</string>

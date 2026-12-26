@@ -1,10 +1,14 @@
 package app.aaps.core.interfaces.pump.ble
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -12,6 +16,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class EmulatedBleCentralTest {
@@ -30,6 +35,33 @@ class EmulatedBleCentralTest {
 
         assertEquals(setOf(DeviceId("PUMP")), found.map { it.device }.toSet())
         assertEquals(listOf("PUMP-1"), central.scan(ScanFilter(namePrefix = "PUMP")).take(1).toList().map { it.name })
+    }
+
+    /** A CGM that waits for its own sensor hears of other sensors too, and finds its own also when it advertises little. */
+    @Test
+    fun aScanCanTakeOneDeviceWhateverItAdvertises() = runTest {
+        val central = central()
+        central.add(Pump(DeviceId("MINE"), "", BleUuid.of("aaaa")))
+        central.add(Pump(DeviceId("SAME-KIND"), "", service))
+        central.add(Pump(DeviceId("OTHER"), "", BleUuid.of("aaaa")))
+
+        val found = central.scan(ScanFilter(services = listOf(service), orDevice = DeviceId("MINE"))).take(6).toList()
+
+        assertEquals(setOf(DeviceId("MINE"), DeviceId("SAME-KIND")), found.map { it.device }.toSet())
+    }
+
+    /** A CGM scans most of the time while it waits for its sensor: a pump's scan must not wait for the end of that one. */
+    @Test
+    fun aScanDoesNotWaitForAnotherOne() = runTest {
+        val central = central()
+        central.add(Pump(DeviceId("PUMP"), "PUMP-1", service))
+        val cgm = backgroundScope.launch { central.scan(ScanFilter(services = listOf(BleUuid.of("febc")))).collect {} }
+        runCurrent()
+
+        val found = withTimeoutOrNull(1.seconds) { central.scan(ScanFilter(services = listOf(service))).first() }
+
+        assertEquals(DeviceId("PUMP"), found?.device)
+        assertTrue(cgm.isActive, "the first scan goes on")
     }
 
     @Test
@@ -89,6 +121,22 @@ class EmulatedBleCentralTest {
     }
 
     @Test
+    fun nothingArrivesAfterTheUnsubscribeUntilTheNextSubscription() = runTest {
+        val central = central()
+        val pump = Pump(DeviceId("PUMP"), "PUMP-1", service)
+        central.add(pump)
+        val link = assertIs<BleResult.Ok<BleLink>>(central.connect(pump.device)).value
+        assertIs<BleResult.Ok<Unit>>(link.subscribe(notify))
+
+        assertIs<BleResult.Ok<Unit>>(link.unsubscribe(notify))
+        assertFalse(pump.links.single().send(notify, byteArrayOf(1)))
+
+        assertIs<BleResult.Ok<Unit>>(link.subscribe(notify))
+        assertTrue(pump.links.single().send(notify, byteArrayOf(2)))
+        assertContentEquals(byteArrayOf(2), link.incoming.first().data)
+    }
+
+    @Test
     fun aWriteTheDeviceNeverAnswersTimesOutAndEndsTheLink() = runTest {
         val central = central()
         val pump = Pump(DeviceId("PUMP"), "PUMP-1", service).apply { answerWrites = false }
@@ -109,9 +157,9 @@ class EmulatedBleCentralTest {
         central.add(pump)
         val link = assertIs<BleResult.Ok<BleLink>>(central.connect(pump.device)).value
 
-        pump.links.single().drop()
+        pump.links.single().drop(platformStatus = 19)
 
-        assertIs<LinkState.Lost>(link.state.value)
+        assertEquals(19, assertIs<LinkState.Lost>(link.state.value).failure.platformStatus)
         assertFalse(pump.links.single().isUp)
         assertEquals(BleFailure.Kind.NO_LINK, assertIs<BleResult.Failed>(link.write(write, byteArrayOf(1), WriteType.WITHOUT_RESPONSE)).failure.kind)
         assertEquals(1, pump.disconnects)
@@ -143,6 +191,19 @@ class EmulatedBleCentralTest {
 
         assertEquals(BleFailure.Kind.BLUETOOTH_OFF, assertIs<LinkState.Lost>(link.state.value).failure.kind)
         assertEquals(BleFailure.Kind.BLUETOOTH_OFF, assertIs<BleResult.Failed>(central.connect(pump.device)).failure.kind)
+    }
+
+    /** On an iPhone a connect can wait for hours. Android and iOS both end it when Bluetooth goes off. */
+    @Test
+    fun bluetoothOffEndsAConnectThatWaits() = runTest {
+        val central = central()
+        val connecting = async { central.connect(DeviceId("NOBODY"), ConnectOptions(timeout = Duration.INFINITE)) }
+        runCurrent()
+        assertFalse(connecting.isCompleted, "it waits for the device")
+
+        central.setAdapterState(AdapterState.OFF)
+
+        assertEquals(BleFailure.Kind.BLUETOOTH_OFF, assertIs<BleResult.Failed>(connecting.await()).failure.kind)
     }
 
     /** A device that bonds with a PIN gets the one the phone gave, and can refuse a wrong one. */
@@ -185,6 +246,7 @@ class EmulatedBleCentralTest {
         assertEquals(BondState.BONDED, bonding.bondState(pump.device).first())
         assertIs<BleResult.Ok<Unit>>(bonding.removeBond(pump.device))
         assertEquals(BondState.NONE, bonding.bondState(pump.device).first())
+        assertEquals(1, pump.bondsRemoved)
     }
 
     @Test
@@ -242,6 +304,7 @@ class EmulatedBleCentralTest {
         var answerWrites = true
         var bondResult: BleResult<Unit>? = BleResult.Ok(Unit)
         var bondRequests = 0
+        var bondsRemoved = 0
         val written = mutableListOf<ByteArray>()
         val links = mutableListOf<PeripheralLink>()
         var disconnects = 0
@@ -264,6 +327,10 @@ class EmulatedBleCentralTest {
         override suspend fun onBond(): BleResult<Unit>? {
             bondRequests++
             return bondResult
+        }
+
+        override fun onBondRemoved() {
+            bondsRemoved++
         }
 
         override suspend fun onWrite(link: PeripheralLink, characteristic: CharacteristicId, data: ByteArray, type: WriteType): BleResult<Unit>? {

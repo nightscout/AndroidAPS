@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Zablokowane przez opcje ładowania</string>
     <string name="blocked_by_connectivity">Zablokowane przez opcje połączenia z internetem</string>
     <string name="no_connectivity">Brak połączenia</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s nie jest obsługiwany. Zaktualizuj Nightscout do wersji %2$s lub nowszej.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Autoryzowane telefony opiekuna</string>
@@ -48,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Token Nightscout tego telefonu nie jest tokenem administratora, więc nie może utworzyć tokenu dla klienta. Użyj tutaj tokenu administratora albo dodaj klienta za pomocą PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout ma już token o takiej samej nazwie, ale z innymi uprawnieniami. Wybierz inną nazwę.</string>
     <string name="authorized_clients_token_problem_name_in_use">Klient o tej nazwie znajduje się już na liście. Wybierz inną nazwę albo najpierw usuń tego klienta.</string>
+    <string name="authorized_clients_secret_not_stored">Ten telefon nie mógł zapisać sekretu parowania, więc urządzenie opiekuna nie zostało dodane. PIN ani kod QR dla niego nie będą działać. Szczegóły znajdziesz w logu AAPS.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout nie wyświetlił nowego tokena, więc został ponownie usunięty, nic nie pozostawiając. Spróbuj ponownie.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout nie wyświetlił nowego tokenu i nie udało się go ponownie usunąć. Usuń token %1$s w Nightscout, a następnie spróbuj ponownie.</string>
     <string name="authorized_clients_tokens_header">Tylko odczyt Nightscout</string>
@@ -103,6 +105,8 @@
     <string name="client_setup_done_paired">Nightscout jest skonfigurowany, a telefon sparowany. Telefon pacjenta pokaże go jako aktywny, gdy się połączy.</string>
     <string name="client_setup_done_ns_only">Nightscout jest skonfigurowany. Aby sterować urządzeniem pacjenta z tego telefonu, sparuj je także do zdalnego sterowania.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS używa teraz Nightscout w nowy sposób. Ten telefon tylko wysyła dane do Nightscout. Nie przyjmuje już leczenia, celów tymczasowych ani zmian profilu wprowadzonych w Nightscout lub przez inne aplikacje. Aby wprowadzać zmiany z innego telefonu, użyj AAPSClient ze sterowaniem z urządzenia opiekuna (ustawienia NSClient → Zdalne sterowanie → Zezwalaj na sterowanie z urządzenia opiekuna). Pełna synchronizacja pobiera tylko dane zapisane przez AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS używa teraz Nightscout w nowy sposób. Zmiany wprowadzone w tej aplikacji docierają do telefonu pacjenta tylko przez sterowanie z urządzenia opiekuna. Sparuj ten telefon z telefonem pacjenta (Zarządzaj → Sparuj z telefonem pacjenta) i włącz na telefonie pacjenta opcję „Zezwalaj na sterowanie z urządzenia opiekuna”.</string>
     <string name="clientcontrol_orphan_notification">Telefon pacjenta z AAPS nie rozpoznaje już tego urządzenia. Otwórz panel Zarządzaj → Paruj z urządzeniem opiekuna, aby sparować ponownie.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
@@ -114,6 +118,7 @@
     <string name="full_sync">Pełna synchronizacja</string>
     <string name="full_sync_comment">Wykonać pełną synchronizację? Może ona potrwać wiele godzin i aż do jej zakończenia nie zobaczysz nowych danych w NS.</string>
     <string name="ns_alarm_options">Opcje alarmu</string>
+    <string name="ns_alarms_need_websocket">Działa tylko wtedy, gdy sterowanie z urządzenia opiekuna jest włączone lub Nightscout jest źródłem BG. Tylko wtedy telefon utrzymuje połączenie WebSocket z Nightscout.</string>
     <string name="ns_remote_control_options">Zdalne sterowanie</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Jeśli ta opcja jest włączona, dane będą przesyłane na serwery testowe zamiast na zwykłe</string>
@@ -171,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Ustawienia niestandardowej tarczy</string>
     <string name="wear_custom_watchface">Niestandardowa tarcza: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instalowanie…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Zegarek pokazuje tarczę zegarka z komplikacjami. Wybierz niestandardową tarczę, aby zobaczyć %1$s na zegarku.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Na zegarku</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Zaktualizuj AAPS na zegarku, aby używać tej tarczy</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Użyj na zegarku</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Tarcza, którą wczytasz poniżej. Wybierz projekt od społeczności lub stwórz własny. Nie można jej zmienić na zegarku.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Wszystkie twoje dane na pierwszy rzut oka: wykres BG, glukoza, IOB, COB, baza i inne w polach komplikacji AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Prosta i czytelna, jak ekran główny AAPS: okrąg z glikemią, IOB, COB i to, co pętla robi z insuliną.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Zegarek pokazuje teraz: %1$s. Wybierz „Własna tarcza”, aby zobaczyć %2$s na zegarku.</string>
     <string name="wear_pushed_watchface_confirm_title">Zmienić tarczę na zegarku?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s zastąpi %2$s na zegarku.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s zastąpi %2$s na zegarku. Komplikacje, które zmieniłeś w edytorze tarczy zegarka, wrócą do ustawień domyślnych.</string>

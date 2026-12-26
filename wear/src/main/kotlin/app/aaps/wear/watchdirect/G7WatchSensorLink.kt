@@ -1,11 +1,13 @@
 package app.aaps.wear.watchdirect
 
-import android.annotation.SuppressLint
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.BleException
+import app.aaps.core.interfaces.pump.ble.BleResult
+import app.aaps.core.interfaces.pump.ble.BondState
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriverReal
 import app.aaps.plugins.dexcomg7.driver.G7DisplaySlot
@@ -15,6 +17,8 @@ import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 /**
  * [WatchSensorLink] on our Dexcom ONE+ / G7 driver, in its light watch mode: the sensor's watch slot
@@ -29,13 +33,14 @@ import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
  *
  * The timed connect (sleep between readings, wake just before the sensor): olorinmaia, #251.
  */
-class G7WatchSensorLink(context: Context) : WatchSensorLink {
+class G7WatchSensorLink(context: Context, private val bleCentral: () -> BleCentral) : WatchSensorLink {
 
     private val appContext = context.applicationContext
+    private val platform = G7AndroidPlatform(appContext, bleCentral)
 
     private val driver: G7CgmDriverReal by lazy {
         G7CgmDriverReal(storeNamespace = STORE_NAMESPACE, displaySlot = G7DisplaySlot.WATCH).also {
-            it.attach(G7AndroidPlatform(appContext))
+            it.attach(platform)
             it.addWatcher(watcher)
         }
     }
@@ -70,7 +75,7 @@ class G7WatchSensorLink(context: Context) : WatchSensorLink {
     override fun pairingCode(): String? = driver.sensorStore()?.load()?.identity?.pin
 
     private val certsStore by lazy {
-        G7PairingCertsStore(G7AndroidPlatform(appContext).sensorPrefs(G7PairingCertsStore.PREFS_FILE))
+        G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE))
     }
 
     override fun savePairingCerts(encoded: String): Boolean {
@@ -135,20 +140,21 @@ class G7WatchSensorLink(context: Context) : WatchSensorLink {
      * and again. The driver only removes the bond when the key exchange itself fails, which it did
      * not. The watch's settings do not list the bond, so the user cannot remove it by hand.
      *
-     * Android has no public call for this. It is the same hidden call the driver uses on the phone
-     * (`G7GattClientAndroid.removeBond`). Where the watch blocks it, the bond stays and the
-     * log says so.
+     * Android has no public call for this. Where the watch blocks the hidden one, the bond stays and
+     * the log says so.
      */
-    @SuppressLint("MissingPermission") // Without the permission the call throws, and that is caught.
     private fun removeBond(address: String) {
-        try {
-            val device = appContext.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address) ?: return
-            if (device.bondState == BluetoothDevice.BOND_NONE) return
-            val removed = device.javaClass.getMethod("removeBond").invoke(device)
-            Log.i(TAG, "Direct to watch: old bond with the sensor removed before pairing, result=$removed")
-        } catch (e: Exception) {
-            // SecurityException without the Bluetooth permission, or the hidden call is blocked.
-            Log.w(TAG, "Direct to watch: the old bond with the sensor could not be removed", e)
+        val bonding = bleCentral().bonding ?: return
+        val device = DeviceId(address.trim().uppercase())
+        val result = try {
+            runBlocking { if (bonding.bondState(device).first() == BondState.NONE) null else bonding.removeBond(device) }
+        } catch (e: BleException) {
+            BleResult.Failed(e.failure)
+        }
+        when (result) {
+            null                -> Unit
+            is BleResult.Ok     -> Log.i(TAG, "Direct to watch: old bond with the sensor removed before pairing")
+            is BleResult.Failed -> Log.w(TAG, "Direct to watch: the old bond with the sensor could not be removed: ${result.failure}")
         }
     }
 

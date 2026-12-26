@@ -7,9 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -21,6 +23,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -126,6 +130,9 @@ private val MARKER_TIP_GAP = 4.dp
 /** Height of a marker that has no reading near it, as a share of the Y axis above its floor. */
 private const val MARKER_FALLBACK_FRACTION = 0.04
 
+/** Height of one line of a treatment amount, as a multiple of its font size. */
+private const val TREATMENT_LABEL_LINE_HEIGHT = 1.25f
+
 /** Size of the icon drawn at a measured glucose value (calibration, BG check). */
 private val MARKER_SIZE_CALIBRATION = 14.dp
 
@@ -219,6 +226,19 @@ fun BgGraphCompose(
     val predictions = if (showPredictions) rawPredictions else emptyList()
     val profileUtil = LocalProfileUtil.current
     val predictionHeadroom = remember(profileUtil.units) { profileUtil.fromMgdlToUnits(PREDICTION_AXIS_HEADROOM_MGDL) }
+    // The room a bolus marker and its amount need above the reading, as a part of the graph height.
+    // The height is measured, so the room is known in BG units only after the first layout; until
+    // then it is 0 and the axis is not raised. See bgAxisTopWithBolusRoom.
+    var chartHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val bolusLabelRoom = remember(chartHeightPx, density) {
+        if (chartHeightPx <= 0) 0.0
+        else with(density) {
+            val roomPx = MARKER_TIP_GAP.toPx() + MarkerTier.LARGE.markerSize.toPx() / 2 + AapsSpacing.extraSmall.toPx() +
+                TREATMENT_LABEL_FONT_SIZE.toPx() * TREATMENT_LABEL_LINE_HEIGHT
+            (roomPx / chartHeightPx).toDouble()
+        }
+    }
     val basalData by viewModel.basalGraphFlow.collectAsStateWithLifecycle()
     val targetData by viewModel.targetLineFlow.collectAsStateWithLifecycle()
     val treatmentData by viewModel.treatmentGraphFlow.collectAsStateWithLifecycle()
@@ -288,7 +308,7 @@ fun BgGraphCompose(
     // it as a repeat, and the lines stayed like that. Same as in SecondaryGraphCompose.
     val modelInput = BgModelInput(
         bgReadings, bucketedData, predictions, basalData, targetData, epsPoints, activityData, showActivity, chartConfig,
-        minTimestamp, maxX, visibleTimeRange, treatmentData, predictionHeadroom
+        minTimestamp, maxX, visibleTimeRange, treatmentData, predictionHeadroom, bolusLabelRoom
     )
     val latestModelInput by rememberUpdatedState(modelInput)
     LaunchedEffect(modelProducer) {
@@ -623,7 +643,7 @@ fun BgGraphCompose(
             markerController = inspect?.controller ?: defaultMarkerController
         ),
         modelProducer = modelProducer,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().onSizeChanged { chartHeightPx = it.height },
         scrollState = scrollState,
         zoomState = zoomState
     )
@@ -646,7 +666,9 @@ private data class BgModelInput(
     val visibleTimeRange: Pair<Long, Long>?,
     val treatmentData: TreatmentGraphData,
     /** How far a prediction may widen the top of the axis above the real data, in the units of the graph */
-    val predictionHeadroom: Double
+    val predictionHeadroom: Double,
+    /** The part of the graph height a bolus marker and its amount need above the reading, 0 when not known yet */
+    val bolusLabelRoom: Double
 )
 
 /**
@@ -695,7 +717,26 @@ private suspend fun submitBgModel(
     fun List<Pair<Long, Double>>.axisValues() = if (windowHasData) filter { inWindow(it.first) }.map { it.second } else map { it.second }
     val realValues = realPoints.axisValues()
     val predictionValues = predictionPoints.axisValues()
-    val dataMax = bgAxisTop(realValues.maxOrNull(), predictionValues.maxOrNull(), chartConfig.highMark, input.predictionHeadroom)
+    val dataTop = bgAxisTop(realValues.maxOrNull(), predictionValues.maxOrNull(), chartConfig.highMark, input.predictionHeadroom)
+    // A bolus in view near the top may raise the axis a little, so its amount fits above it. The
+    // markers stand on the readings, so their heights do not depend on the axis: here they are
+    // built without the axis limits, only to read those heights.
+    val bolusReadings = treatmentMarkers(
+        boluses = treatmentData.boluses,
+        carbs = treatmentData.carbs,
+        calibrations = emptyList(),
+        therapyEvents = emptyList(),
+        readings = input.bucketedData.ifEmpty { input.bgReadings },
+        minTimestamp = minTimestamp,
+        minX = visibleTimeRange?.let { timestampToX(it.first, minTimestamp) } ?: 0.0,
+        maxX = visibleTimeRange?.let { timestampToX(it.second, minTimestamp) } ?: input.maxX,
+        minY = 0.0,
+        maxY = Double.MAX_VALUE,
+        gap = 0.0,
+        // A bolus with no reading near it sits at the bottom, it must not raise the axis
+        fallbackY = 0.0
+    ).insulin.map { it.y }
+    val dataMax = bgAxisTopWithBolusRoom(dataTop, bolusReadings, input.bolusLabelRoom)
     val niceBgScale = niceScale(0.0, dataMax)
     startAxisRangeProvider.maxX = input.maxX
     startAxisRangeProvider.minY = niceBgScale.min
@@ -1013,67 +1054,41 @@ private class TreatmentLabels(
             fun halfBox(tier: MarkerTier): Float = ((tier.markerSize + MARKER_TIP_GAP * 2) / 2).pixels
             val air = AapsSpacing.extraSmall.pixels
 
-            // The label goes on the far side of the marker from the reading, in line with it. Where
-            // that does not fit (a bolus at the top of the graph, carbs at the bottom) it goes right
-            // of the marker, then left of it, but only where it keeps clear of every other marker:
-            // a label beside one marker must not stand on the next one, or it is read as that one's
-            // amount. See treatmentLabelPlace. Upwards a label may go past the top of the plot, as far
-            // as the top of the graph. Downwards it stops at the plot, so it never covers the time
-            // labels. A label that would cover one already drawn is left out too: the larger amounts
-            // are drawn first, so the smaller one gives way. An amount that is left out is still in
-            // the inspect pill.
+            // The label goes on the far side of the marker from the reading, in line with it, or it is
+            // left out. It is never put beside the marker: with several markers close together, a
+            // label beside one stands right over or under the next one and is read as that one's
+            // amount. Upwards a label may go past the top of the plot, as far as the top of the graph.
+            // Downwards it stops at the plot, so it never covers the time labels. A label that would
+            // cover one already drawn is left out too: the larger amounts are drawn first, so the
+            // smaller one gives way. An amount that is left out is still in the inspect pill.
             // The corner under the edit button counts as taken from the start (an empty box when
             // nothing lies over the corner).
             val placed = mutableListOf(
                 Rect(canvasSize.width - topEndCover.width.pixels, 0f, canvasSize.width, topEndCover.height.pixels)
             )
-            val bounds = Rect(layerBounds.left, 0f, layerBounds.right, layerBounds.bottom)
-            // The whole box of a marker, both halves: it stands for a marker whose shape is not known here
-            fun markerBox(marker: TreatmentMarker): Rect {
-                val x = canvasX(marker.x)
-                val reading = canvasY(marker.y)
-                val half = halfBox(marker.tier)
-                return Rect(x - half, reading - half, x + half, reading + half)
-            }
-            // The triangle as it is drawn, see createMarkerLine and invertedTriangleShape: its base is
-            // 0.6 of the marker size wide, it is half the marker size high, and its tip stops
-            // MARKER_TIP_GAP away from the reading. The box around it is much larger
-            fun triangleBox(marker: TreatmentMarker, above: Boolean): Rect {
-                val x = canvasX(marker.x)
-                val reading = canvasY(marker.y)
-                val size = marker.tier.markerSize.pixels
-                val halfWidth = size * TRIANGLE_BASE_SHARE
-                val gap = MARKER_TIP_GAP.pixels
-                return if (above) Rect(x - halfWidth, reading - gap - size / 2, x + halfWidth, reading - gap)
-                else Rect(x - halfWidth, reading + gap, x + halfWidth, reading + gap + size / 2)
-            }
-            val calibrationHalf = MARKER_SIZE_CALIBRATION.pixels / 2
-            val allMarkerBoxes: List<Pair<TreatmentMarker?, Rect>> =
-                markers.insulin.map { it to triangleBox(it, above = true) } +
-                markers.carbs.map { it to triangleBox(it, above = false) } +
-                markers.smb.map { it to markerBox(it) } +
-                    markers.calibrations.map { marker ->
-                        val x = canvasX(marker.x)
-                        val y = canvasY(marker.y)
-                        null to Rect(x - calibrationHalf, y - calibrationHalf, x + calibrationHalf, y + calibrationHalf)
-                    }
+            fun fits(box: Rect): Boolean =
+                box.top >= 0f && box.bottom <= layerBounds.bottom &&
+                    box.left >= layerBounds.left && box.right <= layerBounds.right &&
+                    placed.none { it.overlaps(box) }
+            // First with the usual air to the marker, then right against the marker box. The text has
+            // some air of its own, and close to its marker is better than not drawn.
+            val endGaps = floatArrayOf(air, 0f)
             fun drawLabel(label: TextComponent, text: String, marker: TreatmentMarker, above: Boolean) {
                 val x = canvasX(marker.x)
                 if (x < layerBounds.left || x > layerBounds.right) return
-                val place = treatmentLabelPlace(
-                    marker = triangleBox(marker, above),
-                    textSize = Size(label.getWidth(context, text), label.getHeight(context, text)),
-                    above = above,
-                    air = air,
-                    bounds = bounds,
-                    taken = placed,
-                    others = allMarkerBoxes.filter { it.first !== marker }.map { it.second }
-                ) ?: return
-                placed += place.box
-                when (place.side) {
-                    LabelSide.ABOVE -> label.draw(context, text, x, place.box.bottom, verticalPosition = Position.Vertical.Top)
-                    LabelSide.BELOW -> label.draw(context, text, x, place.box.top, verticalPosition = Position.Vertical.Bottom)
-                    else            -> label.draw(context, text, place.box.left, place.box.center.y, horizontalPosition = Position.Horizontal.End)
+                val width = label.getWidth(context, text)
+                val height = label.getHeight(context, text)
+                val reading = canvasY(marker.y)
+                val half = halfBox(marker.tier)
+                for (gap in endGaps) {
+                    val edgeY = if (above) reading - half - gap else reading + half + gap
+                    val endTop = if (above) edgeY - height else edgeY
+                    val endBox = Rect(x - width / 2, endTop, x + width / 2, endTop + height)
+                    if (fits(endBox)) {
+                        placed += endBox
+                        label.draw(context, text, x, edgeY, verticalPosition = if (above) Position.Vertical.Top else Position.Vertical.Bottom)
+                        return
+                    }
                 }
             }
             // A measured value first: it is a glucose value, the strongest kind of mark on this graph.
@@ -1090,7 +1105,7 @@ private class TreatmentLabels(
                 },
                 iconSize = MARKER_SIZE_CALIBRATION.pixels,
                 air = air,
-                bounds = bounds,
+                bounds = Rect(layerBounds.left, 0f, layerBounds.right, layerBounds.bottom),
                 taken = placed
             )
             measuredBoxes.forEachIndexed { index, box ->

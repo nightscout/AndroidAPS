@@ -211,6 +211,8 @@
     <string name="dexcom_g7_error_certs_missing">The sensor asks for the pairing certificates and AAPS does not have them. Press \"Start new sensor\" and scan them there, then connect the sensor again.</string>
     <string name="dexcom_g7_help_certs">Pairing certificates</string>
     <string name="dexcom_g7_applicator_scan_retry">Ask again</string>
+    <string name="dexcom_g7_applicator_scan_camera_unavailable">The camera cannot be used now, so the code cannot be scanned.</string>
+    <string name="dexcom_g7_applicator_scan_open_settings">Open settings</string>
     <string name="dexcom_g7_applicator_scan_torch_on">Turn flashlight on</string>
     <string name="dexcom_g7_applicator_scan_torch_off">Turn flashlight off</string>
     <string name="dexcom_g7_staging_readings_label">Readings collected</string>

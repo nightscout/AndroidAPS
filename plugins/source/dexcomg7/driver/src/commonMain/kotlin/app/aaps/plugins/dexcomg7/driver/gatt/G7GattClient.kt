@@ -1,16 +1,11 @@
 package app.aaps.plugins.dexcomg7.driver.gatt
 
 /**
- * GATT connect / discovery / notify routing.
+ * The link to the sensor as the session uses it: blocking calls from the one thread of the session.
  *
- * ⚠️ ASYNC IMPACT: `BluetoothGattCallback` arrives on the binder thread.
- * Sequential work (MTU, discover, CCCD, write) must run on a single bleExecutor.
- * Platform impl must serialize GATT ops (one outstanding write/descriptor) — Android 13+
- * returns status 201 (`ERROR_GATT_WRITE_REQUEST_BUSY`) otherwise.
- * [awaitNotify] / [awaitControlNotify] / [awaitBackfillNotify] block the caller —
- * Auth/ExtraData, Control, and ProbablyBackfill use **separate** queues.
- * [disconnect] must unblock all three via an identity disconnect sentinel (not any empty
- * byte array). Do not block that executor with network or dosing work.
+ * What the sensor sends goes to three separate queues: login (Authentication and ExtraData), Control and backfill.
+ * [awaitKeksNotify], [awaitControlNotify] and [awaitBackfillNotify] wait for the next packet of theirs. The end of the
+ * link ends all three waits, also the one that [disconnect] makes from another thread.
  */
 interface G7GattClient {
     /**
@@ -50,18 +45,20 @@ interface G7GattClient {
      */
     fun enableBackfillNotifications()
 
-    /** True when the remote device is Android-bonded (`BluetoothDevice.BOND_BONDED`). */
+    /** True when the phone is bonded with the sensor. Always false on iOS, which does not tell an app. */
     fun isBonded(): Boolean
 
     /**
-     * Request Android bonding (system pairing UI may appear). No-op if already bonded.
-     * Registers a bond-state receiver; pair with [awaitBondComplete].
-     * @return false if createBond could not be started
+     * Bonds with the sensor of this link and waits for the end of it. The phone may ask the user. The notifications of
+     * the login are off while the bond is made and on again after it, as Juggluco does it.
+     *
+     * @return true when the phone is bonded and the login can go on. Also true at once where the system bonds by itself
+     *   (iOS).
      */
-    fun createBond(): Boolean
+    fun bond(timeoutMs: Long): Boolean
 
     /**
-     * Drop the Android OS bond via hidden [BluetoothDevice.removeBond] (Juggluco-style).
+     * Removes the bond of the phone with the sensor.
      * Used when KEKS AuthStatus rejects (`authenticated != 1`) while the phone is still bonded —
      * otherwise the next reconnect short-auths / stalls with sensor `bonded=1`.
      * Also works between two links, on the device of the last link: the user's bond repair runs
@@ -72,26 +69,8 @@ interface G7GattClient {
      */
     fun removeBond(): Boolean
 
-    /**
-     * Block until [BluetoothDevice.BOND_BONDED] (BroadcastReceiver), Juggluco-style:
-     * tear down Auth/Extra CCCDs while [BluetoothDevice.BOND_BONDING], restore after bonded.
-     *
-     * ⚠️ ASYNC IMPACT: blocks bleExecutor; receiver runs on main/binder and must not
-     * serialize against a concurrent GATT write from this thread.
-     */
-    fun awaitBondComplete(timeoutMs: Long): Boolean
-
-    /**
-     * Block until next Auth or ExtraData notification (KEKS path), with source tag.
-     * Prefer this over [awaitNotify] so KEKS can route Ob1-style.
-     */
+    /** Waits for the next packet of the login, with the characteristic it came on. */
     fun awaitKeksNotify(timeoutMs: Long): G7KeksNotify?
-
-    /**
-     * Block until next Auth or ExtraData notification (KEKS path).
-     * Payload only — prefer [awaitKeksNotify] for handshake.
-     */
-    fun awaitNotify(timeoutMs: Long): ByteArray?
 
     /**
      * Block until next Control characteristic indication/notification (EGV path).

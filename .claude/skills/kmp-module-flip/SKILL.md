@@ -530,6 +530,21 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
   becomes `encodeToByteArray()`, and `"%02X".format(b)` a helper:
   `(b.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')`.
 
+The Dexcom G7 move (December 2026) needed these too:
+
+- A `const val` cannot multiply unsigned numbers on Native. Write the result, or make it a plain `val`.
+- `"%02x".format(b)` over a byte array is `toHexString()`.
+- An extension function on `NSData` cannot be named `bytes`: the member property of that name wins, and gives a pointer.
+- A script that removes unused imports keeps `android.provider.Settings` when the file uses `Icons.Filled.Settings`: the
+  last names are equal. Look for `import android\.` yourself after it.
+- Truth's `containsExactly` on a `Set` becomes `assertEquals(setOf(...), set)`: a list is never equal to a set.
+- What a new driver needs on iOS is there: `CameraCodeScanner` (a code read by the camera), `showShareSheet` and
+  `openAppSettings` in `:core:ui` iosMain, `IosBackgroundTime` and `IosLogFile` in `:core:interfaces` iosMain.
+- **Device state on iOS goes into a registered key**, never into `KeyValueStore` directly: `RawPreferenceStoreScanTest` in
+  `:app` fails, and an import could not tell the key from rubbish. An Android driver with a private preference file keeps
+  that file; on iOS its content is one JSON text in a composed key with `exportable = false`, registered by the iOS host
+  (`G7SensorPrefsAsJson`, `G7SensorStateKey`). Two objects can open the same file, so an edit takes one lock for all.
+
 A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `DanaHistoryDatabase` in
 `:pump:dana:common`:
 

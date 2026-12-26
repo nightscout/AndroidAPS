@@ -354,7 +354,7 @@ class G7CgmDriverReal(
         refusalLedger = G7AuthRefusalStore(platform.sensorPrefs(G7AuthRefusalStore.PREFS_FILE))
         scanner = platform.scanner(hint = store.load(), slot = slot)
         // The OEM profiles are tuned for phones. A watch takes the generic one, with a longer autoConnect.
-        profile = if (watchMode) DeviceProfileRegistry.Watch else DeviceProfileRegistry.resolve()
+        profile = if (watchMode) DeviceProfileRegistry.Watch else platform.phoneProfile()
         // One alarm for the life of the driver, not one per session: each holds a receiver.
         wakeAlarm = if (watchMode) platform.wakeAlarm(slot) else null
     }
@@ -854,9 +854,8 @@ class G7CgmDriverReal(
                 }
             },
             warmupMs = { sensorWarmupMs() },
-            // A phone scans for the sensor between two readings. A watch has no battery for that.
-            standingConnectWait = watchMode,
-            // And it wakes for the sensor's next cycle, so it can connect the fast way in time.
+            sensorClosedStatus = host.sensorClosedStatus,
+            // A watch wakes for the sensor's next cycle, so it can connect the fast way in time.
             wakeAlarm = wakeAlarm,
             initialBondRepair = bondRepairToCarry(deviceAddress),
             onBondRepair = { state ->

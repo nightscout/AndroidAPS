@@ -7,6 +7,7 @@
     <string name="blocked_by_charging">Bloqueado pelas opções de carregamento</string>
     <string name="blocked_by_connectivity">Bloqueado pelas opções de conectividade</string>
     <string name="no_connectivity">Sem ligação</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">O Nightscout %1$s não é suportado. Atualize o Nightscout para a versão %2$s ou mais recente.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clientes autorizados</string>
@@ -104,6 +105,8 @@
     <string name="client_setup_done_paired">O Nightscout está configurado e o telefone está emparelhado. O principal mostra-o como ativo quando ele se ligar.</string>
     <string name="client_setup_done_ns_only">O Nightscout está configurado. Para controlar o principal a partir deste telefone, emparelhe-o também.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">O AAPS usa agora o Nightscout de uma nova forma. Este telefone só envia dados para o Nightscout. Já não aceita tratamentos, alvos temporários nem alterações de perfil introduzidos no Nightscout ou por outras apps. Para fazer alterações a partir de outro telefone, use o AAPSClient com o controlo pelos clientes (definições do NSClient → Controlo remoto → Permitir controlo pelos clientes). A Sincronização completa só recebe os dados que o AAPS escreveu.</string>
+    <string name="nsclient_sync_changed_client">O AAPS usa agora o Nightscout de uma nova forma. As alterações feitas nesta app só chegam ao telefone principal através do controlo pelos clientes. Emparelhe este telefone com o telefone principal (Gerir → Emparelhar com o telefone principal) e ligue Permitir controlo pelos clientes no telefone principal.</string>
     <string name="clientcontrol_orphan_notification">O AAPS do telefone principal já não reconhece este dispositivo. Abra Gerir → Emparelhar com o telefone principal para emparelhar novamente.</string>
     <string name="ns_client">ClienteNS</string>
     <string name="ns_client_url">URL:</string>
@@ -115,6 +118,7 @@
     <string name="full_sync">Sincronização completa</string>
     <string name="full_sync_comment">Sincronização completa? Pode demorar muitas horas e, até terminar, não verá dados novos no NS.</string>
     <string name="ns_alarm_options">Opções de alarme</string>
+    <string name="ns_alarms_need_websocket">Só funciona quando o controlo pelos clientes está ligado ou quando o Nightscout é a fonte da glicose. Só nesses casos o telefone mantém uma ligação WebSocket ao Nightscout.</string>
     <string name="ns_remote_control_options">Controlo remoto</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Se ativado, os envios vão para os servidores de teste em vez dos servidores normais</string>
@@ -172,7 +176,13 @@
     <string name="wear_custom_watchface_settings">Definições da watchface personalizada</string>
     <string name="wear_custom_watchface">Watchface personalizada: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">A instalar…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">O relógio mostra a Watchface de complicações. Selecione a Watchface personalizada para ver %1$s no relógio.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">No relógio</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Atualize o AAPS no relógio para usar esta watchface</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Usar no relógio</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">A watchface que carregar abaixo. Escolha um design da comunidade ou crie o seu. Não se pode alterar no relógio.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Todos os seus dados de relance: gráfico de glicose, glicose, IA, HCA, basal e mais, nas posições de complicações do AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Simples e fácil de ler, como o ecrã principal do AAPS: o círculo da glicose, IA, HCA e o que o loop faz com a insulina.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">O relógio mostra: %1$s. Selecione a Watchface personalizada para ver %2$s no relógio.</string>
     <string name="wear_pushed_watchface_confirm_title">Mudar a watchface no relógio?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s vai substituir %2$s no relógio.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s vai substituir %2$s no relógio. As complicações que alterou no editor da watchface voltam aos valores predefinidos.</string>
