@@ -126,6 +126,13 @@ class G7EgvSession(
     @Volatile
     private var backfillAttempted = false
 
+    /** A glucose message of the warm-up as it was reported: when it came, and the warm-up length used for it. */
+    private class WarmupReport(val egv: G7GlucoseParser.ParsedEgv, val atMs: Long, val warmupMs: Long)
+
+    /** The last glucose message, or null when the sensor was not in its warm-up then. */
+    @Volatile
+    private var warmupReport: WarmupReport? = null
+
     /** 0x52 is asked at most once per connection. */
     @Volatile
     private var sensorInfoAsked = false
@@ -634,15 +641,7 @@ class G7EgvSession(
             lastDexTimeAtMs = Clock.System.now().toEpochMilliseconds()
         }
 
-        val egvNowMs = Clock.System.now().toEpochMilliseconds()
-        val warmup = G7CalibrationMapper.toWarmupState(
-            state = parsed.calibration,
-            nowMs = egvNowMs,
-            sessionAgeSeconds = parsed.sessionAgeSeconds,
-            warmupMs = warmupMs(),
-            stateCode = parsed.stateCode,
-        ).copy(sensorStartEpochMs = G7SensorStart.fromEgv(parsed.opcode, parsed.sessionAgeSeconds, egvNowMs))
-        onWarmup(warmup)
+        reportSensorState(parsed, atMs = Clock.System.now().toEpochMilliseconds())
 
         val sample = parsed.sample
         if (parsed.usable && sample != null) {
@@ -671,9 +670,36 @@ class G7EgvSession(
             if (parsed.calibration.warmingUp()) {
                 maybeAskSensorInfo(shouldContinue)
                 // After the ask, so a real answer comes first. The driver keeps the guess only when there is none.
-                G7ExtendedVersionRx.fromWarmup(parsed.opcode, parsed.calibration, parsed.sessionAgeSeconds)?.let(onLongWarmup)
+                G7ExtendedVersionRx.fromWarmup(parsed.opcode, parsed.calibration, parsed.sessionAgeSeconds)?.let {
+                    onLongWarmup(it)
+                    repeatWarmupIfLengthChanged()
+                }
             }
         }
+    }
+
+    /** Tells what the glucose message [egv] says about the sensor. [atMs] is the time the message came. */
+    private fun reportSensorState(egv: G7GlucoseParser.ParsedEgv, atMs: Long) {
+        val length = warmupMs()
+        warmupReport = if (egv.calibration.inWarmup()) WarmupReport(egv, atMs, length) else null
+        onWarmup(
+            G7CalibrationMapper.toWarmupState(
+                state = egv.calibration,
+                nowMs = atMs,
+                sessionAgeSeconds = egv.sessionAgeSeconds,
+                warmupMs = length,
+                stateCode = egv.stateCode,
+            ).copy(sensorStartEpochMs = G7SensorStart.fromEgv(egv.opcode, egv.sessionAgeSeconds, atMs))
+        )
+    }
+
+    /**
+     * The sensor says how long it warms up only after its first message, which was reported with the default length. The
+     * next message comes five minutes later, and the end of the warm-up was wrong until then. So the same message is
+     * reported again, with the time it came, when the length is another one.
+     */
+    private fun repeatWarmupIfLengthChanged() {
+        warmupReport?.takeIf { it.warmupMs != warmupMs() }?.let { reportSensorState(it.egv, it.atMs) }
     }
 
     /** The state byte as sent, so a state without a name can be read out of a log. */
@@ -734,6 +760,7 @@ class G7EgvSession(
                 "warmup=${info.warmupSeconds}s",
         )
         onSensorInfo(info)
+        repeatWarmupIfLengthChanged()
     }
 
     companion object {
