@@ -70,6 +70,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants.Companion.POD_EXPIRATION_IMMINENT_ALERT_HOURS_REMAINING
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandConfirmed
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
@@ -480,10 +481,17 @@ class OmnipodDashPumpPlugin(
         }
     }
 
-    /** The text of the pod's alarm for the user, or null when the pod reported none. */
-    private fun podFaultText(): String? = podStateManager.alarmType?.let {
+    /**
+     * The text of the pod's alarm for the user, or null when the pod reported none. The fault code NONE is no alarm: a
+     * pod with LUMP_OF_COAL stores it, and the text is then that the activation took too long, as for Omnipod 5.
+     */
+    private fun podFaultText(): String? = podStateManager.alarmType?.takeIf { it.isFault() }?.let {
         rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, it.code, it.toString()) +
             (podStateManager.pdmRef?.let { ref -> "\n" + rh.gs(OmnipodCommonStrings.omnipod_common_pdm_ref, ref) } ?: "")
+    } ?: if (podStateManager.podStatus?.isActivationTimeExceeded() == true) {
+        rh.gs(OmnipodCommonStrings.omnipod_common_error_pod_fault_activation_time_exceeded)
+    } else {
+        null
     }
 
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {

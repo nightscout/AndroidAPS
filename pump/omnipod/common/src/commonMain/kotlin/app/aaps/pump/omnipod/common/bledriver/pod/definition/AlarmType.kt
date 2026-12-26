@@ -218,6 +218,12 @@ enum class AlarmType(override val value: Byte) : HasValue {
 }
 
 /**
+ * True when this is a fault of the pod. Null is no fault. [AlarmType.NONE] is no fault either: an alarm status response
+ * with fault code 0 gives it, and the drivers store it.
+ */
+fun AlarmType?.isFault(): Boolean = this != null && this != AlarmType.NONE
+
+/**
  * PDM-style fault categories. Each corresponds to the "TT" prefix of a PDM Ref code, i.e. the kind of
  * hazard-alarm screen the Dash PDM itself would have shown for this fault.
  */

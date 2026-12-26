@@ -21,6 +21,7 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
@@ -183,6 +184,83 @@ internal class DashOverviewViewModelTest {
 
         assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isFalse()
         assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isTrue()
+    }
+
+    // A pod can report ALARM before its fault code is read. It cannot finish its activation either.
+    @Test
+    fun alarmPodWithoutFaultCodePartWayThroughActivation_offersOnlyDeactivate() {
+        stubPodPartWayThroughActivation(PodStatus.ALARM)
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isFalse()
+        assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isTrue()
+    }
+
+    // An alarm status response with fault code 0 gives NONE. It is not a fault, so the user can go on with the activation.
+    @Test
+    fun faultCodeNonePartWayThroughActivation_stillOffersActivate() {
+        stubPodPartWayThroughActivation(PodStatus.CLUTCH_DRIVE_ENGAGED)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isTrue()
+    }
+
+    // The fault code is a signed byte. Shown as it is, a code from 0x80 on was a negative number (-128 for 128).
+    @Test
+    fun faultCode_usesUnsignedValue() {
+        val alarm = AlarmType.ALARM_BASAL_UNDERINFUSION
+        stubPodPartWayThroughActivation(PodStatus.ALARM)
+        whenever(podStateManager.alarmType).thenReturn(alarm)
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, 128, alarm.toString())).thenReturn("Pod Fault: 128 $alarm")
+
+        val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
+
+        assertThat(row.value).isEqualTo("Pod Fault: 128 $alarm")
+        assertThat(row.level).isEqualTo(StatusLevel.CRITICAL)
+    }
+
+    // An alarm status response with fault code 0 gives NONE. It is not a fault, so there is no error to show.
+    @Test
+    fun faultCodeNone_isNoError() {
+        stubPodPartWayThroughActivation(PodStatus.CLUTCH_DRIVE_ENGAGED)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+
+        val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
+
+        assertThat(row.level).isEqualTo(StatusLevel.NORMAL)
+    }
+
+    // A real Dash pod with LUMP_OF_COAL stored the fault code NONE. Only "Deactivate Pod" is left for it, and the Errors row
+    // must tell why.
+    @Test
+    fun lumpOfCoalPodWithFaultCodeNone_tellsThatTheActivationTimeIsExceeded() {
+        stubPodPartWayThroughActivation(PodStatus.LUMP_OF_COAL)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_error_pod_fault_activation_time_exceeded)).thenReturn("Activation time exceeded")
+
+        val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
+
+        assertThat(row.value).isEqualTo("Activation time exceeded")
+        assertThat(row.level).isEqualTo(StatusLevel.CRITICAL)
+    }
+
+    // A pod can report ALARM before its fault code is read. The Errors row must still tell that the pod stopped.
+    @Test
+    fun alarmPodWithoutFaultCode_tellsThatDeliveryStopped() {
+        stubPodPartWayThroughActivation(PodStatus.ALARM)
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_fault_text)).thenReturn("Insulin delivery stopped")
+
+        val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
+
+        assertThat(row.value).isEqualTo("Insulin delivery stopped")
+        assertThat(row.level).isEqualTo(StatusLevel.CRITICAL)
     }
 
     @Test
