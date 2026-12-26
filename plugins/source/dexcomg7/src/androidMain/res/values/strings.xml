@@ -203,11 +203,11 @@
     <string name="dexcom_g7_row_message">Status message</string>
     <string name="dexcom_g7_log_note_file">These are the lines of this driver in the app log file. They are kept when the app restarts.</string>
     <string name="dexcom_g7_applicator_scan">Scan the applicator code</string>
-    <string name="dexcom_g7_applicator_scan_hint">Place the QR code on the sensor applicator inside the box.</string>
+    <string name="dexcom_g7_applicator_scan_hint">Point the camera at the small square code on the applicator itself. The other codes on the box and its papers do not work here.</string>
     <string name="dexcom_g7_applicator_scan_camera_refused">The app may not use the camera, so the code cannot be scanned.</string>
-    <string name="dexcom_g7_certs_missing_message">A new sensor asks the app for certificates, and AAPS does not contain them. Scan a QR code that has them, for example the one in the xDrip+ guide for the Dexcom G7. You need to do this only once on this phone.</string>
+    <string name="dexcom_g7_certs_missing_message">A new sensor asks the app for certificates, and AAPS does not contain them. Scan the QR code that has them, see the AAPS documentation. You need to do this only once on this phone.</string>
     <string name="dexcom_g7_certs_scan">Scan the certificate code</string>
-    <string name="dexcom_g7_certs_scan_hint">Place the QR code with the certificates inside the box. The code on the sensor applicator does not work here.</string>
+    <string name="dexcom_g7_certs_scan_hint">Point the camera at the QR code with the certificates, see the AAPS documentation. The codes on the sensor, its box and its papers do not work here.</string>
     <string name="dexcom_g7_error_certs_missing">The sensor asks for the pairing certificates and AAPS does not have them. Press \"Start new sensor\" and scan them there, then connect the sensor again.</string>
     <string name="dexcom_g7_help_certs">Pairing certificates</string>
     <string name="dexcom_g7_applicator_scan_retry">Ask again</string>
