@@ -29,7 +29,6 @@ import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -74,6 +73,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -153,8 +153,12 @@ class EversensePlugin(
 
     override var sensorBatteryLevel = -1
 
-    override val sensorLifetimeHours: Int
-        get() = eversense.sensorLifetimeDays()?.let { it * 24 } ?: 0
+    override val sensorLifetimeHours: StateFlow<Int> get() = _sensorLifetimeHours
+
+    /** Lazy, so building the plugin does not read the driver state. */
+    private val _sensorLifetimeHours by lazy { MutableStateFlow(readSensorLifetimeHours()) }
+
+    private fun readSensorLifetimeHours(): Int = eversense.sensorLifetimeDays()?.let { it * 24 } ?: 0
 
     /**
      * What one start of the plugin owns: its coroutines, the cloud upload in progress and the counters in memory.
@@ -422,8 +426,7 @@ class EversensePlugin(
             }
         }
 
-        // The sensor's lifetime sets the sensor age limits on every phone. Written only when it changes: it syncs out.
-        sensorLifetimeHours.let { hours -> if (preferences.get(IntNonKey.SensorLifetimeHours) != hours) preferences.put(IntNonKey.SensorLifetimeHours, hours) }
+        _sensorLifetimeHours.value = readSensorLifetimeHours()
 
         // Check for persistent no-signal — indicates transmitter not placed over sensor
         if (state.sensorSignalStrength == 0) {

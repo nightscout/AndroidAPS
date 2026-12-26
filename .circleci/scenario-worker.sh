@@ -145,7 +145,7 @@ dump_failed_tests() {
     # Only BLEComm's: the history records the driver reads are logged from a processMessage too, and they are the cause.
     adb -s "$DEV" logcat -d -v time \
       | sed -n "/TestRunner.*started: $t(/,/TestRunner.*finished: $t(/p" \
-      | grep -E "PUMP|BGSOURCE|DEXCOM_G7|DATABASE|TestRunner|AndroidRuntime| E " \
+      | grep -E "PUMP|BGSOURCE|DEXCOM_G7|LIBRE2|DATABASE|TestRunner|AndroidRuntime| E " \
       | grep -vE "BLEComm.processMessage|no wait needed|notifyAll|handleMessage done|writeCharacteristic|onCharacteristic|>>>>> |<<<<< " \
       | tail -n 400 || true
   done

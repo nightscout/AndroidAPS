@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="libre2_name">Libre 2 / 2 Plus</string>
+    <string name="libre2_description">Read glucose values directly from a FreeStyle Libre 2 or Libre 2 Plus sensor, over NFC and Bluetooth. No other app is needed.</string>
+    <string name="libre2_reading_interval_title">Reading interval</string>
+    <string name="libre2_reading_interval_summary">How often a glucose value is stored. At 1 minute every value from the sensor is stored. At 2 to 5 minutes only one value is stored in that time, and the trend arrow is made from the change over the last 15 minutes.</string>
+
+    <string name="libre2_only_one_app">Only one app can connect to the sensor. Stop the Libre app, xDrip+ or Juggluco for this sensor before you scan it.</string>
+
+    <string name="libre2_start">Start new sensor</string>
+    <string name="libre2_scan">Scan sensor</string>
+    <string name="libre2_reconnect">Reconnect</string>
+    <string name="libre2_remove_sensor">Remove sensor</string>
+    <string name="libre2_remove_confirm" comment="%1$s=serial number of the sensor to remove.">AAPS will forget sensor %1$s and stop reading it. Other linked sensors will stay connected.</string>
+
+    <string name="libre2_emulated_scan_text" translatable="false">Emulated sensor, for tests only. No NFC is needed.</string>
+    <string name="libre2_emulated_scan_new" translatable="false">New sensor</string>
+    <string name="libre2_scan_hold">Hold the top of the phone against the sensor. Keep it there until the scan ends.</string>
+    <string name="libre2_scan_reading">Reading the sensor. Do not move the phone.</string>
+    <string name="libre2_nfc_missing">This phone has no NFC.</string>
+    <string name="libre2_nfc_off">NFC is turned off. Turn it on in the Android settings.</string>
+    <string name="libre2_open_nfc_settings">Open settings</string>
+    <string name="libre2_scan_ok_title">Sensor read</string>
+    <string name="libre2_scan_ok" comment="%1$s=sensor serial number, %2$d=number of values. Example: Sensor 0M0123ABCD was read. 12 values saved.">Sensor %1$s was read. %2$d values saved.</string>
+    <string name="libre2_scan_started">The sensor was started. It needs 60 minutes to warm up.</string>
+    <string name="libre2_scan_streaming">Bluetooth was enabled on the sensor.</string>
+    <string name="libre2_scan_failed_not_active">Libre 2 is not the BG source. Select it in the Config Builder first.</string>
+    <string name="libre2_scan_failed_not_libre">This is not a Libre 2 or Libre 2 Plus sensor.</string>
+    <string name="libre2_scan_failed_unsupported">This sensor type is not supported.</string>
+    <string name="libre2_scan_failed_read">The sensor did not answer. Hold the phone still against the sensor and try again.</string>
+    <string name="libre2_scan_failed_undecoded">The sensor was read, but AAPS could not use its data. Wait a minute and scan it again.</string>
+    <string name="libre2_scan_failed_other">The scan failed. The log has the details.</string>
+    <string name="libre2_consent_activate_title">Start the sensor?</string>
+    <string name="libre2_consent_activate">This sensor is new. AAPS will start it and connect to it by Bluetooth. The warm-up starts at once and cannot be stopped.</string>
+    <string name="libre2_consent_pair_title">Connect to the sensor?</string>
+    <string name="libre2_consent_pair">AAPS will connect to this sensor by Bluetooth.</string>
+    <string name="libre2_consent_other_apps">The Libre app, a reader or another phone loses its Bluetooth link to this sensor.</string>
+    <string name="libre2_consent_nothing_yet">Nothing was changed on the sensor yet. To go on, select Next and then scan the sensor again.</string>
+
+    <string name="libre2_wizard_leave">The sensor is not connected to AAPS yet. Do you want to leave?</string>
+    <string name="libre2_wizard_prepare_title">Before you start</string>
+    <string name="libre2_wizard_prepare_text">Put the sensor on your body first. You will scan it two times: once to read it, and once to start it or connect to it.</string>
+    <string name="libre2_wizard_nfc_on">NFC is on</string>
+    <string name="libre2_wizard_bluetooth_on">Bluetooth is on</string>
+    <string name="libre2_wizard_permission">AAPS needs the Bluetooth permission to get values from the sensor.</string>
+    <string name="libre2_wizard_allow" comment="Button: give the app a permission">Allow</string>
+    <string name="libre2_wizard_turn_on" comment="Button: turn on Bluetooth">Turn on</string>
+    <string name="libre2_wizard_read_title">Read the sensor</string>
+    <string name="libre2_wizard_read_text">This scan only reads the sensor. It changes nothing.</string>
+    <string name="libre2_wizard_write_title">Scan the sensor again</string>
+    <string name="libre2_wizard_write_text">This scan starts the sensor or connects to it.</string>
+    <string name="libre2_wizard_other_sensor">This is not the sensor you scanned first. Nothing was changed on it.</string>
+    <string name="libre2_wizard_pairing_failed">The sensor was read, but Bluetooth could not be enabled on it. Scan it again.</string>
+
+    <string name="libre2_tab_status" comment="Tab at the top of the Libre 2 plugin: the status of the sensor in use">Status</string>
+    <string name="libre2_tab_other" comment="Tab at the top of the Libre 2 plugin: a second sensor, whose values AAPS does not use now">Other sensor</string>
+    <string name="libre2_tab_readings" comment="Tab at the top of the Libre 2 plugin: the list of received glucose values">Readings</string>
+
+    <string name="libre2_banner_inactive">Inactive</string>
+    <string name="libre2_banner_ok">Sensor OK</string>
+    <string name="libre2_banner_ok_left" comment="%1$s=time left before the sensor ends, with units. Example: Sensor OK, 6d 4h left">Sensor OK, %1$s left</string>
+    <string name="libre2_banner_waiting">Waiting for the next reading</string>
+    <string name="libre2_banner_no_reading_for" comment="%1$s=time with units. Example: No reading for 14 min">No reading for %1$s</string>
+    <string name="libre2_banner_first_reading_at" comment="%1$s=time of day, %2$s=minutes with unit. Example: Warming up. First reading at about 21:28, in 12 min">Warming up. First reading at about %1$s, in %2$s</string>
+    <string name="libre2_banner_not_started">The sensor is not started. Scan it to start it.</string>
+    <string name="libre2_banner_scan_to_connect">The sensor is not connected by Bluetooth. Scan it to connect.</string>
+    <string name="libre2_banner_ended">The sensor has ended. Start a new sensor.</string>
+    <string name="libre2_banner_failed">The sensor has failed. Start a new sensor.</string>
+    <string name="libre2_banner_bluetooth_off">Bluetooth is off on the phone. Turn it on to read the sensor.</string>
+    <string name="libre2_banner_not_used">AAPS does not use the values of this sensor now. It uses them when the other sensor stops.</string>
+
+    <string name="libre2_row_last_reading">Last reading</string>
+    <string name="libre2_no_reading_yet">No reading received yet.</string>
+    <string name="libre2_reading_at_ago" comment="%1$s=glucose value with unit, %2$s=time, %3$s=minutes with unit. Example: 5.6 mmol/l at 14:32 (3 min ago)">%1$s at %2$s (%3$s ago)</string>
+    <string name="libre2_reading_trend_at_ago" comment="%1$s=glucose value with unit, %2$s=trend in words, %3$s=time, %4$s=minutes with unit. Example: 5.6 mmol/l, rising slowly, at 14:32 (3 min ago)">%1$s, %2$s, at %3$s (%4$s ago)</string>
+    <string name="libre2_time_ago" comment="%1$s=time with units. Example: 3 min ago">%1$s ago</string>
+    <string name="libre2_just_now">Just now</string>
+    <string name="libre2_row_ends" comment="Label: when the sensor reaches the end of its life">Ends</string>
+    <string name="libre2_ends_in" comment="%1$s=date and time, %2$s=time left with units. Example: 12/11 14:32 (in 6d 4h)">%1$s (in %2$s)</string>
+
+    <string name="libre2_phase_warmup">Warming up</string>
+    <string name="libre2_phase_signal_error">Sensor error, no reading</string>
+
+    <string name="libre2_section_sensor">Sensor</string>
+    <string name="libre2_serial">Serial number</string>
+    <string name="libre2_type_libre2">Libre 2</string>
+    <string name="libre2_type_libre2plus">Libre 2 Plus</string>
+    <string name="libre2_started">Started</string>
+    <string name="libre2_age">Sensor age</string>
+    <string name="libre2_days_hours" comment="%1$d=days, %2$d=hours. Example: 9d 4h">%1$dd %2$dh</string>
+    <string name="libre2_bluetooth">Bluetooth connection</string>
+    <string name="libre2_last_packet">Last data</string>
+    <string name="libre2_streaming_off">Not enabled. Scan the sensor.</string>
+    <string name="libre2_state_bluetooth_off">Bluetooth is off</string>
+    <string name="libre2_state_idle">Not connected</string>
+    <string name="libre2_state_connecting">Connecting</string>
+    <string name="libre2_state_authenticating">Pairing with sensor</string>
+    <string name="libre2_state_streaming">Connected</string>
+    <string name="libre2_state_waiting">Waiting to retry</string>
+    <string name="libre2_sensor_expiring" comment="%1$s=sensor serial number, %2$s=time when the sensor ends. Example: Libre sensor 0M0123ABCD ends in about 1 hour, at 14:30.">Libre sensor %1$s ends in about 1 hour, at %2$s.</string>
+    <string name="libre2_sensor_expired" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD has ended.">Libre sensor %1$s has ended. AAPS gets no more glucose values from it. Start a new sensor.</string>
+    <string name="libre2_alert_sensor_error">Libre sensor error</string>
+    <string name="libre2_alert_pairing_lost">Libre Bluetooth pairing lost</string>
+    <string name="libre2_alert_sensor_ending">Libre sensor ends soon</string>
+    <string name="libre2_alert_sensor_ended">Libre sensor ended</string>
+    <string name="libre2_alert_sensor_error_text" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD gives no usable glucose value.">Libre sensor %1$s gives no usable glucose value.</string>
+    <string name="libre2_alert_pairing_lost_text" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.">Libre sensor %1$s does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.</string>
+    <string name="libre2_log">Driver log</string>
+    <string name="libre2_log_refresh">Refresh</string>
+    <string name="libre2_log_share">Share the log</string>
+    <string name="libre2_log_note">These are the lines of the Libre 2 driver in the app log file. They are kept when the app restarts.</string>
+    <string name="libre2_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
+    <plurals name="libre2_log_count" comment="%1$d=how many entries are shown. Example: 320 lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+</resources>

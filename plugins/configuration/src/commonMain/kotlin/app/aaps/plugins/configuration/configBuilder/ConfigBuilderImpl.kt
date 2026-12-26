@@ -83,6 +83,7 @@ class ConfigBuilderImpl(
         // driven by the master's push and by the client's own gated switches (both already non-clobbering).
         if (!config.AAPSCLIENT) regenerateActivePluginKeys()
         startActivePluginObservers()   // adopt sync-driven selection changes (master↔client)
+        observeSensorLifetime()
         return started
     }
 
@@ -93,6 +94,7 @@ class ConfigBuilderImpl(
         onBgSourceChanged(sourceBefore)   // an imported configuration can select another BG source
         if (!config.AAPSCLIENT) regenerateActivePluginKeys()
         startActivePluginObservers()
+        observeSensorLifetime()
         // Bounded, because a plugin's onStop/onStart may itself wait on something - a pump driver
         // disconnecting, for one - and the caller of this holds the command queue while it runs. A
         // plugin that will not settle must not take the queue down with it; the timeout logs and
@@ -318,6 +320,24 @@ class ConfigBuilderImpl(
         logPluginStatus()
     }
 
+    private var sensorLifetimeObserver: Job? = null
+
+    /**
+     * Keeps the lifetime the active BG source reports in `IntNonKey.SensorLifetimeHours`, so no driver writes the key.
+     * Written only when it changes: it syncs out. An unknown lifetime (0) keeps the last one, see
+     * [BgSource.sensorLifetimeHours]. Safe to call again: the observer before it ends. Master only, as [onBgSourceChanged].
+     */
+    private fun observeSensorLifetime() {
+        sensorLifetimeObserver?.cancel()
+        if (config.AAPSCLIENT) return
+        val source = activePlugin.activeBgSourceOrNull() ?: return
+        sensorLifetimeObserver = scope.launch {
+            source.sensorLifetimeHours.collect { hours ->
+                if (hours > 0 && preferences.get(IntNonKey.SensorLifetimeHours) != hours) preferences.put(IntNonKey.SensorLifetimeHours, hours)
+            }
+        }
+    }
+
     /**
      * What belongs to the BG source in use, when the active source really changed.
      *
@@ -336,7 +356,9 @@ class ConfigBuilderImpl(
         if (config.AAPSCLIENT) return
         val sourceAfter = activePlugin.activeBgSourceOrNull()
         if (sourceBefore == null || sourceAfter == null || sourceBefore === sourceAfter) return
-        preferences.put(IntNonKey.SensorLifetimeHours, sourceAfter.sensorLifetimeHours)
+        sensorLifetimeObserver?.cancel()
+        preferences.put(IntNonKey.SensorLifetimeHours, sourceAfter.sensorLifetimeHours.value)
+        observeSensorLifetime()
         val note = (sourceAfter as? PluginBase)?.let { plugin -> plugin.pluginDescription.pluginName?.let { rh.gsNotLocalised(it) } ?: plugin.pluginId }
         scope.launch {
             val sessionStart = persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE)?.timestamp ?: return@launch

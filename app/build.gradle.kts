@@ -165,6 +165,8 @@ android {
             ":pump:dana:danars" to "src/androidTestPumps/dana/danars/kotlin",
             ":pump:diaconn" to "src/androidTestPumps/diaconn/kotlin",
             ":pump:equil" to "src/androidTestPumps/equil/kotlin",
+            // A CGM driver that only full and pumpcontrol link, see the dependencies below.
+            ":plugins:source:libre2" to "src/androidTestCgm/libre2/kotlin",
             ":pump:omnipod:common" to "src/androidTestPumps/omnipod/common/kotlin",
             ":pump:omnipod:dash" to "src/androidTestPumps/omnipod/dash/kotlin",
             ":pump:omnipod:omnipod5" to "src/androidTestPumps/omnipod/omnipod5/kotlin"
@@ -225,6 +227,13 @@ dependencies {
             "fullImplementation"(project(it.path))
             "pumpcontrolImplementation"(project(it.path))
         }
+
+    // The Libre 2 driver reads the sensor itself, so only a master links it. An AAPSClient gets its BG
+    // from Nightscout.
+    rootProject.findProject(":plugins:source:libre2")?.let {
+        "fullImplementation"(it)
+        "pumpcontrolImplementation"(it)
+    }
 
     implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)

@@ -36,7 +36,6 @@ import app.aaps.core.interfaces.source.CgmWarmupStatus
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
 import app.aaps.core.interfaces.source.StagingState
-import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
@@ -552,8 +551,12 @@ class DexcomG7Plugin @Inject constructor(
     }
 
     /** The whole session in hours, grace period included, or 0 while the sensor has not said it. */
-    override val sensorLifetimeHours: Int
-        get() = ((sensorSessionLengthMs(sensorStore) ?: 0L) / HOUR_MS).toInt()
+    override val sensorLifetimeHours: StateFlow<Int> get() = _sensorLifetimeHours
+
+    /** Lazy, so building the plugin does not read the store. Updated by [refreshProductionLifecycle]. */
+    private val _sensorLifetimeHours by lazy { MutableStateFlow(readSensorLifetimeHours()) }
+
+    private fun readSensorLifetimeHours(): Int = ((sensorSessionLengthMs(sensorStore) ?: 0L) / HOUR_MS).toInt()
 
     /** The Wear plugin is on. Without it nothing reaches a watch, so direct-to-watch is not offered. */
     private fun wearPluginEnabled(): Boolean =
@@ -1818,9 +1821,7 @@ class DexcomG7Plugin @Inject constructor(
         val startMs = sensorStore.loadSessionStart()
         _lifecycle.value =
             DexcomG7Staging.computeLifecycle(startMs, nowMs(), sensorSessionLengthMs(sensorStore))
-        // The sensor age limits follow it on every phone. Written only when it changes: it syncs out.
-        val lifetimeHours = sensorLifetimeHours
-        if (lifetimeHours > 0 && preferences.get(IntNonKey.SensorLifetimeHours) != lifetimeHours) preferences.put(IntNonKey.SensorLifetimeHours, lifetimeHours)
+        _sensorLifetimeHours.value = readSensorLifetimeHours()
         if (startMs > 0L) ioScope()?.launch { reportedStartGate.withLock { healMissingSensorChange() } }
     }
 

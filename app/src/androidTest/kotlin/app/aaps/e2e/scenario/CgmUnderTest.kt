@@ -1,7 +1,10 @@
 package app.aaps.e2e.scenario
 
+import android.content.Context
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * One CGM driver with its emulator, as [CgmScenario] sees it. What differs between CGMs is here: how a sensor is
@@ -20,8 +23,20 @@ interface CgmUnderTest {
     /** The source of the driver's alerts ([app.aaps.core.interfaces.alerts.AlertKind.source]). */
     val alertSource: String
 
+    /** How often the transmitter takes a reading. */
+    val readingInterval: Duration get() = 5.minutes
+
+    /**
+     * How many readings of the last [history] AAPS has at least, after a pairing: one per [readingInterval] for a
+     * transmitter that keeps every reading. One that keeps less in its history says so here.
+     */
+    fun readingsIn(history: Duration): Int = (history / readingInterval).toInt()
+
     /** The test hooks of the emulator in the graph now. After an app restart this is a new object for the same transmitter. */
     fun control(): CgmEmulatorControl
+
+    /** Before the app starts: deletes what an emulator saved by itself, so each scenario starts with a new sensor. */
+    fun forgetSavedEmulator(context: Context) = Unit
 
     /** Pairs a transmitter whose sensor runs and has readings. Returns once it has answered. */
     fun pair(scenario: CgmScenario)

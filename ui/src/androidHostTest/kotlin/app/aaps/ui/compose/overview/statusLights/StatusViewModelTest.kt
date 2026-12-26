@@ -23,6 +23,7 @@ import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CgmSensorLifecycle
 import app.aaps.core.interfaces.source.CgmSensorProblem
+import app.aaps.core.interfaces.source.CgmSecondSensorProvider
 import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.interfaces.source.CgmStagingEvidence
@@ -301,6 +302,22 @@ internal class StatusViewModelTest {
 
         source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = null)
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("overview_cgm_warmup_waiting")
+    }
+
+    /** A source that changes to the next sensor by itself: the row shows it, and there is nothing to tap. */
+    @Test
+    fun `a second sensor the user cannot switch to has a row and no button`() {
+        val source = SecondSensorOnlyBgSource()
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        val viewModel = newViewModel(NameText)
+
+        source.stagingState.value = StagingState.WARMUP
+        assertThat(viewModel.buildSecondSensorStatus()!!.age).isEqualTo("overview_second_sensor_warmup")
+
+        source.stagingState.value = StagingState.READY
+        viewModel.refreshCgmRows()
+        assertThat(viewModel.uiState.value.secondSensorStatus!!.age).isEqualTo("overview_second_sensor_ready_auto")
+        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isFalse()
     }
 
     // ---- sensor issue row ----
@@ -685,6 +702,14 @@ internal class StatusViewModelTest {
 
         override val sensorBatteryLevel = -1
         override val warmupStatus = MutableStateFlow<CgmWarmupStatus?>(null)
+    }
+
+    private class SecondSensorOnlyBgSource : BgSource, CgmSecondSensorProvider {
+
+        override val stagingLifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
+        override val stagingState = MutableStateFlow(StagingState.ABSENT)
+        override val stagingEvidence = MutableStateFlow<CgmStagingEvidence?>(null)
+        override val stagingSettleRemainingMs = MutableStateFlow<Long?>(null)
     }
 
     /** BG source with a warm-up and a second sensor slot, so both rows can be built. */
