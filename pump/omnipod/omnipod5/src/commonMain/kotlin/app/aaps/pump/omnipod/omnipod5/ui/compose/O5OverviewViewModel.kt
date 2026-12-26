@@ -297,18 +297,21 @@ class O5OverviewViewModel(
     private fun buildManagementActions(): List<ScreenAction> {
         isQueueEmpty()
         val activated = podStateManager.activationProgress == ActivationProgress.COMPLETED
+        // A pod in alarm, or a pod that reports LUMP_OF_COAL, cannot finish its activation. Activate only fails again, so
+        // "Deactivate Pod" takes its place, also before the activation is complete.
+        val activationCannotFinish = !activated && (podStateManager.alarmType != null || podStateManager.isPodActivationTimeExceeded)
 
         return listOf(
             ScreenAction(
                 label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod),
                 icon = Icons.Filled.PlayArrow,
-                visible = !activated,
+                visible = !activated && !activationCannotFinish,
                 onClick = { onActivatePodClicked() }
             ),
             ScreenAction(
                 label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod),
                 icon = Icons.Filled.Pause,
-                visible = activated,
+                visible = activated || activationCannotFinish,
                 enabled = podStateManager.bluetoothAddress != null || podStateManager.ltk != null,
                 onClick = { _events.tryEmit(OmnipodOverviewEvent.StartDeactivation) }
             ),

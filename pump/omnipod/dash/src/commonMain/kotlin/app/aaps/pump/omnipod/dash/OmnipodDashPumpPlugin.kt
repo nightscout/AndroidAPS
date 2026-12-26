@@ -99,6 +99,7 @@ import app.aaps.pump.omnipod.common.history.data.BolusRecord
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.ResolvedResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
+import app.aaps.pump.omnipod.common.ui.activationErrorText
 import app.aaps.pump.omnipod.dash.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.dash.ui.compose.DashPodFaultTexts
 import app.aaps.pump.omnipod.dash.ui.compose.OmnipodDashComposeContent
@@ -1434,7 +1435,7 @@ class OmnipodDashPumpPlugin(
         } catch (throwable: Exception) {
             rethrowIfCancelled(throwable)
             aapsLogger.error(LTag.PUMP, "Error in Pod activation part 1", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(activationStepErrorText(throwable))
         }
     }
 
@@ -1497,9 +1498,13 @@ class OmnipodDashPumpPlugin(
         } catch (throwable: Exception) {
             rethrowIfCancelled(throwable)
             aapsLogger.error(LTag.PUMP, "Error in Pod activation part 2", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(activationStepErrorText(throwable))
         }
     }
+
+    /** The error of a failed activation step for the user: the fault of the pod when it has one. */
+    private fun activationStepErrorText(throwable: Throwable): String =
+        activationErrorText(rh, podStateManager.alarmType, podStateManager.podStatus) { I8n.textFromException(throwable, rh) }
 
     private suspend fun deactivatePod(): PumpEnactResult {
         var success = true

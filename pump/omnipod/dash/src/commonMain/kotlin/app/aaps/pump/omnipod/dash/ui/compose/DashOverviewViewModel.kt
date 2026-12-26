@@ -356,12 +356,15 @@ class DashOverviewViewModel(
 
     private fun buildManagementActions(): List<ScreenAction> {
         isQueueEmpty()
+        // A pod in alarm, or a pod that reports LUMP_OF_COAL, cannot finish its activation: only "Deactivate Pod" is left.
+        val activationCannotFinish = !podStateManager.isActivationCompleted &&
+            (podStateManager.alarmType != null || podStateManager.podStatus?.isActivationTimeExceeded() == true)
 
         return listOf(
             ScreenAction(
                 label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod),
                 icon = Icons.Filled.PlayArrow,
-                visible = !podStateManager.isActivationCompleted,
+                visible = !podStateManager.isActivationCompleted && !activationCannotFinish,
                 onClick = { onActivatePodClicked() }
             ),
             ScreenAction(
