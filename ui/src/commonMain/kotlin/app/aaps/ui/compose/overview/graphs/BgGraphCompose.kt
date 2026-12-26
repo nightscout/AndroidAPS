@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -273,7 +274,10 @@ fun BgGraphCompose(
     // whole width of the graph, and the SMBs come every few minutes, so at full colour they would compete
     // with the curve and the bolus. Together they read as one quiet strip of what the loop did.
     val basalColor = insulinColor.copy(alpha = SECOND_TIER_ALPHA)
-    val smbColor = insulinColor.copy(alpha = SECOND_TIER_ALPHA)
+    // Mixed with the background into a solid colour. With a see-through colour the part where two SMB
+    // triangles overlap had a stronger tone, and it looked like one more SMB between them when the
+    // graph was zoomed out.
+    val smbColor = insulinColor.copy(alpha = SMB_ALPHA).compositeOver(MaterialTheme.colorScheme.background)
     val carbsColor = AapsTheme.elementColors.carbs
     val bgCheckColor = AapsTheme.elementColors.bgCheck
 
@@ -495,8 +499,8 @@ fun BgGraphCompose(
 
     val treatmentLines = remember(insulinColor, smbColor, carbsColor, bgCheckColor, bgCheckPainter) {
         buildList {
-            // SMBs stand on the bottom edge, as they stood on the zero line of the IOB graph, in the
-            // basal tone so they read as one strip with it
+            // SMBs stand on the bottom edge, as they stood on the zero line of the IOB graph, a little
+            // stronger than the basal behind them, see SMB_ALPHA
             for (tier in MarkerTier.entries) {
                 add(
                     LineCartesianLayer.Line(
