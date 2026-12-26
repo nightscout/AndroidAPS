@@ -191,6 +191,21 @@ internal class DashOmnipodWizardViewModelTest {
     }
 
     @Test
+    fun `a pod that reports ALARM before its fault code is read is in alarm`() {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+
+        assertThat(sut.isPodInAlarm()).isTrue()
+    }
+
+    @Test
+    fun `the fault code NONE is not an alarm`() {
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.CLUTCH_DRIVE_ENGAGED)
+
+        assertThat(sut.isPodInAlarm()).isFalse()
+    }
+
+    @Test
     fun profileGateStep_hasNoBodyTextResource() {
         // PROFILE_GATE uses its own composable and returns the literal 0 (deterministic, no R lookup).
         assertThat(sut.getTextForStep(OmnipodWizardStep.PROFILE_GATE)).isEqualTo(TextRef.Literal(""))

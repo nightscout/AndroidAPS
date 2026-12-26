@@ -1,6 +1,8 @@
 package app.aaps.pump.omnipod.omnipod5.ui.wizard.compose
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
@@ -94,7 +96,8 @@ class O5OmnipodWizardViewModel @Inject constructor(
         o5PumpPlugin.removeDiscardedPod()
     }
 
-    override fun isPodInAlarm(): Boolean = podStateManager.alarmType != null
+    // The pod does not send its fault code by itself, so it can report ALARM before the code is read.
+    override fun isPodInAlarm(): Boolean = podStateManager.alarmType.isFault() || podStateManager.podStatus == PodStatus.ALARM
 
     override fun isPodActivationTimeExceeded(): Boolean = podStateManager.isPodActivationTimeExceeded
 

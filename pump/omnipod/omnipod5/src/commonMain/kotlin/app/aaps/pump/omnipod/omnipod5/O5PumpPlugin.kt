@@ -80,6 +80,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
@@ -646,7 +647,8 @@ class O5PumpPlugin @Inject constructor(
     }
 
     private fun podFaultDescription(): String? =
-        podStateManager.alarmType?.let { alarm ->
+        // NONE is not a fault: without this, a pod past its activation time showed "Pod Fault: 000 NONE".
+        podStateManager.alarmType?.takeIf { it.isFault() }?.let { alarm ->
             listOfNotNull(
                 rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()),
                 podStateManager.pdmRef?.let { rh.gs(OmnipodCommonStrings.omnipod_common_pdm_ref, it) }
