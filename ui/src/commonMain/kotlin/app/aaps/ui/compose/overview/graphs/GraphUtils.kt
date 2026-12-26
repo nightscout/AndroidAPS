@@ -718,13 +718,22 @@ fun rememberNowLine(minTimestamp: Long, nowTimestamp: Long, color: Color): NowLi
 
 /**
  * The second tier of the overview graphs, at a little more than half the strength of its colour: what
- * the loop calculates or guesses. On BG the basal, the SMBs and the profile switch, and every series line
+ * the loop calculates or guesses. On BG the basal and the profile switch, and every series line
  * on the graphs below BG (IOB, COB and the others). BG, boluses, carbs and meter values are the first
  * tier, at full colour. A line that runs the whole width at full colour has more ink than all the BG dots
  * together, and drew the eye away from BG. The COB failover dots are the exception: small and only where
  * absorption was guessed, they are in full colour so they stand out from the COB line they sit on.
+ * The SMBs on BG are between the two tiers, see [SMB_ALPHA].
  */
 internal const val SECOND_TIER_ALPHA = 0.6f
+
+/**
+ * The strength of the SMB triangles on the bottom edge of the BG graph: weaker than a bolus, a little
+ * stronger than the basal line they stand on ([SECOND_TIER_ALPHA]), so the two do not run together.
+ * The BG graph mixes this with the background into a solid colour, so triangles that overlap have one
+ * tone and the overlap does not look like one more SMB.
+ */
+internal const val SMB_ALPHA = 0.8f
 
 /** Size of a dot of the grid, see [rememberGridLine]. */
 private val GRID_DOT_SIZE = 1.dp
