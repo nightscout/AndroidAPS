@@ -124,6 +124,9 @@ import app.aaps.ui.search.BuiltInSearchables
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
+private const val FOOD_CALCULATOR_CARBS_RESULT = "food_calculator_carbs_result"
+private const val FOOD_CALCULATOR_NOTES_RESULT = "food_calculator_notes_result"
+
 /**
  * Safe popBackStack that prevents double-navigation during transitions.
  * Only pops if the current entry is in RESUMED state (fully visible and interactive).
@@ -319,13 +322,22 @@ fun NavGraphBuilder.appNavGraph(
         )
     }
 
-    composable(route = AppRoute.CarbsDialog.route) {
+    composable(route = AppRoute.CarbsDialog.route) { backStackEntry ->
+        val foodCarbsResult = backStackEntry.savedStateHandle.getStateFlow<Int?>(
+            FOOD_CALCULATOR_CARBS_RESULT,
+            null
+        )
         CarbsDialogScreen(
             carbsButtonsDef = builtInSearchables.carbsButtons,
             bgInfoState = graphViewModel.bgInfoState,
             iobUiState = chipsViewModel.iobUiState,
             cobUiState = chipsViewModel.cobUiState,
             onNavigateBack = { navController.safePopBackStack() },
+            onNavigateToFood = { navController.navigate(AppRoute.FoodManagement.route) },
+            foodCarbsResult = foodCarbsResult,
+            onFoodCarbsResultConsumed = {
+                backStackEntry.savedStateHandle[FOOD_CALCULATOR_CARBS_RESULT] = null
+            },
             onShowDeliveryError = { comment ->
                 onShowDeliveryError(comment, CoreUiStrings.treatmentdeliveryerror)
             }
@@ -395,10 +407,25 @@ fun NavGraphBuilder.appNavGraph(
                 defaultValue = null
             }
         )
-    ) {
+    ) { backStackEntry ->
+        val foodCarbsResult = backStackEntry.savedStateHandle.getStateFlow<Int?>(
+            FOOD_CALCULATOR_CARBS_RESULT,
+            null
+        )
+        val foodNotesResult = backStackEntry.savedStateHandle.getStateFlow<String?>(
+            FOOD_CALCULATOR_NOTES_RESULT,
+            null
+        )
         WizardDialogScreen(
             wizardSettingsDef = builtInSearchables.wizardSettings,
-            onNavigateBack = { navController.safePopBackStack() }
+            onNavigateBack = { navController.safePopBackStack() },
+            onNavigateToFood = { navController.navigate(AppRoute.FoodManagement.route) },
+            foodCarbsResult = foodCarbsResult,
+            foodNotesResult = foodNotesResult,
+            onFoodCalculatorResultConsumed = {
+                backStackEntry.savedStateHandle[FOOD_CALCULATOR_CARBS_RESULT] = null
+                backStackEntry.savedStateHandle[FOOD_CALCULATOR_NOTES_RESULT] = null
+            }
         )
     }
 
@@ -787,7 +814,25 @@ fun NavGraphBuilder.appNavGraph(
             onNavigateBack = { navController.safePopBackStack() },
             onNavigateToWizard = { carbs, name ->
                 withProtection(ProtectionCheck.Protection.BOLUS) {
-                    navController.navigate(AppRoute.WizardDialog.createRoute(carbs = carbs, notes = name))
+                    val previousEntry = navController.previousBackStackEntry
+                    when (previousEntry?.destination?.route) {
+                        AppRoute.WizardDialog.route -> {
+                            previousEntry.savedStateHandle[FOOD_CALCULATOR_CARBS_RESULT] = carbs
+                            previousEntry.savedStateHandle[FOOD_CALCULATOR_NOTES_RESULT] = name
+                            navController.popBackStack()
+                        }
+
+                        AppRoute.CarbsDialog.route -> {
+                            previousEntry.savedStateHandle[FOOD_CALCULATOR_CARBS_RESULT] = carbs
+                            navController.popBackStack()
+                        }
+
+                        else -> navController.navigate(
+                            AppRoute.WizardDialog.createRoute(carbs = carbs, notes = name)
+                        ) {
+                            popUpTo(AppRoute.FoodManagement.route) { inclusive = true }
+                        }
+                    }
                 }
             }
         )

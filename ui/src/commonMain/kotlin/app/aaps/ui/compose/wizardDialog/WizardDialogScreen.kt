@@ -41,6 +41,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -124,15 +125,32 @@ import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.components.RecordOnlyBanner
 import app.aaps.ui.compose.components.SmbBeingDeliveredBanner
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
 fun WizardDialogScreen(
     viewModel: WizardDialogViewModel = metroViewModel(),
     wizardSettingsDef: PreferenceSubScreenDef,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToFood: () -> Unit,
+    foodCarbsResult: StateFlow<Int?>,
+    foodNotesResult: StateFlow<String?>,
+    onFoodCalculatorResultConsumed: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val foodCarbs by foodCarbsResult.collectAsStateWithLifecycle()
+    val foodNotes by foodNotesResult.collectAsStateWithLifecycle()
+
+    LaunchedEffect(foodCarbs, foodNotes) {
+        foodCarbs?.let {
+            viewModel.uiState.first { state -> state.initialized }
+            viewModel.updateCarbs(it)
+            foodNotes?.let(viewModel::updateNotes)
+            onFoodCalculatorResultConsumed()
+        }
+    }
 
     // Observe side effects
     LaunchedEffect(Unit) {
@@ -220,6 +238,7 @@ fun WizardDialogScreen(
         onAlarmToggle = viewModel::toggleAlarm,
         onCalculationExpandToggle = viewModel::toggleCalculationExpanded,
         onNavigateBack = onNavigateBack,
+        onNavigateToFood = onNavigateToFood,
         onConfirmClick = { showConfirmation = true },
         onSettingsClick = { showSettings = true }
     )
@@ -248,6 +267,7 @@ internal fun WizardDialogContent(
     onAlarmToggle: (Boolean) -> Unit,
     onCalculationExpandToggle: () -> Unit,
     onNavigateBack: () -> Unit,
+    onNavigateToFood: () -> Unit,
     onConfirmClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
@@ -688,7 +708,15 @@ internal fun WizardDialogContent(
                             increment1 = uiState.carbsButtonIncrement1,
                             increment2 = uiState.carbsButtonIncrement2,
                             increment3 = uiState.carbsButtonIncrement3,
-                            onAddCarbs = onAddCarbs
+                            onAddCarbs = onAddCarbs,
+                            trailingContent = {
+                                FilledTonalButton(onClick = {
+                                    focusManager.clearFocus()
+                                    onNavigateToFood()
+                                }) {
+                                    Text(stringResource(CoreUiStrings.food_management))
+                                }
+                            }
                         )
 
                         // Carbs type selector

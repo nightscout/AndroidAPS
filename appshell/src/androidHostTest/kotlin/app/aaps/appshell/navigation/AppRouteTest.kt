@@ -134,6 +134,12 @@ class AppRouteTest {
     }
 
     @Test
+    fun wizardDialog_encodesMultilineNotes() {
+        assertThat(AppRoute.WizardDialog.createRoute(notes = "Bread: 5.2 g\nJuice & fruit: 2.4 g"))
+            .isEqualTo("wizard_dialog?notes=Bread%3A%205.2%20g%0AJuice%20%26%20fruit%3A%202.4%20g")
+    }
+
+    @Test
     fun wizardDialog_carbsAndNotes_joinedWithAmpersand() {
         assertThat(AppRoute.WizardDialog.createRoute(carbs = 45, notes = "snack"))
             .isEqualTo("wizard_dialog?carbs=45&notes=snack")

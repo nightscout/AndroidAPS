@@ -40,6 +40,7 @@ internal fun CarbsDialogScreenPreview() {
             onTimeClick = {},
             onSettingsClick = {},
             onNavigateBack = {},
+            onNavigateToFood = {},
             onConfirmClick = {}
         )
     }

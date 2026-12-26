@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.aaps.ui.compose.overview.chips.CobUiState
@@ -57,6 +58,15 @@ class CarbsDialogContentTest {
         assertThat(back).isTrue()
     }
 
+    @Test
+    fun foodButtonFiresNavigateToFood() {
+        var navigateToFood = false
+        setCarbsDialog(onNavigateToFood = { navigateToFood = true })
+        val foodLabel = RuntimeEnvironment.getApplication().getString(CoreUiR.string.food_management)
+        compose.onNodeWithText(foodLabel).performScrollTo().performClick()
+        assertThat(navigateToFood).isTrue()
+    }
+
     /** Only extended carbs use the duration, so it is folded and is not a second open field under the carbs. It can still be nudged. */
     @Test
     fun durationIsFoldedAndCanBeNudged() {
@@ -67,7 +77,11 @@ class CarbsDialogContentTest {
         assertThat(duration).isEqualTo(1.0)
     }
 
-    private fun setCarbsDialog(onNavigateBack: () -> Unit = {}, onDurationChange: (Double) -> Unit = {}) {
+    private fun setCarbsDialog(
+        onNavigateBack: () -> Unit = {},
+        onNavigateToFood: () -> Unit = {},
+        onDurationChange: (Double) -> Unit = {}
+    ) {
         compose.setContent {
             MaterialTheme {
                 CarbsDialogContent(
@@ -91,6 +105,7 @@ class CarbsDialogContentTest {
                     onTimeClick = {},
                     onSettingsClick = null,
                     onNavigateBack = onNavigateBack,
+                    onNavigateToFood = onNavigateToFood,
                     onConfirmClick = {}
                 )
             }

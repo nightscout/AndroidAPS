@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.FD
 import app.aaps.core.interfaces.InterfacesStrings
@@ -98,89 +99,105 @@ fun FoodManagementScreen(
             }
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Why the food cannot be changed here. The list stays readable and usable for the calculator.
-            state.readOnlyReason?.let { reason ->
-                Text(
-                    text = reason,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AapsSpacing.extraLarge, vertical = AapsSpacing.medium)
-                )
-            }
-            // Filter chips
-            if (state.allCategories.isNotEmpty()) {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AapsSpacing.extraLarge),
-                    horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)
-                ) {
-                    state.allCategories.forEach { cat ->
-                        FilterChip(
-                            selected = state.filterCategory == cat,
-                            onClick = {
-                                viewModel.setFilterCategory(if (state.filterCategory == cat) null else cat)
-                            },
-                            label = { Text(cat) }
-                        )
-                    }
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Why the food cannot be changed here. The list stays readable and usable for the calculator.
+                state.readOnlyReason?.let { reason ->
+                    Text(
+                        text = reason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AapsSpacing.extraLarge, vertical = AapsSpacing.medium)
+                    )
                 }
-                if (filteredSubCategories.isNotEmpty() && state.filterCategory != null) {
+                // Filter chips
+                if (state.allCategories.isNotEmpty()) {
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = AapsSpacing.extraLarge),
                         horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)
                     ) {
-                        filteredSubCategories.forEach { sub ->
+                        state.allCategories.forEach { cat ->
                             FilterChip(
-                                selected = state.filterSubCategory == sub,
+                                selected = state.filterCategory == cat,
                                 onClick = {
-                                    viewModel.setFilterSubCategory(if (state.filterSubCategory == sub) null else sub)
+                                    viewModel.setFilterCategory(if (state.filterCategory == cat) null else cat)
                                 },
-                                label = { Text(sub) }
+                                label = { Text(cat) }
+                            )
+                        }
+                    }
+                    if (filteredSubCategories.isNotEmpty() && state.filterCategory != null) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AapsSpacing.extraLarge),
+                            horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)
+                        ) {
+                            filteredSubCategories.forEach { sub ->
+                                FilterChip(
+                                    selected = state.filterSubCategory == sub,
+                                    onClick = {
+                                        viewModel.setFilterSubCategory(if (state.filterSubCategory == sub) null else sub)
+                                    },
+                                    label = { Text(sub) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Food list
+                if (state.isLoading) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else if (filteredFoods.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(CoreUiStrings.no_data),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = AapsSpacing.fabClearance),
+                        verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)
+                    ) {
+                        items(filteredFoods, key = { it.id }) { food ->
+                            FoodItem(
+                                food = food,
+                                onEdit = if (state.editAllowed) {
+                                    { viewModel.openEditor(food) }
+                                } else null,
+                                onCalculate = { viewModel.openCalculator(food) }
                             )
                         }
                     }
                 }
             }
 
-            // Food list
-            if (state.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else if (filteredFoods.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(CoreUiStrings.no_data),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = AapsSpacing.fabClearance),
-                    verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)
-                ) {
-                    items(filteredFoods, key = { it.id }) { food ->
-                        FoodItem(
-                            food = food,
-                            onEdit = if (state.editAllowed) {
-                                { viewModel.openEditor(food) }
-                            } else null,
-                            onCalculate = { onNavigateToWizard(food.carbs, food.name) }
+            if (state.calculatorCollapsed && state.calculatorEntries.isNotEmpty()) {
+                FoodCalculatorCollapsedWindow(
+                    totalCarbs = state.calculatorTotal,
+                    onExpand = viewModel::expandCalculator,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(
+                            start = AapsSpacing.extraLarge,
+                            end = AapsSpacing.fabClearance,
+                            bottom = AapsSpacing.extraLarge
                         )
-                    }
-                }
+                )
             }
         }
 
@@ -211,6 +228,20 @@ fun FoodManagementScreen(
                     isEditing = state.editorFood != null
                 )
             }
+        }
+
+        if (state.showCalculator) {
+            FoodCalculatorSheet(
+                state = state,
+                onBackToFoodList = viewModel::returnToFoodList,
+                onQuantityChange = viewModel::updateCalculatorQuantity,
+                onRemove = viewModel::removeCalculatorFood,
+                onCancel = viewModel::closeCalculator,
+                onContinue = {
+                    viewModel.continueCalculator(onNavigateToWizard)
+                    viewModel.closeCalculator()
+                }
+            )
         }
     }
 }

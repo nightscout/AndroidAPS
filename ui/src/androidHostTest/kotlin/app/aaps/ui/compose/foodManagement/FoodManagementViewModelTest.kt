@@ -290,4 +290,150 @@ internal class FoodManagementViewModelTest {
         assertThat(sut.removal.confirmation.value?.id).isEqualTo(9)
         assertThat(sut.uiState.value.showEditor).isFalse()
     }
+
+    @Test
+    fun `gram food scales from configured portion`() {
+        val food = FD(id = 1, name = "Juice", portion = 100.0, unit = "g", carbs = 12)
+
+        assertThat(FoodCalculator().calculateCarbs(food, "50")).isWithin(0.0001).of(6.0)
+    }
+
+    @Test
+    fun `piece food scales from configured portion`() {
+        val food = FD(id = 1, name = "Apple", portion = 2.0, unit = "pcs", carbs = 12)
+
+        assertThat(FoodCalculator().calculateCarbs(food, "1")).isWithin(0.0001).of(6.0)
+    }
+
+    @Test
+    fun `unsupported unit and zero portion contribute zero`() {
+        val unsupported = FD(id = 1, name = "Milk", portion = 250.0, unit = "ml", carbs = 12)
+        val zeroPortion = FD(id = 2, name = "Bread", portion = 0.0, unit = "g", carbs = 12)
+
+        assertThat(FoodCalculator().calculateCarbs(unsupported, "100")).isZero()
+        assertThat(FoodCalculator().calculateCarbs(zeroPortion, "100")).isZero()
+    }
+
+    @Test
+    fun `new gram and piece entries use their defaults`() {
+        val gram = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        val piece = FD(id = 2, name = "Cookie", portion = 2.0, unit = "pcs", carbs = 12)
+
+        sut.openCalculator(gram)
+        assertThat(sut.uiState.value.calculatorEntries.single().quantityText).isEqualTo("0")
+
+        sut.closeCalculator()
+        sut.openCalculator(piece)
+        assertThat(sut.uiState.value.calculatorEntries.single().quantityText).isEqualTo("1")
+    }
+
+    @Test
+    fun `quantity removal and total updates are transient`() {
+        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        val second = FD(id = 2, name = "Apple", portion = 2.0, unit = "pcs", carbs = 12)
+
+        sut.openCalculator(first)
+        sut.updateCalculatorQuantity(first.id, "50")
+        sut.openCalculator(second)
+
+        assertThat(sut.uiState.value.calculatorEntries).hasSize(2)
+        assertThat(sut.uiState.value.calculatorTotal).isEqualTo(12)
+
+        sut.updateCalculatorQuantity(first.id, "25")
+        assertThat(sut.uiState.value.calculatorTotal).isEqualTo(9)
+
+        sut.removeCalculatorFood(first.id)
+        assertThat(sut.uiState.value.calculatorEntries).hasSize(1)
+        assertThat(sut.uiState.value.calculatorTotal).isEqualTo(6)
+    }
+
+    @Test
+    fun `final sum is rounded half up once`() {
+        val entries = listOf(
+            FoodCalculatorEntry(FD(id = 1, name = "One", portion = 1.0, unit = "g", carbs = 104), "1", 10.4),
+            FoodCalculatorEntry(FD(id = 2, name = "Two", portion = 1.0, unit = "g", carbs = 105), "1", 10.5)
+        )
+
+        assertThat(FoodCalculator().totalCarbs(entries)).isEqualTo(21)
+    }
+
+    @Test
+    fun `continue sends rounded total and selected food notes`() {
+        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        sut.openCalculator(first)
+        sut.updateCalculatorQuantity(first.id, "50")
+        var navigatedCarbs = -1
+        var navigatedNotes = ""
+
+        sut.continueCalculator { carbs, notes ->
+            navigatedCarbs = carbs
+            navigatedNotes = notes
+        }
+
+        assertThat(navigatedCarbs).isEqualTo(6)
+        assertThat(navigatedNotes).contains("Rice")
+        assertThat(navigatedNotes).contains("6 g")
+    }
+
+    @Test
+    fun `close calculator removes transient state`() {
+        sut.openCalculator(FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12))
+        sut.closeCalculator()
+
+        assertThat(sut.uiState.value.showCalculator).isFalse()
+        assertThat(sut.uiState.value.calculatorCollapsed).isFalse()
+        assertThat(sut.uiState.value.calculatorEntries).isEmpty()
+        assertThat(sut.uiState.value.calculatorTotal).isEqualTo(0)
+    }
+
+    @Test
+    fun `return to food list preserves entries and lets another food be added`() {
+        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        val second = FD(id = 2, name = "Apple", portion = 2.0, unit = "pcs", carbs = 12)
+
+        sut.openCalculator(first)
+        sut.updateCalculatorQuantity(first.id, "50")
+        sut.returnToFoodList()
+
+        assertThat(sut.uiState.value.showCalculator).isFalse()
+        assertThat(sut.uiState.value.calculatorCollapsed).isTrue()
+        assertThat(sut.uiState.value.calculatorEntries).hasSize(1)
+        assertThat(sut.uiState.value.calculatorEntries.single().quantityText).isEqualTo("50")
+
+        sut.openCalculator(second)
+
+        assertThat(sut.uiState.value.showCalculator).isTrue()
+        assertThat(sut.uiState.value.calculatorCollapsed).isFalse()
+        assertThat(sut.uiState.value.calculatorEntries).hasSize(2)
+        assertThat(sut.uiState.value.calculatorTotal).isEqualTo(12)
+    }
+
+    @Test
+    fun `collapsed calculator reopens with selected foods and quantities`() {
+        val food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        sut.openCalculator(food)
+        sut.updateCalculatorQuantity(food.id, "50")
+        sut.returnToFoodList()
+
+        sut.expandCalculator()
+
+        val state = sut.uiState.value
+        assertThat(state.showCalculator).isTrue()
+        assertThat(state.calculatorCollapsed).isFalse()
+        assertThat(state.calculatorEntries.single().quantityText).isEqualTo("50")
+        assertThat(state.calculatorTotal).isEqualTo(6)
+    }
+
+    @Test
+    fun `opening the same food again keeps its quantity`() {
+        val food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+
+        sut.openCalculator(food)
+        sut.updateCalculatorQuantity(food.id, "75")
+        sut.returnToFoodList()
+        sut.openCalculator(food)
+
+        assertThat(sut.uiState.value.calculatorEntries).hasSize(1)
+        assertThat(sut.uiState.value.calculatorEntries.single().quantityText).isEqualTo("75")
+    }
 }

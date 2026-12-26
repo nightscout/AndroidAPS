@@ -113,6 +113,15 @@ class WizardDialogContentTest {
         assertThat(back).isTrue()
     }
 
+    @Test
+    fun foodButtonFiresNavigateToFood() {
+        var navigateToFood = false
+        setWizard(uiState = { WizardDialogUiState() }, onNavigateToFood = { navigateToFood = true })
+        val foodLabel = RuntimeEnvironment.getApplication().getString(CoreUiR.string.food_management)
+        compose.onNodeWithText(foodLabel).performScrollTo().performClick()
+        assertThat(navigateToFood).isTrue()
+    }
+
     /** The first frames are drawn from the default state, which has no BG. That must not open the BG input. */
     @Test
     fun bgInputStaysClosedWhenTheLoadedBgIsFresh() {
@@ -339,6 +348,7 @@ class WizardDialogContentTest {
     private fun setWizard(
         uiState: () -> WizardDialogUiState,
         onNavigateBack: () -> Unit = {},
+        onNavigateToFood: () -> Unit = {},
         onProfileSelect: (Int) -> Unit = {},
         onPercentageChange: (Double) -> Unit = {},
         onDirectCorrectionChange: (Double) -> Unit = {},
@@ -346,10 +356,24 @@ class WizardDialogContentTest {
     ) {
         compose.setContent {
             val size = window?.invoke()
-            if (size == null) wizard(uiState, onNavigateBack, onProfileSelect, onPercentageChange, onDirectCorrectionChange)
+            if (size == null) wizard(
+                uiState,
+                onNavigateBack,
+                onNavigateToFood,
+                onProfileSelect,
+                onPercentageChange,
+                onDirectCorrectionChange
+            )
             else CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, size.second)) {
                 Box(Modifier.requiredSize(size.first.dp, WINDOW_HEIGHT)) {
-                    wizard(uiState, onNavigateBack, onProfileSelect, onPercentageChange, onDirectCorrectionChange)
+                    wizard(
+                        uiState,
+                        onNavigateBack,
+                        onNavigateToFood,
+                        onProfileSelect,
+                        onPercentageChange,
+                        onDirectCorrectionChange
+                    )
                 }
             }
         }
@@ -359,6 +383,7 @@ class WizardDialogContentTest {
     private fun wizard(
         uiState: () -> WizardDialogUiState,
         onNavigateBack: () -> Unit,
+        onNavigateToFood: () -> Unit,
         onProfileSelect: (Int) -> Unit,
         onPercentageChange: (Double) -> Unit,
         onDirectCorrectionChange: (Double) -> Unit
@@ -387,6 +412,7 @@ class WizardDialogContentTest {
                     onAlarmToggle = {},
                     onCalculationExpandToggle = {},
                     onNavigateBack = onNavigateBack,
+                    onNavigateToFood = onNavigateToFood,
                     onConfirmClick = {},
                     onSettingsClick = {}
                 )

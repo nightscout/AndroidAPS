@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +76,7 @@ import app.aaps.ui.compose.overview.chips.CobUiState
 import app.aaps.ui.compose.overview.chips.IobUiState
 import app.aaps.ui.compose.overview.graphs.BgInfoUiState
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun CarbsDialogScreen(
@@ -84,12 +86,24 @@ fun CarbsDialogScreen(
     iobUiState: StateFlow<IobUiState>,
     cobUiState: StateFlow<CobUiState>,
     onNavigateBack: () -> Unit,
+    onNavigateToFood: () -> Unit,
+    foodCarbsResult: StateFlow<Int?>,
+    onFoodCarbsResultConsumed: () -> Unit,
     onShowDeliveryError: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val foodCarbs by foodCarbsResult.collectAsStateWithLifecycle()
     val bgInfo by bgInfoState.collectAsStateWithLifecycle()
     val iob by iobUiState.collectAsStateWithLifecycle()
     val cob by cobUiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(foodCarbs) {
+        foodCarbs?.let {
+            viewModel.uiState.first { state -> state.initialized }
+            viewModel.updateCarbs(it)
+            onFoodCarbsResultConsumed()
+        }
+    }
 
     // Dialog states (rememberSaveable to survive rotation)
     var showNoAction by rememberSaveable { mutableStateOf(false) }
@@ -194,6 +208,7 @@ fun CarbsDialogScreen(
             { showButtonSettings = true }
         },
         onNavigateBack = onNavigateBack,
+        onNavigateToFood = onNavigateToFood,
         onConfirmClick = { viewModel.prepareAndConfirm() }
     )
 }
@@ -223,6 +238,7 @@ internal fun CarbsDialogContent(
     onTimeClick: () -> Unit,
     onSettingsClick: (() -> Unit)?,
     onNavigateBack: () -> Unit,
+    onNavigateToFood: () -> Unit,
     onConfirmClick: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
@@ -349,7 +365,15 @@ internal fun CarbsDialogContent(
                             increment1 = uiState.carbsButtonIncrement1,
                             increment2 = uiState.carbsButtonIncrement2,
                             increment3 = uiState.carbsButtonIncrement3,
-                            onAddCarbs = onAddCarbs
+                            onAddCarbs = onAddCarbs,
+                            trailingContent = {
+                                FilledTonalButton(onClick = {
+                                    focusManager.clearFocus()
+                                    onNavigateToFood()
+                                }) {
+                                    Text(stringResource(CoreUiStrings.food_management))
+                                }
+                            }
                         )
                     }
 
