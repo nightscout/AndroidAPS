@@ -286,4 +286,48 @@ internal class MedtrumPatchViewModelTest {
 
         assertThat(sut.setupStep.value).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMED)
     }
+
+    // A patch can stop delivery by itself just after the activation, for example at its daily maximum. The
+    // wizard showed an error and closed, so the insulin switch was not made.
+
+    @Test
+    fun aPatchStoppedByItselfDuringTheActivationIsActivated() {
+        for (state in listOf(MedtrumPumpState.DAILY_MAX_SUSPENDED, MedtrumPumpState.HOURLY_MAX_SUSPENDED, MedtrumPumpState.LOW_BG_SUSPENDED)) {
+            assertThat(MedtrumPatchViewModel.setupStepFor(state, patchPrimed = true, patchStep = PatchStep.ACTIVATE))
+                .isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+            assertThat(MedtrumPatchViewModel.setupStepFor(state, patchPrimed = true, patchStep = PatchStep.RETRY_ACTIVATION_CONNECT))
+                .isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+        }
+    }
+
+    @Test
+    fun aPatchStoppedByItselfOutsideTheActivationIsStillAnError() {
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.DAILY_MAX_SUSPENDED, patchPrimed = true, patchStep = PatchStep.DEACTIVATE))
+            .isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.DAILY_MAX_SUSPENDED, patchPrimed = true, patchStep = PatchStep.PRIME))
+            .isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+    }
+
+    @Test
+    fun aFaultDuringTheActivationIsStillAnError() {
+        for (state in listOf(MedtrumPumpState.OCCLUSION, MedtrumPumpState.PATCH_FAULT, MedtrumPumpState.RESERVOIR_EMPTY, MedtrumPumpState.BASE_FAULT)) {
+            assertThat(MedtrumPatchViewModel.setupStepFor(state, patchPrimed = true, patchStep = PatchStep.ACTIVATE))
+                .isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+        }
+    }
+
+    @Test
+    fun theOtherStatesGiveTheSameStepsAsBefore() {
+        val step = PatchStep.ACTIVATE
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.NONE, false, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.INITIAL)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.IDLE, false, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.INITIAL)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.IDLE, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.FILLED, false, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.FILLED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.PRIMING, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMING)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.PRIMED, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.EJECTED, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.ACTIVE, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.ACTIVE_ALT, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.STOPPED, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.STOPPED)
+    }
 }

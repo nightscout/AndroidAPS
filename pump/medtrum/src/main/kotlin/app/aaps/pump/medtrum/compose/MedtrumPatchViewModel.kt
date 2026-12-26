@@ -222,40 +222,8 @@ class MedtrumPatchViewModel(
         scope.launch {
             medtrumPump.pumpStateFlow.collect { state ->
                 aapsLogger.debug(LTag.PUMP, "MedtrumPatchViewModel pumpStateFlow: $state")
-                if (patchStep.value != null) {
-                    when {
-                        state == MedtrumPumpState.NONE                                           -> {
-                            updateSetupStep(SetupStep.INITIAL)
-                        }
-
-                        state == MedtrumPumpState.IDLE && !medtrumPump.patchPrimed               -> {
-                            updateSetupStep(SetupStep.INITIAL)
-                        }
-
-                        state == MedtrumPumpState.FILLED && !medtrumPump.patchPrimed             -> {
-                            updateSetupStep(SetupStep.FILLED)
-                        }
-
-                        state == MedtrumPumpState.PRIMING                                        -> {
-                            updateSetupStep(SetupStep.PRIMING)
-                        }
-
-                        state == MedtrumPumpState.PRIMED || state == MedtrumPumpState.EJECTED    -> {
-                            updateSetupStep(SetupStep.PRIMED)
-                        }
-
-                        state == MedtrumPumpState.ACTIVE || state == MedtrumPumpState.ACTIVE_ALT -> {
-                            updateSetupStep(SetupStep.ACTIVATED)
-                        }
-
-                        state == MedtrumPumpState.STOPPED                                        -> {
-                            updateSetupStep(SetupStep.STOPPED)
-                        }
-
-                        else                                                                     -> {
-                            updateSetupStep(SetupStep.ERROR)
-                        }
-                    }
+                patchStep.value?.let { step ->
+                    updateSetupStep(setupStepFor(state, medtrumPump.patchPrimed, step))
                 }
             }
         }
@@ -808,5 +776,31 @@ class MedtrumPatchViewModel(
 
     enum class SetupStep {
         INITIAL, FILLED, PRIMING, PRIMED, ACTIVATED, ERROR, START_DEACTIVATION, STOPPED
+    }
+
+    companion object {
+
+        /** The steps in which the wizard waits for the result of an activation. */
+        private val ACTIVATION_STEPS = listOf(PatchStep.ACTIVATE, PatchStep.RETRY_ACTIVATION_CONNECT)
+
+        /**
+         * The setup step for a state of the patch.
+         *
+         * During an activation, a patch that stopped delivery by itself (for example at its daily maximum) is
+         * activated. The wizard must then go on: it saves the site location.
+         * Before, such a state was an error, and the wizard closed.
+         */
+        internal fun setupStepFor(state: MedtrumPumpState, patchPrimed: Boolean, patchStep: PatchStep): SetupStep =
+            when {
+                state == MedtrumPumpState.NONE                                           -> SetupStep.INITIAL
+                state == MedtrumPumpState.IDLE && !patchPrimed                           -> SetupStep.INITIAL
+                state == MedtrumPumpState.FILLED && !patchPrimed                         -> SetupStep.FILLED
+                state == MedtrumPumpState.PRIMING                                        -> SetupStep.PRIMING
+                state == MedtrumPumpState.PRIMED || state == MedtrumPumpState.EJECTED    -> SetupStep.PRIMED
+                state == MedtrumPumpState.ACTIVE || state == MedtrumPumpState.ACTIVE_ALT -> SetupStep.ACTIVATED
+                state.isSuspendedByPump() && patchStep in ACTIVATION_STEPS               -> SetupStep.ACTIVATED
+                state == MedtrumPumpState.STOPPED                                        -> SetupStep.STOPPED
+                else                                                                     -> SetupStep.ERROR
+            }
     }
 }
