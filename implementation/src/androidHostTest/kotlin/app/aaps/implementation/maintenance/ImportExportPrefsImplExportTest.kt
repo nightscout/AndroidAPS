@@ -5,13 +5,16 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.maintenance.CloudStorageProvider
 import app.aaps.core.interfaces.maintenance.ExportResult
 import app.aaps.core.interfaces.maintenance.FileListProvider
+import app.aaps.core.interfaces.maintenance.Prefs
 import app.aaps.core.interfaces.protection.ExportPasswordDataStore
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.storage.Storage
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.userEntry.UserEntryPresentationHelper
 import app.aaps.core.keys.BooleanNonKey
+import app.aaps.core.keys.StringKey
 import app.aaps.core.objects.crypto.CryptoUtil
+import app.aaps.core.ui.R
 import app.aaps.core.utils.receivers.DataInbox
 import app.aaps.implementation.maintenance.cloud.CloudConstants
 import app.aaps.implementation.maintenance.cloud.CloudStorageManager
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -118,6 +122,34 @@ class ImportExportPrefsImplExportTest : TestBaseWithProfile() {
         assertThat(result.localSuccess).isFalse()
     }
 
+    // ----- The name in the export -----
+
+    @Test
+    fun theExportCarriesTheInstanceName() = runTest {
+        assertThat(exportedDeviceName(instanceName = "Alice")).isEqualTo("Alice")
+    }
+
+    /** With no name from the user the phone's own name is used. Here the phone gives none, so the default remains. */
+    @Test
+    fun theExportWithNoInstanceName_usesTheNameOfThePhone() = runTest {
+        assertThat(exportedDeviceName(instanceName = "")).isEqualTo(DEFAULT_INSTANCE_NAME)
+    }
+
+    private suspend fun exportedDeviceName(instanceName: String): String? {
+        whenever(preferences.get(StringKey.GeneralInstanceName)).thenReturn(instanceName)
+        whenever(rh.gs(R.string.patient_name_default)).thenReturn(DEFAULT_INSTANCE_NAME)
+        whenever(config.VERSION_NAME).thenReturn("4.1.0")
+        whenever(config.FLAVOR).thenReturn("full")
+        whenever(config.currentDeviceModelString).thenReturn("model")
+
+        sut.prepareExport()
+        sut.executeExport(PASSWORD)
+
+        val prefs = argumentCaptor<Prefs>()
+        verify(encryptedPrefsFormat).savePreferences(any(), prefs.capture(), any())
+        return prefs.firstValue.metadata[PrefsMetadataKeyImpl.DEVICE_NAME]?.value
+    }
+
     // ----- The unattended export (#5796) -----
 
     /** It used to start the upload in the background and report success before the upload ran. */
@@ -167,5 +199,6 @@ class ImportExportPrefsImplExportTest : TestBaseWithProfile() {
         const val FIRST_NAME = "2026-12-20_103351_full.json"
         const val SECOND_NAME = "2026-12-20_103412_full.json"
         const val PASSWORD = "password"
+        const val DEFAULT_INSTANCE_NAME = "User"
     }
 }
