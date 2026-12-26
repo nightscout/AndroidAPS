@@ -95,6 +95,7 @@
     <string name="mute">Mute</string>
     <string name="alarm_silence_for" comment="Button on an alarm, in its notification and on the alarm screen. It stops the alarm on this phone for a time. %1$s=time, for example: 30 min">Silence for %1$s</string>
     <string name="alarm_silence_for_label" comment="Label on the alarm screen above a row of buttons with times (15 min, 30 min, 1 h). One tap stops the sound for that time and closes the screen.">Silence for</string>
+    <string name="alert_test_text" comment="Text under the name of an alarm, on the phone and on the watch, after the user tapped Test in the alert settings">This is a test. It stops in a few seconds.</string>
     <string name="alarm_silenced_until" comment="Line on the card and on the alarm screen of an alarm that the user has silenced. %1$s=time of day when its sound can come back, for example: 01:25">Silenced until %1$s</string>
     <string name="alarm_card_silenced" comment="Text of the card of an alarm that is silenced. %1$s=the text of the card, for example: Low: 3.2 mmol/l. %2$s=the line that says until when, for example: Silenced until 01:25">%1$s\n%2$s</string>
     <string name="pump_alert_action_failed">The pump did not confirm. Try again.</string>
