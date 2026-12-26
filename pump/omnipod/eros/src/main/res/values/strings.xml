@@ -2,7 +2,7 @@
 <resources>
     <!-- Omnipod Eros - Description -->
     <string name="omnipod_eros_name" translatable="false">Omnipod Eros</string>
-    <string name="omnipod_eros_pump_description">Pump integration for Omnipod Eros (the older model with a transparent needle cap). Requires a RileyLink device with at least firmware version 2.0.</string>
+    <string name="omnipod_eros_pump_description">Pump integration for Omnipod Eros (the older, discontinued model with a transparent needle cap). Requires a RileyLink device with at least firmware version 2.0.</string>
     <string name="omnipod_eros_frequency" translatable="false">Omnipod (433.91 MHz)</string>
 
     <!-- Omnipod Eros - Overview -->
