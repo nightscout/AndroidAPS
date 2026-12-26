@@ -10,6 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -116,7 +118,13 @@ class EmulatedG7DriverTest {
         assertEquals(G7SensorKind.NEW.sessionSeconds.toLong(), info.sessionLengthSeconds)
         assertEquals(G7SensorKind.NEW.warmupSeconds, info.warmupSeconds)
         assertTrue(seen.readings.isEmpty())
+        // On the screen at once, not with the next message five minutes later.
+        await("the end of the warm-up", seen, timeout = 10.seconds) { warmsUpFor(seen) > 55.minutes }
     }
+
+    /** How long the sensor still warms up, by the last thing the driver said about it. */
+    private fun warmsUpFor(seen: Seen): Duration =
+        ((seen.phases.last().endsAtEpochMs ?: 0L) - Clock.System.now().toEpochMilliseconds()).milliseconds
 
     /** A sensor that does not answer 0x52 and still warms up after 45 minutes can only be a 15-day sensor. */
     @Test
@@ -129,6 +137,7 @@ class EmulatedG7DriverTest {
 
         await("the session length", seen) { driver.sensorStore()?.loadSensorInfo() != null }
         assertEquals(G7SensorKind.NEW.sessionSeconds.toLong(), driver.sensorStore()!!.loadSensorInfo()!!.sessionLengthSeconds)
+        await("the end of the warm-up", seen, timeout = 10.seconds) { warmsUpFor(seen) > 5.minutes }
     }
 
     @Test

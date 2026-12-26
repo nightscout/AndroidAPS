@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
+import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
@@ -254,7 +255,7 @@ class DexcomG7Plugin @Inject constructor(
      */
     override val sensorProblem: StateFlow<CgmSensorProblem?> = _sensorProblem.asStateFlow()
 
-    /** The newest reading of the production sensor, for the calibration checks. */
+    /** The newest reading of the production sensor, for the calibration checks and the status screen. */
     @Volatile
     private var lastProductionReading: G7GlucoseSample? = null
 
@@ -1787,6 +1788,12 @@ class DexcomG7Plugin @Inject constructor(
             }
         }
     }
+
+    /**
+     * The newest reading the phone got from the sensor in use in this app run, or null. Also one that the loop did not
+     * get, because another source stored a value less than four minutes before it: the sensor works all the same.
+     */
+    internal fun lastSensorReading(): GV? = lastProductionReading?.let { DexcomG7Ingest.mapToGv(it) }
 
     /** What the status screen shows about the sensor in use. Only reads. */
     fun sensorFacts(): DexcomG7SensorFacts = factsOf(sensorStore, lastConnectAtMs = lastSessionUpAtMs.takeIf { it > 0L })

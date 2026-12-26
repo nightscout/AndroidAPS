@@ -63,6 +63,7 @@ class DexcomG7StatusStateTest {
         sessionUp: Boolean = true,
         lifecycle: CgmSensorLifecycle? = null,
         newestGlucose: GV? = null,
+        sensorReading: GV? = null,
         calibrationOutcome: G7CalibrationOutcome? = null,
         calibrationWaiting: Boolean = false,
         sentCalibration: G7SentCalibration? = null,
@@ -79,6 +80,7 @@ class DexcomG7StatusStateTest {
         sessionUp = sessionUp,
         lifecycle = lifecycle,
         newestGlucose = newestGlucose,
+        sensorReading = sensorReading,
         calibrationOutcome = calibrationOutcome,
         calibrationWaiting = calibrationWaiting,
         sentCalibration = sentCalibration,
@@ -515,6 +517,46 @@ class DexcomG7StatusStateTest {
     @Test
     fun readingOfAnotherSourceIsNotShownAsThisSensor() {
         val first = rows(input(newestGlucose = reading(SourceSensor.LIBRE_3))).first()
+        assertEquals("dexcom_g7_production_no_reading", first.value)
+    }
+
+    /**
+     * The first value of a new sensor is not stored when another source stored one less than four minutes before. The
+     * screen said "Reconnecting" and "No reading received yet" for up to five minutes (iPhone test, 2026-12-25).
+     */
+    @Test
+    fun aReadingTheLoopDidNotGetIsShown() {
+        val input = input(
+            phase = G7WarmupState.Phase.RECONNECTING,
+            sessionUp = false,
+            newestGlucose = reading(SourceSensor.LIBRE_3, ageMs = 2 * MINUTE),
+            sensorReading = reading(SourceSensor.DEXCOM_G7, ageMs = MINUTE),
+        )
+        assertEquals("dexcom_g7_reading_trend_at_ago(120 mg/dl|a11y_arrow_flat|t${NOW - MINUTE}|format_mins(1))", rows(input).first().value)
+        assertEquals("dexcom_g7_session_between_readings", rows(input).single { it.label == "cgm_session_label" }.value)
+        assertEquals(StatusLevel.NORMAL, banner(input)?.level)
+    }
+
+    /** The watch can store a newer value than the last one the phone heard, and the other way round. */
+    @Test
+    fun theNewestOfTheStoredAndTheHeardReadingIsShown() {
+        fun shownAt(storedAgeMs: Long, heardAgeMs: Long) = rows(
+            input(newestGlucose = reading(SourceSensor.DEXCOM_G7, storedAgeMs), sensorReading = reading(SourceSensor.DEXCOM_G7, heardAgeMs))
+        ).first().value
+        assertTrue(shownAt(storedAgeMs = MINUTE, heardAgeMs = 6 * MINUTE).contains("t${NOW - MINUTE}|"))
+        assertTrue(shownAt(storedAgeMs = 6 * MINUTE, heardAgeMs = MINUTE).contains("t${NOW - MINUTE}|"))
+    }
+
+    /** After a sensor change the plugin can still hold the last value of the sensor before. */
+    @Test
+    fun aHeardReadingOfTheSensorBeforeIsNotShown() {
+        val first = rows(
+            input(
+                phase = G7WarmupState.Phase.RECONNECTING,
+                sensor = facts(startedAtMs = NOW - 5 * MINUTE),
+                sensorReading = reading(SourceSensor.DEXCOM_G7, ageMs = 6 * MINUTE),
+            )
+        ).first()
         assertEquals("dexcom_g7_production_no_reading", first.value)
     }
 

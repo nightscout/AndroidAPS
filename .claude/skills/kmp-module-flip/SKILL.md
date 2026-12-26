@@ -918,6 +918,11 @@ fails the framework link until the module is listed. It names the module and wha
 `migratedModules` in `ios/shell/build.gradle.kts`. Then update `ShellInfo.LINKED_MODULES`: nothing
 checks the count, so set it to the number of entries in `migratedModules`. Expect this on every flip.
 
+Each class of a listed module is exported to Swift by its plain name, so it can hide a type of Apple there.
+The `Context` of the G7 login broke all iOS apps this way (2026-12-25), while the Kotlin compile and the
+framework link passed. `ios-ci.yml` does not compile the Swift code. Only `ios-testflight.yml` does, and a
+push to a branch does not start it. After adding a module, have the Mac build the app once.
+
 ## Do not run a javax-stripping sweep over `:app`'s DI files
 
 `AppRootGraph`, `MetroGraphs`, `AapsLeaves` and `CoreObjectsModule` legitimately import
