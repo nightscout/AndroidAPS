@@ -36,6 +36,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
+import app.aaps.pump.omnipod.common.ui.activationErrorText
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
@@ -218,7 +219,7 @@ internal class O5PodActivation(
             pumpEnactResultProvider().success(true).enacted(true)
         } catch (throwable: Exception) {
             aapsLogger.error(LTag.PUMP, "Error in O5 Pod activation part 1", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(activationStepErrorText(throwable))
         } finally {
             bleManager.isActivationRunning = false
         }
@@ -325,11 +326,15 @@ internal class O5PodActivation(
             pumpEnactResultProvider().success(true).enacted(true)
         } catch (throwable: Exception) {
             aapsLogger.error(LTag.PUMP, "Error in O5 Pod activation part 2", throwable)
-            pumpEnactResultProvider().success(false).enacted(false).comment(I8n.textFromException(throwable, rh))
+            pumpEnactResultProvider().success(false).enacted(false).comment(activationStepErrorText(throwable))
         } finally {
             bleManager.isActivationRunning = false
         }
     }
+
+    /** The error of a failed activation step for the user: the fault of the pod when it has one. */
+    private fun activationStepErrorText(throwable: Throwable): String =
+        activationErrorText(rh, podStateManager.alarmType, podStateManager.podStatus) { I8n.textFromException(throwable, rh) }
 
     private fun ensureActivationTimeNotExceeded() {
         if (podStateManager.isPodActivationTimeExceeded) {

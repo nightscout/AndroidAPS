@@ -19,6 +19,9 @@ import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
@@ -61,6 +64,7 @@ import org.mockito.kotlin.whenever
 internal class DashOmnipodWizardViewModelTest {
 
     @Mock private lateinit var omnipodDashPumpPlugin: OmnipodDashPumpPlugin
+    @Mock private lateinit var podStateManager: OmnipodDashPodStateManager
     @Mock private lateinit var preferences: Preferences
     @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var commandQueue: CommandQueue
@@ -81,7 +85,7 @@ internal class DashOmnipodWizardViewModelTest {
         MockitoAnnotations.openMocks(this)
         Dispatchers.setMain(mainDispatcher)
         sut = DashOmnipodWizardViewModel(
-            omnipodDashPumpPlugin, preferences, rh, commandQueue,
+            omnipodDashPumpPlugin, podStateManager, preferences, rh, commandQueue,
             fabricPrivacy, insulinManager, profileFunction,
             profileRepository, persistenceLayer, pumpEnactResultProvider, logger, rxBus
         )
@@ -154,11 +158,36 @@ internal class DashOmnipodWizardViewModelTest {
         assertThat(sut.siteArrow.value).isEqualTo(TE.Arrow.NONE)
     }
 
+    // These two decide if the error of an activation step offers "Deactivate Pod". Both were always false for Dash, so a
+    // pod that failed with LUMP_OF_COAL offered only Retry, which cannot work.
+
     @Test
-    fun podStateQueries_haveDashDefaults() {
+    fun `a healthy pod during the activation is not in alarm and not past its activation time`() {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.CLUTCH_DRIVE_ENGAGED)
+
         assertThat(sut.isPodInAlarm()).isFalse()
         assertThat(sut.isPodActivationTimeExceeded()).isFalse()
         assertThat(sut.isPodDeactivatable()).isTrue()
+    }
+
+    @Test
+    fun `a pod with no status yet is not in alarm and not past its activation time`() {
+        assertThat(sut.isPodInAlarm()).isFalse()
+        assertThat(sut.isPodActivationTimeExceeded()).isFalse()
+    }
+
+    @Test
+    fun `a pod that reports LUMP_OF_COAL is past its activation time`() {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.LUMP_OF_COAL)
+
+        assertThat(sut.isPodActivationTimeExceeded()).isTrue()
+    }
+
+    @Test
+    fun `a pod with an alarm is in alarm`() {
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
+
+        assertThat(sut.isPodInAlarm()).isTrue()
     }
 
     @Test
@@ -246,6 +275,21 @@ internal class DashOmnipodWizardViewModelTest {
         runStep(OmnipodWizardStep.INSERT_CANNULA)
 
         verifyBlocking(commandQueue, timeout(2_000)) { customCommand(argThat { this is CommandInsertCannula }) }
+    }
+
+    // "Deactivate Pod" on the error of an activation step goes on to the deactivation in the same wizard. Before, it closed
+    // the wizard, and the user saw "Activate Pod" and "Deactivate Pod" side by side.
+    @Test
+    fun `the deactivation after a failed activation step starts clean`() {
+        runStep(OmnipodWizardStep.INITIALIZE_POD) // the unstubbed queue gives no result, so the step fails
+        val deadline = System.currentTimeMillis() + 2_000
+        while (sut.actionState.value !is ActionState.Error && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertThat(sut.actionState.value).isInstanceOf(ActionState.Error::class.java)
+
+        sut.initializeDeactivation()
+
+        assertThat(sut.currentStep.value).isEqualTo(OmnipodWizardStep.START_POD_DEACTIVATION)
+        assertThat(sut.actionState.value).isEqualTo(ActionState.Idle)
     }
 
     @Test
