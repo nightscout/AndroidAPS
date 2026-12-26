@@ -43,6 +43,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.EnumSet
 import java.util.GregorianCalendar
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.round
 
 @SingleIn(AppScope::class)
@@ -377,6 +378,22 @@ class MedtrumPump(
     var desiredAlarmSetting = AlarmSetting.LIGHT_VIBRATE_AND_BEEP
     var desiredHourlyMaxInsulin: Int = 40
     var desiredDailyMaxInsulin: Int = 180
+
+    /** The highest hourly maximum that the patch takes, in patch units. */
+    fun patchHourlyMaxLimit(): Int = if (pumpType() == PumpType.MEDTRUM_300U) 60 else 40
+
+    /** The highest daily maximum that the patch takes, in patch units. */
+    fun patchDailyMaxLimit(): Int = if (pumpType() == PumpType.MEDTRUM_300U) 270 else 180
+
+    /**
+     * A maximum as the patch takes it: in steps of 0.05 patch unit.
+     *
+     * The setting is in U. The patch counts in its own units: one patch unit is [concentration] × U.
+     * Before, the setting was sent as it is, so with U200 the patch allowed twice the insulin of the setting.
+     * A value above [patchLimit] (in patch units) is sent as [patchLimit], so the maximum can only go down.
+     */
+    fun maxInsulinSteps(units: Int, concentration: Double, patchLimit: Int): Int =
+        round(min(units / concentration, patchLimit.toDouble()) / 0.05).toInt()
     var desiredPumpWarning = true
     var desiredPumpWarningExpiryThresholdHours = 72
 
