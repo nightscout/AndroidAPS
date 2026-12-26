@@ -4,6 +4,7 @@ import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -31,7 +32,8 @@ class DexcomG7AlertRaiser(
     // A provider: the alert core reaches the plugins, and a plugin uses this class
     private val alerts: () -> Alerts,
     private val preferences: Preferences,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    private val rh: TextResolver
 ) {
 
     /** The warm-up whose message the user has answered. In memory: a warm-up is not reported again after a restart. */
@@ -156,12 +158,15 @@ class DexcomG7AlertRaiser(
     /**
      * The automatic switch made the pre-soak sensor the sensor in use: [delayHours] after it was applied, or at once
      * because the sensor in use had failed or ended ([sensorInUseOut]).
+     *
+     * The hours are made into text here ("12 h"). A [TextRef] as an argument of another [TextRef] is not resolved: the
+     * alert then shows the name of the class in place of the hours.
      */
     internal fun switchedByItself(delayHours: Int, sensorInUseOut: Boolean, nowMs: Long) =
         raise(
             DexcomG7AlertKind.SWITCHED,
             if (sensorInUseOut) DexcomG7Strings.staging_auto_promote_done_sensor_out
-            else DexcomG7Strings.staging_auto_promote_done.withArgs(CoreUiStrings.units_format_hours.withArgs(delayHours)),
+            else DexcomG7Strings.staging_auto_promote_done.withArgs(rh.gs(CoreUiStrings.units_format_hours, delayHours)),
             raisedAt = nowMs, lifetime = AlertLifetime.EVENT
         )
 
