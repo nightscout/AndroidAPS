@@ -238,9 +238,8 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   the sensor drifts. After a big difference (a changed phone clock, or a long time without a link) it takes the phone
   time at once. So history values from a long gap can be some minutes off.
 - **D6:** pairing is an NFC scan, not the shared wizard steps. The NFC pairing gives the Bluetooth address, so the
-  driver normally does not scan for it: it calls `connectGatt` with `autoConnect = true` to that address. Only without a known
-  address does it scan, by the name (which holds the serial) and by the address, never by a service. When Bluetooth is
-  off, the link tries again every 60 seconds and does not end.
+  driver never scans: it makes a background connect (`androidAutoConnect`) to that address. When Bluetooth is off, the
+  link waits until it is on again and does not end.
 - **D7:** the driver makes no bond, so there is no bond to remove.
 - **A5:** a Libre 2 has no alarm to confirm on the sensor, so its alerts have no action.
 - **T1, not met:** there is no unit test with the real bytes. A recording of a real sensor holds the sensor's uid and
@@ -254,19 +253,16 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   is not known. The emulator has a format of its own, so it does not check the decoding. What CI runs instead: the
   decoding against golden files that the C++ code of Juggluco wrote for made-up bytes
   (`plugins/source/libre2/src/test/resources/README.md`).
-- **T2 and D2:** it has its own GATT client (`Libre2BleManager`). It does not use `BleCentral` yet. The emulator stands
-  in for that client and the sensor together: `EmulatedLibre2Link` has only one rule of `Libre2BleManager`, the 2
-  refused unlocks before "pairing lost". It waits a fixed 5 seconds before a new link. It takes a new link at once when
-  Bluetooth is on again, and the real one looks every 60 seconds. It has no back-off (`Libre2Backoff`), no wait after a link that this app closed (`Libre2RelinkWait`), no "status 19 after the data
-  enable" rule, no count of refused gen 2 logins (`Libre2LoginFailures`) and no wake alarm (`Libre2Timers`,
-  `Libre2WakeAlarm`). So the scenarios do not run `Libre2BleManager`, and its rules have only their JVM tests. The gen 2
-  login count and the wake alarm did not run with a real sensor yet.
-- **T3:** `Libre2ManagerConsentTest` and `Libre2ManagerStoringTest` run the real `Libre2Manager` against the emulator on
-  the JVM: the NFC part, and what is stored from scans and frames. The Bluetooth link is a stub. The JVM tests cover the
-  other parts (readings, sensor clock, interval, storing sensor, signal check, expiry, alert rules, store).
-- **K1-K3:** Android only, a plain Android library: NFC and the GATT client have no iOS side. The decoding and the gen 2
-  login are Kotlin with no Android in them (`app.aaps.plugins.source.libre2.decoding`), but they are not in commonMain
-  yet, as the other logic. That is the next step, before the merge.
+- **T2, not run with a sensor:** since the driver uses `BleCentral` (`Libre2SensorLink`), its link has run only against
+  its emulator. The gen 2 login has run only with made-up bytes, and the wake alarm (`Libre2WakeAlarm`) not at all. Which
+  status a real sensor gives when it refuses the unlock is `UNVERIFIED`: the driver takes each one.
+- **T3:** the link runs in virtual time, with a scripted sensor (`Libre2SensorLinkTest`) and with the emulated one
+  (`Libre2EmulatedLinkTest`). `Libre2ManagerConsentTest` and `Libre2ManagerStoringTest` run the real `Libre2Manager`
+  against the emulator, with a stub for the link: the NFC part, and what is stored from scans and frames. No JVM test
+  runs the manager and the link together, only the scenarios do.
+- **K1-K3:** Android only, a plain Android library: NFC and the wake alarm have no iOS side. The decoding, the gen 2
+  login and the link are Kotlin with no Android in them, but they are not in commonMain yet, as the other logic. That is
+  the next step, before the merge.
 - **E2:** the emulator (`app.aaps.plugins.source.libre2.emulator`) copies the timing of a Libre 2 from the Juggluco sources and the
   NFC and Bluetooth layouts that xDrip+ and Juggluco document. On 2026-12-15 all of it was checked against a real
   FreeStyle Libre 2 Plus (EU) sensor and matched: the reading each minute and the warm-up, what an NFC scan gives, which
@@ -304,5 +300,6 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   of both reviews (one storing sensor, the NFC consent bound to one sensor, the native build flags, the alert
   changes), except R4: a Libre 2 takes no calibration. "Sensor ends soon" was also checked on a real sensor in its
   last hour: after an app restart, the alert did not come again. Not done again since the changes to the sensor clock,
-  the storing rules, the refused logins and the wake alarm, and not since the decoding is in Kotlin.
+  the storing rules, the refused logins and the wake alarm, and not since the decoding is in Kotlin and the link uses
+  `BleCentral`.
 - **R11:** a Libre 2 sends nothing to a vendor cloud from AAPS, so it does not apply.

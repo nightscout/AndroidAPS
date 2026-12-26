@@ -191,23 +191,27 @@ class Libre2EmulatorTest {
         assertThat(emulator.reachable(uid)).isTrue()
     }
 
-    /** No link and no frame while the phone's Bluetooth is off. */
+    /** The link that ends with it is tested in `Libre2EmulatedLinkTest`. */
     @Test
-    fun bluetoothOffSendsNothing() {
+    fun theBluetoothOfThePhoneIsSwitched() {
         val emulator = emulator()
-        emulator.pair()
-        val uid = emulator.tagId()
         assertThat(emulator.bluetoothOn).isTrue()
-
         assertThat(emulator.control.setBluetoothOn(false)).isTrue()
         assertThat(emulator.bluetoothOn).isFalse()
-        assertThat(emulator.reachable(uid)).isFalse()
-        val given = emulator.control.state().readings.size
-        now += 3 * minute
-        assertThat(emulator.control.state().readings).hasSize(given)
-
         assertThat(emulator.control.setBluetoothOn(true)).isTrue()
-        assertThat(emulator.reachable(uid)).isTrue()
+        assertThat(emulator.bluetoothOn).isTrue()
+    }
+
+    /** A new sensor has another address, and the one before is off the body. */
+    @Test
+    fun onlyTheSensorOnTheBodyIsOnTheAir() {
+        val emulator = emulator()
+        val first = emulator.central.devices.single().device
+        assertThat(first.value).isEqualTo(emulator.pair().streaming?.address)
+        emulator.newSensor()
+        val second = emulator.central.devices.single().device
+        assertThat(second).isNotEqualTo(first)
+        assertThat(second.value).isEqualTo(emulator.pair().streaming?.address)
     }
 
     @Test

@@ -19,14 +19,10 @@ class Libre2Backoff {
         failures = 0
     }
 
-    /** Call for each new try. Returns the wait in ms, at least [minimum]. */
-    fun nextDelay(minimum: Long): Long {
+    /** Call for each new try. Returns the wait in ms. */
+    fun nextDelay(): Long {
         failures++
-        return maxOf(minimum, delayFor(failures))
-    }
-
-    fun reset() {
-        failures = 0
+        return delayFor(failures)
     }
 
     companion object {

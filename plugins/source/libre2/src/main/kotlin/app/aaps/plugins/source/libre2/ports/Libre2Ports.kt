@@ -11,9 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
 /*
  * The three ports of the Libre 2 driver: the NFC scan, the Bluetooth link and the decoding.
  *
- * `Libre2Manager` talks to the sensor only through them. The real ones are `Libre2Nfc`, `Libre2BleManager` and
- * `Libre2Decoder`. The emulator (`app.aaps.plugins.source.libre2.emulator`) gives all three, so the driver cannot tell
- * a test from a real sensor (`_docs/CGM_DRIVER_ACCEPTANCE.md`, D3).
+ * `Libre2Manager` talks to the sensor only through them. The real ones are `Libre2Nfc`, `Libre2SensorLink` and
+ * `Libre2Decoder`. The emulator (`app.aaps.plugins.source.libre2.emulator`) replaces the NFC scan and the decoding, and
+ * the Bluetooth of the phone below `Libre2SensorLink`. So the driver cannot tell a test from a real sensor
+ * (`_docs/CGM_DRIVER_ACCEPTANCE.md`, D3).
  */
 
 /** A sensor in the NFC field. */
@@ -51,8 +52,11 @@ interface Libre2Link {
     /** Starts (or starts again) the link to [sensor]. */
     fun connect(sensor: Libre2Sensor)
 
-    /** Ends the link for good. A closed link does not call its listener any more. */
-    fun close()
+    /**
+     * Ends the link for good, and returns when it is closed. A closed link does not call its listener any more. Call it
+     * before a new link to the same sensor is made: two links at the same time disturb each other.
+     */
+    suspend fun close()
 }
 
 /** Makes a new link for each sensor. */

@@ -78,7 +78,7 @@ class Libre2ManagerStoringTest {
             override val state: StateFlow<Libre2ConnectionState> = MutableStateFlow(Libre2ConnectionState.IDLE)
             override val lastFrameTime: StateFlow<Long> = MutableStateFlow(0L)
             override fun connect(sensor: Libre2Sensor) = Unit
-            override fun close() = Unit
+            override suspend fun close() = Unit
         }
     }
 

@@ -5,9 +5,9 @@ import android.content.Context
 import app.aaps.plugins.source.libre2.Libre2Log
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.SESSION
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertCatalogue
-import app.aaps.plugins.source.libre2.ble.Libre2BleManager
+import app.aaps.plugins.source.libre2.ble.Libre2SensorLink
+import app.aaps.plugins.source.libre2.ble.Libre2WakeAlarm
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Algorithm
-import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Link
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.decoding.Libre2Decoder
@@ -21,7 +21,9 @@ import app.aaps.plugins.source.libre2.recording.RecordingLibre2Algorithm
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.core.interfaces.utils.DateUtil
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -57,7 +59,7 @@ object Libre2Bindings {
                 if (!emulator.restored) File(context.filesDir, EMULATED_STORE_DIR).deleteRecursively()
             }
         }
-        Libre2Log.i("$SESSION: Libre 2 emulator active - no NFC, no Bluetooth, no decoding of sensor bytes")
+        Libre2Log.i("$SESSION: Libre 2 emulator active - no NFC, no real Bluetooth, no decoding of sensor bytes")
         return Libre2EmulatorHost(emulator)
     }
 
@@ -75,11 +77,11 @@ object Libre2Bindings {
     fun reader(host: Libre2EmulatorHost, recorderHost: Libre2RecorderHost): Libre2SensorReader =
         host.emulator?.let(::EmulatedLibre2Reader) ?: Libre2Nfc(recorderHost.recorder?.let { it::rawFram })
 
+    /** Over the Bluetooth of the phone, or over the one of the emulator. The other drivers keep the one of the phone. */
     @Provides
-    fun linkFactory(host: Libre2EmulatorHost, context: Context): Libre2LinkFactory {
-        val emulator = host.emulator
-        return if (emulator != null) Libre2LinkFactory { listener -> EmulatedLibre2Link(emulator, listener) }
-        else Libre2LinkFactory { listener -> Libre2BleManager(context.applicationContext, listener) }
+    fun linkFactory(host: Libre2EmulatorHost, phone: BleCentral, context: Context, dateUtil: DateUtil): Libre2LinkFactory {
+        val central = host.emulator?.central ?: phone
+        return Libre2LinkFactory { listener -> Libre2SensorLink(central, listener, Libre2WakeAlarm(context.applicationContext), dateUtil::now) }
     }
 
     /**

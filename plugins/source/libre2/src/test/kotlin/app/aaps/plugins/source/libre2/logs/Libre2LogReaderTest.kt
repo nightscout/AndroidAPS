@@ -71,7 +71,7 @@ class Libre2LogReaderTest {
     @Test
     fun `reads the Libre 2 lines back out of a real file`(@TempDir folder: File) {
         File(folder, Libre2LogReader.CURRENT_FILE).writeText(
-            "10:00:00.001 [main] I/${Libre2LogMarkers.TAG}: ${Libre2LogMarkers.SCAN}: [***BCD] started\n" +
+            "10:00:00.001 [main] I/${Libre2LogMarkers.TAG}: ${Libre2LogMarkers.SESSION}: [***BCD] connected\n" +
                 "10:00:00.002 [main] I/SomethingElse: ignore me\n" +
                 "10:00:00.003 [main] I/${Libre2LogMarkers.TAG}: ${Libre2LogMarkers.BG}: [***BCD] mgdl=112\n"
         )
@@ -79,7 +79,7 @@ class Libre2LogReaderTest {
         val all = Libre2LogReader.read(folder.absolutePath)
 
         assertThat(all).hasSize(2)
-        assertThat(all.first()).contains("LIBRE2_SCAN")
+        assertThat(all.first()).contains("LIBRE2_SESSION")
         assertThat(all.last()).contains("LIBRE2_BG")
     }
 

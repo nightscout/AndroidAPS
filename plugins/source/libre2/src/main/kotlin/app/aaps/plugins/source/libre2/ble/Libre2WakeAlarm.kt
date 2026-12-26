@@ -11,59 +11,68 @@ import android.os.PowerManager
 import android.os.SystemClock
 import app.aaps.plugins.source.libre2.Libre2Log
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.ERROR
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Wakes the phone for the timers of a link: an exact alarm that is allowed while the phone idles. The Dexcom G7 driver
- * does the same. When it fires, the processor stays awake for some seconds, so the link can start its connect.
+ * The [Libre2LinkTimer] of Android: an exact alarm that is allowed while the phone idles. The Dexcom G7 driver does the
+ * same. When it fires, the processor stays awake for some seconds, so the link can start its connect.
  *
- * The receiver is registered in code: the alarm only matters while this link lives.
+ * The receiver is registered in code: the alarm only matters while a link waits.
  */
-class Libre2WakeAlarm(private val context: Context, private val onWake: () -> Unit) {
+class Libre2WakeAlarm(private val context: Context) : Libre2LinkTimer {
 
     private val action = "${context.packageName}.LIBRE2_WAKE.${number.incrementAndGet()}"
-    private var registered = false
 
-    private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            runCatching {
-                context.getSystemService(PowerManager::class.java)
-                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS::Libre2Wake")
-                    .apply { setReferenceCounted(false) }
-                    .acquire(AWAKE_MS)
-            }.onFailure { Libre2Log.w("$ERROR: wake lock failed: ${it.message}") }
-            onWake()
+    override suspend fun await(ms: Long) {
+        if (ms <= 0) return
+        val end = SystemClock.elapsedRealtime() + ms
+        val fired = Channel<Unit>(Channel.CONFLATED)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                holdAwake()
+                fired.trySend(Unit)
+            }
+        }
+        try {
+            wakeAt(end, receiver)
+            while (true) {
+                val left = end - SystemClock.elapsedRealtime()
+                if (left <= 0) return
+                // This wait stands still while the phone sleeps. The alarm ends it then.
+                withTimeoutOrNull(left) { fired.receive() }
+            }
+        } finally {
+            cancel(receiver)
         }
     }
 
-    /** Replaces the alarm before. Without the permission for exact alarms the system can fire it later. */
-    fun wakeIn(delayMs: Long) {
+    /** Without the permission for exact alarms the system can fire it later. */
+    private fun wakeAt(end: Long, receiver: BroadcastReceiver) {
         runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
+            else context.registerReceiver(receiver, IntentFilter(action))
             val alarms = context.getSystemService(AlarmManager::class.java)
-            val at = SystemClock.elapsedRealtime() + delayMs
-            register()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarms.canScheduleExactAlarms())
-                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pendingIntent())
-            else alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pendingIntent())
+                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, end, pendingIntent())
+            else alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, end, pendingIntent())
         }.onFailure { Libre2Log.w("$ERROR: wake alarm failed: ${it.message}") }
     }
 
-    fun cancel() {
-        if (registered) runCatching { context.getSystemService(AlarmManager::class.java).cancel(pendingIntent()) }
+    /** Each step by itself: the receiver is missing when it could not be registered. */
+    private fun cancel(receiver: BroadcastReceiver) {
+        runCatching { context.getSystemService(AlarmManager::class.java).cancel(pendingIntent()) }
+        runCatching { context.unregisterReceiver(receiver) }
     }
 
-    /** The link is closed for good. */
-    fun close() {
-        cancel()
-        if (registered) runCatching { context.unregisterReceiver(receiver) }
-        registered = false
-    }
-
-    private fun register() {
-        if (registered) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
-        else context.registerReceiver(receiver, IntentFilter(action))
-        registered = true
+    private fun holdAwake() {
+        runCatching {
+            context.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS::Libre2Wake")
+                .apply { setReferenceCounted(false) }
+                .acquire(AWAKE_MS)
+        }.onFailure { Libre2Log.w("$ERROR: wake lock failed: ${it.message}") }
     }
 
     private fun pendingIntent(): PendingIntent =

@@ -2,12 +2,17 @@ package app.aaps.plugins.source.libre2.emulator
 
 import app.aaps.plugins.source.libre2.Libre2Serial
 import app.aaps.plugins.source.libre2.decoding.sensorSeconds
+import app.aaps.core.interfaces.pump.ble.AdapterState
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmAlarm
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmState
 import app.aaps.core.interfaces.source.emulator.EmulatedReading
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.util.Properties
 import java.util.TreeMap
@@ -17,8 +22,9 @@ import kotlin.math.sin
 
 /**
  * An emulated FreeStyle Libre 2 sensor of the first generation (`_docs/CGM_DRIVER_ACCEPTANCE.md`, section E). The
- * option file `emulate_libre2` puts it in place of NFC, Bluetooth and the decoding ([EmulatedLibre2Reader],
- * [EmulatedLibre2Link], [EmulatedLibre2Algorithm]). `Libre2Manager` above them is the real driver.
+ * option file `emulate_libre2` puts it in place of NFC, the Bluetooth of the phone and the decoding
+ * ([EmulatedLibre2Reader], [EmulatedLibre2Peripheral], [EmulatedLibre2Algorithm]). `Libre2Manager` and `Libre2SensorLink`
+ * above them are the real driver.
  *
  * Not emulated: the bytes on the air and the Abbott algorithm. Those are the work of `Libre2Decoder` and need recorded
  * frames of a real sensor (acceptance T1). The emulator has its own simple format between its parts. So it tests the
@@ -40,8 +46,14 @@ import kotlin.math.sin
  * The sensor clock is the phone clock (E3). Each change of a sensor is saved in [saveFile], and a new emulator reads it
  * (E4). So the sensor stays over an app restart, as a real one does. It wears on meanwhile.
  * It never reaches Abbott or a real sensor (E5): its uid is made up, and its address is not a real one.
+ *
+ * @param scope where the emulated Bluetooth runs. A test gives one with virtual time.
  */
-class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long = System::currentTimeMillis) {
+class Libre2Emulator(
+    private val saveFile: File?,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val clock: () -> Long = System::currentTimeMillis
+) {
 
     /** One emulated sensor. Times are phone ms. */
     internal class Sensor(
@@ -76,9 +88,11 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     private val glucose = TreeMap<Long, Int?>()
     private var outOfRange = false
 
-    /** The Bluetooth of the phone, for the emulated link and for the Libre 2 screen. */
-    @Volatile internal var bluetoothOn = true
-        private set
+    /** The Bluetooth of the phone, with the sensor on the body near it and nothing else. */
+    internal val central = EmulatedBleCentral(scope = scope)
+
+    /** For the Libre 2 screen. */
+    internal val bluetoothOn: Boolean get() = central.adapterState.value == AdapterState.ON
 
     private var loseNextFrame = false
     private var breakNextFrame = false
@@ -98,6 +112,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
 
     init {
         restore()
+        putOnAir()
     }
 
     // ---- What the driver's ports see ----
@@ -150,7 +165,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     /** Whether a link to [uid] can be up now. */
     internal fun reachable(uid: ByteArray): Boolean = synchronized(lock) {
         val s = sensor
-        !outOfRange && bluetoothOn && s.uid.contentEquals(uid) && s.activated && minuteOf(s, clock()) < WEAR_MINUTES
+        !outOfRange && s.uid.contentEquals(uid) && s.activated && minuteOf(s, clock()) < WEAR_MINUTES
     }
 
     /** The next frame for a link that last got [lastMinute], or null when there is none yet. */
@@ -209,7 +224,10 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
 
         override fun setOutOfRange(outOfRange: Boolean): Boolean = synchronized(lock) { this@Libre2Emulator.outOfRange = outOfRange; true }
 
-        override fun setBluetoothOn(on: Boolean): Boolean = synchronized(lock) { bluetoothOn = on; true }
+        override fun setBluetoothOn(on: Boolean): Boolean {
+            central.setAdapterState(if (on) AdapterState.ON else AdapterState.OFF)
+            return true
+        }
 
         // A Libre 2 sends a frame each minute by itself. Only the reading has an "answer" that can be lost.
         override fun loseAnswer(request: EmulatedCgmRequest): Boolean = synchronized(lock) {
@@ -278,6 +296,7 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
         }
         sensor = newSensorAt(number)
         save()
+        putOnAir()
     }
 
     /** The NFC uid of the sensor on the body, for the tag a test gives to the driver. */
@@ -290,6 +309,12 @@ class Libre2Emulator(private val saveFile: File?, private val clock: () -> Long 
     fun timeOfMinute(minute: Int): Long = synchronized(lock) { sensor.startMs + minute * MINUTE_MS }
 
     // ---- Inside ----
+
+    /** Only the sensor on the body can be reached over Bluetooth. */
+    private fun putOnAir() {
+        central.devices.map { it.device }.forEach(central::remove)
+        central.add(EmulatedLibre2Peripheral(this, sensor.uid, address(sensor), scope))
+    }
 
     /**
      * Every reading the sensor gave out: each minute with a good value that a scan or a frame brought to the phone (see

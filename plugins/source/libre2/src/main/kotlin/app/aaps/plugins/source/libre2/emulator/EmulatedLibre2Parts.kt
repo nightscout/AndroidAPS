@@ -1,28 +1,13 @@
 package app.aaps.plugins.source.libre2.emulator
 
-import app.aaps.plugins.source.libre2.Libre2Sensor
-import app.aaps.plugins.source.libre2.ble.Libre2BleListener
-import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
 import app.aaps.plugins.source.libre2.decoding.Libre2Result
 import app.aaps.plugins.source.libre2.decoding.SENSOR_EPOCH_SECONDS
 import app.aaps.plugins.source.libre2.nfc.NfcFailure
 import app.aaps.plugins.source.libre2.nfc.NfcScan
 import app.aaps.plugins.source.libre2.nfc.StreamingInfo
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
-import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
 import app.aaps.plugins.source.libre2.ports.Libre2Tag
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -147,86 +132,5 @@ class EmulatedLibre2Algorithm(private val emulator: Libre2Emulator) : Libre2Algo
 
         const val BAD = 0x8000
         val STATE = byteArrayOf(1)
-    }
-}
-
-/**
- * The Bluetooth link of the emulator: it stands in for `Libre2BleManager` and the sensor together. It connects while
- * the sensor is in range, unlocks with the count the driver gives, and passes each minute's frame on. A sensor that
- * refuses the unlock twice is reported as a lost pairing, as `Libre2BleManager` does.
- */
-class EmulatedLibre2Link(private val emulator: Libre2Emulator, private val listener: Libre2BleListener) : Libre2Link {
-
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private var job: Job? = null
-
-    private val _state = MutableStateFlow(Libre2ConnectionState.IDLE)
-    override val state: StateFlow<Libre2ConnectionState> = _state.asStateFlow()
-
-    private val _lastFrameTime = MutableStateFlow(0L)
-    override val lastFrameTime: StateFlow<Long> = _lastFrameTime.asStateFlow()
-
-    @Volatile private var closed = false
-
-    @Synchronized
-    override fun connect(sensor: Libre2Sensor) {
-        if (closed) return
-        job?.cancel()
-        job = scope.launch { run(sensor) }
-    }
-
-    @Synchronized
-    override fun close() {
-        closed = true
-        scope.cancel()
-        _state.value = Libre2ConnectionState.IDLE
-    }
-
-    private suspend fun run(sensor: Libre2Sensor) {
-        var refused = 0
-        var lastMinute = -1
-        while (scope.isActive) {
-            _state.value = Libre2ConnectionState.SCANNING
-            while (!emulator.reachable(sensor.uid)) {
-                // With Bluetooth off the real link does not scan. It waits and tries again.
-                _state.value = if (emulator.bluetoothOn) Libre2ConnectionState.SCANNING else Libre2ConnectionState.WAITING
-                delay(POLL_MS)
-            }
-            _state.value = Libre2ConnectionState.AUTHENTICATING
-            val unlock = listener.gen1UnlockPayload(sensor)?.let(EmulatedLibre2Format::readUnlock)
-            if (unlock == null || !emulator.unlock(sensor.uid, unlock.first, unlock.second)) {
-                if (++refused >= REFUSALS_FOR_LOST_PAIRING) {
-                    _state.value = Libre2ConnectionState.IDLE
-                    if (!closed) listener.onPairingLost(this, sensor)
-                    return
-                }
-                _state.value = Libre2ConnectionState.WAITING
-                delay(RECONNECT_MS)
-                continue
-            }
-            refused = 0
-            _state.value = Libre2ConnectionState.STREAMING
-            while (scope.isActive && emulator.reachable(sensor.uid)) {
-                if (emulator.linkBroken()) break
-                val frame = emulator.nextFrame(sensor.uid, lastMinute)
-                if (frame != null) {
-                    lastMinute = frame.minute
-                    frame.bytes?.let { bytes ->
-                        _lastFrameTime.value = emulator.now()
-                        if (!closed) listener.onFrame(sensor, bytes, plaintext = false)
-                    }
-                }
-                delay(POLL_MS)
-            }
-            _state.value = Libre2ConnectionState.WAITING
-            delay(RECONNECT_MS)
-        }
-    }
-
-    private companion object {
-
-        const val POLL_MS = 500L
-        const val RECONNECT_MS = 5_000L
-        const val REFUSALS_FOR_LOST_PAIRING = 2
     }
 }

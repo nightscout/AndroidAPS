@@ -24,9 +24,6 @@ object Libre2LogMarkers {
     /** Everything that failed. */
     const val ERROR = "LIBRE2_ERROR"
 
-    /** Bluetooth scan for the advert of the sensor. */
-    const val SCAN = "LIBRE2_SCAN"
-
     /** Why and when the link is made again. */
     const val RECONNECT = "LIBRE2_RECONNECT"
 

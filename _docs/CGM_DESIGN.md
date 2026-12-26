@@ -231,8 +231,9 @@ See the `kmp-module-flip` skill.
 
 ### What exists (Libre 2)
 
-- An emulated sensor behind the driver's three ports (`Libre2SensorReader` for NFC, `Libre2LinkFactory` for
-  Bluetooth, `Libre2Algorithm` for the decoding). `Libre2Manager` above them is the real driver. The option file
+- An emulated sensor on `EmulatedBleCentral`, an `EmulatedPeripheral`. It also stands behind two ports of the driver:
+  `Libre2SensorReader` for NFC and `Libre2Algorithm` for the decoding. `Libre2Manager` and the Bluetooth link
+  (`Libre2SensorLink`) are the real driver. The option file
   `emulate_libre2` switches it on. The scan steps of the wizard on the Libre 2 screen then have buttons in place of NFC: scan
   the sensor on the body, or put on a new one and scan it.
 - The sensor is a new one, as from the box. Its first scan activates and pairs it, it warms up for 60 minutes, and then
@@ -240,8 +241,8 @@ See the `kmp-module-flip` skill.
 - The sensor stays over an app restart or an update, and wears on meanwhile. Each scenario test starts with a new one.
 - It has a store folder of its own (`libre2-emulated`), so a real sensor's state stays as it is. Its uid and address are
   made up.
-- `EmulatedLibre2Link` has the rule for refused unlocks of `Libre2BleManager`, and a fixed wait before a new link. The
-  scenarios do not run `Libre2BleManager` itself.
+- It is a sensor of the first generation. The login of the second one is tested with golden data
+  (`Libre2SensorLinkTest`).
 - It gives what the decoding of a real sensor gives: the newest minute, and quarter hours that are 17 minutes old or
   more. A minute without a link stays missing.
 - The readings are stored, used by the loop and uploaded as real ones. Use it only on a test phone with an emulated

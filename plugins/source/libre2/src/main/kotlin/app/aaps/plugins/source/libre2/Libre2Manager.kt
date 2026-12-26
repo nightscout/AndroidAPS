@@ -255,7 +255,7 @@ class Libre2Manager(
                     startBle()
                     if (alertWatch?.isActive != true) alertWatch = watchAlerts()
                 } else {
-                    links.keys.toList().forEach(::closeLink)
+                    links.keys.toList().forEach { closeLink(it) }
                     stopAlertWatch()
                 }
             }
@@ -273,7 +273,7 @@ class Libre2Manager(
         }
     }
 
-    private fun startBle() {
+    private suspend fun startBle() {
         _sensors.value.forEach { sensor ->
             val ended = sensor.linkEndMillis()?.let { dateUtil.now() >= it } == true
             if (sensor.streamingEnabled && sensor.sensorState in 1..3 && !ended) {
@@ -405,12 +405,14 @@ class Libre2Manager(
         alerts.resolveAll(Libre2AlertKind.SOURCE)
     }
 
-    private fun closeLink(serial: String) {
+    /** Returns when the link is closed, so a new link to the same sensor can start after it. */
+    private suspend fun closeLink(serial: String) {
         links.remove(serial)?.let {
             Libre2Log.i("$SESSION: [${maskSerial(serial)}] link closed")
             it.observer.cancel()
-            it.endWatch.cancel()
             it.ble.close()
+            // Last: at the end of the wear time this runs in the watch itself.
+            it.endWatch.cancel()
         }
         _statuses.update { statuses ->
             statuses[serial]?.let { statuses + (serial to it.copy(connection = Libre2ConnectionState.IDLE)) } ?: statuses
@@ -593,7 +595,7 @@ class Libre2Manager(
     // ---- Bluetooth ----
 
     override fun gen1UnlockPayload(sensor: Libre2Sensor): ByteArray? = synchronized(sensorLock) {
-        // Runs on the Bluetooth thread. The count must be saved before it is used.
+        // Runs on the coroutine of the link. The count must be saved before it is used.
         if (!active) return null
         val current = _sensors.value.find { it.sameSensor(sensor.uid) } ?: return null
         val count = current.unlockCount + 1
@@ -602,7 +604,7 @@ class Libre2Manager(
         try {
             saveSensor(next)
         } catch (e: Exception) {
-            // A disk error must not stop the app on the Bluetooth thread. Without the saved count there is no unlock:
+            // A disk error must not end the link for good. Without the saved count there is no unlock:
             // the link fails and tries again later.
             Libre2Log.e("$ERROR: [${maskSerial(current.serial)}] the unlock count could not be saved, no unlock: ${e.message}", e)
             return null
@@ -843,7 +845,7 @@ class Libre2Manager(
         /** Longest single wait of the wear-end watch. */
         private const val END_RECHECK_MS = 60 * 60 * 1000L
 
-        /** A link without a frame for this long does not work. Longer than two tries of `Libre2BleManager`. */
+        /** A link without a frame for this long does not work. Longer than two tries of `Libre2SensorLink`. */
         const val LINK_BROKEN_MS = 15 * 60_000L
 
         /** The wait before the alert check runs again after an error. */

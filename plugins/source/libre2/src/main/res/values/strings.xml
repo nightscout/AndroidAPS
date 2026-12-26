@@ -93,7 +93,6 @@
     <string name="libre2_streaming_off">Not enabled. Scan the sensor.</string>
     <string name="libre2_state_bluetooth_off">Bluetooth is off</string>
     <string name="libre2_state_idle">Not connected</string>
-    <string name="libre2_state_scanning">Searching</string>
     <string name="libre2_state_connecting">Connecting</string>
     <string name="libre2_state_authenticating">Pairing with sensor</string>
     <string name="libre2_state_streaming">Connected</string>

@@ -281,7 +281,6 @@ object Libre2StatusState {
 
     private fun connectionText(state: Libre2ConnectionState): Int = when (state) {
         Libre2ConnectionState.IDLE           -> R.string.libre2_state_idle
-        Libre2ConnectionState.SCANNING       -> R.string.libre2_state_scanning
         Libre2ConnectionState.CONNECTING     -> R.string.libre2_state_connecting
         Libre2ConnectionState.AUTHENTICATING -> R.string.libre2_state_authenticating
         Libre2ConnectionState.STREAMING      -> R.string.libre2_state_streaming
