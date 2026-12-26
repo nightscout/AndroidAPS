@@ -23,6 +23,13 @@ data class CgmWarmupStatus(
 ) {
 
     enum class Phase { CONNECTING, RECONNECTING, WARMING, PAIRING }
+
+    /**
+     * Whether this is a warm-up at [nowMs], and not only work on the link. A source can report a connection phase as
+     * active: without a warm-up end time still ahead, that is a radio reconnect, and no warm-up is shown for it.
+     */
+    fun isWarmUp(nowMs: Long): Boolean =
+        active && (phase == Phase.WARMING || endsAtEpochMs.let { it != null && it > nowMs })
 }
 
 /**

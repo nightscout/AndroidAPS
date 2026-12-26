@@ -141,6 +141,10 @@ class RunningConfigurationImpl(
         (runCatching { Json.parseToJsonElement(preferences.get(StringNonKey.AlertSharedSilences)) }.getOrNull() as? JsonArray)
             ?.takeIf { it.isNotEmpty() }
             ?.let { put("alertSilences", it) }
+        // As the master keeps it; empty when the sensor has nothing to show
+        (runCatching { Json.parseToJsonElement(preferences.get(StringNonKey.SharedCgmState)) }.getOrNull() as? JsonObject)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { put("cgmState", it) }
     }
 
     // All cold-synced values (plugin selection, plugin settings, scene/quick-wizard/automation/insulin
@@ -200,7 +204,8 @@ class RunningConfigurationImpl(
     }
 
     // Runtime state — published to the separate "hot" doc, not the cold config doc.
-    override fun hotKeys(): List<NonPreferenceKey> = listOf(StringNonKey.ActiveScene, StringNonKey.EatReminder, StringNonKey.AlertSharedSilences)
+    override fun hotKeys(): List<NonPreferenceKey> =
+        listOf(StringNonKey.ActiveScene, StringNonKey.EatReminder, StringNonKey.AlertSharedSilences, StringNonKey.SharedCgmState)
 
     /**
      * Warns when this client runs another AAPS version than the master. The master's settings doc comes with every
@@ -274,6 +279,8 @@ class RunningConfigurationImpl(
         eatReminder.applyRemote(configuration.eatReminder?.let { EatReminderState(startedAt = it.startedAt, endsAt = it.endsAt, durationMs = it.durationMs) })
         // The master's BG alarm silences given for every phone; the BG alarms apply each new one (null: none)
         preferences.put(StringNonKey.AlertSharedSilences, configuration.alertSilences?.toString() ?: "[]")
+        // The state of the master's CGM sensor; the client's BG source shows it (null: nothing to show)
+        preferences.put(StringNonKey.SharedCgmState, configuration.cgmState?.toString().orEmpty())
     }
 
     private fun NSActiveScene.toSnapshot() =

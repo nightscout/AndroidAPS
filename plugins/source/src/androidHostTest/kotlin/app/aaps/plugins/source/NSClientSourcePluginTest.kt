@@ -20,7 +20,7 @@ class NSClientSourcePluginTest : TestBase() {
 
     @BeforeEach
     fun setup() {
-        nsClientSourcePlugin = NSClientSourcePlugin(rh, aapsLogger, config, mock())
+        nsClientSourcePlugin = NSClientSourcePlugin(rh, aapsLogger, config, mock(), mock())
     }
 
     @Test
@@ -32,7 +32,7 @@ class NSClientSourcePluginTest : TestBase() {
     private fun pluginFor(client: Boolean, platform: AppPlatform): NSClientSourcePlugin {
         whenever(config.AAPSCLIENT).thenReturn(client)
         whenever(config.platform).thenReturn(platform)
-        return NSClientSourcePlugin(rh, aapsLogger, config, mock())
+        return NSClientSourcePlugin(rh, aapsLogger, config, mock(), mock())
     }
 
     /** A client has no other glucose source, on any platform. */

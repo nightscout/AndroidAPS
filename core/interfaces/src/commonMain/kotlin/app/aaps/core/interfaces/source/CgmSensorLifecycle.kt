@@ -79,15 +79,13 @@ sealed interface PromotionResult {
 }
 
 /**
- * Implemented by a [BgSource] that can overlap a second (staging) sensor over production.
- * Extends [CgmWarmupProvider]: production warm-up stays the source of truth for the warm-up display.
+ * What a screen needs to show a second (staging) sensor: how far it is, and that it sends. It cannot change anything.
  *
- * The STAGING slot is collect-only until [promoteStagingToProduction].
+ * A [BgSource] that has such a sensor implements [CgmSensorStatusProvider], which adds the switch. A source that only
+ * shows the second sensor of another phone implements this one alone: the BG source of an AAPSClient, with the state
+ * the master sends ([MasterCgmState]).
  */
-interface CgmSensorStatusProvider : CgmWarmupProvider {
-
-    /** Production sensor lifecycle, or null when unknown / no sensor. */
-    val lifecycle: StateFlow<CgmSensorLifecycle?>
+interface CgmSecondSensorProvider {
 
     /** Staging sensor lifecycle, or null when there is no staging sensor. */
     val stagingLifecycle: StateFlow<CgmSensorLifecycle?>
@@ -106,6 +104,18 @@ interface CgmSensorStatusProvider : CgmWarmupProvider {
      * kept its own copy of the threshold would drift from the rule that really gates promotion.
      */
     val stagingSettleRemainingMs: StateFlow<Long?>
+}
+
+/**
+ * Implemented by a [BgSource] that can overlap a second (staging) sensor over production.
+ * Extends [CgmWarmupProvider]: production warm-up stays the source of truth for the warm-up display.
+ *
+ * The STAGING slot is collect-only until [promoteStagingToProduction].
+ */
+interface CgmSensorStatusProvider : CgmWarmupProvider, CgmSecondSensorProvider {
+
+    /** Production sensor lifecycle, or null when unknown / no sensor. */
+    val lifecycle: StateFlow<CgmSensorLifecycle?>
 
     /**
      * Promote the staging sensor to production. This is the only action that changes

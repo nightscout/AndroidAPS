@@ -444,6 +444,7 @@ set_neutral_temps|MedtronicBooleanPreferenceKey|true
 settings_password|StringKey|true
 settings_pin|StringKey|true
 settings_protection|IntKey|true
+shared_cgm_state|StringNonKey|false
 show_calibration_button|BooleanKey|true
 show_carbs_button|BooleanKey|true
 show_cgm_button|BooleanKey|true

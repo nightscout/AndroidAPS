@@ -2,6 +2,7 @@ package app.aaps.core.nssdk.localmodel.configuration
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Typed payload of the NS `settings/aaps` doc's `runningConfig` block.
@@ -27,6 +28,9 @@ data class NSRunningConfiguration(
     // Hot doc: the BG alarm silences given for every phone that hold now (`SharedSilence` in core/interfaces, step 2f),
     // as the master keeps them. Null: none, or an older master.
     val alertSilences: JsonArray? = null,
+    // Hot doc: the state of the master's CGM sensor (`SharedCgmState` in core/interfaces: warm-up, sensor issue,
+    // pre-soak sensor), as the master keeps it. Null: nothing to show, or an older master.
+    val cgmState: JsonObject? = null,
     // Flat block of cold-channel synced preference values (key string → value serialized as string),
     // driven by each key's SyncSpec. Applied with "master wins" on the client; client→master edits
     // travel separately via the signed Client-Control PreferencesUpdate channel.

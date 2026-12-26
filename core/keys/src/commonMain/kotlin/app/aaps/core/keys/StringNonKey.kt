@@ -149,6 +149,10 @@ enum class StringNonKey(
     // writes it and sends it in its hot status doc; a client keeps the master's copy. Not exported: it belongs to
     // this moment.
     AlertSharedSilences(key = "alert_shared_silences", defaultValue = "[]", exportable = false),
+    // The state of the master's CGM sensor for its clients (SharedCgmState: warm-up, sensor issue, pre-soak sensor), as
+    // JSON, or empty when there is nothing to show. The master writes it and sends it in its hot status doc; a client
+    // keeps the master's copy. Not exported: it belongs to this moment.
+    SharedCgmState(key = "shared_cgm_state", defaultValue = "", exportable = false),
     // The alerts booked to ring at a time (Alerts.schedule), so one booked before the process ended still rings. Not
     // exportable: a booking belongs to this phone and this moment.
     AlertBookings(key = "alert_bookings", defaultValue = "[]", exportable = false),

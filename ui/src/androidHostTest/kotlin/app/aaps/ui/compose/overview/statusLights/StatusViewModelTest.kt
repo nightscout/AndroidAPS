@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -22,6 +23,7 @@ import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CgmSensorLifecycle
+import app.aaps.core.interfaces.source.CgmSecondSensorProvider
 import app.aaps.core.interfaces.source.CgmSensorProblem
 import app.aaps.core.interfaces.source.CgmSensorProblemProvider
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
@@ -85,6 +87,7 @@ internal class StatusViewModelTest {
     @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var activePlugin: ActivePlugin
     @Mock private lateinit var profileFunction: ProfileFunction
+    @Mock private lateinit var profileUtil: ProfileUtil
     @Mock private lateinit var config: Config
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var dateUtil: DateUtil
@@ -134,7 +137,7 @@ internal class StatusViewModelTest {
     }
 
     private fun newViewModel(textResolver: TextResolver = rh) = StatusViewModel(
-        textResolver, activePlugin, profileFunction, config, persistenceLayer, dateUtil, rxBus, preferences,
+        textResolver, activePlugin, profileFunction, profileUtil, config, persistenceLayer, dateUtil, rxBus, preferences,
         tddCalculator, decimalFormatter, processedDeviceStatusData, aapsLogger
     ).also { viewModels += it }
 
@@ -303,6 +306,48 @@ internal class StatusViewModelTest {
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("overview_cgm_warmup_waiting")
     }
 
+    // ---- the rows of the master's sensor on a client ----
+
+    @Test
+    fun `a client shows the pre-soak sensor of the master with its last reading and no switch`() {
+        val source = ClientBgSource()
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        whenever(dateUtil.now()).thenReturn(NOW)
+        whenever(profileUtil.fromMgdlToStringWithUnits(101.0)).thenReturn("5.6 mmol/L")
+        whenever(dateUtil.timeString(NOW - 2 * MINUTE_MS)).thenReturn("14:05")
+        source.stagingState.value = StagingState.READY
+        source.stagingEvidence.value = CgmStagingEvidence(validCount = 40, lastValueMgdl = 101.0, lastValueAtEpochMs = NOW - 2 * MINUTE_MS)
+        val viewModel = newViewModel(NameText)
+
+        val item = viewModel.buildSecondSensorStatus()!!
+
+        assertThat(item.age).isEqualTo("overview_second_sensor_ready")
+        assertThat(item.level).isEqualTo("overview_second_sensor_last_value(5.6 mmol/L,14:05)")
+        // Ready, but the switch is the master's
+        assertThat(viewModel.canPromoteSecondSensor()).isFalse()
+    }
+
+    @Test
+    fun `the master shows the last reading of its pre-soak sensor too`() {
+        val source = givenCgmSource()
+        whenever(profileUtil.fromMgdlToStringWithUnits(101.0)).thenReturn("5.6 mmol/L")
+        whenever(dateUtil.timeString(NOW - 2 * MINUTE_MS)).thenReturn("14:05")
+        source.stagingState.value = StagingState.READY
+        source.stagingEvidence.value = CgmStagingEvidence(validCount = 40, lastValueMgdl = 101.0, lastValueAtEpochMs = NOW - 2 * MINUTE_MS)
+
+        assertThat(newViewModel(NameText).buildSecondSensorStatus()!!.level).isEqualTo("overview_second_sensor_last_value(5.6 mmol/L,14:05)")
+    }
+
+    @Test
+    fun `a client shows the sensor issue of the master`() {
+        val source = ClientBgSource()
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        whenever(dateUtil.timeString(NOW)).thenReturn("14:05")
+        source.sensorProblem.value = CgmSensorProblem(sinceEpochMs = NOW)
+
+        assertThat(newViewModel(NameText).buildSensorProblemStatus()!!.age).isEqualTo("overview_cgm_problem_since(14:05)")
+    }
+
     // ---- sensor issue row ----
 
     @Test
@@ -385,7 +430,7 @@ internal class StatusViewModelTest {
     }
 
     @Test
-    fun `second sensor in warm-up says so and shows its readings`() {
+    fun `second sensor in warm-up says so and shows that it has no reading yet`() {
         val source = givenCgmSource()
         source.stagingState.value = StagingState.WARMUP
         source.stagingEvidence.value = CgmStagingEvidence(validCount = 0, lastValueMgdl = null, lastValueAtEpochMs = null)
@@ -394,6 +439,7 @@ internal class StatusViewModelTest {
 
         assertThat(item.label).isEqualTo("overview_second_sensor_label")
         assertThat(item.age).isEqualTo("overview_second_sensor_warmup")
+        assertThat(item.compactText).isEqualTo("overview_second_sensor_short")
         assertThat(item.level).isEqualTo("overview_second_sensor_readings(0)")
         assertThat(item.agePercent).isEqualTo(-1f)
     }
@@ -405,12 +451,16 @@ internal class StatusViewModelTest {
         source.stagingState.value = StagingState.SETTLING
         source.stagingLifecycle.value = stagingLifecycle(ageMs = 4 * HOUR_MS)
         source.stagingEvidence.value = CgmStagingEvidence(validCount = 12, lastValueMgdl = 118.0, lastValueAtEpochMs = NOW)
+        whenever(profileUtil.fromMgdlToStringWithUnits(118.0)).thenReturn("6.6 mmol/L")
+        whenever(dateUtil.timeString(NOW)).thenReturn("14:07")
 
         // 8 h 5 min left reads 9 h: the wait is not over until it is over.
         source.stagingSettleRemainingMs.value = 8 * HOUR_MS + 5 * MINUTE_MS
         val item = viewModel.buildSecondSensorStatus()!!
         assertThat(item.age).isEqualTo("overview_second_sensor_ready_in(units_format_hours(9))")
-        assertThat(item.level).isEqualTo("overview_second_sensor_readings(12)")
+        // The closed row has no room for the time left
+        assertThat(item.compactText).isEqualTo("overview_second_sensor_short")
+        assertThat(item.level).isEqualTo("overview_second_sensor_last_value(6.6 mmol/L,14:07)")
         assertThat(item.agePercent).isWithin(0.001f).of(4f / (4f + 8f + 5f / 60f))
 
         source.stagingSettleRemainingMs.value = 8 * HOUR_MS
@@ -433,7 +483,9 @@ internal class StatusViewModelTest {
 
         val viewModel = newViewModel(NameText)
 
-        assertThat(viewModel.buildSecondSensorStatus()!!.age).isEqualTo("overview_second_sensor_waiting_readings")
+        val item = viewModel.buildSecondSensorStatus()!!
+        assertThat(item.age).isEqualTo("overview_second_sensor_waiting_readings")
+        assertThat(item.compactText).isEqualTo("overview_second_sensor_short")
         assertThat(viewModel.canPromoteSecondSensor()).isFalse()
     }
 
@@ -443,15 +495,19 @@ internal class StatusViewModelTest {
         source.stagingState.value = StagingState.READY
         source.stagingLifecycle.value = stagingLifecycle(ageMs = 13 * HOUR_MS)
         source.stagingEvidence.value = CgmStagingEvidence(validCount = 72, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW)
+        whenever(profileUtil.fromMgdlToStringWithUnits(110.0)).thenReturn("6.1 mmol/L")
+        whenever(dateUtil.timeString(NOW)).thenReturn("14:07")
         val viewModel = newViewModel(NameText)
 
         viewModel.refreshCgmRows()
 
         val state = viewModel.uiState.value
         assertThat(state.secondSensorStatus!!.age).isEqualTo("overview_second_sensor_ready")
+        // The closed row says it too: now the user has something to do
+        assertThat(state.secondSensorStatus.compactText).isEqualTo("overview_second_sensor_short_ready")
         assertThat(state.secondSensorStatus.ageStatus).isEqualTo(StatusLevel.NORMAL)
         assertThat(state.secondSensorStatus.agePercent).isEqualTo(-1f)
-        assertThat(state.secondSensorStatus.level).isEqualTo("overview_second_sensor_readings(72)")
+        assertThat(state.secondSensorStatus.level).isEqualTo("overview_second_sensor_last_value(6.1 mmol/L,14:07)")
         assertThat(state.canPromoteSecondSensor).isTrue()
     }
 
@@ -685,6 +741,18 @@ internal class StatusViewModelTest {
 
         override val sensorBatteryLevel = -1
         override val warmupStatus = MutableStateFlow<CgmWarmupStatus?>(null)
+    }
+
+    /** The BG source of a client: it shows the rows of the master's sensor, and it cannot switch. */
+    private class ClientBgSource : BgSource, CgmWarmupProvider, CgmSensorProblemProvider, CgmSecondSensorProvider {
+
+        override val sensorBatteryLevel = -1
+        override val warmupStatus = MutableStateFlow<CgmWarmupStatus?>(null)
+        override val sensorProblem = MutableStateFlow<CgmSensorProblem?>(null)
+        override val stagingLifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
+        override val stagingState = MutableStateFlow(StagingState.ABSENT)
+        override val stagingEvidence = MutableStateFlow<CgmStagingEvidence?>(null)
+        override val stagingSettleRemainingMs = MutableStateFlow<Long?>(null)
     }
 
     /** BG source with a warm-up and a second sensor slot, so both rows can be built. */
