@@ -22,7 +22,7 @@
     <string name="omnipod_5_login" translatable="false">https://api.osaid-keymanager.org/o5/aaps/start</string>
     <string name="omnipod_5_name">Omnipod 5</string>
     <string name="omnipod_5_unconfirmed_command" comment="Reason shown when a status read is triggered to reconcile an unconfirmed command. 26 characters max for translation.">Unconfirmed command</string>
-    <string name="omnipod_5_pump_description">Pump integration for Omnipod 5.</string>
+    <string name="omnipod_5_pump_description">Pump integration for Omnipod 5 (Bluetooth-enabled model with a transparent needle cap).</string>
     <string name="omnipod_5_certificate_store">Certificate store</string>
     <string name="omnipod_5_certificate_store_summary">Import and manage the Omnipod 5 pairing certificate.</string>
     <string name="omnipod_5_certificate_store_import">Import certificate</string>
