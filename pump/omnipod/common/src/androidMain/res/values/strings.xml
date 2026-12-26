@@ -71,6 +71,7 @@
     <string name="omnipod_common_pod_deactivation_wizard_pod_discarded_text">The Pod state has been discarded. Insulin delivery has not been suspended because the Pod has not been properly deactivated!\n\nPlease remove the Pod from your body and recycle it.</string>
     <string name="omnipod_common_pod_deactivation_wizard_discard_pod_confirmation">If you discard the Pod, you will not be able to communicate with it anymore. You should only do this when all communication with the Pod persistently fails. Are you sure you want to discard the Pod?</string>
     <string name="omnipod_common_pod_deactivation_wizard_discard_pod">Discard Pod</string>
+    <string name="omnipod_common_pod_deactivation_wizard_no_answer">The Pod does not answer yet. Keep the phone close to the Pod. AAPS keeps trying for a short time. If the Pod still does not answer, you can discard it.</string>
 
     <!-- Omnipod - Preferences -->
     <string name="omnipod_common_preferences_bolus_beeps_enabled">Bolus beeps enabled</string>
