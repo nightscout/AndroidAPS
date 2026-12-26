@@ -1,9 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- PumpCommon - Pump Abstract -->
+    <string name="pump_operation_not_supported_by_pump_driver">Ní thacaíonn an pumpa agus/nó an tiománaí leis an oibríocht seo.</string>
     <!-- PumpCommon - Pump Status -->
+    <string name="pump_status_not_initialized">Gan túsú</string>
+    <string name="pump_status_initialized">Túsaithe</string>
+    <string name="pump_status_encrypt">Criptiú ar siúl</string>
+    <string name="pump_status_ready">Réidh</string>
+    <string name="pump_status_busy">Gnóthach</string>
+    <string name="pump_status_suspended">Ar fionraí</string>
+    <string name="pump_status_executing_command">Ordú á chur i gcrích</string>
     <!-- Commands -->
+    <string name="pump_cmd_desc_get_settings">Léigh socruithe</string>
+    <string name="pump_cmd_desc_get_firmware">Léigh dochtearraí</string>
+    <string name="pump_cmd_desc_get_basal_profile">Léigh próifíl bhoinn</string>
+    <string name="pump_cmd_desc_set_basal_profile">Socraigh próifíl bhoinn</string>
+    <string name="pump_cmd_desc_get_tbr">Léigh TBR</string>
+    <string name="pump_cmd_desc_cancel_tbr">Cealaigh TBR</string>
+    <string name="pump_cmd_desc_set_tbr">Socraigh TBR</string>
+    <string name="pump_cmd_desc_set_bolus">Socraigh bólas</string>
+    <string name="pump_cmd_desc_get_bolus">Léigh bólas</string>
+    <string name="pump_cmd_desc_cancel_bolus">Cealaigh bólas</string>
+    <string name="pump_cmd_desc_get_remaining_insulin">Léigh inslin fágtha</string>
+    <string name="pump_cmd_desc_get_battery_status">Léigh stádas ceallra</string>
+    <string name="pump_cmd_desc_get_time">Léigh an t-am</string>
+    <string name="pump_cmd_desc_set_time">Socraigh an t-am</string>
+    <string name="pump_cmd_desc_get_pump_status">Léigh stádas</string>
+    <string name="pump_cmd_desc_get_history">Léigh stair</string>
+    <string name="pump_cmd_desc_get_history_params">Léigh stair %s</string>
+    <string name="pump_cmd_desc_custom">Ordú saincheaptha</string>
     <!-- PumpCommon - History Group -->
+    <string name="history_group_basal">Rátaí boinn</string>
+    <string name="history_group_configuration">Cumraíochtaí</string>
+    <string name="history_group_notification">Fógraí</string>
+    <string name="history_group_statistic">Staitisticí</string>
+    <string name="history_group_unknown">Anaithnid</string>
+    <string name="history_group_all">Uile</string>
+    <string name="history_group_bolus">Bólais</string>
+    <string name="history_group_prime">Prímeáil</string>
+    <string name="history_group_alarm">Aláraim</string>
+    <string name="history_group_glucose">Glúcós</string>
+    <string name="history_group_base">Bunús</string>
+    <string name="history_group_other">Eile</string>
+    <string name="history_group_events">Imeachtaí uile</string>
+    <string name="history_group_events_no_stat">Imeachtaí (gan stat.)</string>
     <!-- Time -->
+    <string name="time_today">Inniu</string>
+    <string name="time_last_hour">Le huair anuas</string>
+    <string name="time_last_3_hours">Le 3 huaire anuas</string>
+    <string name="time_last_6_hours">Le 6 huaire anuas</string>
+    <string name="time_last_12_hours">Le 12 uair anuas</string>
+    <string name="time_last_24_hours">Le 24 uair anuas</string>
+    <string name="time_last_2_days">Le 2 lá anuas</string>
+    <string name="time_last_4_days">Le 4 lá anuas</string>
+    <string name="time_last_week">Le seachtain anuas</string>
+    <string name="time_last_month">Le mí anuas</string>
     <!-- Pump History -->
 </resources>
