@@ -356,10 +356,24 @@ class WizardDialogContentTest {
     ) {
         compose.setContent {
             val size = window?.invoke()
-            if (size == null) wizard(uiState, onNavigateBack, onProfileSelect, onPercentageChange, onDirectCorrectionChange)
+            if (size == null) wizard(
+                uiState,
+                onNavigateBack,
+                onNavigateToFood,
+                onProfileSelect,
+                onPercentageChange,
+                onDirectCorrectionChange
+            )
             else CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, size.second)) {
                 Box(Modifier.requiredSize(size.first.dp, WINDOW_HEIGHT)) {
-                    wizard(uiState, onNavigateBack, onProfileSelect, onPercentageChange, onDirectCorrectionChange)
+                    wizard(
+                        uiState,
+                        onNavigateBack,
+                        onNavigateToFood,
+                        onProfileSelect,
+                        onPercentageChange,
+                        onDirectCorrectionChange
+                    )
                 }
             }
         }
@@ -369,6 +383,7 @@ class WizardDialogContentTest {
     private fun wizard(
         uiState: () -> WizardDialogUiState,
         onNavigateBack: () -> Unit,
+        onNavigateToFood: () -> Unit,
         onProfileSelect: (Int) -> Unit,
         onPercentageChange: (Double) -> Unit,
         onDirectCorrectionChange: (Double) -> Unit
