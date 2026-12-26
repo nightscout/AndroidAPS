@@ -30,6 +30,7 @@ import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.timeout
@@ -297,5 +299,26 @@ internal class DashOmnipodWizardViewModelTest {
         runStep(OmnipodWizardStep.DEACTIVATE_POD)
 
         verifyBlocking(commandQueue, timeout(2_000)) { customCommand(argThat { this is CommandDeactivatePod }) }
+    }
+
+    // The deactivation step counts the seconds from this time, so the user sees that AAPS still tries to reach the pod.
+    @Test
+    fun `the deactivation keeps its start time while it runs and drops it at the end`() = runBlocking<Unit> {
+        val answer = CompletableDeferred<PumpEnactResult>()
+        whenever(commandQueue.customCommand(any())).doSuspendableAnswer { answer.await() }
+        val failed = mock<PumpEnactResult>()
+        whenever(failed.success).thenReturn(false)
+        whenever(failed.comment).thenReturn("No answer from the pod")
+        assertThat(sut.actionStartedAt.value).isNull()
+        val before = System.currentTimeMillis()
+
+        runStep(OmnipodWizardStep.DEACTIVATE_POD)
+
+        assertThat(sut.actionStartedAt.value).isAtLeast(before)
+        answer.complete(failed)
+        val deadline = System.currentTimeMillis() + 2_000
+        while (sut.actionStartedAt.value != null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertThat(sut.actionStartedAt.value).isNull()
+        assertThat(sut.actionState.value).isEqualTo(ActionState.Error("No answer from the pod"))
     }
 }
