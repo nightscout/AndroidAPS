@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @ContributesBinding(AppScope::class)
-class CarelevoAlarmInfoLocalRepositoryImpl @Inject constructor(
+@Inject
+class CarelevoAlarmInfoLocalRepositoryImpl(
     private val dataSource: CarelevoAlarmInfoLocalDataSource
 ) : CarelevoAlarmInfoRepository {
 

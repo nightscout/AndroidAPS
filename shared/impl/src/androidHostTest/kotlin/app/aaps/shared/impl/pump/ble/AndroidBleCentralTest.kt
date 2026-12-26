@@ -520,7 +520,7 @@ class AndroidBleCentralTest {
     fun aBondIsOkOnlyWhenTheSystemReportsBonded() = runBlocking {
         shadowOf(remote).setBondState(BluetoothDevice.BOND_NONE)
         shadowOf(remote).setCreatedBond(true)
-        val result = scope.async { central.bonding!!.createBond(DEVICE, 5.seconds) }
+        val result = scope.async { central.bonding.createBond(DEVICE, 5.seconds) }
         awaitBondReceiver()
 
         bondBroadcast(BluetoothDevice.BOND_BONDING)
@@ -535,7 +535,7 @@ class AndroidBleCentralTest {
     fun aBondThatEndsInNoneFails() = runBlocking {
         shadowOf(remote).setBondState(BluetoothDevice.BOND_NONE)
         shadowOf(remote).setCreatedBond(true)
-        val result = scope.async { central.bonding!!.createBond(DEVICE, 5.seconds) }
+        val result = scope.async { central.bonding.createBond(DEVICE, 5.seconds) }
         awaitBondReceiver()
 
         bondBroadcast(BluetoothDevice.BOND_BONDING)
@@ -629,10 +629,10 @@ class AndroidBleCentralTest {
         shadowOf(remote).setBondState(BluetoothDevice.BOND_NONE)
         shadowOf(remote).setCreatedBond(true) // the system has the bond at once; no broadcast is sent
 
-        assertThat(withTimeoutOrNull(500.milliseconds) { central.bonding!!.createBond(DEVICE, 5.seconds) }).isNull()
+        assertThat(withTimeoutOrNull(500.milliseconds) { central.bonding.createBond(DEVICE, 5.seconds) }).isNull()
 
         shadowOf(remote).setBondState(BluetoothDevice.BOND_NONE)
-        assertThat(withTimeout(2.seconds) { readingCentral.bonding!!.createBond(DEVICE, 5.seconds) }).isEqualTo(BleResult.Ok(Unit))
+        assertThat(withTimeout(2.seconds) { readingCentral.bonding.createBond(DEVICE, 5.seconds) }).isEqualTo(BleResult.Ok(Unit))
     }
 
     @Test
@@ -675,14 +675,14 @@ class AndroidBleCentralTest {
         shadowOf(remote).setCreatedBond(true)
         connected(ConnectOptions(timeout = 5.seconds, androidBondOverLe = true))
 
-        assertThat(withTimeout(2.seconds) { readingCentral.bonding!!.createBond(DEVICE, 5.seconds) }).isEqualTo(BleResult.Ok(Unit))
+        assertThat(withTimeout(2.seconds) { readingCentral.bonding.createBond(DEVICE, 5.seconds) }).isEqualTo(BleResult.Ok(Unit))
     }
 
     @Test
     fun aDeviceBondedBeforeIsOkAtOnce() = runBlocking {
         shadowOf(remote).setBondState(BluetoothDevice.BOND_BONDED)
 
-        assertThat(central.bonding!!.createBond(DEVICE, 1.seconds)).isEqualTo(BleResult.Ok(Unit))
+        assertThat(central.bonding.createBond(DEVICE, 1.seconds)).isEqualTo(BleResult.Ok(Unit))
     }
 
     /**
@@ -693,7 +693,7 @@ class AndroidBleCentralTest {
     fun theBondReceiverIsExportedSoTheBluetoothProcessCanReachIt() = runBlocking {
         shadowOf(remote).setBondState(BluetoothDevice.BOND_NONE)
         shadowOf(remote).setCreatedBond(true)
-        val result = scope.async { central.bonding!!.createBond(DEVICE, 5.seconds) }
+        val result = scope.async { central.bonding.createBond(DEVICE, 5.seconds) }
         awaitBondReceiver()
 
         assertExported(BluetoothDevice.ACTION_BOND_STATE_CHANGED)

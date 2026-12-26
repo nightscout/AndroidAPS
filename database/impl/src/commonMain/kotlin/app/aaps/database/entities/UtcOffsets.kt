@@ -1,7 +1,7 @@
 package app.aaps.database.entities
 
-import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * Offset of the device time zone at [timestamp], in milliseconds.
@@ -11,4 +11,4 @@ import kotlin.time.Instant
  * every target. Both give the offset in effect at that instant, daylight saving included.
  */
 fun defaultUtcOffset(timestamp: Long): Long =
-    TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(timestamp)).totalSeconds * 1000L
+    TimeZoneContext.System.currentTimeZone().offsetAt(Instant.fromEpochMilliseconds(timestamp)).totalSeconds * 1000L

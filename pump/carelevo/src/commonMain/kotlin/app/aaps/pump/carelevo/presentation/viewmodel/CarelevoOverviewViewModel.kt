@@ -76,7 +76,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.format
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -91,7 +92,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalAtomicApi::class)
-class CarelevoOverviewViewModel @Inject constructor(
+@Inject
+class CarelevoOverviewViewModel(
     private val rh: TextResolver,
     private val alarmNotifier: CarelevoAlarmNotifier,
     private val dateUtil: DateUtil,
@@ -287,10 +289,10 @@ class CarelevoOverviewViewModel @Inject constructor(
 
     private fun buildUi(info: CarelevoPatchInfoDomainModel): CarelevoOverviewUiModel {
         aapsLogger.debug(LTag.PUMPCOMM, "info : $info")
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         // The stored millis, or else the stored yyMMddHHmm text, read in the zone of the phone.
         val boot = info.bootDateTimeUtcMillis?.let { Instant.fromEpochMilliseconds(it) }
-            ?: parseBootDateTime(info.bootDateTime)?.toInstant(zone)
+            ?: parseBootDateTime(info.bootDateTime)?.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
         val bootUi = boot?.toLocalDateTime(zone)?.format(OVERVIEW_DATE_TIME_FORMAT) ?: ""
 
         // The patch reports these in hundredths already, so this rounding only shows them as two decimals.

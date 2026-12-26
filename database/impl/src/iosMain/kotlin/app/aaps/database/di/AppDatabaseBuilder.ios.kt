@@ -141,7 +141,7 @@ class IosAppDatabaseBuilder(
             if (moveFile(from, to)) {
                 moved += to to from
             } else {
-                moved.forEach { (movedTo, movedFrom) -> moveFile(movedTo, movedFrom) }
+                moved.forEach { (movedTo, movedFrom) -> val _ = moveFile(movedTo, movedFrom) }
                 log(true, "$TAG could not move $from to $to. Keeping the database in Documents for this launch.")
                 return false
             }
@@ -152,7 +152,9 @@ class IosAppDatabaseBuilder(
         // behind in a directory the settings export is about to make visible in the Files app.
         INCIDENTAL_SUFFIXES.forEach { suffix ->
             val from = legacy + suffix
-            if (manager.fileExistsAtPath(from)) moveFile(from, target + suffix)
+            if (manager.fileExistsAtPath(from)) {
+                val _ = moveFile(from, target + suffix)
+            }
         }
 
         log(false, "$TAG moved the database out of Documents into Application Support")

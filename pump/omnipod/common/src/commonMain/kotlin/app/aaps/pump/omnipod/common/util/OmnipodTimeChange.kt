@@ -3,7 +3,7 @@ package app.aaps.pump.omnipod.common.util
 import app.aaps.core.data.time.systemUtcOffsetAt
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
@@ -19,7 +19,7 @@ data class PodTimeZone(val id: String, val offset: Int, val updatedAt: Long) {
          * same zone. This runs at most once a minute.
          */
         fun now(timestamp: Long = Clock.System.now().toEpochMilliseconds()): PodTimeZone =
-            PodTimeZone(TimeZone.currentSystemDefault().id, systemUtcOffsetAt(timestamp).toInt(), timestamp)
+            PodTimeZone(TimeZoneContext.System.currentTimeZone().id, systemUtcOffsetAt(timestamp).toInt(), timestamp)
     }
 }
 

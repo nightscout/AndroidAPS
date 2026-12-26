@@ -662,7 +662,7 @@ class DexcomG7StartWizardTest {
     private class ImmediateApplicatorScanner(private val code: String) : G7ApplicatorScanner {
         @Composable
         override fun CameraView(onScanned: (String) -> Boolean, modifier: Modifier) {
-            LaunchedEffect(code) { onScanned(code) }
+            LaunchedEffect(code) { val _ = onScanned(code) }
         }
     }
 

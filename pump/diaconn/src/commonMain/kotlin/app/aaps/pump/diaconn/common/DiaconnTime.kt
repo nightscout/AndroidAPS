@@ -4,6 +4,7 @@ import app.aaps.core.data.time.CalendarTime
 import app.aaps.core.data.time.SystemTimeZone
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.format.char
 import kotlinx.datetime.number
@@ -31,7 +32,7 @@ object DiaconnTime {
         } catch (_: IllegalArgumentException) {
             return null
         }
-        val instant = local.toInstant(zone)
+        val instant = local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
         // A skipped time comes back moved on by the skipped hour
         return if (instant.toLocalDateTime(zone) == local) instant.toEpochMilliseconds() else null
     }

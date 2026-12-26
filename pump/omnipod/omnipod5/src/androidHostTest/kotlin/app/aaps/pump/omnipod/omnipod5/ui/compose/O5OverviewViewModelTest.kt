@@ -222,6 +222,34 @@ internal class O5OverviewViewModelTest {
         assertThat(deactivate.visible).isTrue()
     }
 
+    // Before the activation is complete only "Activate pod" is shown, so the user can go on with the activation.
+    @Test
+    fun healthyPodPartWayThroughActivation_offersActivateNotDeactivate() {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.PRIME_COMPLETED)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.CLUTCH_DRIVE_ENGAGED)
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isTrue()
+        assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isFalse()
+    }
+
+    // A pod with LUMP_OF_COAL cannot finish its activation. Before, the only button was "Activate pod", which failed again.
+    @Test
+    fun lumpOfCoalPodPartWayThroughActivation_offersDeactivateNotActivate() {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.PRIME_COMPLETED)
+        whenever(podStateManager.isPodActivationTimeExceeded).thenReturn(true)
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isFalse()
+        assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isTrue()
+    }
+
     @Test
     fun suspendedActivePod_offersResumeNotSuspend() {
         whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)

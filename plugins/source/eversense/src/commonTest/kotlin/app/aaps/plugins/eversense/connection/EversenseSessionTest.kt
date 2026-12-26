@@ -200,7 +200,7 @@ class EversenseSessionTest {
     @Test fun aLateAnswerWithNoPacketWaitingIsIgnored(): Unit = sessionTest { setup ->
         with(setup) {
             receiveOnly()
-            runCatching { session.writePacket<GetSignalStrengthRawPacket.Response>(GetSignalStrengthRawPacket(), 100) }
+            val _ = runCatching { session.writePacket<GetSignalStrengthRawPacket.Response>(GetSignalStrengthRawPacket(), 100) }
             link.send(signalAnswer(903))
             runCurrent()
             link.onWrite = { send(signalAnswer(500)) }
@@ -236,7 +236,7 @@ class EversenseSessionTest {
             link.onWrite = { frame -> send(e3Frame(EversenseE3Packets.ErrorResponseId, frame[0], 5)) }
             val error = runCatching { session.writePacket<GetSignalStrengthRawPacket.Response>(GetSignalStrengthRawPacket(), 100) }.exceptionOrNull()
             assertIs<EversenseWriteException>(error)
-            assertEquals("Transmitter rejected the packet", error?.message)
+            assertEquals("Transmitter rejected the packet", error.message)
             assertEquals(emptyList(), host.closes)
             assertEquals(0, currentTime)
         }

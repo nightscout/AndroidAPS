@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
@@ -63,7 +64,7 @@ abstract class DanaRSPacketHistory internal constructor(
         hour = local.hour
         min = local.minute
         sec = local.second
-        aapsLogger.debug(LTag.PUMPCOMM, "Loading event history from: " + dateUtil.dateAndTimeString(local.toInstant(zone).toEpochMilliseconds()))
+        aapsLogger.debug(LTag.PUMPCOMM, "Loading event history from: " + dateUtil.dateAndTimeString(local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()))
     }
 
     override fun getRequestParams(): ByteArray {

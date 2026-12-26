@@ -31,7 +31,8 @@ import kotlinx.serialization.json.JsonNull
  * pattern this codebase actually implements yet (see O5RegistrationData's class doc).
  */
 @SingleIn(AppScope::class)
-class SecureO5RegistrationStorage @Inject constructor(
+@Inject
+class SecureO5RegistrationStorage(
     private val logger: AAPSLogger,
     private val preferences: Preferences,
     private val cipher: O5RegistrationCipher

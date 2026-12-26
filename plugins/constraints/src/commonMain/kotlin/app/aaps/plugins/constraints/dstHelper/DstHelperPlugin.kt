@@ -35,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * For pumps that cannot handle a clock change: warns 12 hours before a change of the phone's time zone offset, and
@@ -75,7 +76,7 @@ class DstHelperPlugin(
         val pump = activePlugin.activePump
         if (pump.canHandleDST()) return
         val now = dateUtil.now()
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         if (willBeDST(now, zone)) {
             val snoozedTo: Long = preferences.get(DstHelperLongKey.SnoozeDstIn24h)
             if (snoozedTo == 0L || dateUtil.now() > snoozedTo) {

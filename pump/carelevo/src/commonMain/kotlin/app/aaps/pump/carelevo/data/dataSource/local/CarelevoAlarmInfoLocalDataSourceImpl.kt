@@ -8,7 +8,8 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 @ContributesBinding(AppScope::class)
-class CarelevoAlarmInfoLocalDataSourceImpl @Inject constructor(
+@Inject
+class CarelevoAlarmInfoLocalDataSourceImpl(
     private val dao: CarelevoAlarmInfoDao
 ) : CarelevoAlarmInfoLocalDataSource {
 

@@ -95,7 +95,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * construction (member injection), so the tests can still build it with no arguments and set what they need.
  */
 @SingleIn(AppScope::class)
-class DanaRSService @Inject constructor() {
+@Inject
+class DanaRSService {
 
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var rxBus: RxBus

@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.pump.ble
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -19,6 +20,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EmulatedBleCentralTest {
 
     private val service = BleUuid.of("fff0")

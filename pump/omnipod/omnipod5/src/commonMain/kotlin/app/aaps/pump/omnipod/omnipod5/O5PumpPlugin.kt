@@ -184,7 +184,8 @@ private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
  * doesn't need a Dash-style persisted command ledger to do so.
  */
 @SingleIn(AppScope::class)
-class O5PumpPlugin @Inject constructor(
+@Inject
+class O5PumpPlugin(
     aapsLogger: AAPSLogger,
     override val rh: TextResolver,
     preferences: Preferences,

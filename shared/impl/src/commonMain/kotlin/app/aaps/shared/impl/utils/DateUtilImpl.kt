@@ -12,6 +12,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
@@ -65,9 +67,9 @@ class DateUtilImpl(
         val local = LocalDateTime.parse("${date}T$time")
         val zone = when {
             offset.isEmpty() || offset == "Z" -> TimeZone.UTC
-            else                              -> TimeZone.of(normaliseOffset(offset))
+            else                              -> TimeZoneContext.System.get(normaliseOffset(offset))
         }
-        return local.toInstant(zone).toEpochMilliseconds() + millisOfSecond
+        return local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds() + millisOfSecond
     }
 
     /** Turns `+0200` into `+02:00`, which is the only spelling [TimeZone.of] accepts. */
@@ -94,12 +96,12 @@ class DateUtilImpl(
     override fun secondsOfTheDayToMillisecondsOfHoursAndMinutes(seconds: Int): Long {
         val totalMinutes = seconds / 60
         return today().atTime(LocalTime(totalMinutes / 60, totalMinutes % 60))
-            .toInstant(systemZone).toEpochMilliseconds()
+            .toInstant(systemZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 
     override fun secondsOfTheDayToMilliseconds(seconds: Int): Long =
         today().atTime(LocalTime.fromSecondOfDay(seconds))
-            .toInstant(systemZone).toEpochMilliseconds()
+            .toInstant(systemZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     private fun today(): LocalDate = now().at().date
 
@@ -358,8 +360,8 @@ class DateUtilImpl(
         if (offsetInMilliseconds == 0L) return "UTC"
         val offsetInSeconds = offsetInMilliseconds.milliseconds.inWholeSeconds.toInt()
         val now = clock.now()
-        return TimeZone.availableZoneIds
-            .firstOrNull { TimeZone.of(it).offsetAt(now).totalSeconds == offsetInSeconds }
+        return TimeZoneContext.System.availableZoneIds()
+            .firstOrNull { TimeZoneContext.System.get(it).offsetAt(now).totalSeconds == offsetInSeconds }
             ?: "UTC" // Default to "UTC" if no match is found.
     }
 
@@ -370,17 +372,17 @@ class DateUtilImpl(
     // Since that seems to be desired behaviour in the history browser,
     // the functionality was refactored in getTimestampWithCurrentTimeOfDay()
     override fun getTimestampWithCurrentTimeOfDay(timestamp: Long): Long =
-        timestamp.at().date.atTime(now().at().time).toInstant(systemZone).toEpochMilliseconds()
+        timestamp.at().date.atTime(now().at().time).toInstant(systemZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     override fun mergeUtcDateToTimestamp(timestamp: Long, dateUtcMillis: Long): Long =
         dateUtcMillis.at(TimeZone.UTC).date.atTime(timestamp.at().time)
-            .toInstant(systemZone).toEpochMilliseconds()
+            .toInstant(systemZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     override fun mergeHourMinuteToTimestamp(timestamp: Long, hour: Int, minute: Int, randomSecond: Boolean): Long {
         val original = timestamp.at()
         val second = if (randomSecond) seconds++ % 60 else original.second
         return LocalDateTime(original.year, original.month, original.day, hour, minute, second)
-            .toInstant(systemZone).toEpochMilliseconds()
+            .toInstant(systemZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 
     private fun millisPart(millis: Long): Int = ((millis % 1000) + 1000).toInt() % 1000

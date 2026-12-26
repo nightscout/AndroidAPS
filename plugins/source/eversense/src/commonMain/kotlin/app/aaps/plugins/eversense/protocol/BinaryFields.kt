@@ -3,6 +3,7 @@ package app.aaps.plugins.eversense.protocol
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
@@ -26,7 +27,7 @@ internal object BinaryFields {
 
     /** The offset of the phone's time zone from UTC at [timestamp], in milliseconds, summer time included. */
     fun zoneOffsetMillis(timestamp: Long): Int =
-        TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(timestamp)).totalSeconds * 1000
+        TimeZoneContext.System.currentTimeZone().offsetAt(Instant.fromEpochMilliseconds(timestamp)).totalSeconds * 1000
 
     private fun utc(timestamp: Long) = Instant.fromEpochMilliseconds(timestamp).toLocalDateTime(TimeZone.UTC)
 

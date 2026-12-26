@@ -206,8 +206,8 @@ class PodTenthTimer(
         return pulse
     }
 
-    private companion object {
+    companion object {
 
-        const val TENTHS_PER_PULSE = 10
+        private const val TENTHS_PER_PULSE = 10
     }
 }

@@ -78,7 +78,7 @@ class GarminSimulatorClient(
                 try {
                     val data = readAvailable(socket.inputStream) ?: break
                     if (data.isNotEmpty()) {
-                        kotlin.runCatching {
+                        val _ = kotlin.runCatching {
                             receiver.onReceiveMessage(this@GarminSimulatorClient, device.id, iqApp.applicationId, data)
                         }
                     }

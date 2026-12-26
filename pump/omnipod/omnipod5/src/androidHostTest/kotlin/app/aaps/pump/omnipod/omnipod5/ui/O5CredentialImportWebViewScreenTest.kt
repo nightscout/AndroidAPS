@@ -63,14 +63,9 @@ class O5CredentialImportWebViewScreenTest {
         /** How many times the screen built a web view. One more means the page was loaded from the start again. */
         var builds = 0
             private set
-        lateinit var urls: MutableList<String>
-            private set
+        val urls: MutableList<String> = mutableListOf()
         private var onCredential: ((String) -> Unit)? = null
         private var onError: ((Throwable) -> Unit)? = null
-
-        init {
-            urls = mutableListOf()
-        }
 
         @Composable
         fun content(url: String, onCredentialReceived: (String) -> Unit, onCredentialError: (Throwable) -> Unit, modifier: Modifier) {

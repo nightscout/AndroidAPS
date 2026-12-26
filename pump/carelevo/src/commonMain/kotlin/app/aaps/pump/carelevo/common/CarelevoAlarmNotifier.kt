@@ -29,7 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -40,7 +41,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * every driver. See `_docs/PUMP_DESIGN.md`, section 2.
  */
 @SingleIn(AppScope::class)
-class CarelevoAlarmNotifier @Inject constructor(
+@Inject
+class CarelevoAlarmNotifier(
     private val aapsLogger: AAPSLogger,
     private val alerts: Alerts,
     private val preferences: Preferences,
@@ -146,7 +148,7 @@ class CarelevoAlarmNotifier @Inject constructor(
 
     /** The stored creation time: local ISO text with no offset, read in the zone of the phone. */
     private fun raisedAt(alarm: CarelevoAlarmInfo): Long = try {
-        LocalDateTime.parse(alarm.createdAt).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        LocalDateTime.parse(alarm.createdAt).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     } catch (e: IllegalArgumentException) {
         aapsLogger.error(LTag.PUMPCOMM, "alarm ${alarm.alarmId} has no readable creation time: ${alarm.createdAt}", e)
         0L

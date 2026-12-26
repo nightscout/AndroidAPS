@@ -18,7 +18,7 @@ sealed class TestRefPacketItem {
 fun checkTestPacketSequence(referenceSequence: List<TestRefPacketItem>, testPacketSequence: List<TestPacketData>) {
     assertTrue(testPacketSequence.size >= referenceSequence.size)
 
-    referenceSequence.zip(testPacketSequence) { referenceItem, tpLayerPacketData ->
+    val _ = referenceSequence.zip(testPacketSequence) { referenceItem, tpLayerPacketData ->
         val testTpLayerPacket = tpLayerPacketData.toTransportLayerPacket()
 
         when (referenceItem) {

@@ -100,7 +100,7 @@ class CarelevoComposeContentTest {
 
     /** Mocked so the screen's snackbar calls are verifiable without depending on snackbar animation/timing. */
     private val snackbarHostState: SnackbarHostState = mock {
-        onBlocking { showSnackbar(any(), anyOrNull(), any(), any()) } doReturn SnackbarResult.Dismissed
+        on { showSnackbar(any(), anyOrNull(), any(), any()) } doReturn SnackbarResult.Dismissed
     }
 
     private val events = MutableEventFlow<Event>()

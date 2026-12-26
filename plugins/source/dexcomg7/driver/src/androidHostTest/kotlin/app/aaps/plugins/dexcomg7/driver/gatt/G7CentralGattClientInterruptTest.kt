@@ -40,7 +40,7 @@ class G7CentralGattClientInterruptTest {
     @Test
     fun `an interrupted connect leaves no link open`() {
         val client = G7CentralGattClient(EmulatedBleCentral().apply { add(sensor) }, DeviceProfileRegistry.GenericFallback, pause = {})
-        val driver = thread { runCatching { client.connect(sensor.device.value, autoConnect = false) } }
+        val driver = thread { val _ = runCatching { client.connect(sensor.device.value, autoConnect = false) } }
         assertThat(linked.await(5, TimeUnit.SECONDS)).isTrue()
 
         driver.interrupt()

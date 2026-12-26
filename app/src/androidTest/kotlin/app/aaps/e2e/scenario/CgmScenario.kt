@@ -113,7 +113,7 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
         if (killed) return
         cancelWorkers()
         if (appStarted) {
-            runCatching { runBlocking { plugin.setPluginEnabledAwaiting(PluginType.BGSOURCE, false) } }
+            val _ = runCatching { runBlocking { plugin.setPluginEnabledAwaiting(PluginType.BGSOURCE, false) } }
             awaitServicesStopped(plugin)
         }
         cleanUp()

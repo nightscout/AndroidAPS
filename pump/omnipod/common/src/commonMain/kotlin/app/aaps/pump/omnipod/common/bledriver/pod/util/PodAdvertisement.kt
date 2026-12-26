@@ -13,6 +13,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
  * Ported from PodAdvertisement.swift of OmnipodKit (loopandlearn/OmnipodKit). The Swift original throws on input it
  * cannot read; [parse] returns null for anything that is not the advertisement of a pod of the given type.
  */
+@ConsistentCopyVisibility
 data class PodAdvertisement private constructor(
     val podType: PodType,
     /** Dash only: the 32-bit pod id, from the fourth and the fifth id. */

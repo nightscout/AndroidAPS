@@ -3,6 +3,7 @@ package app.aaps.core.data.time
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -37,7 +38,7 @@ object CalendarTime {
         // The date and time with the carried fields, counted in UTC, where each day has 24 hours
         val local = (date.atStartOfDayIn(TimeZone.UTC) + timeOfDay).toLocalDateTime(TimeZone.UTC)
         // A skipped time is moved on by the skipped time, which is standard time. A time that runs twice is the first.
-        val first = local.toInstant(zone)
+        val first = local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
         // The second one has the offset after the change, which comes less than 3 hours after the first one
         val later = local.toInstant(zone.offsetAt(first + 3.hours))
         return (if (later > first && later.toLocalDateTime(zone) == local) later else first).toEpochMilliseconds()

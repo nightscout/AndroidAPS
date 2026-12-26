@@ -23,7 +23,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * either way, but the interface promises bytes and this keeps that promise.
  */
 @OptIn(ExperimentalEncodingApi::class)
-class SecureEncryptO5RegistrationCipher @Inject constructor(
+@Inject
+class SecureEncryptO5RegistrationCipher(
     private val secureEncrypt: SecureEncrypt
 ) : O5RegistrationCipher {
 

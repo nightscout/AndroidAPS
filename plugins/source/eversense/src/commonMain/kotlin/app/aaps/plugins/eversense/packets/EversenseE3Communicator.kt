@@ -238,19 +238,19 @@ class EversenseE3Communicator {
                 // Get firmware version - aligns with iOS GetVersionPacket
                 try {
                     val version = gatt.writePacket<GetVersionPacket.Response>(GetVersionPacket())
-                    if (version != null) state.firmwareVersion = version.version
+                    state.firmwareVersion = version.version
                 } catch (e: CancellationException) { throw e } catch (e: Exception) { gatt.aapsLogger.warn(LTag.BGSOURCE, "GetVersion failed: $e") }
 
                 // Get extended firmware version
                 try {
                     val extVersion = gatt.writePacket<GetVersionExtendedPacket.Response>(GetVersionExtendedPacket())
-                    if (extVersion != null) state.extFirmwareVersion = extVersion.extVersion
+                    state.extFirmwareVersion = extVersion.extVersion
                 } catch (e: CancellationException) { throw e } catch (e: Exception) { gatt.aapsLogger.warn(LTag.BGSOURCE, "GetVersionExtended failed: $e") }
 
                 // Get MMA features
                 try {
                     val mma = gatt.writePacket<GetMmaFeaturesPacket.Response>(GetMmaFeaturesPacket())
-                    if (mma != null) state.mmaFeatures = mma.value
+                    state.mmaFeatures = mma.value
                 } catch (e: CancellationException) { throw e } catch (e: Exception) { gatt.aapsLogger.warn(LTag.BGSOURCE, "GetMmaFeatures failed: $e") }
 
                 // Set app version - iOS sends 8.0.4 in every fullSync

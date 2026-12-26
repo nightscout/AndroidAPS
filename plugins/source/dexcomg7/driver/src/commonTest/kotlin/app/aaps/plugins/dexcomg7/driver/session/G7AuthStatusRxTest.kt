@@ -13,7 +13,7 @@ class G7AuthStatusRxTest {
     fun parse_auth2_bonded1_isRejected() {
         val status = G7AuthStatusRx.parse(byteArrayOf(0x05, 0x02, 0x01))
         assertNotNull(status)
-        assertEquals(2, status!!.authenticated)
+        assertEquals(2, status.authenticated)
         assertEquals(1, status.bonded)
         assertFalse(status.isAuthenticated)
         assertTrue(status.sensorReportsBonded)

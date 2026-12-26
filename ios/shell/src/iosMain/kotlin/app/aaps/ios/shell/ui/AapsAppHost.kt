@@ -203,7 +203,7 @@ private fun installCrashLogging() {
     setUnhandledExceptionHook { throwable ->
         // Nothing in here may throw. A failure inside the hook replaces a readable crash with a
         // confusing one, and the process still has to end either way.
-        runCatching { logger.error(LTag.CORE, "Uncaught exception, the app is stopping", throwable) }
+        val _ = runCatching { logger.error(LTag.CORE, "Uncaught exception, the app is stopping", throwable) }
         terminateWithUnhandledException(throwable)
     }
 }
