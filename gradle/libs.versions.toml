@@ -1,7 +1,7 @@
 # libs.versions.toml
 [versions]
 gradlePlugin = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 room = "2.8.5"
 metro = "1.6.1"
 mockito = "5.25.0"
@@ -93,7 +93,7 @@ kotlinx-coroutines-rx3 = { group = "org.jetbrains.kotlinx", name = "kotlinx-coro
 kotlinx-coroutines-guava = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-guava" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test" }
-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version = "0.8.0" }
+kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version = "0.9.1" }
 
 
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version = "1.8.0" }
@@ -206,7 +206,7 @@ androidx-test-ext = { group = "androidx.test.ext", name = "junit-ktx", version =
 net-openid-appauth = { group = "net.openid", name = "appauth", version = "0.11.1" }
 
 # Compose
-androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version = "1.13.0" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version = "1.13.1" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
 com-patrykandpatrick-vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version = "3.4.0" }
 # The only androidx Compose library with no JetBrains republish. No version on purpose: androidx
