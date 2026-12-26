@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.pump.ble.ScannedDevice
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -421,10 +422,10 @@ class MedtrumPatchViewModel(
 
     fun startActivate() {
         scope.launch {
-            // The insulin switch to the chosen insulin comes after the activation, so the concentration of
-            // the running profile can still be the one of the old insulin here
+            // The insulin switch is done at the insulin step, so the requested profile already has the chosen insulin
             if (medtrumService?.startActivate(_selectedInsulin.value?.concentration) == true) {
                 aapsLogger.info(LTag.PUMP, "startActivate: success!")
+                requestProfileAfterActivation()
             } else {
                 aapsLogger.info(LTag.PUMP, "startActivate: failure!")
                 updateSetupStep(SetupStep.ERROR)
@@ -454,6 +455,25 @@ class MedtrumPatchViewModel(
                 }
             }
         }
+    }
+
+    /** The retry found the patch activated: go to the last activation screen. */
+    fun completeRetriedActivation() {
+        forceMoveStep(PatchStep.ACTIVATE_COMPLETE)
+        requestProfileAfterActivation()
+    }
+
+    /**
+     * Ask AAPS to set the requested profile now that the patch is active.
+     *
+     * The insulin switch is done at the insulin step, before the patch is active. The command queue drops the
+     * profile write while the patch is not active. So the profile in use stays the old one, with the old
+     * concentration, until the next check of AAPS (up to some minutes). With another concentration, a bolus in
+     * that time would be wrong. The patch already has the new basal, so the write only makes the new profile
+     * the profile in use. If the profile in use is already the requested one, this does nothing.
+     */
+    private fun requestProfileAfterActivation() {
+        rxBus.send(EventProfileChangeRequested())
     }
 
     fun retryActivationConnect() {
@@ -623,18 +643,21 @@ class MedtrumPatchViewModel(
     }
 
     /**
-     * Execute profile switch if user selected a different insulin. Called after activation completes, so the
-     * patch is running by then: a refused switch cannot stop the wizard, but it says why.
+     * Go from the insulin step to the prime step. If the user chose another insulin, switch to it first.
+     * The patch is not active yet, so the driver keeps the new profile and sends it with the activation.
+     * If AAPS refuses the switch, the wizard stays on this step. The dialog tells the user why.
      */
-    fun executeInsulinProfileSwitch() {
-        val selected = _selectedInsulin.value ?: return
+    fun advanceFromInsulin() {
+        val selected = _selectedInsulin.value
         viewModelScope.launch {
             // Recompute from the currently active profile instead of trusting the cached value,
             // which is captured during initializePatchStep — before PROFILE_GATE selection has
             // produced an EffectiveProfileSwitch — and is not refreshed across activation sessions.
             val activeLabel = insulinManager.insulins.labelOfInsulin(profileFunction.getProfile()?.iCfg)
-            if (selected.insulinLabel == activeLabel) return@launch
-            switchToWizardInsulin(profileFunction, rh, rxBus, selected, Sources.Medtrum)
+            if (selected != null && selected.insulinLabel != activeLabel &&
+                !switchToWizardInsulin(profileFunction, rh, rxBus, selected, Sources.Medtrum)
+            ) return@launch
+            moveStep(PatchStep.PRIME)
         }
     }
 

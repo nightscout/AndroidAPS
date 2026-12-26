@@ -51,10 +51,7 @@ fun ActivateStep(
     LaunchedEffect(setupStep) {
         if (!isActivating) return@LaunchedEffect
         when (setupStep) {
-            MedtrumPatchViewModel.SetupStep.ACTIVATED -> {
-                viewModel.executeInsulinProfileSwitch()
-                viewModel.moveStep(PatchStep.ACTIVATE_COMPLETE)
-            }
+            MedtrumPatchViewModel.SetupStep.ACTIVATED -> viewModel.moveStep(PatchStep.ACTIVATE_COMPLETE)
 
             MedtrumPatchViewModel.SetupStep.INITIAL,
             MedtrumPatchViewModel.SetupStep.PRIMED    -> Unit
