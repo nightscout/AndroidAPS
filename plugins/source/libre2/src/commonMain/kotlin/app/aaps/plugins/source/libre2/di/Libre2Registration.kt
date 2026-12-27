@@ -54,7 +54,7 @@ class Libre2RecorderHost(val recorder: Libre2Recorder?)
  * (`_docs/CGM_DRIVER_ACCEPTANCE.md`, E).
  *
  * It is not contributed by itself. A platform that can read the sensor includes it and gives [Libre2Phone],
- * [Libre2Files], `Libre2AppLog`, `Libre2HealthExport` and [Libre2LinkTimer]. Only Android does (`Libre2AndroidRegistration`). The other
+ * [Libre2Files], `Libre2AppLog` and [Libre2LinkTimer]. Only Android does (`Libre2AndroidRegistration`). The other
  * platforms have no Libre 2 at all rather than one that cannot work.
  */
 @BindingContainer

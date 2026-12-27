@@ -15,7 +15,6 @@ import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
 import app.aaps.plugins.source.libre2.nfc.NfcScan
 import app.aaps.plugins.source.libre2.platform.AndroidLibre2Files
-import app.aaps.plugins.source.libre2.ports.Libre2HealthExport
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
 import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
@@ -94,8 +93,7 @@ class Libre2ManagerConsentTest {
             reader = reader,
             linkFactory = linkFactory,
             algorithm = EmulatedLibre2Algorithm(emulator),
-            bluetooth = { true },
-            healthExport = mock<Libre2HealthExport>()
+            bluetooth = { true }
         )
     }
 

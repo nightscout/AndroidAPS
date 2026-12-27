@@ -121,6 +121,8 @@ kotlin {
                 implementation(libs.androidx.camera.lifecycle)
                 implementation(libs.androidx.camera.view)
 
+                implementation(libs.androidx.health.connect.client)
+
                 // Garmin
             }
         }

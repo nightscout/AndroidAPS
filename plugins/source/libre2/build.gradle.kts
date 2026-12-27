@@ -50,7 +50,6 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
-            implementation(libs.androidx.health.connect.client)
         }
         // Tests that run on every target, iOS too: kotlin.test and small fakes, no Truth, Mockito or JVM classes
         commonTest.dependencies {

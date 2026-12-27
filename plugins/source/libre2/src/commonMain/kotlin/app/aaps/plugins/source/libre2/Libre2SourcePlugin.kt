@@ -13,10 +13,7 @@ import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.source.CgmSensorState
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.withChangeGuard
-import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertRules
@@ -24,7 +21,6 @@ import app.aaps.plugins.source.libre2.compose.IcPluginLibre2
 import app.aaps.plugins.source.libre2.compose.Libre2ComposeContent
 import app.aaps.plugins.source.libre2.di.Libre2EmulatorHost
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
-import app.aaps.plugins.source.libre2.ports.Libre2HealthExport
 import app.aaps.plugins.source.libre2.ports.Libre2Phone
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -47,8 +43,7 @@ class Libre2SourcePlugin(
     bleCentral: BleCentral,
     emulatorHost: Libre2EmulatorHost,
     phone: Libre2Phone,
-    private val manager: Libre2Manager,
-    private val healthExport: Libre2HealthExport
+    private val manager: Libre2Manager
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -91,15 +86,7 @@ class Libre2SourcePlugin(
         key = "bg_source_settings",
         title = pluginDescription.pluginName!!,
         items = listOf(
-            Libre2IntKey.ReadingInterval,
-            BooleanKey.BgSourceExportToHealthConnect.withChangeGuard { enabled ->
-                when {
-                    !enabled                     -> null
-                    !healthExport.isAvailable()  -> rh.gs(CoreUiStrings.health_connect_unavailable)
-                    healthExport.askPermission() -> null
-                    else                         -> rh.gs(CoreUiStrings.health_connect_permission_failed)
-                }
-            }
+            Libre2IntKey.ReadingInterval
         ),
         icon = pluginDescription.icon
     )

@@ -1,6 +1,5 @@
 package app.aaps.di.metro
 
-import app.aaps.core.ui.activities.HealthConnectPermissionActivity
 import app.aaps.ui.activities.ErrorActivity
 import app.aaps.ui.widget.BgGraphWidget
 import app.aaps.ui.widget.CompactBgWidget
@@ -13,7 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The UI entry points Android constructs must have a member injector entry.
+ * The `:ui` entry points Android constructs must have a member injector entry.
  *
  * Same reason as [ReceiverInjectorsTest]: a missing entry is not a build error. Android builds the
  * class, the lookup by runtime class finds nothing, and `injectMetroMembers` throws - for a widget that
@@ -41,11 +40,6 @@ class UiMemberInjectorsTest {
     @Test
     fun `the ui activities have injectors`() {
         assertThat(injectors.keys).containsAtLeast(ErrorActivity::class, WidgetConfigureActivity::class)
-    }
-
-    @Test
-    fun `the health connect permission activity has an injector`() {
-        assertThat(injectors.keys).contains(HealthConnectPermissionActivity::class)
     }
 
     @Test

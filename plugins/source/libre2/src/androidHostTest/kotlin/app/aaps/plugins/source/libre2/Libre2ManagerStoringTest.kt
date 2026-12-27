@@ -20,7 +20,6 @@ import app.aaps.plugins.source.libre2.keys.Libre2IntKey
 import app.aaps.plugins.source.libre2.nfc.NfcScan
 import app.aaps.plugins.source.libre2.platform.AndroidLibre2Files
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
-import app.aaps.plugins.source.libre2.ports.Libre2HealthExport
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
 import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
@@ -118,15 +117,6 @@ class Libre2ManagerStoringTest {
 
     private val alerts = mock<Alerts>()
 
-    private val exported = mutableListOf<Libre2Reading>()
-    private val healthExport = object : Libre2HealthExport {
-        override fun isAvailable() = true
-        override fun askPermission() = true
-        override suspend fun write(readings: List<Libre2Reading>) {
-            exported += readings
-        }
-    }
-
     private val manager by lazy {
         Libre2Manager(
             dateUtil = mock<DateUtil> { on { now() } doAnswer { now } },
@@ -137,8 +127,7 @@ class Libre2ManagerStoringTest {
             reader = reader,
             linkFactory = linkFactory,
             algorithm = algorithm,
-            bluetooth = { bluetoothOn },
-            healthExport = healthExport
+            bluetooth = { bluetoothOn }
         ).also { it.setActive(true) }
     }
 
@@ -189,20 +178,6 @@ class Libre2ManagerStoringTest {
         scan()
         assertThat(stored.map { emulatorMinute(it) }).containsExactlyElementsIn(expected)
         assertThat(sensorChanges).containsExactly(started())
-    }
-
-    /** Health Connect gets the same values as the database, and none that could not be saved. */
-    @Test
-    fun theStoredValuesAreExported() {
-        databaseFails = true
-        scan()
-        assertThat(failedWrites).isEqualTo(1)
-        assertThat(exported).isEmpty()
-
-        databaseFails = false
-        scan()
-        assertThat(exported).isNotEmpty()
-        assertThat(exported.map { it.timestamp to it.mgdl.toDouble() }).containsExactlyElementsIn(stored.map { it.timestamp to it.value })
     }
 
     /** The values of the source before Libre 2 stay alone in their time. */
