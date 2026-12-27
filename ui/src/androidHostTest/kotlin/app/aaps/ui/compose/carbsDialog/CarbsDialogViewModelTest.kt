@@ -139,6 +139,16 @@ internal class CarbsDialogViewModelTest {
         assertThat(state.hypoTtChecked).isTrue()
     }
 
+    @Test
+    fun `food calculator carbs are not capped by the carbs input maximum`() {
+        val dialog = openWhileLow(ClientRole.Admin)
+
+        dialog.updateCarbsFromFoodCalculator(71)
+
+        assertThat(dialog.uiState.value.maxCarbs).isEqualTo(50)
+        assertThat(dialog.uiState.value.carbs).isEqualTo(71)
+    }
+
     // The carbs for a low are what a meal assistant is for. With the hypo target ticked, the master would refuse both.
     @Test
     fun `a meal assistant treating a low is not given a temp target`() {

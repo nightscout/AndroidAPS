@@ -100,7 +100,7 @@ fun CarbsDialogScreen(
     LaunchedEffect(foodCarbs) {
         foodCarbs?.let {
             viewModel.uiState.first { state -> state.initialized }
-            viewModel.updateCarbs(it)
+            viewModel.updateCarbsFromFoodCalculator(it)
             onFoodCarbsResultConsumed()
         }
     }

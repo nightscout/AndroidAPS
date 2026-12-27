@@ -275,6 +275,11 @@ class WizardDialogViewModel(
         recalculate()
     }
 
+    fun updateCarbsFromFoodCalculator(value: Int) {
+        _uiState.update { it.copy(carbs = value.coerceAtLeast(0)) }
+        recalculate()
+    }
+
     fun addCarbs(increment: Int) {
         val state = uiState.value
         val newValue = (state.carbs + increment).coerceIn(0, state.maxCarbs)

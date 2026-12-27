@@ -210,6 +210,10 @@ class CarbsDialogViewModel(
             _uiState.update { it.copy(carbs = clamped) }
     }
 
+    fun updateCarbsFromFoodCalculator(value: Int) {
+        _uiState.update { it.copy(carbs = value.coerceAtLeast(0)) }
+    }
+
     fun addCarbs(increment: Int) {
         val state = uiState.value
         val newValue = max(0, state.carbs + increment).coerceAtMost(state.maxCarbs)

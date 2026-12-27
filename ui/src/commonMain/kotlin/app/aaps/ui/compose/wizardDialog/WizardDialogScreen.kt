@@ -146,7 +146,7 @@ fun WizardDialogScreen(
     LaunchedEffect(foodCarbs, foodNotes) {
         foodCarbs?.let {
             viewModel.uiState.first { state -> state.initialized }
-            viewModel.updateCarbs(it)
+            viewModel.updateCarbsFromFoodCalculator(it)
             foodNotes?.let(viewModel::updateNotes)
             onFoodCalculatorResultConsumed()
         }

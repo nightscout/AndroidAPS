@@ -104,19 +104,6 @@ fun NumberInputRow(
     var isError by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
-    // Sync text field when value changes externally (e.g., +/- buttons, quick-add buttons,
-    // ViewModel updates). Skip only when the field's current text already parses to `value` —
-    // that preserves mid-entry states like "2." which would otherwise be clobbered to "2".
-    LaunchedEffect(value) {
-        val parsed = textFieldValue.text.trim().replace(",", ".").toDoubleOrNull()
-        val emptyMatches = textFieldValue.text.isEmpty() && value == 0.0
-        if (parsed != value && !emptyMatches) {
-            val text = if (value == 0.0) "" else effectiveValueFormat.format(value)
-            textFieldValue = TextFieldValue(text, selection = TextRange(text.length))
-            isError = false
-        }
-    }
-
     val resolvedUnitLabel = unitLabel?.let { stringResource(it) } ?: ""
 
     // Formatted display text for special cases (duration)
@@ -156,6 +143,21 @@ fun NumberInputRow(
     // Pre-resolve error strings for use in non-composable validateAndCommit
     val errorInvalidNumber = stringResource(CoreUiStrings.invalid_number)
     val errorOutOfRange = stringResource(InterfacesStrings.confirmation_line, stringResource(CoreUiStrings.error), rangeText)
+
+    // Sync text field when value changes externally (e.g., +/- buttons, quick-add buttons,
+    // ViewModel updates). Skip only when the field's current text already parses to `value` —
+    // that preserves mid-entry states like "2." which would otherwise be clobbered to "2".
+    // Also validate external values: food-calculator results can exceed the manual-entry range.
+    LaunchedEffect(value, valueRange) {
+        val parsed = textFieldValue.text.trim().replace(",", ".").toDoubleOrNull()
+        val emptyMatches = textFieldValue.text.isEmpty() && value == 0.0
+        if (parsed != value && !emptyMatches) {
+            val text = if (value == 0.0) "" else effectiveValueFormat.format(value)
+            textFieldValue = TextFieldValue(text, selection = TextRange(text.length))
+        }
+        isError = value !in valueRange
+        if (isError) errorMessage = errorOutOfRange
+    }
 
     fun validateAndCommit(text: String) {
         val cleaned = text.trim().replace(",", ".")

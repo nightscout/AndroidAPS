@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -45,6 +46,7 @@ class NumberInputRowTest {
 
     /** Every value the row published, in order. */
     private val published = mutableListOf<Double>()
+    private lateinit var setExternalValue: (Double) -> Unit
 
     @Before
     fun setUp() {
@@ -57,6 +59,7 @@ class NumberInputRowTest {
         compose.setContent {
             MaterialTheme {
                 var value by remember { mutableDoubleStateOf(initial) }
+                setExternalValue = { value = it }
                 NumberInputRow(
                     labelRef = TextRef.AndroidRes(CoreUiR.string.time),
                     value = value,
@@ -120,6 +123,16 @@ class NumberInputRowTest {
 
         assertThat(published.last()).isEqualTo(15.0)
         assertThat(fieldText()).isEmpty()
+    }
+
+    @Test
+    fun anExternalValueOutsideTheRangeShowsValidationError() {
+        setRow(initial = 20.0, valueRange = 0.0..50.0)
+
+        compose.runOnIdle { setExternalValue(71.0) }
+
+        assertThat(fieldText()).isEqualTo("71")
+        compose.onNode(hasText("Error", substring = true)).assertExists()
     }
 
     private companion object {

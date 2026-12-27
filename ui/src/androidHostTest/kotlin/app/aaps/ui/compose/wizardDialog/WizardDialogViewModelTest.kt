@@ -177,6 +177,13 @@ internal class WizardDialogViewModelTest {
         assertThat(calculation(wizards.last())[NOTES]).isEqualTo("pen")
     }
 
+    @Test
+    fun `food calculator carbs are not capped by the wizard input maximum`() {
+        sut.updateCarbsFromFoodCalculator(71)
+
+        assertThat(sut.uiState.value.carbs).isEqualTo(71)
+    }
+
     /**
      * #5415, seen on a phone: a note typed fast starts a calculation for every letter, and they can end in another
      * order. "test5415" was saved as "test54", because an older calculation ended last and its wizard was kept.
