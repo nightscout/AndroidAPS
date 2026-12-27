@@ -133,6 +133,7 @@ internal class FoodManagementViewModelTest {
         sut.updateEditorPortion("120")
         sut.updateEditorUnit("g")
         sut.updateEditorCarbs("27")
+        sut.updateEditorSugars("10")
         sut.updateEditorFat("0")
         sut.updateEditorProtein("1")
         sut.updateEditorEnergy("105")
@@ -144,6 +145,7 @@ internal class FoodManagementViewModelTest {
         assertThat(state.editorPortion).isEqualTo("120")
         assertThat(state.editorUnit).isEqualTo("g")
         assertThat(state.editorCarbs).isEqualTo("27")
+        assertThat(state.editorSugars).isEqualTo("10")
         assertThat(state.editorFat).isEqualTo("0")
         assertThat(state.editorProtein).isEqualTo("1")
         assertThat(state.editorEnergy).isEqualTo("105")
@@ -160,6 +162,7 @@ internal class FoodManagementViewModelTest {
         assertThat(state.editorFood).isNull()
         assertThat(state.editorName).isEmpty()
         assertThat(state.editorUnit).isEqualTo("g")
+        assertThat(state.editorPortion).isEqualTo("100")
         assertThat(state.editorSaveAttempted).isFalse()
     }
 
@@ -227,6 +230,7 @@ internal class FoodManagementViewModelTest {
         val food = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, gi = 2, ids = IDs(nightscoutId = "f1"))
         sut.openEditor(food)
         sut.updateEditorCarbs("14")
+        sut.updateEditorSugars("6")
         sut.updateEditorFat("")
 
         sut.saveFood()
@@ -237,6 +241,7 @@ internal class FoodManagementViewModelTest {
         val save = captor.firstValue.single() as BatchAction.FoodSave
         assertThat(save.food).isEqualTo(BatchAction.Remove.Ref(nsId = "f1", localId = 3))
         assertThat(save.carbs).isEqualTo(14)
+        assertThat(save.sugars).isEqualTo(6)
         assertThat(save.fat).isNull()
         verify(persistenceLayer, never()).insertOrUpdateFood(any())
         assertThat(sut.uiState.value.showEditor).isFalse()

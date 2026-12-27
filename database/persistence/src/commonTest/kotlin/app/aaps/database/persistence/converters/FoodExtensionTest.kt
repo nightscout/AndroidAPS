@@ -33,6 +33,7 @@ internal class FoodExtensionTest {
             subCategory = "fruit",
             portion = 250.0,
             carbs = 12,
+            sugars = 8,
             fat = 4,
             protein = 5,
             energy = 600,
@@ -61,6 +62,7 @@ internal class FoodExtensionTest {
             subCategory = "green",
             portion = 100.0,
             carbs = 14,
+            sugars = 9,
             fat = 1,
             protein = 2,
             energy = 300,
@@ -87,6 +89,7 @@ internal class FoodExtensionTest {
         assertEquals("fruit", back.subCategory)
         assertEquals(250.0, back.portion)
         assertEquals(12, back.carbs)
+        assertEquals(8, back.sugars)
         assertEquals(4, back.fat)
         assertEquals(5, back.protein)
         assertEquals(600, back.energy)
@@ -120,6 +123,7 @@ internal class FoodExtensionTest {
         assertEquals("green", back.subCategory)
         assertEquals(100.0, back.portion)
         assertEquals(14, back.carbs)
+        assertEquals(9, back.sugars)
         assertEquals(1, back.fat)
         assertEquals(2, back.protein)
         assertEquals(300, back.energy)
@@ -148,6 +152,7 @@ internal class FoodExtensionTest {
         assertEquals(original, back)
         assertNull(back.category)
         assertNull(back.subCategory)
+        assertNull(back.sugars)
         assertNull(back.fat)
         assertNull(back.protein)
         assertNull(back.energy)

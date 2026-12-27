@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -30,12 +31,14 @@ class FoodEditorContentTest {
 
     private lateinit var saveLabel: String
     private lateinit var cancelLabel: String
+    private lateinit var sugarsLabel: String
 
     @Before
     fun setUp() {
         val ctx: Context = RuntimeEnvironment.getApplication()
         saveLabel = ctx.getString(CoreUiR.string.save)
         cancelLabel = ctx.getString(CoreUiR.string.cancel)
+        sugarsLabel = ctx.getString(CoreUiR.string.label_sugars_g)
     }
 
     @Test
@@ -60,8 +63,9 @@ class FoodEditorContentTest {
                 )
             }
         }
-        compose.onNodeWithText(saveLabel).assertIsDisplayed()
-        compose.onNodeWithText(cancelLabel).assertIsDisplayed()
+        compose.onNodeWithText(saveLabel).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(cancelLabel).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(sugarsLabel).assertExists()
     }
 
     @Test

@@ -106,11 +106,12 @@ class FoodAndEntryToleranceTest {
      */
     @Test
     fun `decimal food values are rounded`() {
-        val json = """{"type":"food","name":"Apple","portion":100.0,"carbs":10.5,"fat":12.0,"protein":"0.4","energy":197.6,"gi":40.2,"unit":"g"}"""
+        val json = """{"type":"food","name":"Apple","portion":100.0,"carbs":10.5,"sugars":8.4,"fat":12.0,"protein":"0.4","energy":197.6,"gi":40.2,"unit":"g"}"""
 
         val food = nsSdkJson.decodeFromString(RemoteFood.serializer(), json).toNSFood()!!
 
         assertThat(food.carbs).isEqualTo(11)
+        assertThat(food.sugars).isEqualTo(8)
         assertThat(food.fat).isEqualTo(12)
         assertThat(food.protein).isEqualTo(0)
         assertThat(food.energy).isEqualTo(198)

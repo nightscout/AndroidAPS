@@ -290,13 +290,16 @@ data class BatchActionDto(
     // food_save: the food's values. [nsIds] holds the Nightscout id of the food to change, and is empty for a new
     // food. Reuses [carbs].
     val foodName: String? = null,
+    val foodBrand: String? = null,
     val foodCategory: String? = null,
     val foodSubCategory: String? = null,
     val portion: Double = 0.0,
     val unit: String? = null,
     val fat: Int? = null,
     val protein: Int? = null,
-    val energy: Int? = null
+    val energy: Int? = null,
+    val energyKcal: Int? = null,
+    val sugars: Int? = null
 ) {
 
     companion object {

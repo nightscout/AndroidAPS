@@ -158,14 +158,17 @@ class FoodManagementViewModel(
                 it.copy(
                     editorFood = food,
                     editorName = food.name,
+                    editorBrand = food.brand ?: "",
                     editorCategory = food.category ?: "",
                     editorSubCategory = food.subCategory ?: "",
                     editorPortion = food.portion.toString(),
                     editorUnit = food.unit,
                     editorCarbs = food.carbs.toString(),
+                    editorSugars = food.sugars?.toString() ?: "",
                     editorFat = food.fat?.toString() ?: "",
                     editorProtein = food.protein?.toString() ?: "",
                     editorEnergy = food.energy?.toString() ?: "",
+                    editorEnergyKcal = food.energyKcal?.toString() ?: "",
                     editorSaveAttempted = false,
                     showEditor = true
                 )
@@ -175,14 +178,17 @@ class FoodManagementViewModel(
                 it.copy(
                     editorFood = null,
                     editorName = "",
+                    editorBrand = "",
                     editorCategory = "",
                     editorSubCategory = "",
-                    editorPortion = "",
+                    editorPortion = "100",
                     editorUnit = "g",
                     editorCarbs = "",
+                    editorSugars = "",
                     editorFat = "",
                     editorProtein = "",
                     editorEnergy = "",
+                    editorEnergyKcal = "",
                     editorSaveAttempted = false,
                     showEditor = true
                 )
@@ -195,14 +201,17 @@ class FoodManagementViewModel(
     }
 
     fun updateEditorName(v: String) = _uiState.update { it.copy(editorName = v) }
+    fun updateEditorBrand(v: String) = _uiState.update { it.copy(editorBrand = v) }
     fun updateEditorCategory(v: String) = _uiState.update { it.copy(editorCategory = v) }
     fun updateEditorSubCategory(v: String) = _uiState.update { it.copy(editorSubCategory = v) }
     fun updateEditorPortion(v: String) = _uiState.update { it.copy(editorPortion = v) }
     fun updateEditorUnit(v: String) = _uiState.update { it.copy(editorUnit = v) }
     fun updateEditorCarbs(v: String) = _uiState.update { it.copy(editorCarbs = v) }
+    fun updateEditorSugars(v: String) = _uiState.update { it.copy(editorSugars = v) }
     fun updateEditorFat(v: String) = _uiState.update { it.copy(editorFat = v) }
     fun updateEditorProtein(v: String) = _uiState.update { it.copy(editorProtein = v) }
     fun updateEditorEnergy(v: String) = _uiState.update { it.copy(editorEnergy = v) }
+    fun updateEditorEnergyKcal(v: String) = _uiState.update { it.copy(editorEnergyKcal = v) }
 
     /**
      * Send the editor's food to the master, which stores it and shares it through Nightscout. On the master this runs
@@ -219,14 +228,17 @@ class FoodManagementViewModel(
         val action = BatchAction.FoodSave(
             food = edited?.let { BatchAction.Remove.Ref(nsId = it.ids.nightscoutId, localId = it.id) },
             name = name,
+            brand = state.editorBrand.trim().ifBlank { null },
             category = state.editorCategory.trim().ifBlank { null },
             subCategory = state.editorSubCategory.trim().ifBlank { null },
             portion = state.editorPortion.toDoubleOrNull() ?: 0.0,
             unit = state.editorUnit.trim().ifBlank { "g" },
             carbs = state.editorCarbs.toIntOrNull() ?: 0,
+            sugars = state.editorSugars.toIntOrNull(),
             fat = state.editorFat.toIntOrNull(),
             protein = state.editorProtein.toIntOrNull(),
             energy = state.editorEnergy.toIntOrNull(),
+            energyKcal = state.editorEnergyKcal.toIntOrNull(),
         )
         val label = rh.gs(if (edited != null) CoreUiStrings.edit_food else CoreUiStrings.add_food)
         _uiState.update { it.copy(isSaving = true) }
@@ -341,14 +353,17 @@ data class FoodManagementUiState(
     val showEditor: Boolean = false,
     val editorFood: FD? = null,
     val editorName: String = "",
+    val editorBrand: String = "",
     val editorCategory: String = "",
     val editorSubCategory: String = "",
     val editorPortion: String = "",
     val editorUnit: String = "g",
     val editorCarbs: String = "",
+    val editorSugars: String = "",
     val editorFat: String = "",
     val editorProtein: String = "",
     val editorEnergy: String = "",
+    val editorEnergyKcal: String = "",
     val editorSaveAttempted: Boolean = false,
     val isSaving: Boolean = false,
     // Whether food can be changed here, and why not (null when it can). Closed until the state is known.

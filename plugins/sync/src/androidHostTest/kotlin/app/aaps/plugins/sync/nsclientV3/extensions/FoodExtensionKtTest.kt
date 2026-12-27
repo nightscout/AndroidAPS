@@ -19,6 +19,7 @@ internal class FoodExtensionKtTest {
             subCategory = "subcategory",
             portion = 2.0,
             carbs = 20,
+            sugars = 5,
             fat = 21,
             protein = 22,
             energy = 23,

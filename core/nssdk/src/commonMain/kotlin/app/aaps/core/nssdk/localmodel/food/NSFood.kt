@@ -16,6 +16,7 @@ data class NSFood(
     val isValid: Boolean,
     var app: String? = null,
     var name: String,
+    var brand: String? = null,
     var category: String? = null,
     var subCategory: String? = null,
     // Example:
@@ -24,9 +25,11 @@ data class NSFood(
 
     var portion: Double, // common portion in "units"
     var carbs: Int, // in grams
+    var sugars: Int? = null, // in grams
     var fat: Int? = null, // in grams
     var protein: Int? = null, // in grams
     var energy: Int? = null, // in kJ
+    var energyKcal: Int? = null, // in kcal
     var unit: String = "g",
     var gi: Int? = null // not used yet
 )

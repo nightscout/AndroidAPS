@@ -8,6 +8,7 @@ data class FD(
     override var referenceId: Long? = null,
     override var ids: IDs = IDs(),
     var name: String,
+    var brand: String? = null,
     var category: String? = null,
     var subCategory: String? = null,
     // Example:
@@ -16,9 +17,11 @@ data class FD(
 
     var portion: Double, // common portion in "units"
     var carbs: Int, // in grams
+    var sugars: Int? = null, // in grams
     var fat: Int? = null, // in grams
     var protein: Int? = null, // in grams
     var energy: Int? = null, // in kJ
+    var energyKcal: Int? = null, // in kcal
     var unit: String = "g",
     var gi: Int? = null // not used yet
 
@@ -28,11 +31,14 @@ data class FD(
         if (isValid != other.isValid) return false
         if (portion != other.portion) return false
         if (carbs != other.carbs) return false
+        if (sugars != other.sugars) return false
         if (fat != other.fat) return false
         if (protein != other.protein) return false
         if (energy != other.energy) return false
+        if (energyKcal != other.energyKcal) return false
         if (gi != other.gi) return false
         if (name != other.name) return false
+        if (brand != other.brand) return false
         if (category != other.category) return false
         if (subCategory != other.subCategory) return false
         return unit == other.unit

@@ -212,14 +212,17 @@ fun FoodManagementScreen(
                 FoodEditorContent(
                     state = state,
                     onNameChange = viewModel::updateEditorName,
+                    onBrandChange = viewModel::updateEditorBrand,
                     onCategoryChange = viewModel::updateEditorCategory,
                     onSubCategoryChange = viewModel::updateEditorSubCategory,
                     onPortionChange = viewModel::updateEditorPortion,
                     onUnitChange = viewModel::updateEditorUnit,
                     onCarbsChange = viewModel::updateEditorCarbs,
+                    onSugarsChange = viewModel::updateEditorSugars,
                     onFatChange = viewModel::updateEditorFat,
                     onProteinChange = viewModel::updateEditorProtein,
                     onEnergyChange = viewModel::updateEditorEnergy,
+                    onEnergyKcalChange = viewModel::updateEditorEnergyKcal,
                     onSave = { focusManager.clearFocus(); viewModel.saveFood() },
                     onCancel = { focusManager.clearFocus(); viewModel.closeEditor() },
                     onDelete = if (state.editorFood != null) {
@@ -340,14 +343,17 @@ private fun FoodItem(
 internal fun FoodEditorContent(
     state: FoodManagementUiState,
     onNameChange: (String) -> Unit,
+    onBrandChange: (String) -> Unit = {},
     onCategoryChange: (String) -> Unit,
     onSubCategoryChange: (String) -> Unit,
     onPortionChange: (String) -> Unit,
     onUnitChange: (String) -> Unit,
     onCarbsChange: (String) -> Unit,
+    onSugarsChange: (String) -> Unit = {},
     onFatChange: (String) -> Unit,
     onProteinChange: (String) -> Unit,
     onEnergyChange: (String) -> Unit,
+    onEnergyKcalChange: (String) -> Unit = {},
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -376,6 +382,13 @@ internal fun FoodEditorContent(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             isError = state.editorSaveAttempted && state.editorName.isBlank()
+        )
+        OutlinedTextField(
+            value = state.editorBrand,
+            onValueChange = onBrandChange,
+            label = { Text(stringResource(CoreUiStrings.brand)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large)) {
@@ -413,14 +426,24 @@ internal fun FoodEditorContent(
             )
         }
 
-        OutlinedTextField(
-            value = state.editorCarbs,
-            onValueChange = onCarbsChange,
-            label = { Text(stringResource(CoreUiStrings.label_carbs_g)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large)) {
+            OutlinedTextField(
+                value = state.editorCarbs,
+                onValueChange = onCarbsChange,
+                label = { Text(stringResource(CoreUiStrings.label_carbs_g)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            OutlinedTextField(
+                value = state.editorSugars,
+                onValueChange = onSugarsChange,
+                label = { Text(stringResource(CoreUiStrings.label_sugars_g)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large)) {
             OutlinedTextField(
@@ -439,10 +462,21 @@ internal fun FoodEditorContent(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large)) {
             OutlinedTextField(
                 value = state.editorEnergy,
                 onValueChange = onEnergyChange,
                 label = { Text(stringResource(CoreUiStrings.label_energy_kj)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            OutlinedTextField(
+                value = state.editorEnergyKcal,
+                onValueChange = onEnergyKcalChange,
+                label = { Text(stringResource(CoreUiStrings.label_energy_kcal)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)

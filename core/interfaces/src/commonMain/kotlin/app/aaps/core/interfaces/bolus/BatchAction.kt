@@ -213,6 +213,7 @@ sealed interface BatchAction {
     data class FoodSave(
         val food: Remove.Ref?,
         val name: String,
+        val brand: String? = null,
         val category: String?,
         val subCategory: String?,
         val portion: Double,
@@ -220,6 +221,8 @@ sealed interface BatchAction {
         val carbs: Int,
         val fat: Int?,
         val protein: Int?,
-        val energy: Int?
+        val energy: Int?,
+        val energyKcal: Int? = null,
+        val sugars: Int? = null
     ) : BatchAction
 }

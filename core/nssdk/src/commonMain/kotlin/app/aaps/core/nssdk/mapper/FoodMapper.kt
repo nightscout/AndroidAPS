@@ -33,13 +33,16 @@ internal fun RemoteFood.toNSFood(): NSFood? {
                 isReadOnly = isReadOnly == true,
                 isValid = isValid != false,
                 name = name,
+                brand = brand,
                 category = category,
                 subCategory = subcategory,
                 portion = portion,
                 carbs = carbs,
+                sugars = sugars,
                 fat = fat,
                 protein = protein,
                 energy = energy,
+                energyKcal = energyKcal,
                 gi = gi
             )
 
@@ -54,14 +57,17 @@ internal fun RemoteFood.toNSFood(): NSFood? {
  */
 internal fun NSFood.toFoodChanges(): JsonObject = buildJsonObject {
     put("name", name)
+    put("brand", brand)
     put("category", category.orEmpty())
     put("subcategory", subCategory.orEmpty())
     put("unit", unit)
     put("portion", portion)
     put("carbs", carbs)
+    put("sugars", sugars)
     put("fat", fat)
     put("protein", protein)
     put("energy", energy)
+    put("energyKcal", energyKcal)
     put("gi", gi)
 }
 
@@ -78,12 +84,15 @@ internal fun NSFood.toRemoteFood(): RemoteFood =
         isReadOnly = isReadOnly,
         isValid = isValid,
         name = name,
+        brand = brand,
         category = category,
         subcategory = subCategory,
         portion = portion,
         carbs = carbs,
+        sugars = sugars,
         fat = fat,
         protein = protein,
         energy = energy,
+        energyKcal = energyKcal,
         gi = gi
     )

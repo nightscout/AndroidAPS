@@ -23,6 +23,7 @@ internal data class RemoteFood(
     @SerialName("type") val type: String = "", // we are interesting in type "food"
     @SerialName("date") val date: Long? = null,
     @SerialName("name") val name: String = "",
+    @SerialName("brand") val brand: String? = null,
     @SerialName("category") val category: String? = null,
     @SerialName("subcategory") val subcategory: String? = null,
     @SerialName("unit") val unit: String? = null,
@@ -30,8 +31,10 @@ internal data class RemoteFood(
     // Whole numbers in AAPS, but another client can write a decimal (10.5, 12.0): it is rounded
     // instead of failing the whole page. See RoundedIntSerializer.
     @SerialName("carbs") @Serializable(with = RoundedIntSerializer::class) val carbs: Int = 0,
+    @SerialName("sugars") @Serializable(with = RoundedIntSerializer::class) val sugars: Int? = null,
     @SerialName("gi") @Serializable(with = RoundedIntSerializer::class) val gi: Int? = null,
     @SerialName("energy") @Serializable(with = RoundedIntSerializer::class) val energy: Int? = null,
+    @SerialName("energyKcal") @Serializable(with = RoundedIntSerializer::class) val energyKcal: Int? = null,
     @SerialName("protein") @Serializable(with = RoundedIntSerializer::class) val protein: Int? = null,
     @SerialName("fat") @Serializable(with = RoundedIntSerializer::class) val fat: Int? = null,
     @SerialName("identifier")

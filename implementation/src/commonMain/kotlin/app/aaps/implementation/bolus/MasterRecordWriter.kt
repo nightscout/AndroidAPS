@@ -394,14 +394,17 @@ class MasterRecordWriter(
             val food = (stored ?: FD(name = save.name, portion = save.portion, carbs = save.carbs)).copy(
                 isValid = true,
                 name = save.name,
+                brand = save.brand?.trim()?.ifBlank { null },
                 category = save.category?.trim()?.ifBlank { null },
                 subCategory = save.subCategory?.trim()?.ifBlank { null },
                 portion = save.portion,
                 unit = save.unit,
                 carbs = save.carbs,
+                sugars = save.sugars,
                 fat = save.fat,
                 protein = save.protein,
-                energy = save.energy
+                energy = save.energy,
+                energyKcal = save.energyKcal
             )
             persistenceLayer.insertOrUpdateFood(food)
             uel.log(action = Action.FOOD, source = source, note = save.name)

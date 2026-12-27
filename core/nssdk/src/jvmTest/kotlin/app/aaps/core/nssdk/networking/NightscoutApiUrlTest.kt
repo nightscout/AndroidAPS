@@ -167,7 +167,7 @@ class NightscoutApiUrlTest {
      */
     @Test
     fun `a food change is a PATCH of that one food with only the values a user edits`() = runTest {
-        val food = NSFood(date = 1700000000000, identifier = "f1", isValid = true, app = "AAPS", name = "Apple", category = null, portion = 100.0, carbs = 12, fat = null, gi = 2)
+        val food = NSFood(date = 1700000000000, identifier = "f1", isValid = true, app = "AAPS", name = "Apple", category = null, portion = 100.0, carbs = 12, sugars = 5, fat = null, gi = 2)
         server.enqueue(MockResponse.Builder().code(200).body("""{}""").build())
 
         api.updateFood(food.toFoodChanges(), "f1")
@@ -176,9 +176,10 @@ class NightscoutApiUrlTest {
         assertThat(sent.method).isEqualTo("PATCH")
         assertThat(sent.target).isEqualTo("/api/v3/food/f1")
         val body = Json.parseToJsonElement(sent.body!!.utf8()).jsonObject
-        assertThat(body.keys).containsExactly("name", "category", "subcategory", "unit", "portion", "carbs", "fat", "protein", "energy", "gi")
+        assertThat(body.keys).containsExactly("name", "brand", "category", "subcategory", "unit", "portion", "carbs", "sugars", "fat", "protein", "energy", "energyKcal", "gi")
         assertThat(body["name"]!!.jsonPrimitive.content).isEqualTo("Apple")
         assertThat(body["category"]!!.jsonPrimitive.content).isEmpty()
+        assertThat(body["sugars"]!!.jsonPrimitive.int).isEqualTo(5)
         assertThat(body["fat"]).isEqualTo(JsonNull)
         assertThat(body["gi"]!!.jsonPrimitive.int).isEqualTo(2)
     }

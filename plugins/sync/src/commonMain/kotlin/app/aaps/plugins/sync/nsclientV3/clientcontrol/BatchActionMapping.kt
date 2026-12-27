@@ -85,8 +85,8 @@ internal fun BatchAction.toDto(): BatchActionDto = when (this) {
     // the master cannot find it, so the change arrives there as a new food.
     is BatchAction.FoodSave            -> BatchActionDto(
         type = BatchActionDto.TYPE_FOOD_SAVE, nsIds = listOfNotNull(food?.nsId),
-        foodName = name, foodCategory = category, foodSubCategory = subCategory, portion = portion, unit = unit,
-        carbs = carbs, fat = fat, protein = protein, energy = energy
+        foodName = name, foodBrand = brand, foodCategory = category, foodSubCategory = subCategory, portion = portion, unit = unit,
+        carbs = carbs, fat = fat, protein = protein, energy = energy, energyKcal = energyKcal, sugars = sugars
     )
 }
 
@@ -150,8 +150,8 @@ internal fun BatchActionDto.toDomain(): BatchAction? = when (type) {
     BatchActionDto.TYPE_FOOD_SAVE             -> foodName?.takeIf { it.isNotBlank() && nsIds.size <= 1 }?.let { name ->
         BatchAction.FoodSave(
             food = nsIds.firstOrNull()?.let { BatchAction.Remove.Ref(nsId = it) },
-            name = name, category = foodCategory, subCategory = foodSubCategory, portion = portion, unit = unit ?: "g",
-            carbs = carbs, fat = fat, protein = protein, energy = energy
+            name = name, brand = foodBrand, category = foodCategory, subCategory = foodSubCategory, portion = portion, unit = unit ?: "g",
+            carbs = carbs, fat = fat, protein = protein, energy = energy, energyKcal = energyKcal, sugars = sugars
         )
     }
 

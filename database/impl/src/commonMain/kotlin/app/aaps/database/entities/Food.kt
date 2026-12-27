@@ -30,6 +30,7 @@ data class Food(
     @Embedded
     override var interfaceIDs_backing: InterfaceIDs? = null,
     var name: String,
+    var brand: String? = null,
     var category: String? = null,
     var subCategory: String? = null,
     // Example:
@@ -38,9 +39,11 @@ data class Food(
 
     var portion: Double, // common portion in "units"
     var carbs: Int, // in grams
+    var sugars: Int? = null, // in grams
     var fat: Int? = null, // in grams
     var protein: Int? = null, // in grams
     var energy: Int? = null, // in kJ
+    var energyKcal: Int? = null, // in kcal
     var unit: String = "g",
     var gi: Int? = null // not used yet
 
@@ -50,11 +53,14 @@ data class Food(
         if (isValid != other.isValid) return false
         if (portion != other.portion) return false
         if (carbs != other.carbs) return false
+        if (sugars != other.sugars) return false
         if (fat != other.fat) return false
         if (protein != other.protein) return false
         if (energy != other.energy) return false
+        if (energyKcal != other.energyKcal) return false
         if (gi != other.gi) return false
         if (name != other.name) return false
+        if (brand != other.brand) return false
         if (category != other.category) return false
         if (subCategory != other.subCategory) return false
         return unit == other.unit
@@ -63,6 +69,7 @@ data class Food(
     fun copyFrom(other: Food) {
         isValid = other.isValid
         name = other.name
+        brand = other.brand
         category = other.category
         subCategory = other.subCategory
         portion = other.portion
@@ -70,6 +77,7 @@ data class Food(
         fat = other.fat
         protein = other.protein
         energy = other.energy
+        energyKcal = other.energyKcal
         unit = other.unit
         gi = other.gi
         interfaceIDs.nightscoutId = other.interfaceIDs.nightscoutId
