@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.source
 
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import kotlinx.coroutines.flow.StateFlow
 
 interface BgSource {
 
@@ -18,6 +19,13 @@ interface BgSource {
      *  @return true if sensor has error and BG values should not be displayed
      */
     fun hasSensorError(): Boolean = false
+
+    /**
+     * What this source tells about its sensors: a warm-up, a problem, a second sensor. The overview shows a row for each,
+     * for every source alike. A source that reads the sensor itself overrides it when it knows any of them.
+     */
+    val sensorState: StateFlow<CgmSensorState>
+        get() = CgmSensorState.NONE
 
     /**
      * How long the sensor in use lasts, in hours, when this source knows it (a CGM driver that knows its sensor model),

@@ -8,9 +8,9 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
-import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriverStub
@@ -82,24 +82,20 @@ class DexcomG7PluginLifetimeTest : TestBase() {
     @Test
     fun `a plugin that was never started runs nothing and its flows still answer`() {
         assertThat(plugin.hasRunningWork()).isFalse()
-        assertThat(plugin.warmupStatus.value).isNull()
+        assertThat(plugin.sensorState.value).isEqualTo(CgmSensorState())
         assertThat(plugin.lifecycle.value).isNull()
-        assertThat(plugin.stagingState.value).isEqualTo(StagingState.ABSENT)
-        assertThat(plugin.stagingLifecycle.value).isNull()
-        assertThat(plugin.stagingEvidence.value).isNull()
-        assertThat(plugin.stagingSettleRemainingMs.value).isNull()
     }
 
     @Test
     fun `the warm-up status follows the driver without a running collector`() {
         plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.WARMING, remainingMs = 60_000L))
 
-        assertThat(plugin.warmupStatus.value).isNotNull()
+        assertThat(plugin.sensorState.value.warmup).isNotNull()
         assertThat(plugin.hasRunningWork()).isFalse()
 
         plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.READY))
 
-        assertThat(plugin.warmupStatus.value).isNull()
+        assertThat(plugin.sensorState.value.warmup).isNull()
     }
 
     @Test
@@ -187,7 +183,7 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         // beginStaging attaches the pre-soak driver before it connects. It never got that far.
         assertThat(host.attachCount).isEqualTo(attachesBefore)
         assertThat(plugin.hasWorkScope()).isFalse()
-        assertThat(plugin.stagingState.value).isEqualTo(StagingState.ABSENT)
+        assertThat(plugin.sensorState.value.secondSensor).isNull()
     }
 
     @Test

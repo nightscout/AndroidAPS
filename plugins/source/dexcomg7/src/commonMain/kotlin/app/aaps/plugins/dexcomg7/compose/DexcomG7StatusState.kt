@@ -4,7 +4,6 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
 import app.aaps.core.keys.interfaces.TextRef
@@ -17,6 +16,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.extensions.directionToDescription
 import app.aaps.plugins.dexcomg7.DexcomG7CalibrationText
+import app.aaps.plugins.dexcomg7.DexcomG7SensorLifecycle
 import app.aaps.plugins.dexcomg7.DexcomG7Staging
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.G7CalibrationOutcome
@@ -35,7 +35,7 @@ data class DexcomG7StatusInput(
     val phase: G7WarmupState.Phase,
     val driverMessage: String?,
     val sessionUp: Boolean,
-    val lifecycle: CgmSensorLifecycle?,
+    val lifecycle: DexcomG7SensorLifecycle?,
     /** The newest reading in the database, from any source. Only this driver's own is shown. */
     val newestGlucose: GV?,
     /** The newest reading the phone got from the sensor in use, stored or not. Null after an app start, until the next one. */

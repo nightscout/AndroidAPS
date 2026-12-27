@@ -1,16 +1,17 @@
 package app.aaps.plugins.dexcomg7
 
-import app.aaps.core.interfaces.source.CgmWarmupStatus
+import app.aaps.core.interfaces.source.CgmWarmup
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /**
- * Pure mapping of the native [G7WarmupState] onto the generic [CgmWarmupStatus] consumed by the
- * warm-up ring.
+ * Pure mapping of the native [G7WarmupState] onto the generic [CgmWarmup] that the overview shows.
  *
- * Active phases (WARMING / CONNECTING / RECONNECTING / PAIRING) → an active status carrying the
- * countdown/message; terminal or idle phases (READY / IDLE / FAILED) → `null` (nothing to show).
+ * WARMING is what the sensor says itself. The phases of the phone (CONNECTING / RECONNECTING / PAIRING) are a warm-up
+ * only when they still carry its end from an earlier message: the sensor talks every few minutes, and between two
+ * messages the row must stay. Without an end they are a plain radio reconnect. The other phases (READY / IDLE / FAILED)
+ * → `null` (nothing to show).
  *
  * The driver also says WARMING when the sensor sends no usable value for another reason (noise, a
  * temporary sensor issue, a calibration request). That is not a warm-up ([G7CalibrationState.inWarmup]),
@@ -22,32 +23,18 @@ import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
  */
 internal object DexcomG7WarmupMapper {
 
-    fun toCgmWarmupStatus(state: G7WarmupState): CgmWarmupStatus? {
-        val mappedPhase = when (state.phase) {
-            G7WarmupState.Phase.WARMING      ->
-                if (G7CalibrationState.of(state)?.inWarmup() == false) return null
-                else CgmWarmupStatus.Phase.WARMING
-            G7WarmupState.Phase.CONNECTING   -> CgmWarmupStatus.Phase.CONNECTING
-            G7WarmupState.Phase.RECONNECTING -> CgmWarmupStatus.Phase.RECONNECTING
-            G7WarmupState.Phase.PAIRING      -> CgmWarmupStatus.Phase.PAIRING
-            G7WarmupState.Phase.READY,
-            G7WarmupState.Phase.IDLE,
-            G7WarmupState.Phase.FAILED       -> return null
-        }
-        return CgmWarmupStatus(
-            active = true,
-            phase = mappedPhase,
-            remainingMs = state.remainingMs,
-            endsAtEpochMs = state.endsAtEpochMs,
-            // Nominal ONE+/G7 warm-up length (~30 min) so the warm-up ring fills. Supplied while
-            // warming, and also when a connection phase still carries the sticky warm-up deadline
-            // (a duty-cycle reconnect during warm-up must not blank the ring). Phases without any
-            // deadline have no countdown total → indeterminate ring.
-            totalMs = if (mappedPhase == CgmWarmupStatus.Phase.WARMING || state.endsAtEpochMs != null) {
-                G7WarmupClock.DEFAULT_WARMUP_MS
-            } else {
-                null
-            },
-        )
+    fun toCgmWarmup(state: G7WarmupState): CgmWarmup? = when (state.phase) {
+        G7WarmupState.Phase.WARMING ->
+            if (G7CalibrationState.of(state)?.inWarmup() == false) null
+            else CgmWarmup(endsAtMs = state.endsAtEpochMs, totalMs = G7WarmupClock.DEFAULT_WARMUP_MS, saidBySensor = true)
+
+        G7WarmupState.Phase.CONNECTING,
+        G7WarmupState.Phase.RECONNECTING,
+        G7WarmupState.Phase.PAIRING ->
+            state.endsAtEpochMs?.let { CgmWarmup(endsAtMs = it, totalMs = G7WarmupClock.DEFAULT_WARMUP_MS, saidBySensor = false) }
+
+        G7WarmupState.Phase.READY,
+        G7WarmupState.Phase.IDLE,
+        G7WarmupState.Phase.FAILED  -> null
     }
 }

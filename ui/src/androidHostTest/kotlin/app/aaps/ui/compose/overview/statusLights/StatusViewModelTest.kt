@@ -21,16 +21,12 @@ import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.BgSource
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.CgmSensorProblem
-import app.aaps.core.interfaces.source.CgmSensorProblemProvider
-import app.aaps.core.interfaces.source.CgmSensorStatusProvider
-import app.aaps.core.interfaces.source.CgmStagingEvidence
-import app.aaps.core.interfaces.source.CgmWarmupProvider
-import app.aaps.core.interfaces.source.CgmWarmupStatus
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.CgmSensorState
+import app.aaps.core.interfaces.source.CgmWarmup
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
-import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
@@ -257,14 +253,9 @@ internal class StatusViewModelTest {
     }
 
     @Test
-    fun `warm-up row counts down from the wall-clock end time, not from the stored countdown`() {
+    fun `warm-up row counts down to the end time`() {
         val source = givenCgmSource()
-        source.warmupStatus.value = warming(
-            // Stale on purpose: it was stored at the last radio window. The end time must win.
-            remainingMs = 5 * MINUTE_MS,
-            endsAtEpochMs = NOW + 23 * MINUTE_MS,
-            totalMs = 30 * MINUTE_MS
-        )
+        source.warmup(endsAtMs = NOW + 23 * MINUTE_MS, totalMs = 30 * MINUTE_MS)
 
         val item = newViewModel(NameText).buildWarmUpStatus()
 
@@ -276,14 +267,13 @@ internal class StatusViewModelTest {
     }
 
     @Test
-    fun `warm-up row uses the stored countdown when there is no end time`() {
+    fun `warm-up row has no bar when the whole length is not known`() {
         val source = givenCgmSource()
-        source.warmupStatus.value = warming(remainingMs = 12 * MINUTE_MS, endsAtEpochMs = null, totalMs = null)
+        source.warmup(endsAtMs = NOW + 12 * MINUTE_MS, totalMs = null)
 
         val item = newViewModel(NameText).buildWarmUpStatus()
 
         assertThat(item!!.age).isEqualTo("format_mins(12)")
-        // No total length known: no bar.
         assertThat(item.agePercent).isEqualTo(-1f)
     }
 
@@ -292,14 +282,14 @@ internal class StatusViewModelTest {
         val source = givenCgmSource()
         val viewModel = newViewModel(NameText)
 
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = NOW + 22 * MINUTE_MS + 1_000L)
+        source.warmup(endsAtMs = NOW + 22 * MINUTE_MS + 1_000L)
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("format_mins(23)")
 
-        // The end time has passed but the source still says warming: no "0 min", it waits.
-        source.warmupStatus.value = warming(remainingMs = 3 * MINUTE_MS, endsAtEpochMs = NOW - 1_000L)
+        // The end time has passed but the sensor still says warming: no "0 min", it waits.
+        source.warmup(endsAtMs = NOW - 1_000L)
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("overview_cgm_warmup_waiting")
 
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = null)
+        source.warmup(endsAtMs = null)
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("overview_cgm_warmup_waiting")
     }
 
@@ -309,7 +299,7 @@ internal class StatusViewModelTest {
     fun `a sensor that sends no usable value shows a row with the time it began`() {
         val source = givenCgmSource()
         whenever(dateUtil.timeString(NOW - 7 * MINUTE_MS)).thenReturn("14:05")
-        source.sensorProblem.value = CgmSensorProblem(sinceEpochMs = NOW - 7 * MINUTE_MS)
+        source.sensorState.value = CgmSensorState(problemSinceMs = NOW - 7 * MINUTE_MS)
         val viewModel = newViewModel(NameText)
 
         val item = viewModel.buildSensorProblemStatus()!!
@@ -326,12 +316,12 @@ internal class StatusViewModelTest {
     fun `the sensor issue row goes away when the sensor reads again`() {
         val source = givenCgmSource()
         whenever(dateUtil.timeString(any<Long>())).thenReturn("14:05")
-        source.sensorProblem.value = CgmSensorProblem(sinceEpochMs = NOW)
+        source.sensorState.value = CgmSensorState(problemSinceMs = NOW)
         val viewModel = newViewModel(NameText)
         viewModel.refreshCgmRows()
         assertThat(viewModel.uiState.value.warmUpStatus).isNotNull()
 
-        source.sensorProblem.value = null
+        source.sensorState.value = CgmSensorState()
         viewModel.refreshCgmRows()
 
         assertThat(viewModel.uiState.value.warmUpStatus).isNull()
@@ -339,40 +329,38 @@ internal class StatusViewModelTest {
 
     @Test
     fun `a source that reports no sensor problem gets no sensor issue row`() {
-        whenever(activePlugin.activeBgSource).thenReturn(WarmupOnlyBgSource())
+        val source = givenCgmSource()
+        source.warmup(endsAtMs = NOW + MINUTE_MS)
 
         assertThat(newViewModel(NameText).buildSensorProblemStatus()).isNull()
     }
 
     @Test
-    fun `a reconnect without a warm-up end time ahead is not shown as a warm-up`() {
+    fun `a warm-up the source only remembers is shown until its end and not longer`() {
         val source = givenCgmSource()
         val viewModel = newViewModel(NameText)
 
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = null).copy(phase = CgmWarmupStatus.Phase.RECONNECTING)
-        assertThat(viewModel.buildWarmUpStatus()).isNull()
-
-        // A reconnect during the warm-up keeps the warm-up deadline, and then the row stays.
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = NOW + 10 * MINUTE_MS)
-            .copy(phase = CgmWarmupStatus.Phase.RECONNECTING)
+        // The source connects again during the warm-up. It still knows the end, so the row stays.
+        source.warmup(endsAtMs = NOW + 10 * MINUTE_MS, saidBySensor = false)
         assertThat(viewModel.buildWarmUpStatus()!!.age).isEqualTo("format_mins(10)")
+
+        // No sensor said "still warming", so there is nothing to wait for after the end.
+        source.warmup(endsAtMs = NOW, saidBySensor = false)
+        assertThat(viewModel.buildWarmUpStatus()).isNull()
+        source.warmup(endsAtMs = null, saidBySensor = false)
+        assertThat(viewModel.buildWarmUpStatus()).isNull()
     }
 
     @Test
     fun `warm-up row disappears once the warm-up is over`() {
         val source = givenCgmSource()
         val viewModel = newViewModel(NameText)
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = NOW + MINUTE_MS)
+        source.warmup(endsAtMs = NOW + MINUTE_MS)
         viewModel.refreshCgmRows()
         assertThat(viewModel.uiState.value.warmUpStatus).isNotNull()
 
         // The source reports nothing any more once the sensor is ready.
-        source.warmupStatus.value = null
-        viewModel.refreshCgmRows()
-        assertThat(viewModel.uiState.value.warmUpStatus).isNull()
-
-        // An inactive status is the same as none.
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = NOW + MINUTE_MS).copy(active = false)
+        source.sensorState.value = CgmSensorState()
         viewModel.refreshCgmRows()
         assertThat(viewModel.uiState.value.warmUpStatus).isNull()
     }
@@ -387,8 +375,7 @@ internal class StatusViewModelTest {
     @Test
     fun `second sensor in warm-up says so and shows its readings`() {
         val source = givenCgmSource()
-        source.stagingState.value = StagingState.WARMUP
-        source.stagingEvidence.value = CgmStagingEvidence(validCount = 0, lastValueMgdl = null, lastValueAtEpochMs = null)
+        source.second(CgmSecondSensor.Phase.WARMUP, readings = 0)
 
         val item = newViewModel(NameText).buildSecondSensorStatus()!!
 
@@ -402,47 +389,53 @@ internal class StatusViewModelTest {
     fun `settling second sensor shows whole hours left, rounded up, from the time the source publishes`() {
         val source = givenCgmSource()
         val viewModel = newViewModel(NameText)
-        source.stagingState.value = StagingState.SETTLING
-        source.stagingLifecycle.value = stagingLifecycle(ageMs = 4 * HOUR_MS)
-        source.stagingEvidence.value = CgmStagingEvidence(validCount = 12, lastValueMgdl = 118.0, lastValueAtEpochMs = NOW)
+        fun settling(remainingMs: Long) =
+            source.second(CgmSecondSensor.Phase.SETTLING, readings = 12, startedAtMs = NOW - 4 * HOUR_MS, readyAtMs = NOW + remainingMs)
 
         // 8 h 5 min left reads 9 h: the wait is not over until it is over.
-        source.stagingSettleRemainingMs.value = 8 * HOUR_MS + 5 * MINUTE_MS
+        settling(8 * HOUR_MS + 5 * MINUTE_MS)
         val item = viewModel.buildSecondSensorStatus()!!
         assertThat(item.age).isEqualTo("overview_second_sensor_ready_in(units_format_hours(9))")
         assertThat(item.level).isEqualTo("overview_second_sensor_readings(12)")
         assertThat(item.agePercent).isWithin(0.001f).of(4f / (4f + 8f + 5f / 60f))
 
-        source.stagingSettleRemainingMs.value = 8 * HOUR_MS
+        settling(8 * HOUR_MS)
         assertThat(viewModel.buildSecondSensorStatus()!!.age).isEqualTo("overview_second_sensor_ready_in(units_format_hours(8))")
 
         // One minute left still reads 1 h, never 0 h.
-        source.stagingSettleRemainingMs.value = MINUTE_MS
+        settling(MINUTE_MS)
         assertThat(viewModel.buildSecondSensorStatus()!!.age).isEqualTo("overview_second_sensor_ready_in(units_format_hours(1))")
 
         // A different rule in the source gives a different time here: this screen has no copy of it.
-        source.stagingSettleRemainingMs.value = 20 * HOUR_MS
+        settling(20 * HOUR_MS)
         assertThat(viewModel.buildSecondSensorStatus()!!.age).isEqualTo("overview_second_sensor_ready_in(units_format_hours(20))")
     }
 
     @Test
     fun `settling second sensor with no time left waits for readings and does not say ready`() {
         val source = givenCgmSource()
-        source.stagingState.value = StagingState.SETTLING
-        source.stagingSettleRemainingMs.value = null
-
         val viewModel = newViewModel(NameText)
 
-        assertThat(viewModel.buildSecondSensorStatus()!!.age).isEqualTo("overview_second_sensor_waiting_readings")
-        assertThat(viewModel.canPromoteSecondSensor()).isFalse()
+        // The time is over, or the source has no such time.
+        for (readyAtMs in listOf(NOW, null)) {
+            source.second(CgmSecondSensor.Phase.SETTLING, readyAtMs = readyAtMs)
+            assertThat(viewModel.buildSecondSensorStatus()!!.age).isEqualTo("overview_second_sensor_waiting_readings")
+            assertThat(viewModel.canPromoteSecondSensor()).isFalse()
+        }
+    }
+
+    @Test
+    fun `a second sensor whose readings the source does not count shows no number`() {
+        val source = givenCgmSource()
+        source.second(CgmSecondSensor.Phase.SETTLING, readings = null)
+
+        assertThat(newViewModel(NameText).buildSecondSensorStatus()!!.level).isNull()
     }
 
     @Test
     fun `ready second sensor is marked normal, drops the countdown and offers the switch`() {
         val source = givenCgmSource()
-        source.stagingState.value = StagingState.READY
-        source.stagingLifecycle.value = stagingLifecycle(ageMs = 13 * HOUR_MS)
-        source.stagingEvidence.value = CgmStagingEvidence(validCount = 72, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW)
+        source.second(CgmSecondSensor.Phase.READY, readings = 72, startedAtMs = NOW - 13 * HOUR_MS, readyAtMs = NOW - HOUR_MS)
         val viewModel = newViewModel(NameText)
 
         viewModel.refreshCgmRows()
@@ -460,20 +453,34 @@ internal class StatusViewModelTest {
         val source = givenCgmSource()
         val viewModel = newViewModel(NameText)
 
-        for (state in StagingState.entries) {
-            source.stagingState.value = state
+        for (phase in CgmSecondSensor.Phase.entries) {
+            source.second(phase)
             viewModel.refreshCgmRows()
-            assertThat(viewModel.canPromoteSecondSensor()).isEqualTo(state == StagingState.READY)
-            assertThat(viewModel.uiState.value.canPromoteSecondSensor).isEqualTo(state == StagingState.READY)
+            assertThat(viewModel.canPromoteSecondSensor()).isEqualTo(phase == CgmSecondSensor.Phase.READY)
+            assertThat(viewModel.uiState.value.canPromoteSecondSensor).isEqualTo(phase == CgmSecondSensor.Phase.READY)
         }
+    }
+
+    /** Libre 2: the source takes the second sensor into use by itself when the sensor in use ends. */
+    @Test
+    fun `a second sensor that the user does not switch to has a row and no button`() {
+        val source = givenCgmSource()
+        val viewModel = newViewModel(NameText)
+
+        for (phase in CgmSecondSensor.Phase.entries) {
+            source.second(phase, switchedByUser = false)
+            viewModel.refreshCgmRows()
+            assertThat(viewModel.uiState.value.secondSensorStatus).isNotNull()
+            assertThat(viewModel.uiState.value.canPromoteSecondSensor).isFalse()
+        }
+        assertThat(viewModel.uiState.value.secondSensorStatus!!.age).isEqualTo("overview_second_sensor_ready_auto")
+        assertThat(viewModel.uiState.value.secondSensorStatus!!.ageStatus).isEqualTo(StatusLevel.NORMAL)
     }
 
     @Test
     fun `a source with only a warm-up never offers the switch`() {
-        val source = WarmupOnlyBgSource()
-        whenever(activePlugin.activeBgSource).thenReturn(source)
-        whenever(dateUtil.now()).thenReturn(NOW)
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = NOW + MINUTE_MS)
+        val source = givenCgmSource()
+        source.warmup(endsAtMs = NOW + MINUTE_MS)
         val viewModel = newViewModel(NameText)
 
         viewModel.refreshCgmRows()
@@ -504,7 +511,7 @@ internal class StatusViewModelTest {
     fun `the switch asks the source for a normal switch, never an early one, and shows the result`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val source = givenCgmSource()
-        source.stagingState.value = StagingState.READY
+        source.second(CgmSecondSensor.Phase.READY)
         source.result = PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE)
         val viewModel = newViewModel(NameText)
 
@@ -524,7 +531,7 @@ internal class StatusViewModelTest {
     fun `a switch that throws tells the user to check which sensor is in use`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val source = givenCgmSource()
-        source.stagingState.value = StagingState.READY
+        source.second(CgmSecondSensor.Phase.READY)
         source.failure = IllegalStateException("boom")
         val viewModel = newViewModel(NameText)
 
@@ -570,13 +577,13 @@ internal class StatusViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val source = givenCgmSource()
         givenFullRefreshNeverEnds()
-        source.warmupStatus.value = warming(remainingMs = null, endsAtEpochMs = NOW + 10 * MINUTE_MS)
+        source.warmup(endsAtMs = NOW + 10 * MINUTE_MS)
         val viewModel = newViewModel(NameText)
         backgroundScope.launch { viewModel.uiState.collect { } }
         runCurrent()
         assertThat(viewModel.uiState.value.warmUpStatus).isNotNull()
 
-        source.warmupStatus.value = null
+        source.sensorState.value = CgmSensorState()
         advanceTimeBy(CGM_TICK_MS)
         runCurrent()
 
@@ -589,7 +596,7 @@ internal class StatusViewModelTest {
         val scheduler = TestCoroutineScheduler()
         Dispatchers.setMain(StandardTestDispatcher(scheduler))
         val source = givenCgmSource()
-        source.stagingState.value = StagingState.READY
+        source.second(CgmSecondSensor.Phase.READY)
         val gate = CompletableDeferred<Unit>()
         source.gate = gate
         val viewModel = newViewModel(NameText)
@@ -616,8 +623,7 @@ internal class StatusViewModelTest {
     fun `after a successful switch the second sensor row and its button are gone`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val source = givenCgmSource()
-        source.stagingState.value = StagingState.READY
-        source.stagingEvidence.value = CgmStagingEvidence(validCount = 72, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW)
+        source.second(CgmSecondSensor.Phase.READY, readings = 72)
         val viewModel = newViewModel(NameText)
         viewModel.refreshCgmRows()
         assertThat(viewModel.uiState.value.secondSensorStatus).isNotNull()
@@ -647,26 +653,12 @@ internal class StatusViewModelTest {
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(any())).doSuspendableAnswer { awaitCancellation() }
     }
 
-    private fun givenCgmSource(): FakeStagingBgSource {
-        val source = FakeStagingBgSource()
+    private fun givenCgmSource(): FakeCgmSource {
+        val source = FakeCgmSource()
         whenever(activePlugin.activeBgSource).thenReturn(source)
         whenever(dateUtil.now()).thenReturn(NOW)
         return source
     }
-
-    private fun warming(remainingMs: Long?, endsAtEpochMs: Long?, totalMs: Long? = null) = CgmWarmupStatus(
-        active = true,
-        phase = CgmWarmupStatus.Phase.WARMING,
-        remainingMs = remainingMs,
-        endsAtEpochMs = endsAtEpochMs,
-        totalMs = totalMs
-    )
-
-    private fun stagingLifecycle(ageMs: Long) = CgmSensorLifecycle(
-        startedAtEpochMs = NOW - ageMs,
-        ageMs = ageMs,
-        endOfLife = false
-    )
 
     /** Gives each string its resource name, and the arguments in brackets, so a test reads what was chosen. */
     private object NameText : TextResolver {
@@ -681,23 +673,27 @@ internal class StatusViewModelTest {
         override val sensorBatteryLevel = -1
     }
 
-    private class WarmupOnlyBgSource : BgSource, CgmWarmupProvider {
+    /** A CGM driver that tells about its sensors and can switch to the second one. */
+    private class FakeCgmSource : BgSource, CgmSecondSensorSwitch {
 
         override val sensorBatteryLevel = -1
-        override val warmupStatus = MutableStateFlow<CgmWarmupStatus?>(null)
-    }
+        override val sensorState = MutableStateFlow(CgmSensorState())
 
-    /** BG source with a warm-up and a second sensor slot, so both rows can be built. */
-    private class FakeStagingBgSource : BgSource, CgmSensorStatusProvider, CgmSensorProblemProvider {
+        fun warmup(endsAtMs: Long?, totalMs: Long? = null, saidBySensor: Boolean = true) {
+            sensorState.value = CgmSensorState(warmup = CgmWarmup(endsAtMs, totalMs, saidBySensor))
+        }
 
-        override val sensorBatteryLevel = -1
-        override val warmupStatus = MutableStateFlow<CgmWarmupStatus?>(null)
-        override val sensorProblem = MutableStateFlow<CgmSensorProblem?>(null)
-        override val lifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
-        override val stagingLifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
-        override val stagingState = MutableStateFlow(StagingState.ABSENT)
-        override val stagingEvidence = MutableStateFlow<CgmStagingEvidence?>(null)
-        override val stagingSettleRemainingMs = MutableStateFlow<Long?>(null)
+        fun second(
+            phase: CgmSecondSensor.Phase,
+            readings: Int? = null,
+            startedAtMs: Long? = null,
+            readyAtMs: Long? = null,
+            switchedByUser: Boolean = true,
+        ) {
+            sensorState.value = CgmSensorState(
+                secondSensor = CgmSecondSensor(phase, startedAtMs = startedAtMs, readyAtMs = readyAtMs, readings = readings, switchedByUser = switchedByUser)
+            )
+        }
 
         var result: PromotionResult = PromotionResult.Ok
         var failure: Exception? = null
@@ -711,7 +707,7 @@ internal class StatusViewModelTest {
             gate?.await()
             failure?.let { throw it }
             // Like the real source: after a switch there is no second sensor any more.
-            if (result == PromotionResult.Ok) stagingState.value = StagingState.ABSENT
+            if (result == PromotionResult.Ok) sensorState.value = CgmSensorState()
             return result
         }
     }
@@ -849,6 +845,7 @@ internal class StatusViewModelTest {
         val bgSource = mock<BgSource>()
         whenever(activePlugin.activeBgSource).thenReturn(bgSource)
         whenever(bgSource.sensorBatteryLevel).thenReturn(-1)
+        whenever(bgSource.sensorState).thenReturn(CgmSensorState.NONE)
         whenever(rh.gs(any<TextRef>())).thenReturn("text")
         whenever(dateUtil.computeDiff(any(), any())).thenReturn(TimeDiff(1, 2, 0, 0, 0, 0, 0))
         val cannulaChange = mock<TE>()

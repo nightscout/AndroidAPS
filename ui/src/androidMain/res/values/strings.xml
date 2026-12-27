@@ -511,6 +511,7 @@
     <string name="overview_second_sensor_ready_in" comment="%1$s=whole hours before the pre-soak sensor may be used by the loop, with its unit. Example: Ready in 8 h">Ready in %1$s</string>
     <string name="overview_second_sensor_waiting_readings">Waiting for readings</string>
     <string name="overview_second_sensor_ready">Ready to switch</string>
+    <string name="overview_second_sensor_ready_auto" comment="The pre-soak sensor is ready. AAPS uses it as soon as the sensor in use ends, the user does nothing">Ready, takes over by itself</string>
     <string name="overview_second_sensor_readings" comment="%1$d=number of valid glucose readings the pre-soak sensor has sent so far. Example: Readings: 12">Readings: %1$d</string>
     <string name="overview_second_sensor_switch" comment="Button: the loop uses the pre-soak sensor from now on">Switch</string>
     <string name="overview_second_sensor_switch_confirm">Use the pre-soak sensor for the loop from now on? The loop stops using the sensor it uses now.</string>
