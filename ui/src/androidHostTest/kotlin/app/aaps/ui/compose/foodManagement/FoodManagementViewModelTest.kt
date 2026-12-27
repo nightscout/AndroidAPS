@@ -233,6 +233,26 @@ internal class FoodManagementViewModelTest {
     }
 
     @Test
+    fun `shows Open Food Facts API error name in editor`() = runBlocking<Unit> {
+        whenever(openFoodFactsClient.findByBarcode("3329770077003"))
+            .thenReturn(
+                OpenFoodFactsResult.Failed(
+                    diagnostic = "http_status=404",
+                    message = "Product found with a different product type"
+                )
+            )
+        build(client = false)
+        runPending()
+        sut.openEditor()
+
+        sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Scanned("3329770077003"))
+        runPending()
+
+        assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.LookupFailed)
+        assertThat(sut.uiState.value.barcodeLookupError).isEqualTo("Product found with a different product type")
+    }
+
+    @Test
     fun `shows guidance when the product has no food data`() = runBlocking<Unit> {
         whenever(openFoodFactsClient.findByBarcode("4840022006569"))
             .thenReturn(OpenFoodFactsResult.NoData)

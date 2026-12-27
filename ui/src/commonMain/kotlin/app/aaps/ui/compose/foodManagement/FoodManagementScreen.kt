@@ -534,15 +534,16 @@ internal fun FoodEditorContent(
                 }
                 val message = when (state.barcodeLookupStatus) {
                     FoodBarcodeLookupStatus.Idle -> null
-                    FoodBarcodeLookupStatus.Loading -> UiStrings.barcode_lookup_loading
-                    FoodBarcodeLookupStatus.NotFound -> UiStrings.barcode_lookup_not_found
-                    FoodBarcodeLookupStatus.NoData -> UiStrings.barcode_lookup_no_data
-                    FoodBarcodeLookupStatus.LookupFailed -> UiStrings.barcode_lookup_failed
-                    FoodBarcodeLookupStatus.ScannerFailed -> UiStrings.barcode_scanner_failed
+                    FoodBarcodeLookupStatus.Loading -> stringResource(UiStrings.barcode_lookup_loading)
+                    FoodBarcodeLookupStatus.NotFound -> stringResource(UiStrings.barcode_lookup_not_found)
+                    FoodBarcodeLookupStatus.NoData -> stringResource(UiStrings.barcode_lookup_no_data)
+                    FoodBarcodeLookupStatus.LookupFailed ->
+                        state.barcodeLookupError ?: stringResource(UiStrings.barcode_lookup_failed)
+                    FoodBarcodeLookupStatus.ScannerFailed -> stringResource(UiStrings.barcode_scanner_failed)
                 }
                 message?.let {
                     Text(
-                        text = stringResource(it),
+                        text = it,
                         color = when (state.barcodeLookupStatus) {
                             FoodBarcodeLookupStatus.Loading, FoodBarcodeLookupStatus.NoData -> MaterialTheme.colorScheme.onSurfaceVariant
                             else -> MaterialTheme.colorScheme.error

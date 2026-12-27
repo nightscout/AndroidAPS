@@ -178,6 +178,7 @@ class FoodManagementViewModel(
                     editorBarcode = food.barcode ?: "",
                     editorSaveAttempted = false,
                     barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
+                    barcodeLookupError = null,
                     showEditor = true
                 )
             }
@@ -200,6 +201,7 @@ class FoodManagementViewModel(
                     editorBarcode = "",
                     editorSaveAttempted = false,
                     barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
+                    barcodeLookupError = null,
                     showEditor = true
                 )
             }
@@ -209,15 +211,25 @@ class FoodManagementViewModel(
     fun closeEditor() {
         barcodeLookupJob?.cancel()
         barcodeLookupJob = null
-        _uiState.update { it.copy(showEditor = false, barcodeLookupStatus = FoodBarcodeLookupStatus.Idle) }
+        _uiState.update {
+            it.copy(
+                showEditor = false,
+                barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
+                barcodeLookupError = null
+            )
+        }
     }
 
     internal fun onBarcodeScanEvent(event: FoodBarcodeScanEvent) {
         when (event) {
-            FoodBarcodeScanEvent.Cancelled -> _uiState.update { it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.Idle) }
+            FoodBarcodeScanEvent.Cancelled -> _uiState.update {
+                it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.Idle, barcodeLookupError = null)
+            }
             is FoodBarcodeScanEvent.Failed -> {
                 aapsLogger.error(LTag.UI, "Barcode scanner failed", event.cause)
-                _uiState.update { it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.ScannerFailed) }
+                _uiState.update {
+                    it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.ScannerFailed, barcodeLookupError = null)
+                }
             }
             is FoodBarcodeScanEvent.Scanned -> lookupFoodByBarcode(event.barcode)
         }
@@ -231,7 +243,9 @@ class FoodManagementViewModel(
         barcodeLookupJob?.cancel()
         aapsLogger.info(LTag.HTTP, "Open Food Facts lookup started for barcode=$code")
         barcodeLookupJob = viewModelScope.launch {
-            _uiState.update { it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.Loading) }
+            _uiState.update {
+                it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.Loading, barcodeLookupError = null)
+            }
             when (val result = openFoodFactsClient.findByBarcode(code)) {
                 is OpenFoodFactsResult.Found -> {
                     aapsLogger.info(LTag.HTTP, "Open Food Facts product found")
@@ -247,7 +261,8 @@ class FoodManagementViewModel(
                             editorEnergy = result.product.energy.editorValue() ?: current.editorEnergy,
                             editorEnergyKcal = result.product.energyKcal.editorValue() ?: current.editorEnergyKcal,
                             editorBarcode = code,
-                            barcodeLookupStatus = FoodBarcodeLookupStatus.Idle
+                            barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
+                            barcodeLookupError = null
                         )
                     }
                 }
@@ -255,21 +270,30 @@ class FoodManagementViewModel(
                 OpenFoodFactsResult.NotFound -> {
                     aapsLogger.info(LTag.HTTP, "Open Food Facts product not found")
                     _uiState.update {
-                        if (it.showEditor && it.editorFood == null) it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.NotFound) else it
+                        if (it.showEditor && it.editorFood == null) it.copy(
+                            barcodeLookupStatus = FoodBarcodeLookupStatus.NotFound,
+                            barcodeLookupError = null
+                        ) else it
                     }
                 }
 
                 OpenFoodFactsResult.NoData -> {
                     aapsLogger.info(LTag.HTTP, "Open Food Facts product found without importable food data")
                     _uiState.update {
-                        if (it.showEditor && it.editorFood == null) it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.NoData) else it
+                        if (it.showEditor && it.editorFood == null) it.copy(
+                            barcodeLookupStatus = FoodBarcodeLookupStatus.NoData,
+                            barcodeLookupError = null
+                        ) else it
                     }
                 }
 
                 is OpenFoodFactsResult.Failed -> {
                     aapsLogger.error(LTag.HTTP, "Open Food Facts lookup failed: ${result.diagnostic}")
                     _uiState.update {
-                        if (it.showEditor && it.editorFood == null) it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.LookupFailed) else it
+                        if (it.showEditor && it.editorFood == null) it.copy(
+                            barcodeLookupStatus = FoodBarcodeLookupStatus.LookupFailed,
+                            barcodeLookupError = result.message
+                        ) else it
                     }
                 }
             }
@@ -447,6 +471,7 @@ data class FoodManagementUiState(
     val editorBarcode: String = "",
     val editorSaveAttempted: Boolean = false,
     val barcodeLookupStatus: FoodBarcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
+    val barcodeLookupError: String? = null,
     val isSaving: Boolean = false,
     // Whether food can be changed here, and why not (null when it can). Closed until the state is known.
     val editAllowed: Boolean = false,

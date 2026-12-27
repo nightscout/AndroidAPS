@@ -1,6 +1,8 @@
 package app.aaps.ui.compose.foodManagement
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -24,10 +26,11 @@ import kotlinx.serialization.json.doubleOrNull
 class OpenFoodFactsClient internal constructor(
     httpClient: () -> HttpClient,
     private val userAgent: String,
+    private val logResponse: (status: Int, body: String) -> Unit = { _, _ -> },
 ) {
 
     @Inject
-    internal constructor(config: Config) : this(
+    internal constructor(config: Config, aapsLogger: AAPSLogger) : this(
         httpClient = {
             HttpClient {
                 install(HttpTimeout) {
@@ -36,7 +39,10 @@ class OpenFoodFactsClient internal constructor(
                 }
             }
         },
-        userAgent = "AndroidAPS/${config.VERSION_NAME} (https://androidaps.org)"
+        userAgent = "AndroidAPS/${config.VERSION_NAME} (https://androidaps.org)",
+        logResponse = { status, body ->
+            aapsLogger.info(LTag.HTTP, "Open Food Facts API response: http_status=$status body=$body")
+        }
     )
 
     private val http by lazy(httpClient)
@@ -52,6 +58,7 @@ class OpenFoodFactsClient internal constructor(
                 parameter("fields", PRODUCT_FIELDS)
             }
             val responseBody = response.bodyAsText()
+            logResponse(response.status.value, responseBody)
             val root = try {
                 json.parseToJsonElement(responseBody) as? JsonObject
             } catch (_: SerializationException) {
@@ -59,13 +66,21 @@ class OpenFoodFactsClient internal constructor(
             } ?: return OpenFoodFactsResult.Failed("invalid_json http_status=${response.status.value}")
 
             if (root.isProductNotFound()) return OpenFoodFactsResult.NotFound
-            if (!response.status.isSuccess()) return OpenFoodFactsResult.Failed("http_status=${response.status.value}")
+            if (!response.status.isSuccess()) {
+                return OpenFoodFactsResult.Failed(
+                    diagnostic = "http_status=${response.status.value}",
+                    message = root.resultName()
+                )
+            }
 
             val apiStatus = (root["status"] as? JsonPrimitive)?.contentOrNull
             when (apiStatus) {
                 "0" -> OpenFoodFactsResult.NotFound
                 "1", "success" -> root.productResult()
-                else -> OpenFoodFactsResult.Failed("unexpected_api_status=${apiStatus ?: "missing"}")
+                else -> OpenFoodFactsResult.Failed(
+                    diagnostic = "unexpected_api_status=${apiStatus ?: "missing"}",
+                    message = root.resultName()
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -78,9 +93,11 @@ class OpenFoodFactsClient internal constructor(
         val product = this["product"] as? JsonObject ?: return OpenFoodFactsResult.NotFound
         val nutrition = product.nutritionNutrients()
         val nutriments = product["nutriments"] as? JsonObject
+        val brand = product.string("brands")?.trim()?.takeIf(String::isNotEmpty)
+        val productName = product.string("abbreviated_product_name") ?: product.string("product_name")
         val details = OpenFoodFactsProduct(
-            name = product.string("product_name"),
-            brand = product.string("brands"),
+            name = productName,
+            brand = brand,
             carbs = nutrition?.number("carbohydrates") ?: nutriments?.number("carbohydrates_100g"),
             sugars = nutrition?.number("sugars") ?: nutriments?.number("sugars_100g"),
             fat = nutrition?.number("fat") ?: nutriments?.number("fat_100g"),
@@ -101,6 +118,9 @@ class OpenFoodFactsClient internal constructor(
     private fun JsonObject.isProductNotFound(): Boolean =
         ((this["result"] as? JsonObject)?.get("id") as? JsonPrimitive)?.contentOrNull == "product_not_found"
 
+    private fun JsonObject.resultName(): String? =
+        (this["result"] as? JsonObject)?.string("name")
+
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
 
@@ -111,12 +131,12 @@ class OpenFoodFactsClient internal constructor(
     }
 
     private fun OpenFoodFactsProduct.hasFoodData(): Boolean =
-        name != null || brand != null || carbs != null || sugars != null || fat != null || protein != null || energy != null || energyKcal != null
+        name != null || brand != null || carbs != null
 
     private companion object {
 
-        const val PRODUCT_URL = "https://world.openfoodfacts.org/api/v3.6/product"
-        const val PRODUCT_FIELDS = "product_name,brands,nutrition,nutriments"
+        const val PRODUCT_URL = "https://world.openfoodfacts.net/api/v3.6/product"
+        const val PRODUCT_FIELDS = "abbreviated_product_name,product_name,product_name_en,brands,quantity,nutrition,nutriments"
         const val TIMEOUT_MS = 15_000L
         val BARCODE_PATTERN = Regex("[0-9]{8,14}")
     }
@@ -138,5 +158,5 @@ internal sealed interface OpenFoodFactsResult {
     data class Found(val product: OpenFoodFactsProduct) : OpenFoodFactsResult
     data object NotFound : OpenFoodFactsResult
     data object NoData : OpenFoodFactsResult
-    data class Failed(val diagnostic: String) : OpenFoodFactsResult
+    data class Failed(val diagnostic: String, val message: String? = null) : OpenFoodFactsResult
 }
