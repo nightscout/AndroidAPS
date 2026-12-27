@@ -1295,6 +1295,27 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
     }
 
+    /** An alarm status response with fault code 0 gives NONE, and the pod state stores it. It is not a fault. */
+    @Test
+    fun `a rejected command on a pod past its activation time with the fault code NONE tells the activation time`() = runBlocking {
+        val description = "Activation time exceeded"
+        whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+        doReturn(description).whenever(rh).gs(OmnipodCommonStrings.omnipod_common_error_pod_fault_activation_time_exceeded)
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay {
+            whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+            whenever(podStateManager.podStatus).thenReturn(PodStatus.LUMP_OF_COAL)
+            whenever(podStateManager.isPodActivationTimeExceeded).thenReturn(true)
+            whenever(podStateManager.isPodKaput).thenReturn(true)
+            Observable.error<PodEvent>(MessageIOException("Pod reported a fault"))
+        }
+
+        val result = plugin.executeCustomCommand(CommandPlayTestBeep())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.comment).isEqualTo(description)
+    }
+
     /** The user is already changing the pod: the fault does not ring, but the history still says why insulin stopped. */
     @Test
     fun `a fault found by a deactivation does not ring but is announced once`() = runBlocking {
