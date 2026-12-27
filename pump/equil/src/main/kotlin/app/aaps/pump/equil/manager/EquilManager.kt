@@ -405,7 +405,7 @@ class EquilManager(
     suspend fun bolus(detailedBolusInfo: DetailedBolusInfo, bolusProfile: BolusProfile): PumpEnactResult {
         val result = pumpEnactResultProvider()
         try {
-            // Clamped to the tested range: a broken value must never send a bolus faster than 12 U/min.
+            // Clamped to the range of the setting: no stored value may send a faster bolus, the pump gives too little (#5869).
             val speedKey = EquilIntPreferenceKey.EquilBolusSpeed
             val secondsPerUnit = preferences.get(speedKey).coerceIn(speedKey.min, speedKey.max)
             val command = CmdLargeBasalSet(detailedBolusInfo.insulin, aapsLogger, preferences, this, secondsPerUnit)

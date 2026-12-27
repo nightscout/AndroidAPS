@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.roundToLong
 
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
@@ -178,31 +179,18 @@ class EquilHistoryViewModel(
 
         private const val PUMP_EVENT_TYPE_TEMP_BASAL = 10
 
-        /** 12 U/min in steps of 0.00625 U/h: the fastest bolus the driver sends. */
-        private const val MAX_BOLUS_SPEED = 115_200
+        /** 3 U/min in steps of 0.00625 U/h: the fastest the pump gives, see EquilIntPreferenceKey.EquilBolusSpeed. */
+        private const val MAX_BOLUS_SPEED = 28_800
 
         /**
-         * The units of a bolus in the pump log: its time times its speed. The log keeps the speed (steps per hour) in 16
-         * bits, so 12 U/min (115200) shows as 49664 (seen on a real pump, 2026-11-08). The pump writes the speed as steps x
-         * 3600 / seconds, so of the speeds the 16 bits can stand for, the real one gives whole steps for the time. A bolus
-         * stopped early may give whole steps for neither; it keeps the speed as read.
+         * The units of a bolus in the pump log: its time times its speed. The log has the speed that was asked for, not the
+         * speed the pump gave. Older versions could ask for 6 and 12 U/min (57600 and, cut to 16 bits, 49664), and the pump
+         * gave such a bolus at 3 U/min (#5869).
          */
         @VisibleForTesting
-        internal fun bolusUnits(largeRate: Int, durationSec: Double): Double {
+        internal fun bolusUnits(largeRate: Int, durationSec: Double): Double =
             // The stored times hold the log index as milliseconds, see EquilManager.decodeHistory.
-            val seconds = durationSec.roundToLong()
-            val speed = listOf(largeRate, largeRate + 0x10000).filter { it <= MAX_BOLUS_SPEED }.firstOrNull { givesWholeSteps(it, seconds) } ?: largeRate
-            return seconds * Utils.decodeSpeedToUS(speed)
-        }
-
-        /** The pump rounds the speed to a whole number, so the steps may be off by up to [seconds] / 3600. */
-        private fun givesWholeSteps(speed: Int, seconds: Long): Boolean {
-            if (seconds <= 0) return false
-            val steps = speed.toDouble() * seconds / SECONDS_PER_HOUR
-            return abs(steps - steps.roundToLong()) <= seconds.toDouble() / SECONDS_PER_HOUR + 1e-9
-        }
-
-        private const val SECONDS_PER_HOUR = 3600
+            durationSec.roundToLong() * Utils.decodeSpeedToUS(min(largeRate, MAX_BOLUS_SPEED))
 
         fun groupForType(type: EquilHistoryRecord.EventType): EquilHistoryEntryGroup = when (type) {
             EquilHistoryRecord.EventType.INITIALIZE_EQUIL,
