@@ -139,7 +139,9 @@ class TempTargetPickerActivity : MenuListActivity() {
             tempTargetActive = active
             refreshElements()
         }
-        subtitle = status.tempTarget.takeIf { it.isNotBlank() }?.let { getString(R.string.temp_target_picker_target, it) }
+        subtitle = status.tempTarget.takeIf { it.isNotBlank() }?.let {
+            getString(R.string.temp_target_picker_target, it, glucoseUnitLabel(sp.getBoolean(R.string.key_units_mgdl, true)))
+        }
         subtitleColor = when (status.tempTargetLevel) {
             LEVEL_TEMP_TARGET -> TempTargetColor
             LEVEL_ADJUSTED    -> AutosensTargetColor

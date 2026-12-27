@@ -206,7 +206,7 @@
     <string name="temp_target_cancel">Cancel</string>
     <string name="temp_target_custom">Custom temp target</string>
     <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
-    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range. Example: Target: 5.5">Target: %1$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Target: %1$s %2$s</string>
     <string name="tile_none">None</string>
     <string name="tile_no_config">No config available</string>
     <string name="wear_control_not_enabled">Wear controls disabled</string>
