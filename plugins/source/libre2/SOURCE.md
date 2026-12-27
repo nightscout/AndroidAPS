@@ -29,7 +29,7 @@ C++ code (`Libre2State.kt`), so a state that the C++ code saved can still be rea
 
 The C++ code, with the first two changes above, wrote the results for made-up inputs into golden files. The unit tests
 compare the Kotlin code with them: 9203 calls of the app and 5222 single steps of the calculation, bit by bit, and the
-Gen 2 logins. See `src/test/resources/README.md`.
+Gen 2 logins. See `src/commonTest/resources/README.md`.
 
 ## How to compare with the C++ code
 
