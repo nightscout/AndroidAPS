@@ -6,45 +6,82 @@ import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
+import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.wear.R
+import app.aaps.wear.data.ComplicationData as ComplicationStore
 
 /**
  * Target / Temp Target Complication
  *
- * Shows the active target or temp target with remaining duration.
- * - No TT: profile target range e.g. "6.6-7.0" with target icon
- * - TT active: Text: TT value e.g. "6.6", Title: remaining duration e.g. "1h 30'"
+ * Shows the active target or temp target with the time that is left of it.
+ * - No TT: the target of the profile, e.g. "6.6-7.0", with the target icon
+ * - TT active: Text: TT value e.g. "6.6", Title: the time that is left e.g. "1h 30'", no icon
+ *
+ * A face that asks for a value with a range gets the same texts and a bar: the share of the temp target's time that
+ * is left. The bar is full when the temp target starts and empties to its end. Without a temp target it is empty.
  */
 class TargetComplication : ModernBaseComplicationProviderService() {
 
+    companion object {
+
+        /**
+         * A temp target with more time left than this has no end: a scene without a duration set it. The phone
+         * sends the time to the end of a target, and the end of such a target is the largest number there is.
+         */
+        private const val NO_END_MS = 10L * 365 * 24 * 60 * 60 * 1000
+
+        /**
+         * True for a temp target that ends, so there is a time to show.
+         *
+         * @param leftMs the time that is left of the temp target, or less than 0 without one
+         */
+        internal fun hasEnd(leftMs: Long): Boolean = leftMs in 0..NO_END_MS
+
+        /**
+         * How full the bar is, from 0 (empty) to 1 (full).
+         *
+         * @param leftMs the time that is left of the temp target, or less than 0 without one
+         * @param totalMs the full length of the temp target, or 0 or less when not known (an older phone)
+         */
+        internal fun shareLeft(leftMs: Long, totalMs: Long): Float = when {
+            leftMs < 0      -> 0f
+            !hasEnd(leftMs) -> 1f
+            totalMs <= 0    -> 0f
+            else            -> (leftMs.toFloat() / totalMs).coerceIn(0f, 1f)
+        }
+    }
 
     override fun buildComplicationData(
         type: ComplicationType,
-        data: app.aaps.wear.data.ComplicationData,
+        data: ComplicationStore,
         complicationPendingIntent: PendingIntent
     ): ComplicationData? {
-        val statusData = data.statusData
+        val status = data.statusData
+        val left = status.tempTargetDuration
+        val text = PlainComplicationText.Builder(text = status.tempTarget).build()
+        val description = PlainComplicationText.Builder(text = "Target").build()
+        // The time that is left stands in the place of the icon. A target without an end has no time to show.
+        val timeLeft = if (hasEnd(left)) PlainComplicationText.Builder(text = formatDuration(left)).build() else null
+        val icon = MonochromaticImage.Builder(image = Icon.createWithResource(this, R.drawable.ic_tt)).build()
 
         return when (type) {
-            ComplicationType.SHORT_TEXT -> {
-                val hasTT = statusData.tempTargetDuration >= 0
-                val builder = ShortTextComplicationData.Builder(
-                    text = PlainComplicationText.Builder(text = statusData.tempTarget).build(),
-                    contentDescription = PlainComplicationText.Builder(text = "Target").build()
-                )
+            ComplicationType.RANGED_VALUE ->
+                RangedValueComplicationData.Builder(value = shareLeft(left, status.tempTargetTotalDuration), min = 0f, max = 1f, contentDescription = description)
+                    .setText(text)
+                    .apply { if (timeLeft != null) setTitle(timeLeft) else setMonochromaticImage(icon) }
+                    .setTapAction(complicationPendingIntent)
+                    .build()
 
-                if (hasTT) {
-                    builder.setTitle(PlainComplicationText.Builder(text = formatDuration(statusData.tempTargetDuration)).build())
-                } else {
-                    builder.setMonochromaticImage(MonochromaticImage.Builder(image = Icon.createWithResource(this, R.drawable.ic_tt)).build())
-                }
+            ComplicationType.SHORT_TEXT   ->
+                ShortTextComplicationData.Builder(text = text, contentDescription = description)
+                    .apply { if (timeLeft != null) setTitle(timeLeft) else setMonochromaticImage(icon) }
+                    .setTapAction(complicationPendingIntent)
+                    .build()
 
-                builder.setTapAction(complicationPendingIntent).build()
-            }
-
-            else -> {
+            else                          -> {
                 aapsLogger.warn(LTag.WEAR, "Unexpected complication type $type")
                 null
             }
@@ -63,9 +100,9 @@ class TargetComplication : ModernBaseComplicationProviderService() {
         }
     }
 
-    override fun getPreviewComplicationData(): app.aaps.wear.data.ComplicationData {
-        return app.aaps.wear.data.ComplicationData(
-            statusData = app.aaps.core.interfaces.rx.weardata.EventData.Status(
+    override fun getPreviewComplicationData(): ComplicationStore {
+        return ComplicationStore(
+            statusData = EventData.Status(
                 dataset = 0,
                 externalStatus = "",
                 iobSum = "",
@@ -82,7 +119,8 @@ class TargetComplication : ModernBaseComplicationProviderService() {
                 tempTargetDuration = 90 * 60_000L,
                 reservoirString = "",
                 reservoir = 0.0,
-                reservoirLevel = 0
+                reservoirLevel = 0,
+                tempTargetTotalDuration = 120 * 60_000L
             ),
             lastUpdateTimestamp = System.currentTimeMillis()
         )
