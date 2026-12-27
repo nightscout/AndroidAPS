@@ -26,6 +26,7 @@ import app.aaps.plugins.sync.nsclientV3.clientcontrol.MasterDocVerifier
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.MasterSigningKey
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -65,6 +66,7 @@ class RunningConfigurationPublisherTest {
     private val preferences = mock<Preferences>()
     private val runningConfiguration = mock<RunningConfiguration>()
     private val authorizedRepository = mock<AuthorizedClientsRepository>()
+    private val hotChanges = MutableSharedFlow<Unit>()
 
     private val syncedPrefs = buildJsonObject {
         put(BooleanKey.AllowClientControl.key, "true")
@@ -111,6 +113,7 @@ class RunningConfigurationPublisherTest {
         val keys = mock<RunningConfigurationKeys>()
         whenever(keys.observableKeys()).thenReturn(emptyList())
         whenever(keys.hotKeys()).thenReturn(emptyList())
+        whenever(keys.hotChanges()).thenReturn(hotChanges)
         val rxBus = mock<RxBus>()
         whenever(rxBus.toFlow(EventConfigBuilderChange::class)).thenReturn(emptyFlow())
         val config = mock<Config>()
@@ -240,6 +243,51 @@ class RunningConfigurationPublisherTest {
         // The retry set by the first failure: 30 s after the start, plus the debounce.
         advanceTimeBy(30_000L)
         verify(nsAndroidClient, times(3)).updateSettings(eq(SettingsIdentifiers.COLD), any())
+        sut.stop()
+    }
+
+    /** The state of a sensor is no preference key: it says itself when it changes. */
+    @Test
+    fun `a hot change publishes the hot doc and not the cold one`() = runTest {
+        stubPollMode()
+        whenever(authorizedRepository.current(any())).thenReturn(emptyList())
+        whenever(runningConfiguration.configuration()).thenReturn(buildJsonObject { put("syncedPrefs", syncedPrefs) })
+        whenever(nsAndroidClient.updateSettings(any(), any())).thenReturn(response(200))
+        val sut = publisher(websocketNeeded = true)
+        sut.start(backgroundScope)
+        runCurrent()
+
+        hotChanges.emit(Unit)
+        advanceTimeBy(1_001L)
+
+        verify(nsAndroidClient, times(1)).updateSettings(eq(SettingsIdentifiers.STATE), any())
+        verify(nsAndroidClient, never()).updateSettings(eq(SettingsIdentifiers.COLD), any())
+        sut.stop()
+    }
+
+    /** Lost before, until the next change: a client did not see that the scene had ended, or that a warm-up runs. */
+    @Test
+    fun `a hot doc that failed is tried again with what runs then`() = runTest {
+        stubPollMode()
+        whenever(authorizedRepository.current(any())).thenReturn(emptyList())
+        whenever(runningConfiguration.configuration()).thenReturn(buildJsonObject { put("syncedPrefs", syncedPrefs) })
+        val later = buildJsonObject { put("eatReminder", "later") }
+        whenever(runningConfiguration.hotConfiguration()).thenReturn(JsonObject(emptyMap()), later)
+        whenever(nsAndroidClient.updateSettings(eq(SettingsIdentifiers.COLD), any())).thenReturn(response(200))
+        whenever(nsAndroidClient.updateSettings(eq(SettingsIdentifiers.STATE), any())).thenReturn(response(500), response(200))
+        val sut = publisher()
+
+        sut.start(backgroundScope)
+        runCurrent()
+        verify(nsAndroidClient, times(1)).updateSettings(eq(SettingsIdentifiers.STATE), any())
+        // The retry waits 30 s, then goes through the 1 s hot debounce. Published: nothing waits any more.
+        advanceTimeBy(31_001L)
+        val docs = argumentCaptor<JsonObject>()
+        verify(nsAndroidClient, times(2)).updateSettings(eq(SettingsIdentifiers.STATE), docs.capture())
+        assertThat(openSigned(SettingsIdentifiers.STATE, docs.lastValue)).isEqualTo(later)
+        advanceTimeBy(20L * 60L * 1000L)
+        verify(nsAndroidClient, times(2)).updateSettings(eq(SettingsIdentifiers.STATE), any())
+        verify(nsAndroidClient, times(1)).updateSettings(eq(SettingsIdentifiers.COLD), any())
         sut.stop()
     }
 
