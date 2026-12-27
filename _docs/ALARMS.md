@@ -513,8 +513,11 @@ rings because of it (decided 2026-11-21: acceptable).
     It rings when the prediction goes below the threshold within the rule's time ahead, and not when BG is already
     below it (the level rules' job). The curve: with carbs on board the carbs curve, else the unannounced meal curve,
     else the insulin curve; never the zero-temp curve. A prediction older than 15 minutes is not used. It is evaluated
-    at every reading and every new prediction. (Planned first as an alert booked at the predicted time; not done: a
-    new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
+    at every reading and every new prediction. A prediction made more than 4 minutes before the newest reading is not
+    used either: it is the one of the reading before. The loop runs once per 5 minutes, also with a 1-minute sensor, a
+    few seconds after the reading is stored, and until then predicted low stays as it was (2026-12-22, found on a phone:
+    the prediction of BG 50 rang a predicted low for the next reading, 110). (Planned first as an alert booked at the
+    predicted time; not done: a new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
   - All three are rule types in the same list as the level rules (`BgRuleType`), each its own alert kind, so each
     phone chooses Ring, Silent or Off for it. Since 2026-12-17 they are parts of the one BG alarm, not alerts of their
     own.
