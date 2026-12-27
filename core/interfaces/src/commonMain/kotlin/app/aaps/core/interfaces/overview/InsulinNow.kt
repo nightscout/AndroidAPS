@@ -13,15 +13,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class SmbState {
 
-    /** SMB is off in the preferences: no triangle. */
+    /** SMB is off, or the algorithm has no SMB (AMA): no triangle. */
     OFF,
 
-    /** SMB is on, and the constraints allow it now: a filled triangle. */
+    /** SMB is on, and the last loop run allowed it, also when no insulin was needed: a filled triangle. */
     ON,
 
     /**
-     * SMB is on in the preferences, but a constraint does not allow it now, for example an objective
-     * not reached yet, open loop or a pump without SMB: only the outline of the triangle.
+     * SMB is on, but the last loop run did not allow it, for example for a high temp target, a low predicted
+     * glucose or an objective not reached yet, or there was no loop run lately: only the outline of the triangle.
      */
     BLOCKED
 }
@@ -71,9 +71,9 @@ interface InsulinNowProvider {
     suspend fun insulinNow(tbr: TbrDisplayData?, now: Long): InsulinNow
 
     /**
-     * SMB as the overview shows it. Switched on is not enough: a constraint can stop it, for example an objective
-     * not reached yet, open loop or a pump without SMB, and then the triangle is only an outline. A client does
-     * not loop, so its own constraints say nothing about the master: there only the switch counts.
+     * SMB as the overview shows it. It goes by what the last loop run decided (`RT.smbAllowed`), not by rules of
+     * its own, so it holds for every reason and for each algorithm. On a client the last loop run is the master's,
+     * so both show the same. With a master that does not send the decision yet, only the switch counts there.
      *
      * @param switchedOn the SMB switch in force (`SmbSwitch`)
      */
