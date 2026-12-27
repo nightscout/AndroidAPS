@@ -273,6 +273,16 @@ class PluginLifetimeWorkScanTest {
             1,
             "readStatus(\"Pump paired\"). A read, right after pairing. SAFE to abandon."
         ),
+        "SibionicsPlugin.kt#startCgmInsertConsumer" to Site(
+            1,
+            "the single consumer that drains the CGM insert queue. Deliberately process-lifetime: onStop closes " +
+                "the channel so queued readings are still inserted instead of dropped. No pump or insulin path."
+        ),
+        "SibionicsPlugin.kt#startDriver" to Site(
+            2,
+            "one-shot ensureSensorChange writes for the SENSOR_CHANGE careportal event (start and session-start " +
+                "callback). Idempotent by timestamp, no pump or insulin path, safe to outlive a stop."
+        ),
         "OmnipodDashPumpPlugin.kt#refreshStatusOnUnacknowledgedCommands" to Site(
             1,
             "readStatus(unconfirmed_command). A read. SAFE to abandon - but see handleCommandConfirmation " +

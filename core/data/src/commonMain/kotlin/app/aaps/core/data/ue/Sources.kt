@@ -43,6 +43,7 @@ enum class Sources {
     Ottai,              //From Ottai Plugin
     SyaiTag,
     SiBionic,
+    Sibionics,
     Sino,
     Instara,            // From Instara Plugin
     NotificationReader,
