@@ -7,6 +7,7 @@ plugins {
     // The Compose Multiplatform framework. The compiler plugin above is applied per project rather
     // than per target, so every target needs a Compose runtime on its class path.
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.metro)
 }
 
 registerKeyStrings("coreUi")
@@ -67,6 +68,7 @@ kotlin {
                 api(libs.jetbrains.compose.runtime)
                 api(libs.androidx.activity.compose)
                 api(libs.androidx.lifecycle.runtime.compose)
+                implementation(libs.androidx.health.connect.client)
 
 
                 implementation(libs.jetbrains.compose.ui.tooling.preview)

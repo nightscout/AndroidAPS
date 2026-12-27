@@ -14,6 +14,7 @@ import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
 import app.aaps.plugins.source.libre2.platform.AndroidLibre2Files
+import app.aaps.plugins.source.libre2.ports.Libre2HealthExport
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
 import com.google.common.truth.Truth.assertThat
@@ -59,7 +60,8 @@ class Libre2ManagerAlertTest {
         reader = EmulatedLibre2Reader(emulator),
         linkFactory = linkFactory,
         algorithm = EmulatedLibre2Algorithm(emulator),
-        bluetooth = { true }
+        bluetooth = { true },
+        healthExport = mock<Libre2HealthExport>()
     )
 
     /** A paired sensor that ends in 30 minutes. */

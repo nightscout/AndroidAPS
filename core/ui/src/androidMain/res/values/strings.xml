@@ -20,6 +20,10 @@
     <string name="refresh">Refresh</string>
     <string name="no_history_records">No records found</string>
     <string name="error">Error</string>
+    <string name="health_connect_permissions_title">Health Connect permissions</string>
+    <string name="health_connect_unavailable">Health Connect is not available on this phone.</string>
+    <string name="health_connect_permission_denied">Health Connect permission was not granted. Glucose export is off.</string>
+    <string name="health_connect_permission_failed">Could not open Health Connect permissions. Glucose export is off.</string>
     <string name="navigation_error_screen_not_found">Screen could not be opened (not available in this configuration)</string>
     <string name="profile_set_ok">Basal profile in pump updated</string>
     <string name="invalid_input">Invalid input data</string>

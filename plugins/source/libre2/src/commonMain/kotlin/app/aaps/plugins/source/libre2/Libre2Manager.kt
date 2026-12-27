@@ -32,6 +32,7 @@ import app.aaps.plugins.source.libre2.keys.Libre2IntKey
 import app.aaps.plugins.source.libre2.nfc.NfcFailure
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import app.aaps.plugins.source.libre2.ports.Libre2BluetoothState
+import app.aaps.plugins.source.libre2.ports.Libre2HealthExport
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
 import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
@@ -140,7 +141,7 @@ data class Libre2SensorStatus(
  *
  * Each sensor sends a value every minute. By default every one-minute value is stored, with the
  * trend arrow of the sensor. [Libre2IntKey.ReadingInterval] can store only one value every 2 to 5
- * minutes instead (see [Libre2IntervalFilter]). The database, Nightscout and the
+ * minutes instead (see [Libre2IntervalFilter]). The database, Nightscout, Health Connect and the
  * screen all get the stored values.
  *
  * While active, it raises the Libre 2 alerts through [Alerts]: a sensor error, a lost Bluetooth pairing, and the end of
@@ -158,7 +159,8 @@ class Libre2Manager(
     private val reader: Libre2SensorReader,
     private val linkFactory: Libre2LinkFactory,
     private val algorithm: Libre2Algorithm,
-    private val bluetooth: Libre2BluetoothState
+    private val bluetooth: Libre2BluetoothState,
+    private val healthExport: Libre2HealthExport
 ) : Libre2BleListener {
 
     /**
@@ -830,6 +832,7 @@ class Libre2Manager(
             newestToStore?.let { filter.knownStored(it.timestamp) }
             spaced.forEach { Libre2Log.i("$BG: [${maskSerial(sensor.serial)}] stored mgdl=${it.mgdl} ts=${it.timestamp} trend=${it.trend.name}") }
             if (insertion != null) Libre2Log.d("$SESSION: [${maskSerial(sensor.serial)}] sensor insertion time=$insertion")
+            healthExport.write(spaced)
             return spaced.size
         } catch (e: CancellationException) {
             throw e
