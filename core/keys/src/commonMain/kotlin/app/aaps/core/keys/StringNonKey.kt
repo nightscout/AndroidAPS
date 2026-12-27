@@ -161,5 +161,10 @@ enum class StringNonKey(
     // permission names one per line. Such a one no longer opens the permissions sheet by itself. Not exportable and not
     // synced: a permission belongs to this phone.
     PermissionsDeclined(key = "permissions_declined", defaultValue = "", exportable = false),
+    // NFC Commands plugin: registered tags (uid, name, command chain) as one JSON array.
+    NfcCreatedTags(key = "nfccommunicator_created_tags_v1", defaultValue = "[]"),
+    // NFC Commands plugin: rolling interaction history (scan/write/manual log), not user configuration.
+    // Excluded from export: it is device-local activity history, not a setting to carry between devices.
+    NfcLog(key = "nfccommunicator_log_v1", defaultValue = "[]", exportable = false),
 
 }
