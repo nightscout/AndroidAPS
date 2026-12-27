@@ -75,6 +75,16 @@ class Libre2ExpiryTest {
         assertNull(Libre2Expiry.endedMillis(streaming.copy(start = 0), good))
     }
 
+    /** Another app read the sensor until now. AAPS pairs with it past its wear time and has no value of it yet. */
+    @Test
+    fun aSensorPairedPastItsWearTimeGetsTimeForItsFirstValue() {
+        val paired = streaming.copy(pairedAt = end + 2 * hour)
+        assertEquals(paired.pairedAt + silence, Libre2Expiry.endedMillis(paired, null))
+        assertEquals(end + 3 * hour + silence, Libre2Expiry.endedMillis(paired, end + 3 * hour))
+        assertEquals(end, Libre2Expiry.endedMillis(paired.copy(sensorState = 5), null))
+        assertEquals(end, Libre2Expiry.endedMillis(streaming.copy(pairedAt = end - hour), null))
+    }
+
     @Test
     fun nextCheckWaitsForTheEndOfTheValues() {
         val now = end + hour

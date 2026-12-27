@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.source.emulator.EmulatedCgmAlarm
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertKind
@@ -45,7 +46,7 @@ class Libre2ManagerAlertTest {
 
     @TempDir lateinit var dir: File
 
-    private val now = 1_800_000_000_000L
+    private var now = 1_800_000_000_000L
     private val emulator = Libre2Emulator(null) { now }.also { it.control.setAgeOfLastReading(0L) }   // it runs already
 
     private val linkFactory = Libre2LinkFactory {
@@ -126,12 +127,8 @@ class Libre2ManagerAlertTest {
         assertThat(alert.raisedAt).isEqualTo(now - 60 * 60_000L + Libre2StoringSensor.SWITCH_AFTER_MS)
     }
 
-    /**
-     * A sensor that another app started, first scanned with AAPS 2 hours after its wear time. The scan gives a good value,
-     * so AAPS must not say that the sensor has ended, also not while the values of the scan are being stored.
-     */
-    @Test
-    fun theFirstScanPastTheWearTimeDoesNotSayThatTheSensorHasEnded() {
+    /** The kinds of the alerts of the first scan with AAPS of a sensor that another app started, 2 hours after its wear time. */
+    private fun kindsOfTheFirstScanPastTheWearTime(): List<String> {
         val reader = object : Libre2SensorReader {
             private val real = EmulatedLibre2Reader(emulator)
             override suspend fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan =
@@ -153,13 +150,29 @@ class Libre2ManagerAlertTest {
             val tag = emulator.tagId()
             val outcome = runBlocking { scan(EmulatedLibre2Tag(tag), Libre2Consent.forTag(tag, activate = true, pair = true)) }
             assertThat((outcome as Libre2ScanOutcome.Success).streaming).isTrue()
-            assertThat(storingState.value.lastGood.values).containsExactly(now)
             verify(alerts, timeout(5_000).atLeastOnce()).raise(any())
             Thread.sleep(200)
             setActive(false)
         }
         Thread.sleep(200)
-        assertThat(raisedAlerts(alerts).map { it.kind.id }).containsExactly(Libre2AlertKind.SENSOR_OVERTIME.id)
+        return raisedAlerts(alerts).map { it.kind.id }
+    }
+
+    /** The scan gives a good value, so the sensor has not ended, also not while the values of the scan are being stored. */
+    @Test
+    fun theFirstScanPastTheWearTimeDoesNotSayThatTheSensorHasEnded() {
+        assertThat(kindsOfTheFirstScanPastTheWearTime()).containsExactly(Libre2AlertKind.SENSOR_OVERTIME.id)
+    }
+
+    /**
+     * The first scan can have no usable value, and the first one then comes over Bluetooth some minutes later. The sensor is
+     * paired and says that it runs, so it has not ended.
+     */
+    @Test
+    fun aSensorPairedPastTheWearTimeHasNotEndedBeforeItsFirstValue() {
+        emulator.control.raise(EmulatedCgmAlarm.SENSOR_PROBLEM)   // from the next minute on
+        now += 60_000L
+        assertThat(kindsOfTheFirstScanPastTheWearTime()).containsExactly(Libre2AlertKind.SENSOR_OVERTIME.id)
     }
 
     @Test

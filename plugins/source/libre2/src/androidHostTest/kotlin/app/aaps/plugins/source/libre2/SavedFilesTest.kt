@@ -30,7 +30,7 @@ class SavedFilesTest {
     )
     private val gen2 = gen1.copy(
         generation = 2, warmupMinutes = 61, wearMinutes = 21_600, enableCode = 0, unlockCount = 0,
-        provisioning = ByteArray(12) { it.toByte() }, sensorState = 6, errorSince = 7L, pairingLostAt = 8L
+        provisioning = ByteArray(12) { it.toByte() }, sensorState = 6, errorSince = 7L, pairingLostAt = 8L, pairedAt = 9L
     )
     private val links = Libre2Links(
         storing = "0M0001",
@@ -52,12 +52,12 @@ class SavedFilesTest {
     private val gen1Values = mapOf(
         "uid" to "AQIDBAUGBwg=", "info" to "CQgHBgUE", "generation" to "1", "serial" to "0M0001", "start" to "500000000", "warmup" to "60",
         "wear" to "20160", "address" to "FF:0B:0A:03:02:01", "enable_code" to "42", "unlock_count" to "3", "sensor_state" to "3",
-        "error_since" to "0", "pairing_lost_at" to "0"
+        "error_since" to "0", "pairing_lost_at" to "0", "paired_at" to "0"
     )
     private val gen2Values = mapOf(
         "uid" to "AQIDBAUGBwg=", "info" to "CQgHBgUE", "generation" to "2", "serial" to "0M0001", "start" to "500000000", "warmup" to "61",
         "wear" to "21600", "address" to "FF:0B:0A:03:02:01", "enable_code" to "0", "unlock_count" to "0", "provisioning" to "AAECAwQFBgcICQoL",
-        "sensor_state" to "6", "error_since" to "7", "pairing_lost_at" to "8"
+        "sensor_state" to "6", "error_since" to "7", "pairing_lost_at" to "8", "paired_at" to "9"
     )
     private val linkValues = mapOf(
         "storing" to "0M0001", "storingFrom" to "4000", "endingNotified" to "0M0001,0M0002", "lastGood.0M0001" to "1000", "lastGood.0M0002" to "2000",

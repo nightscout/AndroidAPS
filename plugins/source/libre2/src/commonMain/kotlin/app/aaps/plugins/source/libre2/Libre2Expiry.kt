@@ -38,6 +38,9 @@ internal object Libre2Expiry {
      * [Libre2StoringSensor.SWITCH_AFTER_MS] after the last good value, the same time after which another sensor may take
      * over, and at most the end of the link ([Libre2Sensor.linkEndMillis]). Null when the start is not known yet.
      *
+     * A sensor paired past its end of wear has the same time for its first good value, from [Libre2Sensor.pairedAt] on:
+     * the first scan can have none.
+     *
      * It depends on the sensor and on [lastGood] only, not on the time of the call, so an alert keeps its start after a
      * restart (acceptance A4).
      */
@@ -47,7 +50,7 @@ internal object Libre2Expiry {
         return when {
             sensor.pairingLostAt > 0                                -> sensor.pairingLostAt.coerceIn(end, linkEnd)
             !sensor.streamingEnabled || sensor.sensorState !in 1..3 -> end
-            else                                                    -> ((lastGood ?: 0L) + Libre2StoringSensor.SWITCH_AFTER_MS).coerceIn(end, linkEnd)
+            else                                                    -> (maxOf(lastGood ?: 0L, sensor.pairedAt) + Libre2StoringSensor.SWITCH_AFTER_MS).coerceIn(end, linkEnd)
         }
     }
 

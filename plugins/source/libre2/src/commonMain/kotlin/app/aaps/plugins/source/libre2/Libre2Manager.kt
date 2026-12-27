@@ -551,7 +551,8 @@ class Libre2Manager(
             sensorState = scan.sensorState,
             errorSince = old?.errorSince?.takeIf { it > 0 } ?: if (scan.sensorState == Libre2AlertRules.SENSOR_FAILURE) now else 0,
             // A new pairing ends the lost one.
-            pairingLostAt = if (streaming != null) 0 else old?.pairingLostAt ?: 0
+            pairingLostAt = if (streaming != null) 0 else old?.pairingLostAt ?: 0,
+            pairedAt = if (streaming != null) now else old?.pairedAt ?: 0
         )
 
         var result = algorithm.processScan(scan.info, scan.fram, store.loadState(updated), now, updated.start.toInt())
