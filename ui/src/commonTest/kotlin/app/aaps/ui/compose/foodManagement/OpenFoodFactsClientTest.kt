@@ -8,6 +8,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteReadChannel
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,10 +38,10 @@ class OpenFoodFactsClientTest {
                 OpenFoodFactsProduct(
                     name = "Oat drink",
                     brand = "Example",
-                    carbs = 6.2,
-                    sugars = 3.1,
-                    fat = 1.4,
-                    protein = 0.8,
+                    carbs = BigDecimal.parseString("6.2"),
+                    sugars = BigDecimal.parseString("3.1"),
+                    fat = BigDecimal.parseString("1.4"),
+                    protein = BigDecimal.parseString("0.8"),
                     energy = 180.0,
                     energyKcal = 43.0
                 )
@@ -98,7 +99,7 @@ class OpenFoodFactsClientTest {
                 OpenFoodFactsProduct(
                     name = "BARILLA CAPELLINI 500g",
                     brand = "Barilla, Barilla Classic",
-                    carbs = 71.0,
+                    carbs = BigDecimal.fromInt(71),
                     sugars = null,
                     fat = null,
                     protein = null,
@@ -142,10 +143,10 @@ class OpenFoodFactsClientTest {
                 OpenFoodFactsProduct(
                     name = "Prince",
                     brand = "LU, Prince",
-                    carbs = 69.0,
-                    sugars = 32.0,
-                    fat = 17.0,
-                    protein = 6.3,
+                    carbs = BigDecimal.fromInt(69),
+                    sugars = BigDecimal.fromInt(32),
+                    fat = BigDecimal.fromInt(17),
+                    protein = BigDecimal.parseString("6.3"),
                     energy = 1962.0,
                     energyKcal = 467.0
                 )

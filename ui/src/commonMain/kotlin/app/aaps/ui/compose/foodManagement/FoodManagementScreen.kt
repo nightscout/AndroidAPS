@@ -68,6 +68,7 @@ import app.aaps.core.ui.compose.dialogs.RecordRemovalDialog
 import app.aaps.core.ui.compose.icons.IcCalculator
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -325,15 +326,19 @@ private fun FoodItem(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = stringResource(InterfacesStrings.format_carbs, food.carbs),
+                    text = stringResource(
+                        CoreUiStrings.value_with_unit,
+                        food.carbs.toStringExpanded().removeSuffix(".0"),
+                        stringResource(CoreUiStrings.units_grams)
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 val extras = buildList {
                     // F and P were never translated; only the separator and the unit are.
                     val grams = stringResource(CoreUiStrings.units_grams)
-                    food.fat?.let { if (it > 0) add(stringResource(InterfacesStrings.confirmation_line, "F", stringResource(CoreUiStrings.value_with_unit, it.toString(), grams))) }
-                    food.protein?.let { if (it > 0) add(stringResource(InterfacesStrings.confirmation_line, "P", stringResource(CoreUiStrings.value_with_unit, it.toString(), grams))) }
+                    food.fat?.let { if (it.compareTo(BigDecimal.fromInt(0)) > 0) add(stringResource(InterfacesStrings.confirmation_line, "F", stringResource(CoreUiStrings.value_with_unit, it.toStringExpanded().removeSuffix(".0"), grams))) }
+                    food.protein?.let { if (it.compareTo(BigDecimal.fromInt(0)) > 0) add(stringResource(InterfacesStrings.confirmation_line, "P", stringResource(CoreUiStrings.value_with_unit, it.toStringExpanded().removeSuffix(".0"), grams))) }
                     food.energy?.let { if (it > 0) add(stringResource(CoreUiStrings.value_with_unit, it.toString(), "kJ")) }
                 }
                 if (extras.isNotEmpty()) {
@@ -462,7 +467,7 @@ internal fun FoodEditorContent(
                 label = { Text(stringResource(CoreUiStrings.label_carbs_g)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
             OutlinedTextField(
                 value = state.editorSugars,
@@ -470,7 +475,7 @@ internal fun FoodEditorContent(
                 label = { Text(stringResource(CoreUiStrings.label_sugars_g)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
         }
 
@@ -481,7 +486,7 @@ internal fun FoodEditorContent(
                 label = { Text(stringResource(CoreUiStrings.label_fat_g)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
             OutlinedTextField(
                 value = state.editorProtein,
@@ -489,7 +494,7 @@ internal fun FoodEditorContent(
                 label = { Text(stringResource(CoreUiStrings.label_protein_g)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
         }
 

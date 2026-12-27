@@ -31,6 +31,7 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import app.aaps.core.interfaces.source.XDripSource
 import app.aaps.core.interfaces.sync.XDripBroadcast
 import app.aaps.core.interfaces.utils.DateUtil
@@ -415,9 +416,9 @@ class MasterRecordWriter(
     private fun notHaveFoodText(save: BatchAction.FoodSave): String = rh.gs(CoreUiStrings.food_not_on_master, save.name)
 
     /** "Food: name" and "Carbs: amount" for one food. */
-    private fun foodLines(name: String, carbs: Int): List<ConfirmationLine> = listOf(
+    private fun foodLines(name: String, carbs: BigDecimal): List<ConfirmationLine> = listOf(
         ConfirmationLine(ConfirmationRole.PRIMARY, line(CoreUiStrings.food_management, name)),
-        ConfirmationLine(ConfirmationRole.NORMAL, line(InterfacesStrings.carbs, rh.gs(InterfacesStrings.format_carbs, carbs)))
+        ConfirmationLine(ConfirmationRole.NORMAL, line(InterfacesStrings.carbs, rh.gs(CoreUiStrings.value_with_unit, carbs.toStringExpanded().removeSuffix(".0"), rh.gs(CoreUiStrings.units_grams))))
     )
 
     // ----- Calibration -----

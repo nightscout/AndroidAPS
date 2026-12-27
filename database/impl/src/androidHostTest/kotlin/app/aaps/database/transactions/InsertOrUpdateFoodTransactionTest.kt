@@ -4,6 +4,7 @@ import app.aaps.database.DelegatedAppDatabase
 import app.aaps.database.daos.FoodDao
 import app.aaps.database.entities.Food
 import app.aaps.database.entities.embedments.InterfaceIDs
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -28,7 +29,7 @@ class InsertOrUpdateFoodTransactionTest {
 
     @Test
     fun `inserts new food when id not found`() = runTest {
-        val food = createFood(id = 1, name = "Apple", carbs = 15)
+        val food = createFood(id = 1, name = "Apple", carbs = BigDecimal.fromInt(15))
 
         whenever(foodDao.findById(1)).thenReturn(null)
 
@@ -46,8 +47,8 @@ class InsertOrUpdateFoodTransactionTest {
 
     @Test
     fun `updates existing food when id found`() = runTest {
-        val food = createFood(id = 1, name = "Apple", carbs = 20)
-        val existing = createFood(id = 1, name = "Apple", carbs = 15)
+        val food = createFood(id = 1, name = "Apple", carbs = BigDecimal.fromInt(20))
+        val existing = createFood(id = 1, name = "Apple", carbs = BigDecimal.fromInt(15))
 
         whenever(foodDao.findById(1)).thenReturn(existing)
 
@@ -65,8 +66,8 @@ class InsertOrUpdateFoodTransactionTest {
 
     @Test
     fun `updates food carbs value`() = runTest {
-        val existing = createFood(id = 1, name = "Banana", carbs = 25)
-        val updated = createFood(id = 1, name = "Banana", carbs = 30)
+        val existing = createFood(id = 1, name = "Banana", carbs = BigDecimal.fromInt(25))
+        val updated = createFood(id = 1, name = "Banana", carbs = BigDecimal.parseString("30.9"))
 
         whenever(foodDao.findById(1)).thenReturn(existing)
 
@@ -75,12 +76,12 @@ class InsertOrUpdateFoodTransactionTest {
         val result = transaction.run()
 
         assertThat(result.updated).hasSize(1)
-        assertThat(result.updated[0].carbs).isEqualTo(30)
+        assertThat(result.updated[0].carbs.toStringExpanded()).isEqualTo("30.9")
     }
 
     @Test
     fun `inserts invalid food`() = runTest {
-        val food = createFood(id = 1, name = "Test", carbs = 10, isValid = false)
+        val food = createFood(id = 1, name = "Test", carbs = BigDecimal.fromInt(10), isValid = false)
 
         whenever(foodDao.findById(1)).thenReturn(null)
 
@@ -95,7 +96,7 @@ class InsertOrUpdateFoodTransactionTest {
     private fun createFood(
         id: Long,
         name: String,
-        carbs: Int,
+        carbs: BigDecimal,
         isValid: Boolean = true
     ): Food = Food(
         name = name,
@@ -103,8 +104,8 @@ class InsertOrUpdateFoodTransactionTest {
         subCategory = "Test",
         portion = 100.0,
         carbs = carbs,
-        fat = 0,
-        protein = 0,
+        fat = BigDecimal.fromInt(0),
+        protein = BigDecimal.fromInt(0),
         energy = 0,
         unit = "g",
         gi = null,

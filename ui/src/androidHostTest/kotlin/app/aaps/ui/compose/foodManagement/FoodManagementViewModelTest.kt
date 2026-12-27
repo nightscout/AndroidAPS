@@ -1,6 +1,7 @@
 package app.aaps.ui.compose.foodManagement
 
 import app.aaps.core.data.model.FD
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.bolus.BatchAction
@@ -163,6 +164,28 @@ internal class FoodManagementViewModelTest {
     }
 
     @Test
+    fun `opening a food keeps decimal nutrient values in the editor`() {
+        build(client = false)
+        sut.openEditor(
+            FD(
+                id = 4,
+                name = "Apple",
+                portion = 100.0,
+                carbs = BigDecimal.parseString("30.9"),
+                sugars = BigDecimal.parseString("57.5"),
+                fat = BigDecimal.parseString("10.6"),
+                protein = BigDecimal.parseString("1.2")
+            )
+        )
+
+        val state = sut.uiState.value
+        assertThat(state.editorCarbs).isEqualTo("30.9")
+        assertThat(state.editorSugars).isEqualTo("57.5")
+        assertThat(state.editorFat).isEqualTo("10.6")
+        assertThat(state.editorProtein).isEqualTo("1.2")
+    }
+
+    @Test
     fun `openEditor with null resets editor fields to defaults and shows editor`() {
         build(client = false)
         sut.updateEditorName("stale")
@@ -184,9 +207,9 @@ internal class FoodManagementViewModelTest {
                 OpenFoodFactsProduct(
                     name = "Oat drink",
                     brand = null,
-                    carbs = 6.7,
+                    carbs = BigDecimal.parseString("6.7"),
                     sugars = null,
-                    fat = 1.4,
+                    fat = BigDecimal.parseString("1.4"),
                     protein = null,
                     energy = 180.0,
                     energyKcal = null
@@ -205,9 +228,9 @@ internal class FoodManagementViewModelTest {
         val state = sut.uiState.value
         assertThat(state.editorName).isEqualTo("Oat drink")
         assertThat(state.editorBrand).isEqualTo("User brand")
-        assertThat(state.editorCarbs).isEqualTo("7")
+        assertThat(state.editorCarbs).isEqualTo("6.7")
         assertThat(state.editorSugars).isEqualTo("2")
-        assertThat(state.editorFat).isEqualTo("1")
+        assertThat(state.editorFat).isEqualTo("1.4")
         assertThat(state.editorProtein).isEmpty()
         assertThat(state.editorEnergy).isEqualTo("180")
         assertThat(state.editorEnergyKcal).isEmpty()
@@ -271,7 +294,7 @@ internal class FoodManagementViewModelTest {
     fun `barcode lookup is ignored when the editor is editing an existing food`() = runBlocking<Unit> {
         build(client = false)
         runPending()
-        sut.openEditor(FD(id = 3, name = "Oat drink", portion = 100.0, carbs = 6))
+        sut.openEditor(FD(id = 3, name = "Oat drink", portion = 100.0, carbs = BigDecimal.fromInt(6)))
 
         sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Scanned("12345678"))
         runPending()
@@ -352,11 +375,22 @@ internal class FoodManagementViewModelTest {
         whenever(batchExecutor.commit(eq(7L), eq(Sources.Food), any(), any())).thenReturn(ActionProgress.Applied)
         build(client = true)
         runPending()
-        val food = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, gi = 2, ids = IDs(nightscoutId = "f1"))
+        val food = FD(
+            id = 3,
+            name = "Apple",
+            portion = 100.0,
+            carbs = BigDecimal.parseString("12.3"),
+            sugars = BigDecimal.parseString("5.1"),
+            fat = BigDecimal.parseString("1.2"),
+            protein = BigDecimal.parseString("2.3"),
+            gi = 2,
+            ids = IDs(nightscoutId = "f1")
+        )
         sut.openEditor(food)
-        sut.updateEditorCarbs("14")
-        sut.updateEditorSugars("6")
-        sut.updateEditorFat("")
+        sut.updateEditorCarbs("14.3")
+        sut.updateEditorSugars("6.2")
+        sut.updateEditorFat("10.6")
+        sut.updateEditorProtein("57.5")
 
         sut.saveFood()
         runPending()
@@ -365,9 +399,10 @@ internal class FoodManagementViewModelTest {
         verify(batchExecutor).prepare(captor.capture(), eq(Sources.Food), eq("Edit Food"))
         val save = captor.firstValue.single() as BatchAction.FoodSave
         assertThat(save.food).isEqualTo(BatchAction.Remove.Ref(nsId = "f1", localId = 3))
-        assertThat(save.carbs).isEqualTo(14)
-        assertThat(save.sugars).isEqualTo(6)
-        assertThat(save.fat).isNull()
+        assertThat(save.carbs.toStringExpanded()).isEqualTo("14.3")
+        assertThat(save.sugars?.toStringExpanded()).isEqualTo("6.2")
+        assertThat(save.fat?.toStringExpanded()).isEqualTo("10.6")
+        assertThat(save.protein?.toStringExpanded()).isEqualTo("57.5")
         verify(persistenceLayer, never()).insertOrUpdateFood(any())
         assertThat(sut.uiState.value.showEditor).isFalse()
         assertThat(sut.uiState.value.isSaving).isFalse()
@@ -407,7 +442,7 @@ internal class FoodManagementViewModelTest {
         whenever(batchExecutor.prepare(any(), eq(Sources.Food), any())).thenReturn(ActionProgress.Prepared(id = 9))
         build(client = false)
         runPending()
-        sut.openEditor(FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, ids = IDs(nightscoutId = "f1")))
+        sut.openEditor(FD(id = 3, name = "Apple", portion = 100.0, carbs = BigDecimal.fromInt(12), ids = IDs(nightscoutId = "f1")))
 
         sut.deleteAndCloseEditor()
         runPending()
@@ -423,31 +458,32 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `gram food scales from configured portion`() {
-        val food = FD(id = 1, name = "Juice", portion = 100.0, unit = "g", carbs = 12)
+        val food = FD(id = 1, name = "Juice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12))
 
-        assertThat(FoodCalculator().calculateCarbs(food, "50")).isWithin(0.0001).of(6.0)
+        assertThat(FoodCalculator().calculateCarbs(food, "50").compareTo(BigDecimal.fromInt(6))).isEqualTo(0)
     }
 
     @Test
     fun `piece food scales from configured portion`() {
-        val food = FD(id = 1, name = "Apple", portion = 2.0, unit = "pcs", carbs = 12)
+        val food = FD(id = 1, name = "Apple", portion = 2.0, unit = "pcs", carbs = BigDecimal.fromInt(12))
 
-        assertThat(FoodCalculator().calculateCarbs(food, "1")).isWithin(0.0001).of(6.0)
+        assertThat(FoodCalculator().calculateCarbs(food, "1").compareTo(BigDecimal.fromInt(6))).isEqualTo(0)
     }
 
     @Test
     fun `unsupported unit and zero portion contribute zero`() {
-        val unsupported = FD(id = 1, name = "Milk", portion = 250.0, unit = "ml", carbs = 12)
-        val zeroPortion = FD(id = 2, name = "Bread", portion = 0.0, unit = "g", carbs = 12)
+        val unsupported = FD(id = 1, name = "Milk", portion = 250.0, unit = "ml", carbs = BigDecimal.fromInt(12))
+        val zeroPortion = FD(id = 2, name = "Bread", portion = 0.0, unit = "g", carbs = BigDecimal.fromInt(12))
 
-        assertThat(FoodCalculator().calculateCarbs(unsupported, "100")).isZero()
-        assertThat(FoodCalculator().calculateCarbs(zeroPortion, "100")).isZero()
+        assertThat(FoodCalculator().calculateCarbs(unsupported, "100").compareTo(BigDecimal.fromInt(0))).isEqualTo(0)
+        assertThat(FoodCalculator().calculateCarbs(zeroPortion, "100").compareTo(BigDecimal.fromInt(0))).isEqualTo(0)
     }
 
     @Test
     fun `new gram and piece entries use their defaults`() {
-        val gram = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
-        val piece = FD(id = 2, name = "Cookie", portion = 2.0, unit = "pcs", carbs = 12)
+        build(client = false)
+        val gram = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12))
+        val piece = FD(id = 2, name = "Cookie", portion = 2.0, unit = "pcs", carbs = BigDecimal.fromInt(12))
 
         sut.openCalculator(gram)
         assertThat(sut.uiState.value.calculatorEntries.single().quantityText).isEqualTo("0")
@@ -459,8 +495,9 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `quantity removal and total updates are transient`() {
-        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
-        val second = FD(id = 2, name = "Apple", portion = 2.0, unit = "pcs", carbs = 12)
+        build(client = false)
+        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12))
+        val second = FD(id = 2, name = "Apple", portion = 2.0, unit = "pcs", carbs = BigDecimal.fromInt(12))
 
         sut.openCalculator(first)
         sut.updateCalculatorQuantity(first.id, "50")
@@ -480,8 +517,8 @@ internal class FoodManagementViewModelTest {
     @Test
     fun `final sum is rounded half up once`() {
         val entries = listOf(
-            FoodCalculatorEntry(FD(id = 1, name = "One", portion = 1.0, unit = "g", carbs = 104), "1", 10.4),
-            FoodCalculatorEntry(FD(id = 2, name = "Two", portion = 1.0, unit = "g", carbs = 105), "1", 10.5)
+            FoodCalculatorEntry(FD(id = 1, name = "One", portion = 1.0, unit = "g", carbs = BigDecimal.fromInt(104)), "1", BigDecimal.parseString("10.4")),
+            FoodCalculatorEntry(FD(id = 2, name = "Two", portion = 1.0, unit = "g", carbs = BigDecimal.fromInt(105)), "1", BigDecimal.parseString("10.5"))
         )
 
         assertThat(FoodCalculator().totalCarbs(entries)).isEqualTo(21)
@@ -489,7 +526,8 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `continue sends rounded total and selected food notes`() {
-        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        build(client = false)
+        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12))
         sut.openCalculator(first)
         sut.updateCalculatorQuantity(first.id, "50")
         var navigatedCarbs = -1
@@ -507,7 +545,8 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `close calculator removes transient state`() {
-        sut.openCalculator(FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12))
+        build(client = false)
+        sut.openCalculator(FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12)))
         sut.closeCalculator()
 
         assertThat(sut.uiState.value.showCalculator).isFalse()
@@ -518,8 +557,9 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `return to food list preserves entries and lets another food be added`() {
-        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
-        val second = FD(id = 2, name = "Apple", portion = 2.0, unit = "pcs", carbs = 12)
+        build(client = false)
+        val first = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12))
+        val second = FD(id = 2, name = "Apple", portion = 2.0, unit = "pcs", carbs = BigDecimal.fromInt(12))
 
         sut.openCalculator(first)
         sut.updateCalculatorQuantity(first.id, "50")
@@ -540,7 +580,8 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `collapsed calculator reopens with selected foods and quantities`() {
-        val food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        build(client = false)
+        val food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12))
         sut.openCalculator(food)
         sut.updateCalculatorQuantity(food.id, "50")
         sut.returnToFoodList()
@@ -556,7 +597,8 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `opening the same food again keeps its quantity`() {
-        val food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12)
+        build(client = false)
+        val food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12))
 
         sut.openCalculator(food)
         sut.updateCalculatorQuantity(food.id, "75")

@@ -2,13 +2,15 @@ package app.aaps.ui.compose.foodManagement
 
 import androidx.compose.runtime.Immutable
 import app.aaps.core.data.model.FD
-import kotlin.math.floor
+import app.aaps.core.data.model.toFoodDecimalOrNull
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.ionspin.kotlin.bignum.decimal.RoundingMode
 
 @Immutable
 data class FoodCalculatorEntry(
     val food: FD,
     val quantityText: String,
-    val rawCarbs: Double,
+    val rawCarbs: BigDecimal,
 )
 
 class FoodCalculator {
@@ -35,16 +37,20 @@ class FoodCalculator {
     fun removeFood(entries: List<FoodCalculatorEntry>, foodId: Long): List<FoodCalculatorEntry> =
         entries.filterNot { it.food.id == foodId }
 
-    fun calculateCarbs(food: FD, quantityText: String): Double {
-        val quantity = quantityText.toDoubleOrNull() ?: return 0.0
-        if (quantity < 0.0 || food.portion <= 0.0) return 0.0
-        return (quantity * food.carbs / food.portion)
+    fun calculateCarbs(food: FD, quantityText: String): BigDecimal {
+        val quantity = quantityText.toFoodDecimalOrNull() ?: return BigDecimal.fromInt(0)
+        val unit = food.unit.trim().lowercase()
+        if (unit != "g" && unit != "pcs" || quantity.compareTo(BigDecimal.fromInt(0)) < 0 || food.portion <= 0.0) {
+            return BigDecimal.fromInt(0)
+        }
+        val portion = food.portion.toString().toFoodDecimalOrNull() ?: return BigDecimal.fromInt(0)
+        return (quantity * food.carbs).divide(portion)
     }
 
     fun totalCarbs(entries: List<FoodCalculatorEntry>): Int {
-        val sum = entries.sumOf { it.rawCarbs }
-        if (sum <= 0.0) return 0
-        return floor(sum + 0.5).toInt()
+        val sum = entries.fold(BigDecimal.fromInt(0)) { total, entry -> total + entry.rawCarbs }
+        if (sum.compareTo(BigDecimal.fromInt(0)) <= 0) return 0
+        return sum.roundToDigitPositionAfterDecimalPoint(0, RoundingMode.ROUND_HALF_CEILING).toStringExpanded().toInt()
     }
 
     fun wizardNotes(entries: List<FoodCalculatorEntry>): String =
@@ -63,11 +69,7 @@ class FoodCalculator {
 
     companion object {
 
-        fun formatCarbs(value: Double): String {
-            val tenths = floor(value * 10.0 + 0.5).toLong()
-            val whole = tenths / 10
-            val fraction = tenths % 10
-            return if (fraction == 0L) whole.toString() else "$whole.$fraction"
-        }
+        fun formatCarbs(value: BigDecimal): String =
+            value.roundToDigitPositionAfterDecimalPoint(1, RoundingMode.ROUND_HALF_CEILING).toStringExpanded().removeSuffix(".0")
     }
 }

@@ -3,7 +3,10 @@ package app.aaps.core.nssdk.mapper
 import app.aaps.core.nssdk.localmodel.food.NSFood
 import app.aaps.core.nssdk.nsSdkJson
 import app.aaps.core.nssdk.remotemodel.RemoteFood
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -56,6 +59,7 @@ internal fun RemoteFood.toNSFood(): NSFood? {
  * its other fixed fields, see `NightscoutApi.updateFood`. A value that was removed is sent as null, because a
  * missing field keeps the old value. No category is "", as the Nightscout food editor writes it.
  */
+@OptIn(ExperimentalSerializationApi::class)
 internal fun NSFood.toFoodChanges(): JsonObject = buildJsonObject {
     put("name", name)
     put("brand", brand)
@@ -63,10 +67,10 @@ internal fun NSFood.toFoodChanges(): JsonObject = buildJsonObject {
     put("subcategory", subCategory.orEmpty())
     put("unit", unit)
     put("portion", portion)
-    put("carbs", carbs)
-    put("sugars", sugars)
-    put("fat", fat)
-    put("protein", protein)
+    put("carbs", JsonUnquotedLiteral(carbs.toStringExpanded()))
+    put("sugars", sugars?.let { JsonUnquotedLiteral(it.toStringExpanded()) } ?: JsonNull)
+    put("fat", fat?.let { JsonUnquotedLiteral(it.toStringExpanded()) } ?: JsonNull)
+    put("protein", protein?.let { JsonUnquotedLiteral(it.toStringExpanded()) } ?: JsonNull)
     put("energy", energy)
     put("energyKcal", energyKcal)
     put("barcode", barcode)

@@ -4,6 +4,7 @@ import app.aaps.core.data.model.FD
 import app.aaps.core.data.model.IDs
 import app.aaps.database.entities.Food
 import app.aaps.database.entities.embedments.InterfaceIDs
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,10 +33,10 @@ internal class FoodExtensionTest {
             category = "drinks",
             subCategory = "fruit",
             portion = 250.0,
-            carbs = 12,
-            sugars = 8,
-            fat = 4,
-            protein = 5,
+            carbs = BigDecimal.parseString("12.3"),
+            sugars = BigDecimal.parseString("8.4"),
+            fat = BigDecimal.parseString("4.6"),
+            protein = BigDecimal.parseString("5.7"),
             energy = 600,
             unit = "ml",
             gi = 40
@@ -61,10 +62,10 @@ internal class FoodExtensionTest {
             category = "fruit",
             subCategory = "green",
             portion = 100.0,
-            carbs = 14,
-            sugars = 9,
-            fat = 1,
-            protein = 2,
+            carbs = BigDecimal.parseString("14.3"),
+            sugars = BigDecimal.parseString("9.1"),
+            fat = BigDecimal.parseString("1.2"),
+            protein = BigDecimal.parseString("2.5"),
             energy = 300,
             unit = "g",
             gi = 38
@@ -88,10 +89,10 @@ internal class FoodExtensionTest {
         assertEquals("drinks", back.category)
         assertEquals("fruit", back.subCategory)
         assertEquals(250.0, back.portion)
-        assertEquals(12, back.carbs)
-        assertEquals(8, back.sugars)
-        assertEquals(4, back.fat)
-        assertEquals(5, back.protein)
+        assertEquals(0, back.carbs.compareTo(BigDecimal.parseString("12.3")))
+        assertTrue(back.sugars?.compareTo(BigDecimal.parseString("8.4")) == 0)
+        assertTrue(back.fat?.compareTo(BigDecimal.parseString("4.6")) == 0)
+        assertTrue(back.protein?.compareTo(BigDecimal.parseString("5.7")) == 0)
         assertEquals(600, back.energy)
         assertEquals("ml", back.unit)
         assertEquals(40, back.gi)
@@ -122,10 +123,10 @@ internal class FoodExtensionTest {
         assertEquals("fruit", back.category)
         assertEquals("green", back.subCategory)
         assertEquals(100.0, back.portion)
-        assertEquals(14, back.carbs)
-        assertEquals(9, back.sugars)
-        assertEquals(1, back.fat)
-        assertEquals(2, back.protein)
+        assertEquals(0, back.carbs.compareTo(BigDecimal.parseString("14.3")))
+        assertTrue(back.sugars?.compareTo(BigDecimal.parseString("9.1")) == 0)
+        assertTrue(back.fat?.compareTo(BigDecimal.parseString("1.2")) == 0)
+        assertTrue(back.protein?.compareTo(BigDecimal.parseString("2.5")) == 0)
         assertEquals(300, back.energy)
         assertEquals("g", back.unit)
         assertEquals(38, back.gi)
@@ -145,7 +146,7 @@ internal class FoodExtensionTest {
             id = 5L,
             name = "water",
             portion = 500.0,
-            carbs = 0
+            carbs = BigDecimal.parseString("0")
         )
         val back = original.toDb().fromDb()
 

@@ -1,5 +1,7 @@
 package app.aaps.core.nssdk.localmodel.clientcontrol
 
+import app.aaps.core.nssdk.remotemodel.FoodDecimalSerializer
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -300,7 +302,16 @@ data class BatchActionDto(
     val energy: Int? = null,
     val energyKcal: Int? = null,
     val foodBarcode: String? = null,
-    val sugars: Int? = null
+    val sugars: Int? = null,
+    // The integer food values keep old clients compatible; decimal values take precedence when present.
+    @Serializable(with = FoodDecimalSerializer::class)
+    val foodCarbs: BigDecimal? = null,
+    @Serializable(with = FoodDecimalSerializer::class)
+    val foodFat: BigDecimal? = null,
+    @Serializable(with = FoodDecimalSerializer::class)
+    val foodProtein: BigDecimal? = null,
+    @Serializable(with = FoodDecimalSerializer::class)
+    val foodSugars: BigDecimal? = null
 ) {
 
     companion object {

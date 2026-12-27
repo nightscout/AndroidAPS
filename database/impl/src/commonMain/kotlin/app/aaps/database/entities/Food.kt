@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.aaps.database.entities.embedments.InterfaceIDs
 import app.aaps.database.entities.interfaces.TraceableDBEntry
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 
 @Entity(
     tableName = TABLE_FOODS,
@@ -38,10 +39,10 @@ data class Food(
     // means 250ml of juice has 12g of carbs
 
     var portion: Double, // common portion in "units"
-    var carbs: Int, // in grams
-    var sugars: Int? = null, // in grams
-    var fat: Int? = null, // in grams
-    var protein: Int? = null, // in grams
+    var carbs: BigDecimal, // in grams
+    var sugars: BigDecimal? = null, // in grams
+    var fat: BigDecimal? = null, // in grams
+    var protein: BigDecimal? = null, // in grams
     var energy: Int? = null, // in kJ
     var energyKcal: Int? = null, // in kcal
     var barcode: String? = null,
@@ -53,10 +54,10 @@ data class Food(
     fun contentEqualsTo(other: Food): Boolean {
         if (isValid != other.isValid) return false
         if (portion != other.portion) return false
-        if (carbs != other.carbs) return false
-        if (sugars != other.sugars) return false
-        if (fat != other.fat) return false
-        if (protein != other.protein) return false
+        if (!carbs.numericallyEquals(other.carbs)) return false
+        if (!sugars.numericallyEquals(other.sugars)) return false
+        if (!fat.numericallyEquals(other.fat)) return false
+        if (!protein.numericallyEquals(other.protein)) return false
         if (energy != other.energy) return false
         if (energyKcal != other.energyKcal) return false
         if (barcode != other.barcode) return false
@@ -67,6 +68,13 @@ data class Food(
         if (subCategory != other.subCategory) return false
         return unit == other.unit
     }
+
+    private fun BigDecimal?.numericallyEquals(other: BigDecimal?): Boolean =
+        when {
+            this == null -> other == null
+            other == null -> false
+            else -> compareTo(other) == 0
+        }
 
     fun copyFrom(other: Food) {
         isValid = other.isValid

@@ -32,6 +32,7 @@ import app.aaps.core.nssdk.localmodel.treatment.NSTemporaryBasal
 import app.aaps.core.nssdk.localmodel.treatment.NSTemporaryTarget
 import app.aaps.core.nssdk.localmodel.treatment.NSTreatment
 import app.aaps.core.nssdk.mapper.toNSTreatment
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import app.aaps.plugins.sync.nsclientV3.extensions.toNSBolusWizard
 import app.aaps.plugins.sync.nsclientV3.extensions.toNSTherapyEvent
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -1214,7 +1215,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
                 identifier = "food_id_1",
                 date = foodTime,
                 isValid = true,
-                carbs = 30,
+                carbs = BigDecimal.parseString("30.5"),
                 name = "sandwich",
                 portion = 1.0,
                 unit = "piece"
@@ -1223,7 +1224,7 @@ class NsIncomingDataProcessorTest : TestBaseWithProfile() {
 
         processor.processFood(foodList)
         verify(storeDataForDb).addToFoods(argThat {
-            this.size == 1 && this[0].carbs == 30 && this[0].name == "sandwich"
+            this.size == 1 && this[0].carbs.compareTo(BigDecimal.parseString("30.5")) == 0 && this[0].name == "sandwich"
         })
     }
 

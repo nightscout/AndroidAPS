@@ -1,8 +1,10 @@
 package app.aaps.ui.compose.foodManagement
 
+import app.aaps.core.data.model.toFoodDecimalOrNull
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -98,10 +100,10 @@ class OpenFoodFactsClient internal constructor(
         val details = OpenFoodFactsProduct(
             name = productName,
             brand = brand,
-            carbs = nutrition?.number("carbohydrates") ?: nutriments?.number("carbohydrates_100g"),
-            sugars = nutrition?.number("sugars") ?: nutriments?.number("sugars_100g"),
-            fat = nutrition?.number("fat") ?: nutriments?.number("fat_100g"),
-            protein = nutrition?.number("proteins") ?: nutriments?.number("proteins_100g"),
+            carbs = nutrition?.decimalNumber("carbohydrates") ?: nutriments?.decimalNumber("carbohydrates_100g"),
+            sugars = nutrition?.decimalNumber("sugars") ?: nutriments?.decimalNumber("sugars_100g"),
+            fat = nutrition?.decimalNumber("fat") ?: nutriments?.decimalNumber("fat_100g"),
+            protein = nutrition?.decimalNumber("proteins") ?: nutriments?.decimalNumber("proteins_100g"),
             energy = nutrition?.number("energy-kj") ?: nutriments?.number("energy-kj_100g"),
             energyKcal = nutrition?.number("energy-kcal") ?: nutriments?.number("energy-kcal_100g")
         )
@@ -130,6 +132,12 @@ class OpenFoodFactsClient internal constructor(
         return primitive?.doubleOrNull?.takeIf(Double::isFinite)
     }
 
+    private fun JsonObject.decimalNumber(key: String): BigDecimal? {
+        val value = this[key]
+        val primitive = (value as? JsonObject)?.get("value") as? JsonPrimitive ?: value as? JsonPrimitive
+        return primitive?.contentOrNull?.toFoodDecimalOrNull()
+    }
+
     private fun OpenFoodFactsProduct.hasFoodData(): Boolean =
         name != null || brand != null || carbs != null
 
@@ -145,10 +153,10 @@ class OpenFoodFactsClient internal constructor(
 internal data class OpenFoodFactsProduct(
     val name: String?,
     val brand: String?,
-    val carbs: Double?,
-    val sugars: Double?,
-    val fat: Double?,
-    val protein: Double?,
+    val carbs: BigDecimal?,
+    val sugars: BigDecimal?,
+    val fat: BigDecimal?,
+    val protein: BigDecimal?,
     val energy: Double?,
     val energyKcal: Double?,
 )

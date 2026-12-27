@@ -8,6 +8,8 @@ import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.nssdk.localmodel.clientcontrol.BatchActionDto
 import app.aaps.core.objects.extensions.fromJsonObject
 import app.aaps.core.objects.extensions.toJsonObject
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -86,10 +88,17 @@ internal fun BatchAction.toDto(): BatchActionDto = when (this) {
     is BatchAction.FoodSave            -> BatchActionDto(
         type = BatchActionDto.TYPE_FOOD_SAVE, nsIds = listOfNotNull(food?.nsId),
         foodName = name, foodBrand = brand, foodCategory = category, foodSubCategory = subCategory, portion = portion, unit = unit,
-        carbs = carbs, fat = fat, protein = protein, energy = energy, energyKcal = energyKcal, sugars = sugars,
+        carbs = carbs.toLegacyFoodInt(), foodCarbs = carbs,
+        fat = fat?.toLegacyFoodInt(), foodFat = fat,
+        protein = protein?.toLegacyFoodInt(), foodProtein = protein,
+        energy = energy, energyKcal = energyKcal,
+        sugars = sugars?.toLegacyFoodInt(), foodSugars = sugars,
         foodBarcode = barcode
     )
 }
+
+private fun BigDecimal.toLegacyFoodInt(): Int =
+    roundToDigitPositionAfterDecimalPoint(0, RoundingMode.ROUND_HALF_CEILING).toStringExpanded().toInt()
 
 /** Upper bound for [BatchActionDto.localOnlyCount] on the master side. */
 private const val MAX_LOCAL_ONLY = 10_000
@@ -152,7 +161,9 @@ internal fun BatchActionDto.toDomain(): BatchAction? = when (type) {
         BatchAction.FoodSave(
             food = nsIds.firstOrNull()?.let { BatchAction.Remove.Ref(nsId = it) },
             name = name, brand = foodBrand, category = foodCategory, subCategory = foodSubCategory, portion = portion, unit = unit ?: "g",
-            carbs = carbs, fat = fat, protein = protein, energy = energy, energyKcal = energyKcal, sugars = sugars,
+            carbs = foodCarbs ?: BigDecimal.fromInt(carbs), fat = foodFat ?: fat?.let(BigDecimal::fromInt),
+            protein = foodProtein ?: protein?.let(BigDecimal::fromInt),
+            energy = energy, energyKcal = energyKcal, sugars = foodSugars ?: sugars?.let(BigDecimal::fromInt),
             barcode = foodBarcode
         )
     }

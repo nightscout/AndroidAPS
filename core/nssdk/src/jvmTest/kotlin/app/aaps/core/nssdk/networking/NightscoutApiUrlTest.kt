@@ -1,6 +1,7 @@
 package app.aaps.core.nssdk.networking
 
 import app.aaps.core.nssdk.localmodel.food.NSFood
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import app.aaps.core.nssdk.mapper.toFoodChanges
 import com.google.common.truth.Truth.assertThat
 import io.ktor.client.HttpClient
@@ -167,7 +168,10 @@ class NightscoutApiUrlTest {
      */
     @Test
     fun `a food change is a PATCH of that one food with only the values a user edits`() = runTest {
-        val food = NSFood(date = 1700000000000, identifier = "f1", isValid = true, app = "AAPS", name = "Apple", category = null, portion = 100.0, carbs = 12, sugars = 5, fat = null, gi = 2)
+        val food = NSFood(
+            date = 1700000000000, identifier = "f1", isValid = true, app = "AAPS", name = "Apple", category = null,
+            portion = 100.0, carbs = BigDecimal.parseString("12"), sugars = BigDecimal.parseString("5"), fat = null, gi = 2
+        )
         server.enqueue(MockResponse.Builder().code(200).body("""{}""").build())
 
         api.updateFood(food.toFoodChanges(), "f1")

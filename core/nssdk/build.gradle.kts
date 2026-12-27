@@ -21,6 +21,7 @@ kotlin {
                 api(libs.kotlinx.datetime)
                 api(libs.kotlinx.coroutines.core)
                 api(libs.kotlinx.serialization.json)
+                api(libs.com.ionspin.kotlin.bignum)
                 // The client-control signing and pairing path. Not javax.crypto: a follower on iOS
                 // signs the commands it sends, and javax does not exist there. `optimal` picks each
                 // platform's own implementation - JCA on the JVM, CryptoKit on Apple, OpenSSL 3 on

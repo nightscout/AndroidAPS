@@ -18,6 +18,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.aaps.core.data.model.FD
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import app.aaps.core.interfaces.resources.TextRefIdRegistry
 import app.aaps.core.ui.R as CoreUiR
 import app.aaps.ui.R as UiR
@@ -87,7 +88,7 @@ class FoodEditorContentTest {
             MaterialTheme {
                 FoodEditorContent(
                     state = FoodManagementUiState(
-                        editorFood = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 28)
+                        editorFood = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(28))
                     ),
                     onNameChange = {},
                     onCategoryChange = {},
@@ -119,9 +120,9 @@ class FoodEditorContentTest {
                         showCalculator = true,
                         calculatorEntries = listOf(
                             FoodCalculatorEntry(
-                                food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = 12),
+                                food = FD(id = 1, name = "Rice", portion = 100.0, unit = "g", carbs = BigDecimal.fromInt(12)),
                                 quantityText = "50",
-                                rawCarbs = 6.0
+                                rawCarbs = BigDecimal.fromInt(6)
                             )
                         ),
                         calculatorTotal = 6

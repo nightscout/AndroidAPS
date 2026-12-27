@@ -53,6 +53,7 @@ kotlin {
                 api(project.dependencies.platform(libs.kotlinx.serialization.bom))
                 api(libs.kotlinx.serialization.json)
                 api(libs.androidx.room.runtime)
+                api(libs.com.ionspin.kotlin.bignum)
             }
         }
 

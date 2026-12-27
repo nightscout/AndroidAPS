@@ -4,6 +4,7 @@ import app.aaps.database.DelegatedAppDatabase
 import app.aaps.database.daos.FoodDao
 import app.aaps.database.entities.Food
 import app.aaps.database.entities.embedments.InterfaceIDs
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -182,9 +183,9 @@ class SyncNsFoodTransactionTest {
         category = "Test",
         subCategory = "Test",
         portion = 100.0,
-        carbs = carbs,
-        fat = 0,
-        protein = 0,
+        carbs = BigDecimal.fromInt(carbs),
+        fat = BigDecimal.fromInt(0),
+        protein = BigDecimal.fromInt(0),
         energy = 0,
         unit = "g",
         gi = null,

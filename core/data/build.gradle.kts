@@ -24,6 +24,7 @@ kotlin {
                 api(project.dependencies.platform(libs.kotlinx.serialization.bom))
                 api(libs.kotlinx.serialization.json)
                 api(libs.kotlinx.datetime)
+                api(libs.com.ionspin.kotlin.bignum)
             }
         }
         getByName("commonTest") {

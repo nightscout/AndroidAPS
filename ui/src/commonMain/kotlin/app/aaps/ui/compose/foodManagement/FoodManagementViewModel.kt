@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.FD
+import app.aaps.core.data.model.toFoodDecimalOrNull
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
@@ -20,6 +21,7 @@ import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.clientcontrol.RecordRemoval
 import app.aaps.core.ui.clientcontrol.showActionFailure
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -169,10 +171,10 @@ class FoodManagementViewModel(
                     editorSubCategory = food.subCategory ?: "",
                     editorPortion = food.portion.toString(),
                     editorUnit = food.unit,
-                    editorCarbs = food.carbs.toString(),
-                    editorSugars = food.sugars?.toString() ?: "",
-                    editorFat = food.fat?.toString() ?: "",
-                    editorProtein = food.protein?.toString() ?: "",
+                    editorCarbs = food.carbs.editorValue(),
+                    editorSugars = food.sugars.editorValueOrNull() ?: "",
+                    editorFat = food.fat.editorValueOrNull() ?: "",
+                    editorProtein = food.protein.editorValueOrNull() ?: "",
                     editorEnergy = food.energy?.toString() ?: "",
                     editorEnergyKcal = food.energyKcal?.toString() ?: "",
                     editorBarcode = food.barcode ?: "",
@@ -254,12 +256,12 @@ class FoodManagementViewModel(
                         current.copy(
                             editorName = result.product.name ?: current.editorName,
                             editorBrand = result.product.brand ?: current.editorBrand,
-                            editorCarbs = result.product.carbs.editorValue() ?: current.editorCarbs,
-                            editorSugars = result.product.sugars.editorValue() ?: current.editorSugars,
-                            editorFat = result.product.fat.editorValue() ?: current.editorFat,
-                            editorProtein = result.product.protein.editorValue() ?: current.editorProtein,
-                            editorEnergy = result.product.energy.editorValue() ?: current.editorEnergy,
-                            editorEnergyKcal = result.product.energyKcal.editorValue() ?: current.editorEnergyKcal,
+                            editorCarbs = result.product.carbs.editorValueOrNull() ?: current.editorCarbs,
+                            editorSugars = result.product.sugars.editorValueOrNull() ?: current.editorSugars,
+                            editorFat = result.product.fat.editorValueOrNull() ?: current.editorFat,
+                            editorProtein = result.product.protein.editorValueOrNull() ?: current.editorProtein,
+                            editorEnergy = result.product.energy.wholeEditorValue() ?: current.editorEnergy,
+                            editorEnergyKcal = result.product.energyKcal.wholeEditorValue() ?: current.editorEnergyKcal,
                             editorBarcode = code,
                             barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
                             barcodeLookupError = null
@@ -300,7 +302,10 @@ class FoodManagementViewModel(
         }
     }
 
-    private fun Double?.editorValue(): String? = this?.roundToInt()?.toString()
+    private fun BigDecimal.editorValue(): String = toStringExpanded().removeSuffix(".0")
+    private fun BigDecimal?.editorValueOrNull(): String? = this?.editorValue()
+    private fun Double?.wholeEditorValue(): String? = this?.roundToInt()?.toString()
+    private fun String.foodValueOrNull(): BigDecimal? = toFoodDecimalOrNull()
 
     fun updateEditorName(v: String) = _uiState.update { it.copy(editorName = v) }
     fun updateEditorBrand(v: String) = _uiState.update { it.copy(editorBrand = v) }
@@ -336,10 +341,10 @@ class FoodManagementViewModel(
             subCategory = state.editorSubCategory.trim().ifBlank { null },
             portion = state.editorPortion.toDoubleOrNull() ?: 0.0,
             unit = state.editorUnit.trim().ifBlank { "g" },
-            carbs = state.editorCarbs.toIntOrNull() ?: 0,
-            sugars = state.editorSugars.toIntOrNull(),
-            fat = state.editorFat.toIntOrNull(),
-            protein = state.editorProtein.toIntOrNull(),
+            carbs = state.editorCarbs.foodValueOrNull() ?: BigDecimal.fromInt(0),
+            sugars = state.editorSugars.foodValueOrNull(),
+            fat = state.editorFat.foodValueOrNull(),
+            protein = state.editorProtein.foodValueOrNull(),
             energy = state.editorEnergy.toIntOrNull(),
             energyKcal = state.editorEnergyKcal.toIntOrNull(),
             barcode = state.editorBarcode.trim().ifBlank { null },

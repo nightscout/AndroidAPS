@@ -4,6 +4,7 @@ import app.aaps.database.DelegatedAppDatabase
 import app.aaps.database.daos.FoodDao
 import app.aaps.database.entities.Food
 import app.aaps.database.entities.embedments.InterfaceIDs
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -80,7 +81,7 @@ class InvalidateFoodTransactionTest {
         category = "Test",
         subCategory = "Test",
         portion = 100.0,
-        carbs = 50,
+        carbs = BigDecimal.fromInt(50),
         isValid = isValid,
         interfaceIDs_backing = InterfaceIDs()
     ).also { it.id = id }

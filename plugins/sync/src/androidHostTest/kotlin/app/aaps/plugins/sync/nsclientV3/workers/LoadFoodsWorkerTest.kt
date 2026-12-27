@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import app.aaps.core.data.model.FD
 import app.aaps.core.data.model.IDs
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.UserEntryLogger
@@ -75,9 +76,9 @@ internal class LoadFoodsWorkerTest : TestBaseWithProfile() {
         category = "Fruit",
         subCategory = "Fresh",
         portion = 100.0,
-        carbs = 13,
-        fat = 0,
-        protein = 0,
+        carbs = BigDecimal.fromInt(13),
+        fat = BigDecimal.fromInt(0),
+        protein = BigDecimal.fromInt(0),
         energy = 52,
         unit = "g",
         gi = null,
@@ -226,7 +227,8 @@ internal class LoadFoodsWorkerTest : TestBaseWithProfile() {
     /** The foods stored on this phone: one from Nightscout per Nightscout id, and one made here without one. */
     private suspend fun storedFoods(vararg nsIds: String) {
         whenever(persistenceLayer.getFoods()).thenReturn(
-            nsIds.map { FD(name = it, portion = 100.0, carbs = 10, ids = IDs(nightscoutId = it)) } + FD(name = "local", portion = 100.0, carbs = 10)
+            nsIds.map { FD(name = it, portion = 100.0, carbs = BigDecimal.fromInt(10), ids = IDs(nightscoutId = it)) } +
+                FD(name = "local", portion = 100.0, carbs = BigDecimal.fromInt(10))
         )
     }
 

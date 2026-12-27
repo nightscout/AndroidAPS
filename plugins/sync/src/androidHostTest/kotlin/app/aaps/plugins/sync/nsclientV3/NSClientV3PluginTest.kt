@@ -18,6 +18,7 @@ import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
@@ -274,9 +275,9 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             category = "category",
             subCategory = "subcategory",
             portion = 2.0,
-            carbs = 20,
-            fat = 21,
-            protein = 22,
+            carbs = BigDecimal.parseString("20.3"),
+            fat = BigDecimal.parseString("21.4"),
+            protein = BigDecimal.parseString("22.5"),
             energy = 23,
             unit = "g",
             gi = 25,
@@ -613,9 +614,9 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             category = "category",
             subCategory = "subcategory",
             portion = 2.0,
-            carbs = 20,
-            fat = 21,
-            protein = 22,
+            carbs = BigDecimal.parseString("20.3"),
+            fat = BigDecimal.parseString("21.4"),
+            protein = BigDecimal.parseString("22.5"),
             energy = 23,
             unit = "g",
             gi = 25,

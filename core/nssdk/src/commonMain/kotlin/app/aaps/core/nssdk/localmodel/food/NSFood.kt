@@ -1,6 +1,8 @@
 package app.aaps.core.nssdk.localmodel.food
 
 import app.aaps.core.nssdk.localmodel.entry.NsUnits
+import app.aaps.core.nssdk.remotemodel.FoodDecimalSerializer
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -24,10 +26,14 @@ data class NSFood(
     // means 250ml of juice has 12g of carbs
 
     var portion: Double, // common portion in "units"
-    var carbs: Int, // in grams
-    var sugars: Int? = null, // in grams
-    var fat: Int? = null, // in grams
-    var protein: Int? = null, // in grams
+    @Serializable(with = FoodDecimalSerializer::class)
+    var carbs: BigDecimal, // in grams
+    @Serializable(with = FoodDecimalSerializer::class)
+    var sugars: BigDecimal? = null, // in grams
+    @Serializable(with = FoodDecimalSerializer::class)
+    var fat: BigDecimal? = null, // in grams
+    @Serializable(with = FoodDecimalSerializer::class)
+    var protein: BigDecimal? = null, // in grams
     var energy: Int? = null, // in kJ
     var energyKcal: Int? = null, // in kcal
     var barcode: String? = null,

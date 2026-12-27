@@ -39,6 +39,7 @@ kotlin {
             dependencies {
                 api(project(":core:data"))
                 api(project(":core:keys"))
+                api(libs.com.ionspin.kotlin.bignum)
 
                 // project.dependencies.platform, because a Kotlin source set dependency block has no
                 // platform() of its own.

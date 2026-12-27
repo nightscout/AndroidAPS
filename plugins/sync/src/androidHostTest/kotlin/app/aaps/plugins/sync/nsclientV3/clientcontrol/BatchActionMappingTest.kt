@@ -6,6 +6,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.nssdk.localmodel.clientcontrol.BatchActionDto
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -257,7 +258,8 @@ class BatchActionMappingTest {
         // The local id means nothing on the master: only the Nightscout id travels.
         val original = BatchAction.FoodSave(
             food = BatchAction.Remove.Ref(nsId = "f1", localId = 4L), name = "Apple", category = "Fruit", subCategory = null,
-            portion = 150.0, unit = "pcs", carbs = 14, fat = null, protein = 1, energy = 200, sugars = 5
+            portion = 150.0, unit = "pcs", carbs = BigDecimal.parseString("14.3"), fat = null,
+            protein = BigDecimal.parseString("1.5"), energy = 200, sugars = BigDecimal.parseString("5.2")
         )
 
         assertThat(original.toDto().toDomain()).isEqualTo(original.copy(food = BatchAction.Remove.Ref(nsId = "f1")))
@@ -266,11 +268,31 @@ class BatchActionMappingTest {
     @Test
     fun aNewFoodRoundTripsWithoutAReference() {
         val original = BatchAction.FoodSave(
-            food = null, name = "Pear", category = null, subCategory = null, portion = 100.0, unit = "g", carbs = 9,
-            fat = 0, protein = null, energy = null, sugars = 2
+            food = null, name = "Pear", category = null, subCategory = null, portion = 100.0, unit = "g",
+            carbs = BigDecimal.parseString("9.1"), fat = BigDecimal.parseString("0.4"), protein = null, energy = null,
+            sugars = BigDecimal.parseString("2.7")
         )
 
         assertThat(original.toDto().toDomain()).isEqualTo(original)
+    }
+
+    @Test
+    fun aFoodSaveFromAnOlderClientUsesWholeNumberValues() {
+        val fromOlderClient = BatchActionDto(
+            type = BatchActionDto.TYPE_FOOD_SAVE,
+            foodName = "Pear",
+            carbs = 9,
+            fat = 1,
+            protein = 2,
+            sugars = 3
+        )
+
+        val decoded = fromOlderClient.toDomain() as BatchAction.FoodSave
+
+        assertThat(decoded.carbs.toStringExpanded()).isEqualTo("9")
+        assertThat(decoded.fat?.toStringExpanded()).isEqualTo("1")
+        assertThat(decoded.protein?.toStringExpanded()).isEqualTo("2")
+        assertThat(decoded.sugars?.toStringExpanded()).isEqualTo("3")
     }
 
     @Test

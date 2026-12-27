@@ -5,6 +5,7 @@ import app.aaps.core.nssdk.remotemodel.NSResponse
 import app.aaps.core.nssdk.remotemodel.RemoteEntry
 import app.aaps.core.nssdk.remotemodel.RemoteFood
 import com.google.common.truth.Truth.assertThat
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import org.junit.jupiter.api.Test
@@ -44,7 +45,7 @@ class FoodAndEntryToleranceTest {
         val food = nsSdkJson.decodeFromString(RemoteFood.serializer(), json)
         assertThat(food.type).isEqualTo("quickpick")
         assertThat(food.portion).isEqualTo(0.0)
-        assertThat(food.carbs).isEqualTo(0)
+        assertThat(food.carbs.compareTo(BigDecimal.fromInt(0))).isEqualTo(0)
 
         // and the mapper drops it, exactly as it did under Gson
         assertThat(food.toNSFood()).isNull()
@@ -76,7 +77,7 @@ class FoodAndEntryToleranceTest {
         val json = """{"type":"food","name":"Apple","portion":100.0,"carbs":null,"unit":null}"""
 
         val food = nsSdkJson.decodeFromString(RemoteFood.serializer(), json)
-        assertThat(food.carbs).isEqualTo(0)
+        assertThat(food.carbs.compareTo(BigDecimal.fromInt(0))).isEqualTo(0)
         assertThat(food.name).isEqualTo("Apple")
     }
 
@@ -102,20 +103,23 @@ class FoodAndEntryToleranceTest {
 
     /**
      * Another client (the Nightscout food editor, an app that computes values per portion) can write
-     * decimals. AAPS keeps whole numbers: they are rounded, instead of the decode failing.
+     * decimals, including quoted numbers.
      */
     @Test
-    fun `decimal food values are rounded`() {
-        val json = """{"type":"food","name":"Apple","portion":100.0,"carbs":10.5,"sugars":8.4,"fat":12.0,"protein":"0.4","energy":197.6,"gi":40.2,"unit":"g"}"""
+    fun `decimal food values are kept`() {
+        val json = """{"type":"food","name":"Apple","portion":100.0,"carbs":10.1234567890123456789,"sugars":8.4,"fat":12.0,"protein":"0.4","energy":197.6,"gi":40.2,"unit":"g"}"""
 
-        val food = nsSdkJson.decodeFromString(RemoteFood.serializer(), json).toNSFood()!!
+        val remoteFood = nsSdkJson.decodeFromString(RemoteFood.serializer(), json)
+        val food = remoteFood.toNSFood()!!
 
-        assertThat(food.carbs).isEqualTo(11)
-        assertThat(food.sugars).isEqualTo(8)
-        assertThat(food.fat).isEqualTo(12)
-        assertThat(food.protein).isEqualTo(0)
+        assertThat(food.carbs.toStringExpanded()).isEqualTo("10.1234567890123456789")
+        assertThat(food.sugars?.toStringExpanded()).isEqualTo("8.4")
+        assertThat(food.fat?.compareTo(BigDecimal.fromInt(12))).isEqualTo(0)
+        assertThat(food.protein?.toStringExpanded()).isEqualTo("0.4")
         assertThat(food.energy).isEqualTo(198)
         assertThat(food.gi).isEqualTo(40)
+        assertThat(nsSdkJson.encodeToString(RemoteFood.serializer(), remoteFood))
+            .contains("\"carbs\":10.1234567890123456789")
     }
 
     /** The case that mattered: one decimal value used to lose the whole page of foods. */
@@ -128,7 +132,8 @@ class FoodAndEntryToleranceTest {
 
         val foods = nsSdkJson.decodeFromString(ListSerializer(RemoteFood.serializer()), json).mapNotNull { it.toNSFood() }
 
-        assertThat(foods.map { it.name to it.carbs }).containsExactly("Apple" to 12, "Pear" to 11)
+        assertThat(foods.map { it.name }).containsExactly("Apple", "Pear")
+        assertThat(foods.map { it.carbs.toStringExpanded() }).containsExactly("12", "10.5")
     }
 
     /** Whole numbers, missing and null values read as before, and the upload format does not change. */
@@ -137,7 +142,7 @@ class FoodAndEntryToleranceTest {
         val json = """{"type":"food","name":"Apple","portion":100.0,"carbs":12,"fat":null,"unit":"g"}"""
 
         val food = nsSdkJson.decodeFromString(RemoteFood.serializer(), json)
-        assertThat(food.carbs).isEqualTo(12)
+        assertThat(food.carbs.toStringExpanded()).isEqualTo("12")
         assertThat(food.fat).isNull()
         assertThat(food.protein).isNull()
 

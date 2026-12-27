@@ -58,6 +58,7 @@ import app.aaps.core.objects.wizard.QuickWizardEntry
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.implementation.queue.SmbPauseImpl
 import app.aaps.shared.tests.TestBaseWithProfile
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -2095,7 +2096,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
 
     private val foodSave = BatchAction.FoodSave(
         food = BatchAction.Remove.Ref(nsId = "f1"), name = "Apple", category = null, subCategory = null, portion = 100.0, unit = "g",
-        carbs = 14, fat = null, protein = null, energy = null
+        carbs = BigDecimal.parseString("14.3"), fat = null, protein = null, energy = null
     )
 
     @Test

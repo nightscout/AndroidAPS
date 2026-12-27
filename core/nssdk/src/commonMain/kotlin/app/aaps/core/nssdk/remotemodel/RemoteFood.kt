@@ -1,5 +1,6 @@
 package app.aaps.core.nssdk.remotemodel
 
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -28,16 +29,14 @@ internal data class RemoteFood(
     @SerialName("subcategory") val subcategory: String? = null,
     @SerialName("unit") val unit: String? = null,
     @SerialName("portion") val portion: Double = 0.0,
-    // Whole numbers in AAPS, but another client can write a decimal (10.5, 12.0): it is rounded
-    // instead of failing the whole page. See RoundedIntSerializer.
-    @SerialName("carbs") @Serializable(with = RoundedIntSerializer::class) val carbs: Int = 0,
-    @SerialName("sugars") @Serializable(with = RoundedIntSerializer::class) val sugars: Int? = null,
+    @SerialName("carbs") @Serializable(with = FoodDecimalSerializer::class) val carbs: BigDecimal = BigDecimal.fromInt(0),
+    @SerialName("sugars") @Serializable(with = FoodDecimalSerializer::class) val sugars: BigDecimal? = null,
     @SerialName("gi") @Serializable(with = RoundedIntSerializer::class) val gi: Int? = null,
     @SerialName("energy") @Serializable(with = RoundedIntSerializer::class) val energy: Int? = null,
     @SerialName("energyKcal") @Serializable(with = RoundedIntSerializer::class) val energyKcal: Int? = null,
     @SerialName("barcode") val barcode: String? = null,
-    @SerialName("protein") @Serializable(with = RoundedIntSerializer::class) val protein: Int? = null,
-    @SerialName("fat") @Serializable(with = RoundedIntSerializer::class) val fat: Int? = null,
+    @SerialName("protein") @Serializable(with = FoodDecimalSerializer::class) val protein: BigDecimal? = null,
+    @SerialName("fat") @Serializable(with = FoodDecimalSerializer::class) val fat: BigDecimal? = null,
     @SerialName("identifier")
     val identifier: String?,       // string Main addressing, required field that identifies document in the collection. The client should not create the identifier, the server automatically assigns it when the document is inserted.
     @SerialName("isValid")

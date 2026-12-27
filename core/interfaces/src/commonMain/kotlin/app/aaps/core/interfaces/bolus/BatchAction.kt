@@ -5,6 +5,7 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Sources
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 
 /**
  * One action in a multi-action batch ([MasterActionExecutor.prepareBatch]) — the dose/carbs a dialog submits
@@ -218,12 +219,12 @@ sealed interface BatchAction {
         val subCategory: String?,
         val portion: Double,
         val unit: String,
-        val carbs: Int,
-        val fat: Int?,
-        val protein: Int?,
+        val carbs: BigDecimal,
+        val fat: BigDecimal?,
+        val protein: BigDecimal?,
         val energy: Int?,
         val energyKcal: Int? = null,
         val barcode: String? = null,
-        val sugars: Int? = null
+        val sugars: BigDecimal? = null
     ) : BatchAction
 }

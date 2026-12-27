@@ -397,6 +397,117 @@ private val migration36to37 = object : Migration(36, 37) {
     }
 }
 
+private val migration37to38 = object : Migration(37, 38) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("PRAGMA defer_foreign_keys = ON")
+        connection.execSQL(
+            """CREATE TABLE `${TABLE_FOODS}_new` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `version` INTEGER NOT NULL,
+                `dateCreated` INTEGER NOT NULL,
+                `isValid` INTEGER NOT NULL,
+                `referenceId` INTEGER,
+                `name` TEXT NOT NULL,
+                `brand` TEXT,
+                `category` TEXT,
+                `subCategory` TEXT,
+                `portion` REAL NOT NULL,
+                `carbs` REAL NOT NULL,
+                `sugars` REAL,
+                `fat` REAL,
+                `protein` REAL,
+                `energy` INTEGER,
+                `energyKcal` INTEGER,
+                `barcode` TEXT,
+                `unit` TEXT NOT NULL,
+                `gi` INTEGER,
+                `nightscoutSystemId` TEXT,
+                `nightscoutId` TEXT,
+                `pumpType` TEXT,
+                `pumpSerial` TEXT,
+                `temporaryId` INTEGER,
+                `pumpId` INTEGER,
+                `startId` INTEGER,
+                `endId` INTEGER,
+                FOREIGN KEY(`referenceId`) REFERENCES `${TABLE_FOODS}_new`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION
+            )"""
+        )
+        connection.execSQL(
+            """INSERT INTO `${TABLE_FOODS}_new` (
+                `id`, `version`, `dateCreated`, `isValid`, `referenceId`, `name`, `brand`, `category`, `subCategory`,
+                `portion`, `carbs`, `sugars`, `fat`, `protein`, `energy`, `energyKcal`, `barcode`, `unit`, `gi`,
+                `nightscoutSystemId`, `nightscoutId`, `pumpType`, `pumpSerial`, `temporaryId`, `pumpId`, `startId`, `endId`
+            )
+            SELECT
+                `id`, `version`, `dateCreated`, `isValid`, `referenceId`, `name`, `brand`, `category`, `subCategory`,
+                `portion`, `carbs`, `sugars`, `fat`, `protein`, `energy`, `energyKcal`, `barcode`, `unit`, `gi`,
+                `nightscoutSystemId`, `nightscoutId`, `pumpType`, `pumpSerial`, `temporaryId`, `pumpId`, `startId`, `endId`
+            FROM `$TABLE_FOODS`"""
+        )
+        connection.execSQL("DROP TABLE `$TABLE_FOODS`")
+        connection.execSQL("ALTER TABLE `${TABLE_FOODS}_new` RENAME TO `$TABLE_FOODS`")
+        connection.execSQL("CREATE INDEX `index_${TABLE_FOODS}_nightscoutId` ON `$TABLE_FOODS` (`nightscoutId`)")
+        connection.execSQL("CREATE INDEX `index_${TABLE_FOODS}_referenceId` ON `$TABLE_FOODS` (`referenceId`)")
+        dropCustomIndexes(connection)
+    }
+}
+
+private val migration38to39 = object : Migration(38, 39) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("PRAGMA defer_foreign_keys = ON")
+        connection.execSQL(
+            """CREATE TABLE `${TABLE_FOODS}_new` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `version` INTEGER NOT NULL,
+                `dateCreated` INTEGER NOT NULL,
+                `isValid` INTEGER NOT NULL,
+                `referenceId` INTEGER,
+                `name` TEXT NOT NULL,
+                `brand` TEXT,
+                `category` TEXT,
+                `subCategory` TEXT,
+                `portion` REAL NOT NULL,
+                `carbs` TEXT NOT NULL,
+                `sugars` TEXT,
+                `fat` TEXT,
+                `protein` TEXT,
+                `energy` INTEGER,
+                `energyKcal` INTEGER,
+                `barcode` TEXT,
+                `unit` TEXT NOT NULL,
+                `gi` INTEGER,
+                `nightscoutSystemId` TEXT,
+                `nightscoutId` TEXT,
+                `pumpType` TEXT,
+                `pumpSerial` TEXT,
+                `temporaryId` INTEGER,
+                `pumpId` INTEGER,
+                `startId` INTEGER,
+                `endId` INTEGER,
+                FOREIGN KEY(`referenceId`) REFERENCES `${TABLE_FOODS}_new`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION
+            )"""
+        )
+        connection.execSQL(
+            """INSERT INTO `${TABLE_FOODS}_new` (
+                `id`, `version`, `dateCreated`, `isValid`, `referenceId`, `name`, `brand`, `category`, `subCategory`,
+                `portion`, `carbs`, `sugars`, `fat`, `protein`, `energy`, `energyKcal`, `barcode`, `unit`, `gi`,
+                `nightscoutSystemId`, `nightscoutId`, `pumpType`, `pumpSerial`, `temporaryId`, `pumpId`, `startId`, `endId`
+            )
+            SELECT
+                `id`, `version`, `dateCreated`, `isValid`, `referenceId`, `name`, `brand`, `category`, `subCategory`,
+                `portion`, CAST(`carbs` AS TEXT), CAST(`sugars` AS TEXT), CAST(`fat` AS TEXT), CAST(`protein` AS TEXT),
+                `energy`, `energyKcal`, `barcode`, `unit`, `gi`, `nightscoutSystemId`, `nightscoutId`, `pumpType`,
+                `pumpSerial`, `temporaryId`, `pumpId`, `startId`, `endId`
+            FROM `$TABLE_FOODS`"""
+        )
+        connection.execSQL("DROP TABLE `$TABLE_FOODS`")
+        connection.execSQL("ALTER TABLE `${TABLE_FOODS}_new` RENAME TO `$TABLE_FOODS`")
+        connection.execSQL("CREATE INDEX `index_${TABLE_FOODS}_nightscoutId` ON `$TABLE_FOODS` (`nightscoutId`)")
+        connection.execSQL("CREATE INDEX `index_${TABLE_FOODS}_referenceId` ON `$TABLE_FOODS` (`referenceId`)")
+        dropCustomIndexes(connection)
+    }
+}
+
 /** Every migration, in order. Passed to the Room builder by each platform. */
 internal val databaseMigrations: Array<Migration> = arrayOf(
     migration22to23,
@@ -414,4 +525,6 @@ internal val databaseMigrations: Array<Migration> = arrayOf(
     migration34to35,
     migration35to36,
     migration36to37,
+    migration37to38,
+    migration38to39,
 )

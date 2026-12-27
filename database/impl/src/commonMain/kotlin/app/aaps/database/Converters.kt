@@ -16,12 +16,19 @@ import app.aaps.database.entities.data.GlucoseUnit
 import app.aaps.database.entities.data.TargetBlock
 import app.aaps.database.entities.embedments.InterfaceIDs
 import app.aaps.database.serialisation.ValueWithUnitSerializer
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 class Converters {
 
     private val json = Json
+
+    @TypeConverter
+    fun fromFoodDecimal(value: BigDecimal?): String? = value?.toStringExpanded()
+
+    @TypeConverter
+    fun toFoodDecimal(value: String?): BigDecimal? = value?.let { BigDecimal.parseString(it) }
 
     @TypeConverter
     fun fromAction(action: Action?) = action?.name

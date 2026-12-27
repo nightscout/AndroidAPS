@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.sync.XDripBroadcast
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.shared.tests.TestBaseWithProfile
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -190,12 +191,12 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
 
     // ----- Food: the master is the only phone that writes food, a client sends its change here -----
 
-    private val apple = FD(id = 4L, ids = IDs(nightscoutId = "f1"), name = "Apple", portion = 100.0, carbs = 12, gi = 2)
+    private val apple = FD(id = 4L, ids = IDs(nightscoutId = "f1"), name = "Apple", portion = 100.0, carbs = BigDecimal.parseString("12"), gi = 2)
 
-    private fun save(food: BatchAction.Remove.Ref?, name: String = "Apple", carbs: Int = 14) =
+    private fun save(food: BatchAction.Remove.Ref?, name: String = "Apple", carbs: BigDecimal = BigDecimal.parseString("14.3")) =
         BatchAction.FoodSave(
             food = food, name = name, category = " Fruit ", subCategory = " ", portion = 150.0, unit = "g", carbs = carbs,
-            fat = null, protein = 1, energy = 200
+            fat = null, protein = BigDecimal.parseString("1.0"), energy = 200
         )
 
     @Test
@@ -232,7 +233,7 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         assertThat(stored.id).isEqualTo(4L)
         assertThat(stored.ids.nightscoutId).isEqualTo("f1")
         assertThat(stored.gi).isEqualTo(2)
-        assertThat(stored.carbs).isEqualTo(14)
+        assertThat(stored.carbs.toStringExpanded()).isEqualTo("14.3")
         assertThat(stored.portion).isEqualTo(150.0)
         assertThat(stored.category).isEqualTo("Fruit")
         assertThat(stored.subCategory).isNull()
@@ -267,7 +268,7 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
 
     @Test
     fun `a food save is described by its name and carbs`() = runTest {
-        val plan = sut.planFoodSaves(listOf(save(food = null, name = "Pear", carbs = 9)))
+        val plan = sut.planFoodSaves(listOf(save(food = null, name = "Pear", carbs = BigDecimal.parseString("9.1"))))
 
         assertThat(plan.refusal).isNull()
         assertThat(plan.lines).hasSize(2)
