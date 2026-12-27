@@ -329,7 +329,10 @@ class AndroidAlertPlatform(
 
     private fun textOf(alert: Alert): String = alert.text?.let { rh.gs(it) } ?: ""
 
-    /** [alert] with the buttons it has ([Alert.answers]). A tap opens its alarm screen, a swipe silences it on this phone. */
+    /**
+     * [alert] with the buttons it has ([Alert.answers]). A tap opens its alarm screen, a swipe silences it on this phone.
+     * Three buttons share the width of the notification and Android cuts a long text at its end, so the time comes first.
+     */
     private fun notificationOf(alert: Alert) = AlertNotification(
         title = titleOf(alert),
         body = textOf(alert),
@@ -341,7 +344,7 @@ class AndroidAlertPlatform(
                 add(
                     NotificationCompat.Action(
                         0,
-                        rh.gs(CoreUiStrings.alarm_silence_for, rh.gs(CoreUiStrings.format_mins, minutes)),
+                        rh.gs(CoreUiStrings.alarm_silence_time_first, rh.gs(CoreUiStrings.format_mins, minutes)),
                         answerIntent(alert, AlertAnswerReceiver.silenceAction(minutes), minutes)
                     )
                 )
