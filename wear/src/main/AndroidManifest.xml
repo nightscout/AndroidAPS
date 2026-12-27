@@ -1181,6 +1181,13 @@
             android:taskAffinity=""
             android:theme="@style/WearAppCompatDark" />
 
+        <!-- Opened by a tap on a temp target complication and from the main menu, both inside the app -->
+        <activity
+            android:name=".interaction.actions.TempTargetPickerActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/WearAppCompatDark" />
+
         <activity
             android:name=".interaction.ConfigurationActivity"
             android:exported="true">

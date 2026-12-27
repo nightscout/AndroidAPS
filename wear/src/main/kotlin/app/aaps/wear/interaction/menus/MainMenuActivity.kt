@@ -15,7 +15,7 @@ import app.aaps.wear.BuildConfig
 import app.aaps.wear.R
 import app.aaps.wear.interaction.actions.ECarbActivity
 import app.aaps.wear.interaction.actions.RunningModePickerActivity
-import app.aaps.wear.interaction.actions.TempTargetActivity
+import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.interaction.actions.TreatmentActivity
 import app.aaps.wear.interaction.actions.WizardActivity
 import app.aaps.wear.interaction.activities.BgGraphActivity
@@ -100,7 +100,7 @@ class MainMenuActivity : MenuListActivity() {
             getString(R.string.menu_wizard)             -> startActivity(Intent(this, WizardActivity::class.java))
             getString(R.string.menu_ecarb)              -> startActivity(Intent(this, ECarbActivity::class.java))
             getString(R.string.menu_treatment)          -> startActivity(Intent(this, TreatmentActivity::class.java))
-            getString(R.string.loop_status_temp_target) -> startActivity(Intent(this, TempTargetActivity::class.java))
+            getString(R.string.loop_status_temp_target) -> startActivity(Intent(this, TempTargetPickerActivity::class.java))
             getString(R.string.status_profile_switch)   -> rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis())))
             getString(R.string.menu_settings)           -> startActivity(Intent(this, PreferenceMenuActivity::class.java))
             getString(R.string.menu_status)             -> startActivity(Intent(this, StatusMenuActivity::class.java))

@@ -204,6 +204,9 @@
     <string name="temp_target_activity">Activity</string>
     <string name="temp_target_manual">Manual</string>
     <string name="temp_target_cancel">Cancel</string>
+    <string name="temp_target_custom">Custom temp target</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range. Example: Target: 5.5">Target: %1$s</string>
     <string name="tile_none">None</string>
     <string name="tile_no_config">No config available</string>
     <string name="wear_control_not_enabled">Wear controls disabled</string>
@@ -219,6 +222,7 @@
     <string name="key_scene_data" translatable="false">scene_data</string>
     <string name="key_active_scene_state" translatable="false">active_scene_state</string>
     <string name="key_temp_target_active" translatable="false">temp_target_active</string>
+    <string name="key_temp_target_presets" translatable="false">temp_target_presets</string>
     <string name="key_prime_fill" translatable="false">primefill</string>
     <string name="key_show_wizard" translatable="false">showWizard</string>
     <string name="key_single_target" translatable="false">singletarget</string>

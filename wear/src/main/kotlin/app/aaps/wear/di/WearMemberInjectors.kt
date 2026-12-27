@@ -53,6 +53,7 @@ import app.aaps.wear.interaction.actions.QuickSnoozeActivity
 import app.aaps.wear.interaction.actions.RunningModePickerActivity
 import app.aaps.wear.interaction.actions.RunningModeTimedActivity
 import app.aaps.wear.interaction.actions.TempTargetActivity
+import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.interaction.actions.TreatmentActivity
 import app.aaps.wear.interaction.actions.WizardActivity
 import app.aaps.wear.interaction.activities.BgGraphActivity
@@ -421,6 +422,12 @@ object WearMemberInjectors {
     @IntoMap
     @ClassKey(RunningModePickerActivity::class)
     fun bindRunningModePickerActivity(injector: MembersInjector<RunningModePickerActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(TempTargetPickerActivity::class)
+    fun bindTempTargetPickerActivity(injector: MembersInjector<TempTargetPickerActivity>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

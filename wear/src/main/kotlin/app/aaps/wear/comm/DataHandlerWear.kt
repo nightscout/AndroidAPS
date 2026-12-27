@@ -304,6 +304,11 @@ class DataHandlerWear(
                 TileService.getUpdater(context).requestUpdate(SceneTileService::class.java)
             }
         }
+        // Read by the temp target picker when it opens. No tile shows these presets.
+        onEvent<EventData.TempTargetPresetList> {
+            val serialized = it.serialize()
+            if (serialized != sp.getString(R.string.key_temp_target_presets, "")) sp.putString(R.string.key_temp_target_presets, serialized)
+        }
         onEvent<EventData.ActiveSceneState>(detail = { " active=${it.active}" }) {
             val serialized = it.serialize()
             if (serialized != sp.getString(R.string.key_active_scene_state, "")) {
