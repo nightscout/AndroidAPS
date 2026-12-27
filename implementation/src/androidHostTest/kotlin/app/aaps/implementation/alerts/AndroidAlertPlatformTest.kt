@@ -84,7 +84,7 @@ class AndroidAlertPlatformTest {
         doAnswer { (it.arguments[0] as? TextRef.Literal)?.text ?: "text" }.whenever(rh).gs(any<TextRef>())
         doReturn("Dismiss").whenever(rh).gs(CoreUiStrings.dismiss)
         doAnswer { "${it.arguments[1]} min" }.whenever(rh).gs(eq(CoreUiStrings.format_mins), anyVararg())
-        doAnswer { "Silence for ${it.arguments[1]}" }.whenever(rh).gs(eq(CoreUiStrings.alarm_silence_for), anyVararg())
+        doAnswer { "${it.arguments[1]} silence" }.whenever(rh).gs(eq(CoreUiStrings.alarm_silence_time_first), anyVararg())
         val icons: IconsProvider = mock {
             on { getIcon() } doReturn android.R.drawable.ic_dialog_alert
             on { getNotificationIcon() } doReturn android.R.drawable.ic_dialog_alert
@@ -169,7 +169,7 @@ class AndroidAlertPlatformTest {
 
         screen.leave()
         assertThat(titles()).containsExactly("Title of low")
-        assertThat(buttons(inTray().single())).containsExactly("Dismiss", "Silence for 15 min").inOrder()
+        assertThat(buttons(inTray().single())).containsExactly("Dismiss", "15 min silence").inOrder()
 
         openScreen()
         assertThat(inTray()).isEmpty()
@@ -218,7 +218,7 @@ class AndroidAlertPlatformTest {
         ring(occlusion, others = listOf(alert()))
         assertThat(titles()).containsExactly("Title of low", "Title of occlusion")
         // A fault that lasts has no Dismiss
-        assertThat(inTray().map { buttons(it) }).contains(listOf("Silence for 15 min", "Silence for 30 min"))
+        assertThat(inTray().map { buttons(it) }).contains(listOf("15 min silence", "30 min silence"))
 
         nowRinging(listOf(occlusion))
 
@@ -230,7 +230,7 @@ class AndroidAlertPlatformTest {
         chime(warning())
 
         val first = inTray().single()
-        assertThat(buttons(first)).containsExactly("Dismiss", "Silence for 15 min", "Silence for 30 min").inOrder()
+        assertThat(buttons(first)).containsExactly("Dismiss", "15 min silence", "30 min silence").inOrder()
         assertThat(first.channelId).isNotEqualTo(AlarmNotificationManager.CHANNEL_SILENT)
 
         nowRinging(listOf(warning("11.6")))
@@ -307,7 +307,7 @@ class AndroidAlertPlatformTest {
 
         ring(alert(kind = CoreAlert.AUTOMATION_ALARM, key = "automation", lifetime = AlertLifetime.EVENT))
 
-        assertThat(buttons(inTray().single())).containsExactly("Dismiss", "Silence for 5 min").inOrder()
+        assertThat(buttons(inTray().single())).containsExactly("Dismiss", "5 min silence").inOrder()
     }
 
     private fun PendingIntent.intent(): Intent = shadowOf(this).savedIntent

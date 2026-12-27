@@ -1,8 +1,9 @@
 package app.aaps.plugins.source.libre2
 
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor.Phase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -27,40 +28,51 @@ class Libre2OverviewTest {
     @Test
     fun theFirstSensorShowsItsWarmUp() {
         val overview = overview(sensor("A", ageMinutes = 15, state = 2))
-        val warmup = overview.warmup!!
-        assertTrue(warmup.active)
-        assertEquals(45 * 60_000L, warmup.remainingMs)
+        val warmup = overview.state.warmup!!
+        assertTrue(warmup.saidBySensor)
+        assertEquals(now + 45 * 60_000L, warmup.endsAtMs)
         assertEquals(60 * 60_000L, warmup.totalMs)
-        assertEquals(warmup.endsAtEpochMs, overview.nextChangeMs)
-        assertEquals(StagingState.ABSENT, overview.secondState)
-        assertNull(overview(sensor("A", ageMinutes = 61)).warmup)
+        assertEquals(warmup.endsAtMs, overview.nextChangeMs)
+        assertNull(overview.state.secondSensor)
+        assertNull(overview(sensor("A", ageMinutes = 61)).state.warmup)
+    }
+
+    /** Without the word of the sensor only its age tells of the warm-up, so it ends at its time. */
+    @Test
+    fun aWarmUpKnownFromTheAgeEndsAtItsTime() {
+        val warmup = overview(sensor("A", ageMinutes = 15, state = 3)).state.warmup!!
+        assertFalse(warmup.saidBySensor)
+        assertFalse(warmup.isOver(now))
+        assertTrue(warmup.isOver(now + 45 * 60_000L))
     }
 
     @Test
     fun badValuesOfTheSensorInUseAreAProblem() {
-        assertEquals(7, overview(sensor("A", DAY.toLong(), errorSince = 7)).problem!!.sinceEpochMs)
-        assertNull(overview(sensor("A", DAY.toLong())).problem)
+        assertEquals(7, overview(sensor("A", DAY.toLong(), errorSince = 7)).state.problemSinceMs)
+        assertNull(overview(sensor("A", DAY.toLong())).state.problemSinceMs)
         // A failed sensor has an alert of its own: it does not pass by itself.
-        assertNull(overview(sensor("A", DAY.toLong(), state = 6, errorSince = 7)).problem)
+        assertNull(overview(sensor("A", DAY.toLong(), state = 6, errorSince = 7)).state.problemSinceMs)
     }
 
     @Test
     fun aNewSensorNextToTheOneInUseIsTheSecondSensor() {
         val old = sensor("OLD", ageMinutes = 13L * DAY)
         val warming = overview(old, sensor("NEW", 30, state = 2), storing = "OLD")
-        assertNull(warming.warmup)
-        assertEquals(StagingState.WARMUP, warming.secondState)
-        assertEquals(30 * 60_000L, warming.second!!.ageMs)
+        assertNull(warming.state.warmup)
+        val second = warming.state.secondSensor!!
+        assertEquals(Phase.WARMUP, second.phase)
+        assertEquals(now - 30 * 60_000L, second.startedAtMs)
+        assertFalse(second.switchedByUser)
 
         val new = sensor("NEW", 90)
-        assertEquals(StagingState.SETTLING, overview(old, new, storing = "OLD").secondState)
-        assertEquals(StagingState.READY, overview(old, new, storing = "OLD", lastGood = mapOf("NEW" to now - 60_000L)).secondState)
+        assertEquals(Phase.SETTLING, overview(old, new, storing = "OLD").state.secondSensor!!.phase)
+        assertEquals(Phase.READY, overview(old, new, storing = "OLD", lastGood = mapOf("NEW" to now - 60_000L)).state.secondSensor!!.phase)
     }
 
     /** The old sensor can go on sending after the change. It is not a next sensor. */
     @Test
     fun theOldSensorIsNotTheSecondOne() {
-        assertEquals(StagingState.ABSENT, overview(sensor("OLD", 13L * DAY), sensor("NEW", 90), storing = "NEW").secondState)
+        assertNull(overview(sensor("OLD", 13L * DAY), sensor("NEW", 90), storing = "NEW").state.secondSensor)
     }
 
     /** The overview shows the age of the storing sensor, so the limits must be of the same one. */

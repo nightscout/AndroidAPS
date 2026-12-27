@@ -37,6 +37,16 @@ class ActivationErrorTextTest {
         assertThat(text).isEqualTo("Activation time exceeded")
     }
 
+    // An alarm status response with fault code 0 gives NONE, and the drivers store it. It is not a fault.
+    @Test
+    fun `a pod with LUMP_OF_COAL and the fault code NONE says that its activation time is exceeded`() {
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_error_pod_fault_activation_time_exceeded)).thenReturn("Activation time exceeded")
+
+        val text = activationErrorText(rh, AlarmType.NONE, PodStatus.LUMP_OF_COAL) { "long technical text" }
+
+        assertThat(text).isEqualTo("Activation time exceeded")
+    }
+
     @Test
     fun `a pod in alarm whose alarm status is not read yet says that delivery stopped`() {
         whenever(rh.gs(OmnipodCommonStrings.omnipod_common_fault_text)).thenReturn("Insulin delivery stopped.")
@@ -44,6 +54,13 @@ class ActivationErrorTextTest {
         val text = activationErrorText(rh, null, PodStatus.ALARM) { "long technical text" }
 
         assertThat(text).isEqualTo("Insulin delivery stopped.")
+    }
+
+    // The Errors row of the pod page uses this: no text means no error to show
+    @Test
+    fun `a healthy pod has no fault text, also with the fault code NONE`() {
+        assertThat(podFaultTextOrNull(rh, null, PodStatus.CLUTCH_DRIVE_ENGAGED)).isNull()
+        assertThat(podFaultTextOrNull(rh, AlarmType.NONE, PodStatus.RUNNING_ABOVE_MIN_VOLUME)).isNull()
     }
 
     @Test

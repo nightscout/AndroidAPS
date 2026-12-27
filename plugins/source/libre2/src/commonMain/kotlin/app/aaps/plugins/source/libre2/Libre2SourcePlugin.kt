@@ -12,14 +12,7 @@ import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
-import app.aaps.core.interfaces.source.CgmSecondSensorProvider
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.CgmSensorProblem
-import app.aaps.core.interfaces.source.CgmSensorProblemProvider
-import app.aaps.core.interfaces.source.CgmStagingEvidence
-import app.aaps.core.interfaces.source.CgmWarmupProvider
-import app.aaps.core.interfaces.source.CgmWarmupStatus
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
@@ -32,7 +25,6 @@ import app.aaps.plugins.source.libre2.ports.Libre2Phone
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -62,7 +54,7 @@ class Libre2SourcePlugin(
         .description(Libre2Strings.libre2_description),
     ownPreferences = Libre2IntKey.entries,
     aapsLogger = aapsLogger, rh = rh, preferences = preferences, notificationManager = notificationManager
-), CgmDriver, CgmWarmupProvider, CgmSensorProblemProvider, CgmSecondSensorProvider {
+), CgmDriver {
 
     override val sourceGroup = BgSourceGroup.DIRECT
 
@@ -85,16 +77,8 @@ class Libre2SourcePlugin(
     /** The sensor age limits follow it (acceptance B7: the source reports it, core decides). 0 while no sensor is known. */
     override val sensorLifetimeHours: StateFlow<Int> get() = manager.sensorLifetimeHours
 
-    // The status lights of the overview. Lazy, so building the plugin does not read the sensor store.
-    override val warmupStatus: StateFlow<CgmWarmupStatus?> by lazy { manager.overviewPart { it.warmup } }
-    override val sensorProblem: StateFlow<CgmSensorProblem?> by lazy { manager.overviewPart { it.problem } }
-
-    // The next sensor. The driver takes it into use by itself when the one before stops (see Libre2StoringSensor), so
-    // there is no time to wait for and no switch.
-    override val stagingState: StateFlow<StagingState> by lazy { manager.overviewPart { it.secondState } }
-    override val stagingLifecycle: StateFlow<CgmSensorLifecycle?> by lazy { manager.overviewPart { it.second } }
-    override val stagingEvidence: StateFlow<CgmStagingEvidence?> = MutableStateFlow(null)
-    override val stagingSettleRemainingMs: StateFlow<Long?> = MutableStateFlow(null)
+    /** The status lights of the overview. Lazy, so building the plugin does not read the sensor store. */
+    override val sensorState: StateFlow<CgmSensorState> by lazy { manager.overviewPart { it.state } }
 
     override fun requiredPermissions(): List<PermissionGroup> = listOfNotNull(bluetoothPermissionGroup())
 

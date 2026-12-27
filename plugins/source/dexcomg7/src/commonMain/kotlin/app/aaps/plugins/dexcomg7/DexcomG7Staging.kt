@@ -1,7 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
 
 /**
  * Pure helpers + tunable constants for the Dexcom ONE+ dual-sensor (pre-soak / staging) feature.
@@ -76,59 +75,49 @@ internal object DexcomG7Staging {
         if (sessionStartMs <= 0L) null else sessionStartMs + sessionLengthMs(sessionLengthMs)
 
     /**
-     * Derive a [CgmSensorLifecycle] from a sensor session start. Returns null when the start is
+     * Derive a [DexcomG7SensorLifecycle] from a sensor session start. Returns null when the start is
      * unknown (0) so the status screen simply shows nothing special.
      */
-    fun computeLifecycle(sessionStartMs: Long, nowMs: Long, sessionLengthMs: Long? = null): CgmSensorLifecycle? {
+    fun computeLifecycle(sessionStartMs: Long, nowMs: Long, sessionLengthMs: Long? = null): DexcomG7SensorLifecycle? {
         val expires = expiresAtMs(sessionStartMs, sessionLengthMs) ?: return null
-        val age = (nowMs - sessionStartMs).coerceAtLeast(0L)
         val remaining = expires - nowMs
-        return CgmSensorLifecycle(
+        return DexcomG7SensorLifecycle(
             startedAtEpochMs = sessionStartMs,
-            ageMs = age,
             endOfLife = remaining < END_OF_LIFE_MS,
         )
     }
 
     /**
-     * Coarse staging slot state for the status screen card + promote gating.
+     * Phase of the staging sensor, for the screens and for the promote gating.
      *
-     * @param present     a staging sensor session exists.
      * @param warming     the staging sensor is warming up / (re)connecting (no glucose yet).
      * @param sessionStartMs staging session start (0 = unknown).
      * @param validEgvCount valid staging EGVs collected so far.
      *
      * The age of the last reading is **not** an input. A stale reading never keeps a soaked sensor
-     * out of [StagingState.READY]; it only hides the early ("not settled") promote offer, see
+     * out of [CgmSecondSensor.Phase.READY]; it only hides the early ("not settled") promote offer, see
      * [canPromoteEarly]. Callers must invoke this again as time passes. Computing it only when a
-     * reading arrives leaves the card on [StagingState.SETTLING] after the soak has ended, and with
+     * reading arrives leaves the card on [CgmSecondSensor.Phase.SETTLING] after the soak has ended, and with
      * a stale reading there is then no button at all.
      */
-    fun computeStagingState(
-        present: Boolean,
+    fun computePhase(
         warming: Boolean,
         sessionStartMs: Long,
         validEgvCount: Int,
         nowMs: Long,
-    ): StagingState {
-        if (!present) return StagingState.ABSENT
-        if (warming) return StagingState.WARMUP
-        val settledLongEnough = sessionStartMs > 0L && (nowMs - sessionStartMs) >= STAGING_MIN_SETTLE_MS
-        return if (settledLongEnough && validEgvCount >= STAGING_MIN_VALID_EGV) StagingState.READY
-        else StagingState.SETTLING
+    ): CgmSecondSensor.Phase {
+        if (warming) return CgmSecondSensor.Phase.WARMUP
+        val settledAt = settledAtMs(sessionStartMs)
+        return if (settledAt != null && nowMs >= settledAt && validEgvCount >= STAGING_MIN_VALID_EGV) CgmSecondSensor.Phase.READY
+        else CgmSecondSensor.Phase.SETTLING
     }
 
     /**
-     * Milliseconds left before the staging sensor has soaked [STAGING_MIN_SETTLE_MS].
-     *
-     * Null when there is no staging sensor, when its start is unknown, or when the wait is over, so
-     * a caller cannot show a stale "ready in". It says nothing about the valid-reading count:
-     * [computeStagingState] still decides when promotion is allowed.
+     * When a staging sensor started at [sessionStartMs] has soaked [STAGING_MIN_SETTLE_MS], or null when the start is
+     * unknown (0). It says nothing about the valid-reading count: [computePhase] decides when promotion is allowed.
      */
-    fun settleRemainingMs(present: Boolean, sessionStartMs: Long, nowMs: Long): Long? {
-        if (!present || sessionStartMs <= 0L) return null
-        return (STAGING_MIN_SETTLE_MS - (nowMs - sessionStartMs)).takeIf { it > 0L }
-    }
+    fun settledAtMs(sessionStartMs: Long): Long? =
+        if (sessionStartMs <= 0L) null else sessionStartMs + STAGING_MIN_SETTLE_MS
 
     /** What the staging slot knows about its warm-up after one driver phase — see [applyWarmupPhase]. */
     data class StagingWarmupDecision(val warmupDone: Boolean, val warming: Boolean)
@@ -174,7 +163,7 @@ internal object DexcomG7Staging {
      *
      * Leaving warm-up is an EVENT that is latched once, never re-derived from the live phase: a
      * healthy sensor re-connects on every radio cycle (~5 min) for its whole life, so reading
-     * CONNECTING / RECONNECTING as "still warming up" kept the slot in [StagingState.WARMUP] forever —
+     * CONNECTING / RECONNECTING as "still warming up" kept the slot in [CgmSecondSensor.Phase.WARMUP] forever —
      * the settling countdown was never shown and the promote button (READY only) stayed unreachable.
      *
      * A slot that has not passed warm-up yet counts as warming whatever the driver is doing right now,

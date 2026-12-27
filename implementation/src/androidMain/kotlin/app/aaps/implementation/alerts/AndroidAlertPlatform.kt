@@ -319,6 +319,12 @@ class AndroidAlertPlatform(
         }
     }
 
+    // Not in [shown]: there is no alert behind it, so the tray refresh leaves it alone and [withdrawn] takes it away
+    override fun showTest(alert: Alert) {
+        val notification = AlertNotification(titleOf(alert), textOf(alert))
+        alarmNotificationManager().postAlert(requestCode(alert.source, alert.key), notification, AlarmNotificationManager.CHANNEL_SILENT_URGENT, critical = true, quiet = false)
+    }
+
     /** Caller holds [trayLock]. [alert] rings, before the core tells so with [ringing]. */
     private fun ringsNow(alert: Alert) {
         ringing = ringing.filterNot { it.source == alert.source && it.key == alert.key } + alert
@@ -329,7 +335,10 @@ class AndroidAlertPlatform(
 
     private fun textOf(alert: Alert): String = alert.text?.let { rh.gs(it) } ?: ""
 
-    /** [alert] with the buttons it has ([Alert.answers]). A tap opens its alarm screen, a swipe silences it on this phone. */
+    /**
+     * [alert] with the buttons it has ([Alert.answers]). A tap opens its alarm screen, a swipe silences it on this phone.
+     * Three buttons share the width of the notification and Android cuts a long text at its end, so the time comes first.
+     */
     private fun notificationOf(alert: Alert) = AlertNotification(
         title = titleOf(alert),
         body = textOf(alert),
@@ -341,7 +350,7 @@ class AndroidAlertPlatform(
                 add(
                     NotificationCompat.Action(
                         0,
-                        rh.gs(CoreUiStrings.alarm_silence_for, rh.gs(CoreUiStrings.format_mins, minutes)),
+                        rh.gs(CoreUiStrings.alarm_silence_time_first, rh.gs(CoreUiStrings.format_mins, minutes)),
                         answerIntent(alert, AlertAnswerReceiver.silenceAction(minutes), minutes)
                     )
                 )

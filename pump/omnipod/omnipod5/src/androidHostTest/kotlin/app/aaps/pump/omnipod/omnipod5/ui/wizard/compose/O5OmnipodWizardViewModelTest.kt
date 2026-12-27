@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
@@ -111,12 +112,29 @@ internal class O5OmnipodWizardViewModelTest {
     }
 
     @Test
-    fun isPodInAlarm_reflectsAlarmType_unlikeDashsUnimplementedStub() {
+    fun isPodInAlarm_reflectsAlarmType() {
         whenever(podStateManager.alarmType).thenReturn(null)
         assertThat(sut.isPodInAlarm()).isFalse()
 
         whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_EMPTY_RESERVOIR)
         assertThat(sut.isPodInAlarm()).isTrue()
+    }
+
+    // The pod does not send its fault code by itself, so it can report ALARM before the code is read
+    @Test
+    fun `a pod that reports ALARM before its fault code is read is in alarm`() {
+        whenever(podStateManager.alarmType).thenReturn(null)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+
+        assertThat(sut.isPodInAlarm()).isTrue()
+    }
+
+    @Test
+    fun `the fault code NONE is not an alarm`() {
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.CLUTCH_DRIVE_ENGAGED)
+
+        assertThat(sut.isPodInAlarm()).isFalse()
     }
 
     @Test

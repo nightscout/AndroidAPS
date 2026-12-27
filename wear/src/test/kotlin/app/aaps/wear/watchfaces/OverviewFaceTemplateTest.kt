@@ -72,6 +72,18 @@ class OverviewFaceTemplateTest {
     }
 
     @Test
+    fun `the target complication gives the side bars the form that draws a bar`() {
+        // A side bar takes the first of its forms that the complication has. Without this form in the manifest the
+        // target would be a text without the bar of the temp target's time.
+        val service = elements(manifest, "service").single { it.getAttribute("android:name") == ".complications.TargetComplication" }
+        val forms = elements(service, "meta-data").single { it.getAttribute("android:name").endsWith("SUPPORTED_TYPES") }.getAttribute("android:value").split(",")
+
+        listOf("SideLeft", "SideRight").forEach { name ->
+            assertThat(forms).contains(slot(name).getAttribute("supportedTypes").split(" ").first())
+        }
+    }
+
+    @Test
     fun `the face writes the age of the reading in both modes`() {
         // The age is the title of the ambient complication, counted by the watch. The ring and the reading of
         // that slot are only for ambient mode, in a group that is hidden while awake. The age must not be in it:

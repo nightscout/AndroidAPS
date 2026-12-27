@@ -4,13 +4,12 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.CgmStagingEvidence
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.StatusBanner
+import app.aaps.plugins.dexcomg7.DexcomG7SensorLifecycle
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.G7CalibrationOutcome
 import app.aaps.plugins.dexcomg7.driver.G7SentCalibration
@@ -61,7 +60,7 @@ class DexcomG7StatusStateTest {
     private fun input(
         phase: G7WarmupState.Phase = G7WarmupState.Phase.READY,
         sessionUp: Boolean = true,
-        lifecycle: CgmSensorLifecycle? = null,
+        lifecycle: DexcomG7SensorLifecycle? = null,
         newestGlucose: GV? = null,
         sensorReading: GV? = null,
         calibrationOutcome: G7CalibrationOutcome? = null,
@@ -106,9 +105,8 @@ class DexcomG7StatusStateTest {
         lastConnectAtMs = lastConnectAtMs,
     )
 
-    private fun lifecycle(endOfLife: Boolean = false) = CgmSensorLifecycle(
+    private fun lifecycle(endOfLife: Boolean = false) = DexcomG7SensorLifecycle(
         startedAtEpochMs = NOW - 5 * HOUR,
-        ageMs = 5 * HOUR,
         endOfLife = endOfLife,
     )
 
@@ -586,9 +584,9 @@ class DexcomG7StatusStateTest {
         assertEquals(StatusLevel.UNSPECIFIED, young.level)
         val old = rows(input(lifecycle = lifecycle(endOfLife = true))).single { it.label == "dexcom_g7_row_sensor_age" }
         assertEquals(StatusLevel.WARNING, old.level)
-        // The age in the lifecycle is renewed only with a reading, so it stood still in a warm-up.
-        val stale = rows(input(lifecycle = lifecycle().copy(ageMs = HOUR))).single { it.label == "dexcom_g7_row_sensor_age" }
-        assertEquals("5 h", stale.value)
+        // The age follows the clock, also when the sensor sends nothing, as in a warm-up.
+        val later = rows(input(lifecycle = lifecycle()).copy(nowMs = NOW + HOUR)).single { it.label == "dexcom_g7_row_sensor_age" }
+        assertEquals("6 h", later.value)
     }
 
     @Test
@@ -782,7 +780,7 @@ class DexcomG7StatusStateTest {
         assertFalse(DexcomG7StatusState.build(input(lifecycle = lifecycle()), format, actions).endOfLifePrompt)
         assertFalse(
             DexcomG7StatusState.build(
-                input(lifecycle = lifecycle(endOfLife = true), presoak = DexcomG7PresoakInput(StagingState.WARMUP)),
+                input(lifecycle = lifecycle(endOfLife = true), presoak = DexcomG7PresoakInput(CgmSecondSensor(CgmSecondSensor.Phase.WARMUP, switchedByUser = true))),
                 format,
                 actions,
             ).endOfLifePrompt,
@@ -792,16 +790,17 @@ class DexcomG7StatusStateTest {
     /** One line about the pre-soak sensor, and only when the user can do something with it. */
     @Test
     fun statusTellsWhenThePresoakSensorCanTakeOver() {
-        val reads = CgmStagingEvidence(validCount = 100, lastValueMgdl = 110.0, lastValueAtEpochMs = NOW - MINUTE)
-        fun line(state: StagingState, phase: G7WarmupState.Phase = G7WarmupState.Phase.READY, message: String? = null) =
-            DexcomG7StatusState.build(input(phase = phase, driverMessage = message, sensor = facts(), presoak = DexcomG7PresoakInput(state, reads)), format, actions).presoakLine
+        fun second(phase: CgmSecondSensor.Phase) =
+            CgmSecondSensor(phase, readings = 100, lastValueMgdl = 110.0, lastValueAtMs = NOW - MINUTE, switchedByUser = true)
+        fun line(second: CgmSecondSensor.Phase, phase: G7WarmupState.Phase = G7WarmupState.Phase.READY, message: String? = null) =
+            DexcomG7StatusState.build(input(phase = phase, driverMessage = message, sensor = facts(), presoak = DexcomG7PresoakInput(second(second))), format, actions).presoakLine
 
         assertNull(DexcomG7StatusState.build(input(), format, actions).presoakLine)
-        assertEquals(DexcomG7Strings.dexcom_g7_presoak_ready_line, line(StagingState.READY))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_ready_line, line(CgmSecondSensor.Phase.READY))
         // A sensor that still settles is offered only when the one in use gives no glucose any more.
-        assertNull(line(StagingState.SETTLING))
-        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(StagingState.SETTLING, G7WarmupState.Phase.FAILED))
-        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(StagingState.SETTLING, message = "SensorExpired"))
+        assertNull(line(CgmSecondSensor.Phase.SETTLING))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(CgmSecondSensor.Phase.SETTLING, G7WarmupState.Phase.FAILED))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(CgmSecondSensor.Phase.SETTLING, message = "SensorExpired"))
     }
 
     @Test

@@ -58,7 +58,7 @@ class AlarmPlaceTest : AapsInstrumentedTest() {
         device.pressHome()
         await("the notification of the alarm") { notifications().size == 1 }
         val buttons = notifications().single().actions
-        assertThat(buttons.map { it.title.toString() }).containsExactly("Dismiss", "Silence for 5 min").inOrder()
+        assertThat(buttons.map { it.title.toString() }).containsExactly("Dismiss", "5 min silence").inOrder()
 
         buttons.first().actionIntent.send()
         await("the dismissed alarm is over") { alerts.active.value.none { it.key == KEY } }

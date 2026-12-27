@@ -1,6 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,14 +23,13 @@ class DexcomG7StagingReadingsTest {
 
     @Test
     fun aStaleReadingDoesNotKeepASoakedSensorOutOfReady() {
-        val state = DexcomG7Staging.computeStagingState(
-            present = true,
+        val state = DexcomG7Staging.computePhase(
             warming = false,
             sessionStartMs = now - 13 * hour,
             validEgvCount = DexcomG7Staging.STAGING_MIN_VALID_EGV,
             nowMs = now,
         )
-        assertEquals(StagingState.READY, state)
+        assertEquals(CgmSecondSensor.Phase.READY, state)
         // The early offer is the one that looks at freshness. Ready does not.
         assertFalse(
             DexcomG7Staging.canPromoteEarly(
@@ -44,22 +43,20 @@ class DexcomG7StagingReadingsTest {
     @Test
     fun readyAppearsWhenTheClockCrossesTwelveHoursWithoutANewReading() {
         val start = now - DexcomG7Staging.STAGING_MIN_SETTLE_MS + fiveMin
-        val before = DexcomG7Staging.computeStagingState(
-            present = true,
+        val before = DexcomG7Staging.computePhase(
             warming = false,
             sessionStartMs = start,
             validEgvCount = 10,
             nowMs = now,
         )
-        val after = DexcomG7Staging.computeStagingState(
-            present = true,
+        val after = DexcomG7Staging.computePhase(
             warming = false,
             sessionStartMs = start,
             validEgvCount = 10,
             nowMs = now + fiveMin,
         )
-        assertEquals(StagingState.SETTLING, before)
-        assertEquals(StagingState.READY, after)
+        assertEquals(CgmSecondSensor.Phase.SETTLING, before)
+        assertEquals(CgmSecondSensor.Phase.READY, after)
     }
 
     @Test

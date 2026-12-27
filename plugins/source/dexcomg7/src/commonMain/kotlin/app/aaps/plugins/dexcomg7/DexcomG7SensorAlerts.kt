@@ -1,6 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 
@@ -126,9 +126,9 @@ internal class DexcomG7SensorAlerts {
         return DexcomG7FeedState(feed, watchOnlySinceMs)
     }
 
-    /** The state of the pre-soak slot changed. */
-    fun onStaging(state: StagingState, nowMs: Long) {
-        secondSensorReadyAtMs = if (state == StagingState.READY) secondSensorReadyAtMs ?: nowMs else null
+    /** The phase of the pre-soak sensor now, or null when there is none. */
+    fun onSecondSensor(phase: CgmSecondSensor.Phase?, nowMs: Long) {
+        secondSensorReadyAtMs = if (phase == CgmSecondSensor.Phase.READY) secondSensorReadyAtMs ?: nowMs else null
     }
 
     /** A new sensor in the production slot: what was known of the old one is forgotten. */

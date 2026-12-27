@@ -18,7 +18,6 @@ interface ConstraintsChecker : PluginConstraints {
     suspend fun isClosedLoopAllowed(): Constraint<Boolean>
     fun isLgsForced(): Constraint<Boolean>
     fun isAutosensModeEnabled(): Constraint<Boolean>
-    suspend fun isSMBModeEnabled(): Constraint<Boolean>
     fun isUAMEnabled(): Constraint<Boolean>
     suspend fun isAdvancedFilteringEnabled(): Constraint<Boolean>
     fun isSuperBolusEnabled(): Constraint<Boolean>

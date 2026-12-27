@@ -1,10 +1,9 @@
 package app.aaps.plugins.source.libre2
 
 import app.aaps.core.interfaces.source.CgmAttention
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.CgmSensorProblem
-import app.aaps.core.interfaces.source.CgmWarmupStatus
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSensorState
+import app.aaps.core.interfaces.source.CgmWarmup
 import app.aaps.plugins.source.libre2.compose.Libre2Phase
 import app.aaps.plugins.source.libre2.compose.Libre2StatusInput
 import app.aaps.plugins.source.libre2.compose.Libre2StatusState
@@ -12,13 +11,11 @@ import app.aaps.plugins.source.libre2.compose.Libre2StatusState
 /**
  * What the status lights of the overview show about the sensors. Made by [libre2Overview].
  *
+ * @param state the part that core shows, for `BgSource.sensorState`.
  * @param nextChangeMs when it changes by time alone, without news from a sensor. Null when it does not.
  */
 internal data class Libre2Overview(
-    val warmup: CgmWarmupStatus? = null,
-    val problem: CgmSensorProblem? = null,
-    val secondState: StagingState = StagingState.ABSENT,
-    val second: CgmSensorLifecycle? = null,
+    val state: CgmSensorState = CgmSensorState(),
     val attention: CgmAttention? = CgmAttention.NOT_PAIRED,
     val nextChangeMs: Long? = null
 )
@@ -39,15 +36,14 @@ internal fun libre2Overview(
     val second = screen.others.filter { Libre2StatusState.canGiveValues(it) && it.sensor.start > main.sensor.start }.maxByOrNull { it.sensor.start }
     val phase = Libre2StatusState.phase(main)
     return Libre2Overview(
-        warmup = if (phase == Libre2Phase.WARMING_UP && main.sensor.streamingEnabled) warmupOf(main) else null,
-        problem = main.sensor.errorSince
-            .takeIf { it > 0 && main.sensor.streamingEnabled && (phase == Libre2Phase.ACTIVE || phase == Libre2Phase.SIGNAL_ERROR) }
-            ?.let(::CgmSensorProblem),
-        secondState = second?.let(::secondStateOf) ?: StagingState.ABSENT,
-        second = second?.let { input ->
-            val start = Libre2StatusState.startedAt(input)
-            CgmSensorLifecycle(startedAtEpochMs = start, ageMs = start?.let { (now - it).coerceAtLeast(0) }, endOfLife = false)
-        },
+        state = CgmSensorState(
+            warmup = if (phase == Libre2Phase.WARMING_UP && main.sensor.streamingEnabled) warmupOf(main) else null,
+            problemSinceMs = main.sensor.errorSince
+                .takeIf { it > 0 && main.sensor.streamingEnabled && (phase == Libre2Phase.ACTIVE || phase == Libre2Phase.SIGNAL_ERROR) },
+            // The driver takes it into use by itself when the one before stops (see Libre2StoringSensor), so there is no
+            // time to wait for and no switch.
+            secondSensor = second?.let { CgmSecondSensor(phase = secondPhaseOf(it), startedAtMs = Libre2StatusState.startedAt(it), switchedByUser = false) }
+        ),
         attention = libre2Attention(sensors, now),
         nextChangeMs = inputs.flatMap { listOfNotNull(warmupEnd(it), Libre2StatusState.endsAt(it)) }.filter { it > now }.minOrNull()
     )
@@ -62,20 +58,19 @@ internal fun libre2LifetimeHours(sensors: List<Libre2Sensor>, storingSerial: Str
 
 private fun warmupEnd(input: Libre2StatusInput): Long? = Libre2StatusState.startedAt(input)?.let { it + input.sensor.warmupMinutes * 60_000L }
 
-private fun warmupOf(input: Libre2StatusInput): CgmWarmupStatus {
-    val end = warmupEnd(input)
-    return CgmWarmupStatus(
-        active = true,
-        phase = CgmWarmupStatus.Phase.WARMING,
-        remainingMs = end?.let { (it - input.nowMs).coerceAtLeast(0) },
-        endsAtEpochMs = end,
-        totalMs = input.sensor.warmupMinutes * 60_000L
-    )
-}
+private fun warmupOf(input: Libre2StatusInput): CgmWarmup = CgmWarmup(
+    endsAtMs = warmupEnd(input),
+    totalMs = input.sensor.warmupMinutes * 60_000L,
+    // In every other state the phase comes from the age, so the warm-up is over at its end.
+    saidBySensor = input.sensor.sensorState == SENSOR_WARMING_UP
+)
 
 /** Ready means that it gives good values now, so it can take over when the sensor in use stops. */
-private fun secondStateOf(input: Libre2StatusInput): StagingState = when {
-    Libre2StatusState.phase(input) == Libre2Phase.WARMING_UP                                         -> StagingState.WARMUP
-    input.lastGoodAt?.let { input.nowMs - it <= Libre2StoringSensor.SWITCH_AFTER_MS } == true -> StagingState.READY
-    else                                                                                             -> StagingState.SETTLING
+private fun secondPhaseOf(input: Libre2StatusInput): CgmSecondSensor.Phase = when {
+    Libre2StatusState.phase(input) == Libre2Phase.WARMING_UP                                  -> CgmSecondSensor.Phase.WARMUP
+    input.lastGoodAt?.let { input.nowMs - it <= Libre2StoringSensor.SWITCH_AFTER_MS } == true -> CgmSecondSensor.Phase.READY
+    else                                                                                      -> CgmSecondSensor.Phase.SETTLING
 }
+
+/** The state of a sensor that says it warms up, see [Libre2Sensor.sensorState]. */
+private const val SENSOR_WARMING_UP = 2

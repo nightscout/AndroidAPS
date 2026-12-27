@@ -1,7 +1,6 @@
 package app.aaps.plugins.dexcomg7.compose
 
-import app.aaps.core.interfaces.source.CgmStagingEvidence
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
@@ -16,8 +15,8 @@ import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /** What is known about the pre-soak sensor, read at one moment. There is none while no pre-soak sensor is started. */
 data class DexcomG7PresoakInput(
-    val state: StagingState,
-    val evidence: CgmStagingEvidence? = null,
+    /** What the plugin tells every screen about it. */
+    val second: CgmSecondSensor,
     /** End of its warm-up, or null when it is not warming up or has not said yet. */
     val warmupEndsAtMs: Long? = null,
     /** The phone still tries to reach it, and it has not answered yet. */
@@ -102,30 +101,29 @@ object DexcomG7PresoakState {
 
     /** Whether and how the pre-soak sensor can take over now. The same rules as the plugin uses to refuse the switch. */
     fun offer(input: DexcomG7PresoakInput, nowMs: Long): DexcomG7PromoteOffer = when {
-        input.state == StagingState.ABSENT -> DexcomG7PromoteOffer.NONE
         // A sensor that has failed or ended cannot come back. For up to thirty minutes after the
         // failure its last reading is still fresh, so the checks below would still offer it.
-        isOver(input)                      -> DexcomG7PromoteOffer.NONE
+        isOver(input)                                     -> DexcomG7PromoteOffer.NONE
         // The sensor in use gives the loop nothing any more: any pre-soak sensor that has not failed is better.
-        input.sensorInUseOut               -> DexcomG7PromoteOffer.SENSOR_OUT
+        input.sensorInUseOut                              -> DexcomG7PromoteOffer.SENSOR_OUT
         // A silent sensor must not be offered: it would drop the one that feeds the loop.
-        input.state == StagingState.READY  -> if (isFresh(input, nowMs)) DexcomG7PromoteOffer.NORMAL else DexcomG7PromoteOffer.NONE
+        input.second.phase == CgmSecondSensor.Phase.READY -> if (isFresh(input, nowMs)) DexcomG7PromoteOffer.NORMAL else DexcomG7PromoteOffer.NONE
         // Before the soak ends, from the first reading after the warm-up - see canPromoteEarly.
         DexcomG7Staging.canPromoteEarly(
-            validEgvCount = input.evidence?.validCount ?: 0,
-            lastValueAtEpochMs = input.evidence?.lastValueAtEpochMs,
+            validEgvCount = input.second.readings ?: 0,
+            lastValueAtEpochMs = input.second.lastValueAtMs,
             nowMs = nowMs,
-        )                                  -> DexcomG7PromoteOffer.EARLY
-        else                               -> DexcomG7PromoteOffer.NONE
+        )                                                 -> DexcomG7PromoteOffer.EARLY
+        else                                              -> DexcomG7PromoteOffer.NONE
     }
 
     private fun isFresh(input: DexcomG7PresoakInput, nowMs: Long): Boolean =
-        DexcomG7Staging.readingFreshForPromotion(input.evidence?.lastValueAtEpochMs, nowMs)
+        DexcomG7Staging.readingFreshForPromotion(input.second.lastValueAtMs, nowMs)
 
     private fun isOver(input: DexcomG7PresoakInput): Boolean = input.driver?.let { G7CalibrationState.of(it) }?.failed() == true
 
     /** Only before the first answer: a sensor that has left the warm-up has its own text for a lost link. */
-    private fun isConnecting(input: DexcomG7PresoakInput): Boolean = input.connecting && input.state == StagingState.WARMUP
+    private fun isConnecting(input: DexcomG7PresoakInput): Boolean = input.connecting && input.second.phase == CgmSecondSensor.Phase.WARMUP
 
     private fun banner(input: DexcomG7PresoakInput, bluetoothOff: Boolean, nowMs: Long, format: DexcomG7StatusFormat): StatusBanner {
         val rh = format.rh
@@ -152,9 +150,9 @@ object DexcomG7PresoakState {
                 detail = rh.gs(DexcomG7Strings.dexcom_g7_warmup_connecting_note),
             )
         }
-        if (input.state == StagingState.WARMUP) return warmupBanner(input, nowMs, format)
+        if (input.second.phase == CgmSecondSensor.Phase.WARMUP) return warmupBanner(input, nowMs, format)
         if (!isFresh(input, nowMs)) {
-            val lastAt = input.evidence?.lastValueAtEpochMs
+            val lastAt = input.second.lastValueAtMs
             return StatusBanner(
                 text = if (lastAt != null) rh.gs(DexcomG7Strings.dexcom_g7_banner_no_reading_for, DexcomG7StatusState.minutesText(rh, nowMs - lastAt))
                 else rh.gs(DexcomG7Strings.dexcom_g7_production_no_reading),
@@ -162,7 +160,7 @@ object DexcomG7PresoakState {
                 detail = rh.gs(DexcomG7Strings.dexcom_g7_staging_needs_reconnect),
             )
         }
-        if (input.state == StagingState.READY) {
+        if (input.second.phase == CgmSecondSensor.Phase.READY) {
             return StatusBanner(
                 text = rh.gs(DexcomG7Strings.dexcom_g7_staging_state_ready),
                 level = StatusLevel.NORMAL,
@@ -204,8 +202,8 @@ object DexcomG7PresoakState {
 
     private fun rows(input: DexcomG7PresoakInput, nowMs: Long, format: DexcomG7StatusFormat): List<PumpInfoRow> {
         val rh = format.rh
-        val value = input.evidence?.lastValueMgdl
-        val at = input.evidence?.lastValueAtEpochMs
+        val value = input.second.lastValueMgdl
+        val at = input.second.lastValueAtMs
         return listOfNotNull(
             PumpInfoRow(
                 label = rh.gs(DexcomG7Strings.dexcom_g7_row_last_reading),
@@ -221,7 +219,7 @@ object DexcomG7PresoakState {
             // Proof that the sensor is really alive: "settling with data" and "settling with a dead radio" look the same.
             PumpInfoRow(
                 label = rh.gs(DexcomG7Strings.dexcom_g7_staging_readings_label),
-                value = (input.evidence?.validCount ?: 0).toString(),
+                value = (input.second.readings ?: 0).toString(),
             ),
         ) + input.sensor?.let { DexcomG7StatusState.sensorRows(it, nowMs, format) + DexcomG7StatusState.identityRows(it, nowMs, format) }.orEmpty()
     }
