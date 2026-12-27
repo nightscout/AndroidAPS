@@ -12,6 +12,20 @@ internal fun PreviewDeactivating() {
         DeactivatePodStepContent(
             actionState = ActionState.Executing,
             text = "Deactivating pod...",
+            elapsedSeconds = 3,
+            onNext = {}, onDiscard = {}, onCancel = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Deactivate - No Answer Yet")
+@Composable
+internal fun PreviewDeactivatingNoAnswer() {
+    MaterialTheme {
+        DeactivatePodStepContent(
+            actionState = ActionState.Executing,
+            text = "Deactivating pod...",
+            elapsedSeconds = 45,
             onNext = {}, onDiscard = {}, onCancel = {}
         )
     }
@@ -24,6 +38,7 @@ internal fun PreviewDeactivateSuccess() {
         DeactivatePodStepContent(
             actionState = ActionState.Idle, // Idle used as stand-in for Success in preview
             text = "Pod deactivated successfully.",
+            elapsedSeconds = 0,
             onNext = {}, onDiscard = {}, onCancel = {}
         )
     }
@@ -36,6 +51,7 @@ internal fun PreviewDeactivateError() {
         DeactivatePodStepContent(
             actionState = ActionState.Error("Communication failed. Pod may need to be discarded."),
             text = "Deactivating pod...",
+            elapsedSeconds = 0,
             onNext = {}, onDiscard = {}, onCancel = {}
         )
     }

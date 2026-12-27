@@ -2,7 +2,6 @@ package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.interfaces.source.CgmWarmupStatus
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import kotlin.test.AfterTest
@@ -104,28 +103,23 @@ class DexcomG7SharedCodeTest {
 
     @Test
     fun `a terminal warm-up phase shows nothing`() {
-        assertNull(DexcomG7WarmupMapper.toCgmWarmupStatus(G7WarmupState(G7WarmupState.Phase.READY)))
-        assertNull(DexcomG7WarmupMapper.toCgmWarmupStatus(G7WarmupState(G7WarmupState.Phase.IDLE)))
-        assertNull(DexcomG7WarmupMapper.toCgmWarmupStatus(G7WarmupState(G7WarmupState.Phase.FAILED)))
+        assertNull(DexcomG7WarmupMapper.toCgmWarmup(G7WarmupState(G7WarmupState.Phase.READY)))
+        assertNull(DexcomG7WarmupMapper.toCgmWarmup(G7WarmupState(G7WarmupState.Phase.IDLE)))
+        assertNull(DexcomG7WarmupMapper.toCgmWarmup(G7WarmupState(G7WarmupState.Phase.FAILED)))
     }
 
     @Test
-    fun `warming carries the countdown and a total so the ring can fill`() {
-        val status = DexcomG7WarmupMapper.toCgmWarmupStatus(
-            G7WarmupState(G7WarmupState.Phase.WARMING, remainingMs = 600_000L)
+    fun `warming carries the end and a total so the bar can fill`() {
+        val warmup = DexcomG7WarmupMapper.toCgmWarmup(
+            G7WarmupState(G7WarmupState.Phase.WARMING, remainingMs = 600_000L, endsAtEpochMs = 1_600_000L)
         )
-        assertTrue(status != null && status.active)
-        assertEquals(CgmWarmupStatus.Phase.WARMING, status.phase)
-        assertEquals(600_000L, status.remainingMs)
-        assertTrue((status.totalMs ?: 0L) > 0L)
+        assertTrue(warmup != null && warmup.saidBySensor)
+        assertEquals(1_600_000L, warmup.endsAtMs)
+        assertTrue((warmup.totalMs ?: 0L) > 0L)
     }
 
     @Test
-    fun `a reconnect without a deadline has no countdown total`() {
-        val status = DexcomG7WarmupMapper.toCgmWarmupStatus(
-            G7WarmupState(G7WarmupState.Phase.RECONNECTING)
-        )
-        assertEquals(CgmWarmupStatus.Phase.RECONNECTING, status?.phase)
-        assertNull(status?.totalMs)
+    fun `a reconnect without a deadline is no warm-up`() {
+        assertNull(DexcomG7WarmupMapper.toCgmWarmup(G7WarmupState(G7WarmupState.Phase.RECONNECTING)))
     }
 }

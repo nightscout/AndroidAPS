@@ -327,7 +327,7 @@ private fun CompactStatusItem(item: StatusItem) {
             text = buildAnnotatedString {
                 if (showAge) {
                     withStyle(SpanStyle(color = ageColor)) {
-                        append(item.age)
+                        append(item.compactText ?: item.age)
                     }
                 }
                 if (showLevel) {

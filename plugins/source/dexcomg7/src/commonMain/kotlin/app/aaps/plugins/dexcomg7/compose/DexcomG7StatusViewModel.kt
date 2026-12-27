@@ -8,7 +8,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -71,7 +70,11 @@ class DexcomG7StatusViewModel(
         val sensor: DexcomG7SensorFacts,
         val sensorReading: GV?,
         val bluetoothOff: Boolean,
-        val presoak: DexcomG7PresoakInput,
+        val presoakWarmupEndsAtMs: Long?,
+        val presoakConnecting: Boolean,
+        val presoakDriver: G7WarmupState?,
+        val presoakSensor: DexcomG7SensorFacts,
+        val sensorInUseOut: Boolean,
     )
 
     init {
@@ -95,14 +98,11 @@ class DexcomG7StatusViewModel(
                     sensor = plugin.sensorFacts(),
                     sensorReading = plugin.lastSensorReading(),
                     bluetoothOff = !host.bluetoothOn(),
-                    presoak = DexcomG7PresoakInput(
-                        state = plugin.stagingState.value,
-                        warmupEndsAtMs = plugin.stagingWarmupEndsAtMs(),
-                        connecting = plugin.stagingConnecting(),
-                        driver = plugin.stagingSensor(),
-                        sensor = plugin.stagingFacts(),
-                        sensorInUseOut = plugin.sensorInUseOut(),
-                    ),
+                    presoakWarmupEndsAtMs = plugin.stagingWarmupEndsAtMs(),
+                    presoakConnecting = plugin.stagingConnecting(),
+                    presoakDriver = plugin.stagingSensor(),
+                    presoakSensor = plugin.stagingFacts(),
+                    sensorInUseOut = plugin.sensorInUseOut(),
                 ),
             )
             delay(DRIVER_REFRESH_MILLIS)
@@ -118,10 +118,9 @@ class DexcomG7StatusViewModel(
     val input: StateFlow<DexcomG7StatusInput?> = combine(
         driverTicks,
         newestGlucose,
-        plugin.stagingState,
-        plugin.stagingEvidence,
+        plugin.sensorState,
         plugin.lifecycle,
-    ) { driver, glucose, stagingState, stagingEvidence, lifecycle ->
+    ) { driver, glucose, sensorState, lifecycle ->
         DexcomG7StatusInput(
             phase = driver.state.phase,
             driverMessage = driver.state.message,
@@ -132,7 +131,16 @@ class DexcomG7StatusViewModel(
             calibrationOutcome = driver.calibrationOutcome,
             calibrationWaiting = driver.calibrationWaiting,
             sentCalibration = driver.sentCalibration,
-            presoak = driver.presoak.copy(state = stagingState, evidence = stagingEvidence).takeIf { stagingState != StagingState.ABSENT },
+            presoak = sensorState.secondSensor?.let {
+                DexcomG7PresoakInput(
+                    second = it,
+                    warmupEndsAtMs = driver.presoakWarmupEndsAtMs,
+                    connecting = driver.presoakConnecting,
+                    driver = driver.presoakDriver,
+                    sensor = driver.presoakSensor,
+                    sensorInUseOut = driver.sensorInUseOut,
+                )
+            },
             nowMs = driver.nowMs,
             sensor = driver.sensor,
             warmupEndsAtMs = driver.state.endsAtEpochMs,
@@ -144,9 +152,9 @@ class DexcomG7StatusViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
     /** True while there is a pre-soak sensor: then it has a tab. */
-    val hasPresoak: StateFlow<Boolean> = plugin.stagingState
-        .map { it != StagingState.ABSENT }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, plugin.stagingState.value != StagingState.ABSENT)
+    val hasPresoak: StateFlow<Boolean> = plugin.sensorState
+        .map { it.secondSensor != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, plugin.sensorState.value.secondSensor != null)
 
     private val _promoteResult = MutableStateFlow<TextRef?>(null)
 

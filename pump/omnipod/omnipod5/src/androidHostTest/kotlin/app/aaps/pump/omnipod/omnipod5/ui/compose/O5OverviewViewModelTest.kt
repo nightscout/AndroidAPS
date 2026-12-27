@@ -140,6 +140,48 @@ internal class O5OverviewViewModelTest {
         assertThat(row.level).isEqualTo(StatusLevel.CRITICAL)
     }
 
+    // An alarm status response with fault code 0 gives NONE. It is not a fault, so there is no error to show.
+    @Test
+    fun faultCodeNone_isNoError() {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+
+        val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
+
+        assertThat(row.level).isEqualTo(StatusLevel.NORMAL)
+    }
+
+    // A real Dash pod with LUMP_OF_COAL stored the fault code NONE. Only "Deactivate Pod" is left for such a pod, and the
+    // Errors row must tell why.
+    @Test
+    fun lumpOfCoalPodWithFaultCodeNone_tellsThatTheActivationTimeIsExceeded() {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.PRIME_COMPLETED)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.LUMP_OF_COAL)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_error_pod_fault_activation_time_exceeded)).thenReturn("Activation time exceeded")
+
+        val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
+
+        assertThat(row.value).isEqualTo("Activation time exceeded")
+        assertThat(row.level).isEqualTo(StatusLevel.CRITICAL)
+    }
+
+    // The pod does not send its fault code by itself. The Errors row must still tell that the pod stopped.
+    @Test
+    fun alarmPodWithoutFaultCode_tellsThatDeliveryStopped() {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.PRIME_COMPLETED)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(rh.gs(CoreUiStrings.errors)).thenReturn("Errors")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_fault_text)).thenReturn("Insulin delivery stopped")
+
+        val row = createViewModel().uiState.value.infoRows.filterIsInstance<PumpInfoRow>().single { it.label == "Errors" }
+
+        assertThat(row.value).isEqualTo("Insulin delivery stopped")
+        assertThat(row.level).isEqualTo(StatusLevel.CRITICAL)
+    }
+
     @Test
     fun preActivation_buildsPlaceholderRows_criticalPodStatus_andOffersActivate() {
         whenever(rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_status)).thenReturn("Pod status")
@@ -248,6 +290,36 @@ internal class O5OverviewViewModelTest {
 
         assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isFalse()
         assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isTrue()
+    }
+
+    // The pod does not send its fault code by itself, so it can report ALARM before the code is read. Such a pod cannot
+    // finish its activation either.
+    @Test
+    fun alarmPodWithoutFaultCodePartWayThroughActivation_offersDeactivateNotActivate() {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.PRIME_COMPLETED)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isFalse()
+        assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isTrue()
+    }
+
+    // An alarm status response with fault code 0 gives NONE. It is not a fault, so the user can go on with the activation.
+    @Test
+    fun faultCodeNonePartWayThroughActivation_stillOffersActivate() {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.PRIME_COMPLETED)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.CLUTCH_DRIVE_ENGAGED)
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isTrue()
+        assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isFalse()
     }
 
     @Test

@@ -76,6 +76,12 @@ shows them in its own editor; a list choice it showed without its options. The s
 there. Watch Face Format has no expression for such a switch, and a complication cannot hold one
 directly: `aod_choice` puts the parts in a group, twice, once for on and once for off.
 
+A side bar takes a complication with a short text or with a value in a range: the value under the bar,
+the icon over it. A complication with a title shows the title in the place of the icon. The target
+complication uses this: without a temp target the bar is empty, with the icon over it and the target
+under it. With a temp target the time that is left is over the bar, and the bar is the share of that
+time, so it empties to the end of the temp target.
+
 Watch Face Format allows 8 complication slots in a face, and this face uses all 8.
 
 The face uses Watch Face Format 2; `src/overview/AndroidManifest.xml` sets that for this face only.

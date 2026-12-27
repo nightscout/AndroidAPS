@@ -1,6 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -273,10 +273,10 @@ class DexcomG7SensorAlertsTest {
     fun aReadySecondSensorIsReportedSinceItBecameReady() {
         val alerts = DexcomG7SensorAlerts()
         alerts.onReading(now)
-        alerts.onStaging(StagingState.READY, now + 1_000L)
-        alerts.onStaging(StagingState.READY, now + 2_000L)
+        alerts.onSecondSensor(CgmSecondSensor.Phase.READY, now + 1_000L)
+        alerts.onSecondSensor(CgmSecondSensor.Phase.READY, now + 2_000L)
         assertEquals(now + 1_000L, alerts.secondSensorReadyAtMs)
-        alerts.onStaging(StagingState.ABSENT, now + 4_000L)
+        alerts.onSecondSensor(null, now + 4_000L)
         assertEquals(null, alerts.secondSensorReadyAtMs)
     }
 

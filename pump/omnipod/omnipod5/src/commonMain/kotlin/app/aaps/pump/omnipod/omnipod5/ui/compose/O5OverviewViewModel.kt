@@ -36,8 +36,11 @@ import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.common.ui.compose.podExpiryRows
+import app.aaps.pump.omnipod.common.ui.podFaultTextOrNull
 import app.aaps.pump.omnipod.common.util.timeZoneShortName
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
@@ -241,8 +244,10 @@ class O5OverviewViewModel(
             add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_active_alerts), value = alertsText))
 
             val errors = buildList {
-                podStateManager.alarmType?.let { alarm ->
-                    add(rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()))
+                // Why the pod stopped for good: its fault, an activation that took too long, or an alarm with no code yet.
+                // The fault code NONE is no fault.
+                podFaultTextOrNull(rh, podStateManager.alarmType, podStateManager.podStatus)?.let { add(it) }
+                if (podStateManager.alarmType.isFault()) {
                     faultTimeText()?.let { add(rh.gs(OmnipodCommonStrings.omnipod_common_two_strings_concatenated_by_colon, rh.gs(Omnipod5Strings.omnipod_5_pod_fault_time_label), it)) }
                 }
             }
@@ -299,7 +304,8 @@ class O5OverviewViewModel(
         val activated = podStateManager.activationProgress == ActivationProgress.COMPLETED
         // A pod in alarm, or a pod that reports LUMP_OF_COAL, cannot finish its activation. Activate only fails again, so
         // "Deactivate Pod" takes its place, also before the activation is complete.
-        val activationCannotFinish = !activated && (podStateManager.alarmType != null || podStateManager.isPodActivationTimeExceeded)
+        val activationCannotFinish = !activated && (podStateManager.alarmType.isFault() || podStateManager.podStatus == PodStatus.ALARM ||
+            podStateManager.isPodActivationTimeExceeded)
 
         return listOf(
             ScreenAction(

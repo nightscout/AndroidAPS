@@ -26,16 +26,11 @@ import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.CgmSensorProblem
-import app.aaps.core.interfaces.source.CgmSensorProblemProvider
-import app.aaps.core.interfaces.source.CgmSensorStatusProvider
-import app.aaps.core.interfaces.source.CgmStagingEvidence
-import app.aaps.core.interfaces.source.CgmWarmupProvider
-import app.aaps.core.interfaces.source.CgmWarmupStatus
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
-import app.aaps.core.interfaces.source.StagingState
 import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -75,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -129,7 +125,7 @@ class DexcomG7Plugin(
     preferences,
     config,
     notificationManager,
-), CgmDriver, G7GlucoseWatcher, CgmSensorStatusProvider, CgmSensorProblemProvider {
+), CgmDriver, G7GlucoseWatcher, CgmSecondSensorSwitch {
 
     private val resources: TextResolver = rh
 
@@ -249,13 +245,17 @@ class DexcomG7Plugin(
         promoteStagingToProduction(allowEarly = true) !is PromotionResult.Rejected
     }
 
-    private val _sensorProblem = MutableStateFlow<CgmSensorProblem?>(null)
+    private val _sensorState = MutableStateFlow(CgmSensorState())
 
     /**
-     * The sensor in use sends no usable value: from its first report, long before the "Sensor issue" alert, which waits
-     * [DexcomG7AlertRaiser.ISSUE_DELAY_MS]. With the same start as that alert. Set by [refreshAlerts].
+     * What the screens show of the sensors. Each part has one writer, and no coroutine runs for it, so it also answers
+     * while the plugin is off:
+     * - the warm-up: [onWarmup];
+     * - the problem: [refreshAlerts], from the first report of the sensor, long before the "Sensor issue" alert, which
+     *   waits [DexcomG7AlertRaiser.ISSUE_DELAY_MS]. With the same start as that alert;
+     * - the second sensor, which is the pre-soak: [refreshSecondSensor].
      */
-    override val sensorProblem: StateFlow<CgmSensorProblem?> = _sensorProblem.asStateFlow()
+    override val sensorState: StateFlow<CgmSensorState> = _sensorState.asStateFlow()
 
     /** The newest reading of the production sensor, for the calibration checks and the status screen. */
     @Volatile
@@ -263,15 +263,8 @@ class DexcomG7Plugin(
 
     private val _warmup = MutableStateFlow(G7WarmupState(phase = G7WarmupState.Phase.IDLE))
 
-    /** The last session status of the driver. Only for tests: the screens read [warmupStatus]. */
+    /** The last session status of the driver. Only for tests: the screens read [sensorState]. */
     internal val warmup: StateFlow<G7WarmupState> = _warmup.asStateFlow()
-
-    /**
-     * Generic [CgmWarmupProvider] view derived from the single source of truth [_warmup].
-     * null while nothing is warming up / (re)connecting (READY / IDLE / FAILED).
-     */
-    private val _warmupStatus = MutableStateFlow(DexcomG7WarmupMapper.toCgmWarmupStatus(_warmup.value))
-    override val warmupStatus: StateFlow<CgmWarmupStatus?> = _warmupStatus.asStateFlow()
 
     /** Private key-value sensor store — used here only to persist/read the ingest
      *  high-water mark so restarts/updates don't re-insert duplicate readings. */
@@ -343,7 +336,7 @@ class DexcomG7Plugin(
             }
             val sensorStored = runCatching { sensorStore.load() != null }.getOrDefault(false)
             _attention.value = if (sensorStored) null else CgmAttention.NOT_PAIRED
-            sensorAlerts.onStaging(_stagingState.value, now)
+            sensorAlerts.onSecondSensor(_sensorState.value.secondSensor?.phase, now)
             val state = sensorAlerts.state(
                 running = true,
                 sensorStored = sensorStored,
@@ -364,9 +357,10 @@ class DexcomG7Plugin(
             )
             alertRaiser.phoneLink(if (sensorStored) _bondRepair.value else G7BondRepairState.NONE, _feed.value, now)
             // After the raiser: it keeps the start of the problem, also over an app restart
-            _sensorProblem.value = (state as? CgmSensorAlertState.SensorIssue)?.let {
-                CgmSensorProblem(preferences.get(DexcomG7LongKey.SensorIssueSince).takeIf { kept -> kept > 0L } ?: it.sinceEpochMs)
+            val problemSinceMs = (state as? CgmSensorAlertState.SensorIssue)?.let {
+                preferences.get(DexcomG7LongKey.SensorIssueSince).takeIf { kept -> kept > 0L } ?: it.sinceEpochMs
             }
+            _sensorState.update { it.copy(problemSinceMs = problemSinceMs) }
         }
         // Outside the lock: it reads the pre-soak buffer under its own lock.
         if (productionOut) maybeAutoPromote()
@@ -408,27 +402,12 @@ class DexcomG7Plugin(
     @Volatile
     private var lastSessionUpAtMs: Long = 0L
 
+    private val _lifecycle = MutableStateFlow<DexcomG7SensorLifecycle?>(null)
+
+    /** Start and end of life of the sensor in use, or null when its start is unknown. For the status screen. */
+    val lifecycle: StateFlow<DexcomG7SensorLifecycle?> = _lifecycle.asStateFlow()
+
     // ---- Dual-sensor (staging / pre-soak) state ----
-
-    private val _lifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
-    override val lifecycle: StateFlow<CgmSensorLifecycle?> = _lifecycle.asStateFlow()
-
-    private val _stagingLifecycle = MutableStateFlow<CgmSensorLifecycle?>(null)
-    override val stagingLifecycle: StateFlow<CgmSensorLifecycle?> = _stagingLifecycle.asStateFlow()
-
-    private val _stagingState = MutableStateFlow(StagingState.ABSENT)
-    override val stagingState: StateFlow<StagingState> = _stagingState.asStateFlow()
-
-    private val _stagingEvidence = MutableStateFlow<CgmStagingEvidence?>(null)
-    override val stagingEvidence: StateFlow<CgmStagingEvidence?> = _stagingEvidence.asStateFlow()
-
-    /**
-     * Time left before the staging sensor has soaked [DexcomG7Staging.STAGING_MIN_SETTLE_MS].
-     * Updated together with [stagingState], so the overview can count down without its own copy of
-     * the settle rule.
-     */
-    private val _stagingSettleRemainingMs = MutableStateFlow<Long?>(null)
-    override val stagingSettleRemainingMs: StateFlow<Long?> = _stagingSettleRemainingMs.asStateFlow()
 
     /** A staging sensor session exists (warming/settling), collect-only until promoted. */
     @Volatile private var stagingPresent = false
@@ -631,7 +610,7 @@ class DexcomG7Plugin(
     override suspend fun onStop() {
         sensorAlertsLock.withLock {
             sensorAlertsRunning = false
-            _sensorProblem.value = null
+            _sensorState.update { it.copy(problemSinceMs = null) }
             stopStep("alerts") { alertRaiser.stop() }
         }
         // First: from here on no new work may start, also not from a callback that arrives while
@@ -691,7 +670,8 @@ class DexcomG7Plugin(
         sensorAlertsLock.withLock { sensorAlerts.onWarmup(state, nowMs()) }
         // Set here, together with _warmup, instead of a collector: no coroutine runs while the
         // plugin is off, and the value can never lag behind _warmup.
-        _warmupStatus.value = DexcomG7WarmupMapper.toCgmWarmupStatus(state)
+        val warmup = DexcomG7WarmupMapper.toCgmWarmup(state)
+        _sensorState.update { it.copy(warmup = warmup) }
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_WARMUP: phase=${state.phase} remainingMs=${state.remainingMs} msg=${state.message}",
@@ -768,7 +748,6 @@ class DexcomG7Plugin(
         val tapMs = stagingStore.loadSessionStart()
         stagingStore.overwriteSessionStart(reportedStartMs)
         stagingStore.markSessionStartSettled()
-        refreshStagingLifecycle()
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_G7_STAGING: start taken from the sensor from=$tapMs to=$reportedStartMs")
     }
 
@@ -1139,8 +1118,7 @@ class DexcomG7Plugin(
             while (true) {
                 delay(STAGING_CLOCK_MS)
                 if (!stagingPresent) continue
-                refreshStagingLifecycle()
-                refreshStagingState()
+                refreshSecondSensor()
             }
         }
     }
@@ -1241,9 +1219,7 @@ class DexcomG7Plugin(
         stagingLastValueMgdl = null
         stagingLastValueAtMs = null
         stagingBufferLock.withLock { stagingBuffer.clear() }
-        _stagingLifecycle.value = null
-        refreshStagingState()
-        refreshStagingEvidence()
+        refreshSecondSensor()
     }
 
     /**
@@ -1321,9 +1297,7 @@ class DexcomG7Plugin(
             restoreStagingProgress()
         }
         stagingWarming = !stagingWarmupDone
-        refreshStagingLifecycle()
-        refreshStagingState()
-        refreshStagingEvidence()
+        refreshSecondSensor()
         aapsLogger.info(LTag.BGSOURCE, "DEXCOM_G7_STAGING: begin")
         return true
     }
@@ -1355,9 +1329,7 @@ class DexcomG7Plugin(
             stagingPresent = false
             stagingLastWarmup = null
             stagingWarming = false
-            _stagingLifecycle.value = null
-            _stagingState.value = StagingState.ABSENT
-            _stagingSettleRemainingMs.value = null
+            refreshSecondSensor()
             aapsLogger.warn(
                 LTag.BGSOURCE,
                 "DEXCOM_G7_STAGING: auto-resume skipped — stored staging session incomplete, re-run the sensor start",
@@ -1369,9 +1341,7 @@ class DexcomG7Plugin(
         // A settled sensor must not be shown as warming again after a restart — the latch is durable.
         stagingWarmupDone = stagingStore.loadSlotWarmupDone()
         stagingWarming = !stagingWarmupDone
-        refreshStagingLifecycle()
-        refreshStagingState()
-        refreshStagingEvidence()
+        refreshSecondSensor()
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_STAGING: auto-resume queued=$queued alreadyRunning=$alreadyRunning " +
@@ -1406,10 +1376,7 @@ class DexcomG7Plugin(
         stagingLastValueMgdl = null
         stagingLastValueAtMs = null
         stagingBufferLock.withLock { stagingBuffer.clear() }
-        _stagingLifecycle.value = null
-        _stagingEvidence.value = null
-        _stagingState.value = StagingState.ABSENT
-        _stagingSettleRemainingMs.value = null
+        refreshSecondSensor()
         // Cancelling the only pre-soak on a phone with no production sensor must give the privilege
         // back, otherwise the foreground service would run for ever.
         refreshSessionService()
@@ -1420,7 +1387,7 @@ class DexcomG7Plugin(
     /**
      * SAFETY-CRITICAL: promote the staging
      * sensor to production — the ONLY action that changes the loop's glucose source. Guarded on
-     * [StagingState.READY], or with [allowEarly] on recent readings. When the sensor in use has failed
+     * [CgmSecondSensor.Phase.READY], or with [allowEarly] on recent readings. When the sensor in use has failed
      * or ended, only a pre-soak sensor that has failed itself is refused: see [promoteLocked].
      * On success: stops the old production sensor, resets the ingest dedup floor
      * (new EGV sequence space), migrates the staging identity into the production store (so a restart
@@ -1460,7 +1427,7 @@ class DexcomG7Plugin(
         if (!sensorInUseOut && stagingValidEgvCount < minReadings)
             return rejectPromotion(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE, allowEarly)
         // Defense-in-depth: re-verify the REAL soak time from the trusted persisted start rather than
-        // trusting the cached _stagingState — a stale start (e.g. cancel/restage) must never authorise
+        // trusting the cached _sensorState — a stale start (e.g. cancel/restage) must never authorise
         // an under-soaked promotion onto the loop.
         val startMs = stagingStore.loadSessionStart()
         if (startMs <= 0L) return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
@@ -1473,7 +1440,7 @@ class DexcomG7Plugin(
             } else {
                 if (nowMs() - startMs < DexcomG7Staging.STAGING_MIN_SETTLE_MS)
                     return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
-                if (_stagingState.value != StagingState.READY)
+                if (_sensorState.value.secondSensor?.phase != CgmSecondSensor.Phase.READY)
                     return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
             }
             // A silent pre-soak must not replace the sensor that feeds the loop. The card is recomputed
@@ -1524,10 +1491,7 @@ class DexcomG7Plugin(
         stagingLastValueMgdl = null
         stagingLastValueAtMs = null
         stagingBufferLock.withLock { stagingBuffer.clear() }
-        _stagingLifecycle.value = null
-        _stagingEvidence.value = null
-        _stagingState.value = StagingState.ABSENT
-        _stagingSettleRemainingMs.value = null
+        refreshSecondSensor()
         // 5) Swap the registry: the host's production driver is now the promoted instance
         // everywhere — the status screen and the reconnect watchdog read it directly, and
         // before this swap they kept reading the retired instance for the rest of the session (the
@@ -1606,7 +1570,7 @@ class DexcomG7Plugin(
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_PROMOTE: refused reason=$reason early=$allowEarly present=$stagingPresent " +
-                "state=${_stagingState.value} egvCount=$stagingValidEgvCount " +
+                "state=${_sensorState.value.secondSensor?.phase ?: "ABSENT"} egvCount=$stagingValidEgvCount " +
                 "soakMs=${if (startMs > 0L) nowMs() - startMs else -1L} " +
                 "lastValueAgeMs=${stagingLastValueAtMs?.let { nowMs() - it } ?: -1L}",
         )
@@ -1632,7 +1596,7 @@ class DexcomG7Plugin(
             readyPhase = state.phase == G7WarmupState.Phase.READY,
         )
         if (decision.warmupDone) markStagingWarmupDone() else stagingWarming = decision.warming
-        refreshStagingState()
+        refreshSecondSensor()
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_STAGING: warmup phase=${state.phase} warmupDone=$stagingWarmupDone " +
@@ -1704,9 +1668,7 @@ class DexcomG7Plugin(
             validEgvCount = stagingValidEgvCount,
             newestEgvMs = stagingNewestCountedMs,
         )
-        refreshStagingLifecycle()
-        refreshStagingState()
-        refreshStagingEvidence()
+        refreshSecondSensor()
         aapsLogger.debug(
             LTag.BGSOURCE,
             "DEXCOM_G7_STAGING: buffered ${sample.mgdl.toInt()} count=$stagingValidEgvCount (not published)",
@@ -1868,41 +1830,36 @@ class DexcomG7Plugin(
         if (written) rxBus.send(EventRefreshOverview(from = "DexcomG7 sensor age repair"))
     }
 
-    private fun refreshStagingLifecycle() {
-        _stagingLifecycle.value =
-            if (stagingPresent) DexcomG7Staging.computeLifecycle(stagingStore.loadSessionStart(), nowMs(), sensorSessionLengthMs(stagingStore))
-            else null
-    }
-
     /**
-     * Publish what the collect-only slot has actually gathered. Without it the user is asked to wait
+     * Tells the screens about the pre-soak sensor, or that there is none. Call it after every change of the slot, and as
+     * time passes: the sensor becomes ready by the clock too.
+     *
+     * With what the collect-only slot has actually gathered. Without it the user is asked to wait
      * ~12 h on a sensor that shows no reading anywhere, so a dead staging sensor is indistinguishable
      * from a healthy one.
      */
-    private fun refreshStagingEvidence() {
-        _stagingEvidence.value =
-            if (!stagingPresent) null
-            else CgmStagingEvidence(
-                validCount = stagingValidEgvCount,
-                lastValueMgdl = stagingLastValueMgdl,
-                lastValueAtEpochMs = stagingLastValueAtMs,
-            )
+    private fun refreshSecondSensor() {
+        // Worked out inside the update: when a cancel or a switch closes the slot meanwhile, it is worked out again. So a
+        // late message of the pre-soak sensor cannot show it once more.
+        _sensorState.update { it.copy(secondSensor = secondSensorNow()) }
     }
 
-    private fun refreshStagingState() {
+    private fun secondSensorNow(): CgmSecondSensor? {
+        if (!stagingPresent) return null
         val sessionStartMs = stagingStore.loadSessionStart()
-        val now = nowMs()
-        _stagingState.value = DexcomG7Staging.computeStagingState(
-            present = stagingPresent,
-            warming = stagingWarming,
-            sessionStartMs = sessionStartMs,
-            validEgvCount = stagingValidEgvCount,
-            nowMs = now,
-        )
-        _stagingSettleRemainingMs.value = DexcomG7Staging.settleRemainingMs(
-            present = stagingPresent,
-            sessionStartMs = sessionStartMs,
-            nowMs = now,
+        return CgmSecondSensor(
+            phase = DexcomG7Staging.computePhase(
+                warming = stagingWarming,
+                sessionStartMs = sessionStartMs,
+                validEgvCount = stagingValidEgvCount,
+                nowMs = nowMs(),
+            ),
+            startedAtMs = sessionStartMs.takeIf { it > 0L },
+            readyAtMs = DexcomG7Staging.settledAtMs(sessionStartMs),
+            readings = stagingValidEgvCount,
+            lastValueMgdl = stagingLastValueMgdl,
+            lastValueAtMs = stagingLastValueAtMs,
+            switchedByUser = true,
         )
     }
 

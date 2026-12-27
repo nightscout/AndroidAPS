@@ -1,6 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.CgmSecondSensor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,7 +41,6 @@ class DexcomG7StagingTest {
     fun `fresh sensor is not end of life`() {
         val lc = DexcomG7Staging.computeLifecycle(now - 1 * hour, now)!!
         assertFalse(lc.endOfLife)
-        assertEquals(1 * hour, lc.ageMs)
         assertEquals(now - 1 * hour, lc.startedAtEpochMs)
     }
 
@@ -53,31 +52,26 @@ class DexcomG7StagingTest {
         assertTrue(lc.endOfLife)
     }
 
-    // ---- computeStagingState ----
-
-    @Test
-    fun `staging absent when no sensor`() {
-        assertEquals(StagingState.ABSENT, DexcomG7Staging.computeStagingState(present = false, warming = false, sessionStartMs = 0L, validEgvCount = 0, nowMs = now))
-    }
+    // ---- computePhase ----
 
     @Test
     fun `staging warmup while warming`() {
-        assertEquals(StagingState.WARMUP, DexcomG7Staging.computeStagingState(present = true, warming = true, sessionStartMs = now, validEgvCount = 0, nowMs = now))
+        assertEquals(CgmSecondSensor.Phase.WARMUP, DexcomG7Staging.computePhase(warming = true, sessionStartMs = now, validEgvCount = 0, nowMs = now))
     }
 
     @Test
     fun `staging settling before minimum settle time`() {
-        assertEquals(StagingState.SETTLING, DexcomG7Staging.computeStagingState(present = true, warming = false, sessionStartMs = now - 1 * hour, validEgvCount = 10, nowMs = now))
+        assertEquals(CgmSecondSensor.Phase.SETTLING, DexcomG7Staging.computePhase(warming = false, sessionStartMs = now - 1 * hour, validEgvCount = 10, nowMs = now))
     }
 
     @Test
     fun `staging ready after settle time with enough valid egv`() {
-        assertEquals(StagingState.READY, DexcomG7Staging.computeStagingState(present = true, warming = false, sessionStartMs = now - 13 * hour, validEgvCount = 6, nowMs = now))
+        assertEquals(CgmSecondSensor.Phase.READY, DexcomG7Staging.computePhase(warming = false, sessionStartMs = now - 13 * hour, validEgvCount = 6, nowMs = now))
     }
 
     @Test
     fun `staging still settling when settle time reached but not enough valid egv`() {
-        assertEquals(StagingState.SETTLING, DexcomG7Staging.computeStagingState(present = true, warming = false, sessionStartMs = now - 13 * hour, validEgvCount = 5, nowMs = now))
+        assertEquals(CgmSecondSensor.Phase.SETTLING, DexcomG7Staging.computePhase(warming = false, sessionStartMs = now - 13 * hour, validEgvCount = 5, nowMs = now))
     }
 
     // ---- canPromoteEarly (explicit early promotion) ----
@@ -163,29 +157,27 @@ class DexcomG7StagingTest {
     fun `a sensor that failed before warm-up is never shown as settling`() {
         // A dead sensor must not display a 12 h stabilisation countdown it can never finish.
         val d = DexcomG7Staging.applyWarmupPhase(warmupDoneBefore = false, readyPhase = false)
-        val state = DexcomG7Staging.computeStagingState(
-            present = true,
+        val state = DexcomG7Staging.computePhase(
             warming = d.warming,
             sessionStartMs = now - 13 * hour,
             validEgvCount = 0,
             nowMs = now,
         )
 
-        assertEquals(StagingState.WARMUP, state)
+        assertEquals(CgmSecondSensor.Phase.WARMUP, state)
     }
 
     @Test
     fun `a settled slot still reaches ready after a reconnect cycle`() {
         val d = DexcomG7Staging.applyWarmupPhase(warmupDoneBefore = true, readyPhase = false)
-        val state = DexcomG7Staging.computeStagingState(
-            present = true,
+        val state = DexcomG7Staging.computePhase(
             warming = d.warming,
             sessionStartMs = now - 13 * hour,
             validEgvCount = DexcomG7Staging.STAGING_MIN_VALID_EGV,
             nowMs = now,
         )
 
-        assertEquals(StagingState.READY, state)
+        assertEquals(CgmSecondSensor.Phase.READY, state)
     }
 
     // ---- isSameTransmitter: the cross-slot guard's rule ----
@@ -217,22 +209,22 @@ class DexcomG7StagingTest {
         assertFalse(DexcomG7Staging.isSameTransmitter("C8:4E:07:B2:31:1F", "  "))
     }
 
-    // ---- settleRemainingMs ----
+    // ---- settledAtMs ----
 
+    /** The time the screens count down to is the one that decides: ready from that moment, not a moment earlier. */
     @Test
-    fun `settle countdown is the time left to 12 hours`() {
-        assertEquals(9 * hour, DexcomG7Staging.settleRemainingMs(present = true, sessionStartMs = now - 3 * hour, nowMs = now))
+    fun `the sensor has settled 12 hours after its start and is ready from then on`() {
+        val start = now - 3 * hour
+        val settledAt = DexcomG7Staging.settledAtMs(start)!!
+
+        assertEquals(now + 9 * hour, settledAt)
+        assertEquals(CgmSecondSensor.Phase.SETTLING, DexcomG7Staging.computePhase(warming = false, sessionStartMs = start, validEgvCount = 6, nowMs = settledAt - 1))
+        assertEquals(CgmSecondSensor.Phase.READY, DexcomG7Staging.computePhase(warming = false, sessionStartMs = start, validEgvCount = 6, nowMs = settledAt))
     }
 
     @Test
-    fun `settle countdown is null once the soak is long enough`() {
-        assertNull(DexcomG7Staging.settleRemainingMs(present = true, sessionStartMs = now - 12 * hour, nowMs = now))
-        assertNull(DexcomG7Staging.settleRemainingMs(present = true, sessionStartMs = now - 20 * hour, nowMs = now))
-    }
-
-    @Test
-    fun `settle countdown is null without a staging sensor or a start`() {
-        assertNull(DexcomG7Staging.settleRemainingMs(present = false, sessionStartMs = now - 3 * hour, nowMs = now))
-        assertNull(DexcomG7Staging.settleRemainingMs(present = true, sessionStartMs = 0L, nowMs = now))
+    fun `a sensor with an unknown start never settles`() {
+        assertNull(DexcomG7Staging.settledAtMs(0L))
+        assertEquals(CgmSecondSensor.Phase.SETTLING, DexcomG7Staging.computePhase(warming = false, sessionStartMs = 0L, validEgvCount = 100, nowMs = now))
     }
 }
