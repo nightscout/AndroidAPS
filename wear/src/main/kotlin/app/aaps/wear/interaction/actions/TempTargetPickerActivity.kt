@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.rx.weardata.EventData.ActionTempTargetPreCheck
 import app.aaps.core.interfaces.rx.weardata.EventData.ActionTempTargetPreCheck.TempTargetCommand
 import app.aaps.core.interfaces.rx.weardata.EventData.TempTargetPresetList.Kind
 import app.aaps.core.interfaces.rx.weardata.EventData.TempTargetPresetList.PresetEntry
+import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
 import app.aaps.wear.comm.DataLayerListenerServiceWear
 import app.aaps.wear.complications.TargetComplication
@@ -56,8 +57,12 @@ internal sealed interface TempTargetChoice {
     }
 }
 
-/** The purple of the phone (dark theme) for a preset that the user made. */
-private val OwnPresetColor = Color(0xFFBA68C8)
+/** The purple of the phone (dark theme) for a preset that the user made. The picker and the tile use it. */
+internal val TempTargetOwnPresetColor = Color(0xFFBA68C8)
+
+/** The preset list the phone sent last, as the watch stored it. It is empty before the first list. */
+internal fun storedTempTargetPresets(sp: SP): List<PresetEntry> =
+    (EventData.deserialize(sp.getString(R.string.key_temp_target_presets, "")) as? EventData.TempTargetPresetList)?.entries ?: emptyList()
 
 /** The fixed presets in the order the phone shows them. */
 private val FIXED_PRESETS = listOf(TempTargetCommand.PRESET_EATING, TempTargetCommand.PRESET_ACTIVITY, TempTargetCommand.PRESET_HYPO)
@@ -86,7 +91,8 @@ internal fun TempTargetChoice.toCommand(): ActionTempTargetPreCheck? = when (thi
 
 /**
  * Picker with the temp targets the wearer can start. A tap on a temp target complication opens it (see
- * `ComplicationAction.TEMP_TARGET`), and so does "Temp Target" in the main menu.
+ * `ComplicationAction.TEMP_TARGET`), and so do "Temp Target" in the main menu and the "Presets" button of the
+ * temp target tile.
  *
  * The header shows the target in use now. The rows are the phone's presets in the phone's order, a custom temp
  * target ([TempTargetActivity]) and, while a temp target runs, Cancel. A row sends its command through
@@ -156,23 +162,20 @@ class TempTargetPickerActivity : MenuListActivity() {
     }
 
     override fun provideElements(): List<MenuItem> {
-        val list = presets ?: storedPresets().also { presets = it }
+        val list = presets ?: storedTempTargetPresets(sp).also { presets = it }
         val active = tempTargetActive ?: sp.getBoolean(R.string.key_temp_target_active, false).also { tempTargetActive = it }
         choices = tempTargetChoices(list, active)
         return choices.map { it.toMenuItem() }
     }
 
     /** The list the watch stored when the phone last sent it, or an empty list. */
-    private fun storedPresets(): List<PresetEntry> =
-        (EventData.deserialize(sp.getString(R.string.key_temp_target_presets, "")) as? EventData.TempTargetPresetList)?.entries ?: emptyList()
-
     private fun TempTargetChoice.toMenuItem(): MenuItem = when (this) {
         TempTargetChoice.Cancel    -> MenuItem(R.drawable.ic_target_cancel, getString(R.string.temp_target_cancel), key = key)
 
         is TempTargetChoice.Preset -> MenuItem(
             actionIcon = entry.kind.iconRes(),
             actionItem = entry.title.ifBlank { getString(R.string.loop_status_temp_target) },
-            iconTint = if (entry.kind == Kind.CUSTOM) OwnPresetColor.toArgb() else null,
+            iconTint = if (entry.kind == Kind.CUSTOM) TempTargetOwnPresetColor.toArgb() else null,
             secondaryLabel = getString(R.string.temp_target_preset_detail, entry.target, formatDurationMinutes(this@TempTargetPickerActivity, entry.durationMinutes)),
             key = key
         )
