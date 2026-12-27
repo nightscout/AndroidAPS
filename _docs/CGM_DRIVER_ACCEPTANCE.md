@@ -230,7 +230,7 @@ Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-25 (`:plugins:source:
   minutes.
 - **R1-R10:** not run since the driver moved to the alerts and the calibration of the core.
 
-Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugins:source:libre2`, branch `libre2plus`):
+Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-27 (`:plugins:source:libre2`, branch `libre2plus`):
 
 - **B3:** a reading gets the time of its sensor minute on a clock that the driver keeps for each sensor
   (`Libre2SensorTime`). It starts with the sensor start and follows the phone clock in small steps, because the clock of
@@ -241,20 +241,21 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   link waits until it is on again and does not end.
 - **D7:** the driver makes no bond, so there is no bond to remove.
 - **A5:** a Libre 2 has no alarm to confirm on the sensor, so its alerts have no action.
-- **T1, not met:** there is no unit test with the real bytes. A recording of a real sensor holds the sensor's uid and
-  the glucose values of the person who wears it, so it is health data and is not in the repo. `Libre2Recorder`
-  (option file `record_libre2`) records the bytes, and `Libre2RecordingReplayTest` decodes each line again and
-  compares it with the recording. It is a unit test that gets the path of the recording in `LIBRE2_RECORDING`. Without
-  one it is skipped, so CI does not run it (`.gitignore` has `libre2-recording*.jsonl`). Last pass: 2026-12-16, with the
-  C++ code that the driver had then, FreeStyle Libre 2 Plus (EU), Gen 1 security: NFC scans, Bluetooth frames and the
-  unlock. Not run yet with the Kotlin decoding. The test shows that the decoding gives the same result as when it was
-  recorded, not that the result is correct. The NFC data gives the sensor type, not a firmware version, so the firmware
-  is not known. The emulator has a format of its own, so it does not check the decoding. What CI runs instead: the
-  decoding against golden files that the C++ code of Juggluco wrote for made-up bytes
+- **T1, met with a local recording, not in CI:** a recording of a real sensor holds the sensor's uid and the glucose
+  values of the person who wears it, so it is health data and is not in the repo. `Libre2Recorder` (option file
+  `record_libre2`) records the bytes, and `Libre2RecordingReplayTest` decodes each line again and compares it with the
+  recording. It is a unit test that gets the path of the recording in `LIBRE2_RECORDING`. Without one it is skipped, so
+  CI does not run it (`.gitignore` has `libre2-recording*.jsonl`). Last pass: 2026-12-27, with the Kotlin decoding. The
+  recording was made on 2026-12-16 with the C++ code that the driver had then, FreeStyle Libre 2 Plus (EU), Gen 1
+  security: 6 NFC scans, 5 Bluetooth frames and 1 unlock. The test shows that the decoding gives the same result as when
+  it was recorded, not that the result is correct. The NFC data gives the sensor type, not a firmware version, so the
+  firmware is not known. The emulator has a format of its own, so it does not check the decoding. What CI runs instead:
+  the decoding against golden files that the C++ code of Juggluco wrote for made-up bytes
   (`plugins/source/libre2/src/commonTest/resources/README.md`).
-- **T2, not run with a sensor:** since the driver uses `BleCentral` (`Libre2SensorLink`), its link has run only against
-  its emulator. The gen 2 login has run only with made-up bytes, and the wake alarm (`Libre2WakeAlarm`) not at all. Which
-  status a real sensor gives when it refuses the unlock is `UNVERIFIED`: the driver takes each one.
+- **T2, run with a Gen 1 sensor:** on 2026-12-27 the link over `BleCentral` (`Libre2SensorLink`) logged in to a real
+  FreeStyle Libre 2 Plus (EU) sensor and stored a value each minute for 3 minutes. The sensor refused the first pairing
+  four times, with status 133, and took the second pairing. Why it refused the first one is not known. The gen 2 login
+  has run only with made-up bytes. Only R7 covers the wake alarm (`Libre2WakeAlarm`).
 - **T3:** the link runs in virtual time, with a scripted sensor (`Libre2SensorLinkTest`) and with the emulated one
   (`Libre2EmulatedLinkTest`). `Libre2ManagerConsentTest` and `Libre2ManagerStoringTest` run the real `Libre2Manager`
   against the emulator, with a stub for the link: the NFC part, and what is stored from scans and frames. No JVM test
@@ -294,10 +295,11 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-16 (`:plugi
   `Libre2ViewModelTest` the view model (which sensor is on which tab, and the scan).
 - **C1 and C3, not checked:** CircleCI and Codecov did not run on this PR. `Libre2ScenarioTest` has no time in
   `part_seconds`, and the coverage is not known.
-- **R1-R10:** done again on 2026-12-16 with a real FreeStyle Libre 2 Plus (EU) sensor, on the build with the changes
-  of both reviews (one storing sensor, the NFC consent bound to one sensor, the native build flags, the alert
-  changes), except R4: a Libre 2 takes no calibration. "Sensor ends soon" was also checked on a real sensor in its
-  last hour: after an app restart, the alert did not come again. Not done again since the changes to the sensor clock,
-  the storing rules, the refused logins and the wake alarm, and not since the decoding is in Kotlin and the link uses
-  `BleCentral`.
+- **R1:** passed on 2026-12-27 with a real FreeStyle Libre 2 Plus (EU) sensor on a Pixel 8, with the Kotlin decoding and
+  the link over `BleCentral` (commit `fd2c99aeba`): pairing, login and the first values. It needed a second pairing, see T2.
+- **R2, R3 and R5-R10:** reported as passed by the tester on 2026-12-27, with a real sensor on a Pixel 8 and the same
+  commit (`fd2c99aeba`). R4 does not apply: a Libre 2 takes no calibration.
+- **Earlier run of R1-R10:** 2026-12-16, with a real FreeStyle Libre 2 Plus (EU) sensor, before the decoding was in
+  Kotlin and before the link used `BleCentral`. "Sensor ends soon" was also checked on a real sensor in its last hour:
+  after an app restart, the alert did not come again.
 - **R11:** a Libre 2 sends nothing to a vendor cloud from AAPS, so it does not apply.
