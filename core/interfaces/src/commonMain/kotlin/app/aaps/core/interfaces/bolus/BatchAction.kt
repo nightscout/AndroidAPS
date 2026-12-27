@@ -223,6 +223,7 @@ sealed interface BatchAction {
         val protein: Int?,
         val energy: Int?,
         val energyKcal: Int? = null,
+        val barcode: String? = null,
         val sugars: Int? = null
     ) : BatchAction
 }

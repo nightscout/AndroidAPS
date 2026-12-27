@@ -404,7 +404,8 @@ class MasterRecordWriter(
                 fat = save.fat,
                 protein = save.protein,
                 energy = save.energy,
-                energyKcal = save.energyKcal
+                energyKcal = save.energyKcal,
+                barcode = save.barcode
             )
             persistenceLayer.insertOrUpdateFood(food)
             uel.log(action = Action.FOOD, source = source, note = save.name)

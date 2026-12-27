@@ -20,6 +20,7 @@ fun NSFood.toFood(): FD =
         protein = protein,
         energy = energy,
         energyKcal = energyKcal,
+        barcode = barcode,
         unit = unit,
         gi = gi,
         ids = IDs(nightscoutId = identifier)
@@ -40,6 +41,7 @@ fun FD.toNSFood(): NSFood =
         protein = protein,
         energy = energy,
         energyKcal = energyKcal,
+        barcode = barcode,
         unit = unit,
         gi = gi,
         identifier = ids.nightscoutId,

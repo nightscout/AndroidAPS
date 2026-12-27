@@ -299,6 +299,7 @@ data class BatchActionDto(
     val protein: Int? = null,
     val energy: Int? = null,
     val energyKcal: Int? = null,
+    val foodBarcode: String? = null,
     val sugars: Int? = null
 ) {
 

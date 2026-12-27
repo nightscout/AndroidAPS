@@ -232,6 +232,7 @@ fun FoodManagementScreen(
                     onProteinChange = viewModel::updateEditorProtein,
                     onEnergyChange = viewModel::updateEditorEnergy,
                     onEnergyKcalChange = viewModel::updateEditorEnergyKcal,
+                    onBarcodeChange = viewModel::updateEditorBarcode,
                     onSave = { focusManager.clearFocus(); viewModel.saveFood() },
                     onCancel = { focusManager.clearFocus(); viewModel.closeEditor() },
                     onDelete = if (state.editorFood != null) {
@@ -380,6 +381,7 @@ internal fun FoodEditorContent(
     onProteinChange: (String) -> Unit,
     onEnergyChange: (String) -> Unit,
     onEnergyKcalChange: (String) -> Unit = {},
+    onBarcodeChange: (String) -> Unit = {},
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -509,6 +511,15 @@ internal fun FoodEditorContent(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
         }
+
+        OutlinedTextField(
+            value = state.editorBarcode,
+            onValueChange = onBarcodeChange,
+            label = { Text(stringResource(UiStrings.barcode)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
 
         Spacer(Modifier.height(AapsSpacing.medium))
 

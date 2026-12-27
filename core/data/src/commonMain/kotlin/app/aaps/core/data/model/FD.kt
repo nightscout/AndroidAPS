@@ -22,6 +22,7 @@ data class FD(
     var protein: Int? = null, // in grams
     var energy: Int? = null, // in kJ
     var energyKcal: Int? = null, // in kcal
+    var barcode: String? = null,
     var unit: String = "g",
     var gi: Int? = null // not used yet
 
@@ -36,6 +37,7 @@ data class FD(
         if (protein != other.protein) return false
         if (energy != other.energy) return false
         if (energyKcal != other.energyKcal) return false
+        if (barcode != other.barcode) return false
         if (gi != other.gi) return false
         if (name != other.name) return false
         if (brand != other.brand) return false

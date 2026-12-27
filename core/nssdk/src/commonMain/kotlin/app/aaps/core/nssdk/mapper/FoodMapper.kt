@@ -43,6 +43,7 @@ internal fun RemoteFood.toNSFood(): NSFood? {
                 protein = protein,
                 energy = energy,
                 energyKcal = energyKcal,
+                barcode = barcode,
                 gi = gi
             )
 
@@ -68,6 +69,7 @@ internal fun NSFood.toFoodChanges(): JsonObject = buildJsonObject {
     put("protein", protein)
     put("energy", energy)
     put("energyKcal", energyKcal)
+    put("barcode", barcode)
     put("gi", gi)
 }
 
@@ -94,5 +96,6 @@ internal fun NSFood.toRemoteFood(): RemoteFood =
         protein = protein,
         energy = energy,
         energyKcal = energyKcal,
+        barcode = barcode,
         gi = gi
     )

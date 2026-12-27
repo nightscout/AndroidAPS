@@ -35,6 +35,7 @@ internal data class RemoteFood(
     @SerialName("gi") @Serializable(with = RoundedIntSerializer::class) val gi: Int? = null,
     @SerialName("energy") @Serializable(with = RoundedIntSerializer::class) val energy: Int? = null,
     @SerialName("energyKcal") @Serializable(with = RoundedIntSerializer::class) val energyKcal: Int? = null,
+    @SerialName("barcode") val barcode: String? = null,
     @SerialName("protein") @Serializable(with = RoundedIntSerializer::class) val protein: Int? = null,
     @SerialName("fat") @Serializable(with = RoundedIntSerializer::class) val fat: Int? = null,
     @SerialName("identifier")

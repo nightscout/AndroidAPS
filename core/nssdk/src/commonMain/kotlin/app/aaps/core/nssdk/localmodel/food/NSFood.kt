@@ -30,6 +30,7 @@ data class NSFood(
     var protein: Int? = null, // in grams
     var energy: Int? = null, // in kJ
     var energyKcal: Int? = null, // in kcal
+    var barcode: String? = null,
     var unit: String = "g",
     var gi: Int? = null // not used yet
 )

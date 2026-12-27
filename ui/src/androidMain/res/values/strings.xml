@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="barcode">Barcode</string>
     <string name="find_food_by_barcode">Import by barcode</string>
     <string name="barcode_lookup_loading">Looking up product</string>
     <string name="barcode_lookup_not_found">No food product was found for this barcode.</string>

@@ -44,6 +44,7 @@ data class Food(
     var protein: Int? = null, // in grams
     var energy: Int? = null, // in kJ
     var energyKcal: Int? = null, // in kcal
+    var barcode: String? = null,
     var unit: String = "g",
     var gi: Int? = null // not used yet
 
@@ -58,6 +59,7 @@ data class Food(
         if (protein != other.protein) return false
         if (energy != other.energy) return false
         if (energyKcal != other.energyKcal) return false
+        if (barcode != other.barcode) return false
         if (gi != other.gi) return false
         if (name != other.name) return false
         if (brand != other.brand) return false
@@ -78,6 +80,7 @@ data class Food(
         protein = other.protein
         energy = other.energy
         energyKcal = other.energyKcal
+        barcode = other.barcode
         unit = other.unit
         gi = other.gi
         interfaceIDs.nightscoutId = other.interfaceIDs.nightscoutId

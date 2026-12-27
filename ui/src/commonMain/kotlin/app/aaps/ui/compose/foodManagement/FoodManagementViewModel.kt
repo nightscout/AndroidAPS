@@ -175,6 +175,7 @@ class FoodManagementViewModel(
                     editorProtein = food.protein?.toString() ?: "",
                     editorEnergy = food.energy?.toString() ?: "",
                     editorEnergyKcal = food.energyKcal?.toString() ?: "",
+                    editorBarcode = food.barcode ?: "",
                     editorSaveAttempted = false,
                     barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
                     showEditor = true
@@ -196,6 +197,7 @@ class FoodManagementViewModel(
                     editorProtein = "",
                     editorEnergy = "",
                     editorEnergyKcal = "",
+                    editorBarcode = "",
                     editorSaveAttempted = false,
                     barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
                     showEditor = true
@@ -244,6 +246,7 @@ class FoodManagementViewModel(
                             editorProtein = result.product.protein.editorValue() ?: current.editorProtein,
                             editorEnergy = result.product.energy.editorValue() ?: current.editorEnergy,
                             editorEnergyKcal = result.product.energyKcal.editorValue() ?: current.editorEnergyKcal,
+                            editorBarcode = code,
                             barcodeLookupStatus = FoodBarcodeLookupStatus.Idle
                         )
                     }
@@ -287,6 +290,7 @@ class FoodManagementViewModel(
     fun updateEditorProtein(v: String) = _uiState.update { it.copy(editorProtein = v) }
     fun updateEditorEnergy(v: String) = _uiState.update { it.copy(editorEnergy = v) }
     fun updateEditorEnergyKcal(v: String) = _uiState.update { it.copy(editorEnergyKcal = v) }
+    fun updateEditorBarcode(v: String) = _uiState.update { it.copy(editorBarcode = v) }
 
     /**
      * Send the editor's food to the master, which stores it and shares it through Nightscout. On the master this runs
@@ -314,6 +318,7 @@ class FoodManagementViewModel(
             protein = state.editorProtein.toIntOrNull(),
             energy = state.editorEnergy.toIntOrNull(),
             energyKcal = state.editorEnergyKcal.toIntOrNull(),
+            barcode = state.editorBarcode.trim().ifBlank { null },
         )
         val label = rh.gs(if (edited != null) CoreUiStrings.edit_food else CoreUiStrings.add_food)
         _uiState.update { it.copy(isSaving = true) }
@@ -439,6 +444,7 @@ data class FoodManagementUiState(
     val editorProtein: String = "",
     val editorEnergy: String = "",
     val editorEnergyKcal: String = "",
+    val editorBarcode: String = "",
     val editorSaveAttempted: Boolean = false,
     val barcodeLookupStatus: FoodBarcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
     val isSaving: Boolean = false,

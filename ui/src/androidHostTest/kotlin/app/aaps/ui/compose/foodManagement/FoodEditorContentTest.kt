@@ -35,6 +35,7 @@ class FoodEditorContentTest {
     private lateinit var saveLabel: String
     private lateinit var cancelLabel: String
     private lateinit var sugarsLabel: String
+    private lateinit var barcodeSearchButtonLabel: String
     private lateinit var barcodeLabel: String
 
     @Before
@@ -44,7 +45,8 @@ class FoodEditorContentTest {
         saveLabel = ctx.getString(CoreUiR.string.save)
         cancelLabel = ctx.getString(CoreUiR.string.cancel)
         sugarsLabel = ctx.getString(CoreUiR.string.label_sugars_g)
-        barcodeLabel = ctx.getString(UiR.string.find_food_by_barcode)
+        barcodeSearchButtonLabel = ctx.getString(UiR.string.find_food_by_barcode)
+        barcodeLabel = ctx.getString(UiR.string.barcode)
     }
 
     @Test
@@ -74,7 +76,8 @@ class FoodEditorContentTest {
         compose.onNodeWithText(saveLabel).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(cancelLabel).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(sugarsLabel).assertExists()
-        compose.onNodeWithText(barcodeLabel).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText(barcodeLabel).assertExists()
+        compose.onNodeWithText(barcodeSearchButtonLabel).performScrollTo().assertIsDisplayed().performClick()
         assert(barcodeRequested)
     }
 
@@ -103,7 +106,7 @@ class FoodEditorContentTest {
             }
         }
 
-        compose.onAllNodesWithText(barcodeLabel).assertCountEquals(0)
+        compose.onAllNodesWithText(barcodeSearchButtonLabel).assertCountEquals(0)
     }
 
     @Test

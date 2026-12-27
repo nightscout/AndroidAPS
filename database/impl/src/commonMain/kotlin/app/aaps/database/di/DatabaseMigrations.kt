@@ -392,6 +392,7 @@ private val migration36to37 = object : Migration(36, 37) {
         connection.execSQL("ALTER TABLE `$TABLE_FOODS` ADD COLUMN `brand` TEXT")
         connection.execSQL("ALTER TABLE `$TABLE_FOODS` ADD COLUMN `energyKcal` INTEGER")
         connection.execSQL("ALTER TABLE `$TABLE_FOODS` ADD COLUMN `sugars` INTEGER")
+        connection.execSQL("ALTER TABLE `$TABLE_FOODS` ADD COLUMN `barcode` TEXT")
         dropCustomIndexes(connection)
     }
 }
