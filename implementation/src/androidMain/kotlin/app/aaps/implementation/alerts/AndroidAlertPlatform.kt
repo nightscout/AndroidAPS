@@ -319,6 +319,12 @@ class AndroidAlertPlatform(
         }
     }
 
+    // Not in [shown]: there is no alert behind it, so the tray refresh leaves it alone and [withdrawn] takes it away
+    override fun showTest(alert: Alert) {
+        val notification = AlertNotification(titleOf(alert), textOf(alert))
+        alarmNotificationManager().postAlert(requestCode(alert.source, alert.key), notification, AlarmNotificationManager.CHANNEL_SILENT_URGENT, critical = true, quiet = false)
+    }
+
     /** Caller holds [trayLock]. [alert] rings, before the core tells so with [ringing]. */
     private fun ringsNow(alert: Alert) {
         ringing = ringing.filterNot { it.source == alert.source && it.key == alert.key } + alert
