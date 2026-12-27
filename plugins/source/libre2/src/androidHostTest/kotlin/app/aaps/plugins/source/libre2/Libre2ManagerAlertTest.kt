@@ -1,6 +1,8 @@
 package app.aaps.plugins.source.libre2
 
 import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertLifetime
+import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -63,19 +65,54 @@ class Libre2ManagerAlertTest {
     )
 
     /** A paired sensor that ends in 30 minutes. */
-    private fun endingSoon(): Libre2Sensor {
+    private fun endingSoon() = sensor(minutesLeft = 30)
+
+    private fun sensor(minutesLeft: Int): Libre2Sensor {
         val wear = 14 * 24 * 60
         return Libre2Sensor(
             uid = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8), info = byteArrayOf(9, 8, 7, 6, 5, 4), generation = 1, serial = "0M0001",
-            start = (now / 1000 - SENSOR_EPOCH_SECONDS) - (wear * 60L - 30 * 60L), wearMinutes = wear,
+            start = (now / 1000 - SENSOR_EPOCH_SECONDS) - (wear * 60L - minutesLeft * 60L), wearMinutes = wear,
             address = "00:11:22:33:44:55", sensorState = 3
         )
     }
 
-    /** The "ends soon" alerts raised on [alerts], also none. */
-    private fun endingAlerts(alerts: Alerts): List<Alert> =
+    private fun raisedAlerts(alerts: Alerts): List<Alert> =
         mockingDetails(alerts).invocations.filter { it.method.name == "raise" }.map { it.arguments[0] as Alert }
-            .filter { it.kind == Libre2AlertKind.SENSOR_ENDING }
+
+    /** The "ends soon" alerts raised on [alerts], also none. */
+    private fun endingAlerts(alerts: Alerts): List<Alert> = raisedAlerts(alerts).filter { it.kind == Libre2AlertKind.SENSOR_ENDING }
+
+    /** The one alert after an app start, for a sensor whose wear time was over 2 hours ago. */
+    private fun alertPastTheWearTime(lastGood: Long): Alert {
+        store().save(sensor(minutesLeft = -120))
+        store().saveLinks(Libre2Links(storing = "0M0001", lastGood = mapOf("0M0001" to lastGood)))
+        val alerts = mock<Alerts>()
+        manager(alerts).apply {
+            setActive(true)
+            verify(alerts, timeout(5_000).atLeastOnce()).raise(any())
+            setActive(false)
+        }
+        Thread.sleep(200)
+        return raisedAlerts(alerts).single()
+    }
+
+    /** The driver still reads the sensor, so the alert must not say that there are no values. */
+    @Test
+    fun pastTheWearTimeItWarnsWhileValuesCome() {
+        val alert = alertPastTheWearTime(lastGood = now - 60_000L)
+        assertThat(alert.kind).isEqualTo(Libre2AlertKind.SENSOR_OVERTIME)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.WARNING)
+        assertThat(alert.lifetime).isEqualTo(AlertLifetime.CONDITION)
+        assertThat(alert.raisedAt).isEqualTo(now - 120 * 60_000L)
+    }
+
+    @Test
+    fun pastTheWearTimeItIsCriticalWhenTheValuesHaveStopped() {
+        val alert = alertPastTheWearTime(lastGood = now - 60 * 60_000L)
+        assertThat(alert.kind).isEqualTo(Libre2AlertKind.SENSOR_ENDED)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(alert.raisedAt).isEqualTo(now - 60 * 60_000L + Libre2StoringSensor.SWITCH_AFTER_MS)
+    }
 
     @Test
     fun theEndingAlertIsRaisedOneTimeAlsoOverARestart() {

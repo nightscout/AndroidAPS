@@ -39,13 +39,13 @@ internal fun libre2Overview(
         state = CgmSensorState(
             warmup = if (phase == Libre2Phase.WARMING_UP && main.sensor.streamingEnabled) warmupOf(main) else null,
             problemSinceMs = main.sensor.errorSince
-                .takeIf { it > 0 && main.sensor.streamingEnabled && (phase == Libre2Phase.ACTIVE || phase == Libre2Phase.SIGNAL_ERROR) },
+                .takeIf { it > 0 && main.sensor.streamingEnabled && (phase == Libre2Phase.ACTIVE || phase == Libre2Phase.SIGNAL_ERROR || phase == Libre2Phase.OVERTIME) },
             // The driver takes it into use by itself when the one before stops (see Libre2StoringSensor), so there is no
             // time to wait for and no switch.
             secondSensor = second?.let { CgmSecondSensor(phase = secondPhaseOf(it), startedAtMs = Libre2StatusState.startedAt(it), switchedByUser = false) }
         ),
-        attention = libre2Attention(sensors, now),
-        nextChangeMs = inputs.flatMap { listOfNotNull(warmupEnd(it), Libre2StatusState.endsAt(it)) }.filter { it > now }.minOrNull()
+        attention = libre2Attention(sensors, storing.lastGood, now),
+        nextChangeMs = inputs.flatMap(::changesByTime).filter { it > now }.minOrNull()
     )
 }
 
@@ -55,6 +55,14 @@ internal fun libre2LifetimeHours(sensors: List<Libre2Sensor>, storingSerial: Str
     val sensor = known.find { it.serial == storingSerial } ?: known.filter { it.streamingEnabled }.maxByOrNull { it.start }
     return sensor?.wearMinutes?.div(60) ?: 0
 }
+
+/** When the clock alone changes what this sensor shows: its warm-up, its end, and a second sensor that is not ready any more. */
+private fun changesByTime(input: Libre2StatusInput): List<Long> = listOfNotNull(
+    warmupEnd(input),
+    Libre2StatusState.endsAt(input),
+    Libre2Expiry.endedMillis(input.sensor, input.lastGoodAt),
+    input.lastGoodAt?.let { it + Libre2StoringSensor.SWITCH_AFTER_MS + 1 }
+)
 
 private fun warmupEnd(input: Libre2StatusInput): Long? = Libre2StatusState.startedAt(input)?.let { it + input.sensor.warmupMinutes * 60_000L }
 

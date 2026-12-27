@@ -395,10 +395,11 @@ class Libre2Manager(
     }
 
     private fun textOf(alert: Libre2AlertRules.Wanted): TextRef = when (alert.kind) {
-        Libre2AlertKind.SENSOR_ENDING -> Libre2Strings.libre2_sensor_expiring.withArgs(alert.serial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
-        Libre2AlertKind.SENSOR_ENDED  -> Libre2Strings.libre2_sensor_expired.withArgs(alert.serial)
-        Libre2AlertKind.PAIRING_LOST  -> Libre2Strings.libre2_alert_pairing_lost_text.withArgs(alert.serial)
-        else                          -> Libre2Strings.libre2_alert_sensor_error_text.withArgs(alert.serial)
+        Libre2AlertKind.SENSOR_ENDING   -> Libre2Strings.libre2_sensor_expiring.withArgs(alert.serial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
+        Libre2AlertKind.SENSOR_OVERTIME -> Libre2Strings.libre2_sensor_overtime.withArgs(alert.serial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
+        Libre2AlertKind.SENSOR_ENDED    -> Libre2Strings.libre2_sensor_expired.withArgs(alert.serial)
+        Libre2AlertKind.PAIRING_LOST    -> Libre2Strings.libre2_alert_pairing_lost_text.withArgs(alert.serial)
+        else                            -> Libre2Strings.libre2_alert_sensor_error_text.withArgs(alert.serial)
     }
 
     /** Call under [mutex]. A stopped driver resolves all its alerts: nobody else could end them (acceptance A6). */
@@ -859,11 +860,13 @@ class Libre2Manager(
 
 /**
  * [CgmAttention.NOT_PAIRED] while no sensor can stream: none was scanned, its pairing was lost (an NFC scan pairs it
- * again), its wear time is over, or the scan said it has ended or failed. Then only a scan by the user brings readings
- * back.
+ * again), its wear time is over and it gives no more values, or the scan said it has ended or failed. Then only a scan by
+ * the user brings readings back. [lastGood] has the phone time of the last good value per serial.
  */
-internal fun libre2Attention(sensors: List<Libre2Sensor>, now: Long): CgmAttention? =
-    if (sensors.any { sensor -> sensor.streamingEnabled && sensor.sensorState in 1..3 && Libre2Expiry.endMillis(sensor)?.let { now >= it } != true }) null
+internal fun libre2Attention(sensors: List<Libre2Sensor>, lastGood: Map<String, Long>, now: Long): CgmAttention? =
+    if (sensors.any { sensor ->
+            sensor.streamingEnabled && sensor.sensorState in 1..3 && Libre2Expiry.endedMillis(sensor, lastGood[sensor.serial])?.let { now >= it } != true
+        }) null
     else CgmAttention.NOT_PAIRED
 
 private fun ByteArray.toHex(): String = toHexString()

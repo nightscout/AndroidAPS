@@ -10,14 +10,15 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.extensions.directionToDescription
+import app.aaps.plugins.source.libre2.Libre2Expiry
 import app.aaps.plugins.source.libre2.Libre2Readings
 import app.aaps.plugins.source.libre2.Libre2Sensor
 import app.aaps.plugins.source.libre2.Libre2SensorStatus
 import app.aaps.plugins.source.libre2.Libre2Strings
 import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
 
-/** Sensor life phase shown in the UI. */
-enum class Libre2Phase { NONE, NOT_STARTED, WARMING_UP, ACTIVE, SIGNAL_ERROR, ENDED, FAILED }
+/** Sensor life phase shown in the UI. [OVERTIME]: the wear time is over, but the sensor still gives values. */
+enum class Libre2Phase { NONE, NOT_STARTED, WARMING_UP, ACTIVE, SIGNAL_ERROR, OVERTIME, ENDED, FAILED }
 
 /** Everything the screen shows about one sensor, read at one moment. Plain data, so the mapping is tested without a phone. */
 data class Libre2StatusInput(
@@ -92,11 +93,15 @@ object Libre2StatusState {
         }
         return when {
             fromSensor != Libre2Phase.ACTIVE          -> fromSensor
-            age != null && age >= sensor.wearMinutes  -> Libre2Phase.ENDED
+            age != null && age >= sensor.wearMinutes  -> if (stillGivesValues(input)) Libre2Phase.OVERTIME else Libre2Phase.ENDED
             input.status.readingError                 -> Libre2Phase.SIGNAL_ERROR
             else                                      -> Libre2Phase.ACTIVE
         }
     }
+
+    /** For a sensor past its wear time, by the same rule as its alerts. */
+    private fun stillGivesValues(input: Libre2StatusInput): Boolean =
+        Libre2Expiry.endedMillis(input.sensor, input.lastGoodAt)?.let { input.nowMs < it } == true
 
     /** The Status tab while no sensor was scanned: the same card and buttons, as the Dexcom G7 screen without a sensor. */
     fun noSensor(bluetoothOff: Boolean, format: Libre2StatusFormat, actions: Libre2StatusActions): PumpOverviewUiState = PumpOverviewUiState(
@@ -181,6 +186,12 @@ object Libre2StatusState {
             phase == Libre2Phase.NOT_STARTED  -> StatusBanner(rh.gs(Libre2Strings.libre2_banner_not_started))
             !input.sensor.streamingEnabled    -> StatusBanner(rh.gs(Libre2Strings.libre2_banner_scan_to_connect), StatusLevel.WARNING)
             phase == Libre2Phase.WARMING_UP   -> warmupBanner(input, notUsed, format)
+            phase == Libre2Phase.OVERTIME     -> StatusBanner(
+                text = rh.gs(Libre2Strings.libre2_banner_overtime),
+                level = StatusLevel.WARNING,
+                detail = notUsed ?: input.sensor.linkEndMillis()?.let { rh.gs(Libre2Strings.libre2_banner_overtime_until, format.time(it)) }
+            )
+
             phase == Libre2Phase.SIGNAL_ERROR -> StatusBanner(rh.gs(Libre2Strings.libre2_phase_signal_error), StatusLevel.WARNING, detail = notUsed)
 
             isLate(input)                     ->

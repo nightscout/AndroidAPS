@@ -17,6 +17,7 @@ class Libre2AlertKindTest {
             "libre2.libre2_alert_sensor_error",
             "libre2.libre2_alert_pairing_lost",
             "libre2.libre2_alert_sensor_ending",
+            "libre2.libre2_alert_sensor_overtime",
             "libre2.libre2_alert_sensor_ended"
         ), Libre2AlertKind.all.map { it.id })
     }
@@ -37,13 +38,14 @@ class Libre2AlertKindTest {
         }
     }
 
-    /** No reading rings until the user acts. A sensor that ends in an hour is a warning: readings still come. */
+    /** No reading rings until the user acts. A sensor that ends in an hour, or that sends past its wear time, is a warning: readings still come. */
     @Test
     fun noReadingIsCriticalAndAnEndingSensorAWarning() {
         assertEquals(AlertSeverity.CRITICAL, Libre2AlertKind.SENSOR_ERROR.severity)
         assertEquals(AlertSeverity.CRITICAL, Libre2AlertKind.PAIRING_LOST.severity)
         assertEquals(AlertSeverity.CRITICAL, Libre2AlertKind.SENSOR_ENDED.severity)
         assertEquals(AlertSeverity.WARNING, Libre2AlertKind.SENSOR_ENDING.severity)
+        assertEquals(AlertSeverity.WARNING, Libre2AlertKind.SENSOR_OVERTIME.severity)
     }
 
     @Test

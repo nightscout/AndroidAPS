@@ -291,8 +291,12 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-27 (`:plugi
   `Libre2ManagerStoringTest`).
 - **`appKilledAndStartedAgain`, changed:** run 1 waits for the first frame. A value comes each minute, so the shared
   "end before the first live reading" leaves no time for that step.
-- **U1-U6 and C2, not met:** there is no screen test. `Libre2StatusStateTest` covers what the status shows, and
-  `Libre2ViewModelTest` the view model (which sensor is on which tab, and the scan).
+- **U1-U6:** `Libre2UiTest` covers U1 with a new sensor and with one that runs already, U2, U4 (the driver log), U5 and
+  U6. The scan steps have buttons in place of NFC, so no test scans over real NFC. For U2 there is no "sync now": a
+  Libre 2 does not answer a request. U3 does not apply (see S7). No screen test covers a second sensor
+  (`Libre2ViewModelTest`: which sensor is on which tab) and the sensor states with a problem
+  (`Libre2StatusStateTest`: what the status shows).
+- **C2, not checked:** `Libre2UiTest` has no shard annotation, so shard C runs it. CircleCI did not run on this PR.
 - **C1 and C3, not checked:** CircleCI and Codecov did not run on this PR. `Libre2ScenarioTest` has no time in
   `part_seconds`, and the coverage is not known.
 - **R1:** passed on 2026-12-27 with a real FreeStyle Libre 2 Plus (EU) sensor on a Pixel 8, with the Kotlin decoding and

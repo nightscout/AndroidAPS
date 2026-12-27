@@ -2,6 +2,7 @@ package app.aaps.plugins.source.libre2.alerts
 
 import app.aaps.plugins.source.libre2.Libre2Expiry
 import app.aaps.plugins.source.libre2.Libre2Sensor
+import app.aaps.plugins.source.libre2.Libre2StoringSensor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -78,6 +79,28 @@ class Libre2AlertRulesTest {
     fun theLastHourGivesEndingAndTheEndGivesEnded() {
         assertEquals(listOf(Libre2AlertKind.SENSOR_ENDING to "A"), kinds(listOf(running), at = end - hour))
         assertEquals(listOf(Libre2AlertKind.SENSOR_ENDED to "A"), kinds(listOf(running), at = end))
+    }
+
+    /** A warning while values come, and "ended" when they stop. Each keeps its start. */
+    @Test
+    fun pastItsWearTimeTheSensorWarnsUntilTheValuesStop() {
+        val sending = running.copy(address = "00:11:22:33:44:55")
+        val overtime = Libre2AlertRules.wanted(listOf(sending), mapOf("A" to end + hour), end + hour).single()
+        assertEquals(Libre2AlertKind.SENSOR_OVERTIME, overtime.kind)
+        assertEquals(end, overtime.raisedAt)
+        assertEquals(sending.linkEndMillis(), overtime.endMillis)
+
+        val ended = Libre2AlertRules.wanted(listOf(sending), mapOf("A" to end + hour), end + 2 * hour).single()
+        assertEquals(Libre2AlertKind.SENSOR_ENDED, ended.kind)
+        assertEquals(end + hour + Libre2StoringSensor.SWITCH_AFTER_MS, ended.raisedAt)
+    }
+
+    /** The user has put on the next sensor already: also a sensor past its wear time has nothing more to say. */
+    @Test
+    fun noOvertimeWhenANewerSensorIsKnown() {
+        val sending = running.copy(address = "00:11:22:33:44:55")
+        val next = sensor("B", start = running.start + 3 * 24 * 3600, state = 2).copy(address = "00:11:22:33:44:66")
+        assertEquals(emptyList(), kinds(listOf(sending, next), mapOf("A" to end + hour), at = end + hour))
     }
 
     /** An ended sensor gives no more values: its "ended" alert says what to do, the error would only add noise. */
