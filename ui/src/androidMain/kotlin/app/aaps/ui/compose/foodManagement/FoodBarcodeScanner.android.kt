@@ -13,9 +13,17 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +38,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -95,6 +105,17 @@ private fun CameraPreview(onEvent: (FoodBarcodeScanEvent) -> Unit, modifier: Mod
     val analysisExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
     val isActive = remember { AtomicBoolean(true) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    val lineColor = MaterialTheme.colorScheme.primary
+    val infiniteTransition = rememberInfiniteTransition(label = "Barcode scan line")
+    val scanLinePosition by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "Barcode scan line position"
+    )
     DisposableEffect(Unit) {
         onDispose {
             isActive.set(false)
@@ -102,53 +123,65 @@ private fun CameraPreview(onEvent: (FoodBarcodeScanEvent) -> Unit, modifier: Mod
             analysisExecutor.shutdown()
         }
     }
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext ->
-            val previewView = PreviewView(viewContext).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
-            val mainExecutor = ContextCompat.getMainExecutor(viewContext)
-            val providerFuture = ProcessCameraProvider.getInstance(viewContext)
-            providerFuture.addListener({
-                if (!isActive.get()) return@addListener
-                try {
-                    val provider = providerFuture.get()
+    Box(modifier = modifier) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                val previewView = PreviewView(viewContext).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+                val mainExecutor = ContextCompat.getMainExecutor(viewContext)
+                val providerFuture = ProcessCameraProvider.getInstance(viewContext)
+                providerFuture.addListener({
                     if (!isActive.get()) return@addListener
-                    cameraProvider = provider
-                    val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                    val analysis = ImageAnalysis.Builder()
-                        .setResolutionSelector(
-                            ResolutionSelector.Builder()
-                                .setResolutionStrategy(
-                                    ResolutionStrategy(
-                                        Size(1920, 1080),
-                                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                    try {
+                        val provider = providerFuture.get()
+                        if (!isActive.get()) return@addListener
+                        cameraProvider = provider
+                        val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                        val analysis = ImageAnalysis.Builder()
+                            .setResolutionSelector(
+                                ResolutionSelector.Builder()
+                                    .setResolutionStrategy(
+                                        ResolutionStrategy(
+                                            Size(1920, 1080),
+                                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                                        )
                                     )
-                                )
-                                .build()
-                        )
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
-                        .also {
-                            it.setAnalyzer(
-                                analysisExecutor,
-                                BarcodeAnalyzer { code ->
-                                    if (isActive.get()) {
-                                        mainExecutor.execute {
-                                            if (isActive.get()) currentOnEvent(FoodBarcodeScanEvent.Scanned(code))
+                                    .build()
+                            )
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .build()
+                            .also {
+                                it.setAnalyzer(
+                                    analysisExecutor,
+                                    BarcodeAnalyzer { code ->
+                                        if (isActive.get()) {
+                                            mainExecutor.execute {
+                                                if (isActive.get()) currentOnEvent(FoodBarcodeScanEvent.Scanned(code))
+                                            }
                                         }
                                     }
-                                }
-                            )
-                        }
-                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                    if (!isActive.get()) provider.unbind(preview, analysis)
-                } catch (error: Exception) {
-                    if (isActive.get()) mainExecutor.execute { currentOnEvent(FoodBarcodeScanEvent.Failed(error)) }
-                }
-            }, mainExecutor)
-            previewView
+                                )
+                            }
+                        provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                        if (!isActive.get()) provider.unbind(preview, analysis)
+                    } catch (error: Exception) {
+                        if (isActive.get()) mainExecutor.execute { currentOnEvent(FoodBarcodeScanEvent.Failed(error)) }
+                    }
+                }, mainExecutor)
+                previewView
+            }
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val verticalPadding = 24.dp.toPx()
+            val lineX = size.width * scanLinePosition
+            drawLine(
+                color = lineColor,
+                start = Offset(lineX, verticalPadding),
+                end = Offset(lineX, size.height - verticalPadding),
+                strokeWidth = 3.dp.toPx()
+            )
         }
-    )
+    }
 }
 
 /** Reads common retail product barcodes from each camera frame. Runs on the analysis thread. */
