@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -49,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -81,6 +83,7 @@ internal class StatusViewModelTest {
     @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var activePlugin: ActivePlugin
     @Mock private lateinit var profileFunction: ProfileFunction
+    @Mock private lateinit var profileUtil: ProfileUtil
     @Mock private lateinit var config: Config
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var dateUtil: DateUtil
@@ -130,7 +133,7 @@ internal class StatusViewModelTest {
     }
 
     private fun newViewModel(textResolver: TextResolver = rh) = StatusViewModel(
-        textResolver, activePlugin, profileFunction, config, persistenceLayer, dateUtil, rxBus, preferences,
+        textResolver, activePlugin, profileFunction, profileUtil, config, persistenceLayer, dateUtil, rxBus, preferences,
         tddCalculator, decimalFormatter, processedDeviceStatusData, aapsLogger
     ).also { viewModels += it }
 
@@ -430,6 +433,65 @@ internal class StatusViewModelTest {
         source.second(CgmSecondSensor.Phase.SETTLING, readings = null)
 
         assertThat(newViewModel(NameText).buildSecondSensorStatus()!!.level).isNull()
+    }
+
+    /** The user can compare it with the glucose in use. The count says less, so it is shown only before the first value. */
+    @Test
+    fun `second sensor shows its last value with the time of it`() {
+        val source = givenCgmSource()
+        whenever(profileUtil.fromMgdlToStringWithUnits(101.0)).thenReturn("5.6 mmol/L")
+        whenever(dateUtil.timeString(NOW - 5 * MINUTE_MS)).thenReturn("14:05")
+        source.second(CgmSecondSensor.Phase.SETTLING, readings = 12)
+        source.sensorState.update { it.copy(secondSensor = it.secondSensor?.copy(lastValueMgdl = 101.0, lastValueAtMs = NOW - 5 * MINUTE_MS)) }
+
+        assertThat(newViewModel(NameText).buildSecondSensorStatus()!!.level).isEqualTo("overview_second_sensor_last_value(5.6 mmol/L,14:05)")
+    }
+
+    /** "14:05" of yesterday would look like five minutes ago at 14:10. */
+    @Test
+    fun `a time of half a day ago or more is shown with its date`() {
+        val source = givenCgmSource()
+        val old = NOW - 12 * 60 * MINUTE_MS
+        whenever(profileUtil.fromMgdlToStringWithUnits(101.0)).thenReturn("5.6 mmol/L")
+        whenever(dateUtil.timeString(any<Long>())).thenReturn("14:05")
+        whenever(dateUtil.dateAndTimeString(old)).thenReturn("26.12.26 14:05")
+        source.second(CgmSecondSensor.Phase.SETTLING, readings = 12)
+        val viewModel = newViewModel(NameText)
+
+        for ((at, text) in listOf(old + 1 to "14:05", old to "26.12.26 14:05")) {
+            source.sensorState.update { it.copy(problemSinceMs = at, secondSensor = it.secondSensor?.copy(lastValueMgdl = 101.0, lastValueAtMs = at)) }
+            assertThat(viewModel.buildSecondSensorStatus()!!.level).isEqualTo("overview_second_sensor_last_value(5.6 mmol/L,$text)")
+            assertThat(viewModel.buildSensorProblemStatus()!!.age).isEqualTo("overview_cgm_problem_since($text)")
+        }
+    }
+
+    @Test
+    fun `the closed row says only that there is a second sensor and when it is ready`() {
+        val source = givenCgmSource()
+        val viewModel = newViewModel(NameText)
+
+        for (phase in CgmSecondSensor.Phase.entries) {
+            source.second(phase)
+            assertThat(viewModel.buildSecondSensorStatus()!!.compactText)
+                .isEqualTo(if (phase == CgmSecondSensor.Phase.READY) "overview_second_sensor_short_ready" else "overview_second_sensor_short")
+        }
+    }
+
+    /** The BG source of a client is Nightscout: it shows the sensor of the master and cannot switch to it. */
+    @Test
+    fun `a client shows the second sensor of the master and has no button`() {
+        val sensor = CgmSecondSensor(CgmSecondSensor.Phase.READY, switchedByUser = true)
+        val source = object : BgSource {
+            override val sensorState = MutableStateFlow(CgmSensorState(secondSensor = sensor))
+        }
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        whenever(dateUtil.now()).thenReturn(NOW)
+        val viewModel = newViewModel(NameText)
+
+        viewModel.refreshCgmRows()
+
+        assertThat(viewModel.uiState.value.secondSensorStatus!!.age).isEqualTo("overview_second_sensor_ready")
+        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isFalse()
     }
 
     @Test

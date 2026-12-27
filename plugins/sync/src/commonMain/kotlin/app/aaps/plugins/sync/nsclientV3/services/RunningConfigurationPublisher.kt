@@ -48,10 +48,12 @@ import kotlin.concurrent.Volatile
  * Splits the config across two docs by write-frequency (see [SettingsIdentifiers]):
  *  - Cold ([SettingsIdentifiers.COLD]): plugin config + overview + definitions + authorized
  *    clients. Triggered by [RunningConfigurationKeys.observableKeys] changes, plugin switches
- *    ([EventConfigBuilderChange]) and authorized-client changes; debounced [COLD_DEBOUNCE_MS]. One that could not be
- *    published is tried again later (`publishColdOrRetry`).
- *  - Hot ([SettingsIdentifiers.STATE]): the active scene and the "time to eat" timer. Triggered by
- *    [RunningConfigurationKeys.hotKeys] (scene lifecycle, timer changes); debounced [HOT_DEBOUNCE_MS].
+ *    ([EventConfigBuilderChange]) and authorized-client changes; debounced [COLD_DEBOUNCE_MS].
+ *  - Hot ([SettingsIdentifiers.STATE]): what runs now, like the active scene, the "time to eat" timer and the state of the
+ *    CGM sensors. Triggered by [RunningConfigurationKeys.hotKeys] and [RunningConfigurationKeys.hotChanges]; debounced
+ *    [HOT_DEBOUNCE_MS].
+ *
+ * A doc that could not be published is tried again later ([Retry]).
  *
  * Document shape (both): `{ schemaVersion: 2, signed: "<{ signedAt, runningConfig } as text>", signature: <…> }`,
  * signed by [MasterSigningKey] and opened on a client by [MasterDocVerifier], upserted via `updateSettings`.
@@ -78,16 +80,17 @@ class RunningConfigurationPublisher(
 
     private var job: Job? = null
 
-    // The waiting retry of a cold doc that was not published, and how long the next one waits. Set from the cold
-    // collector and the WS-connect collector, which can run on different threads.
-    @Volatile private var coldRetry: Job? = null
-    @Volatile private var coldRetryDelayMs = COLD_RETRY_FIRST_MS
-
     // Force a cold republish on demand. Used after the master applies an inbound client pref command so
     // the client always gets the authoritative value back — even when LWW dropped the pushed value as a
     // no-op (which wouldn't change a key and so wouldn't trigger the observeChange republish). Lets the
     // client converge a superseded edit instead of being stuck on its optimistic value.
     private val forceColdRepublish = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    // Only for the retry of the hot doc
+    private val forceHotRepublish = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    private val coldRetry = Retry(SettingsIdentifiers.COLD) { requestColdRepublish() }
+    private val hotRetry = Retry(SettingsIdentifiers.STATE) { forceHotRepublish.tryEmit(Unit) }
 
     /**
      * Master-side: republish the cold doc now (debounced with the other cold triggers).
@@ -114,7 +117,7 @@ class RunningConfigurationPublisher(
             // connect event to hook, so fall back to a start-time publish there.
             if (!nsClientV3Plugin().websocketNeeded) {
                 publishColdOrRetry()
-                publishHot()
+                publishHotOrRetry()
             }
 
             val switchTrigger: Flow<Unit> = rxBus.toFlow(EventConfigBuilderChange::class).map { }
@@ -132,15 +135,15 @@ class RunningConfigurationPublisher(
                     .debounce(COLD_DEBOUNCE_MS)
                     .collect { publishColdOrRetry() }
             }
-            // Hot doc: scene lifecycle and the eat timer. Short debounce so they show on clients quickly.
+            // Hot doc: what runs now. Short debounce so it shows on clients quickly.
             launch {
-                hotKeyTriggers.merge()
+                (hotKeyTriggers + runningConfigurationKeys.hotChanges() + forceHotRepublish).merge()
                     .debounce(HOT_DEBOUNCE_MS)
-                    .collect { publishHot() }
+                    .collect { publishHotOrRetry() }
             }
             // Master WS connect → publish both docs. This is the INITIAL publish (fires on first
             // connect, or immediately if already connected when started) AND the reconnect republish:
-            // recovers a config edit made while NS was down (putSettings has no retry) and recreates an
+            // recovers a config edit made while NS was down sooner than the retry does, and recreates an
             // auto-pruned doc. Debounced to swallow reconnect flapping. Republishing unchanged config is
             // harmless: clients re-apply idempotently and per-key LWW no-ops (same SyncedPrefModified).
             launch {
@@ -149,7 +152,7 @@ class RunningConfigurationPublisher(
                     .debounce(WS_RECONNECT_DEBOUNCE_MS)
                     .collect {
                         publishColdOrRetry()
-                        publishHot()
+                        publishHotOrRetry()
                     }
             }
         }
@@ -158,31 +161,43 @@ class RunningConfigurationPublisher(
     fun stop() {
         job?.cancel()
         job = null
-        coldRetry = null
-        coldRetryDelayMs = COLD_RETRY_FIRST_MS
+        coldRetry.reset()
+        hotRetry.reset()
     }
 
+    private suspend fun CoroutineScope.publishColdOrRetry() = if (publishCold()) coldRetry.reset() else coldRetry.later(this)
+
+    private suspend fun CoroutineScope.publishHotOrRetry() = if (publishHot()) hotRetry.reset() else hotRetry.later(this)
+
     /**
-     * Publishes the cold doc, or tries again later when it could not. A cold publish that is lost is not repeated by
-     * anything else until the next change, and that can be much later: a new client then waited minutes for the
-     * roster with its role. Each failure in a row doubles the wait, up to [COLD_RETRY_MAX_MS].
+     * Publishes the doc [identifier] again later, with [again], after it could not be published. Nothing else repeats a
+     * lost publish until the next change, and that can be much later: a new client then waited minutes for the roster with
+     * its role. Each failure in a row doubles the wait, up to [RETRY_MAX_MS].
      */
-    private suspend fun CoroutineScope.publishColdOrRetry() {
-        if (publishCold()) {
-            coldRetry?.cancel()
-            coldRetry = null
-            coldRetryDelayMs = COLD_RETRY_FIRST_MS
-            return
+    private inner class Retry(private val identifier: String, private val again: () -> Unit) {
+
+        // Set from the collector of the doc and from the WS-connect collector, which can run on different threads.
+        @Volatile private var waiting: Job? = null
+        @Volatile private var delayMs = RETRY_FIRST_MS
+
+        fun later(scope: CoroutineScope) {
+            // One retry waits already (two publishes failed close together, like the start and the WS connect): keep it.
+            // Doubling for each of them pushed the first retry back to a minute on the phone.
+            if (waiting?.isActive == true) return
+            val wait = delayMs
+            delayMs = (wait * 2).coerceAtMost(RETRY_MAX_MS)
+            aapsLogger.debug(LTag.NSCLIENT, "Settings doc $identifier not published, trying again in ${wait / 1000} s")
+            waiting = scope.launch {
+                delay(wait)
+                again()
+            }
         }
-        // One retry waits already (two publishes failed close together, like the start and the WS connect): keep it.
-        // Doubling for each of them pushed the first retry back to a minute on the phone.
-        if (coldRetry?.isActive == true) return
-        val wait = coldRetryDelayMs
-        coldRetryDelayMs = (wait * 2).coerceAtMost(COLD_RETRY_MAX_MS)
-        aapsLogger.debug(LTag.NSCLIENT, "Running configuration not published, trying again in ${wait / 1000} s")
-        coldRetry = launch {
-            delay(wait)
-            requestColdRepublish()
+
+        /** The doc is published, or the publisher stops: nothing waits any more, and the next wait is the short one. */
+        fun reset() {
+            waiting?.cancel()
+            waiting = null
+            delayMs = RETRY_FIRST_MS
         }
     }
 
@@ -216,10 +231,8 @@ class RunningConfigurationPublisher(
         return putSettings(SettingsIdentifiers.COLD, payload)
     }
 
-    // Hot doc: the active scene and the eat timer. Small, and sent on every change of either.
-    private suspend fun publishHot() {
-        putSettings(SettingsIdentifiers.STATE, runningConfiguration.hotConfiguration())
-    }
+    // Hot doc: what runs now. Small, and sent on every change of it. Returns true if it was published.
+    private suspend fun publishHot(): Boolean = putSettings(SettingsIdentifiers.STATE, runningConfiguration.hotConfiguration())
 
     /** True when Nightscout took the doc. */
     private suspend fun putSettings(identifier: String, runningConfig: JsonObject): Boolean {
@@ -271,10 +284,10 @@ class RunningConfigurationPublisher(
         private const val HOT_DEBOUNCE_MS = 1_000L
         private const val WS_RECONNECT_DEBOUNCE_MS = 3_000L
 
-        // Waits before a cold doc that was not published is tried again: the first, and the longest one it doubles to.
-        // The first is short because a new client waits for the roster in it.
-        private const val COLD_RETRY_FIRST_MS = 30_000L
-        private const val COLD_RETRY_MAX_MS = 10L * 60L * 1000L
+        // Waits before a doc that was not published is tried again: the first, and the longest one it doubles to.
+        // The first is short because a new client waits for the roster in the cold doc.
+        private const val RETRY_FIRST_MS = 30_000L
+        private const val RETRY_MAX_MS = 10L * 60L * 1000L
 
         // 1 ms past NS APIv3 MIN_TIMESTAMP (946684800000 = 2000-01-01 UTC). Required by
         // validateCommon and immutable after create — kept constant so every update matches.

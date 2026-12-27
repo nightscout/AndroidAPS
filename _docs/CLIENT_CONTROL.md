@@ -354,8 +354,8 @@ The master publishes its running configuration across **two** `settings` docs, s
 | | COLD (`SettingsIdentifiers.COLD`) | HOT (`SettingsIdentifiers.STATE`) |
 |---|---|---|
 | Debounce | 5 s (`COLD_DEBOUNCE_MS`) | 1 s (`HOT_DEBOUNCE_MS`) |
-| Carries | `syncedPrefs` (flat `Map<String,String>`), pump type, `isFakingTempsByExtendedBoluses`, `usedAutosensOnMainPhone`, `readsSensorItself`, version, plugin selection (`ActivePlugin*` keys), scene/quickwizard/automation/insulin defs, `authorizedClients` roster | active scene snapshot (or null) only |
-| Triggers | WS-connect rising edge, any synced-key change, `EventConfigBuilderChange`, roster changes, `forceColdRepublish` | WS-connect rising edge, scene lifecycle (`hotKeys()`) |
+| Carries | `syncedPrefs` (flat `Map<String,String>`), pump type, `isFakingTempsByExtendedBoluses`, `usedAutosensOnMainPhone`, `readsSensorItself`, version, plugin selection (`ActivePlugin*` keys), scene/quickwizard/automation/insulin defs, `authorizedClients` roster | what runs now: the active scene snapshot (or null), the "time to eat" timer, the BG alarm silences for every phone, `sensorState` (what the BG source tells about its sensors: warm-up, sensor issue, second sensor) |
+| Triggers | WS-connect rising edge, any synced-key change, `EventConfigBuilderChange`, roster changes, `forceColdRepublish` | WS-connect rising edge, a change of a key in `hotKeys()`, a change of the sensor state (`hotChanges()`) |
 
 Kept separate so a cold-doc apply (which has no `activeScene` block) **never clears a running scene**.
 
@@ -363,14 +363,16 @@ Kept separate so a cold-doc apply (which has no `activeScene` block) **never cle
 
 **Client apply (read-only mirror):**
 - **Cold** → adopt version (notify on mismatch), switch `VirtualPump` to the master's pump type, apply each synced pref via `putRemote` (does **not** echo, §5.2), mirror `isFakingTempsByExtendedBoluses` verbatim to `VirtualPump.fakeDataDetected` (null = older master → leave unchanged), put `usedAutosensOnMainPhone`, and put `readsSensorItself` (the master's BG source is a `CgmDriver`; null = older master → false). This is a **read-only mirror** — the client must not derive these itself.
-- **Hot** → pass the active-scene snapshot (or null) to `ActiveSceneSync.applyActiveScene()`.
+- **Hot** → pass the active-scene snapshot (or null) to `ActiveSceneSync.applyActiveScene()`, the timer to `EatReminder.applyRemote()` and the sensor state to `NSClientSource.showMasterSensorState()`, and keep the silences. A part that is not in the doc is over, so its copy is cleared.
+
+**The sensor state** (`CgmSensorState`) holds points in time, never a time left, so it changes only when something happens. The last value of a second sensor is the exception: it changes with each reading, so a new value alone sends a doc at most every 15 minutes (`isSameForClients`). A client ends a warm-up by itself at its end time, also when the master is offline (`forClients`). The switch to the second sensor stays on the master.
 
 Notable invariants:
 - **Raw value, not mode-adjusted.** `syncedPrefs` serializes the **raw** persisted value (or the computed default when unset), not `preferences.get()`'s mode-adjusted effective value. Each device re-applies the mode rules on read. Simple mode itself is synced, so both phones apply the same rules. The client-control switch travels the same way (see §2.9).
 - **Flat map.** A new bidirectional setting needs **zero** publisher changes — it auto-appears as another map entry.
 - **Roster appended at publish time.** `AuthorizedClientsRepository` is in `:plugins:sync` but `RunningConfigurationImpl` is in `:plugins:configuration`; to avoid an inter-module dep, the roster is appended to the JSON in `RunningConfigurationPublisher.publishCold` *after* `configuration()`. Block absence is a backward-compat marker — clients must **not** infer orphan from `null`, only from "block present + clientId missing". Pending entries are deliberately omitted (a pairing client would otherwise wrongly think it isn't paired yet).
 - **Self-healing republish.** On WS reconnect (debounced 3 s, `WS_RECONNECT_DEBOUNCE_MS`) the master republishes its **entire** config (not just changes), recovering: an offline edit that failed to publish, an auto-pruned doc, or a `start()`-before-NS-ready initial publish. `LoadSettingsWorker` unconditionally GETs both docs on every loop, pulling any missed WS push. Republishing unchanged config is idempotent (per-key LWW no-ops → no echo storm).
-- **A cold doc that was not published is tried again** (`publishColdOrRetry`): after 30 s, then each time twice as long, up to 10 min, until one goes through. Not published means the pump is not initialized (`configuration()` is empty: a Dana is not initialized after a failed connection until its next good status read), no Nightscout client yet, or the upload failed. Before this, the skip was silent and nothing repeated it until the next change: a new client waited 8 minutes for the roster with its role (2026-10-21). The hot doc has no retry yet.
+- **A doc that was not published is tried again** (`Retry`, one for each doc): after 30 s, then each time twice as long, up to 10 min, until one goes through. Not published means the app is not initialized (`configuration()` is empty, cold doc only), no Nightscout client yet, or the upload failed. Before this, the skip was silent and nothing repeated it until the next change: a new client waited 8 minutes for the roster with its role (2026-10-21). The hot doc has the retry since 2026-12-27.
 
 ### 5.2 Bidirectional preference sync — LWW + echo-break (pessimistic)
 

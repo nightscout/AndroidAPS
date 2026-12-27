@@ -3,6 +3,7 @@ package app.aaps.core.interfaces.source
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 
 /**
  * What a [BgSource] tells about its sensors, for every screen that shows it: the warm-up or the problem of the sensor
@@ -10,7 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * It is one value, so its parts are always from the same moment. It holds points in time, never a time left or an age:
  * those change every minute, and a screen works them out from its own clock.
+ *
+ * The master sends it to its clients as JSON, so the names of the fields and of the phases are part of that message. A
+ * client that cannot read the message shows no sensor state.
  */
+@Serializable
 data class CgmSensorState(
     val warmup: CgmWarmup? = null,
     /**
@@ -38,6 +43,7 @@ data class CgmSensorState(
  *   sensor says that it is over, also past [endsAtMs]. False when the source only remembers the end, for example while
  *   it connects again. It is then over at [endsAtMs].
  */
+@Serializable
 data class CgmWarmup(
     val endsAtMs: Long?,
     val totalMs: Long?,
@@ -59,6 +65,7 @@ data class CgmWarmup(
  * @param switchedByUser true when the user takes it into use (see [CgmSecondSensorSwitch]). False when the source does it
  *   by itself, for example when the sensor in use ends: then there is no button.
  */
+@Serializable
 data class CgmSecondSensor(
     val phase: Phase,
     val startedAtMs: Long? = null,
@@ -69,6 +76,7 @@ data class CgmSecondSensor(
     val switchedByUser: Boolean,
 ) {
 
+    @Serializable
     enum class Phase {
 
         /** It warms up, or the phone has not reached it yet: no glucose. */

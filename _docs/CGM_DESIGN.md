@@ -29,7 +29,7 @@ Section 3 is for every source. The rest of this file is for CGM drivers.
 |---|---|---|
 | The source | `BgSource` and `PluginBase` with `PluginType.BGSOURCE` | Every member of `BgSource` has a default; a source overrides what it knows. |
 | Sensor lifetime | `BgSource.sensorLifetimeHours` | Only when the source knows its sensor model. The master keeps it in `IntNonKey.SensorLifetimeHours`, synced to the clients, and the sensor age colours follow `SensorLifetime` on every phone. The manual limits are hidden while it is known. |
-| Warm-up, sensor issue, second sensor | `BgSource.sensorState` | One value for the overview and the driver's own screen. It holds points in time, not a time left or an age. Null for a part that the source does not have. |
+| Warm-up, sensor issue, second sensor | `BgSource.sensorState` | One value for the overview and the driver's own screen. It holds points in time, not a time left or an age. Null for a part that the source does not have. The master sends it to its clients in the hot settings doc, so a client shows the same rows. The driver does nothing for that. |
 | Switch to the second sensor | `CgmSecondSensorSwitch` and `CgmSecondSensor.switchedByUser` | Only when the user does the switch (Dexcom G7). A source that switches by itself sets `switchedByUser` to false: the overview then shows the row and no button. |
 | Battery | `BgSource.sensorBatteryLevel` | -1 when the source does not have it. |
 | Calibration | `calibrationMode`, and in `CalibrationMode.SOURCE` also `calibrationRangeMgdl`, `calibrationRefusal`, `calibrationNote`, `calibrate` | The AAPS dialog takes the value; the source passes it on. |

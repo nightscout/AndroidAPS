@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -83,6 +84,7 @@ class StatusViewModel(
     private val rh: TextResolver,
     private val activePlugin: ActivePlugin,
     private val profileFunction: ProfileFunction,
+    private val profileUtil: ProfileUtil,
     private val config: Config,
     private val persistenceLayer: PersistenceLayer,
     private val dateUtil: DateUtil,
@@ -299,7 +301,7 @@ class StatusViewModel(
         val since = sensorState().problemSinceMs ?: return null
         return StatusItem(
             label = rh.gs(UiStrings.overview_cgm_problem_label),
-            age = rh.gs(UiStrings.overview_cgm_problem_since, dateUtil.timeString(since)),
+            age = rh.gs(UiStrings.overview_cgm_problem_since, clockTime(since)),
             ageStatus = StatusLevel.WARNING,
             agePercent = -1f,
             icon = Icons.Filled.Warning,
@@ -315,11 +317,13 @@ class StatusViewModel(
 
     /**
      * A second sensor that warms up next to the one in use, for any source that supports it.
-     * Shows how far it is, and how many valid readings it has sent: the readings are the only sign
-     * that a sensor whose values do not go to the loop is really working.
+     * Shows how far it is, and its last value with the time of it: that is the only sign that a sensor whose
+     * values do not go to the loop is really working, and the user can compare it with the glucose in use.
      *
      * The source owns the rule for when the sensor may be used and publishes the end of the wait. This
      * screen has no copy of that rule, so it cannot show a different time than the one that counts.
+     *
+     * The collapsed view has no room for these words. It says only that there is a pre-soak sensor, and when it is ready.
      */
     internal fun buildSecondSensorStatus(): StatusItem? {
         val sensor = sensorState().secondSensor ?: return null
@@ -346,15 +350,36 @@ class StatusViewModel(
             age = age,
             ageStatus = if (sensor.phase == CgmSecondSensor.Phase.READY) StatusLevel.NORMAL else StatusLevel.UNSPECIFIED,
             agePercent = percent,
-            level = sensor.readings?.let { rh.gs(UiStrings.overview_second_sensor_readings, it) },
+            level = secondSensorEvidence(sensor),
             icon = IcGenericCgm,
+            compactText = rh.gs(if (sensor.phase == CgmSecondSensor.Phase.READY) UiStrings.overview_second_sensor_short_ready else UiStrings.overview_second_sensor_short),
             compactLevel = false
         )
     }
 
-    /** The second sensor is ready, and it is the user who switches the loop to it. */
+    /** The last value of the second sensor. Before the first one: how many it has sent, when the source counts them. */
+    private fun secondSensorEvidence(sensor: CgmSecondSensor): String? {
+        val value = sensor.lastValueMgdl
+        val at = sensor.lastValueAtMs
+        return if (value != null && at != null) rh.gs(UiStrings.overview_second_sensor_last_value, profileUtil.fromMgdlToStringWithUnits(value), clockTime(at))
+        else sensor.readings?.let { rh.gs(UiStrings.overview_second_sensor_readings, it) }
+    }
+
+    /**
+     * The time of [at], with the date when it is [CLOCK_TIME_ALONE_MS] ago or more. A value from yesterday 14:05 must not
+     * look like one of five minutes ago: a pre-soak takes many hours, and a client keeps the last state of a master that
+     * is offline.
+     */
+    private fun clockTime(at: Long): String =
+        if (dateUtil.now() - at < CLOCK_TIME_ALONE_MS) dateUtil.timeString(at) else dateUtil.dateAndTimeString(at)
+
+    /**
+     * The second sensor is ready, and it is the user who switches the loop to it, on this phone. A client shows the sensor
+     * of the master and has no switch.
+     */
     internal fun canPromoteSecondSensor(): Boolean =
-        sensorState().secondSensor?.let { it.phase == CgmSecondSensor.Phase.READY && it.switchedByUser } == true
+        activePlugin.activeBgSource is CgmSecondSensorSwitch &&
+            sensorState().secondSensor?.let { it.phase == CgmSecondSensor.Phase.READY && it.switchedByUser } == true
 
     /** The switch that is still running, if any. A second tap must not start another one. */
     private var promotionJob: Job? = null
@@ -571,5 +596,8 @@ class StatusViewModel(
         const val CGM_TICK_MS = 10_000L
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60L * MINUTE_MS
+
+        /** Below this a clock time without a date can only be the last one. */
+        const val CLOCK_TIME_ALONE_MS = 12L * HOUR_MS
     }
 }
