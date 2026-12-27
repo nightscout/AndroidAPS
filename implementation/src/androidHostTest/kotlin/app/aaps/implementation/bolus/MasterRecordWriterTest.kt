@@ -7,6 +7,7 @@ import app.aaps.core.data.model.IDs
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
+import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
@@ -18,8 +19,14 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.PromotionRejectReason
+import app.aaps.core.interfaces.source.PromotionResult
+import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.implementation.ImplementationStrings
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -158,6 +165,93 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         sut.removeStartEvents(Sources.NSClient)
 
         verify(persistenceLayer).invalidateTherapyEventsWithNote(baseText.gs(CoreUiStrings.androidaps_start), Action.RESTART_EVENTS_REMOVED, Sources.NSClient)
+    }
+
+    // ----- switch to the second CGM sensor -----
+
+    private val question = listOf(ConfirmationLine(ConfirmationRole.PRIMARY, "Switch to the pre-soak sensor?"))
+
+    /** A CGM source with a second sensor. Its texts are the names of the results. */
+    private fun sourceWithSecondSensor(): CgmSecondSensorSwitch {
+        val source = mock<BgSource>(extraInterfaces = arrayOf(CgmSecondSensorSwitch::class))
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        return (source as CgmSecondSensorSwitch).also { switch ->
+            whenever(switch.switchResultText(any())).thenAnswer { "text of ${it.arguments[0]}" }
+        }
+    }
+
+    /** Only the early switch gives up a rule of the source, and only it was confirmed with that warning. */
+    @Test
+    fun `the plan of the switch has the text of the source and its kind`() = runTest {
+        val source = sourceWithSecondSensor()
+        for ((offer, early) in listOf(SwitchOffer.NORMAL to false, SwitchOffer.EARLY to true, SwitchOffer.SENSOR_OUT to false)) {
+            whenever(source.previewSwitch()).thenReturn(SwitchPreview.Offered(offer, question))
+
+            assertThat(sut.planSecondSensorSwitch()).isEqualTo(MasterRecordWriter.SecondSensorSwitchPlan(question, allowEarly = early, refusal = null))
+        }
+        verify(source, never()).promoteStagingToProduction(any())
+    }
+
+    @Test
+    fun `a switch that the source refuses now has its reason`() = runTest {
+        val source = sourceWithSecondSensor()
+        val reason = PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE
+        whenever(source.previewSwitch()).thenReturn(SwitchPreview.Refused(reason))
+
+        assertThat(sut.planSecondSensorSwitch().refusal).isEqualTo("text of ${PromotionResult.Rejected(reason)}")
+    }
+
+    /** The source was changed on the master, and the client has not heard of it yet. */
+    @Test
+    fun `a source without a second sensor refuses the switch`() = runTest {
+        bgSource(CalibrationMode.AAPS)
+        var failure: MasterActionExecutor.Failure? = null
+
+        assertThat(sut.planSecondSensorSwitch().refusal).isEqualTo(baseText.gs(ImplementationStrings.second_sensor_switch_none))
+        sut.switchToSecondSensor(allowEarly = false, Sources.NSClient) { failure = it }
+
+        assertThat(failure?.comment).isEqualTo(baseText.gs(ImplementationStrings.second_sensor_switch_none))
+    }
+
+    @Test
+    fun `a switch that is done reports nothing`() = runTest {
+        val source = sourceWithSecondSensor()
+        whenever(source.promoteStagingToProduction(any())).thenReturn(PromotionResult.Ok)
+        var failure: MasterActionExecutor.Failure? = null
+
+        sut.switchToSecondSensor(allowEarly = true, Sources.NSClient) { failure = it }
+
+        assertThat(failure).isNull()
+        verify(source).promoteStagingToProduction(true)
+    }
+
+    /** Done with a problem must not reach a client as "not applied". */
+    @Test
+    fun `a switch refused at the end and a switch done with a problem are told apart`() = runTest {
+        val source = sourceWithSecondSensor()
+        for ((result, partial) in listOf(
+            PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED) to false,
+            PromotionResult.OkFollowUpFailed(productionIdentityPresent = true) to true
+        )) {
+            whenever(source.promoteStagingToProduction(any())).thenReturn(result)
+            var failure: MasterActionExecutor.Failure? = null
+
+            sut.switchToSecondSensor(allowEarly = false, Sources.NSClient) { failure = it }
+
+            assertThat(failure).isEqualTo(MasterActionExecutor.Failure("text of $result", partial = partial))
+        }
+    }
+
+    /** Nobody knows what was done, so the user is sent to check. */
+    @Test
+    fun `a switch that throws says that something went wrong`() = runTest {
+        val source = sourceWithSecondSensor()
+        whenever(source.promoteStagingToProduction(any())).thenThrow(IllegalStateException("boom"))
+        var failure: MasterActionExecutor.Failure? = null
+
+        sut.switchToSecondSensor(allowEarly = false, Sources.NSClient) { failure = it }
+
+        assertThat(failure).isEqualTo(MasterActionExecutor.Failure(baseText.gs(ImplementationStrings.second_sensor_switch_error)))
     }
 
     // ----- calibration: AAPS, the BG source does not calibrate -----

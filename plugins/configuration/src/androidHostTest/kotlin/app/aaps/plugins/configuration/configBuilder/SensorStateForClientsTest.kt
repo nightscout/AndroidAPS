@@ -74,6 +74,8 @@ class SensorStateForClientsTest {
         assertThat(same(soaking, value.copy(startedAtMs = NOW - MIN))).isFalse()
         assertThat(same(soaking, value.copy(readyAtMs = NOW))).isFalse()
         assertThat(same(soaking, value.copy(switchedByUser = false))).isFalse()
+        // The button of the client comes and goes with it
+        assertThat(same(soaking, value.copy(switchOffer = CgmSecondSensor.SwitchOffer.EARLY))).isFalse()
     }
 
     private companion object {

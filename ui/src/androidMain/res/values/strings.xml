@@ -517,15 +517,7 @@
     <string name="overview_second_sensor_short" comment="Short text in the closed status row of the overview, next to the CGM icon: there is a pre-soak sensor, and it is not ready yet">Pre-soak</string>
     <string name="overview_second_sensor_short_ready" comment="Short text in the closed status row of the overview, next to the CGM icon: the pre-soak sensor is ready to be used">Ready</string>
     <string name="overview_second_sensor_switch" comment="Button: the loop uses the pre-soak sensor from now on">Switch</string>
-    <string name="overview_second_sensor_switch_confirm">Use the pre-soak sensor for the loop from now on? The loop stops using the sensor it uses now.</string>
+    <string name="overview_second_sensor_switch_action" comment="Name of the action, shown while a client phone waits for the master, and in: Switch to the pre-soak sensor couldn't be done.">Switch to the pre-soak sensor</string>
     <string name="overview_second_sensor_switch_ok">The loop now uses the pre-soak sensor.</string>
-    <string name="overview_second_sensor_switch_ok_connect_failed">The loop now uses the pre-soak sensor, but the connection to it could not be started. Keep the phone near the sensor and open the sensor status screen to check that readings come in.</string>
-    <string name="overview_second_sensor_switch_ok_sensor_unknown">The switch was made, but a step after it failed and the sensor in use could not be read back. Open the sensor status screen and check which sensor is in use.</string>
-    <string name="overview_second_sensor_switch_refused_absent">There is no pre-soak sensor to switch to. Nothing was changed.</string>
-    <string name="overview_second_sensor_switch_refused_not_settled">The pre-soak sensor has not settled long enough yet. Nothing was changed.</string>
-    <string name="overview_second_sensor_switch_refused_no_readings">The pre-soak sensor has not sent enough valid readings yet. Nothing was changed.</string>
-    <string name="overview_second_sensor_switch_refused_no_recent_reading">The pre-soak sensor has not sent a reading in the last minutes. Nothing was changed. Wait for its next reading and try again.</string>
-    <string name="overview_second_sensor_switch_refused_sensor_failed">The pre-soak sensor has failed or its session is over. Nothing was changed.</string>
-    <string name="overview_second_sensor_switch_error">Something went wrong during the switch. Open the sensor status screen and check which sensor is in use.</string>
 
 </resources>

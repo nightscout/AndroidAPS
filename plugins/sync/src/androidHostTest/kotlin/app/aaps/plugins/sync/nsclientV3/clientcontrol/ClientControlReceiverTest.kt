@@ -1016,6 +1016,25 @@ internal class ClientControlReceiverTest {
         assertThat(delivery.reason).isEqualTo(FailureReason.ExecutionFailed.name)
     }
 
+    /** The action was done and kept, for example a switch to the second sensor whose link then failed to start. */
+    @Test
+    fun aCommitThatIsDoneWithAProblemAcksPartialFailure() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        whenever(masterActionExecutor.confirm(any(), any(), any(), any(), any(), anyOrNull(), any())).thenAnswer {
+            it.getArgument<(MasterActionExecutor.Failure) -> Unit>(2)(MasterActionExecutor.Failure("done, but", partial = true))
+            MasterActionExecutor.ConfirmResult.Delivered
+        }
+        val acks = captureAcks(clientId)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}bolus_commit_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.BolusCommit(42L), counter = 5L, wantsAck = true)))
+
+        assertThat(acks.last().status.name).isEqualTo("Failed")
+        assertThat(acks.last().reason).isEqualTo(FailureReason.PartialFailure.name)
+        assertThat(acks.last().payload).isEqualTo("done, but")
+    }
+
     @Test
     fun bolusCommitNoPendingAcksNoPendingBolus() = runTest {
         val (clientId, secret) = pair()
