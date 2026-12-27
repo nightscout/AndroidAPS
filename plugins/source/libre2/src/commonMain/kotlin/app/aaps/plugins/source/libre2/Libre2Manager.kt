@@ -371,13 +371,12 @@ class Libre2Manager(
     private fun applyAlerts(wanted: List<Libre2AlertRules.Wanted>) {
         val next = wanted.associateBy { it.key }
         (raised.keys - next.keys).forEach { key ->
-            // The key holds the full serial: log the kind and the masked serial, as the other lines do.
             val gone = raised.getValue(key)
-            Libre2Log.i("$SESSION: [${maskSerial(gone.serial)}] alert ${gone.kind.id} resolved")
+            Libre2Log.i("$SESSION: [${gone.shortSerial}] alert ${gone.kind.id} resolved")
             alerts.resolve(Libre2AlertKind.SOURCE, key)
         }
         next.values.filter { raised[it.key] != it }.forEach { alert ->
-            Libre2Log.i("$SESSION: [${maskSerial(alert.serial)}] alert ${alert.kind.id} raised since=${alert.raisedAt}")
+            Libre2Log.i("$SESSION: [${alert.shortSerial}] alert ${alert.kind.id} raised since=${alert.raisedAt}")
             alerts.raise(
                 Alert(
                     kind = alert.kind,
@@ -395,11 +394,11 @@ class Libre2Manager(
     }
 
     private fun textOf(alert: Libre2AlertRules.Wanted): TextRef = when (alert.kind) {
-        Libre2AlertKind.SENSOR_ENDING   -> Libre2Strings.libre2_sensor_expiring.withArgs(alert.serial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
-        Libre2AlertKind.SENSOR_OVERTIME -> Libre2Strings.libre2_sensor_overtime.withArgs(alert.serial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
-        Libre2AlertKind.SENSOR_ENDED    -> Libre2Strings.libre2_sensor_expired.withArgs(alert.serial)
-        Libre2AlertKind.PAIRING_LOST    -> Libre2Strings.libre2_alert_pairing_lost_text.withArgs(alert.serial)
-        else                            -> Libre2Strings.libre2_alert_sensor_error_text.withArgs(alert.serial)
+        Libre2AlertKind.SENSOR_ENDING   -> Libre2Strings.libre2_sensor_expiring.withArgs(alert.shortSerial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
+        Libre2AlertKind.SENSOR_OVERTIME -> Libre2Strings.libre2_sensor_overtime.withArgs(alert.shortSerial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
+        Libre2AlertKind.SENSOR_ENDED    -> Libre2Strings.libre2_sensor_expired.withArgs(alert.shortSerial)
+        Libre2AlertKind.PAIRING_LOST    -> Libre2Strings.libre2_alert_pairing_lost_text.withArgs(alert.shortSerial)
+        else                            -> Libre2Strings.libre2_alert_sensor_error_text.withArgs(alert.shortSerial)
     }
 
     /** Call under [mutex]. A stopped driver resolves all its alerts: nobody else could end them (acceptance A6). */
@@ -575,7 +574,7 @@ class Libre2Manager(
             showStoring()
         }
         saveSensor(updated)
-        result?.let { scanned -> updateReadingError(updated, now) { it.onResult(scanned, updated.warmupMinutes, fromScan = true) } }
+        result?.let { scanned -> updateReadingError(updated, now) { it.onResult(scanned, updated.warmupMinutes, fromScan = true, justPaired = streaming != null) } }
 
         val readings = result?.let { readingsOf(updated, it, fromScan = true, now) } ?: Libre2ReadingSet(emptyList(), null)
         if (streaming != null) closeLink(updated.serial)

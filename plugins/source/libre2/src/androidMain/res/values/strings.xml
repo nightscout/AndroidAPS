@@ -99,16 +99,16 @@
     <string name="libre2_state_authenticating">Pairing with sensor</string>
     <string name="libre2_state_streaming">Connected</string>
     <string name="libre2_state_waiting">Waiting to retry</string>
-    <string name="libre2_sensor_expiring" comment="%1$s=sensor serial number, %2$s=time when the sensor ends. Example: Libre sensor 0M0123ABCD ends in about 1 hour, at 14:30.">Libre sensor %1$s ends in about 1 hour, at %2$s.</string>
-    <string name="libre2_sensor_overtime" comment="%1$s=sensor serial number, %2$s=time of day. Example: The wear time of Libre sensor 0M0123ABCD is over. AAPS can read it until 02:30 at the latest. Start a new sensor.">The wear time of Libre sensor %1$s is over. AAPS can read it until %2$s at the latest. Start a new sensor.</string>
-    <string name="libre2_sensor_expired" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD has ended.">Libre sensor %1$s has ended. AAPS gets no more glucose values from it. Start a new sensor.</string>
+    <string name="libre2_sensor_expiring" comment="%1$s=end of the sensor serial number, %2$s=time when the sensor ends. Example: Libre sensor ***BCD ends in about 1 hour, at 14:30.">Libre sensor %1$s ends in about 1 hour, at %2$s.</string>
+    <string name="libre2_sensor_overtime" comment="%1$s=end of the sensor serial number, %2$s=time of day. Example: The wear time of Libre sensor ***BCD is over. AAPS can read it until 02:30 at the latest. Start a new sensor.">The wear time of Libre sensor %1$s is over. AAPS can read it until %2$s at the latest. Start a new sensor.</string>
+    <string name="libre2_sensor_expired" comment="%1$s=end of the sensor serial number. Example: Libre sensor ***BCD has ended.">Libre sensor %1$s has ended. AAPS gets no more glucose values from it. Start a new sensor.</string>
     <string name="libre2_alert_sensor_error">Libre sensor error</string>
     <string name="libre2_alert_pairing_lost">Libre Bluetooth pairing lost</string>
     <string name="libre2_alert_sensor_ending">Libre sensor ends soon</string>
     <string name="libre2_alert_sensor_overtime">Libre sensor past its wear time</string>
     <string name="libre2_alert_sensor_ended">Libre sensor ended</string>
-    <string name="libre2_alert_sensor_error_text" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD gives no usable glucose value.">Libre sensor %1$s gives no usable glucose value.</string>
-    <string name="libre2_alert_pairing_lost_text" comment="%1$s=sensor serial number. Example: Libre sensor 0M0123ABCD does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.">Libre sensor %1$s does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.</string>
+    <string name="libre2_alert_sensor_error_text" comment="%1$s=end of the sensor serial number. Example: Libre sensor ***BCD gives no usable glucose value.">Libre sensor %1$s gives no usable glucose value.</string>
+    <string name="libre2_alert_pairing_lost_text" comment="%1$s=end of the sensor serial number. Example: Libre sensor ***BCD does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.">Libre sensor %1$s does not accept the Bluetooth link. Scan the sensor with the phone to start Bluetooth again.</string>
     <string name="libre2_log">Driver log</string>
     <string name="libre2_log_refresh">Refresh</string>
     <string name="libre2_log_share">Share the log</string>

@@ -11,6 +11,9 @@ import app.aaps.plugins.source.libre2.decoding.Libre2Result
  * in a row: a sensor that changes between good and bad keeps one error with one start, and does not
  * raise a new alarm each time. An NFC scan is a single reading the user asked for, so a scan sets or
  * clears the error at once.
+ *
+ * Only a bad scan that has just paired the sensor says nothing: a sensor that another app read until now can give no
+ * value in its first scan and good ones a few minutes later. The frames that come next decide.
  */
 class Libre2SignalCheck(
     /**
@@ -26,14 +29,18 @@ class Libre2SignalCheck(
     var hasError: Boolean = startWithError
         private set
 
-    /** Updates the state from a result the algorithm accepted. Returns [hasError]. */
-    fun onResult(result: Libre2Result, warmupMinutes: Int, fromScan: Boolean): Boolean {
+    /**
+     * Updates the state from a result the algorithm accepted. Returns [hasError].
+     *
+     * @param justPaired true for a scan that has paired the sensor.
+     */
+    fun onResult(result: Libre2Result, warmupMinutes: Int, fromScan: Boolean, justPaired: Boolean = false): Boolean {
         if (result.status != 0 || result.minute < warmupMinutes) return hasError
         if (result.hasGlucose) {
             badInRow = 0
             goodInRow = if (fromScan) GOOD_IN_ROW else goodInRow + 1
             if (goodInRow >= GOOD_IN_ROW) hasError = false
-        } else {
+        } else if (!justPaired) {
             goodInRow = 0
             badInRow = if (fromScan) BAD_IN_ROW else badInRow + 1
             if (badInRow >= BAD_IN_ROW) hasError = true

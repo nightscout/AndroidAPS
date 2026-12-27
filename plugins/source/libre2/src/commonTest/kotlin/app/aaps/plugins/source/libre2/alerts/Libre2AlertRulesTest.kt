@@ -31,10 +31,10 @@ class Libre2AlertRulesTest {
 
     @Test
     fun badValuesGiveASensorErrorFromTheFirstBadTime() {
-        val wanted = Libre2AlertRules.wanted(listOf(sensor("A", errorSince = now - 3 * minute)), emptyMap(), now)
+        val wanted = Libre2AlertRules.wanted(listOf(sensor("0M0123ABCD", errorSince = now - 3 * minute)), emptyMap(), now)
         assertEquals(listOf(Libre2AlertKind.SENSOR_ERROR), wanted.map { it.kind })
         assertEquals(now - 3 * minute, wanted.single().raisedAt)
-        assertEquals("libre2.libre2_alert_sensor_error:A", wanted.single().key)
+        assertEquals("libre2.libre2_alert_sensor_error:***BCD", wanted.single().key)
     }
 
     @Test

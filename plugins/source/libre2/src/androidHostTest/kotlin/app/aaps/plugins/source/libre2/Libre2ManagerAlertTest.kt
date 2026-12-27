@@ -96,8 +96,10 @@ class Libre2ManagerAlertTest {
     private fun endingAlerts(alerts: Alerts): List<Alert> = raisedAlerts(alerts).filter { it.kind == Libre2AlertKind.SENSOR_ENDING }
 
     /** The one alert after an app start, for a sensor whose wear time was over 2 hours ago. */
-    private fun alertPastTheWearTime(lastGood: Long): Alert {
-        store().save(sensor(minutesLeft = -120))
+    private fun alertPastTheWearTime(lastGood: Long): Alert = alertAfterAnAppStart(sensor(minutesLeft = -120), lastGood)
+
+    private fun alertAfterAnAppStart(sensor: Libre2Sensor, lastGood: Long): Alert {
+        store().save(sensor)
         store().saveLinks(Libre2Links(storing = "0M0001", lastGood = mapOf("0M0001" to lastGood)))
         val alerts = mock<Alerts>()
         manager(alerts).apply {
@@ -127,13 +129,34 @@ class Libre2ManagerAlertTest {
         assertThat(alert.raisedAt).isEqualTo(now - 60 * 60_000L + Libre2StoringSensor.SWITCH_AFTER_MS)
     }
 
-    /** The kinds of the alerts of the first scan with AAPS of a sensor that another app started, 2 hours after its wear time. */
-    private fun kindsOfTheFirstScanPastTheWearTime(): List<String> {
+    /** The core writes the key and the text of an alert into the log, and users share logs. */
+    @Test
+    fun noAlertHasTheFullSerial() {
+        val running = sensor(minutesLeft = 3 * 24 * 60)
+        val alerts = listOf(
+            alertAfterAnAppStart(endingSoon(), lastGood = now),
+            alertPastTheWearTime(lastGood = now),
+            alertPastTheWearTime(lastGood = now - 60 * 60_000L),
+            alertAfterAnAppStart(running.copy(errorSince = now), lastGood = now),
+            alertAfterAnAppStart(running.copy(address = null, pairingLostAt = now), lastGood = now)
+        )
+        assertThat(alerts.map { it.kind.id }).containsExactlyElementsIn(Libre2AlertKind.all.map { it.id })
+        alerts.forEach {
+            assertThat(it.key).doesNotContain("0M0001")
+            assertThat(it.text.toString()).doesNotContain("0M0001")
+            assertThat(it.text.toString()).contains("***001")
+        }
+    }
+
+    private fun kindsOfTheFirstScanPastTheWearTime(): List<String> = kindsOfTheFirstScan(minutesPastTheWearTime = 120)
+
+    /** The kinds of the alerts of the first scan with AAPS of a sensor that another app started. */
+    private fun kindsOfTheFirstScan(minutesPastTheWearTime: Int): List<String> {
         val reader = object : Libre2SensorReader {
             private val real = EmulatedLibre2Reader(emulator)
             override suspend fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan =
                 with(real.scan(tag, enableStreaming, allowActivation, nowMillis)) {
-                    NfcScan(uid, info, generation, family, activationCommand, warmupMinutes, emulator.sensorMinute() - 120, fram, activated, streaming)
+                    NfcScan(uid, info, generation, family, activationCommand, warmupMinutes, emulator.sensorMinute() - minutesPastTheWearTime, fram, activated, streaming)
                 }
         }
         val slowDatabase = mock<PersistenceLayer> {
@@ -150,7 +173,7 @@ class Libre2ManagerAlertTest {
             val tag = emulator.tagId()
             val outcome = runBlocking { scan(EmulatedLibre2Tag(tag), Libre2Consent.forTag(tag, activate = true, pair = true)) }
             assertThat((outcome as Libre2ScanOutcome.Success).streaming).isTrue()
-            verify(alerts, timeout(5_000).atLeastOnce()).raise(any())
+            if (minutesPastTheWearTime >= 0) verify(alerts, timeout(5_000).atLeastOnce()).raise(any())
             Thread.sleep(200)
             setActive(false)
         }
@@ -173,6 +196,14 @@ class Libre2ManagerAlertTest {
         emulator.control.raise(EmulatedCgmAlarm.SENSOR_PROBLEM)   // from the next minute on
         now += 60_000L
         assertThat(kindsOfTheFirstScanPastTheWearTime()).containsExactly(Libre2AlertKind.SENSOR_OVERTIME.id)
+    }
+
+    /** The same scan in the middle of the wear time: the frames that come next show whether the sensor has a problem. */
+    @Test
+    fun aFirstScanWithoutAValueIsNoSensorError() {
+        emulator.control.raise(EmulatedCgmAlarm.SENSOR_PROBLEM)   // from the next minute on
+        now += 60_000L
+        assertThat(kindsOfTheFirstScan(minutesPastTheWearTime = -3 * 24 * 60)).isEmpty()
     }
 
     @Test

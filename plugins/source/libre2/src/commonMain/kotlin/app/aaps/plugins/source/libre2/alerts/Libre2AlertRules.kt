@@ -1,6 +1,7 @@
 package app.aaps.plugins.source.libre2.alerts
 
 import app.aaps.plugins.source.libre2.Libre2Expiry
+import app.aaps.plugins.source.libre2.Libre2LogMarkers
 import app.aaps.plugins.source.libre2.Libre2Sensor
 
 /**
@@ -27,8 +28,11 @@ internal object Libre2AlertRules {
      */
     data class Wanted(val kind: Libre2AlertKind, val serial: String, val raisedAt: Long, val endMillis: Long? = null) {
 
+        /** The sensor in the key and in the text. The core writes both into the log, so it is not the full serial. */
+        val shortSerial: String get() = Libre2LogMarkers.maskSerial(serial)
+
         /** The key of the alert, one per kind and sensor. */
-        val key: String get() = "${kind.id}:$serial"
+        val key: String get() = "${kind.id}:$shortSerial"
     }
 
     /** [lastGood] has the phone time of the last good value per serial. */
