@@ -394,7 +394,7 @@ class Libre2Emulator(
      * The links and pairings of before are not counted again: a restart test checks that nothing new is paired.
      */
     private fun restore() {
-        runCatching {
+        val _ = runCatching {
             val p = Libre2Properties().apply { load(files?.read(SAVE_FILE) ?: return) }
             val sensors = List(p.getValue("sensors").toInt()) { read(p, "$it.") }
             val values = list(p, "glucose").associate { it.substringBefore(':').toLong() to it.substringAfter(':').toIntOrNull() }

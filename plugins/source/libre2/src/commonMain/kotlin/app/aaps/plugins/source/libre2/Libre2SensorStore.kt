@@ -195,7 +195,7 @@ class Libre2SensorStore(private val files: Libre2Files, private val config: Conf
 
     /** What the driver keeps between app starts besides the sensors: see [Libre2Links]. */
     fun loadLinks(): Libre2Links = lock.withLock {
-        val p = Libre2Properties().apply { runCatching { files.read("$folder/$LINKS_FILE")?.let(::load) } }
+        val p = Libre2Properties().apply { val _ = runCatching { files.read("$folder/$LINKS_FILE")?.let(::load) } }
         fun <T : Any> values(prefix: String, read: (String) -> T?): Map<String, T> = p.keys.filter { it.startsWith(prefix) }
             .mapNotNull { key -> p[key]?.let(read)?.let { key.removePrefix(prefix) to it } }.toMap()
         Libre2Links(

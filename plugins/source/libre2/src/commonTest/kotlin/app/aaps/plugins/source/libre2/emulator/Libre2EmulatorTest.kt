@@ -164,7 +164,7 @@ class Libre2EmulatorTest {
         assertEquals(Libre2Emulator.historyOfFrame(frame.minute), result.history.map { it.minute })
         assertEquals(1, result.history.size)
         // Another sensor's frame is not this sensor's.
-        assertNull(EmulatedLibre2Algorithm(emulator).processStream(ByteArray(8), scan.info, frame.bytes!!, null, now, false))
+        assertNull(EmulatedLibre2Algorithm(emulator).processStream(ByteArray(8), scan.info, frame.bytes, null, now, false))
     }
 
     /** The sensor does not send a lost frame again: AAPS never gets that minute. */
