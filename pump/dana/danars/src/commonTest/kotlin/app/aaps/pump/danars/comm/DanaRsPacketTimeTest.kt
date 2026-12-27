@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * The pump's local times as moments, with fixed expected values. These tests run on every platform, so they check the
@@ -16,10 +17,10 @@ import kotlin.time.Instant
  */
 class DanaRsPacketTimeTest {
 
-    private val prague = TimeZone.of("Europe/Prague")
+    private val prague = TimeZoneContext.System.get("Europe/Prague")
 
     /** Chile moves the clock at midnight. */
-    private val santiago = TimeZone.of("America/Santiago")
+    private val santiago = TimeZoneContext.System.get("America/Santiago")
 
     private fun millis(utc: String): Long = Instant.parse(utc).toEpochMilliseconds()
 

@@ -103,7 +103,8 @@ import kotlin.time.Clock
  * construction (member injection).
  */
 @SingleIn(AppScope::class)
-class DiaconnG8Service @Inject constructor() {
+@Inject
+class DiaconnG8Service {
 
     @Inject lateinit var injector: MetroMemberInjector
     @Inject lateinit var aapsLogger: AAPSLogger

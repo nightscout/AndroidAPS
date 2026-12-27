@@ -421,7 +421,7 @@ class DexcomG7StartViewModel(
     private fun known(slot: SensorSlot): KnownSensor? =
         host.slotStore(G7CgmDrivers.storeNamespace(slot)).load()?.let { session ->
             session.lastMac?.takeIf { it.isNotBlank() }?.let { mac ->
-                KnownSensor(address = mac, name = session.lastDeviceName?.takeIf { it.isNotBlank() } ?: mac, code = session.identity?.pin)
+                KnownSensor(address = mac, name = session.lastDeviceName?.takeIf { it.isNotBlank() } ?: mac, code = session.identity.pin)
             }
         }
 

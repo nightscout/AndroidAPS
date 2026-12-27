@@ -34,7 +34,7 @@ class G7TransmitterTimeMessageTest {
 
         val rx = G7TransmitterTimeRx.parse(packet)
         assertNotNull(rx)
-        assertTrue(rx!!.sessionInProgress())
+        assertTrue(rx.sessionInProgress())
         assertEquals(3600L, rx.sessionAgeSeconds())
         assertEquals(3600, rx.currentTimeSeconds)
     }

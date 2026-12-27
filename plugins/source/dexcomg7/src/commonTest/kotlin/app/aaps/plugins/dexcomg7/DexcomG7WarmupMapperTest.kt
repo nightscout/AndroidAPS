@@ -24,7 +24,7 @@ class DexcomG7WarmupMapperTest {
             ),
         )
         assertNotNull(out)
-        assertTrue(out!!.active)
+        assertTrue(out.active)
         assertEquals(CgmWarmupStatus.Phase.WARMING, out.phase)
         assertEquals(1_684_000L, out.remainingMs)
         assertEquals(42L, out.endsAtEpochMs)
@@ -42,7 +42,7 @@ class DexcomG7WarmupMapperTest {
         cases.forEach { (inPhase, outPhase) ->
             val out = DexcomG7WarmupMapper.toCgmWarmupStatus(G7WarmupState(phase = inPhase))
             assertNotNull(out)
-            assertTrue(out!!.active)
+            assertTrue(out.active)
             assertEquals(outPhase, out.phase)
             // Pre-warm-up phases have no countdown total → indeterminate ring.
             assertNull(out.totalMs)
@@ -59,7 +59,7 @@ class DexcomG7WarmupMapperTest {
             ),
         )
         assertNotNull(out)
-        assertEquals(CgmWarmupStatus.Phase.RECONNECTING, out!!.phase)
+        assertEquals(CgmWarmupStatus.Phase.RECONNECTING, out.phase)
         assertEquals(1_700_000_000_000L, out.endsAtEpochMs)
         // Duty-cycle reconnect during warm-up must not blank the warm-up ring.
         assertEquals(G7WarmupClock.DEFAULT_WARMUP_MS, out.totalMs)
@@ -82,7 +82,7 @@ class DexcomG7WarmupMapperTest {
             G7WarmupState(phase = G7WarmupState.Phase.WARMING),
         )
         assertNotNull(out)
-        assertNull(out!!.remainingMs)
+        assertNull(out.remainingMs)
         assertNull(out.endsAtEpochMs)
     }
 
@@ -108,7 +108,7 @@ class DexcomG7WarmupMapperTest {
                 G7CalibrationMapper.toWarmupState(calibration, nowMs = 1_000L, sessionAgeSeconds = 600)
             )
             assertNotNull(out)
-            assertEquals(CgmWarmupStatus.Phase.WARMING, out!!.phase)
+            assertEquals(CgmWarmupStatus.Phase.WARMING, out.phase)
             assertEquals(1_000L + G7WarmupClock.DEFAULT_WARMUP_MS - 600_000L, out.endsAtEpochMs)
         }
     }

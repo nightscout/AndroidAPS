@@ -93,7 +93,8 @@ import kotlinx.coroutines.withContext
  * `DexcomG7Registration` puts it into the plugin list. Scoped with Metro's own [SingleIn].
  */
 @SingleIn(AppScope::class)
-class DexcomG7Plugin @Inject constructor(
+@Inject
+class DexcomG7Plugin(
     rh: TextResolver,
     aapsLogger: AAPSLogger,
     preferences: Preferences,
@@ -1230,10 +1231,10 @@ class DexcomG7Plugin @Inject constructor(
             "DEXCOM_G7_STAGING: both slots hold the same sensor — clearing the pre-soak slot, " +
                 "production keeps it (cross-slot collision recovery)",
         )
-        runCatching { stagingDriver.removeWatcher(stagingWatcher) }
-        runCatching { stagingDriver.disconnect() }
-        runCatching { stagingDriver.shutdown() }
-        runCatching { stagingStore.clearAll() }
+        val _ = runCatching { stagingDriver.removeWatcher(stagingWatcher) }
+        val _ = runCatching { stagingDriver.disconnect() }
+        val _ = runCatching { stagingDriver.shutdown() }
+        val _ = runCatching { stagingStore.clearAll() }
         stagingPresent = false
         stagingWarmupDone = false
         stagingAnswered = false
@@ -1353,7 +1354,7 @@ class DexcomG7Plugin @Inject constructor(
             // was the "stuck in warm-up forever" state. The store is kept intact (clearing it would
             // reset session_start and let a re-start skip the soak), so the user can simply re-run
             // the staging start from the start wizard.
-            runCatching { stagingDriver.removeWatcher(stagingWatcher) }
+            val _ = runCatching { stagingDriver.removeWatcher(stagingWatcher) }
             stagingPresent = false
             stagingLastWarmup = null
             stagingWarming = false
@@ -1391,13 +1392,13 @@ class DexcomG7Plugin @Inject constructor(
      */
     fun cancelStaging() {
         cancelStagingReconnectWatchdog()
-        runCatching { stagingDriver.removeWatcher(stagingWatcher) }
-        runCatching { stagingDriver.disconnect() }
-        runCatching { stagingDriver.shutdown() }
+        val _ = runCatching { stagingDriver.removeWatcher(stagingWatcher) }
+        val _ = runCatching { stagingDriver.disconnect() }
+        val _ = runCatching { stagingDriver.shutdown() }
         // Clear the staging store so a re-started staging session gets a FRESH session start. Without
         // this, a stale session_start_ms would let a new sensor reach READY without a real 12 h soak
         // (safety-critical settle-guard bypass).
-        runCatching { stagingStore.clearAll() }
+        val _ = runCatching { stagingStore.clearAll() }
         stagingPresent = false
         stagingWarming = false
         stagingWarmupDone = false
@@ -1498,13 +1499,13 @@ class DexcomG7Plugin @Inject constructor(
         val promoted = stagingDriver
         val outgoing = driver
         // 1) Retire the old production sensor — stop its callbacks (no more loop feed from it).
-        runCatching { outgoing.removeWatcher(this) }
-        runCatching { outgoing.disconnect() }
+        val _ = runCatching { outgoing.removeWatcher(this) }
+        val _ = runCatching { outgoing.disconnect() }
         // The live link is kept, so there is no gap in the glucose. Adding first and removing second
         // on purpose: a moment where both watchers fire costs one buffered reading (harmless, still
         // gated by [stagingPresent] below), while removing first would lose one.
         promoted.addWatcher(this)
-        runCatching { promoted.removeWatcher(stagingWatcher) }
+        val _ = runCatching { promoted.removeWatcher(stagingWatcher) }
         // 2) New sensor = different EGV sequence space → reset the persistent dedup floor. The
         //    timestamps stay, so its backfill is not stored beside the readings of the old sensor.
         DexcomG7Ingest.onSensorChanged()
@@ -1539,8 +1540,8 @@ class DexcomG7Plugin @Inject constructor(
         val retired = host.promoteStagingInstance()
         // A stale bond of the old sensor says nothing about the new one. The alerts follow in onWarmup below.
         _bondRepair.value = G7BondRepairState.NONE
-        runCatching { retired?.shutdown() }
-        runCatching { if (outgoing !== promoted && outgoing !== retired) outgoing.shutdown() }
+        val _ = runCatching { retired?.shutdown() }
+        val _ = runCatching { if (outgoing !== promoted && outgoing !== retired) outgoing.shutdown() }
         // 6) Only now retire the staging store — nothing points at it any more.
         stagingStore.clearAll()
         // The last reading belongs to the sensor just retired: a calibration must wait for the new one.
@@ -1551,7 +1552,7 @@ class DexcomG7Plugin @Inject constructor(
         healedSensorChangeStartMs = startMs
         logSensorChange(startMs)
         // The promoted instance is now `default()`. Make sure this plugin watches it.
-        runCatching { host.attachProductionDriver(watcher = this) }
+        val _ = runCatching { host.attachProductionDriver(watcher = this) }
         // The production status (_warmup) was last set by the OLD production driver and nothing else
         // pushes to it here: a steady-state promoted driver emits no new phase-change event, so
         // without this the Status screen keeps showing whatever phase production had before the

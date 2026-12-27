@@ -187,12 +187,12 @@ class LinearCalibrationPlugin(
             }
             if (abs(delta) > effectiveThreshold) return AddEntryResult.Rejected.DeltaTooHigh(delta, effectiveThreshold)
         }
-        persistenceLayer.getBgReadingsDataFromTimeToTime(
+        val readings = persistenceLayer.getBgReadingsDataFromTimeToTime(
             start = timestamp - PAIR_LOOKBACK_MS,
             end = timestamp,
             ascending = false
-        ).firstOrNull() ?: return AddEntryResult.Rejected.NoSensorPair
-        return AddEntryResult.Accepted
+        )
+        return if (readings.isEmpty()) AddEntryResult.Rejected.NoSensorPair else AddEntryResult.Accepted
     }
 
     override suspend fun addEntry(bgMgdl: Double, timestamp: Long): AddEntryResult {

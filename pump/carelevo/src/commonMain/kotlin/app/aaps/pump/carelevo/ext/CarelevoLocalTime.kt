@@ -1,7 +1,7 @@
 package app.aaps.pump.carelevo.ext
 
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format.DateTimeFormat
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
@@ -30,4 +30,4 @@ internal val OVERVIEW_DATE_TIME_FORMAT: DateTimeFormat<LocalDateTime> = LocalDat
 }
 
 /** The local time now as ISO 8601 text with no offset (`2026-11-17T09:30:05.123`). Alarms are sorted by this text. */
-internal fun localNowIsoText(): String = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).toString()
+internal fun localNowIsoText(): String = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).toString()

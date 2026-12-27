@@ -17,7 +17,8 @@ import dev.zacsweers.metro.SingleIn
  * activation-based. See `_docs/CARELEVO_QUEUE_OWNED_LINK.md`.
  */
 @SingleIn(AppScope::class)
-class CarelevoConnectionCoordinator @Inject constructor(
+@Inject
+class CarelevoConnectionCoordinator(
     private val aapsLogger: AAPSLogger,
     private val carelevoPatch: CarelevoPatch,
     private val bleSession: CarelevoBleSession

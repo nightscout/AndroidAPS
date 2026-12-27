@@ -56,7 +56,7 @@ class PayloadJoiner(firstPacket: ByteArray, private val layout: BlePacketLayout 
         val payloads = fragments.map { x -> x.payload }
         val totalLen = payloads.fold(0, { acc, elem -> acc + elem.size })
         val bb = BigEndianByteBuffer.allocate(totalLen)
-        payloads.map { p -> bb.put(p) }
+        payloads.forEach { p -> bb.put(p) }
         bb.flip()
         val bytes = bb.array()
         if (Crc32.of(bytes) != crc) {

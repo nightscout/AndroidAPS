@@ -101,7 +101,7 @@ class SensitivityOverviewImpl(
         val lines = ArrayList<String>()
 
         val isVariableIsf = variableSens != isfMgdl && variableSens != 0.0 && isfMgdl != null
-        if (isVariableIsf && isfMgdl != null) {
+        if (isVariableIsf) {
             // Variable ISF branch — hide "AS: 100%" from overview when ratio is exactly 100%
             lastAutosensPercent?.let {
                 if (it != 100.0)

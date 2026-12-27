@@ -21,6 +21,7 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.pump.omnipod.common.EventOmnipodDashPumpValuesChanged
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
@@ -147,6 +148,41 @@ internal class DashOverviewViewModelTest {
         val deactivate = state.managementActions.first { it.label == "Deactivate pod" }
         assertThat(deactivate.visible).isTrue()
         assertThat(deactivate.enabled).isTrue()
+    }
+
+    private fun stubPodPartWayThroughActivation(podStatus: PodStatus) {
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.PRIME_COMPLETED)
+        whenever(podStateManager.isUniqueIdSet).thenReturn(true)
+        whenever(podStateManager.uniqueId).thenReturn(123L)
+        whenever(podStateManager.bluetoothAddress).thenReturn("00:11:22:33:44:55")
+        whenever(podStateManager.podStatus).thenReturn(podStatus)
+        whenever(rh.gs(any<Int>(), anyVararg<Any>())).thenReturn("value")
+        whenever(rh.gs(any<TextRef>(), anyVararg<Any>())).thenReturn("value")
+        whenever(ch.insulinAmountString(any())).thenReturn("50 U")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod)).thenReturn("Activate pod")
+        whenever(rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod)).thenReturn("Deactivate pod")
+    }
+
+    // Between the two parts of the activation the user can go on or give up, so both are shown.
+    @Test
+    fun healthyPodPartWayThroughActivation_offersActivateAndDeactivate() {
+        stubPodPartWayThroughActivation(PodStatus.CLUTCH_DRIVE_ENGAGED)
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isTrue()
+        assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isTrue()
+    }
+
+    // A pod with LUMP_OF_COAL cannot finish its activation. "Activate pod" only failed again, beside "Deactivate pod".
+    @Test
+    fun lumpOfCoalPodPartWayThroughActivation_offersOnlyDeactivate() {
+        stubPodPartWayThroughActivation(PodStatus.LUMP_OF_COAL)
+
+        val state = createViewModel().uiState.value
+
+        assertThat(state.managementActions.first { it.label == "Activate pod" }.visible).isFalse()
+        assertThat(state.managementActions.first { it.label == "Deactivate pod" }.visible).isTrue()
     }
 
     @Test

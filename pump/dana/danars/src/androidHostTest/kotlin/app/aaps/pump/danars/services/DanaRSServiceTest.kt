@@ -181,7 +181,7 @@ class DanaRSServiceTest : TestBaseWithProfile() {
         val result = danaRSService.setUserSettings()
 
         assertThat(result.success).isFalse()
-        verify(danaRSPacketOptionSetUserOptionProvider, never()).invoke()
+        val _ = verify(danaRSPacketOptionSetUserOptionProvider, never()).invoke()
     }
 
     @Test

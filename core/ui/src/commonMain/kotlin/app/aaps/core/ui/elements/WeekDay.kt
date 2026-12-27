@@ -3,7 +3,7 @@ package app.aaps.core.ui.elements
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.elements.WeekDay.DayOfWeek.Companion.calendarInts
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -53,7 +53,7 @@ open class WeekDay {
              * number is turned into one of these.
              */
             fun of(now: Instant): DayOfWeek =
-                entries[now.toLocalDateTime(TimeZone.currentSystemDefault()).dayOfWeek.isoDayNumber - 1]
+                entries[now.toLocalDateTime(TimeZoneContext.System.currentTimeZone()).dayOfWeek.isoDayNumber - 1]
         }
     }
 
@@ -83,7 +83,7 @@ open class WeekDay {
      */
     fun isSet(timestamp: Long): Boolean {
         val dayOfWeek = Instant.fromEpochMilliseconds(timestamp)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             .dayOfWeek
         return isSet(DayOfWeek.entries[dayOfWeek.ordinal])
     }

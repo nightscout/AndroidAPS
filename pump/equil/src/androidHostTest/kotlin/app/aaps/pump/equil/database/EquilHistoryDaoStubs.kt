@@ -10,10 +10,10 @@ import org.mockito.kotlin.stub
  */
 fun stubHistoryDaos(recordDao: EquilHistoryRecordDao, pumpDao: EquilHistoryPumpDao) {
     recordDao.stub {
-        onBlocking { insert(any()) } doReturn 1L
-        onBlocking { update(any()) } doReturn 1
+        on { insert(any()) } doReturn 1L
+        on { update(any()) } doReturn 1
     }
     pumpDao.stub {
-        onBlocking { insert(any()) } doReturn 1L
+        on { insert(any()) } doReturn 1L
     }
 }

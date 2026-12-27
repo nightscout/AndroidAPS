@@ -27,7 +27,7 @@ internal class GoldenDigests(private val name: String) {
         val differing = actual.keys.filter { actual[it] != expected[it] }
         if (differing.isEmpty()) return
         // Merged, so the tests that share the file all leave their digests in it
-        val file = File("build/golden-actual/$name.txt").apply { parentFile.mkdirs() }
+        val file = File("build/golden-actual/$name.txt").apply { parentFile!!.mkdirs() }
         val merged = (if (file.exists()) parse(file.readLines()) else emptyMap()) + actual
         file.writeText(merged.toSortedMap().entries.joinToString("\n", postfix = "\n") { "${it.key}|${it.value}" })
         fail<Unit>("Outputs differ from the recorded first driver in $differing; actual digests in ${file.absolutePath}")

@@ -14,7 +14,8 @@ import dev.zacsweers.metro.Inject
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-class ActiveAlarmSnapshotAlarmMapper @Inject constructor() {
+@Inject
+class ActiveAlarmSnapshotAlarmMapper {
 
     fun map(
         snapshots: List<ActiveAlarmSnapshotResponse>,

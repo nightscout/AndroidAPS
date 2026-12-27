@@ -164,13 +164,13 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
     fun tearDown() {
         if (killed) return
         scope.cancel()
-        runCatching { commandQueue.clear() }
+        val _ = runCatching { commandQueue.clear() }
         // The clear leaves a running command running. Stopped under it, the driver connects again for it and writes its
         // pump into the settings of the next test, which then starts as paired: its driver reads status in the middle of
         // the pairing, and the pairing hung (seen with Equil).
-        runCatching { awaitQueueIdle(QUEUE_END_TIMEOUT) }
+        val _ = runCatching { awaitQueueIdle(QUEUE_END_TIMEOUT) }
         cancelWorkers()
-        runCatching { testGraphs.activePlugin.activePump.disconnect("test end") }
+        val _ = runCatching { testGraphs.activePlugin.activePump.disconnect("test end") }
         if (appStarted) stopDriver()
         cleanUp()
     }
@@ -189,7 +189,7 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
         // anything to do. That read is the "No pump selected" assertion, and the loop reported it to
         // Crashlytics from every test run. The app is never in that state; the test must not be either.
         val virtual = testGraphs.activePlugin.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()
-        runCatching {
+        val _ = runCatching {
             runBlocking {
                 commandQueue.withHold("scenario: test end", RELOAD_HOLD) {
                     plugin.setPluginEnabledAwaiting(PluginType.PUMP, false)

@@ -4,9 +4,9 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
-import kotlinx.datetime.offsetAt
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -113,7 +113,7 @@ object MidnightTime {
         val h = (minutes / 60) % 24
         val m = minutes % 60
         val date = Clock.System.now().toLocalDateTime(tz).date
-        return LocalDateTime(date, LocalTime(h, m)).toInstant(tz).toEpochMilliseconds()
+        return LocalDateTime(date, LocalTime(h, m)).toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 
     /**

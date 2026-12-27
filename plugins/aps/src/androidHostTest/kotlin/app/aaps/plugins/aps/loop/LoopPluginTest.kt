@@ -226,7 +226,7 @@ class LoopPluginTest : TestBaseWithProfile() {
         whenever(virtualPumpPlugin.isInitialized()).thenReturn(true)
         whenever(persistenceLayer.getRunningModeActiveAt(anyLong())).thenReturn(RM(timestamp = 0, mode = RM.Mode.CLOSED_LOOP, duration = 0))
         val queued = pumpEnactResultProvider().success(true).enacted(true)
-        commandQueue.stub { onBlocking { bolus(any()) } doReturn queued }
+        commandQueue.stub { on { bolus(any()) } doReturn queued }
 
         val result = loopPlugin.applySMBRequest(mock<APSResult> { on { smb } doReturn 0.5 })
 

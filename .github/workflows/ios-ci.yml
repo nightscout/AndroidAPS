@@ -93,7 +93,8 @@ jobs:
     # 57 minutes or more in all. With 60 such runs were cut off before the end, so they never saved the
     # cache, and the next run started cold again. A fork PR into a branch other than dev always starts
     # cold: a PR can only read the cache of its target branch and of master.
-    timeout-minutes: 90
+    # On 2026-12-26 a run that had the cache needed 88 minutes, so the limit is above 90.
+    timeout-minutes: 120
 
     # First line: do not run inside somebody's fork. A fork PR against nightscout/AndroidAPS runs in
     # THIS repo, so github.repository is still nightscout/AndroidAPS and fork PRs keep their CI - the

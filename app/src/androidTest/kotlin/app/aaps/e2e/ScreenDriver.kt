@@ -59,7 +59,7 @@ class ScreenDriver(private val device: UiDevice) {
     /** One scroll step of the app's scrollable view: down to its end, then up to its start, and so on. */
     private fun scrollOn() {
         val scrollable = device.findObject(By.pkg(packageName).scrollable(true)) ?: return
-        runCatching {
+        val _ = runCatching {
             // Its own swipe, not UiObject2.scroll(): at 320 x 640 that one did not move the pump settings list, and it
             // said "at the end" after every step, so the step went down and up for ever. The end is where a step moves
             // nothing.
@@ -193,7 +193,7 @@ class ScreenDriver(private val device: UiDevice) {
         val end = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < end) {
             // Back, guarded by the find, see modalSheetIsUp
-            runCatching { if (device.modalSheetIsUp()) device.pressBack() }
+            val _ = runCatching { if (device.modalSheetIsUp()) device.pressBack() }
             if (device.findObject(byDesc("Open navigation")) != null) return
             device.waitForIdle(IDLE_MS)
         }

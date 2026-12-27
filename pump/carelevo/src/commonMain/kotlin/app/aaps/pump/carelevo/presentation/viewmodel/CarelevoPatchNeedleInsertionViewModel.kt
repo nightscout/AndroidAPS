@@ -43,7 +43,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
-class CarelevoPatchNeedleInsertionViewModel @Inject constructor(
+@Inject
+class CarelevoPatchNeedleInsertionViewModel(
     private val aapsLogger: AAPSLogger,
     private val pumpSync: PumpSync,
     private val persistenceLayer: PersistenceLayer,

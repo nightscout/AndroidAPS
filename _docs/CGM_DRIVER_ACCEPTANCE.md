@@ -217,8 +217,7 @@ Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-25 (`:plugins:source:
   sensor on a phone or on the watch.
 - **K2, not run on an iPhone:** the driver is in the iOS app, and its rules for an iPhone (a connect without a time
   limit, no scan) pass against the emulator (`EmulatedG7OnIPhoneTest`). It has not paired with a real sensor from an
-  iPhone. Not known: whether the iPhone's camera gives the separators (`0x1D`) of the applicator's code. Without them
-  the user types the code.
+  iPhone. The iPhone's camera reads the code of a real applicator, with its separators (`0x1D`): seen on 2026-12-26.
 - **E2:** the emulator (`:plugins:source:dexcomg7:emulator`) is built from the driver's code and the field logs in its
   comments. Nothing was recorded for it, so all of it is `UNVERIFIED`.
 - **S1:** a G7 has no unpairing. **S2:** it sends the age of a reading, not a time, so its clock cannot be off. **S9:**

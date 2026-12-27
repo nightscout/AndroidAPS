@@ -540,7 +540,9 @@ class AndroidBleCentral(
             if (gatt == null) return
             // Android keeps the physical link for a while: the next connect to this device waits for it (closedLinks).
             // A link the system reported down is gone already.
-            if (stillUp) closedLinks.getOrPut(gatt.device.address) { CompletableDeferred() }
+            if (stillUp) {
+                val _ = closedLinks.getOrPut(gatt.device.address) { CompletableDeferred() }
+            }
             if (options.androidForgetServices) forgetServices(gatt)
             try {
                 gatt.disconnect()

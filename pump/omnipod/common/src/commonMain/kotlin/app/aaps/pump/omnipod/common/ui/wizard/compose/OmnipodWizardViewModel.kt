@@ -278,8 +278,13 @@ abstract class OmnipodWizardViewModel(
         _canGoBack.value = false
     }
 
+    /**
+     * Also called from the error of an activation step, when the pod cannot finish its activation: the user goes on to
+     * the deactivation in the same wizard, so the error of that step must not stay.
+     */
     fun initializeDeactivation() {
         wizardType = WizardType.DEACTIVATION
+        _actionState.value = ActionState.Idle
         wizardPages = listOf(
             OmnipodWizardStep.START_POD_DEACTIVATION,
             OmnipodWizardStep.DEACTIVATE_POD,

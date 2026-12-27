@@ -402,7 +402,7 @@ class G7BleSessionCyclePolicyTest {
             }
             val window = G7BleSessionCyclePolicy.BLIND_CONNECT_AFTER_ADV_SILENCE_MS
             assertEquals(window, blindAt.first())
-            blindAt.zipWithNext { a, b -> assertEquals(window, b - a) }
+            val _ = blindAt.zipWithNext { a, b -> assertEquals(window, b - a) }
             assertEquals(hourMs / window, blindAt.size.toLong())
         }
     }

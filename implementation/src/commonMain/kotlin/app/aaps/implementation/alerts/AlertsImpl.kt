@@ -1217,7 +1217,7 @@ class AlertsImpl(
         }
         // Made now, not at the first Dismiss: the master learns from it whether it has a client, and that Dismiss must not
         // miss the other phones while it is still being read
-        appScope.launch { sharedSilenceLink() }
+        appScope.launch { val _ = sharedSilenceLink() }
     }
 
     /**

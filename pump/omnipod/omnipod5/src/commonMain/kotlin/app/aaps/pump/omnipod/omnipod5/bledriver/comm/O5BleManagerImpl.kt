@@ -37,7 +37,8 @@ import kotlin.concurrent.Volatile
 
 @ContributesBinding(AppScope::class, binding = binding<O5BleManager>())
 @SingleIn(AppScope::class)
-class O5BleManagerImpl @Inject constructor(
+@Inject
+class O5BleManagerImpl(
     aapsLogger: AAPSLogger,
     private val podState: O5PodStateManager,
     private val config: Config,
