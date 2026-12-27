@@ -278,6 +278,12 @@ class NfcCommandsPlugin(
 
     private fun processTagIntent(nfcTag: Tag): NfcPrepareResult {
         val tagUid = NfcTagStore.tagUidHex(nfcTag.id) ?: return NfcPrepareResult.Error("")
+        // A Libre sensor that is not in My Tags belongs to a sensor plugin or to the Libre app, for example
+        // one that is started now. Stop at once and show nothing, so this plugin does not get in the way.
+        if (NfcTagWritePolicy.isLikelyLibreSensor(nfcTag.id) && nfcTagStore.findTagByUid(tagUid) == null) {
+            aapsLogger.debug(LTag.NFC, "Unregistered Libre sensor ignored")
+            return NfcPrepareResult.Error("")
+        }
         aapsLogger.debug(LTag.NFC, "TAG_DISCOVERED fallback, UID: $tagUid")
         return prepareExecutionByUid(tagUid)
     }

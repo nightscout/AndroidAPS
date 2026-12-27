@@ -348,7 +348,7 @@
     <string name="description_nfc_communicator">Trigger AAPS commands by scanning an NFC tag.</string>
     <string name="nfccommands_write_tag">Register NFC Tag</string>
     <string name="nfccommands_tag_written">NFC Tag written successfully</string>
-    <string name="nfccommands_tag_assigned_generic">Could not write NDEF data — tag assigned by UID (generic tag mode)</string>
+    <string name="nfccommands_tag_assigned_generic">Tag registered by its ID. Nothing was written on the tag.</string>
     <string name="nfccommands_tag_reassigned">Tag reassigned successfully</string>
     <string name="nfccommands_command_executed">NFC Command executed: %1$s</string>
     <string name="nfccommands_plugin_disabled">NFC communicator is disabled</string>

@@ -180,7 +180,34 @@ class NfcControlActivityTest : TestBaseWithProfile() {
         assertThat(result).isInstanceOf(NfcPrepareResult.Error::class.java)
     }
 
+    @Test
+    fun `processIntent ignores an unregistered Libre sensor without a message`() {
+        val result = process(createTagDiscoveredIntent(mockNfcTag(libreUid)))
+
+        assertThat(result).isEqualTo(NfcPrepareResult.Error(""))
+    }
+
+    @Test
+    fun `processIntent runs a registered old Libre sensor`() {
+        val uid = NfcTagStore.tagUidHex(libreUid) ?: ""
+        nfcTagStore.saveCreatedTag(NfcCreatedTag(uid, "Old sensor", listOf("{\"code\":\"LOOP_STOP\"}"), 0L))
+
+        val result = process(createTagDiscoveredIntent(mockNfcTag(libreUid)))
+
+        assertThat(result).isInstanceOf(NfcPrepareResult.Ready::class.java)
+    }
+
+    @Test
+    fun `processIntent still reports an unregistered tag that is not a Libre sensor`() {
+        val result = process(createTagDiscoveredIntent(mockNfcTag(fakeUid)))
+
+        assertThat(result).isEqualTo(NfcPrepareResult.Error("Mock String"))
+    }
+
     // ── helpers ────────────────────────────────────────────────────────────
+
+    /** An ISO 15693 UID with the maker code of Libre 2 Plus and Libre 3, lowest byte first. */
+    private val libreUid = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x7A, 0xE0.toByte())
 
     private fun mockNfcTag(uid: ByteArray): Tag {
         val tag = mock<Tag>()

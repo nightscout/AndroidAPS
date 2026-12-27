@@ -24,6 +24,7 @@ Wizard for assembling command chains.
 - **Commands**: Commands can be added, edited or removed.
 - **Pump Compatibility**: Basal commands (Absolute vs Percent) are automatically filtered based on the active pump's driver capabilities; `RunSceneAction` is likewise hidden when no scenes are configured.
 - **Overwrite protection**: Writing to a UID that already has a registered tag shows a confirmation (old vs new name) before replacing it.
+- **What is written on the tag** (`NfcTagWritePolicy`): a tag is always found by its UID, so nothing has to be written. The plugin writes its empty MIME record only on an empty, writable, NDEF formatted tag. The record lets Android open AAPS at once (NDEF_DISCOVERED comes before the fallbacks, also when another app wants the tag). It never writes on a chip that looks like a Libre sensor, never formats a tag (formatting can erase a card in use, for example a badge), and never changes data that is already on a tag, also an AAPS record. In all these cases the tag is registered by its UID only.
 
 ---
 
@@ -72,6 +73,7 @@ Before any chain runs — whether triggered by a physical scan or the "▶ Play"
 ### Intent Handling
 - **NDEF_DISCOVERED**: For tags written by AAPS.
 - **TECH_DISCOVERED / TAG_DISCOVERED**: Fallback for unregistered/blank tags or finished sensors whose UID is manually registered.
+- **Libre sensors that are not registered** are ignored at once, with no message and no vibration. They belong to a sensor plugin (Libre 2, Libre 3) or to the Libre app. The plugin only reads the UID that Android gives it and never sends a command to a sensor.
 
 ### Intent Filter Configuration
 The plugin requires `nfc_tech_filter.xml` (`plugins/sync/src/androidMain/res/xml/`) to declare which tag technologies trigger `TAG_DISCOVERED`/`TECH_DISCOVERED`. It currently declares only `android.nfc.tech.NfcV`; extend it if support for other tag technologies is added.

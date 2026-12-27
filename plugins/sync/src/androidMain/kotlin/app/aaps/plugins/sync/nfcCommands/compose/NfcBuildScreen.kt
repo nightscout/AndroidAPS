@@ -6,7 +6,6 @@ import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.Ndef
-import android.nfc.tech.NdefFormatable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.RepeatMode
@@ -113,10 +112,12 @@ import app.aaps.plugins.sync.nfcCommands.NfcDefaults
 import app.aaps.plugins.sync.nfcCommands.NfcLogEntry
 import app.aaps.plugins.sync.nfcCommands.NfcParams
 import app.aaps.plugins.sync.nfcCommands.NfcTagStore
+import app.aaps.plugins.sync.nfcCommands.NfcTagWritePolicy
 import app.aaps.plugins.sync.nfcCommands.NfcUiCategory
 import app.aaps.plugins.sync.nfcCommands.actions.NfcAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.nio.charset.StandardCharsets
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -300,7 +301,7 @@ fun NfcBuildScreen(
                     }
                 } else {
                     val ndefWritten = buildAndWriteNdef(tag, plugin)
-                    val outcome = if (ndefWritten) WriteOutcome.NDEF_WRITTEN else WriteOutcome.GENERIC_ASSIGNED
+                    val outcome = resolveWriteOutcome(alreadyAssigned = false, ndefWritten = ndefWritten)
                     val message = when (outcome) {
                         WriteOutcome.NDEF_WRITTEN -> plugin.rh.gs(SyncStrings.nfccommands_tag_written)
                         else -> plugin.rh.gs(SyncStrings.nfccommands_tag_assigned_generic)
@@ -770,31 +771,46 @@ private fun NfcWriteDialog(
     )
 }
 
+/**
+ * Writes the AAPS record when [NfcTagWritePolicy] allows it. The tag is always registered by its
+ * UID, so false only means that the tag gets no record: AAPS still finds it.
+ */
 private fun buildAndWriteNdef(
     tag: Tag,
     plugin: NfcCommandsPlugin,
 ): Boolean {
-    val record = NdefRecord.createMime(NfcTagStore.MIME_TYPE, ByteArray(0))
-    val message = NdefMessage(arrayOf(record))
+    val ndef = Ndef.get(tag)
+    val decision = NfcTagWritePolicy.decide(
+        uid = tag.id,
+        ndefSupported = ndef != null,
+        writable = ndef?.isWritable == true,
+        content = tagContent(ndef?.cachedNdefMessage),
+    )
+    if (decision != NfcTagWritePolicy.Decision.WRITE || ndef == null) {
+        plugin.aapsLogger.debug(LTag.NFC, "NDEF record not written: $decision")
+        return false
+    }
+    val message = NdefMessage(arrayOf(NdefRecord.createMime(NfcTagStore.MIME_TYPE, ByteArray(0))))
     return try {
-        val ndef = Ndef.get(tag)
-        if (ndef != null) {
-            ndef.connect()
-            ndef.use {
-                it.writeNdefMessage(message)
-                true
-            }
-        } else {
-            val formatable = NdefFormatable.get(tag) ?: return false
-            formatable.connect()
-            formatable.use {
-                it.format(message)
-                true
-            }
+        ndef.connect()
+        ndef.use {
+            it.writeNdefMessage(message)
+            true
         }
     } catch (e: Exception) {
         plugin.aapsLogger.error(LTag.NFC, "Failed to write NDEF tag", e)
         false
+    }
+}
+
+/** What Android read from the tag when it found it. No message, or only empty records, is an empty tag. */
+private fun tagContent(message: NdefMessage?): NfcTagWritePolicy.Content {
+    val records = message?.records?.filter { it.tnf != NdefRecord.TNF_EMPTY }.orEmpty()
+    return when {
+        records.isEmpty() -> NfcTagWritePolicy.Content.EMPTY
+        records.all { it.tnf == NdefRecord.TNF_MIME_MEDIA && String(it.type, StandardCharsets.US_ASCII) == NfcTagStore.MIME_TYPE } ->
+            NfcTagWritePolicy.Content.AAPS_RECORD
+        else              -> NfcTagWritePolicy.Content.OTHER_DATA
     }
 }
 
