@@ -53,6 +53,7 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
      */
     fun bringUp(restartable: Boolean = false) {
         startFresh(cgm.emulatorOption, restartable)
+        cgm.forgetSavedEmulator(instrumentation.targetContext)
         val preferences = testGraphs.preferences
         preferences.put(BooleanNonKey.GeneralSetupWizardProcessed, true)
         preferences.put(StringKey.GeneralUnits, "mg/dl")
@@ -126,7 +127,8 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
      * scenario that has a step to do before that reading.
      */
     fun pair(nextReadingIn: Duration = NEXT_READING_IN) {
-        check(control.setAgeOfLastReading((READING_INTERVAL - nextReadingIn).inWholeMilliseconds)) { "The emulator cannot set the age of its last reading" }
+        val age = (cgm.readingInterval - nextReadingIn).coerceAtLeast(Duration.ZERO)
+        check(control.setAgeOfLastReading(age.inWholeMilliseconds)) { "The emulator cannot set the age of its last reading" }
         cgm.pair(this)
         assertWithMessage("pairings").that(control.state().pairings).isEqualTo(1)
     }
@@ -230,7 +232,7 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
             val from = System.currentTimeMillis() - HISTORY.inWholeMilliseconds
             return control.state().readings.filter { given -> given.atMs in from..newest && stored.none { matches(it, given) } }
         }
-        val enough = HISTORY.inWholeMinutes.toInt() / READING_INTERVAL.inWholeMinutes.toInt()
+        val enough = cgm.readingsIn(HISTORY)
         // Right after a pairing the history is still coming, and what came so far has no gap. A driver asks for it once a
         // link: when a loaded phone lets the first link end before that, the history comes with the next reading.
         awaitValue(READING_TIMEOUT) { (missing().isEmpty() && storedReadings().size >= enough).takeIf { it } }
@@ -301,8 +303,6 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
 
         /** Any other source. This one does nothing without a Nightscout server. */
         const val OTHER_SOURCE = "NSClientSourcePlugin"
-
-        val READING_INTERVAL = 5.minutes
 
         /** Time enough for the pairing to end, and no more: the test waits for it. */
         val NEXT_READING_IN = 0.5.minutes
