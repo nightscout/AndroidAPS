@@ -55,6 +55,9 @@ import app.aaps.core.interfaces.alerts.AlertSetting
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.notifications.BgSound
+import app.aaps.core.interfaces.notifications.BgSoundTheme
+import app.aaps.core.interfaces.notifications.BgSoundVariant
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
@@ -419,10 +422,19 @@ private fun AddExceptionDialog(candidates: List<AlertKind>, onPick: (AlertKind) 
     )
 }
 
-/** The sound of a row on this phone, to pick from the sounds AAPS ships or, on Android, the phone's; and its Test. */
+/**
+ * The sound of a row on this phone, to pick from the sounds AAPS ships or, on Android, the phone's; and its Test. The BG
+ * alarm rows also have the themes made for them ([AlarmSound.bgSoundsFor]): one line each in the menu, so it stays one
+ * short list, and the variants of the chosen theme as buttons below.
+ */
 @Composable
 private fun SoundRow(setting: AlertSetting, sound: AlertSound?, onSound: (AlertSetting, AlertSound?) -> Unit, onTest: () -> Boolean) {
     var picking by remember { mutableStateOf(false) }
+    val bgSounds = remember(setting) { AlarmSound.bgSoundsFor(setting) }
+    val chosenBg = (sound as? AlertSound.Bundled)?.sound?.bg
+    fun pickBg(theme: BgSoundTheme, variant: BgSoundVariant) {
+        bgSounds.firstOrNull { it.bg?.theme == theme && it.bg?.variant == variant }?.let { onSound(setting, AlertSound.Bundled(it)) }
+    }
     val ringtonePicker = rememberRingtonePicker { uri, title -> onSound(setting, AlertSound.Ringtone(uri, title)) }
     var refused by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
@@ -448,12 +460,22 @@ private fun SoundRow(setting: AlertSetting, sound: AlertSound?, onSound: (AlertS
                         onSound(setting, null)
                     }
                 )
-                AlarmSound.entries.forEach { s ->
+                AlarmSound.general.forEach { s ->
                     DropdownMenuItem(
                         text = { Text(stringResource(s.title)) },
                         onClick = {
                             picking = false
                             onSound(setting, AlertSound.Bundled(s))
+                        }
+                    )
+                }
+                bgSounds.mapNotNull { it.bg?.theme }.distinct().forEach { theme ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(theme.title)) },
+                        onClick = {
+                            picking = false
+                            // The theme that is chosen already keeps its variant
+                            if (chosenBg?.theme != theme) pickBg(theme, theme.defaultVariant)
                         }
                     )
                 }
@@ -470,7 +492,26 @@ private fun SoundRow(setting: AlertSetting, sound: AlertSound?, onSound: (AlertS
         }
         TextButton(onClick = { refused = !onTest() }) { Text(stringResource(UiStrings.alert_kind_sound_test)) }
     }
+    if (chosenBg != null) BgSoundVariants(chosenBg) { pickBg(chosenBg.theme, it) }
     if (refused) Text(stringResource(UiStrings.alert_kind_sound_test_refused), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+}
+
+/** The variants of the chosen theme: mild, medium and harsh, or the voices. */
+@Composable
+private fun BgSoundVariants(chosen: BgSound, onPick: (BgSoundVariant) -> Unit) {
+    val variants = chosen.theme.variants
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        variants.forEachIndexed { index, variant ->
+            SegmentedButton(
+                selected = chosen.variant == variant,
+                onClick = { onPick(variant) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = variants.size),
+                icon = {}
+            ) {
+                Text(stringResource(variant.title), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 private fun AlertChoice.label(quiet: Boolean): TextRef = when (this) {

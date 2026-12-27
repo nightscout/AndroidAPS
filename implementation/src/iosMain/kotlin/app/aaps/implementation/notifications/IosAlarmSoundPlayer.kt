@@ -114,7 +114,7 @@ class IosAlarmSoundPlayer(
         if (currentOwner == ownerTag && currentSound == sound && currentOverride == override && player?.playing == true) return
         doStop()
         val url = urlFor(sound) ?: run {
-            aapsLogger.error(LTag.NOTIFICATION, "Alarm sound ${fileName(sound)} is not in the app bundle, cannot alarm")
+            aapsLogger.error(LTag.NOTIFICATION, "Alarm sound ${sound.fileName} is not in the app bundle, cannot alarm")
             return
         }
         activateSession(override)
@@ -122,7 +122,7 @@ class IosAlarmSoundPlayer(
         val created = memScoped {
             val error = alloc<ObjCObjectVar<NSError?>>()
             val p = AVAudioPlayer(contentsOfURL = url, error = error.ptr)
-            error.value?.let { aapsLogger.error(LTag.NOTIFICATION, "Cannot open ${fileName(sound)}: ${it.localizedDescription}") }
+            error.value?.let { aapsLogger.error(LTag.NOTIFICATION, "Cannot open ${sound.fileName}: ${it.localizedDescription}") }
             p
         }
         // -1 loops until stopped, which is what an alarm has to do.
@@ -133,7 +133,7 @@ class IosAlarmSoundPlayer(
         if (!created.play()) {
             aapsLogger.error(
                 LTag.NOTIFICATION,
-                "AVAudioPlayer refused to start for ${fileName(sound)}: prepared=$prepared duration=${created.duration} " +
+                "AVAudioPlayer refused to start for ${sound.fileName}: prepared=$prepared duration=${created.duration} " +
                     "volume=${created.volume} loops=${created.numberOfLoops} url=${created.url?.lastPathComponent} " +
                     "category=${AVAudioSession.sharedInstance().category}"
             )
@@ -229,15 +229,7 @@ class IosAlarmSoundPlayer(
     private fun describe(error: NSError?): String =
         error?.let { "${it.localizedDescription} (${it.domain} ${it.code})" } ?: "no error given"
 
+    /** The same files as `:core:ui/res/raw` on Android, copied into the bundle by the build. */
     private fun urlFor(sound: AlarmSound): NSURL? =
-        NSBundle.mainBundle.URLForResource(fileName(sound), withExtension = "mp3")
-
-    /** Same five files as `:core:ui/res/raw` on Android, copied into the bundle by the build. */
-    private fun fileName(sound: AlarmSound): String = when (sound) {
-        AlarmSound.ALARM        -> "alarm"
-        AlarmSound.URGENT_ALARM -> "urgentalarm"
-        AlarmSound.ERROR        -> "error"
-        AlarmSound.BOLUS_ERROR  -> "boluserror"
-        AlarmSound.EAT_REMINDER -> "eatreminder"
-    }
+        NSBundle.mainBundle.URLForResource(sound.baseName, withExtension = sound.fileName.substringAfter('.'))
 }

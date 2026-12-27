@@ -7,17 +7,23 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import app.aaps.core.interfaces.alerts.AlertKind
+import app.aaps.core.interfaces.alerts.AlertGroup
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.alerts.AlertSection
+import app.aaps.core.interfaces.alerts.AlertSetting
+import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.alerts.BgAlarmRule
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.BgDirection
 import app.aaps.core.interfaces.alerts.BgRuleType
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.ui.compose.alertKinds.alertSettingsSections
@@ -44,6 +50,7 @@ class BgAlarmsScreenTest {
     private val screen = AapsScreenFixture()
     private var saved: List<BgAlarmRule>? = null
     private var urgentLow: Double? = null
+    private var picked: Pair<AlertSetting, AlertSound?>? = null
 
     private val catalogue = object : AlertKindCatalogue {
         override val title: TextRef = TextRef.Literal("AAPS")
@@ -53,7 +60,7 @@ class BgAlarmsScreenTest {
 
     private fun oneDecimal(mgdl: Double) = String.format(Locale.US, "%.1f", mgdl / MGDL_IN_MMOL)
 
-    private fun show(vararg rules: BgAlarmRule) {
+    private fun show(vararg rules: BgAlarmRule, sounds: Map<String, AlertSound> = emptyMap()) {
         val section = alertSettingsSections(listOf(catalogue), emptyMap(), canVibrate = true).single { it.section == AlertSection.BG }
         compose.setAapsContent(screen) {
             BgAlarmsScreen(
@@ -81,8 +88,8 @@ class BgAlarmsScreenTest {
                 onRuleTest = { _, _ -> true },
                 onChoice = { _, _ -> },
                 onClear = {},
-                sounds = emptyMap(),
-                onSound = { _, _ -> },
+                sounds = sounds,
+                onSound = { setting, sound -> picked = setting to sound },
                 onTest = { _, _ -> true },
                 onBack = {}
             )
@@ -97,6 +104,32 @@ class BgAlarmsScreenTest {
     private fun type(value: String) = compose.onNode(hasSetTextAction()).performTextReplacement(value)
 
     private val low = BgAlarmRule(id = "low", direction = BgDirection.LOW, thresholdMgdl = 70.0)
+
+    /** The first row is urgent low. */
+    @Test
+    fun `a theme starts with its medium variant`() {
+        show()
+        compose.onAllNodesWithText("Its own sound").onFirst().performClick()
+        compose.onNodeWithText("Acoustic").performClick()
+
+        assertThat(picked).isEqualTo(BgAlert.URGENT_LOW to AlertSound.Bundled(AlarmSound.BG_URGENT_LOW_ACOUSTIC_MEDIUM))
+    }
+
+    @Test
+    fun `the variants of the chosen theme are buttons on the card`() {
+        show(sounds = mapOf(AlertGroup.BG_LOWS.id to AlertSound.Bundled(AlarmSound.BG_LOW_ELECTRONIC_MILD)))
+        open("Harsh")
+
+        assertThat(picked).isEqualTo(AlertGroup.BG_LOWS to AlertSound.Bundled(AlarmSound.BG_LOW_ELECTRONIC_HARSH))
+    }
+
+    @Test
+    fun `without a theme there are no variants`() {
+        show(sounds = mapOf(BgAlert.URGENT_LOW.id to AlertSound.Bundled(AlarmSound.ERROR)))
+
+        compose.onNodeWithText("General error").assertIsDisplayed()
+        compose.onNodeWithText("Harsh").assertDoesNotExist()
+    }
 
     /** 180 mg/dl is shown as 10.0 mmol/l, and 10.0 mmol/l typed is 180.2 mg/dl: Save stayed grey for a value in the limits. */
     @Test

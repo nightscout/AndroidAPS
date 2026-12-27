@@ -353,11 +353,11 @@ class AlertsImpl(
 
     /**
      * Caller holds [lock]. The bundled sound an alert plays on this phone: the user's for its kind's group, or for the
-     * kind when it has none, else its own. With a ringtone chosen, the alert's own: the fallback when the ringtone
+     * kind when it has none, else its own. A voice says the alarm that rings ([AlarmSound.forKind]). With a ringtone chosen, the alert's own: the fallback when the ringtone
      * cannot be played.
      */
     private fun soundFor(alert: Alert): AlarmSound =
-        (storedSounds()[soundId(alert.kind)] as? AlertSound.Bundled)?.sound ?: alert.sound ?: AlarmSound.ALARM
+        (storedSounds()[soundId(alert.kind)] as? AlertSound.Bundled)?.sound?.forKind(alert.kind) ?: alert.sound ?: AlarmSound.ALARM
 
     /** Caller holds [lock]. The phone ringtone the user chose for the alert's kind (Android), or null. */
     private fun ringtoneFor(alert: Alert): String? = (storedSounds()[soundId(alert.kind)] as? AlertSound.Ringtone)?.uri

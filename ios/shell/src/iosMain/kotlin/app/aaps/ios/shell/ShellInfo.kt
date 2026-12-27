@@ -178,15 +178,15 @@ object ShellInfo {
     /**
      * Looks for the alarm audio, and starts one briefly.
      *
-     * Two things here can fail without any compiler noticing. The five MP3s are copied into the
+     * Two things here can fail without any compiler noticing. The sound files are copied into the
      * bundle by a script in the Xcode project, so a rename on the Android side leaves them missing,
      * and `AVAudioPlayer` refuses to start for reasons - a bad file, a session it cannot activate -
      * that only show at run time. Both would end as an alarm that stays silent, which is the worst
      * way for this to break.
      */
     fun checkAlarm(): String = try {
-        val found = listOf("alarm", "urgentalarm", "error", "boluserror", "eatreminder")
-            .count { NSBundle.mainBundle.URLForResource(it, withExtension = "mp3") != null }
+        val found = AlarmSound.entries
+            .count { NSBundle.mainBundle.URLForResource(it.baseName, withExtension = it.fileName.substringAfter('.')) != null }
         val graph = createGraphFactory<IosProbeGraph.Factory>().create(NoCrashReporter)
         val player = graph.alarmSoundPlayer
         // Started and stopped straight away: this is a check that it runs, not a demonstration.
@@ -195,7 +195,7 @@ object ShellInfo {
         // Not "the alarm works": play() is asynchronous, so this only says the call was accepted.
         // Whether AVAudioPlayer actually started is in the log, and on the simulator it does not.
         listOf(
-            "alarm sounds bundled: $found of 5",
+            "alarm sounds bundled: $found of ${AlarmSound.entries.size}",
             "play requested: yes (see the log for whether audio started)"
         ).joinToString("\n")
     } catch (e: Throwable) {

@@ -29,6 +29,7 @@ import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.rawRes
 import app.aaps.implementation.androidNotification.AlarmNotificationManager
 import app.aaps.implementation.androidNotification.vibrator
 import com.google.common.truth.Truth.assertThat
@@ -389,5 +390,19 @@ class AndroidAlertPlatformTest {
         sut.ringing(emptyList())
 
         assertThat(sut.unansweredAlarmIntent()).isNull()
+    }
+
+    /** Made for all 30 at the start, they would fill the notification settings of the phone. */
+    @Test
+    fun `a BG sound gets its channel at its first chime`() {
+        chime(warning())
+        assertThat(tray.notificationChannels.filter { "bg_" in it.id }).isEmpty()
+
+        sut.chime(warning(), AlarmSound.BG_HIGH_ACOUSTIC_MEDIUM)
+
+        val channel = tray.notificationChannels.single { "bg_" in it.id }
+        assertThat(channel.id).contains(AlarmSound.BG_HIGH_ACOUSTIC_MEDIUM.baseName)
+        assertThat(channel.sound.toString()).endsWith("/${AlarmSound.BG_HIGH_ACOUSTIC_MEDIUM.rawRes}")
+        assertThat(tray.activeNotifications.map { it.notification.channelId }).contains(channel.id)
     }
 }
