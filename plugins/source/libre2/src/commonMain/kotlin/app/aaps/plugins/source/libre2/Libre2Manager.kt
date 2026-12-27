@@ -199,7 +199,7 @@ class Libre2Manager(
 
     private val _storingState by lazy { MutableStateFlow(Libre2StoringState(kept.storing, kept.lastGood)) }
 
-    /** Which sensor stores its values, for the screen. Set by [saveLinks]. */
+    /** Which sensor stores its values, for the screen and the alerts. Set by [showStoring]. */
     val storingState: StateFlow<Libre2StoringState> by lazy { _storingState.asStateFlow() }
 
     /** See [libre2LifetimeHours]. */
@@ -567,10 +567,14 @@ class Libre2Manager(
             store.saveState(updated, result.state)
             if (result.start > 0) updated = updated.copy(start = result.start)
         }
+        // Before the sensor is saved: the alerts are checked as soon as it is, and a sensor past its wear time with no good
+        // value has ended. The last value of an ended sensor is not a value of now.
+        if (result?.let(::storable) == true && result.minutesAfterEnd == 0) {
+            storing.onGoodValue(updated.serial, now)
+            showStoring()
+        }
         saveSensor(updated)
         result?.let { scanned -> updateReadingError(updated, now) { it.onResult(scanned, updated.warmupMinutes, fromScan = true) } }
-        // The last value of an ended sensor is not a value of now.
-        if (result?.let(::storable) == true && result.minutesAfterEnd == 0) storing.onGoodValue(updated.serial, now)
 
         val readings = result?.let { readingsOf(updated, it, fromScan = true, now) } ?: Libre2ReadingSet(emptyList(), null)
         if (streaming != null) closeLink(updated.serial)
@@ -698,9 +702,14 @@ class Libre2Manager(
         return Libre2Readings.from(result, time)
     }
 
+    /** Call under [mutex]. Gives [storing] to the screen and to the alerts. */
+    private fun showStoring() {
+        _storingState.value = Libre2StoringState(storing.serial, storing.lastGoodValues)
+    }
+
     /** Call under [mutex]. Keeps [storing] and [times] for the next app start. A failed write is only logged. */
     private fun saveLinks() {
-        _storingState.value = Libre2StoringState(storing.serial, storing.lastGoodValues)
+        showStoring()
         try {
             store.saveLinks(
                 Libre2Links(storing.serial, storing.storingFrom, storing.lastGoodValues, times.toMap(), removedStarts.toMap(), endingNotified.toSet())

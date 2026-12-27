@@ -1,5 +1,6 @@
 package app.aaps.plugins.source.libre2
 
+import app.aaps.core.data.model.GV
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.AlertSeverity
@@ -13,18 +14,25 @@ import app.aaps.plugins.source.libre2.ble.Libre2ConnectionState
 import app.aaps.plugins.source.libre2.decoding.SENSOR_EPOCH_SECONDS
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Algorithm
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
+import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
+import app.aaps.plugins.source.libre2.nfc.NfcScan
 import app.aaps.plugins.source.libre2.platform.AndroidLibre2Files
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
+import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
+import app.aaps.plugins.source.libre2.ports.Libre2Tag
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.mockingDetails
@@ -52,13 +60,17 @@ class Libre2ManagerAlertTest {
     private fun store() = Libre2SensorStore(AndroidLibre2Files { dir }, mock<Config>())
 
     /** A new manager on the same files, as after an app start. */
-    private fun manager(alerts: Alerts) = Libre2Manager(
+    private fun manager(
+        alerts: Alerts,
+        reader: Libre2SensorReader = EmulatedLibre2Reader(emulator),
+        persistenceLayer: PersistenceLayer = mock()
+    ) = Libre2Manager(
         dateUtil = mock<DateUtil> { on { now() } doReturn now },
         preferences = mock<Preferences> { on { get(Libre2IntKey.ReadingInterval) } doReturn 1 },
-        persistenceLayer = mock<PersistenceLayer>(),
+        persistenceLayer = persistenceLayer,
         store = store(),
         alerts = alerts,
-        reader = EmulatedLibre2Reader(emulator),
+        reader = reader,
         linkFactory = linkFactory,
         algorithm = EmulatedLibre2Algorithm(emulator),
         bluetooth = { true }
@@ -112,6 +124,42 @@ class Libre2ManagerAlertTest {
         assertThat(alert.kind).isEqualTo(Libre2AlertKind.SENSOR_ENDED)
         assertThat(alert.severity).isEqualTo(AlertSeverity.CRITICAL)
         assertThat(alert.raisedAt).isEqualTo(now - 60 * 60_000L + Libre2StoringSensor.SWITCH_AFTER_MS)
+    }
+
+    /**
+     * A sensor that another app started, first scanned with AAPS 2 hours after its wear time. The scan gives a good value,
+     * so AAPS must not say that the sensor has ended, also not while the values of the scan are being stored.
+     */
+    @Test
+    fun theFirstScanPastTheWearTimeDoesNotSayThatTheSensorHasEnded() {
+        val reader = object : Libre2SensorReader {
+            private val real = EmulatedLibre2Reader(emulator)
+            override suspend fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan =
+                with(real.scan(tag, enableStreaming, allowActivation, nowMillis)) {
+                    NfcScan(uid, info, generation, family, activationCommand, warmupMinutes, emulator.sensorMinute() - 120, fram, activated, streaming)
+                }
+        }
+        val slowDatabase = mock<PersistenceLayer> {
+            onBlocking { getBgReadingsDataFromTimeToTime(any(), any(), any()) } doReturn emptyList()
+            onBlocking { insertCgmSourceData(any(), any(), any(), anyOrNull()) } doAnswer {
+                Thread.sleep(300)
+                PersistenceLayer.TransactionResult<GV>()
+            }
+        }
+        val alerts = mock<Alerts>()
+        manager(alerts, reader, slowDatabase).apply {
+            setActive(true)
+            Thread.sleep(200)   // the alerts are watched before the scan
+            val tag = emulator.tagId()
+            val outcome = runBlocking { scan(EmulatedLibre2Tag(tag), Libre2Consent.forTag(tag, activate = true, pair = true)) }
+            assertThat((outcome as Libre2ScanOutcome.Success).streaming).isTrue()
+            assertThat(storingState.value.lastGood.values).containsExactly(now)
+            verify(alerts, timeout(5_000).atLeastOnce()).raise(any())
+            Thread.sleep(200)
+            setActive(false)
+        }
+        Thread.sleep(200)
+        assertThat(raisedAlerts(alerts).map { it.kind.id }).containsExactly(Libre2AlertKind.SENSOR_OVERTIME.id)
     }
 
     @Test
