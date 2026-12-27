@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileStore
@@ -14,6 +15,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.Event
+import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -41,9 +43,11 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -215,21 +219,88 @@ internal class MedtrumPatchViewModelTest {
         assertThat(sut.patchStep.value).isNull()
     }
 
-    // The patch is running by then, so the wizard goes on, but the user must know the old insulin is still in use.
-    @Test
-    fun anInsulinThatIsNotSwitched_saysSo() = runBlocking<Unit> {
-        val chosen = ICfg("Lyumjev", peak = 45, dia = 7.0, concentration = 1.0)
-        whenever(insulinManager.insulins).thenReturn(arrayListOf(ICfg("Fiasp", peak = 55, dia = 7.0, concentration = 1.0), chosen))
-        whenever(profileFunction.insulinSwitchRefusal(chosen)).thenReturn(null)
-        // A mocked suspend Boolean answers null, so the refusal is stubbed.
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, Sources.Medtrum)).thenReturn(false)
-        sut.selectInsulin(chosen)
+    private val fiasp = ICfg("Fiasp", peak = 55, dia = 7.0, concentration = 1.0)
+    private val lyumjev = ICfg("Lyumjev", peak = 45, dia = 7.0, concentration = 1.0)
 
-        sut.executeInsulinProfileSwitch()
+    /** The wizard is on the insulin step with a filled patch, the link is up, and [active] is the insulin in use. */
+    private fun onTheInsulinStep(active: ICfg) = runBlocking<Unit> {
+        whenever(insulinManager.insulins).thenReturn(arrayListOf(fiasp, lyumjev))
+        val profile: EffectiveProfile = mock()
+        whenever(profile.iCfg).thenReturn(active)
+        whenever(profileFunction.getProfile()).thenReturn(profile)
+        whenever(service.isConnected).thenReturn(true)
+        sut.forceMoveStep(PatchStep.SELECT_INSULIN)
+    }
+
+    // The switch is done before the prime, so the activation sends the basal of the new insulin.
+    @Test
+    fun anotherInsulin_isSwitchedBeforeThePrime() = runBlocking<Unit> {
+        onTheInsulinStep(active = fiasp)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, Sources.Medtrum)).thenReturn(true)
+        sut.selectInsulin(lyumjev)
+
+        sut.advanceFromInsulin()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(lyumjev, Sources.Medtrum) }
+        assertThat(sut.patchStep.value).isEqualTo(PatchStep.PRIME)
+    }
+
+    @Test
+    fun theSameInsulin_isNotSwitched() = runBlocking<Unit> {
+        onTheInsulinStep(active = fiasp)
+        sut.selectInsulin(fiasp)
+
+        sut.advanceFromInsulin()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        verifyBlocking(profileFunction, never()) { createProfileSwitchWithNewInsulin(any(), any()) }
+        assertThat(sut.patchStep.value).isEqualTo(PatchStep.PRIME)
+    }
+
+    // The patch must not be primed for an insulin that AAPS does not use. The user must know why the wizard stops.
+    @Test
+    fun anInsulinThatIsNotSwitched_saysSoAndStaysOnTheStep() = runBlocking<Unit> {
+        onTheInsulinStep(active = fiasp)
+        whenever(profileFunction.insulinSwitchRefusal(lyumjev)).thenReturn(null)
+        // A mocked suspend Boolean answers null, so the refusal is stubbed.
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, Sources.Medtrum)).thenReturn(false)
+        sut.selectInsulin(lyumjev)
+
+        sut.advanceFromInsulin()
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertThat(dialogMessage()).isEqualTo("text")
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, Sources.Medtrum) }
+        assertThat(sut.patchStep.value).isEqualTo(PatchStep.SELECT_INSULIN)
+    }
+
+    // The queue drops the profile write of the insulin step while the patch is not active. On a real Nano with U200,
+    // the old U100 profile stayed in use for 4.5 minutes after the activation, until the next check of AAPS.
+    @Test
+    fun aDoneActivation_asksForTheProfileAtOnce() {
+        whenever(service.startActivate(anyOrNull())).thenReturn(true)
+
+        sut.startActivate()
+
+        verify(rxBus, timeout(2000)).send(any<EventProfileChangeRequested>())
+    }
+
+    @Test
+    fun aFailedActivation_doesNotAskForTheProfile() = runBlocking<Unit> {
+        whenever(service.startActivate(anyOrNull())).thenReturn(false)
+
+        sut.startActivate()
+
+        withTimeout(2000) { sut.setupStep.first { it == MedtrumPatchViewModel.SetupStep.ERROR } }
+        verify(rxBus, never()).send(any<EventProfileChangeRequested>())
+    }
+
+    @Test
+    fun aRetryThatFindsThePatchActivated_asksForTheProfile() {
+        sut.completeRetriedActivation()
+
+        assertThat(sut.patchStep.value).isEqualTo(PatchStep.ACTIVATE_COMPLETE)
+        verify(rxBus).send(any<EventProfileChangeRequested>())
     }
 
     @AfterEach
@@ -285,5 +356,49 @@ internal class MedtrumPatchViewModelTest {
         sut.updateSetupStep(MedtrumPatchViewModel.SetupStep.PRIMED)
 
         assertThat(sut.setupStep.value).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMED)
+    }
+
+    // A patch can stop delivery by itself just after the activation, for example at its daily maximum. The
+    // wizard showed an error and closed, so the insulin switch was not made.
+
+    @Test
+    fun aPatchStoppedByItselfDuringTheActivationIsActivated() {
+        for (state in listOf(MedtrumPumpState.DAILY_MAX_SUSPENDED, MedtrumPumpState.HOURLY_MAX_SUSPENDED, MedtrumPumpState.LOW_BG_SUSPENDED)) {
+            assertThat(MedtrumPatchViewModel.setupStepFor(state, patchPrimed = true, patchStep = PatchStep.ACTIVATE))
+                .isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+            assertThat(MedtrumPatchViewModel.setupStepFor(state, patchPrimed = true, patchStep = PatchStep.RETRY_ACTIVATION_CONNECT))
+                .isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+        }
+    }
+
+    @Test
+    fun aPatchStoppedByItselfOutsideTheActivationIsStillAnError() {
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.DAILY_MAX_SUSPENDED, patchPrimed = true, patchStep = PatchStep.DEACTIVATE))
+            .isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.DAILY_MAX_SUSPENDED, patchPrimed = true, patchStep = PatchStep.PRIME))
+            .isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+    }
+
+    @Test
+    fun aFaultDuringTheActivationIsStillAnError() {
+        for (state in listOf(MedtrumPumpState.OCCLUSION, MedtrumPumpState.PATCH_FAULT, MedtrumPumpState.RESERVOIR_EMPTY, MedtrumPumpState.BASE_FAULT)) {
+            assertThat(MedtrumPatchViewModel.setupStepFor(state, patchPrimed = true, patchStep = PatchStep.ACTIVATE))
+                .isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+        }
+    }
+
+    @Test
+    fun theOtherStatesGiveTheSameStepsAsBefore() {
+        val step = PatchStep.ACTIVATE
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.NONE, false, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.INITIAL)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.IDLE, false, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.INITIAL)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.IDLE, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.ERROR)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.FILLED, false, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.FILLED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.PRIMING, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMING)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.PRIMED, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.EJECTED, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.PRIMED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.ACTIVE, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.ACTIVE_ALT, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.ACTIVATED)
+        assertThat(MedtrumPatchViewModel.setupStepFor(MedtrumPumpState.STOPPED, true, step)).isEqualTo(MedtrumPatchViewModel.SetupStep.STOPPED)
     }
 }
