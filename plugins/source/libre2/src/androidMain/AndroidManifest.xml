@@ -15,4 +15,33 @@
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
 
+    <!-- Before Android 14 Health Connect is an app of its own, and AAPS must be allowed to see it. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
+    <!-- Health Connect asks for the permission only when the app has a screen that tells why it wants it. -->
+    <application>
+        <!-- Before Android 14 -->
+        <activity
+            android:name="app.aaps.plugins.source.libre2.platform.Libre2HealthConnectInfoActivity"
+            android:exported="true"
+            android:label="@string/libre2_health_connect_info_title">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <!-- From Android 14 on. Only the system can open this one. -->
+        <activity-alias
+            android:name="app.aaps.plugins.source.libre2.platform.Libre2HealthConnectUsage"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity="app.aaps.plugins.source.libre2.platform.Libre2HealthConnectInfoActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+
 </manifest>

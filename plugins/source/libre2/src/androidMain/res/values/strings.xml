@@ -111,4 +111,8 @@
     <string name="libre2_log_note">These are the lines of the Libre 2 driver in the app log file. They are kept when the app restarts.</string>
     <string name="libre2_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
     <string name="libre2_log_count" comment="%1$d=how many lines are shown. Example: 320 lines">%1$d lines</string>
+    <string name="libre2_health_connect_info_title">Glucose values in Health Connect</string>
+    <string name="libre2_health_connect_info_what">When you turn on the export, AAPS writes the glucose values that it stores from your Libre 2 sensor to Health Connect. AAPS does not read glucose values from Health Connect.</string>
+    <string name="libre2_health_connect_info_who">Other apps can read these values only when you allow it in Health Connect.</string>
+    <string name="libre2_health_connect_info_off">You can turn off the export in the settings of the Libre 2 source, or take away the permission in Health Connect. Values that are already there stay until you delete them in Health Connect.</string>
 </resources>
