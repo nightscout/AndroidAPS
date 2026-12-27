@@ -206,7 +206,7 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
     val statusViewModel: StatusViewModel by lazy {
         StatusViewModel(
             rh, activePlugin, profileFunction, screen.profileUtil, screen.config, persistenceLayer, screen.dateUtil, rxBus,
-            screen.preferences, tddCalculator, decimalFormatter, processedDeviceStatusData, aapsLogger
+            screen.preferences, tddCalculator, decimalFormatter, processedDeviceStatusData, batchExecutor, CoroutineScope(UnconfinedTestDispatcher())
         )
     }
 

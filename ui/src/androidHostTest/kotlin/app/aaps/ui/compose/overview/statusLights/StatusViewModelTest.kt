@@ -4,9 +4,15 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ui.ConfirmationLine
+import app.aaps.core.data.ui.ConfirmationRole
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.BatchExecutor
+import app.aaps.core.interfaces.clientcontrol.ActionProgress
+import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
@@ -21,13 +27,12 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
+import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CgmSecondSensor
-import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
 import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.source.CgmWarmup
-import app.aaps.core.interfaces.source.PromotionRejectReason
-import app.aaps.core.interfaces.source.PromotionResult
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
@@ -45,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -55,7 +61,6 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -74,6 +79,9 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -92,7 +100,10 @@ internal class StatusViewModelTest {
     @Mock private lateinit var tddCalculator: TddCalculator
     @Mock private lateinit var decimalFormatter: DecimalFormatter
     @Mock private lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
-    @Mock private lateinit var aapsLogger: AAPSLogger
+    @Mock private lateinit var batchExecutor: BatchExecutor
+
+    /** The app's own scope: the switch goes on when the screen is gone. */
+    private val appScope = CoroutineScope(UnconfinedTestDispatcher())
 
     private val teChanges = MutableSharedFlow<List<TE>>()
     private val reservoir = MutableStateFlow(PumpInsulin(10.0))
@@ -134,7 +145,7 @@ internal class StatusViewModelTest {
 
     private fun newViewModel(textResolver: TextResolver = rh) = StatusViewModel(
         textResolver, activePlugin, profileFunction, profileUtil, config, persistenceLayer, dateUtil, rxBus, preferences,
-        tddCalculator, decimalFormatter, processedDeviceStatusData, aapsLogger
+        tddCalculator, decimalFormatter, processedDeviceStatusData, batchExecutor, appScope
     ).also { viewModels += it }
 
     @Test
@@ -477,10 +488,10 @@ internal class StatusViewModelTest {
         }
     }
 
-    /** The BG source of a client is Nightscout: it shows the sensor of the master and cannot switch to it. */
+    /** The BG source of a client is Nightscout: it shows the sensor of the master, and the master does the switch. */
     @Test
-    fun `a client shows the second sensor of the master and has no button`() {
-        val sensor = CgmSecondSensor(CgmSecondSensor.Phase.READY, switchedByUser = true)
+    fun `a client shows the second sensor of the master and offers the switch`() {
+        val sensor = CgmSecondSensor(CgmSecondSensor.Phase.READY, switchedByUser = true, switchOffer = SwitchOffer.NORMAL)
         val source = object : BgSource {
             override val sensorState = MutableStateFlow(CgmSensorState(secondSensor = sensor))
         }
@@ -491,7 +502,7 @@ internal class StatusViewModelTest {
         viewModel.refreshCgmRows()
 
         assertThat(viewModel.uiState.value.secondSensorStatus!!.age).isEqualTo("overview_second_sensor_ready")
-        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isFalse()
+        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isTrue()
     }
 
     @Test
@@ -510,16 +521,16 @@ internal class StatusViewModelTest {
         assertThat(state.canPromoteSecondSensor).isTrue()
     }
 
+    /** Ready and silent for a while: the button stays, and the source says why it cannot be used now. */
     @Test
-    fun `the switch is offered only once the second sensor is ready`() {
+    fun `the switch is offered once the second sensor is ready or as soon as the source offers it`() {
         val source = givenCgmSource()
         val viewModel = newViewModel(NameText)
 
-        for (phase in CgmSecondSensor.Phase.entries) {
-            source.second(phase)
+        for (phase in CgmSecondSensor.Phase.entries) for (offer in SwitchOffer.entries + null) {
+            source.second(phase, switchOffer = offer)
             viewModel.refreshCgmRows()
-            assertThat(viewModel.canPromoteSecondSensor()).isEqualTo(phase == CgmSecondSensor.Phase.READY)
-            assertThat(viewModel.uiState.value.canPromoteSecondSensor).isEqualTo(phase == CgmSecondSensor.Phase.READY)
+            assertThat(viewModel.uiState.value.canPromoteSecondSensor).isEqualTo(phase == CgmSecondSensor.Phase.READY || offer != null)
         }
     }
 
@@ -552,58 +563,123 @@ internal class StatusViewModelTest {
         assertThat(viewModel.uiState.value.canPromoteSecondSensor).isFalse()
     }
 
-    @Test
-    fun `every switch result has its own wording`() {
-        val viewModel = newViewModel(NameText)
-        val results = listOf(
-            PromotionResult.Ok,
-            PromotionResult.OkFollowUpFailed(productionIdentityPresent = true),
-            PromotionResult.OkFollowUpFailed(productionIdentityPresent = false)
-        ) + PromotionRejectReason.entries.map { PromotionResult.Rejected(it) }
+    // ---- the switch: the master prepares it, the user confirms its text, the master does it ----
 
-        val messages = results.map { viewModel.promotionMessage(it) }
+    private val question = listOf(ConfirmationLine(ConfirmationRole.WARNING, "Switch before the sensor has settled?"))
+    private val dialogs = mutableListOf<EventShowDialog>()
 
-        // One text per result: a user who is refused, or whose switch only half worked, must know why.
-        assertThat(messages).containsNoDuplicates()
-        assertThat(messages).hasSize(8)
-        assertThat(viewModel.promotionMessage(PromotionResult.Ok)).isEqualTo("overview_second_sensor_switch_ok")
+    private suspend fun givenPreparedSwitch() {
+        whenever(rxBus.send(any())).thenAnswer { invocation -> (invocation.arguments[0] as? EventShowDialog)?.let { dialogs += it } }
+        whenever(batchExecutor.prepare(eq(listOf(BatchAction.SecondSensorSwitch)), eq(Sources.Overview), any())).thenReturn(ActionProgress.Prepared(7L, question))
     }
 
     @Test
-    fun `the switch asks the source for a normal switch, never an early one, and shows the result`() = runBlocking<Unit> {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val source = givenCgmSource()
-        source.second(CgmSecondSensor.Phase.READY)
-        source.result = PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE)
-        val viewModel = newViewModel(NameText)
+    fun `the switch asks with the text of the master and is done after the user confirms`() = runTest {
+        givenPreparedSwitch()
+        // A switch takes longer than a bolus commit: the client must wait for the result
+        whenever(batchExecutor.commit(eq(7L), eq(Sources.Overview), any(), eq(true))).thenReturn(ActionProgress.Applied)
+        givenCgmSource().second(CgmSecondSensor.Phase.SETTLING, switchOffer = SwitchOffer.EARLY)
 
-        viewModel.promoteSecondSensor()
-        val message = withTimeoutOrNull(20_000) {
-            while (viewModel.uiState.value.promotionMessage == null) delay(10)
-            viewModel.uiState.value.promotionMessage
-        }
+        newViewModel(NameText).requestSecondSensorSwitch()
 
-        assertThat(message).isEqualTo("overview_second_sensor_switch_refused_no_recent_reading")
-        assertThat(source.calls).containsExactly(false)
-        viewModel.clearPromotionMessage()
-        assertThat(viewModel.uiState.value.promotionMessage).isNull()
+        val asked = dialogs.single() as EventShowDialog.OkCancel
+        assertThat(asked.confirmationLines).isEqualTo(question)
+        verify(batchExecutor, never()).commit(any(), any(), any(), any())
+
+        asked.onOk()
+
+        verify(batchExecutor).commit(eq(7L), eq(Sources.Overview), any(), eq(true))
+        assertThat((dialogs.last() as EventShowDialog.Ok).message).isEqualTo("overview_second_sensor_switch_ok")
     }
 
     @Test
-    fun `a switch that throws tells the user to check which sensor is in use`() = runBlocking<Unit> {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val source = givenCgmSource()
-        source.second(CgmSecondSensor.Phase.READY)
-        source.failure = IllegalStateException("boom")
+    fun `a cancelled question switches nothing`() = runTest {
+        givenPreparedSwitch()
+        givenCgmSource().second(CgmSecondSensor.Phase.READY)
+
+        newViewModel(NameText).requestSecondSensorSwitch()
+        (dialogs.single() as EventShowDialog.OkCancel).onCancel!!()
+
+        verify(batchExecutor).discard(7L)
+        verify(batchExecutor, never()).commit(any(), any(), any(), any())
+    }
+
+    /** On a client the round-trip window has the text of the master already, so it is not shown twice. */
+    @Test
+    fun `a refusal is shown on the master and only once on a client`() = runTest {
+        givenPreparedSwitch()
+        givenCgmSource().second(CgmSecondSensor.Phase.READY)
+        val refused = ActionProgress.Rejected(FailureReason.ExecutionFailed, "no recent reading")
+        whenever(batchExecutor.prepare(any(), any(), any())).thenReturn(refused)
+
+        newViewModel(NameText).requestSecondSensorSwitch()
+        assertThat((dialogs.single() as EventShowDialog.Ok).message).isEqualTo("no recent reading")
+
+        dialogs.clear()
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        newViewModel(NameText).requestSecondSensorSwitch()
+        assertThat(dialogs).isEmpty()
+    }
+
+    /** Time passes until the user confirms, so the source can refuse then too. */
+    @Test
+    fun `a refusal after the user has confirmed is shown`() = runTest {
+        givenPreparedSwitch()
+        givenCgmSource().second(CgmSecondSensor.Phase.READY)
+        whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Rejected(FailureReason.PartialFailure, "done, but"))
+
+        newViewModel(NameText).requestSecondSensorSwitch()
+        (dialogs.single() as EventShowDialog.OkCancel).onOk()
+
+        assertThat((dialogs.last() as EventShowDialog.Ok).message).isEqualTo("done, but")
+    }
+
+    @Test
+    fun `a confirmed switch does not end with the screen`() = runTest {
+        givenPreparedSwitch()
+        givenCgmSource().second(CgmSecondSensor.Phase.READY)
+        whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Applied)
         val viewModel = newViewModel(NameText)
+        viewModel.requestSecondSensorSwitch()
 
-        viewModel.promoteSecondSensor()
-        val message = withTimeoutOrNull(20_000) {
-            while (viewModel.uiState.value.promotionMessage == null) delay(10)
-            viewModel.uiState.value.promotionMessage
-        }
+        viewModel.viewModelScope.cancel()
+        (dialogs.single() as EventShowDialog.OkCancel).onOk()
 
-        assertThat(message).isEqualTo("overview_second_sensor_switch_error")
+        verify(batchExecutor).commit(eq(7L), any(), any(), any())
+    }
+
+    @Test
+    fun `a second tap while the switch is running does not start another switch`() = runTest {
+        givenPreparedSwitch()
+        givenCgmSource().second(CgmSecondSensor.Phase.READY)
+        val gate = CompletableDeferred<ActionProgress>()
+        whenever(batchExecutor.commit(any(), any(), any(), any())).doSuspendableAnswer { gate.await() }
+        val viewModel = newViewModel(NameText)
+        viewModel.requestSecondSensorSwitch()
+        (dialogs.single() as EventShowDialog.OkCancel).onOk()
+
+        viewModel.requestSecondSensorSwitch()
+        gate.complete(ActionProgress.Applied)
+
+        verify(batchExecutor, times(1)).prepare(any(), any(), any())
+        verify(batchExecutor, times(1)).commit(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `after a successful switch the second sensor row and its button are gone`() = runTest {
+        givenPreparedSwitch()
+        val source = givenCgmSource()
+        source.second(CgmSecondSensor.Phase.READY, readings = 72)
+        whenever(batchExecutor.commit(any(), any(), any(), any())).thenAnswer { source.sensorState.value = CgmSensorState(); ActionProgress.Applied }
+        val viewModel = newViewModel(NameText)
+        viewModel.refreshCgmRows()
+        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isTrue()
+
+        viewModel.requestSecondSensorSwitch()
+        (dialogs.single() as EventShowDialog.OkCancel).onOk()
+
+        assertThat(viewModel.uiState.value.secondSensorStatus).isNull()
+        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isFalse()
     }
 
     /**
@@ -652,56 +728,6 @@ internal class StatusViewModelTest {
         assertThat(viewModel.uiState.value.warmUpStatus).isNull()
     }
 
-    @Test
-    fun `a second tap while the switch is running does not start another switch`() = runBlocking<Unit> {
-        // Not Unconfined: the first switch must really be waiting when the second tap comes.
-        val scheduler = TestCoroutineScheduler()
-        Dispatchers.setMain(StandardTestDispatcher(scheduler))
-        val source = givenCgmSource()
-        source.second(CgmSecondSensor.Phase.READY)
-        val gate = CompletableDeferred<Unit>()
-        source.gate = gate
-        val viewModel = newViewModel(NameText)
-
-        viewModel.promoteSecondSensor()
-        scheduler.runCurrent()
-        withTimeout(20_000) { while (synchronized(source.calls) { source.calls.size } < 1) delay(10) }
-        viewModel.promoteSecondSensor()
-        scheduler.runCurrent()
-        gate.complete(Unit)
-        val message = withTimeoutOrNull(20_000) {
-            while (viewModel.uiState.value.promotionMessage == null) {
-                scheduler.runCurrent()
-                delay(10)
-            }
-            viewModel.uiState.value.promotionMessage
-        }
-
-        assertThat(message).isEqualTo("overview_second_sensor_switch_ok")
-        assertThat(source.calls).containsExactly(false)
-    }
-
-    @Test
-    fun `after a successful switch the second sensor row and its button are gone`() = runBlocking<Unit> {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val source = givenCgmSource()
-        source.second(CgmSecondSensor.Phase.READY, readings = 72)
-        val viewModel = newViewModel(NameText)
-        viewModel.refreshCgmRows()
-        assertThat(viewModel.uiState.value.secondSensorStatus).isNotNull()
-        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isTrue()
-
-        viewModel.promoteSecondSensor()
-        val message = withTimeoutOrNull(20_000) {
-            while (viewModel.uiState.value.promotionMessage == null) delay(10)
-            viewModel.uiState.value.promotionMessage
-        }
-
-        assertThat(message).isEqualTo("overview_second_sensor_switch_ok")
-        assertThat(viewModel.uiState.value.secondSensorStatus).isNull()
-        assertThat(viewModel.uiState.value.canPromoteSecondSensor).isFalse()
-    }
-
     /**
      * The full refresh reads the pump, then the database. Here that read never returns, so the full
      * refresh never writes the state, and only the CGM tick can change it.
@@ -735,8 +761,8 @@ internal class StatusViewModelTest {
         override val sensorBatteryLevel = -1
     }
 
-    /** A CGM driver that tells about its sensors and can switch to the second one. */
-    private class FakeCgmSource : BgSource, CgmSecondSensorSwitch {
+    /** A CGM driver that tells about its sensors. */
+    private class FakeCgmSource : BgSource {
 
         override val sensorBatteryLevel = -1
         override val sensorState = MutableStateFlow(CgmSensorState())
@@ -751,26 +777,13 @@ internal class StatusViewModelTest {
             startedAtMs: Long? = null,
             readyAtMs: Long? = null,
             switchedByUser: Boolean = true,
+            switchOffer: SwitchOffer? = null,
         ) {
             sensorState.value = CgmSensorState(
-                secondSensor = CgmSecondSensor(phase, startedAtMs = startedAtMs, readyAtMs = readyAtMs, readings = readings, switchedByUser = switchedByUser)
+                secondSensor = CgmSecondSensor(
+                    phase, startedAtMs = startedAtMs, readyAtMs = readyAtMs, readings = readings, switchedByUser = switchedByUser, switchOffer = switchOffer
+                )
             )
-        }
-
-        var result: PromotionResult = PromotionResult.Ok
-        var failure: Exception? = null
-        val calls = mutableListOf<Boolean>()
-
-        /** When set, the switch waits here, so a test can tap again while it is still running. */
-        var gate: CompletableDeferred<Unit>? = null
-
-        override suspend fun promoteStagingToProduction(allowEarly: Boolean): PromotionResult {
-            synchronized(calls) { calls.add(allowEarly) }
-            gate?.await()
-            failure?.let { throw it }
-            // Like the real source: after a switch there is no second sensor any more.
-            if (result == PromotionResult.Ok) sensorState.value = CgmSensorState()
-            return result
         }
     }
 

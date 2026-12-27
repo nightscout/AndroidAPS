@@ -259,6 +259,17 @@ The Omnipod tests (2026-12-19, 77 classes) were converted by a script, which sto
 - To find names that Kotlin/Native refuses: `` grep -rnE 'fun `[^`]*[],()[][^`]*`' ``. The bracket list must
   start with `]`; written as `[,()\[\]]` it finds nothing.
 
+The Libre 2 tests (2026-12-26) added these:
+
+- **Big golden files on iOS.** An iOS test has no class path. Put the files in `src/commonTest/resources` and read them
+  through an `expect fun goldenText(file)`. The JVM side is one `jvmSharedTest` source set for `jvmTest` and
+  `androidHostTest`; both have the files on the class path. The iOS side reads a path from an environment variable: the
+  build file sets `SIMCTL_CHILD_<NAME>` on `KotlinNativeSimulatorTest`, and the test sees it as `<NAME>`.
+- Write the tests that pin the old behaviour with `kotlin.test` assertions, so that they can move as they are. In a plain
+  Android library `kotlin.test.Test` is unresolved: use the `@Test` of JUnit there, and change that import at the move.
+- An assertion inside a callback of the tested class can be swallowed by that class. The test then fails later, at another
+  check. After a conversion, look for array comparisons in the fakes too.
+
 ## The Metro construction trap
 
 This is the worst one, and it has happened four times. A class that nothing contributes is **never**
@@ -320,7 +331,8 @@ fails if the owner is not in the list. Then:
    `GeneratedStringOwners` from `StringOwnerModules.ALL`. Add one of the module's strings to
    `DesktopStringOwnersTest` and `IosStringOwnersTest`. A pump driver module, which the desktop
    shell does not link, gets `pumpDriver = true` in the list, or the desktop registry imports an
-   object it cannot see; then its string goes in the iOS test only.
+   object it cannot see; then its string goes in the iOS test only. The same counts for each other
+   module that only some flavours of `:app` link (the Libre 2 CGM driver).
 3. Swap `R.string.foo` for `XxxStrings.foo`. The substitution is name-preserving, so a wrong mapping
    cannot happen silently - it fails to compile.
 4. In Composables import `app.aaps.core.ui.compose.stringResource`. In androidMain it can sit next
@@ -332,6 +344,7 @@ Sweep **every** receiver spelling, not just the obvious one: `rh.gs(R.string.x)`
 `FooR.string.x`. Each of these has been missed once and found only by a failing test.
 
 After the swap, unwrap `TextRef.AndroidRes(XxxStrings.x)` - the argument is already a `TextRef`.
+A `<plurals>` has no `TextRef`: make it a normal string that reads well with each number ("%1$d lines").
 Two forms need a hand swap, because a name-for-name script does not see them: `TextRef.AndroidRes(when (x) { ... })`,
 where the string id comes out of a `when`, and `app.aaps.core.ui.R.string.x` written out in full (Omnipod 5,
 2026-12-18).
@@ -920,8 +933,9 @@ checks the count, so set it to the number of entries in `migratedModules`. Expec
 
 Each class of a listed module is exported to Swift by its plain name, so it can hide a type of Apple there.
 The `Context` of the G7 login broke all iOS apps this way (2026-12-25), while the Kotlin compile and the
-framework link passed. `ios-ci.yml` does not compile the Swift code. Only `ios-testflight.yml` does, and a
-push to a branch does not start it. After adding a module, have the Mac build the app once.
+framework link passed. `ios-ci.yml` does not compile the Swift code. `ios-app.yml` does, but only for a push or a
+pull request that changes something in `ios/`. Adding a module does that (`migratedModules`). A new public class in a
+module that is already listed does not: start `ios-app.yml` by hand then, or have the Mac build the app once.
 
 ## Do not run a javax-stripping sweep over `:app`'s DI files
 

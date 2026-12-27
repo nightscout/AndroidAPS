@@ -96,6 +96,14 @@ class RoleBranchTest : TestBase() {
         assertThat(result.detail).isEqualTo("fail")
     }
 
+    /** The action was done and kept: the user must not read that it was not. */
+    @Test fun commit_masterPartialFailure_isNotExecutionFailed() = runTest {
+        val result = roleBranch(client = false).commit("l", command) { onError ->
+            onError(MasterActionExecutor.Failure("done, but", partial = true)); MasterActionExecutor.ConfirmResult.Delivered
+        }
+        assertThat(result).isEqualTo(ActionProgress.Rejected(FailureReason.PartialFailure, "done, but"))
+    }
+
     /**
      * A command dropped from the queue on purpose fills the same `onError` comment as a real failure, so without
      * the [MasterActionExecutor.ConfirmResult.Cancelled] check first, the dialog would raise the full screen

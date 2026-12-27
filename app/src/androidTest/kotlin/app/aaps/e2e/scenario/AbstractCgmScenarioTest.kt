@@ -49,7 +49,7 @@ abstract class AbstractCgmScenarioTest {
 
     /** From an app without a sensor to readings that come by themselves, with a calibration. Nothing to alarm about. */
     @Test
-    fun fullRun() {
+    open fun fullRun() {
         scenario.bringUp()
         scenario.checkNothingStored()
 
@@ -71,12 +71,12 @@ abstract class AbstractCgmScenarioTest {
 
     /** The phone is away while the transmitter takes a reading. Back again, it gets that one from the history. */
     @Test
-    fun outOfRangeAndBackFillsTheGap() =
+    open fun outOfRangeAndBackFillsTheGap() =
         missAReading { missing -> check(scenario.control.setOutOfRange(missing)) { "The emulator cannot be out of range" } }
 
     /** As [outOfRangeAndBackFillsTheGap], but the phone's Bluetooth is off, so every scan and connect of the driver fails. */
     @Test
-    fun bluetoothOffAndOn() =
+    open fun bluetoothOffAndOn() =
         missAReading { missing -> check(scenario.control.setBluetoothOn(!missing)) { "The emulator cannot switch Bluetooth off" } }
 
     /** @param miss with true, the phone gets nothing from the transmitter until it is called with false */
@@ -100,7 +100,7 @@ abstract class AbstractCgmScenarioTest {
 
     /** The answer to the request for the newest reading is lost, and later the one with the history. The driver asks again. */
     @Test
-    fun aLostAnswerKeepsTheLink() {
+    open fun aLostAnswerKeepsTheLink() {
         scenario.bringUp()
         check(scenario.control.loseAnswer(EmulatedCgmRequest.READING)) { "The emulator cannot lose an answer" }
         check(scenario.control.loseAnswer(EmulatedCgmRequest.HISTORY)) { "The emulator cannot lose an answer" }
@@ -162,7 +162,7 @@ abstract class AbstractCgmScenarioTest {
 
     /** A failed sensor gives no value again, so the alert lasts until the user starts the next one. */
     @Test
-    fun aFailedSensorAlertsUntilTheNextOne() {
+    open fun aFailedSensorAlertsUntilTheNextOne() {
         scenario.bringUp()
         scenario.pair(nextReadingIn = BEFORE_THE_READING)
         scenario.checkNoAlert()
@@ -217,7 +217,7 @@ abstract class AbstractCgmScenarioTest {
     }
 
     @Test
-    fun aRefusedCalibrationIsReportedAndKeepsTheLink() {
+    open fun aRefusedCalibrationIsReportedAndKeepsTheLink() {
         scenario.bringUp()
         scenario.pair()
         val first = scenario.awaitNewReading()
@@ -236,7 +236,7 @@ abstract class AbstractCgmScenarioTest {
      * twice, and it would be older than it says.
      */
     @Test
-    fun aCalibrationWhoseAnswerIsLostIsNotSentAgain() {
+    open fun aCalibrationWhoseAnswerIsLostIsNotSentAgain() {
         scenario.bringUp()
         scenario.pair()
         val calibration = scenario.awaitNewReading().value.toInt() + CALIBRATION_STEP
@@ -261,7 +261,7 @@ abstract class AbstractCgmScenarioTest {
      */
     @Test
     @AppRestart
-    fun appKilledAndStartedAgain() {
+    open fun appKilledAndStartedAgain() {
         val part = AppScenario.killRestartPart()
         assumeTrue("Needs two runs with -e ${AppScenario.KILL_RESTART_ARGUMENT} 1 and 2", part != null)
         if (part == 1) {

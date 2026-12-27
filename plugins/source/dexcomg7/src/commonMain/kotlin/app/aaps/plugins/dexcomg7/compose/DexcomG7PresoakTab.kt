@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
@@ -30,10 +31,10 @@ import app.aaps.plugins.dexcomg7.DexcomG7Strings
 fun DexcomG7PresoakTab(viewModel: DexcomG7StatusViewModel, onChangeCode: () -> Unit, modifier: Modifier = Modifier) {
     val input by viewModel.input.collectAsState()
     val promoteResult by viewModel.promoteResult.collectAsState()
-    var switchAsked by remember { mutableStateOf<Boolean?>(null) }
+    var switchAsked by remember { mutableStateOf<SwitchOffer?>(null) }
     var cancelAsked by remember { mutableStateOf(false) }
     val actions = remember(onChangeCode) {
-        DexcomG7PresoakActions(onSwitch = { early -> switchAsked = early }, onChangeCode = onChangeCode, onCancel = { cancelAsked = true })
+        DexcomG7PresoakActions(onSwitch = { offer -> switchAsked = offer }, onChangeCode = onChangeCode, onCancel = { cancelAsked = true })
     }
     val current = input ?: return
     val presoak = current.presoak ?: return
@@ -47,9 +48,10 @@ fun DexcomG7PresoakTab(viewModel: DexcomG7StatusViewModel, onChangeCode: () -> U
         customContent = {
             Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
                 val hint = when (view.offer) {
-                    DexcomG7PromoteOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out_hint
-                    DexcomG7PromoteOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_early_hint
-                    else                            -> null
+                    SwitchOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out_hint
+                    SwitchOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_early_hint
+                    SwitchOffer.NORMAL,
+                    null                   -> null
                 }
                 if (hint != null) {
                     Text(
@@ -63,18 +65,13 @@ fun DexcomG7PresoakTab(viewModel: DexcomG7StatusViewModel, onChangeCode: () -> U
         },
     )
 
-    switchAsked?.let { early ->
-        val sensorOut = view.offer == DexcomG7PromoteOffer.SENSOR_OUT
+    switchAsked?.let { offer ->
         ConfirmDialog(
-            title = if (early && !sensorOut) DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_title else DexcomG7Strings.dexcom_g7_staging_promote_confirm_title,
-            text = when {
-                sensorOut -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out_confirm_message
-                early     -> DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_message
-                else      -> DexcomG7Strings.dexcom_g7_staging_promote_confirm_message
-            },
+            title = DexcomG7StatusState.switchTitle(offer),
+            text = DexcomG7StatusState.switchMessage(offer),
             confirm = DexcomG7Strings.dexcom_g7_staging_promote_confirm,
             dismiss = DexcomG7Strings.dexcom_g7_staging_promote_dismiss,
-            onConfirm = { viewModel.promote(early) },
+            onConfirm = { viewModel.promote(allowEarly = offer == SwitchOffer.EARLY) },
             onClose = { switchAsked = null },
         )
     }

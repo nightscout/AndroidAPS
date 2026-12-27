@@ -80,8 +80,9 @@ class ActivatePacket(injector: MetroMemberInjector, private val basalProfile: By
         val predictiveLowSuspend: Byte = 0
         val predictiveLowSuspendRange: Byte = 30 // Not sure why, but pump needs this in order to activate
 
-        val hourlyMaxInsulin: Int = round(medtrumPump.desiredHourlyMaxInsulin / 0.05).toInt()
-        val dailyMaxInsulin: Int = round(medtrumPump.desiredDailyMaxInsulin / 0.05).toInt()
+        // The maximums are set in U. The patch counts them in patch units.
+        val hourlyMaxInsulin: Int = medtrumPump.maxInsulinSteps(medtrumPump.desiredHourlyMaxInsulin, concentration, medtrumPump.patchHourlyMaxLimit())
+        val dailyMaxInsulin: Int = medtrumPump.maxInsulinSteps(medtrumPump.desiredDailyMaxInsulin, concentration, medtrumPump.patchDailyMaxLimit())
         // The TDD of today is in U, the patch adds to it in patch units and compares it with its daily maximum.
         // In U with U200 the patch counted twice the insulin of today, and could stop at once.
         // Round, as for the maximums: 12.35 / 0.05 is 246.99999999999997, and toInt() made it 246
