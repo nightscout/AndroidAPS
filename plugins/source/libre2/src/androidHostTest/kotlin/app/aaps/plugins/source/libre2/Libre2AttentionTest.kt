@@ -17,35 +17,37 @@ class Libre2AttentionTest {
 
     @Test
     fun noSensorIsNotPaired() {
-        assertThat(libre2Attention(emptyList(), now)).isEqualTo(CgmAttention.NOT_PAIRED)
+        assertThat(libre2Attention(emptyList(), emptyMap(), now)).isEqualTo(CgmAttention.NOT_PAIRED)
     }
 
     @Test
     fun aStreamingSensorNeedsNothing() {
-        assertThat(libre2Attention(listOf(sensor()), now)).isNull()
+        assertThat(libre2Attention(listOf(sensor()), emptyMap(), now)).isNull()
         // Also in warm-up.
-        assertThat(libre2Attention(listOf(sensor(state = 2)), now)).isNull()
+        assertThat(libre2Attention(listOf(sensor(state = 2)), emptyMap(), now)).isNull()
     }
 
     /** A lost pairing clears the address: only a scan brings the readings back. */
     @Test
     fun aLostPairingIsNotPaired() {
-        assertThat(libre2Attention(listOf(sensor(address = null)), now)).isEqualTo(CgmAttention.NOT_PAIRED)
+        assertThat(libre2Attention(listOf(sensor(address = null)), emptyMap(), now)).isEqualTo(CgmAttention.NOT_PAIRED)
     }
 
     @Test
     fun anEndedOrFailedSensorIsNotPaired() {
-        assertThat(libre2Attention(listOf(sensor(state = 5)), now)).isEqualTo(CgmAttention.NOT_PAIRED)
-        assertThat(libre2Attention(listOf(sensor(state = 6)), now)).isEqualTo(CgmAttention.NOT_PAIRED)
-        assertThat(libre2Attention(listOf(sensor(state = 6), sensor()), now)).isNull()
+        assertThat(libre2Attention(listOf(sensor(state = 5)), emptyMap(), now)).isEqualTo(CgmAttention.NOT_PAIRED)
+        assertThat(libre2Attention(listOf(sensor(state = 6)), emptyMap(), now)).isEqualTo(CgmAttention.NOT_PAIRED)
+        assertThat(libre2Attention(listOf(sensor(state = 6), sensor()), emptyMap(), now)).isNull()
     }
 
     /** A streaming sensor does not say that it has ended: its state stays 3. The wear time tells it. */
     @Test
     fun aSensorPastItsWearTimeIsNotPaired() {
         val end = Libre2Expiry.endMillis(sensor())!!
-        assertThat(libre2Attention(listOf(sensor()), end - 1)).isNull()
-        assertThat(libre2Attention(listOf(sensor()), end)).isEqualTo(CgmAttention.NOT_PAIRED)
+        assertThat(libre2Attention(listOf(sensor()), emptyMap(), end - 1)).isNull()
+        assertThat(libre2Attention(listOf(sensor()), emptyMap(), end)).isEqualTo(CgmAttention.NOT_PAIRED)
+        // While it still gives values, nothing is missing.
+        assertThat(libre2Attention(listOf(sensor()), mapOf("A" to end), end + 60_000L)).isNull()
     }
 
     /** AAPS reads a Libre 2 itself, so the core has urgent low for it (`_docs/ALARMS.md`, decision 20). */

@@ -10,7 +10,7 @@ data class Libre2Reading(val timestamp: Long, val mgdl: Int, val trend: TrendArr
 
 /**
  * The readings of one result: the history points, oldest first, and the current value. [current] is null when the
- * result has no current value. A history point never takes its place.
+ * result has no current value, and for a sensor that makes no more records. A history point never takes its place.
  */
 data class Libre2ReadingSet(val history: List<Libre2Reading>, val current: Libre2Reading?) {
 
@@ -68,6 +68,9 @@ object Libre2Readings {
     /**
      * The current reading and the valid history points, oldest first. [time] gives each sensor minute its phone time: the
      * current value is never in the future (acceptance B1), see [Libre2SensorTime.seen].
+     *
+     * A scan after the end of the sensor gives its last value again. That value is hours old, so it is a history point and
+     * not the current value: nothing may take it for a new one.
      */
     fun from(result: Libre2Result, time: Libre2SensorTime): Libre2ReadingSet {
         if (result.status != 0) return Libre2ReadingSet(emptyList(), null)
@@ -79,6 +82,10 @@ object Libre2Readings {
             .sortedBy { it.minute }
             .distinctBy { it.minute }
             .map { Libre2Reading(time.timeOf(it.minute), it.glucose, TrendArrow.NONE) }
+        if (result.minutesAfterEnd > 0) {
+            val last = current?.takeIf { result.minute !in time.done }?.copy(trend = TrendArrow.NONE)
+            return Libre2ReadingSet(history + listOfNotNull(last), null)
+        }
         return Libre2ReadingSet(history, current)
     }
 

@@ -2096,6 +2096,36 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         verify(masterRecordWriter).addCalibration(eq(BatchAction.Calibration(120.0)), eq(Sources.NSClient), any())
     }
 
+    @Test
+    fun prepareBatch_secondSensorSwitch_isRefusedWithTheReasonOfTheSource() = runTest {
+        stubPassthroughConstraints()
+        whenever(masterRecordWriter.planSecondSensorSwitch())
+            .thenReturn(MasterRecordWriter.SecondSensorSwitchPlan(emptyList(), allowEarly = false, refusal = "no recent reading"))
+
+        val result = create().prepareBatch(listOf(BatchAction.SecondSensorSwitch))
+
+        assertThat(result).isEqualTo(MasterActionExecutor.PrepareResult.Error("no recent reading"))
+    }
+
+    /** The switch is the one that the user confirmed: a sensor that gets ready meanwhile changes nothing. */
+    @Test
+    fun prepareBatch_secondSensorSwitch_confirmSwitchesAsItWasConfirmed() = runTest {
+        stubPassthroughConstraints()
+        val question = listOf(ConfirmationLine(ConfirmationRole.WARNING, "Switch before the sensor has settled?"))
+        whenever(masterRecordWriter.planSecondSensorSwitch())
+            .thenReturn(MasterRecordWriter.SecondSensorSwitchPlan(question, allowEarly = true, refusal = null))
+        val executor = create()
+
+        val prepared = executor.prepareBatch(listOf(BatchAction.SecondSensorSwitch)) as MasterActionExecutor.PrepareResult.Preview
+        verify(masterRecordWriter, never()).switchToSecondSensor(any(), any(), any())
+        executor.confirm(prepared.bolusId, Sources.NSClient, { })
+        // A second confirm of the same question finds nothing
+        assertThat(executor.confirm(prepared.bolusId, Sources.NSClient, { })).isEqualTo(MasterActionExecutor.ConfirmResult.NoPending)
+
+        assertThat(prepared.lines).isEqualTo(question)
+        verify(masterRecordWriter).switchToSecondSensor(eq(true), eq(Sources.NSClient), any())
+    }
+
     // ----- Food: the master is the only writer, a client sends its change here -----
 
     private val foodSave = BatchAction.FoodSave(

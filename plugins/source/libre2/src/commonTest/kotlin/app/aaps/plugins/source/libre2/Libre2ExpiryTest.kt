@@ -14,6 +14,8 @@ class Libre2ExpiryTest {
 
     private val old = sensor("OLD")
     private val end = Libre2Expiry.endMillis(old)!!
+    private val streaming = old.copy(address = "MAC", sensorState = 3)
+    private val silence = Libre2StoringSensor.SWITCH_AFTER_MS
 
     @Test
     fun endIsStartPlusWearTime() {
@@ -36,6 +38,58 @@ class Libre2ExpiryTest {
     @Test
     fun hasEndedReplacesEndsSoon() {
         assertEquals(Libre2Expiry.Notices(expired = Libre2Expiry.Expiring("OLD", end)), Libre2Expiry.notices(listOf(old), emptyMap(), end))
+    }
+
+    /** Past its wear time a sensor can go on sending. "Has ended" would say that there are no values, while they come. */
+    @Test
+    fun whileValuesStillComeTheWearTimeIsOverButNotTheSensor() {
+        fun at(now: Long, lastGood: Long) = Libre2Expiry.notices(listOf(streaming), mapOf("OLD" to lastGood), now)
+        val overtime = Libre2Expiry.Notices(overtime = Libre2Expiry.Expiring("OLD", end))
+        assertEquals(overtime, at(end, end - minute))
+        assertEquals(overtime, at(end + 5 * hour, end + 5 * hour))
+        assertEquals(overtime, at(end + 5 * hour, end + 5 * hour - silence + 1))
+        // The values have stopped. The notice begins there, not at the time of the call.
+        val stopped = end + 5 * hour
+        val ended = Libre2Expiry.Notices(expired = Libre2Expiry.Expiring("OLD", end, stopped + silence))
+        assertEquals(ended, at(stopped + silence, stopped))
+        assertEquals(ended, at(stopped + 3 * 24 * hour, stopped))
+    }
+
+    /** The driver closes the link then, so the last value does not have to be old. */
+    @Test
+    fun atTheEndOfTheLinkTheSensorHasEnded() {
+        val linkEnd = streaming.linkEndMillis()!!
+        assertEquals(linkEnd, Libre2Expiry.endedMillis(streaming, linkEnd - minute))
+        assertEquals(Libre2Expiry.Expiring("OLD", end, linkEnd), Libre2Expiry.notices(listOf(streaming), mapOf("OLD" to linkEnd - minute), linkEnd).expired)
+    }
+
+    @Test
+    fun aSensorThatCannotSendEndsWithItsWearTime() {
+        val good = end + hour
+        assertEquals(end, Libre2Expiry.endedMillis(streaming, null))
+        assertEquals(end, Libre2Expiry.endedMillis(streaming, end - 2 * hour))
+        assertEquals(end, Libre2Expiry.endedMillis(streaming.copy(address = null), good))
+        assertEquals(end, Libre2Expiry.endedMillis(streaming.copy(sensorState = 5), good))
+        assertEquals(good, Libre2Expiry.endedMillis(streaming.copy(pairingLostAt = good), good - minute))
+        assertEquals(end, Libre2Expiry.endedMillis(streaming.copy(pairingLostAt = end - hour), end - hour))
+        assertNull(Libre2Expiry.endedMillis(streaming.copy(start = 0), good))
+    }
+
+    /** Another app read the sensor until now. AAPS pairs with it past its wear time and has no value of it yet. */
+    @Test
+    fun aSensorPairedPastItsWearTimeGetsTimeForItsFirstValue() {
+        val paired = streaming.copy(pairedAt = end + 2 * hour)
+        assertEquals(paired.pairedAt + silence, Libre2Expiry.endedMillis(paired, null))
+        assertEquals(end + 3 * hour + silence, Libre2Expiry.endedMillis(paired, end + 3 * hour))
+        assertEquals(end, Libre2Expiry.endedMillis(paired.copy(sensorState = 5), null))
+        assertEquals(end, Libre2Expiry.endedMillis(streaming.copy(pairedAt = end - hour), null))
+    }
+
+    @Test
+    fun nextCheckWaitsForTheEndOfTheValues() {
+        val now = end + hour
+        // First the time after which it does not count as sending, then the time after which it has ended.
+        assertEquals(silence - Libre2Expiry.RECENT_VALUE_MS, Libre2Expiry.nextCheckIn(listOf(streaming), mapOf("OLD" to now - Libre2Expiry.RECENT_VALUE_MS), now))
     }
 
     @Test

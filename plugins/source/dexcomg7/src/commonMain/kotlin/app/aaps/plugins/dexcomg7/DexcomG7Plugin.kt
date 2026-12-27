@@ -31,6 +31,7 @@ import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
 import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
+import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
@@ -38,6 +39,7 @@ import app.aaps.core.ui.compose.icons.IcPluginDexcomG7
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.dexcomg7.compose.DexcomG7ComposeContent
 import app.aaps.plugins.dexcomg7.compose.DexcomG7SensorFacts
+import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
@@ -234,7 +236,8 @@ class DexcomG7Plugin(
 
     /**
      * The sensor in use has failed or ended (its alert says "Sensor failed" or "Sensor ended"). It gives the loop no
-     * reading any more, so a switch to the pre-soak sensor loses nothing: see [promoteLocked]. Set by [refreshAlerts].
+     * reading any more, so a switch to the pre-soak sensor loses nothing: see [DexcomG7Staging.switchRefusal]. Set by
+     * [refreshAlerts].
      */
     @Volatile
     private var productionOut = false
@@ -343,7 +346,12 @@ class DexcomG7Plugin(
                 nowMs = now,
                 expiringLeadMs = DexcomG7AlertRaiser.ENDING_SOON_LEAD_MS,
             )
-            productionOut = state is CgmSensorAlertState.Failed || state is CgmSensorAlertState.Expired
+            val out = state is CgmSensorAlertState.Failed || state is CgmSensorAlertState.Expired
+            if (out != productionOut) {
+                productionOut = out
+                // The pre-soak sensor may take over at once now, or not any more
+                refreshSecondSensor()
+            }
             // The automatic switch comes first: with it the user is told of the switch, not woken by an
             // alarm that ends a moment later. When it does not happen, the alarm comes, see maybeAutoPromote.
             if (!(productionOut && autoSwitchFirst(now))) alertRaiser.update(
@@ -376,9 +384,6 @@ class DexcomG7Plugin(
 
     /** The pre-soak sensor says that it has failed or that its session is over: it can never replace the sensor in use. */
     private fun stagingFailed(): Boolean = stagingLastWarmup?.let { G7CalibrationState.of(it) }?.failed() == true
-
-    /** The sensor in use has failed or ended, so the switch to the pre-soak sensor needs fewer checks. For the screen. */
-    fun sensorInUseOut(): Boolean = productionOut
 
     /** Session start already checked by [healMissingSensorChange], so a deletion is not undone twice. */
     @Volatile
@@ -1389,9 +1394,8 @@ class DexcomG7Plugin(
 
     /**
      * SAFETY-CRITICAL: promote the staging
-     * sensor to production — the ONLY action that changes the loop's glucose source. Guarded on
-     * [CgmSecondSensor.Phase.READY], or with [allowEarly] on recent readings. When the sensor in use has failed
-     * or ended, only a pre-soak sensor that has failed itself is refused: see [promoteLocked].
+     * sensor to production — the ONLY action that changes the loop's glucose source. Guarded by
+     * [DexcomG7Staging.switchRefusal].
      * On success: stops the old production sensor, resets the ingest dedup floor
      * (new EGV sequence space), migrates the staging identity into the production store (so a restart
      * durably resumes the promoted sensor), and hands the staging driver INSTANCE the production role
@@ -1409,54 +1413,42 @@ class DexcomG7Plugin(
         return promoteMutex.withLock { promoteLocked(allowEarly, byAuto = false) }
     }
 
+    override suspend fun previewSwitch(): SwitchPreview {
+        // The same as in promoteStagingToProduction: a stopped plugin has no running pre-soak
+        if (stopped) return SwitchPreview.Refused(PromotionRejectReason.STAGING_ABSENT)
+        val now = nowMs()
+        // The shown phase, as in promoteLocked: what is offered here must not be refused there a moment later
+        val facts = switchFacts(_sensorState.value.secondSensor?.phase)
+        val offer = DexcomG7Staging.switchOffer(facts, now)
+        return if (offer != null) SwitchPreview.Offered(offer, DexcomG7StatusState.switchConfirmation(offer, resources))
+        // No offer: also the early switch is refused, and its reason is the one that the user waits for
+        else SwitchPreview.Refused(DexcomG7Staging.switchRefusal(facts, now, allowEarly = true) ?: PromotionRejectReason.STAGING_NOT_SETTLED)
+    }
+
+    override fun switchResultText(result: PromotionResult): String = resources.gs(DexcomG7StatusState.promotionMessage(result))
+
+    /** What the rules of the switch look at. [phase] is the caller's: the shown one, or the one worked out now. */
+    private fun switchFacts(phase: CgmSecondSensor.Phase?, sessionStartMs: Long = stagingStore.loadSessionStart()) = DexcomG7Staging.SwitchFacts(
+        present = stagingPresent,
+        failed = stagingFailed(),
+        sensorInUseOut = productionOut,
+        phase = phase,
+        sessionStartMs = sessionStartMs,
+        validEgvCount = stagingValidEgvCount,
+        lastValueAtMs = stagingLastValueAtMs,
+    )
+
     /** The promotion itself. Call it only while holding [promoteMutex]. */
     private suspend fun promoteLocked(allowEarly: Boolean, byAuto: Boolean): PromotionResult {
         cancelStagingReconnectWatchdog()
-        if (!stagingPresent) return rejectPromotion(PromotionRejectReason.STAGING_ABSENT, allowEarly)
-        // A sensor that says it has failed, or that its session is over, must never replace the one
-        // that feeds the loop: for up to thirty minutes after the failure its last reading is still
-        // fresh enough for the checks below. A problem the sensor can come back from (noise, a
-        // temporary problem) is not refused here; the reading checks below decide for it.
-        if (stagingFailed())
-            return rejectPromotion(PromotionRejectReason.STAGING_SENSOR_FAILED, allowEarly)
-        // The sensor in use has failed or ended: it gives the loop no reading any more. The checks below
-        // protect a working sensor from a worse one, so here they only keep the loop without glucose.
-        // The pre-soak sensor may still warm up or have few readings: its readings then go to the loop
-        // when they come, as those of a new sensor started without a pre-soak do.
-        val sensorInUseOut = productionOut
-        // An early switch by the user needs only the end of the warm-up: one reading, see canPromoteEarly.
-        // The automatic switch keeps the full count: nobody looks at the sensor when it happens.
-        val minReadings = if (allowEarly && !byAuto) DexcomG7Staging.EARLY_MIN_VALID_EGV else DexcomG7Staging.STAGING_MIN_VALID_EGV
-        if (!sensorInUseOut && stagingValidEgvCount < minReadings)
-            return rejectPromotion(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE, allowEarly)
-        // Defense-in-depth: re-verify the REAL soak time from the trusted persisted start rather than
-        // trusting the cached _sensorState — a stale start (e.g. cancel/restage) must never authorise
-        // an under-soaked promotion onto the loop.
-        val startMs = stagingStore.loadSessionStart()
-        if (startMs <= 0L) return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
-        if (!sensorInUseOut) {
-            if (allowEarly) {
-                // The user knowingly gives up the soak. The evidence gates stay: the warm-up is over,
-                // and the last reading is recent — never a silent sensor.
-                if (!DexcomG7Staging.canPromoteEarly(stagingValidEgvCount, stagingLastValueAtMs, nowMs()))
-                    return rejectPromotion(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE, allowEarly)
-            } else {
-                if (nowMs() - startMs < DexcomG7Staging.STAGING_MIN_SETTLE_MS)
-                    return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
-                if (_sensorState.value.secondSensor?.phase != CgmSecondSensor.Phase.READY)
-                    return rejectPromotion(PromotionRejectReason.STAGING_NOT_SETTLED, allowEarly)
-            }
-            // A silent pre-soak must not replace the sensor that feeds the loop. The card is recomputed
-            // from the clock, so READY can be true with no recent reading. Thirty minutes is the gate
-            // for every promotion, the button and the automatic switch alike.
-            if (!DexcomG7Staging.readingFreshForPromotion(stagingLastValueAtMs, nowMs()))
-                return rejectPromotion(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE, allowEarly)
-        }
+        val facts = switchFacts(_sensorState.value.secondSensor?.phase)
+        DexcomG7Staging.switchRefusal(facts, nowMs(), allowEarly, byAuto)?.let { return rejectPromotion(it, allowEarly) }
+        val startMs = facts.sessionStartMs
 
         aapsLogger.info(
             LTag.BGSOURCE,
             "DEXCOM_G7_PROMOTE: staging → production (by ${if (byAuto) "auto" else "user"}) early=$allowEarly " +
-                "sensorInUseOut=$sensorInUseOut soakMs=${nowMs() - startMs} egvCount=$stagingValidEgvCount",
+                "sensorInUseOut=${facts.sensorInUseOut} soakMs=${nowMs() - startMs} egvCount=$stagingValidEgvCount",
         )
         // The net must not ask for a link while the two instances are being swapped: it would ask the
         // instance that is about to be retired.
@@ -1847,20 +1839,23 @@ class DexcomG7Plugin(
 
     private fun secondSensorNow(): CgmSecondSensor? {
         if (!stagingPresent) return null
+        val now = nowMs()
         val sessionStartMs = stagingStore.loadSessionStart()
+        val phase = DexcomG7Staging.computePhase(
+            warming = stagingWarming,
+            sessionStartMs = sessionStartMs,
+            validEgvCount = stagingValidEgvCount,
+            nowMs = now,
+        )
         return CgmSecondSensor(
-            phase = DexcomG7Staging.computePhase(
-                warming = stagingWarming,
-                sessionStartMs = sessionStartMs,
-                validEgvCount = stagingValidEgvCount,
-                nowMs = nowMs(),
-            ),
+            phase = phase,
             startedAtMs = sessionStartMs.takeIf { it > 0L },
             readyAtMs = DexcomG7Staging.settledAtMs(sessionStartMs),
             readings = stagingValidEgvCount,
             lastValueMgdl = stagingLastValueMgdl,
             lastValueAtMs = stagingLastValueAtMs,
             switchedByUser = true,
+            switchOffer = DexcomG7Staging.switchOffer(switchFacts(phase, sessionStartMs), now),
         )
     }
 

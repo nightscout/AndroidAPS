@@ -48,12 +48,15 @@ class Libre2AlertKind private constructor(
         /** The sensor refuses the Bluetooth link. No reading until the user scans it again. */
         val PAIRING_LOST = Libre2AlertKind("libre2_alert_pairing_lost", Libre2Strings.libre2_alert_pairing_lost, DosingEffect.NOW)
 
-        /** The sensor ends in about 1 hour. No reading after that unless the user starts a new one. */
+        /** The sensor ends in about 1 hour. The user has to start a new one. */
         val SENSOR_ENDING = Libre2AlertKind("libre2_alert_sensor_ending", Libre2Strings.libre2_alert_sensor_ending, DosingEffect.SOON)
 
-        /** The sensor has ended. No reading. */
+        /** The wear time is over, but the sensor still gives values, for some hours at most. No reading after that. */
+        val SENSOR_OVERTIME = Libre2AlertKind("libre2_alert_sensor_overtime", Libre2Strings.libre2_alert_sensor_overtime, DosingEffect.SOON)
+
+        /** The wear time is over and the sensor gives no more values. No reading. */
         val SENSOR_ENDED = Libre2AlertKind("libre2_alert_sensor_ended", Libre2Strings.libre2_alert_sensor_ended, DosingEffect.NOW)
 
-        val all: List<Libre2AlertKind> = listOf(SENSOR_ERROR, PAIRING_LOST, SENSOR_ENDING, SENSOR_ENDED)
+        val all: List<Libre2AlertKind> = listOf(SENSOR_ERROR, PAIRING_LOST, SENSOR_ENDING, SENSOR_OVERTIME, SENSOR_ENDED)
     }
 }

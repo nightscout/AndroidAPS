@@ -3,7 +3,10 @@ package app.aaps.plugins.dexcomg7.compose
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.data.ui.ConfirmationLine
+import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
 import app.aaps.core.keys.interfaces.TextRef
@@ -166,7 +169,7 @@ object DexcomG7StatusState {
             // Offer a pre-soak exactly when it is useful: the sensor in use is near its end and no
             // replacement is warming up yet.
             endOfLifePrompt = input.lifecycle?.endOfLife == true && input.presoak == null,
-            presoakLine = input.presoak?.let { presoakLine(DexcomG7PresoakState.offer(it, input.nowMs), sensorInUseStopped = isStopped(input)) },
+            presoakLine = input.presoak?.let { presoakLine(it.second.switchOffer, sensorInUseStopped = isStopped(input)) },
             keepScreenOn = !input.bluetoothOff && firstReadingWait(input) == FirstReadingWait.CONNECTING && !DexcomG7UiLabels.isRefusalPause(input.driverMessage),
         )
     }
@@ -745,6 +748,25 @@ object DexcomG7StatusState {
             else                                      -> null
         }
     }
+
+    /** What the user has to agree to before the switch to the pre-soak sensor, see [switchMessage]. */
+    fun switchTitle(offer: SwitchOffer): TextRef = when (offer) {
+        SwitchOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_title
+        SwitchOffer.NORMAL,
+        SwitchOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_staging_promote_confirm_title
+    }
+
+    fun switchMessage(offer: SwitchOffer): TextRef = when (offer) {
+        SwitchOffer.NORMAL     -> DexcomG7Strings.dexcom_g7_staging_promote_confirm_message
+        SwitchOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_message
+        SwitchOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_staging_promote_sensor_out_confirm_message
+    }
+
+    /** The same question for the overview, of this phone or of a client. The early one stands out. */
+    fun switchConfirmation(offer: SwitchOffer, rh: TextResolver): List<ConfirmationLine> = listOf(
+        ConfirmationLine(if (offer == SwitchOffer.EARLY) ConfirmationRole.WARNING else ConfirmationRole.PRIMARY, rh.gs(switchTitle(offer))),
+        ConfirmationLine(ConfirmationRole.NORMAL, rh.gs(switchMessage(offer))),
+    )
 
     /**
      * Text shown after Promote. Refusal means nothing was written. [PromotionResult.OkFollowUpFailed]

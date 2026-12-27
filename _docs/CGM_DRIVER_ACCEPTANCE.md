@@ -277,7 +277,8 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-27 (`:plugi
   `aLostAnswerKeepsTheLink` are its own versions: the missed minutes stay missing, and the values go on after them. A
   longer gap gets its quarter hours (`Libre2ManagerStoringTest`). A Libre 2 does not answer a request, so there is no
   lost history answer.
-- **S6:** the driver raises its alert after 3 bad values in a row, with no other wait.
+- **S6:** the driver raises its alert after 3 bad values in a row, with no other wait. One bad NFC scan is enough too, but
+  not the scan that pairs the sensor: it can have no value although the sensor is good.
 - **S7:** `CalibrationMode.AAPS`: a Libre 2 is calibrated in the factory and takes no calibration. Both tests are
   `@Ignore`d with that reason.
 - **S9:** what only a Libre 2 does has JVM tests only, no scenario: one sensor stores while two send
@@ -291,14 +292,24 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-27 (`:plugi
   `Libre2ManagerStoringTest`).
 - **`appKilledAndStartedAgain`, changed:** run 1 waits for the first frame. A value comes each minute, so the shared
   "end before the first live reading" leaves no time for that step.
-- **U1-U6 and C2, not met:** there is no screen test. `Libre2StatusStateTest` covers what the status shows, and
-  `Libre2ViewModelTest` the view model (which sensor is on which tab, and the scan).
-- **C1 and C3, not checked:** CircleCI and Codecov did not run on this PR. `Libre2ScenarioTest` has no time in
+- **U1-U6:** `Libre2UiTest` covers U1 with a new sensor and with one that runs already, U2, U4 (the driver log), U5 and
+  U6. The scan steps have buttons in place of NFC, so no test scans over real NFC. For U2 there is no "sync now": a
+  Libre 2 does not answer a request. U3 does not apply (see S7). No screen test covers a second sensor
+  (`Libre2ViewModelTest`: which sensor is on which tab) and the sensor states with a problem
+  (`Libre2StatusStateTest`: what the status shows).
+- **C2, not checked:** `Libre2UiTest` has no shard annotation, so shard C runs it. CircleCI does not run on a
+  PR from a fork, so its first run is the one after the merge. Last local run of `Libre2ScenarioTest`, its app restart
+  and `Libre2UiTest`: 2026-12-27, commit `477ee488c7`, API 31 with the screen size of CI, all passed.
+- **C1 and C3, not checked:** for the same reason. `Libre2ScenarioTest` has no time in
   `part_seconds`, and the coverage is not known.
 - **R1:** passed on 2026-12-27 with a real FreeStyle Libre 2 Plus (EU) sensor on a Pixel 8, with the Kotlin decoding and
   the link over `BleCentral` (commit `fd2c99aeba`): pairing, login and the first values. It needed a second pairing, see T2.
 - **R2, R3 and R5-R10:** reported as passed by the tester on 2026-12-27, with a real sensor on a Pixel 8 and the same
   commit (`fd2c99aeba`). R4 does not apply: a Libre 2 takes no calibration.
+- **R1, R6 and R9, to repeat:** five changes came after `fd2c99aeba`: a sensor past its wear time that still gives values,
+  a scan after its end, the alerts at the first pairing, and the text of the alerts. They have JVM tests, but no run with
+  a real sensor yet. Repeat the pairing (R1), an alert (R6) and a new pairing after the vendor app (R9), and scan a
+  sensor that has ended: its last value must not be stored again.
 - **Earlier run of R1-R10:** 2026-12-16, with a real FreeStyle Libre 2 Plus (EU) sensor, before the decoding was in
   Kotlin and before the link used `BleCentral`. "Sensor ends soon" was also checked on a real sensor in its last hour:
   after an app restart, the alert did not come again.

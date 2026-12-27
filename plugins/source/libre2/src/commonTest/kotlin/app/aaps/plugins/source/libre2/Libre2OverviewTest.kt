@@ -1,5 +1,6 @@
 package app.aaps.plugins.source.libre2
 
+import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmSecondSensor.Phase
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,6 +53,10 @@ class Libre2OverviewTest {
         assertNull(overview(sensor("A", DAY.toLong())).state.problemSinceMs)
         // A failed sensor has an alert of its own: it does not pass by itself.
         assertNull(overview(sensor("A", DAY.toLong(), state = 6, errorSince = 7)).state.problemSinceMs)
+        // Past its wear time it can give bad values too, until it counts as ended.
+        val worn = sensor("A", ageMinutes = 14L * DAY + 60, errorSince = 7)
+        assertEquals(7, overview(worn, storing = "A", lastGood = mapOf("A" to now - 60_000L)).state.problemSinceMs)
+        assertNull(overview(worn, storing = "A").state.problemSinceMs)
     }
 
     @Test
@@ -67,6 +72,41 @@ class Libre2OverviewTest {
         val new = sensor("NEW", 90)
         assertEquals(Phase.SETTLING, overview(old, new, storing = "OLD").state.secondSensor!!.phase)
         assertEquals(Phase.READY, overview(old, new, storing = "OLD", lastGood = mapOf("NEW" to now - 60_000L)).state.secondSensor!!.phase)
+    }
+
+    /** Past its wear time the old sensor is in use until its values stop. Until then the new one is the second. */
+    @Test
+    fun theNewSensorIsTheSecondOneWhileTheOldOneStillSends() {
+        val worn = sensor("OLD", ageMinutes = 14L * DAY + 60)
+        val new = sensor("NEW", 30, state = 2)
+        val sending = overview(worn, new, storing = "OLD", lastGood = mapOf("OLD" to now - 60_000L)).state
+        assertNull(sending.warmup)
+        assertEquals(Phase.WARMUP, sending.secondSensor!!.phase)
+
+        val stopped = overview(worn, new, storing = "OLD", lastGood = mapOf("OLD" to now - Libre2StoringSensor.SWITCH_AFTER_MS)).state
+        assertEquals(now + 30 * 60_000L, stopped.warmup!!.endsAtMs)
+        assertNull(stopped.secondSensor)
+    }
+
+    /** When no sensor sends anything, only the clock can take "ready" away. */
+    @Test
+    fun aSecondSensorThatGoesSilentIsNotReadyAnyMore() {
+        val old = sensor("OLD", ageMinutes = 13L * DAY)
+        val new = sensor("NEW", 90)
+        val lastGood = now - 60_000L
+        val next = overview(old, new, storing = "OLD", lastGood = mapOf("NEW" to lastGood)).nextChangeMs!!
+        assertEquals(lastGood + Libre2StoringSensor.SWITCH_AFTER_MS + 1, next)
+        assertEquals(Phase.SETTLING, libre2Overview(listOf(old, new), emptyMap(), Libre2StoringState("OLD", mapOf("NEW" to lastGood)), next).state.secondSensor!!.phase)
+    }
+
+    /** Past its wear time a sensor that still sends needs nothing on the overview. Its end comes with the clock. */
+    @Test
+    fun aSensorThatSendsPastItsWearTimeIsStillInUse() {
+        val worn = sensor("A", ageMinutes = 14L * DAY + 60)
+        val sending = overview(worn, storing = "A", lastGood = mapOf("A" to now))
+        assertNull(sending.attention)
+        assertEquals(now + Libre2StoringSensor.SWITCH_AFTER_MS, sending.nextChangeMs)
+        assertEquals(CgmAttention.NOT_PAIRED, overview(worn, storing = "A", lastGood = mapOf("A" to now - Libre2StoringSensor.SWITCH_AFTER_MS)).attention)
     }
 
     /** The old sensor can go on sending after the change. It is not a next sensor. */

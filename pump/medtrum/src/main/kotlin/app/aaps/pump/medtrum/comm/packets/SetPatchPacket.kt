@@ -7,9 +7,12 @@ import app.aaps.pump.medtrum.comm.enums.CommandType.SET_PATCH
 import app.aaps.pump.medtrum.extension.toByte
 import app.aaps.pump.medtrum.extension.toByteArray
 import dev.zacsweers.metro.Inject
-import kotlin.math.round
 
-class SetPatchPacket(injector: MetroMemberInjector) : MedtrumPacket(injector) {
+/**
+ * @param concentration the concentration of the insulin in the patch. The patch counts insulin in its
+ * own units: one patch unit is [concentration] × U.
+ */
+class SetPatchPacket(injector: MetroMemberInjector, private val concentration: Double) : MedtrumPacket(injector) {
 
     @Inject lateinit var medtrumPump: MedtrumPump
 
@@ -32,8 +35,9 @@ class SetPatchPacket(injector: MetroMemberInjector) : MedtrumPacket(injector) {
          */
 
         val alarmSetting: AlarmSetting = medtrumPump.desiredAlarmSetting
-        val hourlyMaxInsulin: Int = round(medtrumPump.desiredHourlyMaxInsulin / 0.05).toInt()
-        val dailyMaxInsulin: Int = round(medtrumPump.desiredDailyMaxInsulin / 0.05).toInt()
+        // The maximums are set in U. The patch counts them in patch units.
+        val hourlyMaxInsulin: Int = medtrumPump.maxInsulinSteps(medtrumPump.desiredHourlyMaxInsulin, concentration, medtrumPump.patchHourlyMaxLimit())
+        val dailyMaxInsulin: Int = medtrumPump.maxInsulinSteps(medtrumPump.desiredDailyMaxInsulin, concentration, medtrumPump.patchDailyMaxLimit())
         val patchExpiration: Byte = medtrumPump.desiredPatchExpiration.toByte()
         val autoSuspendEnable: Byte = 0
         val autoSuspendTime: Byte = 12 // Not sure why, but pump needs this

@@ -39,7 +39,9 @@ data class Libre2Sensor(
      */
     val errorSince: Long = 0,
     /** Phone time when the sensor refused the Bluetooth link, 0 while it is paired. Cleared by the next NFC pairing. */
-    val pairingLostAt: Long = 0
+    val pairingLostAt: Long = 0,
+    /** Phone time of the last NFC pairing, 0 when it is not known. The sensor said then that it runs. */
+    val pairedAt: Long = 0
 ) {
 
     val streamingEnabled: Boolean get() = address != null && (generation != 2 || provisioning?.size == 12)
@@ -73,7 +75,7 @@ data class Libre2Sensor(
             serial == other.serial && start == other.start && warmupMinutes == other.warmupMinutes && wearMinutes == other.wearMinutes &&
             address == other.address && enableCode == other.enableCode && unlockCount == other.unlockCount &&
             (provisioning?.contentEquals(other.provisioning) ?: (other.provisioning == null)) && sensorState == other.sensorState &&
-            errorSince == other.errorSince && pairingLostAt == other.pairingLostAt
+            errorSince == other.errorSince && pairingLostAt == other.pairingLostAt && pairedAt == other.pairedAt
 
     override fun hashCode(): Int = uid.contentHashCode() * 31 + start.hashCode()
 
@@ -161,7 +163,8 @@ class Libre2SensorStore(private val files: Libre2Files, private val config: Conf
             provisioning = p[PROVISIONING]?.decode(),
             sensorState = p.int(SENSOR_STATE, 0),
             errorSince = p[ERROR_SINCE]?.toLongOrNull() ?: 0,
-            pairingLostAt = p[PAIRING_LOST_AT]?.toLongOrNull() ?: 0
+            pairingLostAt = p[PAIRING_LOST_AT]?.toLongOrNull() ?: 0,
+            pairedAt = p[PAIRED_AT]?.toLongOrNull() ?: 0
         )
     }
 
@@ -181,6 +184,7 @@ class Libre2SensorStore(private val files: Libre2Files, private val config: Conf
         p[SENSOR_STATE] = sensor.sensorState.toString()
         p[ERROR_SINCE] = sensor.errorSince.toString()
         p[PAIRING_LOST_AT] = sensor.pairingLostAt.toString()
+        p[PAIRED_AT] = sensor.pairedAt.toString()
         files.write(sensorFile(sensor), p.toBytes())
     }
 
@@ -243,5 +247,6 @@ class Libre2SensorStore(private val files: Libre2Files, private val config: Conf
         private const val SENSOR_STATE = "sensor_state"
         private const val ERROR_SINCE = "error_since"
         private const val PAIRING_LOST_AT = "pairing_lost_at"
+        private const val PAIRED_AT = "paired_at"
     }
 }

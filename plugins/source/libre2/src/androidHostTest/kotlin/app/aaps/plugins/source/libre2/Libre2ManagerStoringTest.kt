@@ -17,11 +17,14 @@ import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Reader
 import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
+import app.aaps.plugins.source.libre2.nfc.NfcScan
 import app.aaps.plugins.source.libre2.platform.AndroidLibre2Files
 import app.aaps.plugins.source.libre2.ports.Libre2Algorithm
 import app.aaps.plugins.source.libre2.ports.Libre2HealthExport
 import app.aaps.plugins.source.libre2.ports.Libre2Link
 import app.aaps.plugins.source.libre2.ports.Libre2LinkFactory
+import app.aaps.plugins.source.libre2.ports.Libre2SensorReader
+import app.aaps.plugins.source.libre2.ports.Libre2Tag
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +60,9 @@ class Libre2ManagerStoringTest {
     @Volatile private var decodingFails = false
     @Volatile private var bluetoothOn = true
 
+    /** The last minute of the sensor, null while it runs. After it, each scan gives the records of this minute again. */
+    @Volatile private var lastMinute: Int? = null
+
     private val persistenceLayer: PersistenceLayer = mock {
         onBlocking { getBgReadingsDataFromTimeToTime(any(), any(), any()) } doAnswer { call ->
             val range = call.getArgument<Long>(0)..call.getArgument<Long>(1)
@@ -85,14 +91,29 @@ class Libre2ManagerStoringTest {
 
     private val algorithm = object : Libre2Algorithm {
         private val real = EmulatedLibre2Algorithm(emulator)
-        override fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result? =
-            if (decodingFails) null else real.processScan(info, fram, state, nowMillis, knownStart)
+        override fun processScan(info: ByteArray, fram: ByteArray, state: ByteArray?, nowMillis: Long, knownStart: Int): Libre2Result? {
+            val result = (if (decodingFails) null else real.processScan(info, fram, state, nowMillis, knownStart)) ?: return null
+            val last = lastMinute ?: return result
+            return with(result) {
+                Libre2Result(status, start, minute, glucose, quality, rateHundredths, rateQuality, trend, history, this.state, emulator.sensorMinute() - last)
+            }
+        }
 
         override fun processStream(uid: ByteArray, info: ByteArray, frame: ByteArray, state: ByteArray?, nowMillis: Long, plaintext: Boolean): Libre2Result? =
             if (decodingFails) null else real.processStream(uid, info, frame, state, nowMillis, plaintext)
 
         override fun streamingUnlockPayload(uid: ByteArray, info: ByteArray, enableCode: Int, count: Int): ByteArray =
             real.streamingUnlockPayload(uid, info, enableCode, count)
+    }
+
+    private val reader = object : Libre2SensorReader {
+        private val real = EmulatedLibre2Reader(emulator)
+        override suspend fun scan(tag: Libre2Tag, enableStreaming: Boolean, allowActivation: Boolean, nowMillis: Long): NfcScan {
+            val scan = real.scan(tag, enableStreaming, allowActivation, nowMillis)
+            val last = lastMinute ?: return scan
+            val fram = EmulatedLibre2Format.fram(scan.uid, last, ENDED)
+            return with(scan) { NfcScan(uid, info, generation, family, activationCommand, warmupMinutes, wearMinutes, fram, activated, streaming = null) }
+        }
     }
 
     private val alerts = mock<Alerts>()
@@ -113,7 +134,7 @@ class Libre2ManagerStoringTest {
             persistenceLayer = persistenceLayer,
             store = Libre2SensorStore(AndroidLibre2Files { dir }, mock<Config>()),
             alerts = alerts,
-            reader = EmulatedLibre2Reader(emulator),
+            reader = reader,
             linkFactory = linkFactory,
             algorithm = algorithm,
             bluetooth = { bluetoothOn },
@@ -275,6 +296,42 @@ class Libre2ManagerStoringTest {
         assertThat(inGap()).containsNoDuplicates()
     }
 
+    /** An ended sensor gives its last value in each scan. The loop must not get that old value as a new one. */
+    @Test
+    fun aScanAfterTheEndStoresNoOldValueAsNew() {
+        scan()
+        repeat(3) { nextFrame() }
+        val before = stored.toList()
+        val lastGood = manager.storingState.value.lastGood
+        lastMinute = emulator.sensorMinute()
+
+        repeat(2) {
+            now += 3 * 60 * minute
+            scan()
+        }
+        assertThat(stored).containsExactlyElementsIn(before)
+        assertThat(manager.storingState.value.lastGood).isEqualTo(lastGood)
+    }
+
+    /** The link was lost before the end. The scan fills the gap, and the last value has the time of the last minute. */
+    @Test
+    fun theLastValueOfAnEndedSensorHasItsOwnTime() {
+        scan()
+        now += 60 * minute
+        val end = now
+        lastMinute = emulator.sensorMinute()
+        now += 3 * 60 * minute
+        scan()
+        assertThat(stored.maxOf { it.timestamp }).isEqualTo(end)
+        assertThat(stored.map { emulatorMinute(it) }).containsNoDuplicates()
+
+        // The user deleted it. The next scan does not bring it back.
+        stored.removeAll { it.timestamp == end }
+        val left = stored.toList()
+        scan()
+        assertThat(stored).containsExactlyElementsIn(left)
+    }
+
     private fun emulatorMinute(value: GV): Int = ((value.timestamp - started()) / minute).toInt()
 
     @Test
@@ -310,5 +367,11 @@ class Libre2ManagerStoringTest {
         assertThat(asked.pair).isTrue()
         assertThat(asked.activate).isFalse()
         assertThat((scan() as Libre2ScanOutcome.Success).streaming).isTrue()
+    }
+
+    private companion object {
+
+        /** The sensor state after the last minute. */
+        const val ENDED = 4
     }
 }

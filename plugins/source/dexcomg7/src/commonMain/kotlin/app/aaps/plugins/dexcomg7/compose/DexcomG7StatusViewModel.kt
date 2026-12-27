@@ -74,7 +74,6 @@ class DexcomG7StatusViewModel(
         val presoakConnecting: Boolean,
         val presoakDriver: G7WarmupState?,
         val presoakSensor: DexcomG7SensorFacts,
-        val sensorInUseOut: Boolean,
     )
 
     init {
@@ -102,7 +101,6 @@ class DexcomG7StatusViewModel(
                     presoakConnecting = plugin.stagingConnecting(),
                     presoakDriver = plugin.stagingSensor(),
                     presoakSensor = plugin.stagingFacts(),
-                    sensorInUseOut = plugin.sensorInUseOut(),
                 ),
             )
             delay(DRIVER_REFRESH_MILLIS)
@@ -138,7 +136,6 @@ class DexcomG7StatusViewModel(
                     connecting = driver.presoakConnecting,
                     driver = driver.presoakDriver,
                     sensor = driver.presoakSensor,
-                    sensorInUseOut = driver.sensorInUseOut,
                 )
             },
             nowMs = driver.nowMs,

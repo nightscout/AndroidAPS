@@ -106,6 +106,19 @@ class Libre2StatusStateTest {
         assertFalse((id(Libre2Strings.libre2_reconnect) + "]") in failed.labels(), "${failed.labels()}")
     }
 
+    /** The banner must not say that the sensor has ended while its values still come. */
+    @Test
+    fun pastItsWearTimeASensorThatSendsIsAWarning() {
+        val state = build(input(ageMinutes = 14 * DAY + 60, lastGoodMinutes = 1))
+        assertTrue(state.statusBanner!!.text.startsWith(id(Libre2Strings.libre2_banner_overtime)), state.statusBanner!!.text)
+        assertEquals(StatusLevel.WARNING, state.statusBanner!!.level)
+        assertTrue(state.statusBanner!!.detail!!.startsWith(id(Libre2Strings.libre2_banner_overtime_until) + "time${start + (14 * DAY + 12 * 60) * 60_000L}"), state.statusBanner!!.detail!!)
+        assertContains(state.labels(), id(Libre2Strings.libre2_reconnect) + "]")
+
+        val silent = build(input(ageMinutes = 14 * DAY + 60, lastGoodMinutes = 10))
+        assertTrue(silent.statusBanner!!.text.startsWith(id(Libre2Strings.libre2_banner_ended)), silent.statusBanner!!.text)
+    }
+
     @Test
     fun bluetoothOffALostPairingAndABadSignalAreWarnings() {
         fun text(input: Libre2StatusInput) = build(input).statusBanner!!.also { assertEquals(StatusLevel.WARNING, it.level) }.text
@@ -163,6 +176,9 @@ class Libre2StatusStateTest {
         val new = input(ageMinutes = 30, serial = "NEW", state = 2, startSecs = 501_000_000L)
         assertEquals(new, Libre2StatusState.arrange(listOf(old, new), "OLD", false).main)
         assertEquals(old, Libre2StatusState.arrange(listOf(old), "OLD", false).main)
+        // While it still sends, AAPS stores its values, so it stays there.
+        val sending = input(ageMinutes = 14 * DAY, serial = "OLD", lastGoodMinutes = 1)
+        assertEquals(sending, Libre2StatusState.arrange(listOf(sending, new), "OLD", false).main)
         assertNull(Libre2StatusState.arrange(emptyList(), "REMOVED", false).main)
     }
 

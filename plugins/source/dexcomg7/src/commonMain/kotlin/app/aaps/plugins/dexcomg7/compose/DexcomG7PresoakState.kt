@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7.compose
 
 import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
@@ -10,7 +11,6 @@ import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.plugins.dexcomg7.DexcomG7Staging
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
-import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.warmup.G7WarmupClock
 
 /** What is known about the pre-soak sensor, read at one moment. There is none while no pre-soak sensor is started. */
@@ -25,33 +25,12 @@ data class DexcomG7PresoakInput(
     val driver: G7WarmupState? = null,
     /** What is stored about it, or null when the screen has not read it yet. */
     val sensor: DexcomG7SensorFacts? = null,
-    /** The sensor in use has failed or ended, so this one can take over at once, see [DexcomG7PromoteOffer.SENSOR_OUT]. */
-    val sensorInUseOut: Boolean = false,
 )
-
-/** Which switch button the Pre-soak tab offers. */
-enum class DexcomG7PromoteOffer {
-
-    /** The sensor is not ready and cannot be used early either. */
-    NONE,
-
-    /** The normal switch: the pre-soak is over. */
-    NORMAL,
-
-    /** The early way out, with its own warning: the sensor is proving itself right now. */
-    EARLY,
-
-    /**
-     * The sensor in use has failed or ended, so it gives the loop nothing. This one takes over at once, also while it
-     * warms up or has few readings, with its own warning.
-     */
-    SENSOR_OUT,
-}
 
 /** What the buttons of the Pre-soak tab do. */
 class DexcomG7PresoakActions(
-    /** Switch to this sensor. True for the early way out and for [DexcomG7PromoteOffer.SENSOR_OUT], which have a warning of their own. */
-    val onSwitch: (early: Boolean) -> Unit,
+    /** Switch to this sensor, the way it is offered: each has a text of its own to confirm. */
+    val onSwitch: (SwitchOffer) -> Unit,
     /** The same sensor with another code, after it has refused the one it got. */
     val onChangeCode: () -> Unit,
     val onCancel: () -> Unit,
@@ -60,7 +39,8 @@ class DexcomG7PresoakActions(
 /** What the Pre-soak tab draws: the shared pump overview, as the Status tab does. */
 data class DexcomG7PresoakView(
     val overview: PumpOverviewUiState,
-    val offer: DexcomG7PromoteOffer,
+    /** Whether and how the pre-soak sensor can take over now, or null when it cannot. */
+    val offer: SwitchOffer?,
     /** Keep the phone's screen on: the sensor has not answered yet, and Android can ask to pair. */
     val keepScreenOn: Boolean,
 )
@@ -70,12 +50,13 @@ object DexcomG7PresoakState {
 
     fun build(input: DexcomG7PresoakInput, bluetoothOff: Boolean, nowMs: Long, format: DexcomG7StatusFormat, actions: DexcomG7PresoakActions): DexcomG7PresoakView {
         val rh = format.rh
-        val offer = offer(input, nowMs)
-        val early = offer == DexcomG7PromoteOffer.EARLY || offer == DexcomG7PromoteOffer.SENSOR_OUT
+        val offer = input.second.switchOffer
         val label = when (offer) {
-            DexcomG7PromoteOffer.SENSOR_OUT,
-            DexcomG7PromoteOffer.EARLY      -> DexcomG7Strings.dexcom_g7_staging_promote_now
-            else                            -> DexcomG7Strings.dexcom_g7_staging_promote
+            SwitchOffer.SENSOR_OUT,
+            SwitchOffer.EARLY  -> DexcomG7Strings.dexcom_g7_staging_promote_now
+
+            SwitchOffer.NORMAL,
+            null               -> DexcomG7Strings.dexcom_g7_staging_promote
         }
         return DexcomG7PresoakView(
             overview = PumpOverviewUiState(
@@ -84,8 +65,8 @@ object DexcomG7PresoakState {
                 primaryActions = listOf(
                     ScreenAction(
                         label = rh.gs(label),
-                        enabled = offer != DexcomG7PromoteOffer.NONE,
-                        onClick = { actions.onSwitch(early) },
+                        enabled = offer != null,
+                        onClick = { offer?.let { actions.onSwitch(it) } },
                     ),
                 ),
                 managementActions = listOfNotNull(
@@ -99,28 +80,8 @@ object DexcomG7PresoakState {
         )
     }
 
-    /** Whether and how the pre-soak sensor can take over now. The same rules as the plugin uses to refuse the switch. */
-    fun offer(input: DexcomG7PresoakInput, nowMs: Long): DexcomG7PromoteOffer = when {
-        // A sensor that has failed or ended cannot come back. For up to thirty minutes after the
-        // failure its last reading is still fresh, so the checks below would still offer it.
-        isOver(input)                                     -> DexcomG7PromoteOffer.NONE
-        // The sensor in use gives the loop nothing any more: any pre-soak sensor that has not failed is better.
-        input.sensorInUseOut                              -> DexcomG7PromoteOffer.SENSOR_OUT
-        // A silent sensor must not be offered: it would drop the one that feeds the loop.
-        input.second.phase == CgmSecondSensor.Phase.READY -> if (isFresh(input, nowMs)) DexcomG7PromoteOffer.NORMAL else DexcomG7PromoteOffer.NONE
-        // Before the soak ends, from the first reading after the warm-up - see canPromoteEarly.
-        DexcomG7Staging.canPromoteEarly(
-            validEgvCount = input.second.readings ?: 0,
-            lastValueAtEpochMs = input.second.lastValueAtMs,
-            nowMs = nowMs,
-        )                                                 -> DexcomG7PromoteOffer.EARLY
-        else                                              -> DexcomG7PromoteOffer.NONE
-    }
-
     private fun isFresh(input: DexcomG7PresoakInput, nowMs: Long): Boolean =
         DexcomG7Staging.readingFreshForPromotion(input.second.lastValueAtMs, nowMs)
-
-    private fun isOver(input: DexcomG7PresoakInput): Boolean = input.driver?.let { G7CalibrationState.of(it) }?.failed() == true
 
     /** Only before the first answer: a sensor that has left the warm-up has its own text for a lost link. */
     private fun isConnecting(input: DexcomG7PresoakInput): Boolean = input.connecting && input.second.phase == CgmSecondSensor.Phase.WARMUP
@@ -226,9 +187,9 @@ object DexcomG7PresoakState {
 }
 
 /** The line about the pre-soak sensor on the Status tab, or null when there is nothing to do with it yet. */
-fun presoakLine(offer: DexcomG7PromoteOffer, sensorInUseStopped: Boolean): TextRef? = when {
-    offer == DexcomG7PromoteOffer.NORMAL                      -> DexcomG7Strings.dexcom_g7_presoak_ready_line
-    offer == DexcomG7PromoteOffer.EARLY && sensorInUseStopped -> DexcomG7Strings.dexcom_g7_presoak_early_line
-    offer == DexcomG7PromoteOffer.SENSOR_OUT                  -> DexcomG7Strings.dexcom_g7_presoak_sensor_out_line
-    else                                                      -> null
+fun presoakLine(offer: SwitchOffer?, sensorInUseStopped: Boolean): TextRef? = when (offer) {
+    SwitchOffer.NORMAL     -> DexcomG7Strings.dexcom_g7_presoak_ready_line
+    SwitchOffer.EARLY      -> DexcomG7Strings.dexcom_g7_presoak_early_line.takeIf { sensorInUseStopped }
+    SwitchOffer.SENSOR_OUT -> DexcomG7Strings.dexcom_g7_presoak_sensor_out_line
+    null                   -> null
 }

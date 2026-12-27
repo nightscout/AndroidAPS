@@ -56,6 +56,18 @@ class Libre2SignalCheckTest {
         assertTrue(check.onResult(bad(), warmup, fromScan = true))
     }
 
+    /** The next frames decide. Two of them can come for the same minute, so the scan must not count as a bad one. */
+    @Test
+    fun aBadScanThatPairsTheSensorSaysNothing() {
+        assertFalse(check.onResult(bad(), warmup, fromScan = true, justPaired = true))
+        assertFalse(check.onResult(bad(), warmup, fromScan = false))
+        assertFalse(check.onResult(bad(), warmup, fromScan = false))
+        assertTrue(check.onResult(bad(), warmup, fromScan = false))
+        // An error from before stays, and a good value counts.
+        assertTrue(check.onResult(bad(), warmup, fromScan = true, justPaired = true))
+        assertFalse(check.onResult(good(), warmup, fromScan = true, justPaired = true))
+    }
+
     @Test
     fun framesThatCannotBeDecodedAreBadOnes() {
         assertFalse(check.onUndecoded())

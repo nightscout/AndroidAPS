@@ -1,6 +1,7 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.PromotionRejectReason
 
 /**
  * Pure helpers + tunable constants for the Dexcom ONE+ dual-sensor (pre-soak / staging) feature.
@@ -129,10 +130,9 @@ internal object DexcomG7Staging {
     const val EARLY_MIN_VALID_EGV = 1
 
     /**
-     * May the user be OFFERED an early promotion — promoting the staging sensor before its soak ends?
+     * May the user promote the staging sensor early, before its soak ends?
      *
-     * This is only about showing the button and about the matching guard in the promote path. The
-     * sensor must have finished its warm-up ([EARLY_MIN_VALID_EGV] valid reading) and have a reading
+     * One of the rules of [switchRefusal]. The sensor must have finished its warm-up ([EARLY_MIN_VALID_EGV] valid reading) and have a reading
      * no older than [STAGING_MAX_EGV_AGE_MS], so a silent or dead sensor can never take over the loop.
      * It drops the 12 h soak and the [STAGING_MIN_VALID_EGV] readings, which are quality gates, not
      * safety ones. A sensor in use can fail with no word, and only send a reading now and then: the user
@@ -156,6 +156,72 @@ internal object DexcomG7Staging {
         if (lastValueAtEpochMs == null || lastValueAtEpochMs <= 0L) return false
         val age = nowMs - lastValueAtEpochMs
         return age in 0L until PROMOTION_MAX_READING_AGE_MS
+    }
+
+    /**
+     * What the rules of the switch look at, read at one moment.
+     *
+     * @param present there is a pre-soak sensor.
+     * @param failed the pre-soak sensor says that it has failed or that its session is over. It cannot come back.
+     * @param sensorInUseOut the sensor in use has failed or ended.
+     * @param phase the phase that the screens show.
+     * @param sessionStartMs start of the pre-soak sensor, read from its store (0 = unknown).
+     */
+    data class SwitchFacts(
+        val present: Boolean,
+        val failed: Boolean,
+        val sensorInUseOut: Boolean,
+        val phase: CgmSecondSensor.Phase?,
+        val sessionStartMs: Long,
+        val validEgvCount: Int,
+        val lastValueAtMs: Long?,
+    )
+
+    /**
+     * Why the pre-soak sensor must not replace the sensor in use now, or null when it may. SAFETY-CRITICAL: the only rules
+     * for the switch. The plugin refuses by them, and [switchOffer] offers by them, so no button promises what is refused.
+     *
+     * @param allowEarly the user knowingly gives up the soak.
+     * @param byAuto the automatic switch asks. Nobody looks at the sensor then, so it needs the full count of readings.
+     */
+    fun switchRefusal(facts: SwitchFacts, nowMs: Long, allowEarly: Boolean, byAuto: Boolean = false): PromotionRejectReason? {
+        if (!facts.present) return PromotionRejectReason.STAGING_ABSENT
+        // A sensor that says it has failed, or that its session is over, must never replace the one
+        // that feeds the loop: for up to thirty minutes after the failure its last reading is still
+        // fresh enough for the checks below. A problem the sensor can come back from (noise, a
+        // temporary problem) is not refused here; the reading checks below decide for it.
+        if (facts.failed) return PromotionRejectReason.STAGING_SENSOR_FAILED
+        // An early switch by the user needs only the end of the warm-up: one reading, see [canPromoteEarly].
+        val minReadings = if (allowEarly && !byAuto) EARLY_MIN_VALID_EGV else STAGING_MIN_VALID_EGV
+        if (!facts.sensorInUseOut && facts.validEgvCount < minReadings) return PromotionRejectReason.STAGING_NO_VALID_GLUCOSE
+        // The start comes from the store, not from the shown state: a stale start (e.g. cancel/restage)
+        // must never authorise an under-soaked promotion onto the loop.
+        if (facts.sessionStartMs <= 0L) return PromotionRejectReason.STAGING_NOT_SETTLED
+        // The sensor in use has failed or ended: it gives the loop no reading any more. The checks below
+        // protect a working sensor from a worse one, so here they only keep the loop without glucose.
+        // The pre-soak sensor may still warm up or have few readings: its readings then go to the loop
+        // when they come, as those of a new sensor started without a pre-soak do.
+        if (facts.sensorInUseOut) return null
+        if (allowEarly) {
+            // The evidence gates stay: the warm-up is over, and the last reading is recent — never a silent sensor.
+            if (!canPromoteEarly(facts.validEgvCount, facts.lastValueAtMs, nowMs)) return PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE
+        } else {
+            if (nowMs - facts.sessionStartMs < STAGING_MIN_SETTLE_MS) return PromotionRejectReason.STAGING_NOT_SETTLED
+            if (facts.phase != CgmSecondSensor.Phase.READY) return PromotionRejectReason.STAGING_NOT_SETTLED
+        }
+        // A silent pre-soak must not replace the sensor that feeds the loop. The card is recomputed
+        // from the clock, so READY can be true with no recent reading. Thirty minutes is the gate
+        // for every promotion, the button and the automatic switch alike.
+        if (!readingFreshForPromotion(facts.lastValueAtMs, nowMs)) return PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE
+        return null
+    }
+
+    /** How the user can switch to the pre-soak sensor now, or null when [switchRefusal] refuses it, the early way too. */
+    fun switchOffer(facts: SwitchFacts, nowMs: Long): CgmSecondSensor.SwitchOffer? = when {
+        switchRefusal(facts, nowMs, allowEarly = false) == null ->
+            if (facts.sensorInUseOut) CgmSecondSensor.SwitchOffer.SENSOR_OUT else CgmSecondSensor.SwitchOffer.NORMAL
+        switchRefusal(facts, nowMs, allowEarly = true) == null  -> CgmSecondSensor.SwitchOffer.EARLY
+        else                                                    -> null
     }
 
     /**

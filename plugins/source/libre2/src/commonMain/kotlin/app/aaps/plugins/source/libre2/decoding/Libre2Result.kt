@@ -17,7 +17,12 @@ class Libre2Result(
     val trend: Int,
     val history: List<HistoryPoint>,
     /** The new algorithm state. The next scan or frame of the same sensor needs it. */
-    val state: ByteArray
+    val state: ByteArray,
+    /**
+     * How many minutes ago [minute] was, for a scan of a sensor that makes no more records. Such a sensor gives its last
+     * value again in each scan. 0 while the sensor runs.
+     */
+    val minutesAfterEnd: Int = 0
 ) {
 
     class HistoryPoint(val minute: Int, val quality: Int, val glucose: Int) {

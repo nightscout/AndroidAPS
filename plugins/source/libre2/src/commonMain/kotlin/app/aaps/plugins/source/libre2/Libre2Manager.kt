@@ -201,7 +201,7 @@ class Libre2Manager(
 
     private val _storingState by lazy { MutableStateFlow(Libre2StoringState(kept.storing, kept.lastGood)) }
 
-    /** Which sensor stores its values, for the screen. Set by [saveLinks]. */
+    /** Which sensor stores its values, for the screen and the alerts. Set by [showStoring]. */
     val storingState: StateFlow<Libre2StoringState> by lazy { _storingState.asStateFlow() }
 
     /** See [libre2LifetimeHours]. */
@@ -373,13 +373,12 @@ class Libre2Manager(
     private fun applyAlerts(wanted: List<Libre2AlertRules.Wanted>) {
         val next = wanted.associateBy { it.key }
         (raised.keys - next.keys).forEach { key ->
-            // The key holds the full serial: log the kind and the masked serial, as the other lines do.
             val gone = raised.getValue(key)
-            Libre2Log.i("$SESSION: [${maskSerial(gone.serial)}] alert ${gone.kind.id} resolved")
+            Libre2Log.i("$SESSION: [${gone.shortSerial}] alert ${gone.kind.id} resolved")
             alerts.resolve(Libre2AlertKind.SOURCE, key)
         }
         next.values.filter { raised[it.key] != it }.forEach { alert ->
-            Libre2Log.i("$SESSION: [${maskSerial(alert.serial)}] alert ${alert.kind.id} raised since=${alert.raisedAt}")
+            Libre2Log.i("$SESSION: [${alert.shortSerial}] alert ${alert.kind.id} raised since=${alert.raisedAt}")
             alerts.raise(
                 Alert(
                     kind = alert.kind,
@@ -397,10 +396,11 @@ class Libre2Manager(
     }
 
     private fun textOf(alert: Libre2AlertRules.Wanted): TextRef = when (alert.kind) {
-        Libre2AlertKind.SENSOR_ENDING -> Libre2Strings.libre2_sensor_expiring.withArgs(alert.serial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
-        Libre2AlertKind.SENSOR_ENDED  -> Libre2Strings.libre2_sensor_expired.withArgs(alert.serial)
-        Libre2AlertKind.PAIRING_LOST  -> Libre2Strings.libre2_alert_pairing_lost_text.withArgs(alert.serial)
-        else                          -> Libre2Strings.libre2_alert_sensor_error_text.withArgs(alert.serial)
+        Libre2AlertKind.SENSOR_ENDING   -> Libre2Strings.libre2_sensor_expiring.withArgs(alert.shortSerial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
+        Libre2AlertKind.SENSOR_OVERTIME -> Libre2Strings.libre2_sensor_overtime.withArgs(alert.shortSerial, dateUtil.timeString(alert.endMillis ?: alert.raisedAt))
+        Libre2AlertKind.SENSOR_ENDED    -> Libre2Strings.libre2_sensor_expired.withArgs(alert.shortSerial)
+        Libre2AlertKind.PAIRING_LOST    -> Libre2Strings.libre2_alert_pairing_lost_text.withArgs(alert.shortSerial)
+        else                            -> Libre2Strings.libre2_alert_sensor_error_text.withArgs(alert.shortSerial)
     }
 
     /** Call under [mutex]. A stopped driver resolves all its alerts: nobody else could end them (acceptance A6). */
@@ -552,7 +552,8 @@ class Libre2Manager(
             sensorState = scan.sensorState,
             errorSince = old?.errorSince?.takeIf { it > 0 } ?: if (scan.sensorState == Libre2AlertRules.SENSOR_FAILURE) now else 0,
             // A new pairing ends the lost one.
-            pairingLostAt = if (streaming != null) 0 else old?.pairingLostAt ?: 0
+            pairingLostAt = if (streaming != null) 0 else old?.pairingLostAt ?: 0,
+            pairedAt = if (streaming != null) now else old?.pairedAt ?: 0
         )
 
         var result = algorithm.processScan(scan.info, scan.fram, store.loadState(updated), now, updated.start.toInt())
@@ -568,9 +569,14 @@ class Libre2Manager(
             store.saveState(updated, result.state)
             if (result.start > 0) updated = updated.copy(start = result.start)
         }
+        // Before the sensor is saved: the alerts are checked as soon as it is, and a sensor past its wear time with no good
+        // value has ended. The last value of an ended sensor is not a value of now.
+        if (result?.let(::storable) == true && result.minutesAfterEnd == 0) {
+            storing.onGoodValue(updated.serial, now)
+            showStoring()
+        }
         saveSensor(updated)
-        result?.let { scanned -> updateReadingError(updated, now) { it.onResult(scanned, updated.warmupMinutes, fromScan = true) } }
-        if (result?.let(::storable) == true) storing.onGoodValue(updated.serial, now)
+        result?.let { scanned -> updateReadingError(updated, now) { it.onResult(scanned, updated.warmupMinutes, fromScan = true, justPaired = streaming != null) } }
 
         val readings = result?.let { readingsOf(updated, it, fromScan = true, now) } ?: Libre2ReadingSet(emptyList(), null)
         if (streaming != null) closeLink(updated.serial)
@@ -688,17 +694,24 @@ class Libre2Manager(
     /** Call under [mutex]. The readings of [result], with the times of the sensor's clock (see [Libre2SensorTime]). */
     private fun readingsOf(sensor: Libre2Sensor, result: Libre2Result, fromScan: Boolean, now: Long): Libre2ReadingSet {
         if (result.status != 0) return Libre2ReadingSet(emptyList(), null)
-        val before = times[sensor.serial] ?: Libre2SensorTime.first(result.start, result.minute, now)
-        val time = before.seen(result.minute, now, fromScan)
+        val before = times[sensor.serial] ?: Libre2SensorTime.first(result.start, result.minute, now - result.minutesAfterEnd * 60_000L)
+        val time =
+            if (result.minutesAfterEnd > 0) before.seenAfterEnd(result.minute, now, result.minutesAfterEnd)
+            else before.seen(result.minute, now, fromScan)
         if (time.zero != before.zero)
             Libre2Log.d("$SESSION: [${maskSerial(sensor.serial)}] sensor clock corrected by ${time.zero - before.zero}ms at minute ${result.minute}")
         times[sensor.serial] = time
         return Libre2Readings.from(result, time)
     }
 
+    /** Call under [mutex]. Gives [storing] to the screen and to the alerts. */
+    private fun showStoring() {
+        _storingState.value = Libre2StoringState(storing.serial, storing.lastGoodValues)
+    }
+
     /** Call under [mutex]. Keeps [storing] and [times] for the next app start. A failed write is only logged. */
     private fun saveLinks() {
-        _storingState.value = Libre2StoringState(storing.serial, storing.lastGoodValues)
+        showStoring()
         try {
             store.saveLinks(
                 Libre2Links(storing.serial, storing.storingFrom, storing.lastGoodValues, times.toMap(), removedStarts.toMap(), endingNotified.toSet())
@@ -715,7 +728,8 @@ class Libre2Manager(
     private fun logResult(sensor: Libre2Sensor, result: Libre2Result, from: String) {
         val tag = "[${maskSerial(sensor.serial)}]"
         val details = "from=$from status=${result.status} minute=${result.minute} quality=${result.quality} " +
-            "trend=${result.trend} rate=${result.rate ?: "-"} rateQuality=${result.rateQuality} history=${result.history.size} start=${result.start}"
+            "trend=${result.trend} rate=${result.rate ?: "-"} rateQuality=${result.rateQuality} history=${result.history.size} start=${result.start}" +
+            if (result.minutesAfterEnd > 0) " afterEnd=${result.minutesAfterEnd}min" else ""
         when {
             result.minute < sensor.warmupMinutes -> Libre2Log.i("$WARMUP: $tag mgdl=${result.glucose} usable=${result.hasGlucose} warmup=${sensor.warmupMinutes}min $details")
             result.hasGlucose                    -> Libre2Log.i("$BG: $tag mgdl=${result.glucose} $details")
@@ -862,11 +876,13 @@ class Libre2Manager(
 
 /**
  * [CgmAttention.NOT_PAIRED] while no sensor can stream: none was scanned, its pairing was lost (an NFC scan pairs it
- * again), its wear time is over, or the scan said it has ended or failed. Then only a scan by the user brings readings
- * back.
+ * again), its wear time is over and it gives no more values, or the scan said it has ended or failed. Then only a scan by
+ * the user brings readings back. [lastGood] has the phone time of the last good value per serial.
  */
-internal fun libre2Attention(sensors: List<Libre2Sensor>, now: Long): CgmAttention? =
-    if (sensors.any { sensor -> sensor.streamingEnabled && sensor.sensorState in 1..3 && Libre2Expiry.endMillis(sensor)?.let { now >= it } != true }) null
+internal fun libre2Attention(sensors: List<Libre2Sensor>, lastGood: Map<String, Long>, now: Long): CgmAttention? =
+    if (sensors.any { sensor ->
+            sensor.streamingEnabled && sensor.sensorState in 1..3 && Libre2Expiry.endedMillis(sensor, lastGood[sensor.serial])?.let { now >= it } != true
+        }) null
     else CgmAttention.NOT_PAIRED
 
 private fun ByteArray.toHex(): String = toHexString()
