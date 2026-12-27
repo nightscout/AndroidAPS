@@ -616,7 +616,7 @@
     <string name="absolute">Absolute</string>
     <string name="waitingforpumpresult">Waiting for result</string>
     <string name="smb_shortname">SMB</string>
-    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">SMB not allowed now</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on, but the last loop run did not allow it, for example for a high temp target or a low predicted glucose">SMB not allowed now</string>
 
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g additional carbs required within %2$d minutes</string>
