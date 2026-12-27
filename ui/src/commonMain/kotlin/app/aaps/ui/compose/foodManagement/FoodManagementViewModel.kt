@@ -26,6 +26,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 // Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
 // unscoped so each screen gets its own.
@@ -52,9 +54,11 @@ class FoodManagementViewModel(
     private val rh: TextResolver,
     private val rxBus: RxBus,
     private val config: Config,
+    private val openFoodFactsClient: OpenFoodFactsClient,
 ) : ViewModel() {
 
     private val foodCalculator = FoodCalculator()
+    private var barcodeLookupJob: Job? = null
     private val _uiState = MutableStateFlow(FoodManagementUiState())
     val uiState: StateFlow<FoodManagementUiState> = _uiState.asStateFlow()
 
@@ -153,6 +157,8 @@ class FoodManagementViewModel(
     }
 
     fun openEditor(food: FD? = null) {
+        barcodeLookupJob?.cancel()
+        barcodeLookupJob = null
         if (food != null) {
             _uiState.update {
                 it.copy(
@@ -170,6 +176,7 @@ class FoodManagementViewModel(
                     editorEnergy = food.energy?.toString() ?: "",
                     editorEnergyKcal = food.energyKcal?.toString() ?: "",
                     editorSaveAttempted = false,
+                    barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
                     showEditor = true
                 )
             }
@@ -190,6 +197,7 @@ class FoodManagementViewModel(
                     editorEnergy = "",
                     editorEnergyKcal = "",
                     editorSaveAttempted = false,
+                    barcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
                     showEditor = true
                 )
             }
@@ -197,8 +205,75 @@ class FoodManagementViewModel(
     }
 
     fun closeEditor() {
-        _uiState.update { it.copy(showEditor = false) }
+        barcodeLookupJob?.cancel()
+        barcodeLookupJob = null
+        _uiState.update { it.copy(showEditor = false, barcodeLookupStatus = FoodBarcodeLookupStatus.Idle) }
     }
+
+    internal fun onBarcodeScanEvent(event: FoodBarcodeScanEvent) {
+        when (event) {
+            FoodBarcodeScanEvent.Cancelled -> _uiState.update { it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.Idle) }
+            is FoodBarcodeScanEvent.Failed -> {
+                aapsLogger.error(LTag.UI, "Barcode scanner failed", event.cause)
+                _uiState.update { it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.ScannerFailed) }
+            }
+            is FoodBarcodeScanEvent.Scanned -> lookupFoodByBarcode(event.barcode)
+        }
+    }
+
+    private fun lookupFoodByBarcode(barcode: String) {
+        val state = uiState.value
+        if (!state.showEditor || state.editorFood != null || !state.editAllowed || state.isSaving) return
+
+        val code = barcode.trim()
+        barcodeLookupJob?.cancel()
+        aapsLogger.info(LTag.HTTP, "Open Food Facts lookup started for barcode=$code")
+        barcodeLookupJob = viewModelScope.launch {
+            _uiState.update { it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.Loading) }
+            when (val result = openFoodFactsClient.findByBarcode(code)) {
+                is OpenFoodFactsResult.Found -> {
+                    aapsLogger.info(LTag.HTTP, "Open Food Facts product found")
+                    _uiState.update { current ->
+                        if (!current.showEditor || current.editorFood != null) return@update current
+                        current.copy(
+                            editorName = result.product.name ?: current.editorName,
+                            editorBrand = result.product.brand ?: current.editorBrand,
+                            editorCarbs = result.product.carbs.editorValue() ?: current.editorCarbs,
+                            editorSugars = result.product.sugars.editorValue() ?: current.editorSugars,
+                            editorFat = result.product.fat.editorValue() ?: current.editorFat,
+                            editorProtein = result.product.protein.editorValue() ?: current.editorProtein,
+                            editorEnergy = result.product.energy.editorValue() ?: current.editorEnergy,
+                            editorEnergyKcal = result.product.energyKcal.editorValue() ?: current.editorEnergyKcal,
+                            barcodeLookupStatus = FoodBarcodeLookupStatus.Idle
+                        )
+                    }
+                }
+
+                OpenFoodFactsResult.NotFound -> {
+                    aapsLogger.info(LTag.HTTP, "Open Food Facts product not found")
+                    _uiState.update {
+                        if (it.showEditor && it.editorFood == null) it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.NotFound) else it
+                    }
+                }
+
+                OpenFoodFactsResult.NoData -> {
+                    aapsLogger.info(LTag.HTTP, "Open Food Facts product found without importable food data")
+                    _uiState.update {
+                        if (it.showEditor && it.editorFood == null) it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.NoData) else it
+                    }
+                }
+
+                is OpenFoodFactsResult.Failed -> {
+                    aapsLogger.error(LTag.HTTP, "Open Food Facts lookup failed: ${result.diagnostic}")
+                    _uiState.update {
+                        if (it.showEditor && it.editorFood == null) it.copy(barcodeLookupStatus = FoodBarcodeLookupStatus.LookupFailed) else it
+                    }
+                }
+            }
+        }
+    }
+
+    private fun Double?.editorValue(): String? = this?.roundToInt()?.toString()
 
     fun updateEditorName(v: String) = _uiState.update { it.copy(editorName = v) }
     fun updateEditorBrand(v: String) = _uiState.update { it.copy(editorBrand = v) }
@@ -365,6 +440,7 @@ data class FoodManagementUiState(
     val editorEnergy: String = "",
     val editorEnergyKcal: String = "",
     val editorSaveAttempted: Boolean = false,
+    val barcodeLookupStatus: FoodBarcodeLookupStatus = FoodBarcodeLookupStatus.Idle,
     val isSaving: Boolean = false,
     // Whether food can be changed here, and why not (null when it can). Closed until the state is known.
     val editAllowed: Boolean = false,
@@ -375,3 +451,12 @@ data class FoodManagementUiState(
     val calculatorEntries: List<FoodCalculatorEntry> = emptyList(),
     val calculatorTotal: Int = 0,
 )
+
+enum class FoodBarcodeLookupStatus {
+    Idle,
+    Loading,
+    NotFound,
+    NoData,
+    LookupFailed,
+    ScannerFailed
+}

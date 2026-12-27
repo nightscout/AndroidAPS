@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
@@ -47,6 +48,7 @@ internal class FoodManagementViewModelTest {
     @Mock private lateinit var rh: TextResolver
     @Mock private lateinit var rxBus: RxBus
     @Mock private lateinit var config: Config
+    @Mock private lateinit var openFoodFactsClient: OpenFoodFactsClient
 
     private val dispatcher = StandardTestDispatcher()
     private val paired = MutableStateFlow(true)
@@ -79,7 +81,16 @@ internal class FoodManagementViewModelTest {
 
     private fun build(client: Boolean): FoodManagementViewModel {
         whenever(config.AAPSCLIENT).thenReturn(client)
-        return FoodManagementViewModel(persistenceLayer, aapsLogger, batchExecutor, nsClient, rh, rxBus, config).also { sut = it }
+        return FoodManagementViewModel(
+            persistenceLayer,
+            aapsLogger,
+            batchExecutor,
+            nsClient,
+            rh,
+            rxBus,
+            config,
+            openFoodFactsClient
+        ).also { sut = it }
     }
 
     private fun runPending() = dispatcher.scheduler.advanceUntilIdle()
@@ -164,6 +175,100 @@ internal class FoodManagementViewModelTest {
         assertThat(state.editorUnit).isEqualTo("g")
         assertThat(state.editorPortion).isEqualTo("100")
         assertThat(state.editorSaveAttempted).isFalse()
+    }
+
+    @Test
+    fun `scanned product fills available food fields and keeps fields missing from the result`() = runBlocking<Unit> {
+        whenever(openFoodFactsClient.findByBarcode("12345678")).thenReturn(
+            OpenFoodFactsResult.Found(
+                OpenFoodFactsProduct(
+                    name = "Oat drink",
+                    brand = null,
+                    carbs = 6.7,
+                    sugars = null,
+                    fat = 1.4,
+                    protein = null,
+                    energy = 180.0,
+                    energyKcal = null
+                )
+            )
+        )
+        build(client = false)
+        runPending()
+        sut.openEditor()
+        sut.updateEditorBrand("User brand")
+        sut.updateEditorSugars("2")
+
+        sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Scanned("12345678"))
+        runPending()
+
+        val state = sut.uiState.value
+        assertThat(state.editorName).isEqualTo("Oat drink")
+        assertThat(state.editorBrand).isEqualTo("User brand")
+        assertThat(state.editorCarbs).isEqualTo("7")
+        assertThat(state.editorSugars).isEqualTo("2")
+        assertThat(state.editorFat).isEqualTo("1")
+        assertThat(state.editorProtein).isEmpty()
+        assertThat(state.editorEnergy).isEqualTo("180")
+        assertThat(state.editorEnergyKcal).isEmpty()
+        assertThat(state.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.Idle)
+        verify(aapsLogger).info(LTag.HTTP, "Open Food Facts lookup started for barcode=12345678")
+        verify(aapsLogger).info(LTag.HTTP, "Open Food Facts product found")
+    }
+
+    @Test
+    fun `logs Open Food Facts request failure details`() = runBlocking<Unit> {
+        whenever(openFoodFactsClient.findByBarcode("12345678"))
+            .thenReturn(OpenFoodFactsResult.Failed("http_status=503"))
+        build(client = false)
+        runPending()
+        sut.openEditor()
+
+        sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Scanned("12345678"))
+        runPending()
+
+        assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.LookupFailed)
+        verify(aapsLogger).info(LTag.HTTP, "Open Food Facts lookup started for barcode=12345678")
+        verify(aapsLogger).error(LTag.HTTP, "Open Food Facts lookup failed: http_status=503")
+    }
+
+    @Test
+    fun `shows guidance when the product has no food data`() = runBlocking<Unit> {
+        whenever(openFoodFactsClient.findByBarcode("4840022006569"))
+            .thenReturn(OpenFoodFactsResult.NoData)
+        build(client = false)
+        runPending()
+        sut.openEditor()
+
+        sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Scanned("4840022006569"))
+        runPending()
+
+        assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.NoData)
+        verify(aapsLogger).info(LTag.HTTP, "Open Food Facts product found without importable food data")
+    }
+
+    @Test
+    fun `barcode lookup is ignored when the editor is editing an existing food`() = runBlocking<Unit> {
+        build(client = false)
+        runPending()
+        sut.openEditor(FD(id = 3, name = "Oat drink", portion = 100.0, carbs = 6))
+
+        sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Scanned("12345678"))
+        runPending()
+
+        verify(openFoodFactsClient, never()).findByBarcode(any())
+    }
+
+    @Test
+    fun `scanner failure is shown in editor state`() {
+        build(client = false)
+        val error = IllegalStateException("scanner unavailable")
+
+        sut.openEditor()
+        sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Failed(error))
+
+        assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.ScannerFailed)
+        verify(aapsLogger).error(LTag.UI, "Barcode scanner failed", error)
     }
 
     @Test

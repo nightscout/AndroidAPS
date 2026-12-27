@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,11 +39,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -49,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.FD
 import app.aaps.core.interfaces.InterfacesStrings
@@ -60,6 +67,7 @@ import app.aaps.core.ui.compose.consumeOverscroll
 import app.aaps.core.ui.compose.dialogs.RecordRemovalDialog
 import app.aaps.core.ui.compose.icons.IcCalculator
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.ui.UiStrings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -68,6 +76,7 @@ fun FoodManagementScreen(
     onNavigateBack: () -> Unit,
     onNavigateToWizard: (carbs: Int, name: String) -> Unit = { _, _ -> },
 ) {
+    var showBarcodeScanner by remember { mutableStateOf(false) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val filteredFoods by viewModel.filteredFoods.collectAsStateWithLifecycle()
     val filteredSubCategories by viewModel.filteredSubCategories.collectAsStateWithLifecycle()
@@ -228,9 +237,26 @@ fun FoodManagementScreen(
                     onDelete = if (state.editorFood != null) {
                         { focusManager.clearFocus(); viewModel.deleteAndCloseEditor() }
                     } else null,
+                    onFindByBarcode = {
+                        viewModel.onBarcodeScanEvent(FoodBarcodeScanEvent.Cancelled)
+                        showBarcodeScanner = true
+                    },
                     isEditing = state.editorFood != null
                 )
             }
+        }
+
+        if (showBarcodeScanner) {
+            FoodBarcodeScannerDialog(
+                onDismiss = {
+                    showBarcodeScanner = false
+                    viewModel.onBarcodeScanEvent(FoodBarcodeScanEvent.Cancelled)
+                },
+                onEvent = { event ->
+                    showBarcodeScanner = false
+                    if (event !is FoodBarcodeScanEvent.Cancelled) viewModel.onBarcodeScanEvent(event)
+                }
+            )
         }
 
         if (state.showCalculator) {
@@ -357,6 +383,7 @@ internal fun FoodEditorContent(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
+    onFindByBarcode: () -> Unit = {},
     isEditing: Boolean,
 ) {
     Column(
@@ -485,20 +512,57 @@ internal fun FoodEditorContent(
 
         Spacer(Modifier.height(AapsSpacing.medium))
 
+        if (state.barcodeLookupStatus != FoodBarcodeLookupStatus.Idle) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (state.barcodeLookupStatus == FoodBarcodeLookupStatus.Loading) {
+                    CircularProgressIndicator(modifier = Modifier.size(AapsSpacing.chipIconSize))
+                }
+                val message = when (state.barcodeLookupStatus) {
+                    FoodBarcodeLookupStatus.Idle -> null
+                    FoodBarcodeLookupStatus.Loading -> UiStrings.barcode_lookup_loading
+                    FoodBarcodeLookupStatus.NotFound -> UiStrings.barcode_lookup_not_found
+                    FoodBarcodeLookupStatus.NoData -> UiStrings.barcode_lookup_no_data
+                    FoodBarcodeLookupStatus.LookupFailed -> UiStrings.barcode_lookup_failed
+                    FoodBarcodeLookupStatus.ScannerFailed -> UiStrings.barcode_scanner_failed
+                }
+                message?.let {
+                    Text(
+                        text = stringResource(it),
+                        color = when (state.barcodeLookupStatus) {
+                            FoodBarcodeLookupStatus.Loading, FoodBarcodeLookupStatus.NoData -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> MaterialTheme.colorScheme.error
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onDelete != null) {
+            if (isEditing && onDelete != null) {
                 TextButton(onClick = onDelete) {
                     Text(
                         stringResource(CoreUiStrings.delete),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-            } else {
+            } else if (isEditing) {
                 Spacer(Modifier.width(AapsSpacing.extraSmall))
+            } else {
+                TextButton(
+                    enabled = state.barcodeLookupStatus != FoodBarcodeLookupStatus.Loading && !state.isSaving,
+                    onClick = onFindByBarcode
+                ) {
+                    Text(stringResource(UiStrings.find_food_by_barcode))
+                }
             }
             Row {
                 TextButton(onClick = onCancel) {
@@ -510,6 +574,44 @@ internal fun FoodEditorContent(
                     enabled = !state.isSaving && (!state.editorSaveAttempted || state.editorName.isNotBlank())
                 ) {
                     Text(stringResource(CoreUiStrings.save))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoodBarcodeScannerDialog(
+    onDismiss: () -> Unit,
+    onEvent: (FoodBarcodeScanEvent) -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = AapsSpacing.medium,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(AapsSpacing.large),
+                verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)
+            ) {
+                Text(stringResource(UiStrings.barcode_scanner_title), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = stringResource(UiStrings.barcode_scanner_instructions),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FoodBarcodeScanner(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 480.dp)
+                        .height(320.dp),
+                    onEvent = onEvent
+                )
+                Button(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(CoreUiStrings.cancel))
                 }
             }
         }

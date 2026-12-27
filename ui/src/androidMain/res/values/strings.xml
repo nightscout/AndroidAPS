@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="find_food_by_barcode">Import by barcode</string>
+    <string name="barcode_lookup_loading">Looking up product</string>
+    <string name="barcode_lookup_not_found">No food product was found for this barcode.</string>
+    <string name="barcode_lookup_no_data">This product exists in Open Food Facts, but it has no name or nutrition data. Enter the food details manually.</string>
+    <string name="barcode_lookup_failed">Could not look up the product. Check your connection and try again.</string>
+    <string name="barcode_scanner_failed">The barcode scanner could not start. Check camera access and try again.</string>
+    <string name="barcode_scanner_title">Scan food barcode</string>
+    <string name="barcode_scanner_instructions">Hold the barcode inside the camera view.</string>
+    <string name="barcode_camera_permission_denied">Camera access is needed to scan a food barcode.</string>
+    <string name="barcode_camera_retry">Allow camera access</string>
+    <string name="barcode_scanner_unsupported">Barcode scanning is available on Android only.</string>
+
     <string name="cancel_action_with_details" comment="%1$s=the word Cancel, %2$s=the active item being cancelled (e.g. a running temp basal or extended bolus description). Example: 'Cancel 150% 30min'">%1$s %2$s</string>
     <string name="no_temp_basal_running">No temp basal running</string>
     <string name="start_activity_tt">Start Activity TT</string>
