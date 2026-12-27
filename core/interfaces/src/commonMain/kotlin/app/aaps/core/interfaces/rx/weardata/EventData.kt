@@ -480,7 +480,10 @@ sealed class EventData : Event() {
         // The most the pump can measure (a patch pump, as a pod: 50 U), so the watch measures its reservoir bar
         // against it; -1 = not known (not a patch pump, or an older sender). Above it, reservoir is that limit and
         // reservoirString reads "50+ U" as on the phone.
-        val reservoirRangeMax: Double = -1.0
+        val reservoirRangeMax: Double = -1.0,
+        // The full length (ms) of the active temp target, so the watch can draw how much of its time is left;
+        // -1 = no temp target, or an older sender.
+        val tempTargetTotalDuration: Long = -1L
     ) : EventData(), EventDataSet
 
     @Serializable

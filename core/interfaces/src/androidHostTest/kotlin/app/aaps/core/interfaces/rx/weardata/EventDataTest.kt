@@ -346,6 +346,23 @@ class EventDataTest {
     }
 
     @Test
+    fun statusFromOlderPeerHasNoTempTargetLength() {
+        // A phone older than the field sends Status without it. The watch then knows no full length, and draws
+        // no share of the temp target's time.
+        val status = EventData.Status(
+            dataset = 0, externalStatus = "st", iobSum = "1", iobDetail = "2", cob = "3", currentBasal = "4",
+            battery = "5", rigBattery = "6", openApsStatus = 7L, bgi = "8", batteryLevel = 9, patientName = "p",
+            tempTarget = "t", tempTargetLevel = 1, tempTargetDuration = 10L, reservoirString = "r",
+            reservoir = 11.0, reservoirLevel = 0, tempTargetTotalDuration = 3_600_000L
+        )
+        assertThat((EventData.deserialize(status.serialize()) as EventData.Status).tempTargetTotalDuration).isEqualTo(3_600_000L)
+        val legacyJson = status.serialize().replaceFirst(",\"tempTargetTotalDuration\":3600000", "")
+        assertThat(legacyJson).doesNotContain("tempTargetTotalDuration")
+        val restored = EventData.deserialize(legacyJson) as EventData.Status
+        assertThat(restored.tempTargetTotalDuration).isEqualTo(-1L)
+    }
+
+    @Test
     fun wizardPreCheckFromAWatchWithoutTheMealTypeIsBread() {
         // The meal type came later. A watch from before sends no carbsType, and the default is bread, which
         // is what every wizard entry was before: all carbs now, no eCarbs. The default is not written on the

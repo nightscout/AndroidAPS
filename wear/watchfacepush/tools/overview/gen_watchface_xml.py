@@ -58,13 +58,17 @@ NOW_X, NOW_Y = (FACE - NOW_W) // 2, 385
 # above its top end and the value along the edge under its bottom end. Angles clockwise from 12 o'clock, as Watch
 # Face Format counts them. A little shorter and thinner than the bars of Samsung's faces: the arc 32° long around
 # 3 and 9 o'clock (right 69° to 101°, left 259° to 291°) and 16 px thick, its outer side 215.5 px from the centre.
-# The icon and the value are close to its ends.
+# The icon and the value are close to its ends. A complication with a title (the target complication with a temp
+# target: the time that is left) shows the title in the place of the icon, along the edge as the value.
 BAR_R, BAR_THICK = 207.5, 16
 RIGHT_BAR, LEFT_BAR = (69, 101), (259, 291)
 # The icon's outer side 220 px from the centre, 5 px inside the screen: further out a round screen cuts it
 BAR_ICON, BAR_ICON_R, BAR_ICON_GAP = 24, 208, 8.5
 BAR_TEXT_R, BAR_TEXT_SPAN, BAR_TEXT_GAP = 208, 36, 5.5
-# The tap area: a band along the edge from the icon to the end of the value, so it takes no taps from IOB and COB
+# The room for the title over the bar: it ends before the time at the top of the face
+BAR_TITLE_SPAN = 30
+# The tap area: a band along the edge from the icon or the title to the end of the value, so it takes no taps from
+# IOB and COB
 BAR_TAP_THICK = 56
 BAR_TRACK = "#ff262626"
 BAR_FILL = "#ffbdbdbd"
@@ -294,42 +298,58 @@ def side_bar_arc(bottom, top, share):
                 </PartDraw>'''
 
 
+def edge_text(arc, expression, indent):
+    """A text along the edge, on the circle of the side bars. [arc] is where it starts and ends, and its direction."""
+    pad = " " * indent
+    return f'''{pad}<PartText x="0" y="0" width="{FACE}" height="{FACE}">
+{pad}    <TextCircular centerX="{CX}" centerY="{FACE // 2}" width="{2 * BAR_TEXT_R}" height="{2 * BAR_TEXT_R}" {arc} ellipsis="TRUE">
+{pad}        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="{BAR_TEXT}">
+{pad}            <Template>%s<Parameter expression="{expression}" /></Template>
+{pad}        </Font>
+{pad}    </TextCircular>
+{pad}</PartText>'''
+
+
 def side_slot(slot_id, name, display, bar, left, policy):
-    """A side bar at the edge: the arc for a value with a range, the icon over it, the value along the edge under it.
-    The slot covers the face, so the arc and the text can use the face's centre. Hidden in ambient mode."""
+    """A side bar at the edge: the arc for a value with a range, the icon or the title over it, the value along the
+    edge under it. The slot covers the face, so the arc and the texts can use the face's centre. Hidden in ambient
+    mode."""
     a0, a1 = bar
+    over = max(2 * BAR_ICON_GAP, BAR_TEXT_GAP + BAR_TITLE_SPAN)
     if left:
         bottom, top = a0, a1
         icon_at = top + BAR_ICON_GAP
         # Counter-clockwise as text on the lower half of a circle, so the letters stand upright: read from the top
         # down on this side. Clockwise would set them on their heads here.
         text_arc = f'startAngle="{bottom - BAR_TEXT_GAP}" endAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" direction="COUNTER_CLOCKWISE" align="START"'
-        tap = f'startAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" endAngle="{top + 2 * BAR_ICON_GAP}"'
+        # The title is on the upper half of the circle, where clockwise text stands upright: read from the bar up
+        title_arc = f'startAngle="{top + BAR_TEXT_GAP}" endAngle="{top + BAR_TEXT_GAP + BAR_TITLE_SPAN}" direction="CLOCKWISE" align="START"'
+        tap = f'startAngle="{bottom - BAR_TEXT_GAP - BAR_TEXT_SPAN}" endAngle="{top + over}"'
     else:
         bottom, top = a1, a0
         icon_at = top - BAR_ICON_GAP
         # Read from the bottom up: counter-clockwise on the right side. The text runs toward the bar, so it is
         # aligned to its end: a short value then stands right under the bar, not at the far end of its room.
         text_arc = f'startAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}" endAngle="{bottom + BAR_TEXT_GAP}" direction="COUNTER_CLOCKWISE" align="END"'
-        tap = f'startAngle="{top - 2 * BAR_ICON_GAP}" endAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}"'
+        # Read down to the bar, and aligned to that end as the value is
+        title_arc = f'startAngle="{top - BAR_TEXT_GAP - BAR_TITLE_SPAN}" endAngle="{top - BAR_TEXT_GAP}" direction="CLOCKWISE" align="END"'
+        tap = f'startAngle="{top - over}" endAngle="{bottom + BAR_TEXT_GAP + BAR_TEXT_SPAN}"'
     ix, iy = polar(BAR_ICON_R, icon_at)
     body = f'''                <Condition>
                     <Expressions>
+                        <Expression name="hasTitle"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
                         <Expression name="hasIcon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
                     </Expressions>
+                    <Compare expression="hasTitle">
+{edge_text(title_arc, "[COMPLICATION.TITLE]", 24)}
+                    </Compare>
                     <Compare expression="hasIcon">
                         <PartImage x="{round(ix - BAR_ICON / 2)}" y="{round(iy - BAR_ICON / 2)}" width="{BAR_ICON}" height="{BAR_ICON}" tintColor="{BAR_ICON_COLOR}">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Compare>
                 </Condition>
-                <PartText x="0" y="0" width="{FACE}" height="{FACE}">
-                    <TextCircular centerX="{CX}" centerY="{FACE // 2}" width="{2 * BAR_TEXT_R}" height="{2 * BAR_TEXT_R}" {text_arc} ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="21" weight="MEDIUM" slant="NORMAL" color="{BAR_TEXT}">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
-                        </Font>
-                    </TextCircular>
-                </PartText>'''
+{edge_text(text_arc, "[COMPLICATION.TEXT]", 16)}'''
     return f'''        <ComplicationSlot
             name="{name}"
             slotId="{slot_id}"
