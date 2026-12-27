@@ -55,6 +55,23 @@ class Libre2SensorTimeTest {
         }
     }
 
+    /** The sensor clock is not exact, so the last minute can look some minutes older or newer than it is. */
+    @Test
+    fun aScanAfterTheEndKeepsTheTimesOfTheSensor() {
+        val time = Libre2SensorTime(zero, late = 1)
+        for (off in listOf(-7, 0, 7)) assertEquals(time, time.seenAfterEnd(100, zero + (100 + 600 + off) * minute, 600))
+    }
+
+    /** The phone clock was changed. The last minute must not come near the time of the scan, and not after it. */
+    @Test
+    fun aScanAfterTheEndDoesNotMakeTheLastMinuteNew() {
+        val time = Libre2SensorTime(zero, late = 1)
+        for (now in listOf(zero + 100 * minute, zero + 5_000 * minute))
+            assertEquals(now - 600 * minute, time.seenAfterEnd(100, now, 600).timeOf(100))
+        val now = zero + 99 * minute
+        assertEquals(now - 5 * minute, time.seenAfterEnd(100, now, 5).timeOf(100))
+    }
+
     /** After a day without a link, or when the phone clock was changed. */
     @Test
     fun aBigDifferenceIsCorrectedAtOnce() {

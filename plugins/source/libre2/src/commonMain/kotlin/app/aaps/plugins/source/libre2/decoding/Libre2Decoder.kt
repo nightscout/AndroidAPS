@@ -127,7 +127,8 @@ object Libre2Decoder : Libre2Algorithm {
             trend = s.i32(at + Libre2State.RESULT_ARROW),
             history = state.reportedHistory().take(s.u16(at + Libre2State.RESULT_HISTORY_COUNT))
                 .map { Libre2Result.HistoryPoint(it.minute, it.quality, it.glucose) },
-            state = state.toBytes()
+            state = state.toBytes(),
+            minutesAfterEnd = s.u16(at + Libre2State.RESULT_MINUTES_AFTER_END)
         )
     }
 

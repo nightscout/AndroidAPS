@@ -38,6 +38,16 @@ data class Libre2SensorTime(val zero: Long, val late: Int = 0, val done: Set<Int
         }
     }
 
+    /**
+     * For a scan after the last minute of the sensor: [minute] was over [minutesAfterEnd] minutes before [now]. The times
+     * stay when they fit that, because the stored values have them, and the clock of the sensor is not exact.
+     */
+    fun seenAfterEnd(minute: Int, now: Long, minutesAfterEnd: Int): Libre2SensorTime {
+        val over = now - minutesAfterEnd * MINUTE_MS
+        return if (timeOf(minute) <= now && abs(timeOf(minute) - over) <= MAX_END_DRIFT_MS) this
+        else copy(zero = over - minute * MINUTE_MS, late = 0)
+    }
+
     /** Marks the quarter hours of [history] as handled, and the one next to the stored minute [stored]. */
     fun handled(history: List<Int>, stored: Int?): Libre2SensorTime {
         val near = stored?.let { (it + QUARTER / 2) / QUARTER * QUARTER }?.takeIf { abs(it - stored) <= NEAR_MINUTES }
@@ -76,6 +86,9 @@ data class Libre2SensorTime(val zero: Long, val late: Int = 0, val done: Set<Int
         const val MAX_BEHIND_MS = 120_000L
 
         const val LATE_IN_ROW = 3
+
+        /** A sensor clock that is 1% wrong is off by 7 minutes after 12 hours. */
+        const val MAX_END_DRIFT_MS = 10 * MINUTE_MS
 
         /**
          * The first value of a sensor: the time from the sensor [start] (algorithm seconds) when it fits the phone clock,

@@ -569,7 +569,8 @@ class Libre2Manager(
         }
         saveSensor(updated)
         result?.let { scanned -> updateReadingError(updated, now) { it.onResult(scanned, updated.warmupMinutes, fromScan = true) } }
-        if (result?.let(::storable) == true) storing.onGoodValue(updated.serial, now)
+        // The last value of an ended sensor is not a value of now.
+        if (result?.let(::storable) == true && result.minutesAfterEnd == 0) storing.onGoodValue(updated.serial, now)
 
         val readings = result?.let { readingsOf(updated, it, fromScan = true, now) } ?: Libre2ReadingSet(emptyList(), null)
         if (streaming != null) closeLink(updated.serial)
@@ -687,8 +688,10 @@ class Libre2Manager(
     /** Call under [mutex]. The readings of [result], with the times of the sensor's clock (see [Libre2SensorTime]). */
     private fun readingsOf(sensor: Libre2Sensor, result: Libre2Result, fromScan: Boolean, now: Long): Libre2ReadingSet {
         if (result.status != 0) return Libre2ReadingSet(emptyList(), null)
-        val before = times[sensor.serial] ?: Libre2SensorTime.first(result.start, result.minute, now)
-        val time = before.seen(result.minute, now, fromScan)
+        val before = times[sensor.serial] ?: Libre2SensorTime.first(result.start, result.minute, now - result.minutesAfterEnd * 60_000L)
+        val time =
+            if (result.minutesAfterEnd > 0) before.seenAfterEnd(result.minute, now, result.minutesAfterEnd)
+            else before.seen(result.minute, now, fromScan)
         if (time.zero != before.zero)
             Libre2Log.d("$SESSION: [${maskSerial(sensor.serial)}] sensor clock corrected by ${time.zero - before.zero}ms at minute ${result.minute}")
         times[sensor.serial] = time
@@ -714,7 +717,8 @@ class Libre2Manager(
     private fun logResult(sensor: Libre2Sensor, result: Libre2Result, from: String) {
         val tag = "[${maskSerial(sensor.serial)}]"
         val details = "from=$from status=${result.status} minute=${result.minute} quality=${result.quality} " +
-            "trend=${result.trend} rate=${result.rate ?: "-"} rateQuality=${result.rateQuality} history=${result.history.size} start=${result.start}"
+            "trend=${result.trend} rate=${result.rate ?: "-"} rateQuality=${result.rateQuality} history=${result.history.size} start=${result.start}" +
+            if (result.minutesAfterEnd > 0) " afterEnd=${result.minutesAfterEnd}min" else ""
         when {
             result.minute < sensor.warmupMinutes -> Libre2Log.i("$WARMUP: $tag mgdl=${result.glucose} usable=${result.hasGlucose} warmup=${sensor.warmupMinutes}min $details")
             result.hasGlucose                    -> Libre2Log.i("$BG: $tag mgdl=${result.glucose} $details")

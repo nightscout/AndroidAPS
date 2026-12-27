@@ -2,6 +2,7 @@ package app.aaps.plugins.source.libre2.decoding
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The decoding gives the same as the C++ code of Juggluco gave, for every call the app makes. The calls and their results
@@ -12,6 +13,9 @@ class Libre2DecoderGoldenTest {
     /** The algorithm state that the next scan or frame gets. */
     private var state: ByteArray? = null
     private val saved = mutableMapOf<String, ByteArray?>()
+
+    /** Of the newest result. */
+    private var minutesAfterEnd = 0
 
     @Test
     fun `the decoding gives the golden results`() {
@@ -35,6 +39,25 @@ class Libre2DecoderGoldenTest {
         // After the first difference the state is another one, so more can follow from it.
         assertEquals(emptyList(), differences.take(10))
         assertEquals(9203, compared)
+    }
+
+    @Test
+    fun `a scan after the last minute of the sensor says how old the value is`() {
+        val ages = mutableListOf<Int>()
+        goldenText("libre2-calls.txt").lineSequence().dropWhile { it != "# scans after the end" }.drop(1).takeWhile { !it.startsWith("#") }
+            .filter { it.isNotBlank() }
+            .forEach { line ->
+                if (" = " !in line) changeState(line.split(' '))
+                else {
+                    val words = line.substringBefore(" = ").split(' ')
+                    if (run(words) != "-") {
+                        val expected = if (words[0] == "scan") bytesOf(words[2]).let { maxOf(0, it.u16(CLOCK_IN_FRAM) - it.u16(LAST_MINUTE_IN_FRAM)) } else 0
+                        assertEquals(expected, minutesAfterEnd, line.take(40))
+                        ages += minutesAfterEnd
+                    }
+                }
+            }
+        assertTrue(ages.any { it == 0 } && ages.any { it > 0 }, "$ages")
     }
 
     private fun changeState(words: List<String>) {
@@ -70,6 +93,7 @@ class Libre2DecoderGoldenTest {
     private fun keepState(result: Libre2Result?): String {
         if (result == null) return "-"
         state = result.state
+        minutesAfterEnd = result.minutesAfterEnd
         val sums = listOf(checksum(historyOf(result), 0, POINT_SIZE * result.history.size)) +
             STATE_PARTS.zipWithNext { from, to -> checksum(result.state, from, to) } +
             checksum(result.state, STATE_PARTS.last(), result.state.size)
@@ -106,6 +130,8 @@ class Libre2DecoderGoldenTest {
 
         const val HEADER_SIZE = 22
         const val POINT_SIZE = 6
+        const val CLOCK_IN_FRAM = 0x13c
+        const val LAST_MINUTE_IN_FRAM = 0x146
 
         /** Where the parts of the state start: the settings, the raw records, the result, and what is behind it. */
         val STATE_PARTS = listOf(0, 416, 896, 1260)

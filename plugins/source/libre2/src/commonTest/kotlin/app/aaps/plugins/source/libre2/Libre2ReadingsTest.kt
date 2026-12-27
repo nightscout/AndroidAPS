@@ -67,8 +67,9 @@ class Libre2ReadingsTest {
         glucose: Int = 120,
         quality: Int = 0,
         trend: Int = 3,
-        history: List<HistoryPoint> = emptyList()
-    ) = Libre2Result(status, start, minute, glucose, quality, 0, 0, trend, history, ByteArray(0))
+        history: List<HistoryPoint> = emptyList(),
+        minutesAfterEnd: Int = 0
+    ) = Libre2Result(status, start, minute, glucose, quality, 0, 0, trend, history, ByteArray(0), minutesAfterEnd)
 
     @Test
     fun startMillisAddsBase() {
@@ -122,6 +123,20 @@ class Libre2ReadingsTest {
         val set = Libre2Readings.from(result(glucose = 0, history = listOf(HistoryPoint(90, 0, 110))), time)
         assertNull(set.current)
         assertEquals(listOf(110), set.history.map { it.mgdl })
+    }
+
+    /** A sensor that makes no more records gives its last value in each scan. */
+    @Test
+    fun theLastValueOfAnEndedSensorIsAHistoryPoint() {
+        val ended = result(history = listOf(HistoryPoint(90, 0, 110)), minutesAfterEnd = 30)
+        val set = Libre2Readings.from(ended, time)
+        assertNull(set.current)
+        assertEquals(listOf(
+            Libre2Reading(startMs + 90 * 60_000L, 110, TrendArrow.NONE),
+            Libre2Reading(startMs + 100 * 60_000L, 120, TrendArrow.NONE)
+        ), set.history)
+        assertEquals(emptyList(), Libre2Readings.from(ended, time.handled(listOf(90, 100), null)).all)
+        assertEquals(emptyList(), Libre2Readings.from(result(quality = 4, minutesAfterEnd = 30), time).all)
     }
 
     @Test
