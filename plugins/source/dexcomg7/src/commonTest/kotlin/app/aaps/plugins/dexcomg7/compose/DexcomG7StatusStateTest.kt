@@ -3,8 +3,10 @@ package app.aaps.plugins.dexcomg7.compose
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
@@ -790,17 +792,30 @@ class DexcomG7StatusStateTest {
     /** One line about the pre-soak sensor, and only when the user can do something with it. */
     @Test
     fun statusTellsWhenThePresoakSensorCanTakeOver() {
-        fun second(phase: CgmSecondSensor.Phase) =
-            CgmSecondSensor(phase, readings = 100, lastValueMgdl = 110.0, lastValueAtMs = NOW - MINUTE, switchedByUser = true)
-        fun line(second: CgmSecondSensor.Phase, phase: G7WarmupState.Phase = G7WarmupState.Phase.READY, message: String? = null) =
-            DexcomG7StatusState.build(input(phase = phase, driverMessage = message, sensor = facts(), presoak = DexcomG7PresoakInput(second(second))), format, actions).presoakLine
+        fun second(offer: SwitchOffer?) = CgmSecondSensor(CgmSecondSensor.Phase.SETTLING, switchedByUser = true, switchOffer = offer)
+        fun line(offer: SwitchOffer?, phase: G7WarmupState.Phase = G7WarmupState.Phase.READY, message: String? = null) =
+            DexcomG7StatusState.build(input(phase = phase, driverMessage = message, sensor = facts(), presoak = DexcomG7PresoakInput(second(offer))), format, actions).presoakLine
 
         assertNull(DexcomG7StatusState.build(input(), format, actions).presoakLine)
-        assertEquals(DexcomG7Strings.dexcom_g7_presoak_ready_line, line(CgmSecondSensor.Phase.READY))
+        assertNull(line(null, G7WarmupState.Phase.FAILED))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_ready_line, line(SwitchOffer.NORMAL))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_sensor_out_line, line(SwitchOffer.SENSOR_OUT))
         // A sensor that still settles is offered only when the one in use gives no glucose any more.
-        assertNull(line(CgmSecondSensor.Phase.SETTLING))
-        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(CgmSecondSensor.Phase.SETTLING, G7WarmupState.Phase.FAILED))
-        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(CgmSecondSensor.Phase.SETTLING, message = "SensorExpired"))
+        assertNull(line(SwitchOffer.EARLY))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(SwitchOffer.EARLY, G7WarmupState.Phase.FAILED))
+        assertEquals(DexcomG7Strings.dexcom_g7_presoak_early_line, line(SwitchOffer.EARLY, message = "SensorExpired"))
+    }
+
+    /** The user must know what they give up: an early switch and one from a sensor that is out have their own warning. */
+    @Test
+    fun eachWayToSwitchHasItsOwnTextToConfirm() {
+        val texts = SwitchOffer.entries.associateWith { DexcomG7StatusState.switchMessage(it) }
+        assertEquals(SwitchOffer.entries.size, texts.values.toSet().size)
+        assertEquals(DexcomG7Strings.dexcom_g7_staging_promote_early_confirm_title, DexcomG7StatusState.switchTitle(SwitchOffer.EARLY))
+
+        val lines = DexcomG7StatusState.switchConfirmation(SwitchOffer.EARLY, format.rh)
+        assertEquals(listOf(ConfirmationRole.WARNING, ConfirmationRole.NORMAL), lines.map { it.role })
+        assertEquals(ConfirmationRole.PRIMARY, DexcomG7StatusState.switchConfirmation(SwitchOffer.NORMAL, format.rh).first().role)
     }
 
     @Test

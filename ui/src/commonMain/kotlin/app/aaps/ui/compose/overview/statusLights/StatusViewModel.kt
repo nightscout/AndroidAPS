@@ -8,11 +8,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.BatchExecutor
+import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
@@ -23,12 +25,10 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
+import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.source.CgmSecondSensor
-import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
 import app.aaps.core.interfaces.source.CgmSensorState
-import app.aaps.core.interfaces.source.PromotionRejectReason
-import app.aaps.core.interfaces.source.PromotionResult
 import app.aaps.core.interfaces.source.SensorLifetime
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.utils.DateUtil
@@ -37,8 +37,8 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.interfaces.IntPreferenceKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.clientcontrol.showActionFailure
 import app.aaps.ui.UiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.icons.IcCannulaChange
@@ -53,7 +53,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -93,7 +93,9 @@ class StatusViewModel(
     private val tddCalculator: TddCalculator,
     private val decimalFormatter: DecimalFormatter,
     private val processedDeviceStatusData: ProcessedDeviceStatusData,
-    private val aapsLogger: AAPSLogger
+    private val batchExecutor: BatchExecutor,
+    // Unqualified: the graph binds the one application scope with and without @ApplicationScope
+    private val appScope: CoroutineScope
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StatusUiState())
@@ -374,76 +376,65 @@ class StatusViewModel(
         if (dateUtil.now() - at < CLOCK_TIME_ALONE_MS) dateUtil.timeString(at) else dateUtil.dateAndTimeString(at)
 
     /**
-     * The second sensor is ready, and it is the user who switches the loop to it, on this phone. A client shows the sensor
-     * of the master and has no switch.
+     * The user can switch the loop to the second sensor, or it is ready: then a switch that is refused right now, for a
+     * missing reading, says why. On a client this is the sensor of the master.
      */
     internal fun canPromoteSecondSensor(): Boolean =
-        activePlugin.activeBgSource is CgmSecondSensorSwitch &&
-            sensorState().secondSensor?.let { it.phase == CgmSecondSensor.Phase.READY && it.switchedByUser } == true
+        sensorState().secondSensor?.let { it.switchedByUser && (it.phase == CgmSecondSensor.Phase.READY || it.switchOffer != null) } == true
 
-    /** The switch that is still running, if any. A second tap must not start another one. */
-    private var promotionJob: Job? = null
+    /** The switch that is being asked for or made, if any. A second tap must not start another one. */
+    private var switchJob: Job? = null
 
     /**
-     * Switches the loop to the second sensor. This is the only action on this card that changes
-     * where the loop gets its glucose from. The result is put into [StatusUiState.promotionMessage],
-     * so it can be shown in a dialog.
+     * Asks the user to confirm the switch of the loop to the second sensor. This is the only action on this card that
+     * changes where the loop gets its glucose from.
      *
-     * The UI shows the button only when the source says READY ([StatusUiState.canPromoteSecondSensor])
-     * and `commandsAllowed` is true. This function does not check either again. The source checks
-     * its own rules again (soak time, readings) and may refuse.
-     *
-     * Never an early switch: that has its own warning on the source's own screen.
+     * The same on a client and on the master: the master's CGM source says whether it can be done, writes the text to
+     * confirm, and checks its rules again when it switches. The dialogs are the app-wide ones, and the work runs in the app
+     * scope: a switch that the user has confirmed must not end with this screen.
      */
-    fun promoteSecondSensor() {
-        if (promotionJob?.isActive == true) return
-        val source = activePlugin.activeBgSource as? CgmSecondSensorSwitch
-        if (source == null) {
-            // The source was changed while the dialog was open.
-            _uiState.update { it.copy(promotionMessage = promotionMessage(PromotionResult.Rejected(PromotionRejectReason.STAGING_ABSENT))) }
-            refreshCgmRows()
-            return
-        }
-        promotionJob = viewModelScope.launch {
-            val message = try {
-                promotionMessage(withContext(aapsIoDispatcher) { source.promoteStagingToProduction(allowEarly = false) })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // The source did not say what happened, so the user is sent to check, not told it failed.
-                aapsLogger.error(LTag.UI, "Switch to the second CGM sensor threw", e)
-                rh.gs(UiStrings.overview_second_sensor_switch_error)
+    fun requestSecondSensorSwitch() {
+        if (switchJob?.isActive == true) return
+        switchJob = appScope.launch {
+            val label = rh.gs(UiStrings.overview_second_sensor_switch_action)
+            when (val prepared = batchExecutor.prepare(listOf(BatchAction.SecondSensorSwitch), Sources.Overview, label)) {
+                is ActionProgress.Prepared ->
+                    rxBus.send(
+                        EventShowDialog.OkCancel(
+                            title = rh.gs(UiStrings.overview_second_sensor_label),
+                            message = "",
+                            confirmationLines = prepared.lines,
+                            icon = IcCgmInsert,
+                            onOk = { switchToSecondSensor(prepared.id, label) },
+                            onCancel = { batchExecutor.discard(prepared.id) }
+                        )
+                    )
+
+                is ActionProgress.Rejected -> {
+                    refreshCgmRows()
+                    showActionFailure(prepared, rh.gs(UiStrings.overview_second_sensor_label), rh, rxBus, config)
+                }
+
+                else                       -> Unit
             }
-            // Rows first: when the message shows, the card already shows the sensor that is now in use.
+        }
+    }
+
+    private fun switchToSecondSensor(id: Long, label: String) {
+        if (switchJob?.isActive == true) return
+        switchJob = appScope.launch {
+            // The master closes one sensor link and starts another, so a client waits the longer time for the result
+            val result = batchExecutor.commit(id, Sources.Overview, label, pumpDirect = true)
+            // Rows first: when the message shows, the card already shows the sensor that is now in use
             refreshCgmRows()
-            _uiState.update { it.copy(promotionMessage = message) }
+            val title = rh.gs(UiStrings.overview_second_sensor_label)
+            when (result) {
+                ActionProgress.Applied     -> rxBus.send(EventShowDialog.Ok(title = title, message = rh.gs(UiStrings.overview_second_sensor_switch_ok)))
+                is ActionProgress.Rejected -> showActionFailure(result, title, rh, rxBus, config)
+                // No answer from the master in time: the app-level modal of a client says so
+                else                       -> Unit
+            }
         }
-    }
-
-    /**
-     * What to tell the user after a switch: done, done with a problem, or why it was refused.
-     * Every result has its own text: a refusal the user cannot understand is worse than no button.
-     */
-    internal fun promotionMessage(result: PromotionResult): String = rh.gs(promotionMessageRef(result))
-
-    private fun promotionMessageRef(result: PromotionResult): TextRef = when (result) {
-        PromotionResult.Ok                  -> UiStrings.overview_second_sensor_switch_ok
-        is PromotionResult.OkFollowUpFailed ->
-            if (result.productionIdentityPresent) UiStrings.overview_second_sensor_switch_ok_connect_failed
-            else UiStrings.overview_second_sensor_switch_ok_sensor_unknown
-
-        is PromotionResult.Rejected         -> when (result.reason) {
-            PromotionRejectReason.STAGING_ABSENT            -> UiStrings.overview_second_sensor_switch_refused_absent
-            PromotionRejectReason.STAGING_NOT_SETTLED       -> UiStrings.overview_second_sensor_switch_refused_not_settled
-            PromotionRejectReason.STAGING_NO_VALID_GLUCOSE  -> UiStrings.overview_second_sensor_switch_refused_no_readings
-            PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE -> UiStrings.overview_second_sensor_switch_refused_no_recent_reading
-            PromotionRejectReason.STAGING_SENSOR_FAILED     -> UiStrings.overview_second_sensor_switch_refused_sensor_failed
-        }
-    }
-
-    /** Removes the switch result once the user has read it. */
-    fun clearPromotionMessage() {
-        _uiState.update { it.copy(promotionMessage = null) }
     }
 
     private suspend fun buildInsulinStatus(isPatchPump: Boolean, maxReading: Double): StatusItem {

@@ -269,7 +269,7 @@ internal class RunningConfigurationImplTest {
 
     private val preSoak = CgmSecondSensor(
         phase = CgmSecondSensor.Phase.SETTLING, startedAtMs = 1_000L, readyAtMs = 43_201_000L, readings = 3,
-        lastValueMgdl = 101.0, lastValueAtMs = 900_000L, switchedByUser = true
+        lastValueMgdl = 101.0, lastValueAtMs = 900_000L, switchedByUser = true, switchOffer = CgmSecondSensor.SwitchOffer.EARLY
     )
 
     /** The names are part of the message between two phones that can have different versions. */
@@ -281,7 +281,7 @@ internal class RunningConfigurationImplTest {
         val expected = """{
             "warmup":{"endsAtMs":1801000,"totalMs":1800000,"saidBySensor":false},
             "problemSinceMs":5000,
-            "secondSensor":{"phase":"SETTLING","startedAtMs":1000,"readyAtMs":43201000,"readings":3,"lastValueMgdl":101.0,"lastValueAtMs":900000,"switchedByUser":true}
+            "secondSensor":{"phase":"SETTLING","startedAtMs":1000,"readyAtMs":43201000,"readings":3,"lastValueMgdl":101.0,"lastValueAtMs":900000,"switchedByUser":true,"switchOffer":"EARLY"}
         }"""
         assertEquals(Json.parseToJsonElement(expected), sut.hotConfiguration()["sensorState"])
     }

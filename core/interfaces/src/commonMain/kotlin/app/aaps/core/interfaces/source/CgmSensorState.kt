@@ -12,8 +12,8 @@ import kotlinx.serialization.Serializable
  * It is one value, so its parts are always from the same moment. It holds points in time, never a time left or an age:
  * those change every minute, and a screen works them out from its own clock.
  *
- * The master sends it to its clients as JSON, so the names of the fields and of the phases are part of that message. A
- * client that cannot read the message shows no sensor state.
+ * The master sends it to its clients as JSON, so the names of the fields, the phases and the switch offers are part of
+ * that message. A client that cannot read the message shows no sensor state.
  */
 @Serializable
 data class CgmSensorState(
@@ -64,6 +64,8 @@ data class CgmWarmup(
  * @param lastValueMgdl its last valid value, taken at [lastValueAtMs].
  * @param switchedByUser true when the user takes it into use (see [CgmSecondSensorSwitch]). False when the source does it
  *   by itself, for example when the sensor in use ends: then there is no button.
+ * @param switchOffer how the user can switch to it right now, or null when a switch would be refused now. The source works
+ *   it out by its own rules, so no screen and no client has a copy of them.
  */
 @Serializable
 data class CgmSecondSensor(
@@ -74,7 +76,25 @@ data class CgmSecondSensor(
     val lastValueMgdl: Double? = null,
     val lastValueAtMs: Long? = null,
     val switchedByUser: Boolean,
+    val switchOffer: SwitchOffer? = null,
 ) {
+
+    /** The kinds of a switch by the user. Each has its own text to confirm, see [CgmSecondSensorSwitch.previewSwitch]. */
+    @Serializable
+    enum class SwitchOffer {
+
+        /** The sensor is ready. */
+        NORMAL,
+
+        /** The sensor gives glucose, but it has not settled yet. The user is warned. */
+        EARLY,
+
+        /**
+         * The sensor in use has failed or ended, so it gives the loop nothing. This one can take over at once, also while
+         * it warms up or has few readings. The user is warned.
+         */
+        SENSOR_OUT
+    }
 
     @Serializable
     enum class Phase {

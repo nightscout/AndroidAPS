@@ -350,6 +350,9 @@ data class BatchActionDto(
         // calibration: the master stores the fingerstick [glucoseMgdl] paired with its own latest sensor reading.
         const val TYPE_CALIBRATION = "calibration"
 
+        // second_sensor_switch: the loop of the master uses its second CGM sensor (the pre-soak) from now on. No fields.
+        const val TYPE_SECOND_SENSOR_SWITCH = "second_sensor_switch"
+
         // food_save: the master adds a food, or changes its own copy of the food with the Nightscout id in [nsIds].
         const val TYPE_FOOD_SAVE = "food_save"
     }

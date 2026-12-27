@@ -1,6 +1,8 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
+import app.aaps.core.interfaces.source.PromotionRejectReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,6 +13,79 @@ class DexcomG7StagingTest {
 
     private val now = 1_000_000_000_000L
     private val hour = 60L * 60L * 1000L
+
+    // ---- the switch: one set of rules for what is refused and what is offered ----
+
+    private val ready = DexcomG7Staging.SwitchFacts(
+        present = true,
+        failed = false,
+        sensorInUseOut = false,
+        phase = CgmSecondSensor.Phase.READY,
+        sessionStartMs = now - 13L * hour,
+        validEgvCount = 100,
+        lastValueAtMs = now - 60_000L,
+    )
+    private val settling = ready.copy(phase = CgmSecondSensor.Phase.SETTLING, sessionStartMs = now - 3L * hour)
+    private val warming = ready.copy(phase = CgmSecondSensor.Phase.WARMUP, sessionStartMs = now - hour / 6L, validEgvCount = 0, lastValueAtMs = null)
+
+    private fun offer(facts: DexcomG7Staging.SwitchFacts) = DexcomG7Staging.switchOffer(facts, now)
+
+    @Test
+    fun `the switch is offered when the sensor is ready and reads`() {
+        assertEquals(SwitchOffer.NORMAL, offer(ready))
+        assertEquals(SwitchOffer.EARLY, offer(settling))
+        assertNull(offer(warming))
+        assertNull(offer(settling.copy(validEgvCount = 0, lastValueAtMs = null)))
+        // A silent sensor must not replace the one that feeds the loop
+        assertNull(offer(settling.copy(lastValueAtMs = now - 2L * hour)))
+        assertNull(offer(ready.copy(lastValueAtMs = now - 2L * hour)))
+    }
+
+    /** The sensor in use gives the loop nothing any more: any pre-soak sensor that has not failed can take over at once. */
+    @Test
+    fun `when the sensor in use is out the switch is offered in the warm-up too`() {
+        for (facts in listOf(warming, settling, ready, ready.copy(lastValueAtMs = now - 2L * hour)))
+            assertEquals(SwitchOffer.SENSOR_OUT, offer(facts.copy(sensorInUseOut = true)))
+        assertNull(offer(warming.copy(sensorInUseOut = true, failed = true)))
+        assertNull(offer(warming.copy(sensorInUseOut = true, sessionStartMs = 0L)))
+    }
+
+    /** For up to thirty minutes after the failure its last reading is still fresh. */
+    @Test
+    fun `a sensor that has failed is never offered`() {
+        assertNull(offer(ready.copy(failed = true)))
+        assertNull(offer(settling.copy(failed = true)))
+        assertNull(offer(ready.copy(present = false)))
+    }
+
+    /** No button may promise what the switch then refuses, and none may be missing where the switch would work. */
+    @Test
+    fun `what is offered is what the switch allows`() {
+        val counts = listOf(0, 1, 5, 6)
+        val ages = listOf(null, 0L, 19L, 20L, 29L, 30L).map { minutes -> minutes?.let { now - it * 60_000L } }
+        val starts = listOf(0L, now - hour, now - 12L * hour)
+        for (phase in CgmSecondSensor.Phase.entries) for (count in counts) for (at in ages) for (start in starts)
+            for (failed in listOf(false, true)) for (out in listOf(false, true)) {
+                val facts = DexcomG7Staging.SwitchFacts(true, failed, out, phase, start, count, at)
+                val normal = DexcomG7Staging.switchRefusal(facts, now, allowEarly = false) == null
+                val early = DexcomG7Staging.switchRefusal(facts, now, allowEarly = true) == null
+                when (offer(facts)) {
+                    SwitchOffer.NORMAL     -> assertTrue(normal && !out, "$facts")
+                    SwitchOffer.SENSOR_OUT -> assertTrue(normal && out, "$facts")
+                    SwitchOffer.EARLY      -> assertTrue(early && !normal, "$facts")
+                    null                   -> assertFalse(early || normal, "$facts")
+                }
+            }
+    }
+
+    /** Nobody looks at the sensor when the switch happens by itself. */
+    @Test
+    fun `the automatic switch needs six readings`() {
+        val five = settling.copy(validEgvCount = 5)
+        assertNull(DexcomG7Staging.switchRefusal(five, now, allowEarly = true))
+        assertEquals(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE, DexcomG7Staging.switchRefusal(five, now, allowEarly = true, byAuto = true))
+        assertNull(DexcomG7Staging.switchRefusal(settling, now, allowEarly = true, byAuto = true))
+    }
 
     // ---- computeLifecycle ----
 

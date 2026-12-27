@@ -65,6 +65,10 @@
     <string name="pump_base_basal_rate_cu_dynamic">%1$s\u00a0CU/h</string>
 
 
+    <!-- Switch of the loop to the second CGM sensor (the pre-soak) -->
+    <string name="second_sensor_switch_none">There is no pre-soak sensor to switch to.</string>
+    <string name="second_sensor_switch_error">Something went wrong during the switch. Check on the phone that reads the sensor which sensor is in use.</string>
+
     <!-- Maintenance strings (moved from plugins/configuration) -->
     <string name="exported_to_cloud">Settings successfully exported to cloud storage</string>
     <string name="export_to_cloud_failed">Failed to export to cloud storage</string>

@@ -203,6 +203,13 @@ sealed interface BatchAction {
     data class Calibration(val glucoseMgdl: Double) : BatchAction
 
     /**
+     * The loop uses the second CGM sensor (the pre-soak) from now on, in place of the sensor in use. It carries nothing:
+     * the master asks its own BG source whether and how it can switch now, shows the source's text to confirm, and the
+     * source checks again when it switches. ≤1 per batch.
+     */
+    data object SecondSensorSwitch : BatchAction
+
+    /**
      * Add a food, or change the food [food]. Food is shared through Nightscout and the master is its only writer,
      * like for every other record: a client sends the change, and the food comes back to it through Nightscout.
      *

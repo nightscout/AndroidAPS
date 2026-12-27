@@ -185,7 +185,7 @@ Each paired client has a role, set on the master. The roles are a ladder (`Clien
 |---|---|---|
 | `ReadOnly` | Read-only | nothing; it sees everything, and `Hello`/`Ping` still work, so it stays paired and shows online |
 | `MealAssistant` | Meals | bolus, wizard, QuickWizard, carbs and eCarbs, stop a bolus, dismiss the bolus-failed alarm |
-| `Caregiver` | Caregiver | every command except setting preferences: temp targets, profile switch, running mode, TBR and extended bolus, careportal and device events, scenes, deletes, calibration, food |
+| `Caregiver` | Caregiver | every command except setting preferences: temp targets, profile switch, running mode, TBR and extended bolus, careportal and device events, scenes, deletes, calibration, switch to the second CGM sensor, food |
 | `Admin` | Admin | also defines presets and changes synced settings (`PreferencesUpdate`) |
 
 This is a simpler form of the per-permission idea in issue #5348. One thing that issue asks for is not possible: carbs plus temp target without bolus (a meal assistant cannot set a temp target).
@@ -298,7 +298,7 @@ The **scene executor uses a separate `pendingScenes` map** (own id-space, shorte
 
 ### 3.4 The master authors the confirmation
 
-All confirmation builders live on the master in `MasterActionExecutorImpl`: `buildConfirmationLines` (manual wizard) and, for batches, `buildFixedLines` + `buildTtLine` + `buildPsLine` + `buildRmLine` + `buildTempBasalLine` + `buildExtendedBolusLine` + `buildCancelLine` + `buildInsulinActivateLine`. Removing records, removing start events and adding a calibration get their lines from `MasterRecordWriter`, which also applies them. Each line carries a `ConfirmationRole` (`BOLUS`, `CARBS`, `PRIMARY`, `NORMAL`, `WARNING`) → mapped to a theme color in the UI layer. The client/watch render the list verbatim.
+All confirmation builders live on the master in `MasterActionExecutorImpl`: `buildConfirmationLines` (manual wizard) and, for batches, `buildFixedLines` + `buildTtLine` + `buildPsLine` + `buildRmLine` + `buildTempBasalLine` + `buildExtendedBolusLine` + `buildCancelLine` + `buildInsulinActivateLine`. Removing records, removing start events, adding a calibration and the switch to the second CGM sensor get their lines from `MasterRecordWriter`, which also applies them (the lines of the switch are the BG source's own). Each line carries a `ConfirmationRole` (`BOLUS`, `CARBS`, `PRIMARY`, `NORMAL`, `WARNING`) → mapped to a theme color in the UI layer. The client/watch render the list verbatim.
 
 **Decision-B bundle order at commit** (`MasterActionExecutorImpl` confirm path) — the safety net survives an async pump failure:
 
@@ -311,7 +311,7 @@ All confirmation builders live on the master in `MasterActionExecutorImpl`: `bui
 
 ## 4. Entity coverage
 
-`BatchAction` (`core/interfaces/.../bolus/BatchAction.kt`) is the domain union: `Bolus`, `TempTarget`, `ProfileSwitch`, `RunningMode`, `TempBasal`, `ExtendedBolus`, `CancelTempBasal`, `CancelExtendedBolus`, `InsulinActivate`, `RemoveStartEvents` and `Calibration` (at most one of each per batch), plus `TherapyEvent`, `TherapyEventEdit` and `Remove` (any number). `BatchActionDto` (`plugins/sync/.../clientcontrol/BatchActionMapping.kt`) is the flat type-tagged wire form (`TYPE_*` constants).
+`BatchAction` (`core/interfaces/.../bolus/BatchAction.kt`) is the domain union: `Bolus`, `TempTarget`, `ProfileSwitch`, `RunningMode`, `TempBasal`, `ExtendedBolus`, `CancelTempBasal`, `CancelExtendedBolus`, `InsulinActivate`, `RemoveStartEvents`, `Calibration` and `SecondSensorSwitch` (at most one of each per batch), plus `TherapyEvent`, `TherapyEventEdit` and `Remove` (any number). `BatchActionDto` (`plugins/sync/.../clientcontrol/BatchActionMapping.kt`) is the flat type-tagged wire form (`TYPE_*` constants).
 
 | User action | Command / route | Pattern | Note |
 |---|---|---|---|
@@ -335,6 +335,7 @@ All confirmation builders live on the master in `MasterActionExecutorImpl`: `bui
 | CarePortal / sensor change | `BatchAction.TherapyEvent` | two-step | the master stores it (insert-if-new by timestamp); the calibration dialog's "sensor change" button too |
 | Site location edit | `BatchAction.TherapyEventEdit` | two-step | the master finds the event by timestamp + type; a missing one is an error |
 | Calibration | `BatchAction.Calibration(glucoseMgdl)` | two-step | the master checks the conditions and pairs the value with **its** latest sensor reading, so the loop's BG is calibrated; refusal texts are built on the master |
+| Switch to the second CGM sensor (the pre-soak) | `BatchAction.SecondSensorSwitch` | two-step | carries nothing: the master asks **its** BG source (`CgmSecondSensorSwitch.previewSwitch`), so the rules, the warning of an early switch and the refusals are the same on every phone. The source checks again at commit. `pumpDirect` (60s TTL): one sensor link is closed and another started. A switch that is done but whose next step failed is `PartialFailure`, never "not applied" |
 | **Remove records** (every list screen: treatments tabs, BG, calibration) | `BatchAction.Remove(kind, refs)` | two-step | only **Nightscout ids** travel; the master finds, describes and removes its own copies and the change comes back through NS. The client never removes anything itself. A record the master does not have is not removed and the confirmation says so (all missing → refused). Known limit: when xDrip uploads BG and AAPS on the master does not, the master's BG has no NS id, so a client cannot remove BG |
 | Remove "AndroidAPS started" events | `BatchAction.RemoveStartEvents` | two-step | matched by the master's own text (the events carry it in the master's language) |
 | Food add / change | `BatchAction.FoodSave(food, values)` | two-step | the master stores it and uploads it, so it is the only phone that writes food to NS. Saving the editor is the confirmation (no dialog). Only the **Nightscout id** of the food travels; a change of a food the master does not have is refused (it would bring back a removed food). The master keeps what the screen does not show (`gi`) |
@@ -365,7 +366,7 @@ Kept separate so a cold-doc apply (which has no `activeScene` block) **never cle
 - **Cold** → adopt version (notify on mismatch), switch `VirtualPump` to the master's pump type, apply each synced pref via `putRemote` (does **not** echo, §5.2), mirror `isFakingTempsByExtendedBoluses` verbatim to `VirtualPump.fakeDataDetected` (null = older master → leave unchanged), put `usedAutosensOnMainPhone`, and put `readsSensorItself` (the master's BG source is a `CgmDriver`; null = older master → false). This is a **read-only mirror** — the client must not derive these itself.
 - **Hot** → pass the active-scene snapshot (or null) to `ActiveSceneSync.applyActiveScene()`, the timer to `EatReminder.applyRemote()` and the sensor state to `NSClientSource.showMasterSensorState()`, and keep the silences. A part that is not in the doc is over, so its copy is cleared.
 
-**The sensor state** (`CgmSensorState`) holds points in time, never a time left, so it changes only when something happens. The last value of a second sensor is the exception: it changes with each reading, so a new value alone sends a doc at most every 15 minutes (`isSameForClients`). A client ends a warm-up by itself at its end time, also when the master is offline (`forClients`). The switch to the second sensor stays on the master.
+**The sensor state** (`CgmSensorState`) holds points in time, never a time left, so it changes only when something happens. The last value of a second sensor is the exception: it changes with each reading, so a new value alone sends a doc at most every 15 minutes (`isSameForClients`). A client ends a warm-up by itself at its end time, also when the master is offline (`forClients`). `switchOffer` says whether and how the user can switch to the second sensor now, worked out by the master's source, so a client has no copy of the rules.
 
 Notable invariants:
 - **Raw value, not mode-adjusted.** `syncedPrefs` serializes the **raw** persisted value (or the computed default when unset), not `preferences.get()`'s mode-adjusted effective value. Each device re-applies the mode rules on read. Simple mode itself is synced, so both phones apply the same rules. The client-control switch travels the same way (see §2.9).

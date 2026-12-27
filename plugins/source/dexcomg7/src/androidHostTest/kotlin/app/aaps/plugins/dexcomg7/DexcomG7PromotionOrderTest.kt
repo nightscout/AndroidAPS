@@ -13,10 +13,13 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
 import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
+import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriverReal
@@ -40,6 +43,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -294,7 +298,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         assertThat(result).isEqualTo(PromotionResult.Ok)
         assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
         assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
-        assertThat(plugin.sensorInUseOut()).isFalse()
+        assertThat(DexcomG7Plugin::class.java.getDeclaredField("productionOut").apply { isAccessible = true }.get(plugin)).isEqualTo(false)
     }
 
     @Test
@@ -307,6 +311,67 @@ class DexcomG7PromotionOrderTest : TestBase() {
         assertThat(plugin.promoteStagingToProduction(allowEarly = true))
             .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
         assertNothingIrreversible(stagingBefore)
+    }
+
+    // ---- what the overview of this phone and of the clients can offer ----
+
+    /** The overview shows the button at once, and the clients get it: they do not know the state of the sensor in use. */
+    @Test
+    fun `when the sensor in use fails the switch is offered at once`() = runTest {
+        textsAreTheirNames()
+        readyStaging(mac = "AA:BB:CC:DD:EE:46", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 0)
+        setPrivate("stagingLastValueAtMs", null)
+        setPrivate("stagingWarming", true)
+        refreshSecondSensor()
+        assertThat(plugin.sensorState.value.secondSensor!!.switchOffer).isNull()
+        assertThat(plugin.previewSwitch()).isEqualTo(SwitchPreview.Refused(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        assertThat(plugin.sensorState.value.secondSensor!!.switchOffer).isEqualTo(SwitchOffer.SENSOR_OUT)
+        assertThat((plugin.previewSwitch() as SwitchPreview.Offered).offer).isEqualTo(SwitchOffer.SENSOR_OUT)
+    }
+
+    @Test
+    fun `the preview offers what the switch then does and writes nothing`() = runTest {
+        textsAreTheirNames()
+        readyStaging(mac = "AA:BB:CC:DD:EE:47", ageMs = 60_000L)
+        refreshSecondSensor()
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        val preview = plugin.previewSwitch() as SwitchPreview.Offered
+
+        assertThat(preview.offer).isEqualTo(SwitchOffer.EARLY)
+        assertThat(preview.offer).isEqualTo(plugin.sensorState.value.secondSensor!!.switchOffer)
+        assertThat(preview.confirmation.map { it.text })
+            .containsExactly("dexcom_g7_staging_promote_early_confirm_title", "dexcom_g7_staging_promote_early_confirm_message").inOrder()
+        assertNothingIrreversible(stagingBefore)
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true)).isEqualTo(PromotionResult.Ok)
+    }
+
+    /** The button stays on a ready sensor that is silent for a while: the user must read why it cannot be used now. */
+    @Test
+    fun `the preview of a ready sensor without a recent reading says so`() = runTest {
+        textsAreTheirNames()
+        readyStaging(mac = "AA:BB:CC:DD:EE:48", ageMs = 13L * HOUR_MS)
+        setPrivate("stagingLastValueAtMs", System.currentTimeMillis() - HOUR_MS)
+        refreshSecondSensor()
+
+        val preview = plugin.previewSwitch() as SwitchPreview.Refused
+
+        assertThat(preview.reason).isEqualTo(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE)
+        assertThat(plugin.switchResultText(PromotionResult.Rejected(preview.reason))).isEqualTo("dexcom_g7_staging_promote_rejected_no_recent_glucose")
+    }
+
+    @Test
+    fun `without a pre-soak sensor the preview says so`() = runTest {
+        assertThat(plugin.previewSwitch()).isEqualTo(SwitchPreview.Refused(PromotionRejectReason.STAGING_ABSENT))
+    }
+
+    private fun textsAreTheirNames() {
+        doAnswer { (it.arguments[0] as TextRef.Named).name }.whenever(rh).gs(any<TextRef>())
     }
 
     /** With the automatic switch on, the user is told of the switch, not woken by an alarm that ends a moment later. */

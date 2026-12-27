@@ -3,6 +3,7 @@ package app.aaps.plugins.dexcomg7.compose
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CgmSecondSensor
 import app.aaps.core.interfaces.source.CgmSecondSensor.Phase
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
@@ -42,7 +43,7 @@ class DexcomG7PresoakStateTest {
 
     private var pressed = ""
     private val actions = DexcomG7PresoakActions(
-        onSwitch = { early -> pressed = "switch early=$early" },
+        onSwitch = { offer -> pressed = "switch $offer" },
         onChangeCode = { pressed = "change code" },
         onCancel = { pressed = "cancel" },
     )
@@ -59,8 +60,8 @@ class DexcomG7PresoakStateTest {
         connecting: Boolean = false,
         driver: G7WarmupState? = null,
         sensor: DexcomG7SensorFacts? = null,
-        sensorInUseOut: Boolean = false,
-    ) = DexcomG7PresoakInput(sent.copy(phase = phase), warmupEndsAtMs, connecting, driver, sensor, sensorInUseOut)
+        offer: SwitchOffer? = null,
+    ) = DexcomG7PresoakInput(sent.copy(phase = phase, switchOffer = offer), warmupEndsAtMs, connecting, driver, sensor)
 
     private fun facts(ageMs: Long) = DexcomG7SensorFacts(
         deviceName = "DXCM2B",
@@ -75,54 +76,28 @@ class DexcomG7PresoakStateTest {
 
     private fun banner(input: DexcomG7PresoakInput): StatusBanner = requireNotNull(view(input).overview.statusBanner)
 
-    private fun offer(phase: Phase, sent: CgmSecondSensor = nothing, driver: G7WarmupState? = null) =
-        DexcomG7PresoakState.offer(presoak(phase, sent, driver = driver), NOW)
-
-    @Test
-    fun switchIsOfferedWhenTheSensorIsReadyAndReads() {
-        assertEquals(DexcomG7PromoteOffer.NORMAL, offer(Phase.READY, fresh))
-        assertEquals(DexcomG7PromoteOffer.NONE, offer(Phase.SETTLING))
-        assertEquals(DexcomG7PromoteOffer.EARLY, offer(Phase.SETTLING, fresh))
-        // A silent sensor must not replace the one that feeds the loop.
-        assertEquals(DexcomG7PromoteOffer.NONE, offer(Phase.SETTLING, silent))
-        assertEquals(DexcomG7PromoteOffer.NONE, offer(Phase.READY, silent))
-    }
-
-    /** The sensor in use gives the loop nothing any more: any pre-soak sensor that has not failed can take over at once. */
-    @Test
-    fun whenTheSensorInUseIsOutTheSwitchIsOfferedAlsoInTheWarmup() {
-        fun out(phase: Phase, sent: CgmSecondSensor = nothing, driver: G7WarmupState? = null) =
-            presoak(phase, sent, driver = driver, sensorInUseOut = true)
-
-        assertEquals(DexcomG7PromoteOffer.SENSOR_OUT, DexcomG7PresoakState.offer(out(Phase.WARMUP), NOW))
-        assertEquals(DexcomG7PromoteOffer.SENSOR_OUT, DexcomG7PresoakState.offer(out(Phase.SETTLING, silent), NOW))
-        val failed = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25)
-        assertEquals(DexcomG7PromoteOffer.NONE, DexcomG7PresoakState.offer(out(Phase.WARMUP, driver = failed), NOW))
-
-        val switch = view(out(Phase.WARMUP)).overview.primaryActions.single()
-        assertTrue(switch.enabled)
-        assertEquals("dexcom_g7_staging_promote_now", switch.label)
-        switch.onClick()
-        assertEquals("switch early=true", pressed)
-    }
-
     /** The switch is always there, so the user sees what comes, and it can be pressed only when the sensor can take over. */
     @Test
     fun theButtonsAreSwitchAndCancel() {
-        fun switch(phase: Phase, sent: CgmSecondSensor = nothing) = view(presoak(phase, sent)).overview.primaryActions.single()
+        fun switch(phase: Phase, offer: SwitchOffer?) = view(presoak(phase, fresh, offer = offer)).overview.primaryActions.single()
 
-        assertFalse(switch(Phase.WARMUP).enabled)
-        assertEquals("dexcom_g7_staging_promote", switch(Phase.WARMUP).label)
+        // The rules are in DexcomG7Staging.switchRefusal. The tab only shows what they offer.
+        assertFalse(switch(Phase.READY, null).enabled)
+        assertEquals("dexcom_g7_staging_promote", switch(Phase.WARMUP, null).label)
 
-        val ready = switch(Phase.READY, fresh)
+        val ready = switch(Phase.READY, SwitchOffer.NORMAL)
         assertTrue(ready.enabled)
+        assertEquals("dexcom_g7_staging_promote", ready.label)
         ready.onClick()
-        assertEquals("switch early=false", pressed)
+        assertEquals("switch NORMAL", pressed)
 
-        val early = switch(Phase.SETTLING, fresh)
-        assertEquals("dexcom_g7_staging_promote_now", early.label)
-        early.onClick()
-        assertEquals("switch early=true", pressed)
+        for ((phase, offer) in listOf(Phase.SETTLING to SwitchOffer.EARLY, Phase.WARMUP to SwitchOffer.SENSOR_OUT)) {
+            val now = switch(phase, offer)
+            assertTrue(now.enabled)
+            assertEquals("dexcom_g7_staging_promote_now", now.label)
+            now.onClick()
+            assertEquals("switch $offer", pressed)
+        }
 
         val cancel = view(presoak(Phase.WARMUP)).overview.managementActions.single()
         assertEquals("dexcom_g7_staging_cancel", cancel.label)
@@ -182,18 +157,14 @@ class DexcomG7PresoakStateTest {
         assertEquals("dexcom_g7_production_no_reading", banner(ready.copy(second = nothing.copy(phase = Phase.READY))).text)
     }
 
-    /**
-     * A sensor that has failed keeps a fresh reading for up to thirty minutes. The tab must say that it failed, with the
-     * state number, and must not offer the switch.
-     */
+    /** A sensor that has failed keeps a fresh reading for up to thirty minutes. The tab must say that it failed, with the state number. */
     @Test
-    fun aFailedSensorSaysSoAndOffersNoSwitch() {
+    fun aFailedSensorSaysSo() {
         val failedNow = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25)
         // Between two radio windows the driver line is about the link; the kept state byte holds.
         val failedBetweenRounds = G7WarmupState(phase = G7WarmupState.Phase.RECONNECTING, message = "waiting_for_next_adv", sensorStateCode = 25)
         for (driver in listOf(failedNow, failedBetweenRounds)) {
             for (phase in listOf(Phase.SETTLING, Phase.READY)) {
-                assertEquals(DexcomG7PromoteOffer.NONE, offer(phase, fresh, driver))
                 // Also without a fresh reading: it will not connect again, so the tab does not ask for that.
                 for (sent in listOf(fresh, silent)) {
                     val banner = banner(presoak(phase, sent, driver = driver))
@@ -202,15 +173,12 @@ class DexcomG7PresoakStateTest {
                 }
             }
         }
-        // A session that is over counts the same.
-        assertEquals(DexcomG7PromoteOffer.NONE, offer(Phase.READY, fresh, G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorExpired", sensorStateCode = 24)))
     }
 
-    /** A problem the sensor can come back from is shown, but it does not close the switch. */
+    /** A problem the sensor can come back from. */
     @Test
-    fun aTemporaryProblemKeepsTheSwitch() {
+    fun aTemporaryProblemIsShown() {
         val temporary = G7WarmupState(phase = G7WarmupState.Phase.WARMING, message = "Errors", sensorStateCode = 18)
-        assertEquals(DexcomG7PromoteOffer.NORMAL, offer(Phase.READY, fresh, temporary))
         assertEquals("dexcom_g7_sensor_state_temporary_code(18)", banner(presoak(Phase.READY, fresh, driver = temporary)).text)
     }
 
