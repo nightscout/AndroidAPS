@@ -75,6 +75,8 @@ class FoodEditorContentTest {
         compose.onNodeWithText(cancelLabel).performScrollTo().assertIsDisplayed()
     }
 
+    private val barcodeLine = hasText("food_barcode_line") or hasText("3017620422003", substring = true)
+
     /** The barcode is written small at the bottom of the editor, so the user can check it. */
     @Test
     fun theBarcodeIsShownAtTheBottom() {
@@ -97,9 +99,9 @@ class FoodEditorContentTest {
                 )
             }
         }
-        // The strings of :ui are not loaded in this test: a text shows as its key. The text is inside a
-        // SelectionContainer, so it is found only in the unmerged tree.
-        compose.onNodeWithText("food_barcode_line", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        // The line shows its key when the strings of :ui are not loaded, and the barcode when they are
+        // (another test of the run can load them). It is inside a SelectionContainer: unmerged tree.
+        compose.onNode(barcodeLine, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
     /** A food without a barcode has no barcode line. */
@@ -124,7 +126,7 @@ class FoodEditorContentTest {
                 )
             }
         }
-        compose.onNodeWithText("food_barcode_line", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(barcodeLine, useUnmergedTree = true).assertDoesNotExist()
     }
 
     /**
