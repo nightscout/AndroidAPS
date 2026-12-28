@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-KŞ aralık dışında!</string>
     <string name="wear_action_tempt_max_bg_error">Maks-KŞ aralık dışında!</string>
     <string name="wear_action_tempt_range_error">Geçersiz aralık: Düşük hedef (%1$s), Yüksek hedeften (%2$s) büyük olamaz</string>
+    <string name="wear_action_tempt_preset_error">Bu geçici hedef ön ayarı artık telefonda bulunmuyor.</string>
     <string name="wear_wizard_settings_summary">Sihirbaz sonucuna dahil edilen hesaplamalar:</string>
     <string name="wear_general_settings">Genel Ayarlar</string>
     <string name="wear_custom_watchface_settings">Özel saat arayüzü ayarları</string>
