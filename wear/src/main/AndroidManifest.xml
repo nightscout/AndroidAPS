@@ -1181,6 +1181,14 @@
             android:taskAffinity=""
             android:theme="@style/WearAppCompatDark" />
 
+        <!-- Opened by a tap on a temp target complication, from the main menu and from the tiles.
+             The system opens the activity of a tile button, so it is exported. -->
+        <activity
+            android:name=".interaction.actions.TempTargetPickerActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/WearAppCompatDark" />
+
         <activity
             android:name=".interaction.ConfigurationActivity"
             android:exported="true">

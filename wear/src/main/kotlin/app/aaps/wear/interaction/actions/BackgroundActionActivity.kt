@@ -54,7 +54,7 @@ class BackgroundActionActivity : WearMetroActivity() {
 
         /**
          * This activity must be exported because tiles start it, so any app on the watch can start
-         * it too. Forward only the actions that the tiles and the running mode picker send. For each
+         * it too. Forward only the actions that the tiles and the two pickers (running mode, temp target) send. For each
          * of them the phone asks the user to confirm before anything is done.
          */
         internal fun isAllowed(event: EventData): Boolean = when (event) {

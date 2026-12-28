@@ -379,6 +379,9 @@ internal fun LoopStatusData.LoopMode.toTextColor(): Color = when (this) {
     LoopStatusData.LoopMode.UNKNOWN        -> LoopUnknownColor
 }
 
+/** The name of the glucose unit the phone uses, as the watch shows it after a value. */
+internal fun glucoseUnitLabel(isMgdl: Boolean): String = if (isMgdl) "mg/dL" else "mmol/L"
+
 @Composable
 internal fun formatDurationMinutes(totalMinutes: Int): String = formatDurationMinutes(LocalContext.current, totalMinutes)
 
