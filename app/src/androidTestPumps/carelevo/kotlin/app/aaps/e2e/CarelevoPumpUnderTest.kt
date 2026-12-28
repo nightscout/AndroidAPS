@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
+import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.carelevo.CarelevoPumpPlugin
@@ -114,7 +115,7 @@ class CarelevoPumpUnderTest : PumpUnderTest {
             while (accessors.carelevoPatch.patchState.latest != PatchState.NotConnectedNotBooting) {
                 check(CarelevoOverviewEvent.DiscardFailed !in events) { "The discard failed. Events: $events" }
                 check(SystemClock.uptimeMillis() < end) { "The patch is still there. Events: $events" }
-                SystemClock.sleep(PumpScenario.POLL_MS)
+                SystemClock.sleep(AppScenario.POLL_MS)
             }
         } finally {
             listening.cancel()
@@ -137,7 +138,7 @@ class CarelevoPumpUnderTest : PumpUnderTest {
         while (SystemClock.uptimeMillis() < end) {
             failures.firstOrNull { it in events }?.let { error("The wizard reported $it. Events: $events") }
             if (expected in events) return
-            SystemClock.sleep(PumpScenario.POLL_MS)
+            SystemClock.sleep(AppScenario.POLL_MS)
         }
         error("Timeout waiting for $expected. Events: $events")
     }

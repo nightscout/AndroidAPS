@@ -32,7 +32,7 @@ class MedtronicHistoryViewModel(
     private val _uiState = MutableStateFlow(MedtronicHistoryUiState())
     val uiState: StateFlow<MedtronicHistoryUiState> = _uiState
 
-    val groups: List<PumpHistoryEntryGroup> = PumpHistoryEntryGroup.getTranslatedList(rh)
+    val groups: List<PumpHistoryEntryGroup> = PumpHistoryEntryGroup.groupsFor()
 
     init {
         filterHistory(PumpHistoryEntryGroup.All)

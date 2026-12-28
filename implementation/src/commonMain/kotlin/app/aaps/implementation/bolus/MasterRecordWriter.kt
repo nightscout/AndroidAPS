@@ -5,6 +5,7 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.CAL
 import app.aaps.core.data.model.EB
+import app.aaps.core.data.model.FD
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.PS
@@ -24,6 +25,7 @@ import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.calibration.AddEntryResult
 import app.aaps.core.interfaces.calibration.calibrationRange
 import app.aaps.core.interfaces.calibration.isCalibrationPluginActive
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -33,6 +35,10 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.PromotionResult
+import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
@@ -41,13 +47,18 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.extensions.friendlyDescription
 import app.aaps.core.ui.extensions.toStringFull
+import app.aaps.implementation.ImplementationStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
- * The batch actions that change stored records without a pump command: removing records and adding a calibration.
+ * The batch actions that change stored records without a pump command: removing records, adding a calibration, and the
+ * switch to the second CGM sensor, which is a sensor change.
  *
  * Only the master runs this, for its own screens and for every paired client, so the records the loop uses change
  * only on the device that doses. A client never removes anything itself: the master's change comes back to it
@@ -139,6 +150,13 @@ class MasterRecordWriter(
             override val timestamp get() = record.timestamp
             override val isValid get() = record.isValid
         }
+
+        /** A food has no time of its own: the time it was stored only puts several in order. */
+        data class Food(val record: FD) : Stored {
+
+            override val timestamp get() = record.dateCreated
+            override val isValid get() = record.isValid
+        }
     }
 
     // ----- Removing records -----
@@ -222,12 +240,18 @@ class MasterRecordWriter(
         BatchAction.Remove.Kind.GLUCOSE_VALUE           -> lookup(ref, persistenceLayer::getBgReadingById, persistenceLayer::getBgReadingByNSId)?.let { Stored.GlucoseValue(it) }
         BatchAction.Remove.Kind.CALIBRATION             ->
             lookup(ref, persistenceLayer::getCalibrationEntryById, persistenceLayer::getCalibrationEntryByNSId)?.let { Stored.Calibration(it) }
+
+        BatchAction.Remove.Kind.FOOD                    -> findFood(ref)?.let { Stored.Food(it) }
     }
+
+    /** The food list is short, and only valid foods are in it. */
+    private suspend fun findFood(ref: BatchAction.Remove.Ref): FD? =
+        lookup(ref, { id -> persistenceLayer.getFoods().firstOrNull { it.id == id } }, { nsId -> persistenceLayer.getFoods().firstOrNull { it.ids.nightscoutId == nsId } })
 
     private suspend fun <R> lookup(ref: BatchAction.Remove.Ref, byLocalId: suspend (Long) -> R?, byNsId: suspend (String) -> R?): R? =
         ref.localId?.let { byLocalId(it) } ?: ref.nsId?.let { byNsId(it) }
 
-    /** "What: value" and "Date: when" for one record. */
+    /** "What: value" and "Date: when" for one record. A food has no time: its carbs are shown instead. */
     private suspend fun describe(stored: Stored): List<ConfirmationLine> {
         val what = when (stored) {
             is Stored.Bolus                 -> line(CoreUiStrings.configbuilder_insulin, rh.gs(InterfacesStrings.format_insulin_units, stored.record.amount))
@@ -244,6 +268,7 @@ class MasterRecordWriter(
             is Stored.TherapyEvent          -> line(CoreUiStrings.event_type, translator.translate(stored.record.type))
             is Stored.GlucoseValue          -> line(CoreUiStrings.bg_label, profileUtil.fromMgdlToStringWithUnits(stored.record.value))
             is Stored.Calibration           -> line(CoreUiStrings.calibration, profileUtil.fromMgdlToStringWithUnits(stored.record.fingerstickMgdl))
+            is Stored.Food                  -> return foodLines(stored.record.name, stored.record.carbs)
         }
         return listOf(
             ConfirmationLine(ConfirmationRole.PRIMARY, what),
@@ -352,9 +377,54 @@ class MasterRecordWriter(
                     listValues = listOf(ValueWithUnit.fromGlucoseUnit(profileUtil.fromMgdlToUnits(it.fingerstickMgdl), profileUtil.units))
                 )
             }
+
+            is Stored.Food                  -> persistenceLayer.invalidateFood(stored.record.id, Action.FOOD_REMOVED, source)
         }
         aapsLogger.debug(LTag.DATABASE, "Removed ${stored::class.simpleName} at ${stored.timestamp} (source $source)")
     }
+
+    // ----- Food -----
+
+    /** The lines for storing [saves], or the reason they are refused: a food to change that the master does not have. */
+    data class FoodSavePlan(val lines: List<ConfirmationLine>, val refusal: String?)
+
+    suspend fun planFoodSaves(saves: List<BatchAction.FoodSave>): FoodSavePlan {
+        saves.firstOrNull { save -> save.food?.let { findFood(it) == null } == true }?.let { return FoodSavePlan(emptyList(), notHaveFoodText(it)) }
+        return FoodSavePlan(saves.flatMap { foodLines(it.name, it.carbs) }, null)
+    }
+
+    /**
+     * Store [saves]: a new food, or new values for the master's own copy. The fields the screen does not show (the
+     * glycemic index) and the Nightscout id stay. The upload then sends the change to Nightscout, and from there it
+     * reaches every client. A food removed since the prepare is not stored again: [onError] tells the user.
+     */
+    suspend fun saveFoods(saves: List<BatchAction.FoodSave>, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
+        saves.forEach { save ->
+            val stored = save.food?.let { ref -> findFood(ref) ?: return@forEach onError(MasterActionExecutor.Failure(notHaveFoodText(save))) }
+            val food = (stored ?: FD(name = save.name, portion = save.portion, carbs = save.carbs)).copy(
+                isValid = true,
+                name = save.name,
+                category = save.category?.trim()?.ifBlank { null },
+                subCategory = save.subCategory?.trim()?.ifBlank { null },
+                portion = save.portion,
+                unit = save.unit,
+                carbs = save.carbs,
+                fat = save.fat,
+                protein = save.protein,
+                energy = save.energy
+            )
+            persistenceLayer.insertOrUpdateFood(food)
+            uel.log(action = Action.FOOD, source = source, note = save.name)
+        }
+    }
+
+    private fun notHaveFoodText(save: BatchAction.FoodSave): String = rh.gs(CoreUiStrings.food_not_on_master, save.name)
+
+    /** "Food: name" and "Carbs: amount" for one food. */
+    private fun foodLines(name: String, carbs: Int): List<ConfirmationLine> = listOf(
+        ConfirmationLine(ConfirmationRole.PRIMARY, line(CoreUiStrings.food_management, name)),
+        ConfirmationLine(ConfirmationRole.NORMAL, line(InterfacesStrings.carbs, rh.gs(InterfacesStrings.format_carbs, carbs)))
+    )
 
     // ----- Calibration -----
 
@@ -448,6 +518,48 @@ class MasterRecordWriter(
             profileUtil.fromMgdlToStringWithUnits(profileUtil.convertToMgdl(range.endInclusive, units))
         )
     }
+
+    // ----- Switch to the second CGM sensor -----
+
+    /**
+     * What the switch would do now: the BG source's text to confirm, or [refusal], why it cannot be done. [allowEarly] says
+     * that the user is warned of a switch before the sensor is ready. With a sensor in use that is out it stays false: if
+     * that sensor reads again before the user confirms, the normal rules hold.
+     */
+    data class SecondSensorSwitchPlan(val lines: List<ConfirmationLine>, val allowEarly: Boolean, val refusal: String?)
+
+    /** Ask the master's BG source whether and how it can switch to its second sensor now. It changes nothing. */
+    suspend fun planSecondSensorSwitch(): SecondSensorSwitchPlan {
+        val bgSource = secondSensorSource() ?: return SecondSensorSwitchPlan(emptyList(), allowEarly = false, refusal = rh.gs(ImplementationStrings.second_sensor_switch_none))
+        return when (val preview = bgSource.previewSwitch()) {
+            is SwitchPreview.Offered -> SecondSensorSwitchPlan(preview.confirmation, allowEarly = preview.offer == CgmSecondSensor.SwitchOffer.EARLY, refusal = null)
+            is SwitchPreview.Refused -> SecondSensorSwitchPlan(emptyList(), allowEarly = false, refusal = bgSource.switchResultText(PromotionResult.Rejected(preview.reason)))
+        }
+    }
+
+    /**
+     * The loop uses the second sensor from now on. The source checks its rules again, because time has passed since the
+     * prepare; a refusal goes to [onError] so the user is told. The source stores the sensor change.
+     *
+     * It is not cancelled with the caller: a screen that closes meanwhile must not leave the exchange half done.
+     */
+    suspend fun switchToSecondSensor(allowEarly: Boolean, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
+        val bgSource = secondSensorSource() ?: return onError(MasterActionExecutor.Failure(rh.gs(ImplementationStrings.second_sensor_switch_none)))
+        val result = try {
+            withContext(NonCancellable + aapsIoDispatcher) { bgSource.promoteStagingToProduction(allowEarly) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The source did not say what happened, so the user is sent to check, not told that nothing was done.
+            aapsLogger.error(LTag.BGSOURCE, "The switch to the second CGM sensor threw", e)
+            return onError(MasterActionExecutor.Failure(rh.gs(ImplementationStrings.second_sensor_switch_error)))
+        }
+        aapsLogger.info(LTag.BGSOURCE, "Switch to the second CGM sensor asked by $source early=$allowEarly: $result")
+        if (result != PromotionResult.Ok)
+            onError(MasterActionExecutor.Failure(bgSource.switchResultText(result), partial = result is PromotionResult.OkFollowUpFailed))
+    }
+
+    private fun secondSensorSource(): CgmSecondSensorSwitch? = activePlugin.activeBgSourceOrNull() as? CgmSecondSensorSwitch
 
     private fun refuseCalibration(message: String, value: ValueWithUnit, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
         uel.log(action = Action.CALIBRATION, source = source, note = "rejected: $message", value = value)

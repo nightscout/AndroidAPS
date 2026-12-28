@@ -21,6 +21,7 @@ import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.pump.actions.CustomActionType
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -196,7 +197,7 @@ class ManageViewModel(
                     showPump = ElementType.PUMP.isAvailable(visibilityContext),
                     cancelTempBasalText = cancelTempBasalText,
                     cancelExtendedBolusText = cancelExtendedBolusText,
-                    isPatchPump = pumpDescription.isPatchPump,
+                    showPatchChange = !config.AAPSCLIENT && activePlugin.activePumpInternal is PatchPump,
                     pumpPlugin = activePlugin.activePumpInternal as PluginBase,
                     customActions = customActions,
                     // Only while the BG source is a CgmDriver, and never on a client: the driver runs on the master's phone

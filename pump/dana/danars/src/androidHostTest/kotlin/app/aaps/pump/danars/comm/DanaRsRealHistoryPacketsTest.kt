@@ -33,7 +33,7 @@ class DanaRsRealHistoryPacketsTest : DanaRSTestBase() {
     @BeforeEach
     fun prepareHistory() {
         danaPump.hwModel = 0x0B
-        danaHistoryRecordDao.stub { onBlocking { createOrUpdate(any()) } doAnswer { stored += (it.arguments[0] as DanaHistoryRecord).copy() } }
+        danaHistoryRecordDao.stub { on { createOrUpdate(any()) } doAnswer { stored += (it.arguments[0] as DanaHistoryRecord).copy() } }
     }
 
     /** "B2 11 02 1A ..." as the log prints it. */

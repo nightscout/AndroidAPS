@@ -14,6 +14,8 @@ data class ConfigCategoryUiModel(
     val type: PluginType,
     val titleRes: TextRef,
     val plugins: List<ConfigPluginUiModel>,
+    /** Headings above some of the [plugins], by the place of the plugin in the list. Empty when the category has no groups. */
+    val headings: Map<Int, TextRef> = emptyMap(),
     val isMultiSelect: Boolean,
     /** The enabled plugins listed in the category. Built by [enabledPluginsRow]. */
     val enabledRow: EnabledPluginsRow,

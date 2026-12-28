@@ -21,6 +21,8 @@ import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.keys.StringNonKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +65,7 @@ internal class CalibrationDialogViewModelTest {
     @Mock private lateinit var config: Config
     @Mock private lateinit var calibration: Calibration
     @Mock private lateinit var bgSource: BgSource
+    @Mock private lateinit var preferences: Preferences
 
     private lateinit var dispatcher: TestDispatcher
     private lateinit var sut: CalibrationDialogViewModel
@@ -81,12 +84,14 @@ internal class CalibrationDialogViewModelTest {
         whenever(activePlugin.activeCalibration).thenReturn(calibration)
         whenever(activePlugin.activeBgSource).thenReturn(bgSource)
         whenever(bgSource.calibrationMode).thenReturn(CalibrationMode.AAPS)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn("")
         runBlocking { whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Accepted) }
         sut = newViewModel()
     }
 
     private fun newViewModel() = CalibrationDialogViewModel(
-        profileUtil, glucoseStatusProvider, activePlugin, persistenceLayer, dateUtil, generatedTextResolver(), decimalFormatter, batchExecutor, config
+        profileUtil, glucoseStatusProvider, activePlugin, persistenceLayer, dateUtil, generatedTextResolver(), decimalFormatter, batchExecutor, config,
+        preferences
     )
 
     @AfterEach
@@ -115,6 +120,56 @@ internal class CalibrationDialogViewModelTest {
 
         assertThat(viewModel.uiState.value.bg).isEqualTo(0.0)
         assertThat(viewModel.hasAction()).isFalse()
+    }
+
+    @Test
+    fun `on a client the field starts empty when the master's source calibrates itself`() {
+        // The client's own source is Nightscout, which does not calibrate. The master's mode counts.
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.SOURCE.name)
+
+        val viewModel = newViewModel()
+
+        assertThat(viewModel.uiState.value.bg).isEqualTo(0.0)
+        assertThat(viewModel.hasAction()).isFalse()
+    }
+
+    /**
+     * The client's Linear plugin can still be on from an earlier source of the master. It would refuse for reasons of
+     * its own what the master's sensor takes, and the master asks its sensor anyway.
+     */
+    @Test
+    fun `on a client its own calibration plugin is not asked when the master's source calibrates itself`() = runTest(dispatcher) {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.SOURCE.name)
+        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSensorPair)
+
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.preconditions).isEqualTo(AddEntryResult.Accepted)
+    }
+
+    @Test
+    fun `on a client its calibration plugin decides when the master calibrates in AAPS`() = runTest(dispatcher) {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.AAPS.name)
+        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSensorPair)
+
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.preconditions).isEqualTo(AddEntryResult.Rejected.NoSensorPair)
+    }
+
+    @Test
+    fun `on a client the field starts with the reading when the master calibrates in AAPS`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.AAPS.name)
+
+        assertThat(newViewModel().uiState.value.bg).isEqualTo(123.0)
     }
 
     @Test

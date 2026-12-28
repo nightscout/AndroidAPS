@@ -53,31 +53,29 @@ interface UiInteraction {
     fun cancelScheduledAlarm(key: String)
 
     /**
-     * The user has dealt with the alarm that is ringing: its sound stops.
+     * Quiet on this phone: everything that rings is silenced ([app.aaps.core.interfaces.alerts.Alerts.silenceAll]).
      *
-     * No key, because the surfaces that call this - the watch, the Mute action on the notification, a swipe - give
-     * the user no way to pick one; "stop this noise" is all they can say. What the alarm does next follows from what
-     * it is: one of the app's own is over and does not come back, while a pump alert goes quiet for its silence
-     * window and returns while its cause lasts. The alarm screen, where the user *can* see which alert they are
-     * answering, silences that one alone.
+     * No key, because the surfaces that call this - a swipe of the alarm on the watch, the quick snooze there - give the
+     * user no way to pick one; "stop this noise" is all they can say. What an alarm does next follows from what it is: one
+     * of the app's own is over and does not come back, while one that lasts rings again after its usual time.
      */
     fun stopAlarm(reason: String)
 
     /**
-     * Silence from somewhere else than the alarm screen (the watch): [stopAlarm], and the alarm screen closes as its
-     * own Silence would.
+     * Dismiss on the watch: the alarm goes away, a BG alarm on every paired phone
+     * ([app.aaps.core.interfaces.alerts.Alerts.dismiss]). Another alarm that rings too goes on.
+     *
+     * [source] and [key] name the alert that the watch shows. Null, from a watch app that does not send them: the alarm that
+     * the user hears.
      */
-    fun dismissAlarm(reason: String) = stopAlarm(reason)
+    fun dismissAlarm(reason: String, source: String? = null, key: String? = null) = stopAlarm(reason)
 
     /**
-     * "Mute for [minutes]": the alarm that is ringing goes quiet now and rings again after [minutes], on the phone
-     * and on the watch, unless it was answered in between. The alarm screen stays, as with its own
-     * "Mute for 5 minutes".
-     *
-     * The wait is stored, so it survives a restart of AAPS. It used to be an in-process timer, which a restart lost -
-     * and which could not work at all on iOS, where a suspended app cannot ring itself.
+     * Silence for [minutes] on the watch: the alarm goes quiet on this phone now and rings again after [minutes], on the
+     * phone and on the watch, unless it was answered in between. The wait is stored, so it survives a restart of AAPS.
+     * [minutes] null is a swipe there: its usual time. [source] and [key] as in [dismissAlarm].
      */
-    fun muteAlarm(minutes: Int, reason: String) = stopAlarm(reason)
+    fun muteAlarm(minutes: Int?, reason: String, source: String? = null, key: String? = null) = stopAlarm(reason)
 
     /**
      * Ends the alarm of the "time to eat" timer and nothing else. Only the master's timer calls this. Not the user's
@@ -87,7 +85,7 @@ interface UiInteraction {
 
     companion object {
 
-        /** "Mute for 5 minutes" on the alarm screen and on the watch's notification of the alarm. */
+        /** The one silence length of an alarm that ends when it is answered. */
         const val MUTE_MINUTES = 5
 
         /** The source every alarm of the app's own is raised under, as a pump driver uses its own name. */

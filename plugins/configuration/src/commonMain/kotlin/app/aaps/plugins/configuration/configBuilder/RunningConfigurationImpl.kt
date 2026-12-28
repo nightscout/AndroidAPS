@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.RunningConfigurationKeys
+import app.aaps.core.interfaces.configuration.appInitializedFlow
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -17,8 +18,14 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.pump.defs.fillFor
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmSensorState
+import app.aaps.core.interfaces.source.NSClientSource
+import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.source.readsSensorItself
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
@@ -45,6 +52,14 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -66,11 +81,19 @@ class RunningConfigurationImpl(
     private val nsClientRepository: NSClientRepository,
     private val constraintsChecker: ConstraintsChecker,
     private val eatReminder: EatReminder,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    private val rxBus: RxBus,
+    private val nsClientSource: NSClientSource
 ) : RunningConfiguration, RunningConfigurationKeys {
 
-    // Omit null fields so the frequently-published hot doc stays small.
-    private val wireJson = Json { explicitNulls = false }
+    // Omit null fields so the frequently-published hot doc stays small. A newer master may send fields we do not know.
+    private val wireJson = Json {
+        explicitNulls = false
+        ignoreUnknownKeys = true
+    }
+
+    /** The sensor state in the hot doc built last, as the clients get it. Null before the first one. */
+    private val sentSensorState = MutableStateFlow<CgmSensorState?>(null)
 
     // called in AAPS mode only
     override fun configuration(): JsonObject {
@@ -102,12 +125,14 @@ class RunningConfigurationImpl(
             put("usedAutosensOnMainPhone", constraintsChecker.isAutosensModeEnabled().value())
             // A client has the urgent low alarm only when this is true. A switch of the BG source sends the cold doc again.
             put("readsSensorItself", activePlugin.readsSensorItself())
+            // A client offers Calibration from it. Without a BG source a calibration goes to AAPS, as on this phone.
+            put("calibrationMode", (activePlugin.activeBgSourceOrNull()?.calibrationMode ?: CalibrationMode.AAPS).name)
             put("version", config.VERSION_NAME)
         }
     }
 
-    // called in AAPS mode only — the small "hot" doc: the active scene, the "time to eat" timer, if any, and the BG
-    // alarm silences given for every phone (step 2f).
+    // called in AAPS mode only — the small "hot" doc: the active scene, the "time to eat" timer, if any, the BG alarm
+    // silences given for every phone (step 2f), and what the BG source tells about its sensors.
     override fun hotConfiguration(): JsonObject = buildJsonObject {
         activeSceneSync.activeSceneSnapshot()?.let { snapshot ->
             // Serialize from the wire DTO so the field set stays in lockstep with
@@ -137,7 +162,27 @@ class RunningConfigurationImpl(
         (runCatching { Json.parseToJsonElement(preferences.get(StringNonKey.AlertSharedSilences)) }.getOrNull() as? JsonArray)
             ?.takeIf { it.isNotEmpty() }
             ?.let { put("alertSilences", it) }
+        activeSensorState().value.forClients()
+            .also { sentSensorState.value = it }
+            .takeIf { it != CgmSensorState() }
+            ?.let { put("sensorState", wireJson.encodeToJsonElement(CgmSensorState.serializer(), it)) }
     }
+
+    private fun activeSensorState() = activePlugin.activeBgSourceOrNull()?.sensorState ?: CgmSensorState.NONE
+
+    // The BG source is looked up when the app is ready: the publisher starts while the plugins are still being loaded, and
+    // the start sends no EventConfigBuilderChange.
+    // Compared with the last doc, not with the last state seen here: a change during the upload at the start is not lost.
+    // Before the first doc nothing is sent from here, because that doc carries the state anyway.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun hotChanges(): Flow<Unit> =
+        config.appInitializedFlow
+            .filter { it }
+            .flatMapLatest { rxBus.toFlow(EventConfigBuilderChange::class).map { }.onStart { emit(Unit) } }
+            .flatMapLatest { activeSensorState() }
+            .combine(sentSensorState) { now, sent -> sent != null && !isSameForClients(sent, now.forClients()) }
+            .filter { it }
+            .map { }
 
     // All cold-synced values (plugin selection, plugin settings, scene/quick-wizard/automation/insulin
     // definitions) are declared via SyncSpec — a change to any republishes the cold doc. Their domain
@@ -252,10 +297,12 @@ class RunningConfigurationImpl(
         configuration.usedAutosensOnMainPhone?.let { preferences.put(BooleanNonKey.AutosensUsedOnMainPhone, it) }
         // Nothing in the doc is false, and not "keep the last one": a master that does not send it has no CGM driver
         preferences.put(BooleanNonKey.MasterReadsSensor, configuration.readsSensorItself == true)
+        // Empty from an older master: the client then offers Calibration only with the calibration plugin, as before
+        preferences.put(StringNonKey.MasterCalibrationMode, configuration.calibrationMode.orEmpty())
     }
 
-    // called in NSClient mode only — apply the hot doc (the active scene and the "time to eat" timer).
-    // Kept separate from [applyCold] so a cold-doc apply (which carries neither) never clears them.
+    // called in NSClient mode only — apply the hot doc (what runs now on the master).
+    // Kept separate from [applyCold] so a cold-doc apply (which carries nothing of it) never clears it.
     override fun applyHot(configuration: NSRunningConfiguration) {
         if (!config.AAPSCLIENT) {
             aapsLogger.error(LTag.CORE, "applyHot called on non-client build — ignored")
@@ -268,7 +315,14 @@ class RunningConfigurationImpl(
         eatReminder.applyRemote(configuration.eatReminder?.let { EatReminderState(startedAt = it.startedAt, endsAt = it.endsAt, durationMs = it.durationMs) })
         // The master's BG alarm silences given for every phone; the BG alarms apply each new one (null: none)
         preferences.put(StringNonKey.AlertSharedSilences, configuration.alertSilences?.toString() ?: "[]")
+        // What the master's BG source tells about its sensors (null: nothing). One we cannot read is shown as nothing too.
+        nsClientSource.showMasterSensorState(configuration.sensorState?.toSensorState() ?: CgmSensorState())
     }
+
+    private fun JsonObject.toSensorState(): CgmSensorState? =
+        runCatching { wireJson.decodeFromJsonElement(CgmSensorState.serializer(), this) }
+            .onFailure { aapsLogger.error(LTag.CORE, "The sensor state of the master cannot be read", it) }
+            .getOrNull()
 
     private fun NSActiveScene.toSnapshot() =
         ActiveSceneSnapshot(

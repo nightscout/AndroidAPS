@@ -7,6 +7,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.objects.profile.ProfileSealed
 import com.google.gson.annotations.Expose
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Suppress("unused")
 class ProfileElement(ps: EPS, serialNumber: String, dateUtil: DateUtil, profileUtil: ProfileUtil) :
@@ -53,14 +54,16 @@ class ProfileElement(ps: EPS, serialNumber: String, dateUtil: DateUtil, profileU
         for (hour in 0..23) {
             val seconds = hour * 3600
             basalSchedules.Normal.add(BasalRate(seconds * 1000, profile.getBasalTimeFromMidnight(seconds)))
+            // The Tandem layout has one target per time: the middle of the target range
             bgTargets.Normal.add(
                 Target(
                     seconds * 1000,
-                    profileUtil.convertToMgdlDetect(((profile.getTargetLowMgdlTimeFromMidnight(seconds) + profile.getTargetLowMgdlTimeFromMidnight(seconds)) / 2)).toInt()
+                    profileUtil.convertToMgdlDetect(((profile.getTargetLowMgdlTimeFromMidnight(seconds) + profile.getTargetHighMgdlTimeFromMidnight(seconds)) / 2)).roundToInt()
                 )
             )
-            carbRatios.Normal.add(Ratio(seconds * 1000, profile.getIcTimeFromMidnight(seconds).toInt()))
-            insulinSensitivities.Normal.add(Ratio(seconds * 1000, profile.getIsfMgdlTimeFromMidnight(seconds).toInt()))
+            // Not rounded: an IC of 7.5 g/U must not become 7
+            carbRatios.Normal.add(Ratio(seconds * 1000, profile.getIcTimeFromMidnight(seconds)))
+            insulinSensitivities.Normal.add(Ratio(seconds * 1000, profile.getIsfMgdlTimeFromMidnight(seconds)))
         }
     }
 
@@ -109,6 +112,6 @@ class ProfileElement(ps: EPS, serialNumber: String, dateUtil: DateUtil, profileU
         @field:Expose
         internal var start: Int,
         @field:Expose
-        internal var amount: Int
+        internal var amount: Double
     )
 }

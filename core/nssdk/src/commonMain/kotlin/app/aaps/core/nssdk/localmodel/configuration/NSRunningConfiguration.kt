@@ -2,6 +2,7 @@ package app.aaps.core.nssdk.localmodel.configuration
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Typed payload of the NS `settings/aaps` doc's `runningConfig` block.
@@ -27,6 +28,9 @@ data class NSRunningConfiguration(
     // Hot doc: the BG alarm silences given for every phone that hold now (`SharedSilence` in core/interfaces, step 2f),
     // as the master keeps them. Null: none, or an older master.
     val alertSilences: JsonArray? = null,
+    // Hot doc: what the BG source of the master tells about its sensors (`CgmSensorState` in core/interfaces: warm-up,
+    // sensor issue, second sensor). Null: nothing to tell, or an older master.
+    val sensorState: JsonObject? = null,
     // Flat block of cold-channel synced preference values (key string → value serialized as string),
     // driven by each key's SyncSpec. Applied with "master wins" on the client; client→master edits
     // travel separately via the signed Client-Control PreferencesUpdate channel.
@@ -37,6 +41,9 @@ data class NSRunningConfiguration(
     // Cold doc: whether AAPS on the master reads the sensor itself (a CGM driver), or takes the readings from another app.
     // A client needs it because its own BG source is always Nightscout. Null: an older master, the same as false.
     val readsSensorItself: Boolean? = null,
+    // Cold doc: how the BG source of the master takes calibrations, the name of a `CalibrationMode` (SOURCE, OWN_APP,
+    // PUMP, AAPS). A client offers Calibration from it. Null: an older master.
+    val calibrationMode: String? = null,
     val authorizedClients: NSAuthorizedClients? = null
 )
 

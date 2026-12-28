@@ -29,6 +29,7 @@ enum class Sources {
     BG,                 //From BG plugin => Add One Source per BG Source for Calibration or Sensor Change
     Aidex,
     Dexcom,
+    DexcomG7,
     Eversense,
     Glimp,
     MM640g,
@@ -65,7 +66,8 @@ enum class Sources {
     Medtronic,
     Omnipod,            //No entry currently
     OmnipodEros,
-    OmnipodDash,        //No entry currently
+    OmnipodDash,
+    Omnipod5,
     EOPatch2,
     Equil,
     Medtrum,

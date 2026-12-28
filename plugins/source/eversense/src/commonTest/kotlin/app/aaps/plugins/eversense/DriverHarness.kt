@@ -5,6 +5,7 @@ import app.aaps.plugins.eversense.protocol.PacketTime
 import app.aaps.plugins.eversense.util.EversenseCrypto365Util
 import app.aaps.plugins.eversense.util.StorageKeys
 import app.aaps.shared.tests.AAPSLoggerTest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -66,6 +67,7 @@ internal class DriverHarness {
 
     fun secureState(): EversenseSecureState = Json.decodeFromString<EversenseSecureState>(store.getString(StorageKeys.SECURE_STATE, null) ?: "{}")
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun run(body: suspend TestScope.(EversenseDriver) -> Unit) {
         val dispatcher = StandardTestDispatcher()
         PacketTime.withClock({ START + dispatcher.scheduler.currentTime }) {

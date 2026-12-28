@@ -49,7 +49,7 @@ and iOS; the platforms add only small parts.
 
 | Platform part | Android | iOS |
 | --- | --- | --- |
-| Bluetooth | `AndroidBleCentral` (in `:implementation`) | `IosBleCentral` (in `:implementation`) |
+| Bluetooth | `AndroidBleCentral` (in `:shared:impl`) | `IosBleCentral` (in `:implementation`) |
 | HTTP engine (`dmsHttpEngine`) | OkHttp | Darwin (NSURLSession) |
 | Crypto (cryptography-kotlin) | JCA | CryptoKit and CommonCrypto |
 | Link closed by the transmitter (`closedByTransmitter`) | GATT status 19 | `CBError.peripheralDisconnected` (7) |

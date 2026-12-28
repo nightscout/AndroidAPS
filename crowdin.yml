@@ -35,6 +35,12 @@ files:
     translation: /plugins/smoothing/src/androidMain/res/values-%android_code%/strings.xml
   - source: /plugins/source/src/androidMain/res/values/strings.xml
     translation: /plugins/source/src/androidMain/res/values-%android_code%/strings.xml
+  - source: /plugins/source/dexcomg7/src/androidMain/res/values/strings.xml
+    translation: /plugins/source/dexcomg7/src/androidMain/res/values-%android_code%/strings.xml
+  - source: /plugins/source/eversense/src/androidMain/res/values/strings.xml
+    translation: /plugins/source/eversense/src/androidMain/res/values-%android_code%/strings.xml
+  - source: /plugins/source/libre2/src/androidMain/res/values/strings.xml
+    translation: /plugins/source/libre2/src/androidMain/res/values-%android_code%/strings.xml
   - source: /plugins/sync/src/androidMain/res/values/oh_strings.xml
     translation: /plugins/sync/src/androidMain/res/values-%android_code%/oh_strings.xml
   - source: /plugins/sync/src/androidMain/res/values/strings.xml
@@ -69,14 +75,16 @@ files:
     translation: /pump/medtronic/src/main/res/values-%android_code%/strings.xml
   - source: /pump/medtrum/src/main/res/values/strings.xml
     translation: /pump/medtrum/src/main/res/values-%android_code%/strings.xml
-  - source: /pump/omnipod/common/src/main/res/values/strings.xml
-    translation: /pump/omnipod/common/src/main/res/values-%android_code%/strings.xml
-  - source: /pump/omnipod/dash/src/main/res/values/strings.xml
-    translation: /pump/omnipod/dash/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/omnipod/common/src/androidMain/res/values/strings.xml
+    translation: /pump/omnipod/common/src/androidMain/res/values-%android_code%/strings.xml
+  - source: /pump/omnipod/dash/src/androidMain/res/values/strings.xml
+    translation: /pump/omnipod/dash/src/androidMain/res/values-%android_code%/strings.xml
+  - source: /pump/omnipod/omnipod5/src/androidMain/res/values/strings.xml
+    translation: /pump/omnipod/omnipod5/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/omnipod/eros/src/main/res/values/strings.xml
     translation: /pump/omnipod/eros/src/main/res/values-%android_code%/strings.xml
-  - source: /pump/common/src/main/res/values/strings.xml
-    translation: /pump/common/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/common/src/androidMain/res/values/strings.xml
+    translation: /pump/common/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/rileylink/src/main/res/values/strings.xml
     translation: /pump/rileylink/src/main/res/values-%android_code%/strings.xml
   - source: /pump/virtual/src/androidMain/res/values/strings.xml

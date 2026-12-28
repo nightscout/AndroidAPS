@@ -1,7 +1,7 @@
 package app.aaps.di.metro
 
 import app.aaps.core.interfaces.di.FeatureMemberInjectors
-import app.aaps.implementation.alerts.AlertSilenceReceiver
+import app.aaps.implementation.alerts.AlertAnswerReceiver
 import app.aaps.implementation.alerts.AlertWakeReceiver
 import app.aaps.implementation.alerts.EatReminderReceiver
 import app.aaps.implementation.receivers.BTReceiver
@@ -35,9 +35,7 @@ import dev.zacsweers.metro.Provides
 object AppReceiversBindings {
 
     // Android builds this one from an exact alarm, so it must be in the map like the rest: a receiver converted to
-    // MetroBroadcastReceiver without an entry here dies with "No Metro binding for ..." when it fires (#5124). The
-    // Mute and swipe of an alarm notification used to need one too, through `AlarmMuteReceiver`; both are an
-    // ordinary dismissal of the card now, which the notification platform already handles.
+    // MetroBroadcastReceiver without an entry here dies with "No Metro binding for ..." when it fires (#5124).
     @Provides
     @FeatureMemberInjectors
     @IntoMap
@@ -69,12 +67,12 @@ object AppReceiversBindings {
     @ClassKey(BTReceiver::class)
     fun bindBTReceiver(injector: MembersInjector<BTReceiver>): MembersInjector<*> = injector
 
-    // The silence buttons on the notification of a warning that lasts
+    // Dismiss, Silence and the swipe of the system notification of an alert
     @Provides
     @FeatureMemberInjectors
     @IntoMap
-    @ClassKey(AlertSilenceReceiver::class)
-    fun bindAlertSilenceReceiver(injector: MembersInjector<AlertSilenceReceiver>): MembersInjector<*> = injector
+    @ClassKey(AlertAnswerReceiver::class)
+    fun bindAlertAnswerReceiver(injector: MembersInjector<AlertAnswerReceiver>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

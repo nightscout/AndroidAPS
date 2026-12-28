@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -428,7 +427,8 @@ private fun SoundRow(setting: AlertSetting, sound: AlertSound?, onSound: (AlertS
     var refused by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
         Text(stringResource(UiStrings.alert_kind_sound), style = MaterialTheme.typography.bodyMedium)
-        Box {
+        // The name gets only the room that is left, so a long one does not push Test out of the row
+        Box(modifier = Modifier.weight(1f)) {
             TextButton(onClick = { picking = true }) {
                 Text(
                     when (sound) {
@@ -468,7 +468,6 @@ private fun SoundRow(setting: AlertSetting, sound: AlertSound?, onSound: (AlertS
                 }
             }
         }
-        Spacer(modifier = Modifier.weight(1f))
         TextButton(onClick = { refused = !onTest() }) { Text(stringResource(UiStrings.alert_kind_sound_test)) }
     }
     if (refused) Text(stringResource(UiStrings.alert_kind_sound_test_refused), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

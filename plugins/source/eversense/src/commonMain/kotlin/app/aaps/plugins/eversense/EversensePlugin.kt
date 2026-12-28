@@ -24,11 +24,11 @@ import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.bluetoothPermissionGroup
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -73,6 +73,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -82,7 +83,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
@@ -152,8 +153,12 @@ class EversensePlugin(
 
     override var sensorBatteryLevel = -1
 
-    override val sensorLifetimeHours: Int
-        get() = eversense.sensorLifetimeDays()?.let { it * 24 } ?: 0
+    override val sensorLifetimeHours: StateFlow<Int> get() = _sensorLifetimeHours
+
+    /** Lazy, so building the plugin does not read the driver state. */
+    private val _sensorLifetimeHours by lazy { MutableStateFlow(readSensorLifetimeHours()) }
+
+    private fun readSensorLifetimeHours(): Int = eversense.sensorLifetimeDays()?.let { it * 24 } ?: 0
 
     /**
      * What one start of the plugin owns: its coroutines, the cloud upload in progress and the counters in memory.
@@ -290,6 +295,9 @@ class EversensePlugin(
 
     override val calibrationMode = CalibrationMode.SOURCE
 
+    /** The plugin talks to the transmitter itself. */
+    override val sourceGroup = BgSourceGroup.DIRECT
+
     /** The values the transmitter takes as a calibration: the dialog and the master's check offer only these */
     override val calibrationRangeMgdl: ClosedFloatingPointRange<Double> = 40.0..400.0
 
@@ -418,8 +426,7 @@ class EversensePlugin(
             }
         }
 
-        // The sensor's lifetime sets the sensor age limits on every phone. Written only when it changes: it syncs out.
-        sensorLifetimeHours.let { hours -> if (preferences.get(IntNonKey.SensorLifetimeHours) != hours) preferences.put(IntNonKey.SensorLifetimeHours, hours) }
+        _sensorLifetimeHours.value = readSensorLifetimeHours()
 
         // Check for persistent no-signal — indicates transmitter not placed over sensor
         if (state.sensorSignalStrength == 0) {
@@ -440,7 +447,7 @@ class EversensePlugin(
             val sensorLifetimeMs = if (eversense.is365()) 365L * 24 * 60 * 60 * 1000 else 180L * 24 * 60 * 60 * 1000
             val expiryMs = state.insertionDate + sensorLifetimeMs
             val daysRemaining = ((expiryMs - dateUtil.now()) / (24 * 60 * 60 * 1000)).toInt()
-            val isAfterNoon = Instant.fromEpochMilliseconds(dateUtil.now()).toLocalDateTime(TimeZone.currentSystemDefault()).hour >= 12
+            val isAfterNoon = Instant.fromEpochMilliseconds(dateUtil.now()).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).hour >= 12
 
             if (isAfterNoon && daysRemaining in 31..60 && !isSensorExpiryDismissed(state.insertionDate, 60)) {
                 setSensorExpiryDismissed(state.insertionDate, 60)

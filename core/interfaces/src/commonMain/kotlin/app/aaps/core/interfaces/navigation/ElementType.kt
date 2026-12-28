@@ -40,8 +40,8 @@ enum class ElementType(
     CGM(category = ElementCategory.CGM, searchable = true),
 
     // Follows BgSource.calibrationMode: the AAPS calibration dialog (SOURCE, or AAPS with the calibration plugin on),
-    // or the vendor app (OWN_APP); none for PUMP. A client offers it only with the calibration plugin it syncs from
-    // the master, and the calibration goes to the master as BatchAction.Calibration.
+    // or the vendor app (OWN_APP); none for PUMP. A client follows the mode its master sends (SOURCE, or AAPS with the
+    // calibration plugin it syncs), and the calibration goes to the master as BatchAction.Calibration.
     CALIBRATION(category = ElementCategory.CGM, searchable = true, role = ClientRole.Caregiver),
 
     // Profile & Targets — minimum level is BOLUS; screen mode (PLAY/EDIT) determined by granted auth level.
@@ -69,6 +69,10 @@ enum class ElementType(
     BATTERY_CHANGE(category = ElementCategory.DEVICE, searchable = true, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
     CANNULA_CHANGE(category = ElementCategory.DEVICE, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
     FILL(category = ElementCategory.DEVICE, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
+    // A patch pump changes its patch or pod in its own screen (PatchPump). Only the phone that drives the pump has the
+    // driver, so a client never shows it, and no client role is needed (as PUMP). Bolus protection: the change primes and
+    // starts insulin, as a fill does.
+    PATCH_CHANGE(category = ElementCategory.DEVICE, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility { !it.isClient }),
     SITE_ROTATION(category = ElementCategory.DEVICE, searchable = true, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
 
     // Basal — both ride Client-Control → CLIENT_PAIRED.

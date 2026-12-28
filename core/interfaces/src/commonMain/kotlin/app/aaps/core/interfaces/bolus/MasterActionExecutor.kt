@@ -211,10 +211,12 @@ interface MasterActionExecutor {
      * caller must NOT raise the delivery alarm for it. It must still say something: unlike a temp basal, which
      * the loop re-issues on its next cycle, nothing re-sends a bolus.
      *
+     * [partial] says that the action was done and kept, but a step after it failed. It must not be shown as "not done".
+     *
      * [comment] is ready to show: already localized, and already phrased for the case (the executor picks the
      * cancelled wording itself). Callers display it as-is and use [cancelled] only to choose how loudly.
      */
-    data class Failure(val comment: String, val cancelled: Boolean = false)
+    data class Failure(val comment: String, val cancelled: Boolean = false, val partial: Boolean = false)
 
     sealed interface ConfirmResult {
 

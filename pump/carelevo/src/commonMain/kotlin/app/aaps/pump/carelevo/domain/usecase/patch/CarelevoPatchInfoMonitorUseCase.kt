@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-class CarelevoPatchInfoMonitorUseCase @Inject constructor(
+@Inject
+class CarelevoPatchInfoMonitorUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository
 ) {
 

@@ -67,7 +67,7 @@ class ProtocolGoldenTest {
                 param == Byte::class.javaPrimitiveType    -> listOf(1, 0, 255)[variant].toByte()
                 param == String::class.java               -> listOf("8.0.4", "", "ABC123")[variant]
                 param == ByteArray::class.java            -> ByteArray(listOf(32, 0, 80)[variant]) { it.toByte() }
-                param.isEnum                              -> param.enumConstants[variant % param.enumConstants.size]
+                param.isEnum                              -> param.enumConstants!!.let { it[variant % it.size] }
                 else                                      -> error("No constructor fixture for ${type.name}: ${param.name}")
             }
         }.toTypedArray()

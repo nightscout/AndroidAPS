@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertGroup
 import app.aaps.core.interfaces.alerts.AlertKind
@@ -254,11 +257,10 @@ fun BgAlarmsScreen(
     if (editingUrgentLow) NumberDialog(
         title = stringResource(BgAlert.URGENT_LOW.title),
         label = stringResource(UiStrings.bg_alarm_rule_threshold, units.label),
-        // Said, not only shown red: a value out of it gives no other hint why Save does nothing
-        hint = stringResource(UiStrings.bg_alarms_allowed_range, units.format(URGENT_LOW_LIMITS.start), units.format(URGENT_LOW_LIMITS.endInclusive)),
+        hint = allowed(URGENT_LOW_LIMITS) { units.format(it) },
         initial = units.toUnits(urgentLowMgdl),
         decimal = true,
-        parse = { text -> units.toMgdl(text)?.takeIf { it in URGENT_LOW_LIMITS } },
+        parse = { text -> units.toMgdl(text)?.let { URGENT_LOW_LIMITS.accept(it, units.toUnits) } },
         onSave = { mgdl ->
             onUrgentLow(mgdl)
             editingUrgentLow = false
@@ -268,11 +270,7 @@ fun BgAlarmsScreen(
     if (editingStale && staleMinutesRange != null) NumberDialog(
         title = stringResource(BgAlert.STALE.title),
         label = stringResource(UiStrings.bg_alarms_stale_minutes),
-        hint = stringResource(
-            UiStrings.bg_alarms_allowed_range,
-            stringResource(CoreUiStrings.format_mins, staleMinutesRange.first),
-            stringResource(CoreUiStrings.format_mins, staleMinutesRange.last)
-        ),
+        hint = allowedMinutes(staleMinutesRange),
         initial = staleMinutes.toString(),
         decimal = false,
         parse = { text -> text.trim().toIntOrNull()?.takeIf { it in staleMinutesRange }?.toDouble() },
@@ -282,6 +280,26 @@ fun BgAlarmsScreen(
         },
         onDismiss = { editingStale = false }
     )
+}
+
+/** Under a number field: the values it takes. Said, not only shown red: a value out of them gives no other hint why Save does nothing. */
+@Composable
+private fun allowed(limits: ClosedFloatingPointRange<Double>, format: @Composable (Double) -> String): String =
+    stringResource(UiStrings.bg_alarms_allowed_range, format(limits.start), format(limits.endInclusive))
+
+@Composable
+private fun allowedMinutes(limits: IntRange): String =
+    stringResource(UiStrings.bg_alarms_allowed_range, stringResource(CoreUiStrings.format_mins, limits.first), stringResource(CoreUiStrings.format_mins, limits.last))
+
+/**
+ * [mgdl] if it is within these limits, else null. A limit is taken as the user reads it, [shown]: 180 mg/dl is "10.0" mmol/l,
+ * and 10.0 mmol/l typed is 180.2 mg/dl. It was refused, although the form says that it is allowed (2026-12-17).
+ */
+private fun ClosedFloatingPointRange<Double>.accept(mgdl: Double, shown: (Double) -> String): Double? = when {
+    mgdl in this                       -> mgdl
+    shown(mgdl) == shown(start)        -> start
+    shown(mgdl) == shown(endInclusive) -> endInclusive
+    else                               -> null
 }
 
 /** The limits of the urgent low threshold in mg/dl: those of its setting. */
@@ -529,7 +547,7 @@ private fun RuleDialog(
     var duration by remember { mutableStateOf(rule.durationMinutes.toString()) }
     var testRefused by remember { mutableStateOf(false) }
 
-    val thresholdMgdl = units.toMgdl(threshold)?.takeIf { it in kind.limits }
+    val thresholdMgdl = units.toMgdl(threshold)?.let { kind.limits.accept(it, if (isRate) units.rateToUnits else units.toUnits) }
     val minutesRange = kind.minutes
     val durationMinutes = if (minutesRange == null) rule.durationMinutes else duration.trim().toIntOrNull()?.takeIf { it in minutesRange }
     // From and To at the same time would be a window of no time at all
@@ -547,7 +565,11 @@ private fun RuleDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
+            // Persistent high has the most in it: on a small phone, or with the keyboard open, it is higher than the screen
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)
+            ) {
                 when (kind) {
                     RuleKind.PERSISTENT_HIGH          -> UiStrings.bg_alarm_rule_persistent_high_hint
                     RuleKind.FALLING, RuleKind.RISING -> UiStrings.bg_alarm_rule_rate_hint
@@ -558,6 +580,12 @@ private fun RuleDialog(
                     value = threshold,
                     onValueChange = { threshold = it },
                     label = { Text(stringResource(if (isRate) UiStrings.bg_alarm_rule_rate else UiStrings.bg_alarm_rule_threshold, units.label)) },
+                    supportingText = {
+                        Text(
+                            if (isRate) allowed(kind.limits) { stringResource(CoreUiStrings.value_with_unit, units.rateToUnits(it), units.label) }
+                            else allowed(kind.limits) { units.format(it) }
+                        )
+                    },
                     isError = thresholdMgdl == null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -599,6 +627,7 @@ private fun RuleDialog(
                     value = duration,
                     onValueChange = { duration = it },
                     label = { Text(stringResource(if (kind == RuleKind.PREDICTED_LOW) UiStrings.bg_alarm_rule_look_ahead else UiStrings.bg_alarm_rule_duration)) },
+                    supportingText = { Text(allowedMinutes(minutesRange)) },
                     isError = durationMinutes == null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -664,7 +693,7 @@ private fun PauseDialog(hasUrgentLow: Boolean, onPick: (Int) -> Unit, onDismiss:
                 pauseLengths.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium)) {
                         pair.forEach { minutes ->
-                            FilledTonalButton(onClick = { onPick(minutes) }, modifier = Modifier.weight(1f)) { Text(durationText(minutes), maxLines = 1) }
+                            FilledTonalButton(onClick = { onPick(minutes) }, modifier = Modifier.weight(1f)) { Text(durationText(minutes), textAlign = TextAlign.Center) }
                         }
                     }
                 }

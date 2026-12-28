@@ -16,7 +16,7 @@ import app.aaps.core.interfaces.profile.ProfileUtil
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.max
 import kotlin.math.min
@@ -223,6 +223,7 @@ class DetermineBasalAutoISF(
             algorithm = APSResult.Algorithm.AUTO_ISF,
             runningDynamicIsf = autoIsfMode,
             timestamp = currentTime,
+            smbAllowed = false, // a run that ends early gives no SMB
             consoleLog = consoleLog,
             consoleError = consoleError
         )
@@ -476,6 +477,7 @@ class DetermineBasalAutoISF(
             insulinReq = 0.0,
             deliverAt = deliverAt, // The time at which the microbolus should be delivered
             sensitivityRatio = sensitivityRatio, // autosens ratio (fraction of normal basal)
+            smbAllowed = false, // decided below, a run that ends before that gives no SMB
             consoleLog = consoleLog,
             consoleError = consoleError,
             variable_sens = profile.variable_sens
@@ -930,6 +932,8 @@ class DetermineBasalAutoISF(
             rT.reason.append("maxDelta " + convert_bg(maxDelta) + " > " + 100 * maxDeltaPercentage + "% of BG " + convert_bg(bg) + ": SMB disabled; ")
             enableSMB = false
         }
+        // Only shown (see RT.smbAllowed). The same conditions as for the SMB itself below.
+        rT.smbAllowed = enableSMB && bg > threshold
 
         consoleError.add("BG projected to remain above ${convert_bg(min_bg)} for $minutesAboveMinBG minutes")
         if (minutesAboveThreshold < 240 || minutesAboveMinBG < 60) {
@@ -969,7 +973,7 @@ class DetermineBasalAutoISF(
 
         // if not in LGS mode, cancel temps before the top of the hour to reduce beeping/vibration
         // console.error(profile.skip_neutral_temps, rT.deliverAt.getMinutes());
-        val minutes = Instant.fromEpochMilliseconds(rT.deliverAt!!).toLocalDateTime(TimeZone.currentSystemDefault()).minute
+        val minutes = Instant.fromEpochMilliseconds(rT.deliverAt!!).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).minute
         if (profile.skip_neutral_temps && minutes >= 55) {
             rT.reason.append("; Canceling temp at " + minutes + "m past the hour. ")
             return setTempBasal(0.0, 0, profile, rT, currenttemp)

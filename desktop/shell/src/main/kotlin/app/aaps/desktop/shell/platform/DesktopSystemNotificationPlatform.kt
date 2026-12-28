@@ -65,7 +65,7 @@ class DesktopSystemNotificationPlatform(
 
     /** The platform beep: the only sound a desktop has. */
     fun beep() {
-        runCatching { Toolkit.getDefaultToolkit().beep() }
+        val _ = runCatching { Toolkit.getDefaultToolkit().beep() }
     }
 
     override fun cancel(instanceKey: Int) {

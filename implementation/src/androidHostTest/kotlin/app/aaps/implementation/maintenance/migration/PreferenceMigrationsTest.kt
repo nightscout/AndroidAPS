@@ -402,6 +402,34 @@ class PreferenceMigrationsTest {
         assertThat(store.getString("smscommunicator_otp_password", "x")).isEmpty()
     }
 
+    // ----- The Dexcom ONE+ / G7 source was renamed to Dexcom G7 -----
+
+    /** The class name is in the stored name, so without the move the update would leave the user with no BG source. */
+    @Test fun `the dexcom g7 source chosen before its rename stays chosen`() = runTest {
+        val store = storeOf(
+            "ConfigBuilder_Enabled_BGSOURCE_DexcomOnePlusPlugin" to true,
+            "ConfigBuilder_Enabled_BGSOURCE_NSClientSourcePlugin" to false
+        )
+
+        sut().migrate(store)
+
+        assertThat(store.getBoolean("ConfigBuilder_Enabled_BGSOURCE_DexcomG7Plugin", false)).isTrue()
+        assertThat(store.getBoolean("ConfigBuilder_Enabled_BGSOURCE_NSClientSourcePlugin", true)).isFalse()
+        assertThat(store.contains("ConfigBuilder_Enabled_BGSOURCE_DexcomOnePlusPlugin")).isFalse()
+    }
+
+    @Test fun `the dexcom g7 choice already stored under the new name is not overwritten`() = runTest {
+        val store = storeOf(
+            "ConfigBuilder_Enabled_BGSOURCE_DexcomOnePlusPlugin" to true,
+            "ConfigBuilder_Enabled_BGSOURCE_DexcomG7Plugin" to false
+        )
+
+        sut().migrate(store)
+
+        assertThat(store.getBoolean("ConfigBuilder_Enabled_BGSOURCE_DexcomG7Plugin", true)).isFalse()
+        assertThat(store.contains("ConfigBuilder_Enabled_BGSOURCE_DexcomOnePlusPlugin")).isFalse()
+    }
+
     // ----- SMS Communicator moved from GENERAL to SYNC -----
 
     /**

@@ -240,6 +240,11 @@ jobs:
       # Not the Crashlytics `run` build phase: it uploads detached and discards its errors, so a
       # broken upload looks like a green build. Not `uploadSymbols` in ExportOptions either - that
       # only covers the symbols inside the App Store package, which is a different thing.
+      #
+      # Keep this step. The project has an "Upload the dSYM to Crashlytics" build phase as well,
+      # for the builds people make themselves, but that phase does nothing when GITHUB_ACTIONS is
+      # set, exactly so that this step stays the one that does it here. Delete this and no release
+      # built by the workflow has readable crash reports.
       - name: Upload the debug symbols to Crashlytics
         run: |
           set -euo pipefail

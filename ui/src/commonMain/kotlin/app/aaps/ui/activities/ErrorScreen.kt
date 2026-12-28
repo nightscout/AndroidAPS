@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,8 +21,8 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -31,21 +31,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.preference.SyncBadge
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
 
 /**
  * Modal-style screen rendered over a scrim when an urgent alarm fires. Displays the alarm title/status and its
- * actions, each saying what it does. An alert that lasts until its cause is gone has one button per silence length,
- * each silencing and closing in one tap, and a BG alarm "On every phone" and "Pause all BG alarms" (decided
- * 2026-11-26). An alarm that ends when it is answered has Mute 5 min (+5 min for the "time to eat" timer) and Silence,
- * and both close the screen (decided 2026-11-27: Silence and "Silence and close" had come to do the same, as silence
- * ends such an alarm, and Mute 5 min left the screen open over an alarm that comes back with its screen anyway).
+ * actions, each saying what it does. Two answers, and each closes the screen in one tap (decided 2026-12-17): Dismiss, the
+ * alarm goes away, a BG alarm on every paired phone; and Silence, one button per length, quiet on this phone for that
+ * long. It was Silence with an "On every phone" to tick, and Mute 5 min. A fault that lasts has no Dismiss, and a BG alarm
+ * has "Pause all BG alarms" too (decided 2026-11-26).
  *
  * Only answers to this alarm, nothing that changes a setting (decided 2026-11-27). "Silence this kind on this phone"
  * was here: a lasting change, one tap in a hurry away, and not clear next to the silence buttons. The alert settings
@@ -67,15 +66,10 @@ import app.aaps.ui.UiStrings
 fun ErrorScreen(
     title: String,
     status: String,
-    /** Silence, of an alarm that ends when it is answered: it is over, and the screen closes. */
-    onSilence: () -> Unit,
-    /** Mute 5 min: quiet now, it rings again in five minutes, and the screen closes. */
-    onMute5Min: () -> Unit,
-    /**
-     * Whether "Mute 5 min" is offered. False for an alarm whose own action is already the delay - the "time to eat"
-     * timer, where "+5 min" moves the timer instead.
-     */
-    showMute5Min: Boolean = true,
+    /** Dismiss: the alarm goes away. Null: no such button, for a fault that lasts. */
+    onDismiss: (() -> Unit)? = null,
+    /** Dismiss is for every paired phone: its button has the phone badge. */
+    dismissesEverywhere: Boolean = false,
     /** A pump alert's own step, for example "clear the alarm on the patch", shown first. Null: no such button. */
     actionLabel: String? = null,
     onAction: () -> Unit = {},
@@ -85,18 +79,12 @@ fun ErrorScreen(
      */
     actionRunning: Boolean = false,
     /**
-     * An alert that lasts until its cause is gone: the lengths its silence may have, one button each, and one tap
-     * silences for that long and closes ([onSilenceFor], decided 2026-11-26: it was a row to pick from, then a
-     * button). Null: the buttons of an alarm that ends when it is answered, Mute 5 min and the two Silence buttons.
+     * The lengths its silence may have, in minutes: one button each, and one tap silences for that long and closes
+     * ([onSilenceFor], decided 2026-11-26: it was a row to pick from, then a button). Empty for an alarm whose own action is
+     * already the delay - the "time to eat" timer, where "+5 min" moves the timer instead.
      */
-    silenceLengths: List<Int>? = null,
+    silenceLengths: List<Int> = emptyList(),
     onSilenceFor: (minutes: Int) -> Unit = {},
-    /**
-     * "On every phone" of a BG alarm (`_docs/ALARMS.md`, step 2f), ticked or not: the silence buttons then silence it
-     * on the other phones too. Null: not offered, as for an alarm of this phone only or with no link.
-     */
-    silenceEverywhere: Boolean? = null,
-    onSilenceEverywhere: (Boolean) -> Unit = {},
     /** "Pause all BG alarms" for [pauseAllMinutes], on a BG alarm the user may silence. Null: no such button. */
     onPauseAll: (() -> Unit)? = null,
     pauseAllMinutes: Int = 0,
@@ -197,70 +185,75 @@ fun ErrorScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                if (silenceLengths != null) {
-                    // One tap: silenced for that long, and the screen closes. At night that is all there is to do.
-                    Text(
-                        text = stringResource(CoreUiStrings.alarm_silence_for_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(AapsSpacing.medium))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        silenceLengths.forEach { minutes ->
-                            Button(onClick = { onSilenceFor(minutes) }, modifier = Modifier.weight(1f)) {
-                                Text(durationText(minutes), maxLines = 1)
+                if (onDismiss != null) Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(CoreUiStrings.dismiss))
+                    EveryPhoneBadge(dismissesEverywhere)
+                }
+
+                if (silenceLengths.isNotEmpty()) {
+                    // Below Dismiss the buttons are quieter: there the first answer is the filled one
+                    val prominent = onDismiss == null
+                    if (onDismiss != null) Spacer(modifier = Modifier.height(12.dp))
+                    if (silenceLengths.size == 1) {
+                        val minutes = silenceLengths.first()
+                        SilenceButton(
+                            text = stringResource(CoreUiStrings.alarm_silence_for, durationText(minutes)),
+                            prominent = prominent,
+                            onClick = { onSilenceFor(minutes) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(CoreUiStrings.alarm_silence_for_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(AapsSpacing.medium))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            silenceLengths.forEach { minutes ->
+                                SilenceButton(durationText(minutes), prominent, onClick = { onSilenceFor(minutes) }, modifier = Modifier.weight(1f))
                             }
                         }
                     }
-                    // For the buttons above: the same answer for every phone, here at once, then for the others
-                    // The padding is inside the tap area: away from the buttons, and easy to hit
-                    if (silenceEverywhere != null) Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium, Alignment.CenterHorizontally),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(value = silenceEverywhere, role = Role.Checkbox, onValueChange = onSilenceEverywhere)
-                            .padding(vertical = AapsSpacing.large)
-                    ) {
-                        Checkbox(checked = silenceEverywhere, onCheckedChange = null)
-                        Text(stringResource(UiStrings.alarm_silence_on_every_phone))
-                    }
-                    // Leave me alone for a while: all the BG alarms, never urgent low
-                    if (onPauseAll != null) {
-                        Spacer(modifier = Modifier.height(AapsSpacing.medium))
-                        OutlinedButton(onClick = onPauseAll, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(UiStrings.alarm_pause_all_bg, durationText(pauseAllMinutes)), textAlign = TextAlign.Center)
-                        }
-                    }
-                } else {
-                    // Mute 5 min: the alarm goes quiet and comes back in five minutes, with this screen
-                    if (showMute5Min) {
-                        Button(
-                            onClick = onMute5Min,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(CoreUiStrings.mute5min))
-                        }
+                }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-
-                    // Silence: the alarm is over
-                    Button(
-                        onClick = onSilence,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(CoreUiStrings.alarm_silence))
+                // Leave me alone for a while: all the BG alarms, never urgent low
+                if (onPauseAll != null) {
+                    Spacer(modifier = Modifier.height(AapsSpacing.medium))
+                    OutlinedButton(onClick = onPauseAll, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(UiStrings.alarm_pause_all_bg, durationText(pauseAllMinutes)), textAlign = TextAlign.Center)
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * One tap: silenced for that long, and the screen closes. At night that is all there is to do.
+ *
+ * Three of them share a row: with the usual 24 dp at each side "15 min" did not fit on a phone 360 dp wide, and the button
+ * said "15" (2026-12-17). Where it does not fit with less, as with a large font, it goes on in a second line, never cut.
+ */
+@Composable
+private fun SilenceButton(text: String, prominent: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val padding = PaddingValues(AapsSpacing.medium)
+    if (prominent) Button(onClick = onClick, contentPadding = padding, modifier = modifier) { Text(text, textAlign = TextAlign.Center) }
+    else FilledTonalButton(onClick = onClick, contentPadding = padding, modifier = modifier) { Text(text, textAlign = TextAlign.Center) }
+}
+
+/**
+ * The phone badge after the label of a button that acts on every paired phone, as the settings have it after the name of one
+ * that is shared (the user's idea, 2026-12-17). Dismiss is for every phone only on a BG alarm, so the button says which it is.
+ */
+@Composable
+internal fun EveryPhoneBadge(visible: Boolean) =
+    SyncBadge(visible, Modifier.padding(start = AapsSpacing.medium), description = UiStrings.alarm_button_every_phone, tint = LocalContentColor.current)
 
 /** A length of a silence or a pause as the user reads it: "15 min", or "2 h" from a full hour on. */
 @Composable

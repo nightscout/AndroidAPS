@@ -12,7 +12,7 @@ import dev.zacsweers.metro.Inject
  * The Stop and +5 min buttons of the "time to eat" countdown notification ([ACTION_STOP], [ACTION_EXTEND]). Its alarm
  * at the end is a booked alert now (`_docs/ALARMS.md`, step 1e), which the core raises; it used to come here too.
  *
- * A manifest receiver is not injected by the system, so it asks the graph itself, like `AlarmMuteReceiver`.
+ * A manifest receiver is not injected by the system, so it asks the graph itself, like [AlertWakeReceiver].
  */
 class EatReminderReceiver : MetroBroadcastReceiver() {
 

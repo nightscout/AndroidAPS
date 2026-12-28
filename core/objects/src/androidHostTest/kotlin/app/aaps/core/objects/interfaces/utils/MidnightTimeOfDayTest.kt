@@ -12,7 +12,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.datetime.TimeZone as KotlinxTimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * How far into the local day a moment is: the [MidnightTime.secondsFromMidnight] and
@@ -34,7 +34,7 @@ class MidnightTimeOfDayTest {
      * app passes `SystemTimeZone.current()` instead, which keeps its last read, and [MidnightTime]
      * does not care which of the two it is given.
      */
-    private fun zone() = KotlinxTimeZone.currentSystemDefault()
+    private fun zone() = TimeZoneContext.System.currentTimeZone()
 
     @Test
     fun secondsFromMidnight() {

@@ -1,5 +1,6 @@
 package app.aaps.implementation.lifecycle
 
+import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
 import app.aaps.core.interfaces.workflow.CalculationWakeLock
 
 /**

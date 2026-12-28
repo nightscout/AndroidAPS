@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.source
 
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import kotlinx.coroutines.flow.StateFlow
 
 interface BgSource {
 
@@ -20,12 +21,20 @@ interface BgSource {
     fun hasSensorError(): Boolean = false
 
     /**
-     * How long the sensor in use lasts, in hours, when this source knows it (a CGM driver that knows its sensor model),
-     * or 0. The master keeps it in `IntNonKey.SensorLifetimeHours`: the sensor age limits follow it ([SensorLifetime]),
-     * on every phone, and the manual limits are hidden. A source whose value changes writes the key itself.
+     * What this source tells about its sensors: a warm-up, a problem, a second sensor. The overview shows a row for each,
+     * for every source alike. A source that reads the sensor itself overrides it when it knows any of them.
      */
-    val sensorLifetimeHours: Int
-        get() = 0
+    val sensorState: StateFlow<CgmSensorState>
+        get() = CgmSensorState.NONE
+
+    /**
+     * How long the sensor in use lasts, in hours, when this source knows it (a CGM driver that knows its sensor model),
+     * or 0. The source only reports it. Core keeps it in `IntNonKey.SensorLifetimeHours` on the master: the sensor age
+     * limits follow it ([SensorLifetime]) on every phone, and the manual limits are hidden. A 0 does not clear the kept
+     * value, because the overview still shows the age of the last sensor. Only a change of the BG source clears it.
+     */
+    val sensorLifetimeHours: StateFlow<Int>
+        get() = SensorLifetime.UNKNOWN
 
     /**
      * The Android packages of the vendor app this source takes its readings from, as the CGM app catalog lists
@@ -33,6 +42,10 @@ interface BgSource {
      */
     val appPackages: List<String>
         get() = emptyList()
+
+    /** The group this source is listed in, in the BG source list of the configuration. */
+    val sourceGroup: BgSourceGroup
+        get() = BgSourceGroup.THROUGH_APP
 
     /** Where a calibration the user enters goes. */
     val calibrationMode: CalibrationMode
@@ -65,6 +78,19 @@ interface BgSource {
      * @return null when it was taken, or why it was not, for the user to read
      */
     suspend fun calibrate(bgMgdl: Double): String? = error("${this::class.simpleName} does not take calibrations")
+}
+
+/** The groups of the BG source list in the configuration, in the order they are listed. */
+enum class BgSourceGroup {
+
+    /** AAPS connects to the sensor itself, with no other app. */
+    DIRECT,
+
+    /** Another app reads the sensor and sends the values to AAPS, also by way of Nightscout. */
+    THROUGH_APP,
+
+    /** A source for tests, not for therapy. */
+    TESTING
 }
 
 /** Where a calibration the user enters goes, for one BG source. */

@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import app.aaps.core.interfaces.alerts.AlertAnswers
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
@@ -37,7 +39,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 /**
- * The Android half of the notification split: which of the three outcomes a notification gets.
+ * The Android half of the notification split: which of the four outcomes a notification gets.
  *
  * This is the logic that used to sit inside `NotificationManagerImpl` and could not be reached from
  * a test, because that class also owned the registry. It matters enough to pin: getting it wrong
@@ -75,14 +77,16 @@ class AndroidSystemNotificationPlatformTest {
         level: NotificationLevel,
         sound: AlarmSound? = null,
         actions: List<NotificationAction> = emptyList(),
-        id: NotificationId = NotificationId.NEW_VERSION_DETECTED
+        id: NotificationId = NotificationId.NEW_VERSION_DETECTED,
+        alertCard: AlertCard? = null
     ) = AapsNotification(
         id = id,
         instanceKey = 42,
         text = "text",
         level = level,
         sound = sound,
-        actions = actions
+        actions = actions,
+        alertCard = alertCard
     )
 
     @Test
@@ -107,14 +111,31 @@ class AndroidSystemNotificationPlatformTest {
         assertThat(dismissed).isEqualTo(42)
     }
 
-    /** After a restart only cards go: never the running service, never a chime the alert posts again under its id. */
+    /** An alert that rings has a notification of its own, and one that was answered has none: an alarm is in one place. */
     @Test
-    fun `a card left from before is told from everything else by channel and id`() {
+    fun `the card of an alert that rings or was answered is not shown, whatever the preference says`() {
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
+        val card = AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {}, inSystemTray = false)
+
+        sut.show(notification(NotificationLevel.URGENT, sound = AlarmSound.ALARM, id = NotificationId.ALERT, alertCard = card), "Low")
+        sut.show(notification(NotificationLevel.URGENT, id = NotificationId.ALERT, alertCard = card), "Low")
+
+        verify(alarmNotificationManager, never()).postSilentAlarmNotification(any(), any(), any(), any(), anyOrNull())
+        assertThat(shadowOf(context.getSystemService(AndroidNotificationManager::class.java)).allNotifications).isEmpty()
+    }
+
+    /** After a restart only what this class or an alert posted goes: never the running service. */
+    @Test
+    fun `a notification left from before is told from everything else by channel and id`() {
         assertThat(leftoverCardKey(NotificationManager.CHANNEL_ID, 10_003)).isEqualTo(10_003)
         assertThat(leftoverCardKey(AlarmNotificationManager.CHANNEL_SILENT_URGENT, AlarmNotificationManager.SOUND_ID_OFFSET + 10_003)).isEqualTo(10_003)
         assertThat(leftoverCardKey(AlarmNotificationManager.CHANNEL_SILENT, AlarmNotificationManager.SOUND_ID_OFFSET + 5)).isEqualTo(5)
-        // A chime, on the same silent channel
-        assertThat(leftoverCardKey(AlarmNotificationManager.CHANNEL_SILENT, AlarmNotificationManager.CHIME_ID_OFFSET + 7)).isNull()
+        // An alert, on the same silent channel or on the channel of its sound
+        assertThat(leftoverCardKey(AlarmNotificationManager.CHANNEL_SILENT, AlarmNotificationManager.ALERT_ID_OFFSET + 7)).isNull()
+        assertThat(leftoverAlertKey(AlarmNotificationManager.CHANNEL_SILENT, AlarmNotificationManager.ALERT_ID_OFFSET + 7)).isEqualTo(7)
+        assertThat(leftoverAlertKey("${AlarmNotificationManager.CHANNEL_PREFIX}alarm_notify", AlarmNotificationManager.ALERT_ID_OFFSET + 7)).isEqualTo(7)
+        assertThat(leftoverAlertKey(AlarmNotificationManager.CHANNEL_SILENT, AlarmNotificationManager.SOUND_ID_OFFSET + 7)).isNull()
+        assertThat(leftoverAlertKey("AAPS-OpenLoop-v2", AlarmNotificationManager.ALERT_ID_OFFSET + 7)).isNull()
         // The running service and anything on another channel
         assertThat(leftoverCardKey("AndroidAPS-Ongoing", 4711)).isNull()
         assertThat(leftoverCardKey("AAPS-OpenLoop-v2", 10_003)).isNull()
@@ -122,7 +143,7 @@ class AndroidSystemNotificationPlatformTest {
 
     @Test
     fun `without the preference nothing is shown at all`() {
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(false)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(false)
 
         sut.show(notification(NotificationLevel.NORMAL), "Info")
 
@@ -132,7 +153,7 @@ class AndroidSystemNotificationPlatformTest {
     @Test
     fun `a notification carrying actions is not shown in the tray`() {
         // Actions are answered in the app, so a tray copy would be a dead end.
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
 
         sut.show(notification(NotificationLevel.NORMAL, actions = listOf(mock())), "Info")
 
@@ -143,7 +164,7 @@ class AndroidSystemNotificationPlatformTest {
     fun `an urgent notification without a sound takes the ordinary path when asked for`() {
         // URGENT alone is not the alarm tier - only URGENT *with a sound* is. This one is the plain
         // visual notification, so it is gated on the preference like any other.
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
 
         sut.show(notification(NotificationLevel.URGENT), "Urgent")
 
@@ -213,7 +234,7 @@ class AndroidSystemNotificationPlatformTest {
         sut.onDismissed { dismissed = it }
 
         // Showing is what registers the receiver, so do that first, then post the delete broadcast.
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
         sut.show(notification(NotificationLevel.NORMAL), "Info")
         context.sendBroadcast(
             Intent(NotificationManager.DISMISS_ACTION)
@@ -234,7 +255,7 @@ class AndroidSystemNotificationPlatformTest {
     fun `the delete intent names this package, so the dismiss receiver gets it`() {
         var dismissed: Int? = null
         sut.onDismissed { dismissed = it }
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
         sut.show(notification(NotificationLevel.NORMAL), "Info")
 
         val posted = shadowOf(context.getSystemService(AndroidNotificationManager::class.java)).allNotifications.single()
@@ -252,7 +273,7 @@ class AndroidSystemNotificationPlatformTest {
      */
     @Test
     fun `the card of an alert is shown in the tray without sound, other cards with it`() {
-        whenever(preferences.get(BooleanKey.AlertUrgentAsAndroidNotification)).thenReturn(true)
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
         val tray = shadowOf(context.getSystemService(AndroidNotificationManager::class.java))
 
         sut.show(notification(NotificationLevel.IMPORTANT, id = NotificationId.ALERT), "Warning")

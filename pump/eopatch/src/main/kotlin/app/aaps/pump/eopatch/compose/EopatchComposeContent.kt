@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
@@ -25,7 +26,8 @@ import app.aaps.pump.eopatch.code.PatchStep
 
 class EopatchComposeContent(
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck
+    private val blePreCheck: BlePreCheck,
+    private val pendingPatchChange: PendingPatchChange
 ) : ComposablePluginContent {
 
     @Composable
@@ -64,18 +66,29 @@ class EopatchComposeContent(
             }
         }
 
+        fun startPatchWorkflow(step: PatchStep, discard: Boolean, alarmHandling: Boolean) {
+            startPatchStep = step
+            forceDiscard = discard
+            isAlarmHandling = alarmHandling
+            showPatchWorkflow = true
+        }
+
+        // A change asked for outside this screen, as on the patch status light. Its Bolus protection has passed there.
+        LaunchedEffect(pendingPatchChange) {
+            while (true) {
+                pendingPatchChange.take()
+                if (!showPatchWorkflow) overviewViewModel.changePatchStep()?.let { startPatchWorkflow(it, discard = false, alarmHandling = false) }
+            }
+        }
+
         // Handle one-time events from overview
         LaunchedEffect(overviewViewModel) {
             overviewViewModel.events.collect { event ->
                 when (event) {
+                    // Activating and discarding a patch are operations on insulin delivery: the Bolus protection
                     is EopatchOverviewEvent.StartPatchWorkflow -> {
-                        protectionCheck.requestProtection(ProtectionCheck.Protection.PREFERENCES) { result ->
-                            if (result == ProtectionResult.GRANTED) {
-                                startPatchStep = event.startStep
-                                forceDiscard = event.forceDiscard
-                                isAlarmHandling = event.isAlarmHandling
-                                showPatchWorkflow = true
-                            }
+                        protectionCheck.requestProtection(ProtectionCheck.Protection.BOLUS) { result ->
+                            if (result == ProtectionResult.GRANTED) startPatchWorkflow(event.startStep, event.forceDiscard, event.isAlarmHandling)
                         }
                     }
 

@@ -95,7 +95,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
         whenever(config.APS).thenReturn(true)
         whenever(config.AAPSCLIENT).thenReturn(false)
         whenever(config.appInitialized).thenReturn(true)
-        loop.stub { onBlocking { runningMode() } doReturn RM.Mode.CLOSED_LOOP }
+        loop.stub { on { runningMode() } doReturn RM.Mode.CLOSED_LOOP }
         whenever(loopPlugin.isEnabled()).thenReturn(true)
         val automationAllowed = mock<Constraint<Boolean>>()
         whenever(automationAllowed.value()).thenReturn(true)
@@ -141,7 +141,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
         whenever(action.isValid()).thenReturn(true)
         whenever(action.shortDescription()).thenReturn(name)
         action.stub {
-            onBlocking { doAction() } doSuspendableAnswer {
+            on { doAction() } doSuspendableAnswer {
                 onRun()
                 release?.await() // stays inside the action, so lastRun is not set yet
                 result
@@ -163,7 +163,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
     private fun switchTrigger(isTrue: () -> Boolean): TriggerConnector {
         val trigger = mock<Trigger>()
         whenever(trigger.friendlyDescription()).thenReturn("switch")
-        trigger.stub { onBlocking { shouldRun() } doSuspendableAnswer { isTrue() } }
+        trigger.stub { on { shouldRun() } doSuspendableAnswer { isTrue() } }
         return TriggerConnector(triggerDeps).also { it.list.add(trigger) }
     }
 
@@ -313,7 +313,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
         // After the first action it is not needed to start; as the state is now, it is not true
         val notTrueNow = mock<Trigger>()
         whenever(notTrueNow.friendlyDescription()).thenReturn("Temp target does not exist")
-        notTrueNow.stub { onBlocking { shouldRun() } doReturn false }
+        notTrueNow.stub { on { shouldRun() } doReturn false }
         whenever(second.precondition(listOf(first))).thenReturn(null)
         whenever(second.precondition(emptyList())).thenReturn(notTrueNow)
         addRule("rule", TriggerConnector(triggerDeps), first, second, third)
@@ -333,7 +333,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
         val first = countingAction("first") { ran++ }
         val second = countingAction("second") { ran++ }
         val holds = mock<Trigger>()
-        holds.stub { onBlocking { shouldRun() } doReturn true }
+        holds.stub { on { shouldRun() } doReturn true }
         whenever(second.precondition(any())).thenReturn(holds)
         addRule("rule", TriggerConnector(triggerDeps), first, second)
 

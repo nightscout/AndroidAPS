@@ -1,6 +1,7 @@
 package app.aaps.implementation.plugin
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.Sensitivity
 import app.aaps.core.interfaces.calibration.Calibration
@@ -89,7 +90,7 @@ class IosPluginPermissionsTest {
         override fun post(id: NotificationId, text: String, level: NotificationLevel, validMinutes: Int, sound: AlarmSound?, actions: List<NotificationAction>, validityCheck: (() -> Boolean)?) = NotificationHandle(0)
         override fun post(
             id: NotificationId, text: String, level: NotificationLevel, date: Long, validTo: Long, sound: AlarmSound?,
-            actions: List<NotificationAction>, validityCheck: (() -> Boolean)?, alarmTitle: String?, canMute: Boolean,
+            actions: List<NotificationAction>, validityCheck: (() -> Boolean)?, alarmTitle: String?, alertCard: AlertCard?,
             tellWatch: Boolean,
             breakThroughDnd: Boolean,
             ringtoneUri: String?,

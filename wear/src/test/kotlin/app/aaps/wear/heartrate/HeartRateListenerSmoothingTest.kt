@@ -59,7 +59,7 @@ internal class HeartRateListenerSmoothingTest {
                 any(), eq(60_000L), eq(60_000L), eq(TimeUnit.MILLISECONDS)
             )
         ).thenReturn(schedule)
-        val listener = HeartRateListener(ctx, aapsLogger, sp, aapsSchedulers, timestampMillis)
+        val listener = HeartRateListener(ctx, aapsLogger, sp, mock(), aapsSchedulers, timestampMillis)
         verify(aapsSchedulers.io).schedulePeriodicallyDirect(
             any(), eq(60_000L), eq(60_000L), eq(TimeUnit.MILLISECONDS)
         )

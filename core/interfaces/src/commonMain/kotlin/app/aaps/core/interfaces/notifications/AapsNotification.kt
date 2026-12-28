@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.notifications
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import kotlin.time.Clock
 
 data class AapsNotification(
@@ -21,14 +22,8 @@ data class AapsNotification(
      * title is lost. Only the alarm path sets it.
      */
     val alarmTitle: String? = null,
-    /**
-     * Whether the watch may offer Mute for this alarm.
-     *
-     * The watch has Silence and Mute 5 min. Mute means "ring again in five minutes", which only makes sense for an
-     * alarm something will ring again - the app's own alarms. A pump alert comes back by itself while its cause
-     * lasts, so the watch is told it cannot be muted, which is what every card did before this field existed.
-     */
-    val canMute: Boolean = false,
+    /** The card of an alert: how it is answered. Null for every other card. */
+    val alertCard: AlertCard? = null,
     /**
      * Whether the watch is told this alarm is ringing.
      *
@@ -59,4 +54,11 @@ data class AapsNotification(
 
     /** What the system notification and the watch show under the title. */
     val systemBody: String get() = systemText ?: text
+
+    /**
+     * Whether the notification list opens by itself for it when the user comes to AAPS: an important card that the user
+     * has not seen in another place. An alert has its alarm screen or its system notification, so the list does not open
+     * for it, also after the answer (decided 2026-12-17: an alarm is in one place at a time).
+     */
+    val opensList: Boolean get() = alertCard == null && level.priority <= NotificationLevel.IMPORTANT.priority
 }

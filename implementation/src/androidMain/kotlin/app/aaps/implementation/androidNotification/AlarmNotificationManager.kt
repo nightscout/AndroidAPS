@@ -1,6 +1,7 @@
 package app.aaps.implementation.androidNotification
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
 import android.app.NotificationManager
@@ -13,7 +14,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
+import android.os.VibrationEffect
 import androidx.core.app.NotificationCompat
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -37,15 +38,29 @@ import app.aaps.implementation.androidNotification.AlarmNotificationManager.Comp
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The system notification of an alert that rings: what it shows, and what its buttons, a tap and a swipe do. The channel is
+ * chosen by the call that posts it.
+ */
+class AlertNotification(
+    val title: String,
+    val body: String,
+    val actions: List<NotificationCompat.Action> = emptyList(),
+    /** A tap on it. Null: it opens the app, and the notification goes. */
+    val onTap: PendingIntent? = null,
+    val onSwipe: PendingIntent? = null
+)
 
 /**
  * Builds and posts Android notifications for AAPS alarms. Replaces the old `AlarmSoundService` /
  * `AlarmSoundServiceHelper` foreground-service-based path.
  *
- * One alarm shape now, not two. Every alarm is a card in the notification list, and this class posts
- * [postSilentAlarmNotification] for it: a silent channel with heads-up and vibration, while the sound comes from
- * [AlarmSoundPlayer], which the registry starts. [scheduleScreenWakeAndLaunch] wakes the screen for the alarm
- * screen when AAPS is in the background, and [postChime] is the single sound of a WARNING alert.
+ * An alert that rings has one notification: [postAlert] for a CRITICAL one, whose sound comes from [AlarmSoundPlayer],
+ * and [postChime] for a WARNING, which sounds once. `AndroidAlertPlatform` decides when it is there.
+ * [scheduleScreenWakeAndLaunch] wakes the screen for the alarm screen when AAPS is in the background.
+ * [postSilentAlarmNotification] is for a ringing card that is not an alert: a driver that does not use the alerts yet.
  *
  * There used to be a second one, `postFullScreenAlarm`, for `UiInteraction.runAlarm`: its own sound-bearing
  * channel, its own looping player under `OWNER_FULLSCREEN`, its own Mute action and its own record of an
@@ -71,16 +86,19 @@ class AlarmNotificationManager(
 
         const val GROUP_ID = "aaps_alarm_group"
 
+        /** Every channel of this class starts with it. */
+        const val CHANNEL_PREFIX = "aaps_alarm_v2_"
+
         /**
-         * Sound-suppressed channels used by [postSilentAlarmNotification], where audio is owned
+         * Sound-suppressed channels used by [postAlert] and [postSilentAlarmNotification], where audio is owned
          * externally by [app.aaps.core.interfaces.notifications.AlarmSoundPlayer]. Heads-up popup still
          * shows (IMPORTANCE_HIGH) and the channel vibrates, but it plays no sound. One for urgent alerts
          * and one for the others, because the vibration pattern belongs to the channel.
          * (Not used by [postFullScreenAlarm], which always posts on a sound-bearing channel so
          * the alarm is audible even when its full-screen activity can't launch.)
          */
-        const val CHANNEL_SILENT_URGENT = "aaps_alarm_v2_silent_urgent"
-        const val CHANNEL_SILENT = "aaps_alarm_v2_silent"
+        const val CHANNEL_SILENT_URGENT = "${CHANNEL_PREFIX}silent_urgent"
+        const val CHANNEL_SILENT = "${CHANNEL_PREFIX}silent"
 
         /**
          * Since Android 8 a notification vibrates only as its channel says: `setVibrate` on the
@@ -117,8 +135,8 @@ class AlarmNotificationManager(
         /** A ringtone chosen for a WARNING alert plays at most this long: a chime, not a phone call. */
         const val CHIME_RINGTONE_MS = 5_000L
 
-        /** Base of the ids of [postChime]: above the sound alarms, whose keys stay far below 100 000. */
-        const val CHIME_ID_OFFSET = 300_000
+        /** Base of the ids of [postAlert] and [postChime]: above the sound alarms, whose keys stay far below 100 000. */
+        const val ALERT_ID_OFFSET = 300_000
 
         private val SOUND_NAMES: Map<AlarmSound, String> = mapOf(
             AlarmSound.ALARM to "alarm",
@@ -150,6 +168,9 @@ class AlarmNotificationManager(
      * (which is harmless — `mgr.cancel(id)` for a no-longer-active id is a no-op).
      */
     private val activeSoundKeys: MutableSet<Int> = mutableSetOf()
+
+    /** The alerts with a notification of this run, see [isAlertPosted]. */
+    private val postedAlerts: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
     /**
      * The channels, created once on first use rather than in an `init` block.
@@ -240,9 +261,22 @@ class AlarmNotificationManager(
     private fun channelIdForSound(sound: AlarmSound, overrideDnd: Boolean): String {
         val name = SOUND_NAMES[sound] ?: "error"
         val suffix = if (overrideDnd) "alarm" else "notify"
-        return "aaps_alarm_v2_${name}_$suffix"
+        return "$CHANNEL_PREFIX${name}_$suffix"
     }
 
+
+    private fun screenWakeIntent() = PendingIntent.getBroadcast(
+        context, WAKE_REQUEST_CODE,
+        Intent(context, AlarmScreenWakeReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    /** Takes back [scheduleScreenWakeAndLaunch]: its alarm was answered first. Does nothing when the screen is awake already. */
+    internal fun cancelScreenWake(activityPendingIntent: PendingIntent) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        am.cancel(screenWakeIntent())
+        am.cancel(activityPendingIntent)
+    }
 
     /**
      * Wakes the display and launches [AndroidActivities.alarm]
@@ -276,13 +310,8 @@ class AlarmNotificationManager(
             Intent(context, androidActivitiesProvider().main.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val wakeOp = PendingIntent.getBroadcast(
-            context, WAKE_REQUEST_CODE,
-            Intent(context, AlarmScreenWakeReceiver::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
         try {
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, show), wakeOp)
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, show), screenWakeIntent())
             am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, show), activityPendingIntent)
         } catch (e: SecurityException) {
             // The permission was taken away between the check above and this call.
@@ -351,24 +380,24 @@ class AlarmNotificationManager(
     /**
      * A notification that sounds once, for a WARNING alert: the sound channel of [sound], so the sound plays one time
      * and does not loop. While Do Not Disturb is on and the override is off it only vibrates, as every alarm here (see
-     * [DoNotDisturbRule]). [chimeKey] identifies it for [cancelChime].
+     * [DoNotDisturbRule]). [alertKey] identifies it for [cancelAlert].
      *
      * With the user's [ringtoneUri] (`_docs/ALARMS.md`, step 2e) the notification goes on the silent channel and the
      * ringtone plays once, for [CHIME_RINGTONE_MS] at most: a channel's sound is fixed when it is made, so it cannot be
      * the ringtone. A ringtone that cannot be opened chimes with [sound] instead. [vibrateOnly]: the user chose Vibrate
      * for its kind, so it only vibrates, as in Do Not Disturb. [breakThroughDnd]: it sounds in Do Not Disturb whatever
      * the override says, for a test the user asked for.
+     *
+     * @return the channel it is on, for [postAlert] with a new text: on another channel a sound that still plays stops
      */
     fun postChime(
-        chimeKey: Int,
-        title: String,
-        body: String,
+        alertKey: Int,
+        notification: AlertNotification,
         sound: AlarmSound = AlarmSound.ALARM,
         ringtoneUri: String? = null,
-        actions: List<NotificationCompat.Action> = emptyList(),
         vibrateOnly: Boolean = false,
         breakThroughDnd: Boolean = false
-    ) {
+    ): String {
         channels // created on first post, see the field
         val overrideDnd = breakThroughDnd || preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
         val quiet = vibrateOnly || DoNotDisturbRule.staysQuiet(overrideDnd, mgr.currentInterruptionFilter)
@@ -376,22 +405,61 @@ class AlarmNotificationManager(
         val channelId =
             if (quiet || ringtonePlayed) CHANNEL_SILENT
             else channelIdForSound(sound, overrideDnd)
-        val notification = NotificationCompat.Builder(context, channelId)
+        notifyAlert(alertKey, alertBuilder(notification, channelId, critical = false).build(), "chime: ${notification.title}")
+        return channelId
+    }
+
+    /**
+     * The notification of an alert without a sound of its own: of a CRITICAL one, whose sound comes from [AlarmSoundPlayer],
+     * and of any alert that gets a new text. [quiet]: no pop-up and no vibration, for an alert that the user was told of
+     * already.
+     */
+    fun postAlert(alertKey: Int, notification: AlertNotification, channelId: String, critical: Boolean, quiet: Boolean) {
+        channels // created on first post, see the field
+        val builder = alertBuilder(notification, channelId, critical)
+            .setOnlyAlertOnce(quiet)
+            .setSilent(quiet)
+        notifyAlert(alertKey, builder.build(), "${if (critical) "alarm" else "warning"}${if (quiet) ", quiet" else ""}: ${notification.title}")
+    }
+
+    private fun alertBuilder(notification: AlertNotification, channelId: String, critical: Boolean): NotificationCompat.Builder =
+        NotificationCompat.Builder(context, channelId)
             .setSmallIcon(iconsProvider.getNotificationIcon())
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(notificationHolderProvider().openAppIntent())
-            .also { builder -> actions.forEach { builder.addAction(it) } }
-            .build()
+            .setContentTitle(notification.title)
+            .setContentText(notification.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notification.body))
+            .setPriority(if (critical) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_HIGH)
+            .setOngoing(critical)
+            // With a tap of its own the notification goes when the alarm screen is up, and comes back when the user leaves it
+            .setAutoCancel(notification.onTap == null)
+            .setContentIntent(notification.onTap ?: notificationHolderProvider().openAppIntent())
+            .also { builder ->
+                if (critical) builder
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setLargeIcon(BitmapFactory.decodeResource(context.resources, iconsProvider.getIcon()))
+                notification.onSwipe?.let { builder.setDeleteIntent(it) }
+                notification.actions.forEach { builder.addAction(it) }
+            }
+
+    private fun notifyAlert(alertKey: Int, notification: Notification, what: String) {
         try {
-            mgr.notify(CHIME_ID_OFFSET + chimeKey, notification)
-            aapsLogger.debug(LTag.NOTIFICATION, "Posted chime key=$chimeKey: $title")
+            postedAlerts += alertKey
+            mgr.notify(ALERT_ID_OFFSET + alertKey, notification)
+            aapsLogger.debug(LTag.NOTIFICATION, "Posted alert key=$alertKey, $what")
         } catch (ex: SecurityException) {
-            aapsLogger.error(LTag.NOTIFICATION, "Failed to post chime \"$title\" - POST_NOTIFICATIONS likely revoked", ex)
+            aapsLogger.error(LTag.NOTIFICATION, "Failed to post alert key=$alertKey, $what - POST_NOTIFICATIONS likely revoked", ex)
         }
+    }
+
+    /**
+     * The phone vibrates one time, as the notification of an alarm does: for an alarm whose screen opens at once, as it has
+     * no notification then. Not when the user switched the vibration of that channel off.
+     */
+    fun vibrateOnce(breakThroughDnd: Boolean) {
+        channels // created on first use, see the field
+        if (mgr.getNotificationChannel(CHANNEL_SILENT_URGENT)?.shouldVibrate() == false) return
+        val overrideDnd = breakThroughDnd || preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
+        vibrator(context).vibrateFor(VibrationEffect.createWaveform(VIBRATION_URGENT, -1), alarm = overrideDnd)
     }
 
     /** Plays [uri] once on the stream the alarms use, stopped after [CHIME_RINGTONE_MS]. False when it cannot be played. */
@@ -415,7 +483,13 @@ class AlarmNotificationManager(
         false
     }
 
-    fun cancelChime(chimeKey: Int) = mgr.cancel(CHIME_ID_OFFSET + chimeKey)
+    fun cancelAlert(alertKey: Int) {
+        postedAlerts -= alertKey
+        mgr.cancel(ALERT_ID_OFFSET + alertKey)
+    }
+
+    /** Whether the notification of this alert is from this run of the app; one that is not was left by a run that died. */
+    fun isAlertPosted(alertKey: Int): Boolean = alertKey in postedAlerts
 
     /**
      * Cancel a specific sound alarm by its [notificationKey] (the `AapsNotification.instanceKey`).
@@ -435,12 +509,10 @@ class AlarmNotificationManager(
 
 
     /**
-     * Cancel every alarm notification this class posted.
+     * Cancel every notification of a ringing card that is not an alert ([postSilentAlarmNotification]).
      *
-     * Used by the global stop paths: Mute on the notification or a swipe of it (both through `AlarmMuteReceiver`),
-     * app onTerminate, the watch's "mute all" gesture. The registry calls it from `muteAllAlarms`, and the alerts
-     * whose cards go with it read that as the user's answer - one of the app's own alarms ends, a pump alert goes
-     * quiet for its silence window.
+     * Used by the global stop paths: app onTerminate, the watch's "mute all" gesture. The registry calls it from
+     * `muteAllAlarms`. The notification of an alert goes when the alert is answered ([cancelAlert]).
      *
      * It no longer stops `OWNER_FULLSCREEN` audio, because nothing starts it any more: the one looping alarm sound
      * is the registry's, under `OWNER_INTERNAL`, and `AndroidSystemNotificationPlatform.cancelAll` stops it when

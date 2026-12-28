@@ -30,8 +30,10 @@
 
     <!-- Alert preferences -->
     <string name="pref_title_alert_pump_unreachable">Alert if pump is unreachable</string>
-    <string name="pref_title_alert_urgent_as_android_notification">Raise urgent alarms as Android notifications</string>
+    <string name="pref_title_alert_cards_in_notification_bar">Show AAPS cards in the Android notification bar</string>
+    <string name="pref_summary_alert_cards_in_notification_bar">On: the cards of AAPS that have no button are also shown in the Android notification bar. Alerts that ring always have a notification of their own.</string>
     <string name="pref_title_alert_increase_volume">Gradually increase notification volume</string>
+    <string name="pref_summary_alert_increase_volume">Alarms that ring until you answer them start quietly and play at full volume after about 2 minutes. An alert with one sound plays at the normal volume.</string>
     <string name="pref_title_alert_override_dnd">Override Do Not Disturb mode</string>
     <string name="pref_summary_alert_override_dnd">On: alarms ring even when the phone is silent or in Do Not Disturb. Off: alarms do not ring then. In Do Not Disturb they only vibrate.</string>
 
@@ -132,6 +134,7 @@
     <string name="pref_title_wear_pushed_watchface">Watchface installed on watch</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Complications watchface</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Custom watchface</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Overview watchface</string>
     <string name="pref_title_wear_notify_on_smb">Notify on SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Send notifications to watch when SMB is delivered.</string>
     <string name="pref_title_wear_broadcast_data">Broadcast data to watch</string>

@@ -171,6 +171,15 @@ class EventDataTest {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
+        EventData.WatchFacePushStatus(supported = true, installedFace = "overview", knownFaces = listOf("wfs", "cwf", "overview")).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        // From a wear app that does not send its faces yet: the list is empty, and the phone knows what that means
+        EventData.WatchFacePushStatus(supported = true, installedFace = "wfs").serialize().let { old ->
+            assertThat(old).doesNotContain("knownFaces")
+            assertThat((EventData.deserialize(old) as EventData.WatchFacePushStatus).knownFaces).isEmpty()
+        }
         EventData.Status(
             dataset = 0, externalStatus = "st", iobSum = "1", iobDetail = "2", cob = "3", currentBasal = "4",
             battery = "5", rigBattery = "6", openApsStatus = 7L, bgi = "8", batteryLevel = 9, patientName = "p",
@@ -216,15 +225,15 @@ class EventDataTest {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.DismissAlert(1).let {
+        EventData.DismissAlert(1, everywhere = true, source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.MuteAlert(1, 5).let {
+        EventData.MuteAlert(1, 5, source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
-        EventData.AlarmRinging(1, "AAPS", "Pump unreachable", canMute = true).let {
+        EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = true, silenceMinutes = listOf(15, 30), source = "bg", key = "glucose").let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
@@ -304,6 +313,18 @@ class EventDataTest {
         assertThat(stop).isEqualTo(EventData.ActionSceneStopConfirmed(triggerChain = false))
     }
 
+    /** Phone and watch are updated one after the other, so each must read the alarm messages of the other's old version. */
+    @Test
+    fun alarmMessagesOfAnOlderPeerDecodeWithoutTheAnswers() {
+        val name = "app.aaps.core.interfaces.rx.weardata.EventData"
+        // An older watch: its Silence and its swipe are for this phone only
+        assertThat(EventData.deserialize("""{"type":"$name.DismissAlert","timeStamp":1}""")).isEqualTo(EventData.DismissAlert(1, everywhere = false, source = null, key = null))
+        assertThat(EventData.deserialize("""{"type":"$name.MuteAlert","timeStamp":1,"minutes":5}""")).isEqualTo(EventData.MuteAlert(1, 5, source = null, key = null))
+        // An older phone: no Dismiss and no lengths
+        assertThat(EventData.deserialize("""{"type":"$name.AlarmRinging","timeStamp":1,"title":"AAPS","status":"Low","canMute":true}"""))
+            .isEqualTo(EventData.AlarmRinging(1, "AAPS", "Low", canMute = true, dismiss = false, silenceMinutes = emptyList(), source = null, key = null))
+    }
+
     @Test
     fun deserializeToleratesUnknownKeysFromNewerPeer() {
         // A newer peer may add fields this build doesn't know (phone and wear are not always
@@ -337,6 +358,23 @@ class EventDataTest {
     }
 
     @Test
+    fun statusFromOlderPeerHasNoTempTargetLength() {
+        // A phone older than the field sends Status without it. The watch then knows no full length, and draws
+        // no share of the temp target's time.
+        val status = EventData.Status(
+            dataset = 0, externalStatus = "st", iobSum = "1", iobDetail = "2", cob = "3", currentBasal = "4",
+            battery = "5", rigBattery = "6", openApsStatus = 7L, bgi = "8", batteryLevel = 9, patientName = "p",
+            tempTarget = "t", tempTargetLevel = 1, tempTargetDuration = 10L, reservoirString = "r",
+            reservoir = 11.0, reservoirLevel = 0, tempTargetTotalDuration = 3_600_000L
+        )
+        assertThat((EventData.deserialize(status.serialize()) as EventData.Status).tempTargetTotalDuration).isEqualTo(3_600_000L)
+        val legacyJson = status.serialize().replaceFirst(",\"tempTargetTotalDuration\":3600000", "")
+        assertThat(legacyJson).doesNotContain("tempTargetTotalDuration")
+        val restored = EventData.deserialize(legacyJson) as EventData.Status
+        assertThat(restored.tempTargetTotalDuration).isEqualTo(-1L)
+    }
+
+    @Test
     fun wizardPreCheckFromAWatchWithoutTheMealTypeIsBread() {
         // The meal type came later. A watch from before sends no carbsType, and the default is bread, which
         // is what every wizard entry was before: all carbs now, no eCarbs. The default is not written on the
@@ -344,5 +382,50 @@ class EventDataTest {
         val old = EventData.ActionWizardPreCheck(30, 100).serialize()
         assertThat(old).doesNotContain("carbsType")
         assertThat(EventData.deserialize(old)).isEqualTo(EventData.ActionWizardPreCheck(30, 100, CarbsType.BREAD))
+    }
+
+    @Test
+    fun directToWatchMessagesSurviveBothWireFormats() {
+        listOf(
+            EventData.CgmWatchDirect(active = true, pairingCode = "1234", address = "AA:BB:CC:DD:EE:FF", serial = "SN1", sensorName = "DXCM12"),
+            EventData.CgmWatchDirect(active = false),
+            EventData.CgmWatchDirect(active = true, pairingCode = "1234", address = "AA:BB:CC:DD:EE:FF", sendReadings = true),
+            EventData.CgmWatchDirect(active = true, pairingCode = "1234", address = "AA:BB:CC:DD:EE:FF", pairingCerts = "AA.BB.CC"),
+            EventData.CgmWatchReadings("AA:BB:CC:DD:EE:FF", listOf(EventData.CgmWatchReading(5L, 120.0, -1.5), EventData.CgmWatchReading(6L, 118.0)), sentAt = 7L),
+            EventData.CgmWatchReadings("AA:BB:CC:DD:EE:FF", listOf(EventData.CgmWatchReading(5L, 120.0))),
+            EventData.CgmWatchStatus(EventData.CgmWatchState.CONNECTED, address = "AA:BB:CC:DD:EE:FF", latestReadingAt = 5L, batteryRestricted = true),
+            EventData.CgmWatchStatus(EventData.CgmWatchState.REFUSED, detail = "slot in use")
+        ).forEach {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+    }
+
+    @Test
+    fun directToWatchMessagesDoNotChangeTheEncodingOfOlderMessages() {
+        // The direct-to-watch messages are appended at the end of EventData. An older message must still
+        // decode to itself, and must not decode to one of the new ones.
+        val old = EventData.AlarmStopped(5L)
+        assertThat(EventData.deserializeByte(old.serializeByte())).isEqualTo(old)
+        assertThat(EventData.deserialize(old.serialize())).isEqualTo(old)
+        assertThat(EventData.CgmWatchDirect(active = false).serialize()).contains("CgmWatchDirect")
+    }
+
+    @Test
+    fun directToWatchNeverPrintsThePairingCodeOrTheCertificates() {
+        val message = EventData.CgmWatchDirect(active = true, pairingCode = "9876", address = "AA:BB", pairingCerts = "c2VjcmV0")
+        assertThat(message.toString()).doesNotContain("9876")
+        assertThat(message.toString()).doesNotContain("c2VjcmV0")
+    }
+
+    @Test
+    fun aReadingFromTheSensorKeepsItsMarkAndAnOldReadingHasNone() {
+        val fromWatch = EventData.SingleBg(dataset = 0, timeStamp = 1L, sgv = 100.0, high = 180.0, low = 70.0, fromSensor = true)
+        assertThat((EventData.deserializeByte(fromWatch.serializeByte()) as EventData.SingleBg).fromSensor).isTrue()
+        assertThat((EventData.deserialize(fromWatch.serialize()) as EventData.SingleBg).fromSensor).isTrue()
+        // A phone without direct-to-watch sends no such field: the value is the phone's own.
+        val fromPhone = EventData.SingleBg(dataset = 0, timeStamp = 1L, sgv = 100.0, high = 180.0, low = 70.0)
+        assertThat(fromPhone.serialize()).doesNotContain("fromSensor")
+        assertThat((EventData.deserialize(fromPhone.serialize()) as EventData.SingleBg).fromSensor).isFalse()
     }
 }

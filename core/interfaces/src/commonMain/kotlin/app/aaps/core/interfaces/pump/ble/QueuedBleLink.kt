@@ -31,6 +31,9 @@ interface BleLinkPort {
 
     /** [kind] is [Subscription.NOTIFY] or [Subscription.INDICATE], never [Subscription.AUTO]. */
     fun startSubscribe(characteristic: CharacteristicId, kind: Subscription): Boolean
+
+    /** Ends with [QueuedBleLink.subscribeDone], as [startSubscribe]. */
+    fun startUnsubscribe(characteristic: CharacteristicId): Boolean
     fun startMtu(wanted: Int): Boolean
     fun maxWriteLength(type: WriteType): Int
     fun requestPriority(priority: LinkPriority)
@@ -79,6 +82,11 @@ class QueuedBleLink(
             Subscription.INDICATE -> if (CharacteristicProperty.INDICATE in properties) kind else return notAllowed(characteristic, "indicate")
         }
         return perform(Operation.SUBSCRIBE, characteristic, timeout) { port.startSubscribe(characteristic, wanted) }
+    }
+
+    override suspend fun unsubscribe(characteristic: CharacteristicId, timeout: Duration): BleResult<Unit> {
+        if (!services.has(characteristic)) return notFound(characteristic)
+        return perform(Operation.SUBSCRIBE, characteristic, timeout) { port.startUnsubscribe(characteristic) }
     }
 
     override suspend fun write(characteristic: CharacteristicId, data: ByteArray, type: WriteType, timeout: Duration): BleResult<Unit> {

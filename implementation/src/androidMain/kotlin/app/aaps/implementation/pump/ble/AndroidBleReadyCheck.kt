@@ -14,7 +14,8 @@ import dev.zacsweers.metro.Inject
  * so it does not need the driver's central.
  */
 @ContributesBinding(AppScope::class)
-class AndroidBleReadyCheck @Inject constructor(
+@Inject
+class AndroidBleReadyCheck(
     private val blePreCheck: BlePreCheck
 ) : BleReadyCheck {
 

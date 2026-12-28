@@ -41,7 +41,12 @@ val migratedModules = listOf(
     ":plugins:sensitivity",
     ":plugins:smoothing",
     ":plugins:source",
+    ":plugins:source:dexcomg7",
+    ":plugins:source:dexcomg7:driver",
+    ":plugins:source:dexcomg7:emulator",
+    ":plugins:source:dexcomg7:libkeks",
     ":plugins:source:eversense",
+    ":plugins:source:libre2",
     ":plugins:sync",
     ":pump:carelevo",
     ":pump:carelevo:emulator",
@@ -54,6 +59,11 @@ val migratedModules = listOf(
     ":pump:equil",
     ":pump:equil:emulator",
     ":pump:equil:protocol",
+    ":pump:omnipod:common",
+    ":pump:omnipod:dash",
+    ":pump:omnipod:emulator",
+    ":pump:omnipod:omnipod5",
+    ":pump:common",
     ":pump:virtual",
     ":shared:clientbindings",
     ":shared:impl",
@@ -69,7 +79,9 @@ val migratedModules = listOf(
 // `int32_t __objc_no`. Those are now ALWAYS and NEVER.
 //
 // Swift callers see every exported name at once, so a Kotlin class can shadow a system type. AAPS
-// has a `Scene`, which hides SwiftUI's, and the app writes `SwiftUI.Scene` to say which it means. A
+// has a `Scene`, which hides SwiftUI's, and the app writes `SwiftUI.Scene` to say which it means. The
+// Dexcom G7 login has a `Context`, so `ClientApp.swift` writes `Self.Context`. The
+// iOS CI does not compile the Swift code: after adding a module here, build the app in Xcode once. A
 // real app would export a smaller, chosen surface instead of every module.
 val exportMigratedApi = true
 

@@ -49,7 +49,7 @@
     <string name="objectives_exam_learned_prerequisites">Você não precisa ser desenvolvedor. Você precisa do Nightscout ou do Tidepool para passar pelos Objetivos, de uma bomba compatível e de uma forma de compilar o AAPS (em um navegador web ou com o Android Studio) para a primeira instalação e para cada atualização.</string>
     <string name="objectives_exam_learned_prerequisites2">AAPS pode ser executado offline.</string>
     <string name="objectives_exam_learned_basaltest">O perfil deve ser revisado e atualizado. Melhor perfil = melhores resultados.</string>
-    <string name="objectives_exam_learned_dia">DAI no looping tem um significado diferente (tempo até que toda insulina seja absorvida) que na terapia de clássica de bomba (tempo até que a maioria da insulina seja absorvida).</string>
+    <string name="objectives_exam_learned_dia">DIA no looping tem um significado diferente (tempo até que toda a insulina seja absorvida) do que na terapia clássica com bomba (tempo até que a maior parte da insulina seja absorvida).</string>
     <string name="objectives_exam_learned_isf">Você aprendeu o significado do valor do ISF e como ele afeta a quantidade de insulina usada para correção da glicemia.</string>
     <string name="objectives_exam_learned_ic">Você aprendeu o significado do valor IC e como ele afeta a quantidade de insulina necessária para cobrir carboidratos.</string>
     <string name="objectives_exam_learned_hypott">O alvo temporário para hipoglicemia é usado apenas para prevenir uma super correção após a hipoglicemia, quando geralmente há um acúmulo de IOB negativo. Ações adicionais devem ser avaliadas para prevenir essa situação novamente no futuro.</string>

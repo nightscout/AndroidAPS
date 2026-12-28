@@ -21,6 +21,9 @@ kotlin {
                 // transitively from there.
                 api(project.dependencies.platform(libs.kotlinx.serialization.bom))
                 api(libs.kotlinx.serialization.json)
+                // The shared crypto (app.aaps.core.utils.crypto): AES blocks, X25519 and secure random numbers.
+                implementation(libs.cryptography.core)
+                implementation(libs.cryptography.provider.optimal)
             }
         }
 

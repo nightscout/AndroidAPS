@@ -54,7 +54,7 @@ internal class TizenPluginTest : TestBaseWithProfile() {
         )
         // gs(TextRef) is a DEFAULT interface method, so a mock answers null unless it is stubbed.
         whenever(rh.gs(any<TextRef>())).thenAnswer {
-            when (val ref = it.getArgument<TextRef>(0)) {
+            when (val ref = it.getArgument<TextRef>(0)!!) {
                 is TextRef.Literal    -> ref.text
                 is TextRef.Named      -> ref.name
                 is TextRef.AndroidRes -> "S" + ref.id
@@ -62,7 +62,7 @@ internal class TizenPluginTest : TestBaseWithProfile() {
         }
         // Same for the formatting overload, which TB.toStringFull uses.
         whenever(rh.gs(any<TextRef>(), anyVararg())).thenAnswer {
-            when (val ref = it.getArgument<TextRef>(0)) {
+            when (val ref = it.getArgument<TextRef>(0)!!) {
                 is TextRef.Literal    -> ref.text
                 is TextRef.Named      -> ref.name
                 is TextRef.AndroidRes -> "S" + ref.id

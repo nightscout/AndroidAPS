@@ -140,8 +140,11 @@ interface Alerts {
     /** The pump is removed, discarded or stopped. */
     fun resolveAll(source: String)
 
-    /** Called by the alarm screen and the card, never by a driver. The alert stays; the sound stops for 30 minutes. */
-    fun silence(source: String, key: String)
+    /** Called by the alarm screen, the notification and the watch, never by a driver. The alert stays, this phone is quiet for a time. */
+    fun silence(source: String, key: String, minutes: Int? = null)
+
+    /** The user has read it: an EVENT ends, a CONDITION goes out of sight for its usual time. A BG alarm on every phone. */
+    fun dismiss(source: String, key: String)
     fun snooze(source: String, key: String, minutes: Int)
 
     /** Called by the alarm screen: run the alert's action, as its button on the card does. It also silences. */
@@ -183,13 +186,15 @@ for the callers that are not pumps until those move too.
 - **The action.** The card and the alarm screen show the action button. The core shows that it runs and what came
   back. On false the alert stays and the user sees that the pump did not confirm.
 - **Silence.** Silence is a snooze of 30 minutes; `snooze` takes another length. When the window ends and the alert
-  is still active, it rings again. Any other way the card goes away while the alert is still active (OK on another
-  alarm screen, a swipe, Dismiss) counts as a silence. The card of a protected kind comes back at once without sound;
+  is still active, it rings again. Any other way the card goes away while the alert is still active counts as a
+  silence. Since 2026-12-17 the answers are Dismiss and Silence, see `ALARMS.md`, section 6: a pump's alert that lasts
+  has only Silence and its own action on the alarm screen. The card of a protected kind comes back at once without sound;
   the card of any other kind stays away until the silence ends and comes back with the ring (2026-11-25: the carbs
   required card could not be cleared).
 - **Restart.** The core does not store alerts: the pump and the driver are the truth. It stores only the silences
   (`source`, `key`, `raisedAt`, until when), so an alert raised again after a restart keeps the rest of its window.
-  `raisedAt` is part of it: a new occurrence of the same condition has a new time and rings at once.
+  `raisedAt` is part of it: a new occurrence of the same condition has a new time and rings at once. Only the BG alarm
+  goes by its stage instead (`AlertStage`, `ALARMS.md`, decision 22). A driver never sets one.
 
 **What the driver does:**
 
@@ -247,7 +252,8 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 | EOPatch | `AlarmManager`/`AlarmRegistry` raise and resolve. The actions of `AlarmProcess` run through the queue. `restartAll` becomes the raise on start. |
 | Equil | Done 2026-12-12 (`EquilAlerts`, the real pump only for a status read): the alarms in the pump log (blockage, reservoir empty, motor reversal, motor malfunction, auto off soon and done, infusion stopped) are events the answer ends, with no action: the pump has no clear command. Each record is read once. One read more than 30 min after the pump logged it is INFO, so an old alarm does not ring, and the driver writes it to the careportal itself (`Alerts` writes only the ones that ring). Sorted by the rule above: what stops the insulin, and the motor reversal, which was never seen on a real pump, is NOW; auto off soon is SOON. The battery (10 %, under 5 %) and reservoir (10, 5, 2 U, empty) levels the pump sends are conditions, SOON and empty NOW, one step at a time until the reservoir change. A bolus that the pump log corrected is INFO. The two settings that turned the battery and reservoir alarms off are gone: these kinds are protected. |
 | Medtrum | The alarm cards in `MedtrumService` raise; a pump state change resolves. `clearAlarms` becomes the action. |
-| Omnipod Dash, Eros | Pod fault, active pod alerts and uncertain delivery raise. Silence or acknowledge alerts becomes the action. `showErrorDialog` raises. The per-type sound settings choose the severity. Eros automatic acknowledge stays. |
+| Omnipod Dash, Omnipod 5 | Done 2026-12-09, tested on real pods of both kinds 2026-12-11 to 2026-12-17 (`OmnipodAlerts` and `OmnipodAlertKind` in `:pump:omnipod:common`, one list for both drivers). A pod fault (`AlarmType`, in 5 groups by `PdmFaultCategory`) has stopped the pod for good: NOW, a condition until the pod is removed, no action. Its title and text are the words of the user's own device (the Dash PDM, the Omnipod 5 app), with the PDM Ref code. The pod's alert slots (`AlertType`) are conditions while the pod reports them; their action silences only their own slots on the pod. Sorted by the rule above: low reservoir, pod expires and pod shuts off soon are SOON, the reminder the user set is ACTION, a slot AAPS does not know is NOW. The driver raises "delivery suspended" (no profile write, time change or pod change running), "delivery not confirmed" (a dose command whose result is not known, ended by the status read that settles it), "time difference" (the pod time could not be set) and, Omnipod 5 only, "certificate missing" (a settings import brought the pod to a phone without its certificate), all NOW. "Delivery suspended" follows what the pod reports, not the driver's own flag: the user cannot stop a pod, so a stop that lasts is always a step that failed. If a stop button is ever shown to the user, look at this rule again. No new pod alert while a pod change runs; a fault first found then is written to the history once. The fault and suspended cards, the error dialog and the sound settings are deleted. |
+| Omnipod Eros | Not done. Pod fault, active pod alerts and uncertain delivery raise. Acknowledge alerts becomes the action. Automatic acknowledge stays. |
 | Insight | The alert service, alert screen, channel and vibration go. Alerts raise with Confirm as the action; snooze sends the snooze to the pump too. |
 | Combo | `notifyAboutComboAlert` raises: errors CRITICAL, warnings WARNING. The automatic CHECK press for warnings stays. |
 | DanaRS, DanaR | Done 2026-12-01: one list of kinds for every Dana driver (`DanaAlertKind` in `:pump:dana:common`), raised by `DanaAlerts`. AAPS reacts only to what the pump sends, and the user confirms an alarm on the pump: the pump's alarms (Notify 0x03, the "PUMP" answer to the pump check, DanaR `MsgError`) are events the answer ends, with no action. The bolus block, a large time difference and the daily limit near are conditions while the status shows them. Sorted by the rule above: what stops the insulin or gives less than set (basal compare), and what is not known to be harmless (basal max, daily max, the Dana-i2 pump check error), is NOW; low battery, low reservoir and the daily limit near are SOON; the BG check and missed bolus reminders are ACTION. |
@@ -399,7 +405,8 @@ A whole parallel alarm path, which is the point of the step:
   `OWNER_FULLSCREEN` sound owner, the deferral of the ramp past a channel one-shot sound and the duration probe
   behind it, `NOTIFICATION_ID_FULL_SCREEN`.
 - `AlarmMuteReceiver`: Mute and a swipe are an ordinary dismissal of the card now, which the notification platform
-  already reported, and dismissing one card acts on one alert.
+  already reported, and dismissing one card acts on one alert. (Since 2026-12-17 `AlertAnswerReceiver` has the buttons and
+  the swipe of every alert's notification.)
 - `UiInteractionImpl` in `:app`, 150 lines of activity starts, watch events, an announcement and an in-process
   re-ring timer. What is left of it there is `AndroidActivitiesImpl`, two lines naming two activities.
 - `ErrorActivity`'s own `MediaPlayer`, its five intent extras and its non-pump branch: it shows `AlertScreen` and
@@ -410,6 +417,10 @@ A whole parallel alarm path, which is the point of the step:
 could not be shown and cleared when the alert is answered, and `ComposeMainActivity` reads it on the way in (#5338).
 
 ### What must not change on Android
+
+This is the list of the day of the move (2026-11-19). On 2026-12-17 Mute became Dismiss and Silence, the notification of
+an alarm is there only while its alarm screen is not, and `EventAlarmDismissed` went: the alarm screen closes by itself
+when the alarm is answered (`Alerts.alarmScreen`; `ALARMS.md`, section 6).
 
 The volume ramp; `DoNotDisturbRule` on the channel choice; the `setAlarmClock` screen wake when AAPS is in the
 background; reopening an unanswered alarm on the way back in (`unansweredAlarmIntent`, #5338); the Mute action and the
@@ -430,6 +441,7 @@ swipe; the watch events (`AlarmRinging` with `canMute`, `AlarmStopped`, `EventAl
 3. **The OK button silences only its own alarm.** A ringing pump alert keeps ringing, because the pump condition is
    still there. Not chosen: today's `muteAllAlarms()`, where OK on a bolus error also stops an occlusion alarm, so one
    alarm can hide another.
-4. **An EVENT alert ends when the user answers it.** A swipe, Mute or Silence resolves it and it does not
+4. **An EVENT alert ends when the user answers it.** (Since 2026-12-17: Dismiss or a swipe. Silence brings it back after 5
+   minutes.) A swipe, Mute or Silence resolves it and it does not
    come back. A CONDITION alert is unchanged: removing its card is a 30-minute silence, because the pump still holds
    it. This is what the lifetime is for.

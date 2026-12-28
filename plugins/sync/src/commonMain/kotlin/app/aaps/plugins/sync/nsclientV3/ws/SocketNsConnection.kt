@@ -188,9 +188,4 @@ class SocketNsConnection(
     private fun JsonObject.str(key: String): String? = NsWsPayload.string(this, key)
     private fun JsonObject.bool(key: String): Boolean? = NsWsPayload.boolean(this, key)
     private fun JsonObject.long(key: String): Long? = NsWsPayload.long(this, key)
-
-    private companion object {
-
-        val COLLECTIONS = listOf("devicestatus", "entries", "profile", "treatments", "foods", "settings")
-    }
 }

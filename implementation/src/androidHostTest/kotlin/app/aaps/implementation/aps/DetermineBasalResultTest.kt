@@ -1,5 +1,6 @@
 package app.aaps.implementation.aps
 
+import app.aaps.core.data.model.RM
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.RT
@@ -168,5 +169,30 @@ class DetermineBasalResultTest : TestBaseWithProfile() {
 
         assertThat(absoluteRequest(1.4)).isFalse()
         assertThat(absoluteRequest(1.5)).isTrue()
+    }
+
+    /** The user chose [mode], and nothing forbids closed loop. The minimum change is 60 %. */
+    private suspend fun closedLoopAllowedIn(mode: RM.Mode) {
+        openLoopWithNoTempRunning()
+        whenever(constraintsChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        whenever(apsResultPersistenceLayer.getRunningModeActiveAt(any())).thenReturn(RM(timestamp = 0, mode = mode, duration = 0))
+    }
+
+    /** #5817: the minimum change was ignored when the user chose open loop */
+    @Test
+    fun `chosen open loop does not report a small change when closed loop is allowed`() = runBlocking<Unit> {
+        closedLoopAllowedIn(RM.Mode.OPEN_LOOP)
+
+        assertThat(absoluteRequest(1.4)).isFalse()
+        assertThat(absoluteRequest(1.7)).isTrue()
+    }
+
+    @Test
+    fun `closed loop and LGS report a small change`() = runBlocking<Unit> {
+        for (mode in listOf(RM.Mode.CLOSED_LOOP, RM.Mode.CLOSED_LOOP_LGS)) {
+            closedLoopAllowedIn(mode)
+
+            assertThat(absoluteRequest(1.4)).isTrue()
+        }
     }
 }

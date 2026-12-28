@@ -12,7 +12,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +28,7 @@ import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.notifications.AlarmIntent
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.events.EventAlarmDismissed
+import app.aaps.core.interfaces.ui.AndroidActivities
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.SnackbarHostPresence
 import app.aaps.core.interfaces.utils.DateUtil
@@ -43,7 +42,6 @@ import app.aaps.core.ui.compose.LocalSnackbarHostState
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.dialogs.GlobalSnackbarHost
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.flow.first
 
 /**
  * The alarm screen: one alert, over whatever the user is looking at and over the lock screen.
@@ -70,6 +68,7 @@ class ErrorActivity : MetroAppCompatActivity() {
     @Inject lateinit var uel: UserEntryLogger
     @Inject lateinit var iconsProvider: IconsProvider
     @Inject lateinit var alerts: Alerts
+    @Inject lateinit var androidActivities: AndroidActivities
 
     /** Which alert is shown. Mutable because [onNewIntent] replaces it when a second alarm takes the screen. */
     private var alertSource by mutableStateOf<String?>(null)
@@ -87,7 +86,8 @@ class ErrorActivity : MetroAppCompatActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
 
-        readAlert(intent)
+        // Made again by the system, it is not a new tap
+        readAlert(intent, tapped = savedInstanceState == null)
         val appIcon = iconsProvider.getIcon()
 
         // The flavour launcher icon, badged over the error icon. It is a drawable id, so the shared screen takes it
@@ -103,11 +103,6 @@ class ErrorActivity : MetroAppCompatActivity() {
         setContent {
             val source = alertSource
             val key = alertKey
-            // OK on the watch: the alarm is answered there, and this screen closes as its own OK would.
-            LaunchedEffect(Unit) {
-                rxBus.toFlow(EventAlarmDismissed::class).first()
-                finish()
-            }
             val snackbarHostState = remember { SnackbarHostState() }
             CompositionLocalProvider(
                 LocalPreferences provides preferences,
@@ -148,21 +143,34 @@ class ErrorActivity : MetroAppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        readAlert(intent)
+        readAlert(intent, tapped = true)
     }
 
     /**
      * Which alert this screen is for. Without it there is nothing to show, so the screen closes rather than
      * standing there empty - it can only happen if something other than the alert platform started it.
+     *
+     * [tapped]: an [AlarmIntent.ACTION_OPEN] is the user's tap on the alert's notification, which the core is told. The
+     * alert may be over, when the notification is from a run of the app that died: the app opens then, as for any other
+     * notification. Any other start is told too, so the core knows which alert is on the screen and closes it when that one
+     * is answered.
      */
-    private fun readAlert(intent: Intent) {
-        alertSource = intent.getStringExtra(AlarmIntent.EXTRA_ALERT_SOURCE)
-        alertKey = intent.getStringExtra(AlarmIntent.EXTRA_ALERT_KEY)
-        if (alertSource == null || alertKey == null) {
+    private fun readAlert(intent: Intent, tapped: Boolean) {
+        val source = intent.getStringExtra(AlarmIntent.EXTRA_ALERT_SOURCE)
+        val key = intent.getStringExtra(AlarmIntent.EXTRA_ALERT_KEY)
+        alertSource = source
+        alertKey = key
+        if (source == null || key == null) {
             aapsLogger.error(LTag.CORE, "Alarm screen started without an alert, closing")
             finish()
             return
         }
         aapsLogger.debug(LTag.CORE, "Alarm screen for $alertSource/$alertKey")
+        if (!tapped || intent.action != AlarmIntent.ACTION_OPEN) alerts.screenShown(source, key)
+        else if (!alerts.screenOpened(source, key)) {
+            aapsLogger.info(LTag.CORE, "Alert $source/$key is over, opening the app instead of its alarm screen")
+            startActivity(Intent(this, androidActivities.main.java))
+            finish()
+        }
     }
 }

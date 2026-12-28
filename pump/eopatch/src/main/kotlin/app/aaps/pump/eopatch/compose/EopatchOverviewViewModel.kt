@@ -168,22 +168,37 @@ class EopatchOverviewViewModel(
 
     fun onClickActivation() {
         viewModelScope.launch {
-            val profile = profileFunction.getProfile()
-            if (profile == null) {
-                _events.tryEmit(EopatchOverviewEvent.ShowToast(R.string.no_profile_selected_try_again))
-                return@launch
-            }
-            val basalValues = profile.getBasalValues()
-            for (basalRate in basalValues) {
-                if (basalRate.value < 0.049999) {
-                    _events.tryEmit(EopatchOverviewEvent.ShowToast(R.string.invalid_basal_rate))
-                    return@launch
-                }
-            }
-            normalBasalManager.setNormalBasal(profile)
-            preferenceManager.flushNormalBasalManager()
-            _events.tryEmit(EopatchOverviewEvent.StartPatchWorkflow(PatchStep.WAKE_UP))
+            if (prepareActivation()) _events.tryEmit(EopatchOverviewEvent.StartPatchWorkflow(PatchStep.WAKE_UP))
         }
+    }
+
+    /** Gives the new patch the profile's basal. False, with the reason shown, when the profile cannot be used. */
+    private suspend fun prepareActivation(): Boolean {
+        val profile = profileFunction.getProfile()
+        if (profile == null) {
+            _events.tryEmit(EopatchOverviewEvent.ShowToast(R.string.no_profile_selected_try_again))
+            return false
+        }
+        val basalValues = profile.getBasalValues()
+        for (basalRate in basalValues) {
+            if (basalRate.value < 0.049999) {
+                _events.tryEmit(EopatchOverviewEvent.ShowToast(R.string.invalid_basal_rate))
+                return false
+            }
+        }
+        normalBasalManager.setNormalBasal(profile)
+        preferenceManager.flushNormalBasalManager()
+        return true
+    }
+
+    /**
+     * Where a patch change starts: the old patch is discarded first, and the discard goes on to the new patch. With no
+     * patch on, the new patch at once. Null, with the reason shown, when a new patch cannot start.
+     */
+    suspend fun changePatchStep(): PatchStep? = when {
+        patchConfigData.isActivated -> PatchStep.SAFE_DEACTIVATION
+        prepareActivation()         -> PatchStep.WAKE_UP
+        else                        -> null
     }
 
     fun onClickDeactivation() {

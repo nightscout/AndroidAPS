@@ -9,9 +9,11 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.notifications.SystemNotificationPlatform
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.implementation.notifications.CommonNotificationManager
+import app.aaps.shared.impl.pump.ble.AndroidBleCentral
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -59,9 +61,14 @@ object ImplementationBindings {
         @ApplicationScope appScope: CoroutineScope
     ): NotificationManager = CommonNotificationManager(aapsLogger, rh, platform, rxBus, appScope)
 
+    /** The phone's Bluetooth. The class is in `:shared:impl` with no annotations, because the watch uses it too. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun bleCentral(context: Context, aapsLogger: AAPSLogger): BleCentral = AndroidBleCentral(context, aapsLogger)
+
     /**
      * The phone's Bluetooth adapter, null on a phone without Bluetooth. For the drivers that use it directly
-     * rather than through `BleCentral` (`AndroidBleCentral` is the phone's central, in this module too).
+     * rather than through [BleCentral].
      */
     @Provides
     fun bluetoothAdapter(context: Context): BluetoothAdapter? =

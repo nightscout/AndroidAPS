@@ -71,14 +71,16 @@ enum class BooleanKey(
     ),
 
     AlertPumpUnreachable("enable_pump_unreachable_alert", true, KeysStrings.pref_title_alert_pump_unreachable),
-    // Android only: it decides whether AAPS raises an OS notification at all. iOS gives an app no say
-    // in that - the user grants or denies notifications in Settings - so there is nothing here for
-    // the switch to do, and a switch that does nothing reads as a promise.
-    AlertUrgentAsAndroidNotification(
-        "raise_urgent_alarms_as_android_notification", true, KeysStrings.pref_title_alert_urgent_as_android_notification,
-        platforms = AppPlatform.ANDROID_ONLY
+    // Whether a card without buttons is also shown in the Android notification bar. It does not touch alerts that
+    // ring: they always get a notification of their own (decided 2026-12-17). The key keeps its old name, so the
+    // stored value of every user stays.
+    // Android only: iOS gives an app no say in that - the user grants or denies notifications in Settings - so
+    // there is nothing here for the switch to do, and a switch that does nothing reads as a promise.
+    AlertCardsInNotificationBar(
+        "raise_urgent_alarms_as_android_notification", true, KeysStrings.pref_title_alert_cards_in_notification_bar,
+        KeysStrings.pref_summary_alert_cards_in_notification_bar, platforms = AppPlatform.ANDROID_ONLY
     ),
-    AlertIncreaseVolume("gradually_increase_notification_volume", true, KeysStrings.pref_title_alert_increase_volume),
+    AlertIncreaseVolume("gradually_increase_notification_volume", true, KeysStrings.pref_title_alert_increase_volume, KeysStrings.pref_summary_alert_increase_volume),
     AlertOverrideDoNotDisturb("alert_override_dnd", true, KeysStrings.pref_title_alert_override_dnd, KeysStrings.pref_summary_alert_override_dnd, defaultedBySM = true),
 
     BgSourceCreateSensorChange("dexcom_lognssensorchange", true, KeysStrings.pref_title_bg_source_create_sensor_change, KeysStrings.pref_summary_bg_source_create_sensor_change, defaultedBySM = true),

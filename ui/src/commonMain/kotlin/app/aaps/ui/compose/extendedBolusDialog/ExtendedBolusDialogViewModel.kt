@@ -3,8 +3,10 @@ package app.aaps.ui.compose.extendedBolusDialog
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.data.model.RM
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
+import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
@@ -46,6 +48,7 @@ class ExtendedBolusDialogViewModel(
     private val rh: TextResolver,
     private val batchExecutor: BatchExecutor,
     private val rxBus: RxBus,
+    private val loop: Loop,
     // Unqualified: the graph binds the one application scope with and without @ApplicationScope
     // (AppCoroutineBindings), so this is the same instance.
     private val appScope: CoroutineScope
@@ -90,7 +93,8 @@ class ExtendedBolusDialogViewModel(
             )
         }
         viewModelScope.launch {
-            val isClosedLoop = constraintChecker.isClosedLoopAllowed().value()
+            // In open loop there is no closed loop that the extended bolus could stop
+            val isClosedLoop = constraintChecker.isClosedLoopAllowed().value() && loop.runningMode() != RM.Mode.OPEN_LOOP
             _uiState.update {
                 it.copy(
                     showLoopStopWarning = isClosedLoop,

@@ -10,8 +10,6 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.events.EventAlarmDismissed
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
@@ -45,7 +43,6 @@ class UiInteractionImpl(
     // A provider: the registry builds the notification platform, which on Android reaches back here.
     private val notificationManager: () -> NotificationManager,
     private val dateUtil: DateUtil,
-    private val rxBus: RxBus,
     // A provider: EatReminder needs UiInteraction back, to silence its own alarm.
     private val eatReminder: () -> EatReminder
 ) : UiInteraction {
@@ -79,7 +76,7 @@ class UiInteractionImpl(
      * starts the new one, and when it fails nothing has changed, so the alarm goes on ringing - which is why an
      * action that fails leaves an event alert exactly as it was.
      *
-     * Answering it - Silence on its screen, a swipe, Mute - ends the timer, as Stop does. The answer used to end only
+     * Answering it - Dismiss on its screen, a swipe - ends the timer, as Stop does. The answer used to end only
      * the alarm, when it became a core alert, and the overview went on showing "the time is up" until Dismiss.
      */
     private fun eatReminderAlarm(status: String, title: String) =
@@ -91,7 +88,7 @@ class UiInteractionImpl(
             action = AlertAction(
                 label = CoreUiStrings.eat_reminder_extend.withArgs(EatReminder.EXTEND_MINUTES)
             ) { eatReminder().extend() },
-            // "+5 min" already is the delay, so a "Mute 5 min" beside it would be two buttons five minutes apart.
+            // "+5 min" already is the delay, so a "Silence 5 min" beside it would be two buttons five minutes apart.
             canMute = false,
             // The watch rings this one itself (`EatReminderWatch`), so telling it as well would show two reminders.
             tellWatch = false,
@@ -134,48 +131,44 @@ class UiInteractionImpl(
         )
     }
 
-    /**
-     * Silence whatever is ringing.
-     *
-     * Still the registry's `muteAllAlarms`, which is what this has always been, because the surfaces that reach here
-     * - the watch, the Mute action, a swipe - cannot name an alarm. What is different is what happens to the alerts
-     * it takes off the screen: [Alerts] reads a card of its own going away as the user's answer, so one of the
-     * app's own alarms is over and a pump alert goes quiet for its silence window and comes back. Nothing has to be
-     * told apart here.
-     */
     override fun stopAlarm(reason: String) {
         aapsLogger.debug(LTag.CORE, "stopAlarm: $reason")
+        alerts.silenceAll()
+        // What still rings is the card of a driver that does not use the alerts yet
         notificationManager().muteAllAlarms()
     }
 
-    override fun dismissAlarm(reason: String) {
-        stopAlarm(reason)
-        // The alarm screen is its own activity on Android: it is told, and closes itself. On iOS the alert leaving
-        // `active` is what closes it, so this event is Android's only.
-        rxBus.send(EventAlarmDismissed())
+    /** The alert that the watch shows, or with none named the one that the user hears. */
+    private fun answered(source: String?, key: String?): Pair<String, String>? =
+        if (source != null && key != null) source to key else alerts.sounding?.let { it.source to it.key }
+
+    /** When the card that sounds is not an alert, all there is to do is to take the card away. */
+    override fun dismissAlarm(reason: String, source: String?, key: String?) {
+        val (alertSource, alertKey) = answered(source, key) ?: return stopAlarm(reason)
+        aapsLogger.debug(LTag.CORE, "dismissAlarm $alertSource/$alertKey: $reason")
+        alerts.dismiss(alertSource, alertKey)
     }
 
     /**
      * Quiet now, ringing again in [minutes].
      *
-     * A snooze of the one alert that is ringing, not a mute of everything: the card goes back without its sound, so
+     * A silence of the one alert that is ringing, not a mute of everything: the card goes back without its sound, so
      * the phone is quiet, and the stored silence brings it back - after a restart too, and on iOS through a
      * notification scheduled for that moment. A second alarm that is also ringing keeps ringing, which is the point
      * of silencing one rather than all.
      *
      * When the sounding card is not an alert at all - a driver that still posts its own alarm, until step 3 reaches
-     * it - there is nothing to snooze, so this silences everything instead. The user gets quiet either way; what
-     * they do not get is the alarm coming back, and the log says so.
+     * it - there is nothing to silence for a time, so this silences everything instead. The user gets quiet either way;
+     * what they do not get is the alarm coming back, and the log says so.
      */
-    override fun muteAlarm(minutes: Int, reason: String) {
-        val alert = alerts.sounding
-        if (alert == null) {
+    override fun muteAlarm(minutes: Int?, reason: String, source: String?, key: String?) {
+        val (alertSource, alertKey) = answered(source, key) ?: run {
             aapsLogger.debug(LTag.CORE, "muteAlarm: nothing ringing is an alert, silencing everything ($reason)")
             stopAlarm(reason)
             return
         }
-        aapsLogger.debug(LTag.CORE, "muteAlarm ${alert.source}/${alert.key} for $minutes min: $reason")
-        alerts.snooze(alert.source, alert.key, minutes)
+        aapsLogger.debug(LTag.CORE, "muteAlarm $alertSource/$alertKey for ${minutes ?: "its usual"} min: $reason")
+        alerts.silence(alertSource, alertKey, minutes)
     }
 
     /**

@@ -11,8 +11,9 @@ import androidx.annotation.VisibleForTesting
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.AapsSchedulers
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData
-import app.aaps.wear.comm.IntentWearToMobile
 import io.reactivex.rxjava3.disposables.Disposable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,7 @@ import kotlin.math.roundToLong
 class StepCountListener(
     private val ctx: Context,
     private val aapsLogger: AAPSLogger,
+    private val rxBus: RxBus,
     aapsSchedulers: AapsSchedulers
 ) : SensorEventListener, Disposable {
 
@@ -57,11 +59,11 @@ class StepCountListener(
         )
     }
 
+    // Over the bus: the service that sends to the phone owns this listener, so it runs already. A start of it
+    // from here can be refused in the background, and that ends the app.
     var sendStepsRate: (List<EventData.ActionStepsRate>) -> Unit = { stepsList ->
         aapsLogger.info(LTag.WEAR, "sendStepsRate called")
-        stepsList.forEach { steps ->
-            ctx.startForegroundService(IntentWearToMobile(ctx, steps))
-        }
+        stepsList.forEach { steps -> rxBus.send(EventWearToMobile(steps)) }
     }
 
     override fun isDisposed() = schedule == null

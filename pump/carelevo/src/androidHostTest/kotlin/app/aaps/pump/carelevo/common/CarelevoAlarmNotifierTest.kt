@@ -29,7 +29,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import org.junit.Before
 import org.junit.Test
@@ -73,8 +74,8 @@ class CarelevoAlarmNotifierTest {
         override val sounds: StateFlow<Map<String, AlertSound>> = MutableStateFlow(emptyMap())
         override fun setSound(setting: AlertSetting, sound: AlertSound?) {}
         override fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean): Boolean = true
-        override fun silenceEverywhere(source: String, key: String, minutes: Int) {}
-        override fun canSilenceEverywhere(alert: Alert): Boolean = false
+        override fun dismiss(source: String, key: String) {}
+        override fun silenceAll() {}
         override fun applySharedSilence(silence: SharedSilence) {}
         override fun silencedUntil(source: String, key: String): Long = 0L
         val raised = mutableListOf<Alert>()
@@ -252,7 +253,7 @@ class CarelevoAlarmNotifierTest {
     fun `the alert is raised at the stored creation time of the alarm`() {
         val alert = shown(alarm(AlarmCause.ALARM_NOTICE_LGS_START, createdAt = "2026-07-16T10:00:00"))
 
-        val expected = LocalDateTime.parse("2026-07-16T10:00:00").toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        val expected = LocalDateTime.parse("2026-07-16T10:00:00").toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         assertThat(alert.raisedAt).isEqualTo(expected)
     }
 

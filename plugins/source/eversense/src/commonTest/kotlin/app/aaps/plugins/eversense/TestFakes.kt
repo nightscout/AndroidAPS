@@ -1,5 +1,6 @@
 package app.aaps.plugins.eversense
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationAction
@@ -74,6 +75,7 @@ internal class FakeBleLink(override val device: DeviceId, val is365: Boolean) : 
 
     override fun maxWriteLength(type: WriteType): Int = MTU - 3
     override suspend fun subscribe(characteristic: CharacteristicId, kind: Subscription, timeout: Duration): BleResult<Unit> = subscribeResult
+    override suspend fun unsubscribe(characteristic: CharacteristicId, timeout: Duration): BleResult<Unit> = BleResult.Ok(Unit)
 
     override suspend fun write(characteristic: CharacteristicId, data: ByteArray, type: WriteType, timeout: Duration): BleResult<Unit> {
         if (_state.value != LinkState.Up) return BleResult.Failed(BleFailure(BleFailure.Kind.NO_LINK))
@@ -257,7 +259,7 @@ internal class RecordingNotificationManager : NotificationManager {
 
     override fun post(
         id: NotificationId, text: String, level: NotificationLevel, date: Long, validTo: Long, sound: AlarmSound?,
-        actions: List<NotificationAction>, validityCheck: (() -> Boolean)?, alarmTitle: String?, canMute: Boolean, tellWatch: Boolean, breakThroughDnd: Boolean, ringtoneUri: String?,
+        actions: List<NotificationAction>, validityCheck: (() -> Boolean)?, alarmTitle: String?, alertCard: AlertCard?, tellWatch: Boolean, breakThroughDnd: Boolean, ringtoneUri: String?,
         systemText: String?,
         vibrateOnly: Boolean
     ): NotificationHandle = record(id, text, level, sound)

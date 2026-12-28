@@ -82,8 +82,7 @@ class BLECommonService internal constructor(
 ) {
 
     private var processedMessage: DiaconnG8Packet? = null
-    private var processedMessageByte: ByteArray? = null
-    private val mSendQueue = ArrayList<ByteArray>()
+    private val mSendQueue = ArrayList<SentRequest>()
 
     /** For the link and the connection state: [connect] holds it while it starts a newer link, see [linkEnded]. */
     private val lock = AapsLock()
@@ -334,7 +333,6 @@ class BLECommonService internal constructor(
         aapsLogger.debug(LTag.PUMPBTCOMM, ">>>>> " + message.friendlyName + "  Sequence >>" + sequence)
         // request
         val bytes = message.encode(sequence)
-        processedMessageByte = bytes
 
         val link = writes
         if (link == null) {
@@ -347,7 +345,7 @@ class BLECommonService internal constructor(
         // before the add was dropped as an unknown message.
         sendQueueLock.withLock {
             if (mSendQueue.size > 10) mSendQueue.clear()
-            mSendQueue.add(bytes)
+            mSendQueue.add(SentRequest(message, bytes))
         }
         // Written in order after what is queued before, by the writer of the link
         if (requests.trySend(bytes).isFailure) aapsLogger.warn(LTag.PUMPBTCOMM, "The link ended, " + message.friendlyName + " not sent")
@@ -376,19 +374,20 @@ class BLECommonService internal constructor(
         isConnected = true
         isConnecting = false
 
-        // request info
-        val originalMessageSeq = processedMessage?.getSeq(processedMessageByte ?: throw IllegalStateException())
-
         // answer info
         val receivedCommand = DiaconnG8Packet(injector).getCmd(data)
         val receivedSeq = DiaconnG8Packet(injector).getSeq(data)
         val receivedType = DiaconnG8Packet(injector).getType(data)
 
-        aapsLogger.debug(LTag.PUMPBTCOMM, "originalMessageSeq :: $originalMessageSeq, receivedSeq :: $receivedSeq")
+        aapsLogger.debug(LTag.PUMPBTCOMM, "receivedSeq :: $receivedSeq")
         aapsLogger.debug(LTag.PUMPBTCOMM, "receivedCommand :: $receivedCommand")
 
         // must find out if the answer is to an inquiry or to a setting.
         var message: DiaconnG8Packet? = null
+        // The request this answers, taken before the answer is handled. The sender goes on as soon as it sees the
+        // confirmation code in the answer: when the last sent request was taken after that, it was the confirm. It
+        // counted as answered, and a temp basal the pump started was reported as not set (2026-12-15).
+        var request: DiaconnG8Packet? = null
         // handled only when the sequence of the request and of the answer are the same.
         // handle a report that the pump sent
         if (receivedType == 3) {
@@ -421,8 +420,8 @@ class BLECommonService internal constructor(
                 val sendQueueSize = mSendQueue.size
                 if (sendQueueSize > 0) {
                     for (i in sendQueueSize - 1 downTo 0) {
-                        val sendQueueSeq = DiaconnG8Packet(injector).getSeq(mSendQueue[i])
-                        val sendQueueType = DiaconnG8Packet(injector).getType(mSendQueue[i])
+                        val sendQueueSeq = DiaconnG8Packet(injector).getSeq(mSendQueue[i].bytes)
+                        val sendQueueType = DiaconnG8Packet(injector).getType(mSendQueue[i].bytes)
                         if (sendQueueSeq == receivedSeq) {
                             // answer to a setting command
                             if (sendQueueType == 0) {
@@ -433,7 +432,7 @@ class BLECommonService internal constructor(
                                 message = diaconnG8ResponseMessageHashTable.findMessage(receivedCommand)
                             }
                             // remove it from the queue after it is handled.
-                            mSendQueue.removeAt(i)
+                            request = mSendQueue.removeAt(i).message
                             break
                         }
                     }
@@ -454,10 +453,9 @@ class BLECommonService internal constructor(
             }
             it.setReceived()
             // The answer is another packet than the request that sendMessage waits on: wake the request it answers.
-            val request = processedMessage
-            if (receivedType != 3 && request != null && originalMessageSeq == receivedSeq) {
-                request.setReceived()
-                request.wakeSender()
+            request?.let { answered ->
+                answered.setReceived()
+                answered.wakeSender()
             }
         } ?: aapsLogger.error("Unknown message received " + DiaconnG8Packet.toHex(data))
     }
@@ -469,6 +467,9 @@ class BLECommonService internal constructor(
     private fun raiseReport(report: DiaconnG8Packet, kind: DiaconnAlertKind, grade: Int, process: Int) =
         if (report.failed) diaconnAlerts.report(kind, DiaconnAlertKind.GRADE_CRITICAL, DiaconnAlertKind.PROCESS_STOP)
         else diaconnAlerts.report(kind, grade, process)
+
+    /** A request that waits for its answer, and its [bytes] as they went to the pump. */
+    private class SentRequest(val message: DiaconnG8Packet, val bytes: ByteArray)
 
     private companion object {
 

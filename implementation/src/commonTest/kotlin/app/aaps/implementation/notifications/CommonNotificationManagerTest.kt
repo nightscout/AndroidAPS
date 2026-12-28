@@ -1,5 +1,7 @@
 package app.aaps.implementation.notifications
 
+import app.aaps.core.interfaces.alerts.AlertAnswers
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AapsNotification
@@ -413,6 +415,36 @@ class CommonNotificationManagerTest {
         assertEquals("Pump error", ringing.status)
         assertEquals("title", ringing.title)
         assertEquals(false, ringing.canMute)
+        assertEquals(false, ringing.dismiss)
+        assertEquals(emptyList(), ringing.silenceMinutes)
+    }
+
+    /** The watch shows the buttons the alarm has on the phone. Its one "Mute 5 min" is for a watch app older than 4.1. */
+    @Test
+    fun `the watch is told of the answers of an alert`() = runTest {
+        val sut = createSut()
+        val card = AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {})
+
+        sut.post(NotificationId.ALERT, "Low", level = NotificationLevel.URGENT, date = 1_000L, sound = AlarmSound.ALARM, alertCard = card)
+
+        val ringing = toWear().single() as EventData.AlarmRinging
+        assertTrue(ringing.dismiss)
+        assertEquals(listOf(15), ringing.silenceMinutes)
+        assertTrue(ringing.canMute)
+        // For the answer: another alarm may sound on the phone by then
+        assertEquals("bg" to "glucose", ringing.source to ringing.key)
+    }
+
+    /** The list opens by itself for an important card, but not for an alert: that one has its own place (2026-12-17). */
+    @Test
+    fun `only an important card that is no alert opens the list`() = runTest {
+        val sut = createSut()
+        val card = AlertCard("bg", "glucose", AlertAnswers(dismiss = true, silenceMinutes = listOf(15)), onDismiss = {})
+        sut.post(NotificationId.ALERT, "Low", level = NotificationLevel.URGENT, date = 1_000L, sound = AlarmSound.ALARM, alertCard = card)
+        sut.post(NotificationId.PUMP_ERROR, "Pump error", level = NotificationLevel.URGENT)
+        sut.post(NotificationId.SCENE_CHAINED, "quiet", level = NotificationLevel.INFO)
+
+        assertEquals(listOf("Pump error"), sut.notifications.value.filter { it.opensList }.map { it.text })
     }
 
     /** The user chose Vibrate: the phone's player and the watch both only vibrate. */

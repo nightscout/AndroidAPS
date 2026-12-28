@@ -2,6 +2,8 @@ package app.aaps.core.interfaces.rx.weardata
 
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.data.model.CarbsType
+import app.aaps.core.interfaces.overview.InsulinDirection
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.events.Event
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -51,9 +53,18 @@ sealed class EventData : Event() {
      * every install, and in reply to [Preferences], so the phone shows the face choice only on a
      * watch that has Watch Face Push (Wear OS 6+) and can tell when the watch still holds the other
      * face. [installedFace] is a `PushedWatchfaceId` value, or null when no face of ours is installed.
+     *
+     * [knownFaces] are the `PushedWatchfaceId` values this wear app can install. A wear app made before a
+     * face was added does not have that face: it took the unknown id as the Custom watchface and installed
+     * that in its place. So the phone offers only the faces in this list. Empty from a wear app that does
+     * not send the list yet, see `PushedWatchfaceId.installable`.
      */
     @Serializable
-    data class WatchFacePushStatus(val supported: Boolean, val installedFace: String? = null) : EventData()
+    data class WatchFacePushStatus(
+        val supported: Boolean,
+        val installedFace: String? = null,
+        val knownFaces: List<String> = emptyList()
+    ) : EventData()
 
     @Serializable
     data class WearException(
@@ -337,7 +348,11 @@ sealed class EventData : Event() {
         val color: Int = 0,
         val deltaMgdl: Double? = null,
         val avgDeltaMgdl: Double? = null,
-        val id: Int = 0
+        val id: Int = 0,
+        // True when the watch read this value from the sensor itself (direct-to-watch), not from the phone.
+        // Such a value is for the watch faces only. Keep new fields at the END of this class: the ProtoBuf
+        // wire format numbers fields by declaration order.
+        val fromSensor: Boolean = false
     ) : EventDataSet, EventData(), Comparable<SingleBg> {
 
         override fun equals(other: Any?): Boolean =
@@ -458,7 +473,21 @@ sealed class EventData : Event() {
         // The "time to eat" timer: when it was started and when it rings. Null when none runs, or from an older sender.
         // The watch draws the end in its BG graph and rings itself at that time.
         val eatReminderStartedAt: Long? = null,
-        val eatReminderEndsAt: Long? = null
+        val eatReminderEndsAt: Long? = null,
+        // SMB and what the loop does with insulin now, as the overview shows them (InsulinNowProvider), for the
+        // overview watchface. The texts are formatted by the phone. Defaults = an older sender: no SMB triangle,
+        // no insulin-now line.
+        val smbState: SmbState = SmbState.OFF,
+        val insulinDirection: InsulinDirection = InsulinDirection.NONE,
+        val insulinRateText: String = "",
+        val insulinSmbText: String = "",
+        // The most the pump can measure (a patch pump, as a pod: 50 U), so the watch measures its reservoir bar
+        // against it; -1 = not known (not a patch pump, or an older sender). Above it, reservoir is that limit and
+        // reservoirString reads "50+ U" as on the phone.
+        val reservoirRangeMax: Double = -1.0,
+        // The full length (ms) of the active temp target, so the watch can draw how much of its time is left;
+        // -1 = no temp target, or an older sender.
+        val tempTargetTotalDuration: Long = -1L
     ) : EventData(), EventDataSet
 
     @Serializable
@@ -625,34 +654,50 @@ sealed class EventData : Event() {
     @Serializable
     data object RemoteDelivered : EventData()
 
-    /** Wear -> Mobile: silence the alarm on the phone. Its screen stays, as Mute on that screen does. */
+    /** Wear -> Mobile: the quick snooze of the watch. Every alarm that rings is silenced on this phone. */
     @Serializable
     data class SnoozeAlert(val timeStamp: Long) : EventData()
 
     /**
-     * Wear -> Mobile: Silence on the watch's notification of the phone's alarm ([AlarmRinging]), or its swipe. The
-     * alarm is silenced and its screen on the phone closes, as Silence on that screen does.
+     * Wear -> Mobile: the answer to the watch's notification of the phone's alarm ([AlarmRinging]). [everywhere] is
+     * Dismiss: the alarm goes away as with Dismiss on the phone, a BG alarm on every paired phone. Without it, it is a swipe
+     * of that notification, or Silence of a watch app older than 4.1: silenced on this phone only.
+     *
+     * [source] and [key] are those of the [AlarmRinging] it answers: another alarm may sound on the phone by now. Null from
+     * an older watch app, and for a card that is not an alert: then the answer is for what sounds.
      */
     @Serializable
-    data class DismissAlert(val timeStamp: Long) : EventData()
+    data class DismissAlert(val timeStamp: Long, val everywhere: Boolean = false, val source: String? = null, val key: String? = null) : EventData()
 
     /**
-     * Wear -> Mobile: "Mute 5 min" on the watch's notification of the phone's alarm. The alarm is silenced and rings
-     * again after [minutes], on the phone and on the watch, as "Mute for 5 minutes" on the phone's screen does.
+     * Wear -> Mobile: "Silence 15 min" on the watch's notification of the phone's alarm. The alarm is silenced on this
+     * phone and rings again after [minutes], on the phone and on the watch. [source] and [key] as in [DismissAlert].
      */
     @Serializable
-    data class MuteAlert(val timeStamp: Long, val minutes: Int) : EventData()
+    data class MuteAlert(val timeStamp: Long, val minutes: Int, val source: String? = null, val key: String? = null) : EventData()
 
     /**
-     * Mobile -> Wear: an alarm rings on the phone, with its title and text. The watch shows them in a notification
-     * with Silence, and Mute 5 min when [canMute], so it tells why the phone makes a sound. Sent for the alarm
-     * screen ([app.aaps.core.interfaces.ui.UiInteraction.runAlarm], can be muted) and for an urgent notification
-     * with a sound, as "Pump unreachable" (cannot: the phone has only Dismiss for those, and such an alarm comes
-     * back by itself while its cause lasts). Not sent for the "time to eat" alarm: the watch rings that one by itself.
+     * Mobile -> Wear: an alarm rings on the phone, with its title and text. The watch shows them in a notification,
+     * so it tells why the phone makes a sound, with the buttons the alarm has on the phone's notification: Dismiss when
+     * [dismiss], and Silence for each of [silenceMinutes]. A card that is not an alert has neither, and the watch then shows
+     * one Silence. Not sent for the "time to eat" alarm: the watch rings that one by itself.
+     *
+     * [canMute] is for a watch app older than 4.1, which shows Silence, and Mute 5 min when it is set.
      * [vibrateOnly]: the user chose Vibrate for it on the phone, so the watch vibrates and makes no sound either.
+     * [source] and [key] name the alert, for the answer. Null for a card that is not an alert.
      */
     @Serializable
-    data class AlarmRinging(val timeStamp: Long, val title: String, val status: String, val canMute: Boolean, val vibrateOnly: Boolean = false) : EventData()
+    data class AlarmRinging(
+        val timeStamp: Long,
+        val title: String,
+        val status: String,
+        val canMute: Boolean,
+        val vibrateOnly: Boolean = false,
+        val dismiss: Boolean = false,
+        val silenceMinutes: List<Int> = emptyList(),
+        val source: String? = null,
+        val key: String? = null
+    ) : EventData()
 
     /** Mobile -> Wear: the alarm shown on the phone was stopped, on the phone or from the watch, or replaced. */
     @Serializable
@@ -673,4 +718,97 @@ sealed class EventData : Event() {
         val durations: List<Int>,
         val title: String = ""
     ) : EventData()
+
+    // Direct-to-watch. Appended at the END of the class on purpose, so nothing above moves.
+
+    /**
+     * Mobile -> Wear: direct-to-watch for the Dexcom ONE+ / G7 the phone reads. With [active] the watch
+     * connects to the sensor itself, in the sensor's watch slot, next to the phone. It makes its own key
+     * from [pairingCode]; the phone's key never leaves the phone. Without [active] the watch lets the
+     * sensor go and forgets it.
+     *
+     * The watch's readings go to its faces. They come back to the phone only when [sendReadings] is
+     * true, as [CgmWatchReadings], and the phone checks them again before the loop gets them.
+     *
+     * @param sendReadings true when the user lets the loop use the watch's readings while the phone
+     *   misses them. False by default: then the watch sends no reading at all.
+     * @param pairingCerts the certificates that a sensor asks for at the first pairing, as the sensor
+     *   driver encodes them, or null when the phone has none. The user brought them into the phone and
+     *   the watch pairs by itself, so it needs them too.
+     */
+    @Serializable
+    data class CgmWatchDirect(
+        val active: Boolean,
+        val pairingCode: String? = null,
+        val address: String? = null,
+        val serial: String? = null,
+        val sensorName: String? = null,
+        val sendReadings: Boolean = false,
+        val pairingCerts: String? = null
+    ) : EventData() {
+
+        // Never print the pairing code or the certificates in a log line.
+        override fun toString(): String =
+            "CgmWatchDirect(active=$active, address=$address, serial=$serial, sensorName=$sensorName, sendReadings=$sendReadings, " +
+                "pairingCode=${if (pairingCode == null) "null" else "***"}, pairingCerts=${if (pairingCerts == null) "null" else "***"})"
+    }
+
+    /**
+     * Wear -> Mobile: the readings the watch took from the sensor [address] itself and the phone does
+     * not have yet. Sent only when the phone asked for them ([CgmWatchDirect.sendReadings]).
+     *
+     * @param sentAt the watch's clock when it sent the message. The phone refuses the readings when
+     *   it does not agree with its own clock. Null from a watch app that does not send it.
+     */
+    @Serializable
+    data class CgmWatchReadings(
+        val address: String,
+        val readings: List<CgmWatchReading>,
+        val sentAt: Long? = null
+    ) : EventData()
+
+    /** One reading of [CgmWatchReadings], in mg/dL, with the sensor's rate of change in mg/dL per minute. */
+    @Serializable
+    data class CgmWatchReading(
+        val timestamp: Long,
+        val mgdl: Double,
+        val slopeMgdlPerMin: Double? = null
+    )
+
+    /** Wear -> Mobile: how the watch's own connection to the sensor is doing (direct-to-watch). */
+    @Serializable
+    data class CgmWatchStatus(
+        val state: CgmWatchState,
+        /** The sensor the watch is set up for, so the phone can see when the watch holds an old one. */
+        val address: String? = null,
+        val latestReadingAt: Long? = null,
+        /** The last problem, in plain words, for the phone's status line. */
+        val detail: String? = null,
+        /** True when the watch may put the app to sleep in the background and miss readings. */
+        val batteryRestricted: Boolean = false
+    ) : EventData()
+
+    @Serializable
+    enum class CgmWatchState {
+
+        /** Direct-to-watch is off. */
+        OFF,
+
+        /** The watch runs Android 11 or older; the sensor code needs Android 12. */
+        NOT_SUPPORTED,
+
+        /** The wearer has to allow Bluetooth on the watch. */
+        NEEDS_PERMISSION,
+        BLUETOOTH_OFF,
+
+        /** No key yet: the next connection runs the key exchange and the pairing prompt. */
+        PAIRING,
+
+        /** Paired, waiting for the sensor's next reading. The normal state between readings. */
+        WAITING,
+        CONNECTED,
+
+        /** The sensor refused the watch. [CgmWatchStatus.detail] says why. */
+        REFUSED
+    }
 }

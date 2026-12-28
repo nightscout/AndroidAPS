@@ -2,6 +2,7 @@ package app.aaps.pump.omnipod.eros.definition;
 
 import androidx.annotation.StringRes;
 
+import app.aaps.pump.omnipod.eros.R;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,15 +20,15 @@ public enum PodHistoryEntryType {
 
     SET_TEMPORARY_BASAL(10, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_set_tbr, PumpHistoryEntryGroup.Basal),
     CANCEL_TEMPORARY_BASAL_BY_DRIVER(11, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_cancel_tbr_by_driver, PumpHistoryEntryGroup.Basal),
-    CANCEL_TEMPORARY_BASAL(12, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_cancel_tbr, PumpHistoryEntryGroup.Basal),
-    SET_FAKE_SUSPENDED_TEMPORARY_BASAL(13, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_set_fake_suspended_tbr, PumpHistoryEntryGroup.Basal),
-    CANCEL_FAKE_SUSPENDED_TEMPORARY_BASAL(14, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_cancel_fake_suspended_tbr, PumpHistoryEntryGroup.Basal),
-    SPLIT_TEMPORARY_BASAL(15, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_split_tbr, PumpHistoryEntryGroup.Basal),
+    CANCEL_TEMPORARY_BASAL(12, R.string.omnipod_eros_cmd_cancel_tbr, PumpHistoryEntryGroup.Basal),
+    SET_FAKE_SUSPENDED_TEMPORARY_BASAL(13, R.string.omnipod_eros_cmd_set_fake_suspended_tbr, PumpHistoryEntryGroup.Basal),
+    CANCEL_FAKE_SUSPENDED_TEMPORARY_BASAL(14, R.string.omnipod_eros_cmd_cancel_fake_suspended_tbr, PumpHistoryEntryGroup.Basal),
+    SPLIT_TEMPORARY_BASAL(15, R.string.omnipod_eros_cmd_split_tbr, PumpHistoryEntryGroup.Basal),
 
     SET_BASAL_SCHEDULE(20, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_set_basal_schedule, PumpHistoryEntryGroup.Basal),
 
     GET_POD_STATUS(30, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_get_pod_status, PumpHistoryEntryGroup.Configuration),
-    GET_POD_INFO(31, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_get_pod_info, PumpHistoryEntryGroup.Configuration),
+    GET_POD_INFO(31, R.string.omnipod_eros_cmd_get_pod_info, PumpHistoryEntryGroup.Configuration),
     SET_TIME(32, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_set_time, PumpHistoryEntryGroup.Configuration),
 
     SET_BOLUS(40, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_set_bolus, PumpHistoryEntryGroup.Bolus),
@@ -40,7 +41,7 @@ public enum PodHistoryEntryType {
     SUSPEND_DELIVERY(60, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_suspend_delivery, PumpHistoryEntryGroup.Basal),
     RESUME_DELIVERY(61, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_resume_delivery, PumpHistoryEntryGroup.Basal),
 
-    UNKNOWN_ENTRY_TYPE(99, app.aaps.pump.omnipod.common.R.string.omnipod_common_cmd_unknown_entry);
+    UNKNOWN_ENTRY_TYPE(99, R.string.omnipod_eros_cmd_unknown_entry);
 
     private final int code;
     private static final Map<Integer, PodHistoryEntryType> instanceMap;

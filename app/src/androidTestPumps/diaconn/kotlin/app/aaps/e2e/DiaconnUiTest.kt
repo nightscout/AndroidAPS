@@ -25,13 +25,12 @@ class DiaconnUiTest : AbstractPumpUiTest() {
 
     /**
      * Acceptance R14, run on the emulator: a G8 raises no alarm that does no harm on demand, and the AAPS side is the
-     * same. A Diaconn alarm is an event (`DiaconnAlerts`): its card rings, and its alarm screen has no silence lengths
-     * but "Silence alarm", which answers it and ends it in AAPS, and "Mute for 5 minutes", which quiets it and brings it
-     * back in 5 minutes. An occlusion, the one report the emulator sends as critical, twice: once answered, the next
-     * one is a new alarm.
+     * same. A Diaconn alarm is an event (`DiaconnAlerts`): its card rings, and its alarm screen has "Dismiss", which
+     * answers it and ends it in AAPS, and "Silence for 5 min", which quiets it and brings it back in 5 minutes. An
+     * occlusion, the one report the emulator sends as critical, twice: once answered, the next one is a new alarm.
      */
     @Test
-    fun aPumpAlarmIsAnsweredOrMuted() {
+    fun aPumpAlarmIsDismissedOrSilenced() {
         val activity = ActivityScenario.launch(ComposeMainActivity::class.java)
         try {
             screen.waitForOverview()
@@ -44,14 +43,14 @@ class DiaconnUiTest : AbstractPumpUiTest() {
             scenario.awaitQueueIdle(PAIR_TIMEOUT)
 
             raiseOcclusion()
-            screen.clickButton(SILENCE_ALARM)
+            screen.clickButton(DISMISS)
             awaitAlarmScreenClosed()
-            scenario.awaitTrue("the answered alarm is over") { alertCards().isEmpty() }
+            scenario.awaitTrue("the dismissed alarm is over") { alertCards().isEmpty() }
 
             raiseOcclusion()
-            screen.clickButton(MUTE_5_MIN)
+            screen.clickButton(SILENCE_5_MIN)
             awaitAlarmScreenClosed()
-            scenario.awaitTrue("the muted alarm keeps its card, without sound") { alertCards().size == 1 && alertCards().none { it.sound != null } }
+            scenario.awaitTrue("the silenced alarm keeps its card, without sound") { alertCards().size == 1 && alertCards().none { it.sound != null } }
         } catch (t: Throwable) {
             t.addSuppressed(IllegalStateException("On the screen: " + screen.logScreen("E2E_DiaconnAlarm")))
             throw t
@@ -64,12 +63,12 @@ class DiaconnUiTest : AbstractPumpUiTest() {
     private fun raiseOcclusion() {
         assertWithMessage("the pump reports an occlusion").that(scenario.control.raise(EmulatedAlarm.OCCLUSION)).isTrue()
         scenario.readStatusOnNewLink()
-        screen.waitForExactOrThrow(MUTE_5_MIN, COMMAND_TIMEOUT)
-        screen.waitForExactOrThrow(SILENCE_ALARM, COMMAND_TIMEOUT)
+        screen.waitForExactOrThrow(SILENCE_5_MIN, COMMAND_TIMEOUT)
+        screen.waitForExactOrThrow(DISMISS, COMMAND_TIMEOUT)
         scenario.awaitTrue("the card of the occlusion rings") { alertCards().any { it.sound != null } }
     }
 
-    private fun awaitAlarmScreenClosed() = scenario.awaitTrue("the alarm screen closed") { device.findObject(By.text(SILENCE_ALARM)) == null }
+    private fun awaitAlarmScreenClosed() = scenario.awaitTrue("the alarm screen closed") { device.findObject(By.text(SILENCE_5_MIN)) == null }
 
     private fun alertCards() = testGraphs.notificationManager.notifications.value.filter { it.id == NotificationId.ALERT }
 
@@ -78,8 +77,8 @@ class DiaconnUiTest : AbstractPumpUiTest() {
     private companion object {
 
         const val PUMP_MANAGEMENT = "Pump"
-        const val MUTE_5_MIN = "Mute for 5 minutes"
-        const val SILENCE_ALARM = "Silence alarm"
+        const val SILENCE_5_MIN = "Silence for 5 min"
+        const val DISMISS = "Dismiss"
 
         /** The status read of a new pump and a profile write with the 30 s the driver waits after it, as `DiaconnPumpUnderTest`. */
         const val PAIR_TIMEOUT = 90_000L

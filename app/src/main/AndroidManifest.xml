@@ -105,9 +105,9 @@
             android:name="app.aaps.implementation.alerts.EatReminderReceiver"
             android:exported="false" />
 
-        <!-- The silence buttons (5, 15, 30 min) on the notification of a warning that lasts -->
+        <!-- Dismiss, Silence and the swipe of the system notification of an alert -->
         <receiver
-            android:name="app.aaps.implementation.alerts.AlertSilenceReceiver"
+            android:name="app.aaps.implementation.alerts.AlertAnswerReceiver"
             android:exported="false" />
 
         <!-- Receive new BG readings from other local apps -->

@@ -22,6 +22,7 @@ import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
@@ -40,7 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 import kotlin.math.cos
@@ -105,6 +106,8 @@ class RandomBgPlugin(
     notificationManager = notificationManager
 ), BgSource {
 
+    override val sourceGroup = BgSourceGroup.TESTING
+
     /** The refresh loop while the plugin runs, null while it is stopped. */
     @VisibleForTesting
     internal var job: Job? = null
@@ -166,7 +169,7 @@ class RandomBgPlugin(
 
         val randomize = preferences.get(BooleanKey.BgSourceRandomBgRandomize)
         val now = dateUtil.now()
-        val local = Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault())
+        val local = Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val currentMinute = local.minute + (local.hour % 2) * 60
         val sineBgMgdl = MIN + ((MAX - MIN) + (MAX - MIN) * sin(currentMinute / PERIOD * 2 * PI)) / 2
         val bgMgdl =
@@ -212,7 +215,7 @@ class RandomBgPlugin(
      * read in local time, so this gives the same result, half-hour time zones included.
      */
     private fun roundedToInterval(millis: Long): Long {
-        val local = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault())
+        val local = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         return millis - millis.mod(T.mins(1).msecs()) - (local.minute % interval) * T.mins(1).msecs()
     }
 

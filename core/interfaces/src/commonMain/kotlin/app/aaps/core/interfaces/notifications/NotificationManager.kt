@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.notifications
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.keys.interfaces.TextRef
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Clock
@@ -22,9 +23,9 @@ interface NotificationManager {
     ): NotificationHandle
 
     /**
-     * The overload the alarm path uses. [alarmTitle], [canMute], [systemText] and [vibrateOnly] are what an alarm tells
-     * the system notification and the watch beyond its text; see [AapsNotification]. Nothing but an alarm needs to
-     * pass them.
+     * The overload the alarm path uses. [alarmTitle], [systemText] and [vibrateOnly] are what an alarm tells the system
+     * notification and the watch beyond its text, and [alertCard] is how it is answered; see [AapsNotification]. Nothing
+     * but an alarm needs to pass them.
      */
     fun post(
         id: NotificationId,
@@ -36,7 +37,7 @@ interface NotificationManager {
         actions: List<NotificationAction> = emptyList(),
         validityCheck: (() -> Boolean)? = null,
         alarmTitle: String? = null,
-        canMute: Boolean = false,
+        alertCard: AlertCard? = null,
         tellWatch: Boolean = true,
         breakThroughDnd: Boolean = false,
         ringtoneUri: String? = null,

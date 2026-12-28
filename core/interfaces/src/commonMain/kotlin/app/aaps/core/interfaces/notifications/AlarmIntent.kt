@@ -13,6 +13,9 @@ package app.aaps.core.interfaces.notifications
  */
 object AlarmIntent {
 
+    /** The user tapped the alert's system notification: the alarm screen is theirs, it did not open by itself. */
+    const val ACTION_OPEN = "app.aaps.alarm.OPEN"
+
     /** Which alert the alarm screen is for: its `source` and `key`. */
     const val EXTRA_ALERT_SOURCE = "alertSource"
     const val EXTRA_ALERT_KEY = "alertKey"

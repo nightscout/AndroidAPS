@@ -46,7 +46,10 @@ class ErrorActivityInjectionTest : AapsInstrumentedTest() {
         assertThat(device.wait(Until.findObject(By.textContains("Metro alarm")), TIMEOUT)).isNotNull()
         assertThat(device.wait(Until.findObject(By.textContains("member injector check")), TIMEOUT)).isNotNull()
 
-        device.pressBack()
+        // Silenced somewhere else, as on the watch: the screen closes. Left with Back, the alarm would go on as a
+        // notification over the next test.
+        uiInteraction.stopAlarm("test end")
+        assertThat(device.wait(Until.gone(By.textContains("Metro alarm")), TIMEOUT)).isTrue()
     }
 
     /**

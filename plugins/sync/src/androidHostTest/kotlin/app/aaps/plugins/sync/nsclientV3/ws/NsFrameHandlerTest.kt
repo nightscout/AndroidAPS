@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -104,6 +105,27 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
 
         stored.complete(Unit)
         assertThat(nsWorkCounter.count).isEqualTo(0)
+    }
+
+    private fun foodDoc(srvModified: Long = 1000L) =
+        """{"identifier":"f1","srvModified":$srvModified,"date":1000,"type":"food","name":"Apple","portion":100,"carbs":12,"unit":"g"}"""
+
+    /** Nightscout pushes food as "food". The frame was matched as "foods", so a food changed there never came (#5675). */
+    @Test
+    fun `food document is processed and stored`() = runTest {
+        sut.onDataCreateUpdate(envelope("food", foodDoc()))
+
+        verify(nsIncomingDataProcessor).processFood(argThat { (this as List<*>).size == 1 })
+        verify(storeDataForDb).storeFoodsToDb()
+    }
+
+    @Test
+    fun `a live food frame moves the time of the last food load`() = runTest {
+        whenever(nsClientV3Plugin.initialLoadFinished).thenReturn(true)
+
+        sut.onDataCreateUpdate(envelope("food", foodDoc(srvModified = 5000L)))
+
+        assertThat(lastModified.collections.food).isEqualTo(5000L)
     }
 
     @Test
@@ -293,6 +315,14 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
 
         verify(storeDataForDb, never()).addToDeleteGlucoseValue(any())
         verify(storeDataForDb, never()).updateDeletedGlucoseValuesInDb()
+    }
+
+    @Test
+    fun `deleted food is queued for removal`() = runTest {
+        sut.onDataDelete("""{"colName":"food","identifier":"f1"}""")
+
+        verify(storeDataForDb).addToDeleteFood("f1")
+        verify(storeDataForDb).updateDeletedFoodsInDb()
     }
 
     /** A document with no collection name matches no branch. It must not delete anything. */

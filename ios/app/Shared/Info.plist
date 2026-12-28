@@ -11,7 +11,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>AAPS uses Bluetooth only to talk to your insulin pump and glucose sensor.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>AAPS uses the camera only to read the set-up QR code shown by your master phone.</string>
+	<string>AAPS uses the camera only to read codes: the set-up QR code shown by your master phone, and the code of a glucose sensor.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>AAPS uses Face ID only to unlock the app and its protected settings, when you have switched that protection on.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

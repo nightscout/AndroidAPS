@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.navigation.NavigationRequest
@@ -204,7 +205,12 @@ fun OverviewScreenStacked(
                     insulinStatus = statusState.insulinStatus,
                     cannulaStatus = statusState.cannulaStatus,
                     batteryStatus = statusState.batteryStatus,
+                    warmUpStatus = statusState.warmUpStatus,
+                    secondSensorStatus = statusState.secondSensorStatus,
+                    canPromoteSecondSensor = statusState.canPromoteSecondSensor,
+                    onPromoteSecondSensor = { statusViewModel.requestSecondSensorSwitch() },
                     showFill = statusState.showFill,
+                    showPatchChange = statusState.showPatchChange,
                     showPumpBatteryChange = statusState.showPumpBatteryChange,
                     commandsAllowed = commandsAllowed,
                     onNavigate = onNavigate,

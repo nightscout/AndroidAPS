@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.DetailedBolusInfoStorage
@@ -74,7 +75,10 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -98,6 +102,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
     @Inject lateinit var detailedBolusInfoStorage: DetailedBolusInfoStorage
     @Inject lateinit var dateUtil: DateUtil
     @Inject lateinit var ch: ConcentrationHelper
+    @Inject lateinit var profileFunction: ProfileFunction
     @Inject lateinit var bolusProgressData: BolusProgressData
 
     companion object {
@@ -181,6 +186,24 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
                     TextRef.AndroidRes(R.string.pump_setting_failed))
             }
         }
+        // The maximums are set in U and the patch counts them in patch units.
+        // When the concentration changes, send them again with the new concentration.
+        // The first value is the one at start, so it is not sent.
+        profileFunction.runningICfg
+            .map { it?.concentration }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .drop(1)
+            .collectResilient(scope, aapsLogger, LTag.PUMP) { concentration ->
+                aapsLogger.debug(LTag.PUMP, "Concentration changed to $concentration, sending the maximums again")
+                medtrumPump.loadUserSettingsFromSP()
+                val r = commandQueue.setUserOptions()
+                if (medtrumPlugin.isInitialized() && !r.success) {
+                    notificationManager.post(
+                        NotificationId.PUMP_SETTINGS_FAILED,
+                        TextRef.AndroidRes(R.string.pump_setting_failed))
+                }
+            }
         medtrumPump.pumpStateFlow.collectResilient(scope, aapsLogger, LTag.PUMP) { pumpState ->
             handlePumpStateUpdate(pumpState)
         }
@@ -227,6 +250,10 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
                 if (isConnected) {
                     aapsLogger.debug(LTag.PUMP, "connect: already connected")
                     true
+                } else if (medtrumPump.disconnectInProgress()) {
+                    // The queue calls connect again 1 s later, after the end of the old link
+                    aapsLogger.debug(LTag.PUMP, "connect: the old link is still closing, connect later")
+                    false
                 } else {
                     aapsLogger.debug(LTag.PUMP, "connect: not connected, resetting state and trying to connect")
                     toState(IdleState())
@@ -246,7 +273,11 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
         return sendPacketAndGetResponse(PrimePacket(injector))
     }
 
-    fun startActivate(): Boolean {
+    /**
+     * @param concentration the concentration of the insulin in the new patch, from the insulin chosen in the
+     * patch wizard. Null when no insulin was chosen: then the concentration of the running profile is used.
+     */
+    fun startActivate(concentration: Double?): Boolean {
         val pumpProfile = runBlocking { pumpSync.expectedPumpState() }.profile ?: run {
             aapsLogger.error(LTag.PUMP, "startActivate: no requested profile, cannot activate patch")
             return false
@@ -255,7 +286,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
             aapsLogger.error(LTag.PUMP, "startActivate: failed to build basal byte array")
             return false
         }
-        return sendPacketAndGetResponse(ActivatePacket(injector, bytes))
+        return sendPacketAndGetResponse(ActivatePacket(injector, bytes, concentration ?: ch.concentration))
     }
 
     fun deactivatePatch(): Boolean {
@@ -274,7 +305,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
     }
 
     fun disconnect(from: String) {
-        medtrumPump.connectionState = ConnectionState.DISCONNECTING
+        medtrumPump.startDisconnect()
         bleTransport.disconnect(from)
     }
 
@@ -371,7 +402,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
 
     fun setUserSettings(): Boolean {
         rxBus.send(EventPumpStatusChanged(rh.gs(R.string.setting_pump_settings)))
-        return sendPacketAndGetResponse(SetPatchPacket(injector))
+        return sendPacketAndGetResponse(SetPatchPacket(injector, ch.concentration))
     }
 
     suspend fun setBolus(detailedBolusInfo: DetailedBolusInfo): Boolean {
@@ -381,6 +412,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
         // (bolusDone/bolusErrorReason stay below: canSetBolus reads bolusDone and sets bolusErrorReason on rejection.)
         medtrumPump.bolusAmountDelivered = 0.0
         medtrumPump.bolusStopped = false
+        medtrumPump.bolusStopConfirmed = false
         if (!canSetBolus()) return false
 
         val insulin = detailedBolusInfo.insulin
@@ -424,7 +456,7 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
 
         waitForBolusProgress()
 
-        if (medtrumPump.bolusStopped && (bolusProgressData.state.value?.delivered?.cU ?: 0.0) == 0.0) {
+        if (medtrumPump.stoppedBolusGaveNothing()) {
             // In this case we don't get a bolus end event, so need to remove all the stuff added previously
             val syncOk = pumpSync.syncBolusWithTempId(
                 timestamp = bolusStart,
@@ -538,8 +570,11 @@ class MedtrumService : MetroService(), MedtrumBleCallback {
                 SystemClock.sleep(200)
             }
             aapsLogger.debug(LTag.PUMPCOMM, "bolusStop success: $success")
+            medtrumPump.bolusStopConfirmed = success
             medtrumPump.bolusStopped = true
         } else {
+            aapsLogger.warn(LTag.PUMPCOMM, "bolusStop: not connected, no cancel sent")
+            medtrumPump.bolusStopConfirmed = false
             medtrumPump.bolusStopped = true
         }
     }

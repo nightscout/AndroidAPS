@@ -46,7 +46,9 @@ interface BleCentral {
      * Scans while the flow is collected and stops when the collection stops, so a driver limits a scan with
      * `withTimeout` or `take`. Only devices that match [filter] come. One device can come many times, with a new rssi.
      *
-     * Only one scan runs at a time: a second collection waits until the first one ends.
+     * Scans can run at the same time, each with its own filter: a CGM that waits for its sensor scans most of the time,
+     * and a pump must not wait for it. Android stops giving results to an app that starts more than 5 scans in 30
+     * seconds, so a driver that waits for a device uses one long scan, not many short ones.
      *
      * A scan that cannot run (Bluetooth off, not allowed, refused by the system) ends the flow with a [BleException].
      */
@@ -91,6 +93,9 @@ interface BleLink {
      * the descriptor write came back as written, on iOS the characteristic reports that it notifies.
      */
     suspend fun subscribe(characteristic: CharacteristicId, kind: Subscription = Subscription.AUTO, timeout: Duration = OPERATION_TIMEOUT): BleResult<Unit>
+
+    /** Turns off what [subscribe] turned on. Ok only when the device has confirmed it. */
+    suspend fun unsubscribe(characteristic: CharacteristicId, timeout: Duration = OPERATION_TIMEOUT): BleResult<Unit>
 
     /**
      * Writes [data], which must not be longer than [maxWriteLength]. A driver cuts longer messages itself, because
@@ -223,11 +228,18 @@ class ManufacturerBlock(val companyId: Int, val data: ByteArray)
 data class ScanFilter(
     val services: List<BleUuid> = emptyList(),
     val namePrefix: String? = null,
-    val manufacturerId: Int? = null
+    val manufacturerId: Int? = null,
+    /**
+     * This device matches too, whatever it advertises. For a driver that waits for its own device and wants to hear of
+     * others of the same kind. iOS cannot look for one device: there it is found only when it matches the other fields.
+     */
+    val orDevice: DeviceId? = null
 ) {
 
     /** The same check on every platform, for what the platform's own filter cannot do. */
-    fun matches(advertisement: Advertisement): Boolean =
+    fun matches(advertisement: Advertisement): Boolean = advertisement.device == orDevice || matchesFields(advertisement)
+
+    private fun matchesFields(advertisement: Advertisement): Boolean =
         (services.isEmpty() || services.any { it in advertisement.serviceUuids }) &&
             (namePrefix == null || advertisement.name?.startsWith(namePrefix) == true) &&
             (manufacturerId == null || manufacturerId in advertisement.manufacturerData)
@@ -247,7 +259,23 @@ data class ConnectOptions(
      * that is bonded already is not bonded again. Some devices (Carelevo) accept a bond only in this order. Ignored on
      * iOS, where the system pairs by itself. [timeout] covers the bond too.
      */
-    val androidBondBeforeDiscovery: Boolean = false
+    val androidBondBeforeDiscovery: Boolean = false,
+    /**
+     * Android only: when a bond with the device is being made at the moment the link comes up, wait for its end and
+     * discover the services after it. No bond is started, see [androidBondBeforeDiscovery] for that. [timeout] covers
+     * the wait.
+     */
+    val androidWaitForRunningBond: Boolean = false,
+    /** Android only: a bond made while this link is up names Bluetooth LE. Else Android chooses the kind by itself. */
+    val androidBondOverLe: Boolean = false,
+    /**
+     * Android only: ask for Android's normal link parameters when the device's own ones let it skip connection events
+     * (a peripheral latency above 0). A Dexcom sensor was seen to store such parameters: with a latency of 40 each
+     * answer took about 2.5 s, and the sensor hung up before its reading. Asked at most 3 times for one link.
+     */
+    val androidNormalParameters: Boolean = false,
+    /** Android only: forget the stored services of the device when the link ends, so the next connect reads them again. */
+    val androidForgetServices: Boolean = false
 )
 
 /** Data that came from the device on [characteristic]. */

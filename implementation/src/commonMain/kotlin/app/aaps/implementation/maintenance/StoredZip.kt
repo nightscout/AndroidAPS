@@ -1,5 +1,6 @@
 package app.aaps.implementation.maintenance
 
+import app.aaps.core.utils.Crc32
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.number
 
@@ -25,7 +26,7 @@ internal object StoredZip {
         val date = ((modified.year - 1980).coerceIn(0, 127) shl 9) or (modified.month.number shl 5) or modified.day
         for ((name, data) in entries) {
             val nameBytes = name.encodeToByteArray()
-            val crc = crc32(data)
+            val crc = Crc32.of(data).toInt()
             val offset = out.size
             out.u32(0x04034b50)
             out.u16(VERSION)
@@ -73,21 +74,8 @@ internal object StoredZip {
         return out.toByteArray()
     }
 
-    /** CRC-32 as zip uses it (polynomial 0xEDB88320). */
-    fun crc32(data: ByteArray): Int {
-        var crc = 0.inv()
-        for (b in data) crc = TABLE[(crc xor b.toInt()) and 0xFF] xor (crc ushr 8)
-        return crc.inv()
-    }
-
     private const val VERSION = 20
     private const val UTF8_NAMES = 0x0800
-
-    private val TABLE = IntArray(256) { n ->
-        var c = n
-        repeat(8) { c = if (c and 1 != 0) (c ushr 1) xor 0xEDB88320.toInt() else c ushr 1 }
-        c
-    }
 
     /** A growing byte buffer, little endian as zip is. */
     private class Bytes {

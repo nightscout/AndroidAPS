@@ -2,10 +2,12 @@ package app.aaps.implementation.bolus
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.CAL
+import app.aaps.core.data.model.FD
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
+import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
@@ -17,8 +19,14 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.PromotionRejectReason
+import app.aaps.core.interfaces.source.PromotionResult
+import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.implementation.ImplementationStrings
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -27,6 +35,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -156,6 +165,93 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         sut.removeStartEvents(Sources.NSClient)
 
         verify(persistenceLayer).invalidateTherapyEventsWithNote(baseText.gs(CoreUiStrings.androidaps_start), Action.RESTART_EVENTS_REMOVED, Sources.NSClient)
+    }
+
+    // ----- switch to the second CGM sensor -----
+
+    private val question = listOf(ConfirmationLine(ConfirmationRole.PRIMARY, "Switch to the pre-soak sensor?"))
+
+    /** A CGM source with a second sensor. Its texts are the names of the results. */
+    private fun sourceWithSecondSensor(): CgmSecondSensorSwitch {
+        val source = mock<BgSource>(extraInterfaces = arrayOf(CgmSecondSensorSwitch::class))
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        return (source as CgmSecondSensorSwitch).also { switch ->
+            whenever(switch.switchResultText(any())).thenAnswer { "text of ${it.arguments[0]}" }
+        }
+    }
+
+    /** Only the early switch gives up a rule of the source, and only it was confirmed with that warning. */
+    @Test
+    fun `the plan of the switch has the text of the source and its kind`() = runTest {
+        val source = sourceWithSecondSensor()
+        for ((offer, early) in listOf(SwitchOffer.NORMAL to false, SwitchOffer.EARLY to true, SwitchOffer.SENSOR_OUT to false)) {
+            whenever(source.previewSwitch()).thenReturn(SwitchPreview.Offered(offer, question))
+
+            assertThat(sut.planSecondSensorSwitch()).isEqualTo(MasterRecordWriter.SecondSensorSwitchPlan(question, allowEarly = early, refusal = null))
+        }
+        verify(source, never()).promoteStagingToProduction(any())
+    }
+
+    @Test
+    fun `a switch that the source refuses now has its reason`() = runTest {
+        val source = sourceWithSecondSensor()
+        val reason = PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE
+        whenever(source.previewSwitch()).thenReturn(SwitchPreview.Refused(reason))
+
+        assertThat(sut.planSecondSensorSwitch().refusal).isEqualTo("text of ${PromotionResult.Rejected(reason)}")
+    }
+
+    /** The source was changed on the master, and the client has not heard of it yet. */
+    @Test
+    fun `a source without a second sensor refuses the switch`() = runTest {
+        bgSource(CalibrationMode.AAPS)
+        var failure: MasterActionExecutor.Failure? = null
+
+        assertThat(sut.planSecondSensorSwitch().refusal).isEqualTo(baseText.gs(ImplementationStrings.second_sensor_switch_none))
+        sut.switchToSecondSensor(allowEarly = false, Sources.NSClient) { failure = it }
+
+        assertThat(failure?.comment).isEqualTo(baseText.gs(ImplementationStrings.second_sensor_switch_none))
+    }
+
+    @Test
+    fun `a switch that is done reports nothing`() = runTest {
+        val source = sourceWithSecondSensor()
+        whenever(source.promoteStagingToProduction(any())).thenReturn(PromotionResult.Ok)
+        var failure: MasterActionExecutor.Failure? = null
+
+        sut.switchToSecondSensor(allowEarly = true, Sources.NSClient) { failure = it }
+
+        assertThat(failure).isNull()
+        verify(source).promoteStagingToProduction(true)
+    }
+
+    /** Done with a problem must not reach a client as "not applied". */
+    @Test
+    fun `a switch refused at the end and a switch done with a problem are told apart`() = runTest {
+        val source = sourceWithSecondSensor()
+        for ((result, partial) in listOf(
+            PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED) to false,
+            PromotionResult.OkFollowUpFailed(productionIdentityPresent = true) to true
+        )) {
+            whenever(source.promoteStagingToProduction(any())).thenReturn(result)
+            var failure: MasterActionExecutor.Failure? = null
+
+            sut.switchToSecondSensor(allowEarly = false, Sources.NSClient) { failure = it }
+
+            assertThat(failure).isEqualTo(MasterActionExecutor.Failure("text of $result", partial = partial))
+        }
+    }
+
+    /** Nobody knows what was done, so the user is sent to check. */
+    @Test
+    fun `a switch that throws says that something went wrong`() = runTest {
+        val source = sourceWithSecondSensor()
+        whenever(source.promoteStagingToProduction(any())).thenThrow(IllegalStateException("boom"))
+        var failure: MasterActionExecutor.Failure? = null
+
+        sut.switchToSecondSensor(allowEarly = false, Sources.NSClient) { failure = it }
+
+        assertThat(failure).isEqualTo(MasterActionExecutor.Failure(baseText.gs(ImplementationStrings.second_sensor_switch_error)))
     }
 
     // ----- calibration: AAPS, the BG source does not calibrate -----
@@ -366,5 +462,92 @@ class MasterRecordWriterTest : TestBaseWithProfile() {
         verify(calibration, never()).checkPreconditions()
         verify(calibration, never()).addEntry(any(), any())
         verify(source, never()).calibrate(any())
+    }
+
+    // ----- Food: the master is the only phone that writes food, a client sends its change here -----
+
+    private val apple = FD(id = 4L, ids = IDs(nightscoutId = "f1"), name = "Apple", portion = 100.0, carbs = 12, gi = 2)
+
+    private fun save(food: BatchAction.Remove.Ref?, name: String = "Apple", carbs: Int = 14) =
+        BatchAction.FoodSave(
+            food = food, name = name, category = " Fruit ", subCategory = " ", portion = 150.0, unit = "g", carbs = carbs,
+            fat = null, protein = 1, energy = 200
+        )
+
+    @Test
+    fun `a food the master has is found by its Nightscout id and removed`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(apple))
+
+        sut.remove(listOf(BatchAction.Remove(BatchAction.Remove.Kind.FOOD, listOf(BatchAction.Remove.Ref(nsId = "f1")))), Sources.NSClient)
+
+        verify(persistenceLayer).invalidateFood(4L, Action.FOOD_REMOVED, Sources.NSClient)
+    }
+
+    @Test
+    fun `a food removal is described by the food name and its carbs`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(apple))
+
+        val plan = sut.planRemovals(listOf(BatchAction.Remove(BatchAction.Remove.Kind.FOOD, listOf(BatchAction.Remove.Ref(nsId = "f1")))))
+
+        assertThat(plan.found).isEqualTo(1)
+        assertThat(plan.lines[0].role).isEqualTo(ConfirmationRole.PRIMARY)
+        assertThat(plan.lines[0].text).contains("Apple")
+    }
+
+    @Test
+    fun `a change of a food keeps the values the screen does not show`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(listOf(apple))
+        var failure: MasterActionExecutor.Failure? = null
+
+        sut.saveFoods(listOf(save(BatchAction.Remove.Ref(nsId = "f1"))), Sources.NSClient) { failure = it }
+
+        assertThat(failure).isNull()
+        val captor = argumentCaptor<FD>()
+        verify(persistenceLayer).insertOrUpdateFood(captor.capture())
+        val stored = captor.firstValue
+        assertThat(stored.id).isEqualTo(4L)
+        assertThat(stored.ids.nightscoutId).isEqualTo("f1")
+        assertThat(stored.gi).isEqualTo(2)
+        assertThat(stored.carbs).isEqualTo(14)
+        assertThat(stored.portion).isEqualTo(150.0)
+        assertThat(stored.category).isEqualTo("Fruit")
+        assertThat(stored.subCategory).isNull()
+        assertThat(stored.fat).isNull()
+        verify(uel).log(eq(Action.FOOD), eq(Sources.NSClient), eq("Apple"), any<List<ValueWithUnit>>())
+    }
+
+    @Test
+    fun `a food without a reference is stored as a new food`() = runTest {
+        sut.saveFoods(listOf(save(food = null, name = "Pear")), Sources.Food) { }
+
+        val captor = argumentCaptor<FD>()
+        verify(persistenceLayer).insertOrUpdateFood(captor.capture())
+        assertThat(captor.firstValue.id).isEqualTo(0L)
+        assertThat(captor.firstValue.ids.nightscoutId).isNull()
+        assertThat(captor.firstValue.name).isEqualTo("Pear")
+    }
+
+    /** Storing it again would bring back a food that someone removed. */
+    @Test
+    fun `a change of a food the master does not have is refused and not stored`() = runTest {
+        whenever(persistenceLayer.getFoods()).thenReturn(emptyList())
+        var failure: MasterActionExecutor.Failure? = null
+
+        val plan = sut.planFoodSaves(listOf(save(BatchAction.Remove.Ref(nsId = "gone"))))
+        sut.saveFoods(listOf(save(BatchAction.Remove.Ref(nsId = "gone"))), Sources.NSClient) { failure = it }
+
+        assertThat(plan.refusal).isEqualTo(baseText.gs(CoreUiStrings.food_not_on_master, "Apple"))
+        assertThat(failure?.comment).isEqualTo(baseText.gs(CoreUiStrings.food_not_on_master, "Apple"))
+        verify(persistenceLayer, never()).insertOrUpdateFood(any())
+    }
+
+    @Test
+    fun `a food save is described by its name and carbs`() = runTest {
+        val plan = sut.planFoodSaves(listOf(save(food = null, name = "Pear", carbs = 9)))
+
+        assertThat(plan.refusal).isNull()
+        assertThat(plan.lines).hasSize(2)
+        assertThat(plan.lines[0].text).contains("Pear")
+        assertThat(plan.lines[1].text).contains("9")
     }
 }

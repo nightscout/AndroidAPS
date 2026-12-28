@@ -19,7 +19,7 @@ data class LastModified(
         @SerialName("entries") var entries: Long = 0,           // entries collection
         @SerialName("profile") var profile: Long = 0,           // profile collection
         @SerialName("treatments") var treatments: Long = 0,     // treatments collection
-        @SerialName("foods") var foods: Long = 0,               // foods collection
+        @SerialName("food") var food: Long = 0,                 // food collection (Nightscout names it "food", not "foods")
         @SerialName("settings") var settings: Long = 0          // settings collection
     )
 
@@ -29,7 +29,7 @@ data class LastModified(
             "entries"      -> collections.entries = value
             "profile"      -> collections.profile = value
             "treatments"   -> collections.treatments = value
-            "foods"        -> collections.foods = value
+            "food"         -> collections.food = value
             "settings"     -> collections.settings = value
         }
     }

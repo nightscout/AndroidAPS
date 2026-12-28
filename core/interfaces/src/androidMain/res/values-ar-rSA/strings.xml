@@ -17,6 +17,30 @@
     <string name="hoursago">قبل %1$.1f س</string>
     <string name="days_ago">منذ %1$.1f يوم</string>
     <string name="days_ago_round">قبل %1$.0f يوم</string>
+    <plurals name="plurals_day_hour_ago">
+        <item quantity="zero">قبل %1$s يوم %2$s ساعة</item>
+        <item quantity="one">قبل %1$s يوم %2$s ساعة</item>
+        <item quantity="two">قبل %1$s يوم %2$s ساعة</item>
+        <item quantity="few">قبل %1$s أيام %2$s ساعات</item>
+        <item quantity="many">قبل %1$s يوماً %2$s ساعة</item>
+        <item quantity="other">قبل %1$s يوم %2$s ساعة</item>
+    </plurals>
+    <plurals name="plurals_hour_ago">
+        <item quantity="zero">قبل %1$s ساعة</item>
+        <item quantity="one">قبل %1$s ساعة</item>
+        <item quantity="two">قبل ساعتين</item>
+        <item quantity="few">قبل %1$s ساعات</item>
+        <item quantity="many">قبل %1$s ساعة</item>
+        <item quantity="other">قبل %1$s ساعة</item>
+    </plurals>
+    <plurals name="plurals_minute_ago">
+        <item quantity="zero">قبل %1$s دقيقة</item>
+        <item quantity="one">قبل %1$s دقيقة</item>
+        <item quantity="two">قبل دقيقتين</item>
+        <item quantity="few">قبل %1$s دقائق</item>
+        <item quantity="many">قبل %1$s دقيقة</item>
+        <item quantity="other">قبل %1$s دقيقة</item>
+    </plurals>
     <string name="seconds_ago">منذ ثوان</string>
     <string name="in_days">خلال %1$.0f يوم</string>
     <string name="in_days_round">خلال %1$.0f يوم</string>

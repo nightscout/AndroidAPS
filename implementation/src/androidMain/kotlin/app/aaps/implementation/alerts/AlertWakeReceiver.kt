@@ -9,7 +9,7 @@ import dev.zacsweers.metro.Inject
  * An exact alarm of an alert woke the phone: the silence of an alert has ended ([AndroidAlertPlatform.snoozed]), or
  * a booked alert is due ([AndroidAlertPlatform.book], [ACTION_BOOKING]). Both are checked every time, as either may be
  * due, and each check does nothing when nothing is. A manifest receiver is not injected by the system, so it asks the
- * graph itself, as `AlarmMuteReceiver` does.
+ * graph itself, as [AlertAnswerReceiver] does.
  */
 class AlertWakeReceiver : MetroBroadcastReceiver() {
 

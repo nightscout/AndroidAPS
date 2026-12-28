@@ -1,6 +1,6 @@
 ---
 name: pump-emulator-scenarios
-description: Test a pump driver against its emulator through the real command queue - pairing, bolus, temp basal, lost commands and answers, driver reload, app restart. Use when adding a pump to the scenario tests, when a pump scenario fails locally or in the CI work list, or when changing a driver or its emulator in a way these tests cover.
+description: Test a pump driver against its emulator through the real command queue - pairing, bolus, temp basal, lost commands and answers, driver reload, app restart - or a CGM driver through the plugin and the database. Use when adding a pump or a CGM to the scenario tests, when a scenario fails locally or in the CI work list, or when changing a driver or its emulator in a way these tests cover.
 ---
 
 # Pump emulator scenario tests
@@ -14,7 +14,8 @@ What a driver must pass to count as done (driver rules, emulator, scenarios, scr
 
 Code: `app/src/androidTest/kotlin/app/aaps/e2e/scenario/` (engine `PumpScenario`, shared scenarios
 `AbstractPumpScenarioTest`) and one adapter per pump in `app/src/androidTestPumps/<pump>/`. The test hooks of an
-emulator are `PumpEmulatorControl` in `:core:interfaces`.
+emulator are `PumpEmulatorControl` in `:core:interfaces`. The app start, the app restart and the waits are in
+`AppScenario`, which the CGM scenarios use too (see "CGM scenarios").
 
 ## Rules for drivers
 
@@ -118,6 +119,21 @@ follows the `pump-driver-v2` skill.
    every class, and a normal local run skips it. The saved emulator must hold the bolus that runs and go on with it
    when it is read back (the DanaR emulator once lost it, so the bolus never ended after the restart).
 
+## CGM scenarios
+
+`_docs/CGM_DRIVER_ACCEPTANCE.md` says what a CGM driver must pass. The engine is `CgmScenario`, the shared scenarios are
+`AbstractCgmScenarioTest`, and what differs between CGMs is in `CgmUnderTest`. The hooks of an emulator are
+`CgmEmulatorControl` in `:core:interfaces`. To add a CGM: its emulator gives a `CgmEmulatorControl`, and a class
+`<Cgm>ScenarioTest : AbstractCgmScenarioTest()` returns the adapter (`DexcomG7ScenarioTest` is the example).
+`Libre2ScenarioTest` is the example of a CGM with a short history: it overrides `readingInterval` and `readingsIn`.
+
+- A hook that the emulator cannot do returns false, and the scenario then fails and says so. When the real transmitter
+  cannot do it either, make the test `open` and override it in the class of that CGM with `@Ignore` and the reason.
+- The transmitter clock is the phone clock, so readings cannot be made faster. A driver drops a reading that is close to
+  a stored one. Set the age of the last reading, or ask for the next reading when the stored one is old enough.
+- Count what AAPS stored (readings, sensor changes, calibrations), not only that one is there. The first run found a
+  second sensor change that a "there is one" check would have passed.
+
 ## Running
 
 Only on a temporary emulator: the tests clear the app's settings. For example
@@ -129,7 +145,7 @@ Only on a temporary emulator: the tests clear the app's settings. For example
   info.nightscout.androidaps.test/app.aaps.runners.AapsTestRunner`
 - At real speed: add `-e emulatorSpeed real`. Use it to look for timing faults.
 
-### App restart (`appKilledDuringABolus`)
+### App restart (`@AppRestart`: `appKilledDuringABolus`)
 
 A driver reload is not an app restart: other objects keep their memory, a running command goes on, and the app start
 order is not run. So a real restart takes two runs, and a normal run skips the test:
@@ -147,7 +163,8 @@ run. Run 2 is a new process on the same database file and settings, with the emu
 The scenarios (`@ShardD`) are a work list over the CircleCI emulators, `.circleci/scenario-worker.sh`. Its header
 says how it works: each class is split in parts (the runner's `numShards`/`shardIndex`), plus one item for the two
 restart runs, and every emulator with nothing else to do takes the next item. `@ShardD` is `@Inherited` and set on
-`AbstractPumpScenarioTest`, so a new `<Pump>ScenarioTest` lands there with no CI change. Shard C leaves ShardD out.
+`AbstractPumpScenarioTest`, so a new `<Pump>ScenarioTest` lands there with no CI change. Shard C leaves ShardD out. The
+restart runs find their test by `@AppRestart`.
 The Collect step prints one line per item (emulator, result, seconds); a failed item's output has the driver log of
 the failed test. The longest parts go first, by the seconds in `part_seconds` of the script. A class not in it counts
 as the longest; once it has run on CI, add its seconds from the Collect lines, or it keeps going first. An emulator
@@ -166,6 +183,22 @@ CI does (on Windows through `cmd`: PowerShell puts a byte-order mark before the 
 ```
 cmd /c "echo no| <sdk>\cmdline-tools\latest\bin\avdmanager.bat create avd -n citest_local -k system-images;android-31;google_apis_playstore;x86_64"
 ```
+
+With no `android-31` image at hand, any phone AVD shows the same layout faults once it is set to that screen:
+`adb -s <serial> shell wm size 320x640` and `adb -s <serial> shell wm density 160`. On a `-read-only` emulator the
+change is gone with the emulator.
+
+What the small screen has shown so far, all in `ScreenDriver`:
+
+- `UiObject2.scroll()` is not used. It did not move a pump settings list (a scrolling Compose column), and it returned
+  "at the end" after every step, so a search went one step down and one step up for ever. `ScreenDriver` swipes by
+  itself, near the left edge where no slider or button is, and turns around when a step moved nothing.
+- A bottom sheet as tall as the screen covers its scrim, so "Close sheet" is not there. The drag handle is the sign
+  then. The permissions sheet at the app start is that tall on a newer Android, which asks for more.
+- A tap in `openVia` can fail with a `StaleObjectException` at every try while the next screen is already there: the
+  old button went away with the step change. `openVia` then looks for the screen it waits for before it taps again,
+  and logs the screen. Seen on the Omnipod wizard ("Next" to "Initialize Pod", `O5UiTest`, 2026-12-14), now and then,
+  after `DashUiTest` on the same emulator.
 
 Shard C's logcat can rotate before CI reads it, so the UI base adds the screen to the error, which the test output keeps.
 
@@ -189,6 +222,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
 - `RetryRule` runs a test once more after a timeout, never after a wrong result (an `AssertionError`). A flake shows
   only in the log: grep the logcat for `RetryRule: `. So a scenario check reports a wrong result with an assertion,
   not with `check`/`checkNotNull`, which throw `IllegalStateException` and would be retried.
+- The log buffer of the emulator is too small for a whole class: after a run of 58 minutes its first 6 minutes were
+  gone, and a retry in them would not have been seen. Write the log to a file from the start instead: after
+  `adb -s <serial> logcat -c`, run `adb -s <serial> logcat > logcat.txt` in the background until the run ends.
 - The queue drops a status read while another one waits or runs, and reports it as failed. A driver start queues one,
   and during a bolus it waits for the bolus end. The `readStatus` step waits for that one first.
 - A driver that keeps no pump state is ready (`isInitialized()`) only after its first status read, as at an app start.
@@ -265,9 +301,30 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   gives the profile's basal, or a fault a test sets right after the pairing hits the pairing's write.
 - A report of the pump is not always "ready". The Diaconn G8 reports a basal write at about 23.5 s, then still refuses
   the start of that basal; it took it at 30.5 s. Test a shorter wait on the real pump before the emulator copies it.
+- A driver may read "connected" from a value its own radio code writes. The Omnipod drivers keep the link state in the
+  pod state, written by the real connection class. The emulator replaces that class, so it must write the same value
+  at the same moments, or the queue asks for a connection again and again while the link is up.
+- A driver without the shared BLE transport (the Omnipod drivers) needs its own seam: an interface for all it asks of
+  Bluetooth (scan, connect, bond), with the real radio and the emulator behind it. Put the emulator at the lowest
+  interface the driver has, so its own packet, pairing and encryption code still runs against the emulated pump.
+- A pump that reports its reservoir only below a limit (a pod says only "more than 50 U" above 50 U): the scenarios
+  follow a bolus by the reservoir, so the emulated pump starts at that limit. Say so in the emulator: it is not what a
+  new pump holds.
+- A pod has no stop on its screens, but its drivers write a profile as "stop the pod, then send the basal". A test
+  that needs a stopped pod loses the second command (`loseCommand(BASAL_PROFILE)`, then `profileWrittenOnce`). That is
+  also how a user comes to see "Resume Delivery".
 - A percent pump turns the loop's rate into a percent of the base rate. A trap needs a base on which the rate is a
   float error away from a step and still under the limits (1 U/h, 200 %): the amount scenario switches to 80 %.
 - The queue keeps a link 5 s after its last command, also after an unpair. A test that pairs again at once sends the
   first pairing command on that link, which no user can do through the wizard's screens: the Equil emulator then
   answered with the ended session, and the pairing hung. Wait with `checkLinkClosed()` (or longer, as a user does)
   before the new pairing.
+- A driver rule that compares times (`SystemClock.elapsedRealtime()`) cannot be tested on the JVM: the Android stub
+  gives 0 there, so every time is the same and a `<=` is always true. The Dash driver takes a status answer that came
+  after a command was made as the answer about that command. A status read put between "made" and "sent" broke that
+  rule, and every JVM test passed. A scenario on the emulator has the real clock: test such a rule there, with a lost
+  command and with a lost answer.
+- A pod driver reads the status before a command whose sequence number the pod already gives as its last one (the pod
+  gives 4 bits). A scenario that needs this reads the status until the numbers meet
+  (`readStatusUntilTheNextNumberIsTheLastProgrammingNumber`). Check in the log that the read came: "a status read
+  first".

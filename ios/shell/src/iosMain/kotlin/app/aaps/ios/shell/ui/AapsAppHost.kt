@@ -64,7 +64,7 @@ import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.rememberOwnViewModelStoreOwner
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.utils.gitRemoteShort
-import app.aaps.implementation.lifecycle.IosBackgroundTime
+import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
 import app.aaps.implementation.lifecycle.IosProtectionLifecycle
 import app.aaps.implementation.logging.AAPSLoggerIos
 import app.aaps.implementation.plugin.IosPermissionState
@@ -203,7 +203,7 @@ private fun installCrashLogging() {
     setUnhandledExceptionHook { throwable ->
         // Nothing in here may throw. A failure inside the hook replaces a readable crash with a
         // confusing one, and the process still has to end either way.
-        runCatching { logger.error(LTag.CORE, "Uncaught exception, the app is stopping", throwable) }
+        val _ = runCatching { logger.error(LTag.CORE, "Uncaught exception, the app is stopping", throwable) }
         terminateWithUnhandledException(throwable)
     }
 }
@@ -311,7 +311,7 @@ private fun startApp(nsSocketFactory: NsSocketFactory, crashReporter: CrashRepor
     // The silence buttons of a warning notification. After the language, which their titles are in, and before the
     // install below, which publishes only the categories registered by then: a warning left in Notification Centre
     // from before a relaunch keeps its buttons, and a tap that launches the app finds its handler.
-    graph.alertPlatform.registerSilenceButtons()
+    graph.alertPlatform.registerAnswerButtons()
 
     // Attach to the notification centre. Registering a category only records it now, so that building
     // the graph does not need an app bundle - see `IosNotificationDelegate.install`. It is done here

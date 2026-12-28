@@ -254,6 +254,16 @@
     <string name="complication_bg_graph">الرسم البياني لسكر الدم</string>
     <string name="complication_cwf_image">واجهة الساعة المخصصة</string>
     <string name="complication_cwf_ambient_bg">سكر الدم في وضع العرض الدائم لواجهة الساعة المخصصة</string>
+    <string name="complication_glucose_circle">دائرة سكر الدم</string>
+    <string name="complication_glucose_circle_ambient">سكر الدم في وضع العرض الدائم لدائرة سكر الدم</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">قبل %1$s</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">الحلقة تزيد الأنسولين: %1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">الحلقة تقلل الأنسولين: %1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">لا تغيير في الأنسولين: %1$s</string>
+    <string name="complication_insulin_now">الأنسولين الآن</string>
     <string name="complication_cwf_ambient_status">الحالة في وضع العرض الدائم لواجهة الساعة المخصصة</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">خلفية واجهة الساعة المخصصة</string>
@@ -271,6 +281,8 @@
     <string name="complication_iob_icon">أيقونة الأنسولين النشط</string>
     <string name="complication_iob_detailed">تفاصيل الأنسولين النشط</string>
     <string name="complication_uploader_phone_battery">بطارية جهاز الرفع/الهاتف</string>
+    <string name="complication_reservoir">الخزان</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">الخزان %1$s</string>
     <string name="running_mode_resume">استئناف الحلقة</string>
     <string name="running_mode_reconnect">إعادة توصيل المضخة</string>
     <string name="label_running_mode_title">وضع التشغيل</string>
@@ -284,6 +296,7 @@
     <string name="title_activity_disconnect_pump">فصل المضخة</string>
     <string name="title_activity_suspend_loop">تعليق الحلقة</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d غرام</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s لاحقًا</string>
     <string name="wizard_carbs_type">نوع الوجبة</string>
     <string name="wizard_carbs_type_bread">خبز</string>
     <string name="wizard_carbs_type_cake">كعكة</string>

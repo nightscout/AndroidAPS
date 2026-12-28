@@ -128,6 +128,10 @@
     <string name="cafe_icon_label">咖啡</string>
     <string name="lunch_icon_label">午餐</string>
     <string name="bakery_icon_label">面包店</string>
+    <string name="cocktail_icon_label">鸡尾酒</string>
+    <string name="wine_icon_label">葡萄酒</string>
+    <string name="beer_icon_label">啤酒</string>
+    <string name="liquor_icon_label">烈酒</string>
     <string name="sleep_icon_label">睡眠</string>
     <string name="night_icon_label">夜间</string>
     <string name="nights_stay_icon_label">留宿</string>
@@ -173,6 +177,9 @@
     <string name="a11y_add_new_insulin">新增胰岛素</string>
     <string name="a11y_delete_current_insulin">删除当前的胰岛素</string>
     <string name="load_peak_from">载入峰值来源</string>
+    <string name="load_target_from">从以下来源加载目标</string>
+    <string name="status_lights_settings">状态灯设置</string>
+    <string name="preset_with_target" comment="A button that copies the target of a temp target preset. %1$s=preset name, %2$s=its target without unit. Example: Activity 7.8">%1$s %2$s</string>
     <string name="cannot_delete_last_insulin">无法删除最后一个胰岛素</string>
     <string name="cannot_delete_active_insulin">无法删除当前使用的胰岛素</string>
     <string name="reuse_profile_pct_hours">重新使用%1$d%% %2$d小时</string>
@@ -345,10 +352,6 @@
     <string name="loop_accept_set_basal_question">接受新的临时基础率：</string>
     <string name="loop_accept_perform">执行</string>
     <!-- Widget chip labels for RM.Mode, kept terse to fit the pill -->
-    <string name="widget_rm_lgs">LGS</string>
-    <string name="widget_rm_disabled">已禁用</string>
-    <string name="widget_rm_suspended">已暂停</string>
-    <string name="widget_rm_resume">恢复</string>
     <!-- Calibration preflight messages shown in the dialog before submit -->
     <string name="cal_precheck_warmup">传感器仍在预热中。校准可用时间为%1$s。</string>
     <string name="cal_precheck_no_session">当前无活动传感器会话。</string>
@@ -356,5 +359,23 @@
     <string name="cal_precheck_delta_too_high">血糖变化过快（每5分钟 Δ %1$s %3$s，限制为 %2$s）。请等待稳定。</string>
     <string name="cal_precheck_mark_sensor_change">标记传感器更换</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
-    <string name="configuration_more_plugins" comment="Small button in Configuration, after the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
+    <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">更改%1$s</string>
+    <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">无</string>
+    <!-- The sensitivity chip in the overview header, from the autosens ratio -->
+    <string name="sensitivity_resistant" comment="Sensitivity chip in the overview: insulin works weaker than the profile expects, so the loop gives more. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Resistant +5%">抵抗 +%1$d%%</string>
+    <string name="sensitivity_sensitive" comment="Sensitivity chip in the overview: insulin works stronger than the profile expects, so the loop gives less. Keep it short, it shares a line with another chip. %1$d = how much, in percent. Example: Sensitive −10%">敏感 −%1$d%%</string>
+    <string name="sensitivity_normal" comment="Sensitivity chip in the overview: insulin works as the profile expects (less than 5% away). One short word.">正常</string>
+    <string name="sensitivity_off" comment="Sensitivity chip in the overview: autosens is switched off or has no result yet. One short word.">关闭</string>
+    <string name="sensitivity_summary_resistant" comment="First line of the sensitivity dialog, after a tap on the chip Resistant +5%. %1$d = how much, in percent. Example: Insulin works about 5% weaker than your profile expects. The loop uses about 5% more.">胰岛素的作用比你配置文件预期的弱约%1$d%%。循环会多用约%1$d%%。</string>
+    <string name="sensitivity_summary_sensitive" comment="First line of the sensitivity dialog, after a tap on the chip Sensitive −10%. %1$d = how much, in percent. Example: Insulin works about 10% stronger than your profile expects. The loop uses about 10% less.">胰岛素的作用比你配置文件预期的强约%1$d%%。循环会少用约%1$d%%。</string>
+    <string name="sensitivity_summary_normal" comment="First line of the sensitivity dialog, after a tap on the chip Normal.">胰岛素的作用与你的配置文件预期一致。</string>
+    <string name="sensitivity_summary_off" comment="First line of the sensitivity dialog when autosens is switched off.">Autosens已关闭。闭环将按原样使用你的配置文件。</string>
+    <string name="sensitivity_summary_no_result" comment="First line of the sensitivity dialog when autosens has no result yet, for example right after the start.">尚无Autosens结果。闭环将按原样使用你的配置文件。</string>
+    <string name="sensitivity_summary_variable_isf" comment="Last line of the sensitivity dialog when Dynamic ISF is used: the ISF in use changes with the glucose level, which is not the same as being resistant.">使用动态ISF时，当前使用的ISF也会随血糖值变化。</string>
+    <!-- The insulin-now chip in the overview header: what the loop does with insulin -->
+    <string name="insulin_now_smb_given" comment="After the temp basal in the overview, the SMB the last loop run gave, added on top of the basal. %1$s = the amount with its unit. Example: +0.4 U (the chip reads: 0% +0.4 U)">+%1$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader for the insulin-now chip: the last loop run wants more insulin than the profile gives.">闭环追加胰岛素</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader for the insulin-now chip: the last loop run wants less insulin than the profile gives.">闭环减少胰岛素</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader for the insulin-now chip: the last loop run wants no change to the insulin of the profile.">胰岛素无变化</string>
 </resources>

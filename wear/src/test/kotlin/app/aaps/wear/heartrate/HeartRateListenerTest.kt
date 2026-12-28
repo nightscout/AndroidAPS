@@ -4,6 +4,8 @@ import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import app.aaps.core.interfaces.rx.AapsSchedulers
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData.ActionHeartRate
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.AAPSLoggerTest
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
@@ -34,21 +37,24 @@ internal class HeartRateListenerTest {
     }
     private val schedule: Disposable = mock()
     private val sp: SP = mock()
+    private val rxBus: RxBus = mock()
+    private val ctx: Context = mock()
     private val heartRates = mutableListOf<ActionHeartRate>()
     private val device = "unknown unknown"
 
-    private fun create(timestampMillis: Long): HeartRateListener {
-        val ctx: Context = mock()
+    private fun create(timestampMillis: Long): HeartRateListener =
+        createWithOwnSender(timestampMillis).also { it.sendHeartRate = { hr -> heartRates.add(hr) } }
+
+    private fun createWithOwnSender(timestampMillis: Long): HeartRateListener {
         whenever(
             aapsSchedulers.io.schedulePeriodicallyDirect(
                 any(), eq(60_000L), eq(60_000L), eq(TimeUnit.MILLISECONDS)
             )
         ).thenReturn(schedule)
-        val listener = HeartRateListener(ctx, aapsLogger, sp, aapsSchedulers, timestampMillis)
+        val listener = HeartRateListener(ctx, aapsLogger, sp, rxBus, aapsSchedulers, timestampMillis)
         verify(aapsSchedulers.io).schedulePeriodicallyDirect(
             any(), eq(60_000L), eq(60_000L), eq(TimeUnit.MILLISECONDS)
         )
-        listener.sendHeartRate = { hr -> heartRates.add(hr) }
         return listener
     }
 
@@ -74,6 +80,21 @@ internal class HeartRateListenerTest {
         verifyNoInteractions(aapsSchedulers.cpu)
         verifyNoInteractions(aapsSchedulers.newThread)
         verify(schedule).dispose()
+    }
+
+    // Android can refuse a service start in the background, and the exception ended the app.
+    @Test
+    fun theHeartRateGoesOverTheBusWithoutAServiceStart() {
+        whenever(sp.getInt(R.string.key_heart_rate_smoothing, 1)).thenReturn(1)
+        val start = System.currentTimeMillis()
+        val listener = createWithOwnSender(start)
+
+        sendSensorEvent(listener, start, 80)
+        listener.send(start + 10_000L)
+
+        verify(rxBus).send(EventWearToMobile(ActionHeartRate(10_000L, start + 10_000L, 80.0, device)))
+        verify(ctx, never()).startService(any())
+        listener.dispose()
     }
 
     @Test

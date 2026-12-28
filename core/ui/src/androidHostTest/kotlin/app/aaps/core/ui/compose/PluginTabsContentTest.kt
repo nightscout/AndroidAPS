@@ -2,6 +2,9 @@ package app.aaps.core.ui.compose
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -62,5 +65,48 @@ class PluginTabsContentTest {
 
         compose.onNodeWithText("Status").performClick()
         compose.runOnIdle { assertThat(toolbarOwner).isEqualTo("status") }
+    }
+
+    /** The titles of the tabs on screen now, changed by a test while the tabs are shown. */
+    private var titles by mutableStateOf(listOf("Status", "BG"))
+    private lateinit var state: PluginTabsState
+
+    private fun showChangingTabs() {
+        compose.setContent {
+            state = rememberPluginTabsState()
+            PluginTabsContent(tabs = titles.map { title -> PluginTab(title) { Text("$title content") } }, state = state)
+        }
+    }
+
+    @Test
+    fun theChosenTabStaysChosenWhenATabComesBeforeIt() {
+        showChangingTabs()
+        compose.onNodeWithText("BG").performClick()
+        titles = listOf("Status", "Extra", "BG")
+        compose.onNodeWithText("BG content").assertIsDisplayed()
+        titles = listOf("Status", "BG")
+        compose.onNodeWithText("BG content").assertIsDisplayed()
+    }
+
+    /** The first tab is shown when the chosen one goes, and the other one does not open itself when it comes back. */
+    @Test
+    fun aTabThatGoesGivesWayToTheFirstOne() {
+        titles = listOf("Status", "Extra", "BG")
+        showChangingTabs()
+        compose.onNodeWithText("Extra").performClick()
+        compose.onNodeWithText("Extra content").assertIsDisplayed()
+        titles = listOf("Status", "BG")
+        compose.onNodeWithText("Status content").assertIsDisplayed()
+        titles = listOf("Status", "Extra", "BG")
+        compose.onNodeWithText("Status content").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTabCanBeOpenedBeforeItIsThere() {
+        showChangingTabs()
+        compose.runOnIdle { state.select("Extra") }
+        compose.onNodeWithText("Status content").assertIsDisplayed()
+        titles = listOf("Status", "Extra", "BG")
+        compose.onNodeWithText("Extra content").assertIsDisplayed()
     }
 }

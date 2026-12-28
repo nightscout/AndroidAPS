@@ -4,6 +4,8 @@ import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import app.aaps.core.interfaces.rx.AapsSchedulers
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData.ActionStepsRate
 import app.aaps.wear.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
@@ -13,7 +15,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.eq
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
@@ -41,18 +47,20 @@ internal class StepCountListenerTest {
     private val schedule: Disposable = mock()
     private val device = "unknown unknown"
     private val emitted = mutableListOf<List<ActionStepsRate>>()
+    private val rxBus: RxBus = mock()
+    private val ctx: Context = mock()
 
-    private fun create(): StepCountListener {
-        val ctx: Context = mock()
+    private fun create(): StepCountListener =
+        createWithOwnSender().also { it.sendStepsRate = { list -> emitted.add(list) } }
+
+    private fun createWithOwnSender(): StepCountListener {
         // getSystemService(SENSOR_SERVICE) returns null (mock default) -> init logs warn, skips registration.
         whenever(
             aapsSchedulers.io.schedulePeriodicallyDirect(
                 any(), eq(40_000L), eq(40_000L), eq(TimeUnit.MILLISECONDS)
             )
         ).thenReturn(schedule)
-        val listener = StepCountListener(ctx, aapsLogger, aapsSchedulers)
-        listener.sendStepsRate = { list -> emitted.add(list) }
-        return listener
+        return StepCountListener(ctx, aapsLogger, rxBus, aapsSchedulers)
     }
 
     /** Mirrors the private currentTimeIn5Min() so a test can detect a bucket boundary crossing. */
@@ -128,6 +136,24 @@ internal class StepCountListenerTest {
             assertThat(row.steps60min).isEqualTo(0)
             assertThat(row.steps180min).isEqualTo(0)
         }
+        listener.dispose()
+    }
+
+    // Android can refuse a service start in the background, and the exception ended the app.
+    @Test
+    fun theStepsGoOverTheBusWithoutAServiceStart() {
+        val listener = createWithOwnSender()
+
+        listener.send(42L)
+
+        val sent = argumentCaptor<EventWearToMobile>()
+        verify(rxBus, times(6)).send(sent.capture())
+        assertThat(sent.allValues.map { (it.payload as ActionStepsRate).duration }).containsExactly(
+            5L * 60 * 1000, 10L * 60 * 1000, 15L * 60 * 1000,
+            30L * 60 * 1000, 60L * 60 * 1000, 180L * 60 * 1000
+        ).inOrder()
+        verify(ctx, never()).startForegroundService(any())
+        verify(ctx, never()).startService(any())
         listener.dispose()
     }
 

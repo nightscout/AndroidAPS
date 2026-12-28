@@ -19,9 +19,12 @@ fun PumpType.Source.toUeSource(): Sources =
         PumpType.Source.Omnipod     -> Sources.Omnipod
         PumpType.Source.OmnipodEros -> Sources.OmnipodEros
         PumpType.Source.OmnipodDash -> Sources.OmnipodDash
+        PumpType.Source.Omnipod5    -> Sources.Omnipod5
         PumpType.Source.EOPatch2    -> Sources.EOPatch2
         PumpType.Source.Medtrum     -> Sources.Medtrum
         PumpType.Source.MDI         -> Sources.MDI
         PumpType.Source.VirtualPump -> Sources.VirtualPump
-        else                        -> Sources.Unknown
+        PumpType.Source.EQuil       -> Sources.Equil
+        PumpType.Source.Carelevo    -> Sources.Carelevo
+        PumpType.Source.Unknown     -> Sources.Unknown
     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Insulin now, from the overview's InsulinNowChip: the IOB area rises, the arrow points up: the loop adds insulin. White, so a watch face can tint it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2,21L2,17C4.5,17 6.5,15 8.5,13.5C10,12.4 11.5,12 13,12L13,21Z M18.5,3L23,9L20,9L20,21L17,21L17,9L14,9Z" />
+</vector>

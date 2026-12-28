@@ -226,11 +226,8 @@
     <string name="key_wizard_carbs_type" translatable="false">wizardcarbstype</string>
     <string name="key_wizard_carb_time" translatable="false">wizardcarbtime</string>
     <string name="key_eat_reminder_ends_at" translatable="false">eat_reminder_ends_at</string>
-    <string name="key_phone_alarm_title" translatable="false">phone_alarm_title</string>
-    <string name="key_phone_alarm_text" translatable="false">phone_alarm_text</string>
+    <string name="key_phone_alarm" translatable="false">phone_alarm</string>
     <string name="key_phone_alarm_since" translatable="false">phone_alarm_since</string>
-    <string name="key_phone_alarm_can_mute" translatable="false">phone_alarm_can_mute</string>
-    <string name="key_phone_alarm_vibrate_only" translatable="false">phone_alarm_vibrate_only</string>
     <string name="key_show_graph_basal" translatable="false">show_graph_basal</string>
     <string name="key_show_graph_temp_basal" translatable="false">show_graph_temp_basal</string>
     <string name="key_show_graph_carbs" translatable="false">show_graph_carbs</string>
@@ -340,6 +337,16 @@
     <string name="complication_bg_graph">BG Graph</string>
     <string name="complication_cwf_image">Custom Watchface</string>
     <string name="complication_cwf_ambient_bg">Custom Watchface ambient glucose</string>
+    <string name="complication_glucose_circle">Glucose circle</string>
+    <string name="complication_glucose_circle_ambient">Glucose circle ambient glucose</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">%1$s ago</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">Loop adds insulin: %1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">Loop removes insulin: %1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">No change to insulin: %1$s</string>
+    <string name="complication_insulin_now">Insulin now</string>
     <string name="complication_cwf_ambient_status">Custom Watchface ambient status</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">Custom Watchface background</string>
@@ -357,6 +364,8 @@
     <string name="complication_iob_icon">IoB Icon</string>
     <string name="complication_iob_detailed">IoB Detailed</string>
     <string name="complication_uploader_phone_battery">Uploader/Phone Battery</string>
+    <string name="complication_reservoir">Reservoir</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">Reservoir %1$s</string>
     <string name="running_mode_resume">Resume loop</string>
     <string name="running_mode_reconnect">Reconnect pump</string>
     <string name="key_running_mode_data" translatable="false">loop_states</string>
@@ -371,6 +380,7 @@
     <string name="title_activity_disconnect_pump">Disconnect pump</string>
     <string name="title_activity_suspend_loop">Suspend Loop</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s later</string>
     <string name="wizard_carbs_type">Meal type</string>
     <string name="wizard_carbs_type_bread">Bread</string>
     <string name="wizard_carbs_type_cake">Cake</string>
@@ -390,7 +400,8 @@
     <string name="phone_alarm_channel">Alarms from the phone</string>
     <string name="phone_alarm_channel_silent">Alarms from the phone during Do Not Disturb</string>
     <string name="phone_alarm_silence">Silence</string>
-    <string name="phone_alarm_mute" comment="Button on the phone alarm's notification: silence now, the alarm rings again after the minutes. %1$d=minutes. Example: Mute 5 min">Mute %1$d min</string>
+    <string name="phone_alarm_silence_for" comment="Button on the phone alarm's notification: the phone is quiet now and rings again after the minutes. %1$d=minutes. Example: Silence 15 min">Silence %1$d min</string>
+    <string name="phone_alarm_dismiss">Dismiss</string>
     <string name="wizard_carbs_split" comment="Carbs of a cake or pizza meal: the part eaten now plus the eCarbs part. %1$d=grams now, %2$d=grams as eCarbs. Example: 52+22 g">%1$d+%2$d g</string>
     <string name="insulin_unit_short">U</string>
     <string name="quick_wizard_tile_carbs" comment="QuickWizard tile sub-label, carbs amount. %1$d=grams. Example: 30 g">%1$d g</string>
@@ -464,4 +475,25 @@
     <string name="wizard_result_correction_percentage">%1$d%%</string>
     <string name="wizard_carbs_with_time" comment="%1$d=grams, %2$s=signed minute offset e.g. +20 or -5. Example: 30 g (+20 min)">%1$d g (%2$s min)</string>
     <string name="wizard_result_ecarbs" comment="%1$d=grams, %2$d=duration hours, %3$d=delay minutes. Example: 16 g / 2 h (+90 min)">%1$d g / %2$d h (+%3$d min)</string>
+    <!-- Direct-to-watch: the watch reads the Dexcom G7 / ONE+ itself, next to the phone -->
+    <string name="watch_direct_title">Direct to watch</string>
+    <string name="watch_direct_channel">Direct to watch</string>
+    <string name="watch_direct_state_off">Off. Turn it on in AAPS on the phone, in the Dexcom G7 / ONE+ settings.</string>
+    <string name="watch_direct_state_not_supported">Not possible on this watch. It needs Wear OS 3 or newer.</string>
+    <string name="watch_direct_state_bluetooth_off">Bluetooth is off on the watch.</string>
+    <string name="watch_direct_state_waiting">Paired with the sensor. Waiting for its next reading.</string>
+    <string name="watch_direct_state_connected">Connected to the sensor.</string>
+    <string name="watch_direct_last_reading" comment="%1$s=time of day of the last glucose reading the watch took from the sensor itself. Example: Last reading from the sensor: 14:05">Last reading from the sensor: %1$s</string>
+    <string name="watch_direct_no_reading">No reading from the sensor yet. The sensor sends one about every 5 minutes.</string>
+    <string name="watch_direct_pairing_hint">The request comes when the sensor next connects, within about 5 minutes. It stays for about 25 seconds. This screen stays on while you wait.</string>
+    <string name="watch_direct_notification_permission">Allow Bluetooth for AAPS on the watch, so it can read the sensor.</string>
+    <string name="watch_direct_notification_battery">The watch may put AAPS to sleep in the background and miss readings. Allow unrestricted battery use.</string>
+    <string name="watch_direct_notification_pairing">Pairing with the sensor. Accept the pairing request on the watch when it comes.</string>
+    <string name="watch_direct_notification_refused">The sensor refused the watch. Check the sensor on the phone.</string>
+    <string name="watch_direct_allow">Allow</string>
+    <string name="watch_direct_allow_battery">Allow unrestricted battery use</string>
+    <string name="watch_direct_low_channel" comment="Name of the notification channel for the low glucose alarm that the watch raises by itself while the phone is away">Low glucose, direct to watch</string>
+    <string name="watch_direct_low">Low glucose</string>
+    <string name="watch_direct_urgent_low">Urgent low glucose</string>
+    <string name="watch_direct_low_message" comment="%1$s=glucose value with its number format, %2$s=trend arrow. Example: 62 ↘ - no reading from the phone for 15 minutes">%1$s %2$s - no reading from the phone for 15 minutes</string>
 </resources>
