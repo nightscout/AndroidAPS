@@ -53,6 +53,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var blePreCheck: BlePreCheck
 
     private lateinit var equilPumpPlugin: EquilPumpPlugin
+    private val reservoir = MutableStateFlow<Double?>(null)
 
     @BeforeEach
     fun prepareMocks() {
@@ -61,13 +62,23 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         whenever(equilManager.lastConnectionFlow).thenReturn(MutableStateFlow(0L))
         whenever(equilManager.lastBolusTimeFlow).thenReturn(MutableStateFlow(null))
         whenever(equilManager.lastBolusAmountFlow).thenReturn(MutableStateFlow(null))
-        whenever(equilManager.reservoirFlow).thenReturn(MutableStateFlow(0.0))
+        whenever(equilManager.reservoirFlow).thenReturn(reservoir)
         whenever(equilManager.batteryFlow).thenReturn(MutableStateFlow(null))
         equilPumpPlugin =
             EquilPumpPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus, context,
                 pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, blePreCheck, config
             )
+    }
+
+    // --- reservoir level (#5768) ---
+
+    @Test
+    fun `a level that is not known is not an empty reservoir`() {
+        assertNull(equilPumpPlugin.reservoirLevel.value)
+
+        reservoir.value = 0.0
+        assertEquals(0.0, equilPumpPlugin.reservoirLevel.value?.cU)
     }
 
     // --- bolus speed (#5869) ---
