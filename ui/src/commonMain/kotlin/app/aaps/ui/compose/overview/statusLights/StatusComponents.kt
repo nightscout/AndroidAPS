@@ -41,8 +41,8 @@ import app.aaps.ui.UiStrings
  *
  * [warmUpStatus] and [secondSensorStatus] are shown right below the sensor. They are null for every
  * CGM source that does not report them, and then the section is unchanged.
- * [onPromoteSecondSensorClick] is null until the second sensor is ready, so the Switch button is
- * missing rather than shown and refused.
+ * [onPromoteSecondSensorClick] is null while the user cannot switch to the second sensor, so the Switch button
+ * is missing rather than shown and refused.
  *
  * @see StatusSectionContentPreview
  * @see StatusSectionContentCgmRowsPreview

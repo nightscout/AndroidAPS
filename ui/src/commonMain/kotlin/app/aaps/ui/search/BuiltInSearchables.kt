@@ -193,7 +193,7 @@ class BuiltInSearchables(
         items = listOfNotNull(alertKindsSettings.settingsItem) + listOf(
             BooleanKey.AlertPumpUnreachable,
             IntKey.AlertsPumpUnreachableThreshold,
-            BooleanKey.AlertUrgentAsAndroidNotification,
+            BooleanKey.AlertCardsInNotificationBar,
             BooleanKey.AlertIncreaseVolume,
             BooleanKey.AlertOverrideDoNotDisturb
         ) + alertKindsSettings.platformItems,

@@ -41,7 +41,6 @@ import app.aaps.pump.carelevo.domain.usecase.userSetting.CarelevoUpdateLowInsuli
 import app.aaps.pump.carelevo.domain.usecase.userSetting.CarelevoUpdateMaxBolusDoseUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -60,9 +59,10 @@ import kotlin.time.Clock
  * single result, that progress is republished on [safetyProgress] so the wizard can drive its countdown.
  */
 @SingleIn(AppScope::class)
-class CarelevoActivationExecutor @Inject constructor(
+@Inject
+class CarelevoActivationExecutor(
     private val aapsLogger: AAPSLogger,
-    private val pumpEnactResultProvider: Provider<PumpEnactResult>,
+    private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val carelevoPatch: CarelevoPatch,
     private val safetyCheckUseCase: CarelevoPatchSafetyCheckUseCase,
     private val needleCheckUseCase: CarelevoPatchNeedleInsertionCheckUseCase,

@@ -272,7 +272,9 @@ class NSDeviceStatusHandler(
                 }
                 // check if this is new data
                 if (clock > processedDeviceStatusData.openAPSData.clockSuggested) {
-                    suggested?.let { rt -> processedDeviceStatusData.openAPSData.suggested = rt }
+                    // Null when it cannot be read. The older result must not stay with the newer time: its
+                    // reason, predictions and sensitivity were shown as if the master had decided them now (#5800).
+                    processedDeviceStatusData.openAPSData.suggested = suggested
                     processedDeviceStatusData.openAPSData.clockSuggested = clock
                 }
                 // Stored also when older than the newest one, see storeApsResults
@@ -299,10 +301,12 @@ class NSDeviceStatusHandler(
             readTime(it.safeGetString("timestamp"), "enacted.timestamp", nsDeviceStatus, unreadable)?.let { clock ->
                 // check if this is new data
                 if (clock > processedDeviceStatusData.openAPSData.clockEnacted) {
-                    try {
-                        processedDeviceStatusData.openAPSData.enacted = RT.deserialize(it.toString()).apply { this.timestamp = clock }
+                    // Null when it cannot be read, as the suggested result above (#5800)
+                    processedDeviceStatusData.openAPSData.enacted = try {
+                        RT.deserialize(it.toString()).apply { this.timestamp = clock }
                     } catch (e: Exception) {
                         unreadable.add("enacted from ${nsDeviceStatus.device}: ${e.message}")
+                        null
                     }
                     processedDeviceStatusData.openAPSData.clockEnacted = clock
                 }

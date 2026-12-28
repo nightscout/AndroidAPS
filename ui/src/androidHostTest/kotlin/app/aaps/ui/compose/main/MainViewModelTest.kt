@@ -17,12 +17,11 @@ import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.constraints.Constraint
-import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.iob.IobCobCalculator
+import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.ProfileDisplayData
@@ -52,7 +51,10 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.objects.wizard.QuickWizard
-import app.aaps.ui.compose.overview.SmbState
+import app.aaps.core.interfaces.overview.InsulinNow
+import app.aaps.core.interfaces.overview.InsulinNowProvider
+import app.aaps.core.interfaces.overview.SmbState
+import app.aaps.ui.compose.overview.OverviewStates
 import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
 import app.aaps.ui.compose.quickLaunch.QuickLaunchResolver
 import app.aaps.ui.compose.quickLaunch.QuickLaunchSerializer
@@ -64,7 +66,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -82,7 +83,6 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -118,9 +118,10 @@ internal class MainViewModelTest {
     @Mock private lateinit var visibilityContext: VisibilityContext
     @Mock private lateinit var eatReminder: EatReminder
     @Mock private lateinit var clientControlDispatcher: ClientControlActionDispatcher
-    @Mock private lateinit var constraintsChecker: ConstraintsChecker
-    @Mock private lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
+    @Mock private lateinit var iobCobCalculator: IobCobCalculator
+    @Mock private lateinit var sensitivityOverview: SensitivityOverview
     @Mock private lateinit var smbSwitch: SmbSwitch
+    @Mock private lateinit var insulinNowProvider: InsulinNowProvider
 
     private lateinit var sut: MainViewModel
 
@@ -161,6 +162,9 @@ internal class MainViewModelTest {
         // Preference observers created (launchIn deferred) in init.
         whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(true))
         whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = false, sceneName = null)))
+        // The shared source of insulin now and the SMB state: a mock answers null, which the chips cannot take
+        whenever { insulinNowProvider.insulinNow(anyOrNull(), any()) }.thenReturn(InsulinNow())
+        whenever { insulinNowProvider.smbState(any()) }.thenReturn(SmbState.OFF)
         whenever(preferences.observe(StringNonKey.QuickLaunchActions)).thenReturn(MutableStateFlow(""))
         // Toolbar actions are valid unless a test says otherwise. The view model built here refreshes its
         // toolbar when the first runTest runs the deferred collectors, and an unstubbed isValid (false)
@@ -177,42 +181,21 @@ internal class MainViewModelTest {
         automation, persistenceLayer, aapsLogger, quickLaunchResolver, wizardExecutor,
         batchExecutor, uel, loop, protectionCheck, sceneActions, sceneChainTargetResolver,
         sceneStore, activeSceneManager, rxBus, nsClient, visibilityContext,
-        CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher, constraintsChecker,
-        processedDeviceStatusData, smbSwitch
+        CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher,
+        OverviewStates(persistenceLayer, rh, dateUtil, loop, config, iobCobCalculator, sensitivityOverview, insulinNowProvider), smbSwitch,
+        insulinNowProvider
     )
 
-    /** SMB as the overview gets it, with SMB [inPreferences], allowed by the constraints or not, on a master or a client. */
-    private fun TestScope.smbStateFor(inPreferences: Boolean, allowed: Boolean, master: Boolean = true): SmbState {
-        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = inPreferences, sceneName = null)))
-        whenever(config.APS).thenReturn(master)
+    @Test
+    fun `the overview shows the smb state of the shared source, asked with the switch in force`() = runTest {
+        // The rule itself is tested in InsulinNowProviderImplTest; here only that the overview asks it
+        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = true, sceneName = null)))
         whenever(rh.gs(any<TextRef>())).thenReturn("text")
-        val constraint = mock<Constraint<Boolean>>()
-        whenever(constraint.value()).thenReturn(allowed)
-        whenever { constraintsChecker.isSMBModeEnabled() }.thenReturn(constraint)
+        whenever { insulinNowProvider.smbState(true) }.thenReturn(SmbState.BLOCKED)
         sut = buildSut()
         backgroundScope.launch { sut.uiState.collect {} }
         runCurrent()
-        return sut.uiState.value.smbState
-    }
-
-    @Test
-    fun `smb off in the preferences shows no triangle`() = runTest {
-        assertThat(smbStateFor(inPreferences = false, allowed = true)).isEqualTo(SmbState.OFF)
-    }
-
-    @Test
-    fun `smb on and allowed shows the filled triangle`() = runTest {
-        assertThat(smbStateFor(inPreferences = true, allowed = true)).isEqualTo(SmbState.ON)
-    }
-
-    @Test
-    fun `smb on but stopped by a constraint shows only the outline`() = runTest {
-        assertThat(smbStateFor(inPreferences = true, allowed = false)).isEqualTo(SmbState.BLOCKED)
-    }
-
-    @Test
-    fun `a client does not ask its own constraints, it does not loop`() = runTest {
-        assertThat(smbStateFor(inPreferences = true, allowed = false, master = false)).isEqualTo(SmbState.ON)
+        assertThat(sut.uiState.value.smbState).isEqualTo(SmbState.BLOCKED)
     }
 
     @Test

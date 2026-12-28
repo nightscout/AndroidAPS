@@ -129,6 +129,8 @@ fun CgmApp?.calibrationMode(): CalibrationMode = when (this?.calibration) {
 /**
  * @param sensor the sensor name stored with each reading (a `SourceSensor` text)
  * @param intervalMinutes how often the app posts a reading, or 0 to let the reader use its default
+ * @param textPrefix the exact words the app writes before a NEW value ("刚刚 7.4 mmol/L", just now), or null. Never words
+ *   that mean an older value ("1分钟前", 1 minute ago): a reading gets the time its notification arrives (#5770).
  */
 @Serializable
-data class NotificationReading(val sensor: String, val intervalMinutes: Int = 0)
+data class NotificationReading(val sensor: String, val intervalMinutes: Int = 0, val textPrefix: String? = null)

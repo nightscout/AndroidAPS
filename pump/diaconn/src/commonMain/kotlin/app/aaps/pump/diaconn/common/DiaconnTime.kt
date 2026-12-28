@@ -1,14 +1,15 @@
 package app.aaps.pump.diaconn.common
 
+import app.aaps.core.data.time.CalendarTime
 import app.aaps.core.data.time.SystemTimeZone
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.format.char
-import kotlinx.datetime.offsetAt
+import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /**
@@ -31,7 +32,7 @@ object DiaconnTime {
         } catch (_: IllegalArgumentException) {
             return null
         }
-        val instant = local.toInstant(zone)
+        val instant = local.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
         // A skipped time comes back moved on by the skipped hour
         return if (instant.toLocalDateTime(zone) == local) instant.toEpochMilliseconds() else null
     }
@@ -58,10 +59,6 @@ object DiaconnTime {
      */
     fun logMillis(dttm: String, zone: TimeZone = SystemTimeZone.current()): Long {
         val local = LOG_TIME.parse(dttm)
-        // A skipped time is moved on by the skipped hour, which is standard time. A time that runs twice is the first.
-        val first = local.toInstant(zone)
-        // The second one has the offset after the change, which comes less than 3 hours after the first one
-        val second = local.toInstant(zone.offsetAt(first + 3.hours))
-        return (if (second > first && second.toLocalDateTime(zone) == local) second else first).toEpochMilliseconds()
+        return CalendarTime.millis(local.year, local.month.number, local.day, local.hour, local.minute, local.second, zone)
     }
 }

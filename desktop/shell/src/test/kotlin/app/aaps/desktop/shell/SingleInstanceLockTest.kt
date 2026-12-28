@@ -29,7 +29,7 @@ class SingleInstanceLockTest {
 
     @AfterTest
     fun cleanUp() {
-        opened.forEach { runCatching { it.close() } }
+        opened.forEach { val _ = runCatching { it.close() } }
         dataDir.deleteRecursively()
     }
 

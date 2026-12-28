@@ -10,11 +10,16 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensor.SwitchOffer
+import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.source.PromotionRejectReason
 import app.aaps.core.interfaces.source.PromotionResult
-import app.aaps.core.interfaces.source.StagingState
+import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriverReal
@@ -25,6 +30,7 @@ import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
 import app.aaps.plugins.dexcomg7.driver.session.G7MacArbiter
+import app.aaps.plugins.dexcomg7.keys.DexcomG7BooleanKey
 import app.aaps.shared.tests.AAPSLoggerTest
 import app.aaps.shared.tests.SharedPreferencesMock
 import app.aaps.shared.tests.TestBase
@@ -37,6 +43,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -81,7 +88,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         whenever(persistenceLayer.insertCgmSourceData(any(), any(), any(), anyOrNull()))
             .thenReturn(PersistenceLayer.TransactionResult())
         plugin = DexcomG7Plugin(
-            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config) { error("the log is not read here") }, persistenceLayer,
+            rh, logger, preferences, config, notificationManager, DexcomG7AndroidHost(context, config, { EmulatedBleCentral() }) { error("the log is not read here") }, persistenceLayer,
             activePlugin, rxBus, alertRaiser,
         )
     }
@@ -102,12 +109,34 @@ class DexcomG7PromotionOrderTest : TestBase() {
     }
 
     @Test
-    fun `fewer than six readings writes nothing irreversible`() = runTest {
+    fun `an early switch before the first reading writes nothing irreversible`() = runTest {
         setPrivate("stagingPresent", true)
-        setPrivate("stagingValidEgvCount", 5)
+        setPrivate("stagingValidEgvCount", 0)
         val stagingBefore = stagingPrefs.all.toMap()
 
         val result = plugin.promoteStagingToProduction(allowEarly = true)
+
+        assertThat(result).isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    /** A G7 is made to be used after its warm-up. A sensor in use that fails with no word must not keep the user waiting for six readings (#5761). */
+    @Test
+    fun `an early switch by the user takes a pre-soak sensor from its first reading`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:30", ageMs = 35L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 1)
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true)).isEqualTo(PromotionResult.Ok)
+    }
+
+    @Test
+    fun `the normal switch still needs six readings`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:31", ageMs = 13L * 60L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 5)
+        setPhase(CgmSecondSensor.Phase.READY)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        val result = plugin.promoteStagingToProduction(allowEarly = false)
 
         assertThat(result).isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
         assertNothingIrreversible(stagingBefore)
@@ -140,7 +169,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     @Test
     fun `a soak shorter than twelve hours writes nothing irreversible`() = runTest {
         readyStaging(mac = "AA:BB:CC:DD:EE:22", ageMs = 60_000L)
-        setStagingState(StagingState.READY)
+        setPhase(CgmSecondSensor.Phase.READY)
         val stagingBefore = stagingPrefs.all.toMap()
 
         val result = plugin.promoteStagingToProduction(allowEarly = false)
@@ -152,7 +181,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     @Test
     fun `a long soak that is not READY writes nothing irreversible`() = runTest {
         readyStaging(mac = "AA:BB:CC:DD:EE:23", ageMs = 13L * 60L * 60L * 1000L)
-        setStagingState(StagingState.WARMUP)
+        setPhase(CgmSecondSensor.Phase.WARMUP)
         val stagingBefore = stagingPrefs.all.toMap()
 
         val result = plugin.promoteStagingToProduction(allowEarly = false)
@@ -165,7 +194,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     fun `a long soak with a stale reading writes nothing irreversible`() = runTest {
         readyStaging(mac = "AA:BB:CC:DD:EE:29", ageMs = 13L * 60L * 60L * 1000L)
         setPrivate("stagingLastValueAtMs", System.currentTimeMillis() - 31L * 60L * 1000L)
-        setStagingState(StagingState.READY)
+        setPhase(CgmSecondSensor.Phase.READY)
         val stagingBefore = stagingPrefs.all.toMap()
 
         val result = plugin.promoteStagingToProduction(allowEarly = false)
@@ -239,7 +268,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     fun `a pre-soak sensor that has failed writes nothing irreversible`() = runTest {
         // Everything else would allow the switch: a long soak, READY, a reading one minute old.
         readyStaging(mac = "AA:BB:CC:DD:EE:32", ageMs = 13L * 60L * 60L * 1000L)
-        setStagingState(StagingState.READY)
+        setPhase(CgmSecondSensor.Phase.READY)
         setPrivate(
             "stagingLastWarmup",
             G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25),
@@ -250,6 +279,190 @@ class DexcomG7PromotionOrderTest : TestBase() {
             .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
         assertThat(plugin.promoteStagingToProduction(allowEarly = true))
             .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    /** The sensor in use gives the loop nothing any more, so a pre-soak sensor in its warm-up is better than none. */
+    @Test
+    fun `when the sensor in use is out a pre-soak sensor in its warm-up takes over`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:41", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 0)
+        setPrivate("stagingLastValueMgdl", null)
+        setPrivate("stagingLastValueAtMs", null)
+        setPrivate("stagingLastWarmup", G7WarmupState(phase = G7WarmupState.Phase.WARMING, message = "WarmingUp", sensorStateCode = 2))
+        setPrivate("productionOut", true)
+        val soak = G7CgmDrivers.staging()
+
+        val result = plugin.promoteStagingToProduction(allowEarly = true)
+
+        assertThat(result).isEqualTo(PromotionResult.Ok)
+        assertThat(productionPrefs.getString(KEY_PIN, null)).isEqualTo("1234")
+        assertThat(G7CgmDrivers.default()).isSameInstanceAs(soak)
+        assertThat(DexcomG7Plugin::class.java.getDeclaredField("productionOut").apply { isAccessible = true }.get(plugin)).isEqualTo(false)
+    }
+
+    @Test
+    fun `while the sensor in use works a pre-soak sensor in its warm-up is refused`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:42", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 0)
+        setPrivate("stagingLastValueAtMs", null)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    // ---- what the overview of this phone and of the clients can offer ----
+
+    /** The overview shows the button at once, and the clients get it: they do not know the state of the sensor in use. */
+    @Test
+    fun `when the sensor in use fails the switch is offered at once`() = runTest {
+        textsAreTheirNames()
+        readyStaging(mac = "AA:BB:CC:DD:EE:46", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingValidEgvCount", 0)
+        setPrivate("stagingLastValueAtMs", null)
+        setPrivate("stagingWarming", true)
+        refreshSecondSensor()
+        assertThat(plugin.sensorState.value.secondSensor!!.switchOffer).isNull()
+        assertThat(plugin.previewSwitch()).isEqualTo(SwitchPreview.Refused(PromotionRejectReason.STAGING_NO_VALID_GLUCOSE))
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        assertThat(plugin.sensorState.value.secondSensor!!.switchOffer).isEqualTo(SwitchOffer.SENSOR_OUT)
+        assertThat((plugin.previewSwitch() as SwitchPreview.Offered).offer).isEqualTo(SwitchOffer.SENSOR_OUT)
+    }
+
+    @Test
+    fun `the preview offers what the switch then does and writes nothing`() = runTest {
+        textsAreTheirNames()
+        readyStaging(mac = "AA:BB:CC:DD:EE:47", ageMs = 60_000L)
+        refreshSecondSensor()
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        val preview = plugin.previewSwitch() as SwitchPreview.Offered
+
+        assertThat(preview.offer).isEqualTo(SwitchOffer.EARLY)
+        assertThat(preview.offer).isEqualTo(plugin.sensorState.value.secondSensor!!.switchOffer)
+        assertThat(preview.confirmation.map { it.text })
+            .containsExactly("dexcom_g7_staging_promote_early_confirm_title", "dexcom_g7_staging_promote_early_confirm_message").inOrder()
+        assertNothingIrreversible(stagingBefore)
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true)).isEqualTo(PromotionResult.Ok)
+    }
+
+    /** The button stays on a ready sensor that is silent for a while: the user must read why it cannot be used now. */
+    @Test
+    fun `the preview of a ready sensor without a recent reading says so`() = runTest {
+        textsAreTheirNames()
+        readyStaging(mac = "AA:BB:CC:DD:EE:48", ageMs = 13L * HOUR_MS)
+        setPrivate("stagingLastValueAtMs", System.currentTimeMillis() - HOUR_MS)
+        refreshSecondSensor()
+
+        val preview = plugin.previewSwitch() as SwitchPreview.Refused
+
+        assertThat(preview.reason).isEqualTo(PromotionRejectReason.STAGING_NO_RECENT_GLUCOSE)
+        assertThat(plugin.switchResultText(PromotionResult.Rejected(preview.reason))).isEqualTo("dexcom_g7_staging_promote_rejected_no_recent_glucose")
+    }
+
+    @Test
+    fun `without a pre-soak sensor the preview says so`() = runTest {
+        assertThat(plugin.previewSwitch()).isEqualTo(SwitchPreview.Refused(PromotionRejectReason.STAGING_ABSENT))
+    }
+
+    private fun textsAreTheirNames() {
+        doAnswer { (it.arguments[0] as TextRef.Named).name }.whenever(rh).gs(any<TextRef>())
+    }
+
+    /** With the automatic switch on, the user is told of the switch, not woken by an alarm that ends a moment later. */
+    @Test
+    fun `with the automatic switch on a failed sensor gives the switch and no alarm`() {
+        readyStaging(mac = "AA:BB:CC:DD:EE:44", ageMs = 10L * 60L * 1000L)
+        whenever(preferences.get(DexcomG7BooleanKey.AutoPromote)).thenReturn(true)
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        verify(alertRaiser, timeout(5_000L)).switchedByItself(any(), eq(true), any())
+        verify(alertRaiser, never()).update(eq(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR)), any(), anyOrNull(), any(), any(), anyOrNull())
+    }
+
+    /** The alarm waited for the switch: when the switch is refused, it must come. */
+    @Test
+    fun `with the automatic switch on the alarm comes when the switch is refused`() {
+        // No start of the pre-soak sensor: the switch is refused.
+        setPrivate("stagingPresent", true)
+        whenever(preferences.get(DexcomG7BooleanKey.AutoPromote)).thenReturn(true)
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        verify(alertRaiser, timeout(5_000L)).update(eq(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR)), any(), anyOrNull(), any(), any(), anyOrNull())
+        verify(alertRaiser, never()).switchedByItself(any(), any(), any())
+    }
+
+    @Test
+    fun `with the automatic switch off the alarm of a failed sensor comes at once`() {
+        readyStaging(mac = "AA:BB:CC:DD:EE:45", ageMs = 10L * 60L * 1000L)
+        failedSensorInUse()
+
+        refreshAlerts()
+
+        verify(alertRaiser).update(eq(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR)), any(), anyOrNull(), any(), any(), anyOrNull())
+    }
+
+    /** The overview shows it at once. The "Sensor issue" alert waits, because the problem often passes by itself. */
+    @Test
+    fun `a sensor that sends no usable value is a sensor problem from its first report until it reads again`() {
+        G7SensorStore(context, null).saveIdentity(G7SensorIdentity(pin = "4321", serial = "INUSE1"))
+        setPrivate("sensorAlertsRunning", true)
+        val before = System.currentTimeMillis()
+        assertThat(plugin.sensorState.value.problemSinceMs).isNull()
+
+        // 0x12: the sensor reports an error that is not final, and sends no value
+        plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.WARMING, sensorStateCode = 0x12))
+
+        assertThat(plugin.sensorState.value.problemSinceMs!!).isAtLeast(before)
+        // A problem is not a warm-up: only one of the two rows is shown
+        assertThat(plugin.sensorState.value.warmup).isNull()
+
+        plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.READY))
+
+        assertThat(plugin.sensorState.value.problemSinceMs).isNull()
+    }
+
+    /** A sensor in use is stored, and it has said that it failed. The plugin raises alerts. */
+    private fun failedSensorInUse() {
+        G7SensorStore(context, null).saveIdentity(G7SensorIdentity(pin = "4321", serial = "INUSE1"))
+        setPrivate("sensorAlertsRunning", true)
+        val sensorAlerts = DexcomG7Plugin::class.java.getDeclaredField("sensorAlerts").apply { isAccessible = true }.get(plugin) as DexcomG7SensorAlerts
+        sensorAlerts.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25), System.currentTimeMillis())
+    }
+
+    private fun refreshAlerts() {
+        DexcomG7Plugin::class.java.getDeclaredMethod("refreshAlerts").apply { isAccessible = true }.invoke(plugin)
+    }
+
+    @Test
+    fun `when the sensor in use is out a failed pre-soak sensor is still refused`() = runTest {
+        readyStaging(mac = "AA:BB:CC:DD:EE:43", ageMs = 10L * 60L * 1000L)
+        setPrivate("stagingLastWarmup", G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = "SensorFailed7", sensorStateCode = 25))
+        setPrivate("productionOut", true)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_SENSOR_FAILED))
+        assertNothingIrreversible(stagingBefore)
+    }
+
+    @Test
+    fun `when the sensor in use is out a pre-soak sensor without a start is still refused`() = runTest {
+        setPrivate("stagingPresent", true)
+        setPrivate("productionOut", true)
+        val stagingBefore = stagingPrefs.all.toMap()
+
+        assertThat(plugin.promoteStagingToProduction(allowEarly = true))
+            .isEqualTo(PromotionResult.Rejected(PromotionRejectReason.STAGING_NOT_SETTLED))
         assertNothingIrreversible(stagingBefore)
     }
 
@@ -329,24 +542,53 @@ class DexcomG7PromotionOrderTest : TestBase() {
     @Test
     fun `the settle countdown is set by a state refresh and cleared by a cancel`() {
         readyStaging(mac = "AA:BB:CC:DD:EE:30", ageMs = HOUR_MS)
-        assertThat(plugin.stagingSettleRemainingMs.value).isNull()
+        assertThat(plugin.sensorState.value.secondSensor).isNull()
 
-        refreshStagingState()
+        refreshSecondSensor()
 
         assertCountdownAboutElevenHours()
         plugin.cancelStaging()
-        assertThat(plugin.stagingSettleRemainingMs.value).isNull()
+        assertThat(plugin.sensorState.value.secondSensor).isNull()
+    }
+
+    /** The driver of a cancelled pre-soak can still have a message on its way. */
+    @Test
+    fun `a late message of a cancelled pre-soak does not show it again`() {
+        readyStaging(mac = SOAK_MAC, ageMs = HOUR_MS)
+        refreshSecondSensor()
+        assertThat(plugin.sensorState.value.secondSensor).isNotNull()
+
+        plugin.cancelStaging()
+        preSoakSensorReports(System.currentTimeMillis() - HOUR_MS)
+
+        assertThat(plugin.sensorState.value.secondSensor).isNull()
+    }
+
+    /** One value for the screens: a message about one sensor leaves what they show of the other one as it is. */
+    @Test
+    fun `the warm-up of the sensor in use and the pre-soak sensor are shown side by side`() {
+        readyStaging(mac = SOAK_MAC, ageMs = HOUR_MS)
+        refreshSecondSensor()
+        val second = plugin.sensorState.value.secondSensor!!
+        assertThat(second.readings).isEqualTo(6)
+        assertThat(second.lastValueMgdl).isEqualTo(120.0)
+        assertThat(second.switchedByUser).isTrue()
+
+        plugin.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.WARMING, endsAtEpochMs = 42L))
+
+        assertThat(plugin.sensorState.value.warmup!!.endsAtMs).isEqualTo(42L)
+        assertThat(plugin.sensorState.value.secondSensor).isEqualTo(second)
     }
 
     @Test
     fun `the settle countdown is cleared by a promotion`() = runTest {
         readyStaging(mac = "AA:BB:CC:DD:EE:31", ageMs = HOUR_MS)
-        refreshStagingState()
+        refreshSecondSensor()
         assertCountdownAboutElevenHours()
 
         assertThat(plugin.promoteStagingToProduction(allowEarly = true)).isEqualTo(PromotionResult.Ok)
 
-        assertThat(plugin.stagingSettleRemainingMs.value).isNull()
+        assertThat(plugin.sensorState.value.secondSensor).isNull()
     }
 
     @Test
@@ -360,7 +602,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         stagingStore.saveSlotProgress(present = true, validEgvCount = 6)
         stagingStore.saveSessionStartIfAbsent(System.currentTimeMillis() - HOUR_MS)
         setPrivate("stagingPresent", true)
-        refreshStagingState()
+        refreshSecondSensor()
         assertCountdownAboutElevenHours()
 
         val resumed = DexcomG7Plugin::class.java.getDeclaredMethod("resumeStagingSessionIfStored")
@@ -368,7 +610,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
             .invoke(plugin) as Boolean
 
         assertThat(resumed).isFalse()
-        assertThat(plugin.stagingSettleRemainingMs.value).isNull()
+        assertThat(plugin.sensorState.value.secondSensor).isNull()
     }
 
     /** Counted from the tap, it would have to settle for 12 hours more. */
@@ -380,9 +622,10 @@ class DexcomG7PromotionOrderTest : TestBase() {
 
         preSoakSensorReports(appliedMs)
 
-        assertThat(plugin.stagingState.value).isEqualTo(StagingState.READY)
-        assertThat(plugin.stagingSettleRemainingMs.value).isNull()
-        assertThat(plugin.stagingLifecycle.value?.startedAtEpochMs).isEqualTo(appliedMs)
+        val sensor = plugin.sensorState.value.secondSensor!!
+        assertThat(sensor.phase).isEqualTo(CgmSecondSensor.Phase.READY)
+        assertThat(sensor.startedAtMs).isEqualTo(appliedMs)
+        assertThat(sensor.readyAtMs!!).isLessThan(System.currentTimeMillis())
         verify(persistenceLayer, never()).insertCgmSourceData(any(), any(), any(), anyOrNull())
         assertThat(plugin.promoteStagingToProduction(allowEarly = false)).isEqualTo(PromotionResult.Ok)
         verify(persistenceLayer, timeout(2_000L)).insertCgmSourceData(any(), any(), any(), eq(appliedMs))
@@ -395,7 +638,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
 
         preSoakSensorReports(System.currentTimeMillis() - HOUR_MS)
 
-        assertThat(plugin.stagingState.value).isEqualTo(StagingState.SETTLING)
+        assertThat(plugin.sensorState.value.secondSensor!!.phase).isEqualTo(CgmSecondSensor.Phase.SETTLING)
         assertCountdownAboutElevenHours()
     }
 
@@ -421,7 +664,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
         preSoakSensorReports(System.currentTimeMillis() - 30L * 24L * HOUR_MS)
 
         assertThat(stagingStore().loadSessionStart()).isEqualTo(tapMs)
-        assertThat(plugin.stagingState.value).isEqualTo(StagingState.SETTLING)
+        assertThat(plugin.sensorState.value.secondSensor!!.phase).isEqualTo(CgmSecondSensor.Phase.SETTLING)
     }
 
     private fun stagingStore() = G7SensorStore(context, G7CgmDrivers.STAGING_NAMESPACE)
@@ -434,17 +677,16 @@ class DexcomG7PromotionOrderTest : TestBase() {
         watcher.onWarmup(G7WarmupState(phase = G7WarmupState.Phase.READY, message = "Ok", sensorStateCode = 6, sensorStartEpochMs = startMs))
     }
 
-    private fun refreshStagingState() {
-        DexcomG7Plugin::class.java.getDeclaredMethod("refreshStagingState")
+    private fun refreshSecondSensor() {
+        DexcomG7Plugin::class.java.getDeclaredMethod("refreshSecondSensor")
             .apply { isAccessible = true }
             .invoke(plugin)
     }
 
     /** The soak started one hour ago, so about eleven of the twelve hours are left. */
     private fun assertCountdownAboutElevenHours() {
-        val remaining = plugin.stagingSettleRemainingMs.value
-        assertThat(remaining).isNotNull()
-        assertThat(remaining!!).isAtMost(11L * HOUR_MS)
+        val remaining = plugin.sensorState.value.secondSensor!!.readyAtMs!! - System.currentTimeMillis()
+        assertThat(remaining).isAtMost(11L * HOUR_MS)
         assertThat(remaining).isGreaterThan(11L * HOUR_MS - 60_000L)
     }
 
@@ -467,12 +709,12 @@ class DexcomG7PromotionOrderTest : TestBase() {
         setPrivate("stagingLastValueAtMs", System.currentTimeMillis())
     }
 
-    private fun setStagingState(state: StagingState) {
+    private fun setPhase(phase: CgmSecondSensor.Phase) {
         @Suppress("UNCHECKED_CAST")
-        val flow = DexcomG7Plugin::class.java.getDeclaredField("_stagingState")
+        val flow = DexcomG7Plugin::class.java.getDeclaredField("_sensorState")
             .apply { isAccessible = true }
-            .get(plugin) as MutableStateFlow<StagingState>
-        flow.value = state
+            .get(plugin) as MutableStateFlow<CgmSensorState>
+        flow.value = CgmSensorState(secondSensor = CgmSecondSensor(phase, switchedByUser = true))
     }
 
     private class RecordingLogger : AAPSLogger by AAPSLoggerTest() {
@@ -489,7 +731,7 @@ class DexcomG7PromotionOrderTest : TestBase() {
     /** Platform and store, without `attach`: that call reads `Build.MANUFACTURER`. */
     private fun bindDriverContext(driver: G7CgmDriverReal) {
         G7CgmDriverReal::class.java.getDeclaredField("platform")
-            .apply { isAccessible = true }.set(driver, G7AndroidPlatform(context))
+            .apply { isAccessible = true }.set(driver, G7AndroidPlatform(context) { EmulatedBleCentral() })
         G7CgmDriverReal::class.java.getDeclaredField("sensorStore")
             .apply { isAccessible = true }
             .set(driver, G7SensorStore(context, G7CgmDrivers.STAGING_NAMESPACE))

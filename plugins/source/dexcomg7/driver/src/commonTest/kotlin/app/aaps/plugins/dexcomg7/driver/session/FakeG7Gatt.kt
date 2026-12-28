@@ -63,7 +63,7 @@ internal class FakeG7Gatt(
 
     override fun isBonded(): Boolean = bonded
 
-    override fun createBond(): Boolean = true
+    override fun bond(timeoutMs: Long): Boolean = true
 
     /** What [removeBond] answers. When false, the bond stays. */
     var removeBondWorks = true
@@ -75,11 +75,7 @@ internal class FakeG7Gatt(
         return true
     }
 
-    override fun awaitBondComplete(timeoutMs: Long): Boolean = true
-
     override fun awaitKeksNotify(timeoutMs: Long): G7KeksNotify? = null
-
-    override fun awaitNotify(timeoutMs: Long): ByteArray? = null
 
     /** What the sensor sends on Control, in order. */
     val controlPackets = ArrayDeque<ByteArray>()

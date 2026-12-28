@@ -18,6 +18,8 @@ import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -72,7 +74,6 @@ import app.aaps.pump.carelevo.domain.model.infusion.CarelevoInfusionInfoDomainMo
 import app.aaps.pump.carelevo.domain.model.userSetting.CarelevoUserSettingInfoDomainModel
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -95,14 +96,15 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 // Registered as a pump plugin in CarelevoRegistration, which each platform includes once it has the Carelevo ports.
 @SingleIn(AppScope::class)
-class CarelevoPumpPlugin @Inject constructor(
+@Inject
+class CarelevoPumpPlugin(
     aapsLogger: AAPSLogger,
     override val rh: TextResolver,
     preferences: Preferences,
@@ -114,7 +116,7 @@ class CarelevoPumpPlugin @Inject constructor(
     private val protectionCheck: ProtectionCheck,
     private val bleReadyCheck: BleReadyCheck,
     private val config: Config,
-    private var pumpEnactResultProvider: Provider<PumpEnactResult>,
+    private var pumpEnactResultProvider: () -> PumpEnactResult,
     private val carelevoPatch: CarelevoPatch,
 
     private val carelevoAlarmNotifier: CarelevoAlarmNotifier,
@@ -127,14 +129,15 @@ class CarelevoPumpPlugin @Inject constructor(
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .composeContent { _ ->
+        .composeContent { plugin ->
             CarelevoComposeContent(
                 aapsLogger = aapsLogger,
                 carelevoAlarmNotifier = carelevoAlarmNotifier,
                 protectionCheck = protectionCheck,
                 bleReadyCheck = bleReadyCheck,
                 central = central,
-                config = config
+                config = config,
+                pendingPatchChange = (plugin as CarelevoPumpPlugin).pendingPatchChange
             )
         }
         .icon(IcPluginCarelevo)
@@ -142,7 +145,11 @@ class CarelevoPumpPlugin @Inject constructor(
         .description(CarelevoStrings.carelevo_description),
     ownPreferences = CarelevoBooleanPreferenceKey.entries + CarelevoIntPreferenceKey.entries + CarelevoStringNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump {
+), Pump, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     /** Where the plugin collects its streams. A test sets an unconfined dispatcher. */
     internal var dispatcher: CoroutineDispatcher = aapsIoDispatcher
@@ -672,7 +679,7 @@ class CarelevoPumpPlugin @Inject constructor(
     // What the patch really gives in this hour, as the running profile holds it - not the rate it was asked for (#2454).
     override val baseBasalRate: PumpRate
         get() {
-            val secondsOfDay = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).let { it.hour * SECONDS_PER_HOUR + it.minute * 60 }
+            val secondsOfDay = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).let { it.hour * SECONDS_PER_HOUR + it.minute * 60 }
             val delivered = deliveredBasal()?.lastOrNull { it.timeAsSeconds <= secondsOfDay }?.value
             return PumpRate(delivered ?: carelevoPatch.profile.latest?.getBasal() ?: 0.0)
         }

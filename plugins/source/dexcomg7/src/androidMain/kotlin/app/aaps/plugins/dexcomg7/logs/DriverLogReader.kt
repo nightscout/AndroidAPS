@@ -12,25 +12,13 @@ import java.io.RandomAccessFile
  *
  * This class knows no driver. The caller says which logger names to keep.
  *
- * Two rules shape this class:
- *
- * - The file can be five megabytes. It is never read whole. Only the last [TAIL_BYTES] are read,
- *   and only the last [MAX_LINES] kept lines are handed back, so the screen stays cheap to open
- *   even while a session is writing.
- * - A failure line written with a cause carries its stack trace on the lines that follow, and
- *   those lines have no prefix of their own. They are kept with the line they belong to, because
- *   a stack trace with its first line missing is the one thing nobody can read.
+ * The file can be five megabytes. It is never read whole. Only the last [LOG_TAIL_BYTES] are read, and only the last
+ * [LOG_MAX_LINES] kept lines are handed back, so the screen stays cheap to open even while a session is writing.
  */
 object DriverLogReader {
 
     /** The name of the file that is being written right now. Older ones are zipped. */
     const val CURRENT_FILE = "AndroidAPS.log"
-
-    /** How much of the end of the file to read. */
-    const val TAIL_BYTES = 512L * 1024L
-
-    /** How many lines to keep, newest last. */
-    const val MAX_LINES = 1000
 
     private val LINE_START = Regex("""^\d{2}:\d{2}:\d{2}\.\d{3} \[[^]]*] [A-Z]/([^:]+): """)
 
@@ -44,7 +32,7 @@ object DriverLogReader {
         if (loggerNames.isEmpty()) return emptyList()
         val file = File(directory, CURRENT_FILE)
         if (!file.isFile) return emptyList()
-        return keep(tail(file, TAIL_BYTES), loggerNames, MAX_LINES)
+        return keep(tail(file, LOG_TAIL_BYTES), loggerNames, LOG_MAX_LINES)
     }
 
     /**
@@ -63,8 +51,7 @@ object DriverLogReader {
             handle.readFully(bytes)
             String(bytes, Charsets.UTF_8)
         }
-        val lines = block.split("\n")
-        return if (from > 0L) lines.drop(1) else lines
+        return linesOfTail(block, fromStart = from == 0L)
     }
 
     /**
@@ -73,18 +60,6 @@ object DriverLogReader {
      * @param loggerNames the logger names to keep, for example `SOME_DRIVER`.
      * @param maxLines how many lines to hand back at most, counted from the end.
      */
-    fun keep(lines: List<String>, loggerNames: Set<String>, maxLines: Int): List<String> {
-        val kept = ArrayList<String>()
-        var carrying = false
-        for (line in lines) {
-            val match = LINE_START.find(line)
-            if (match != null) {
-                carrying = match.groupValues[1] in loggerNames
-                if (carrying) kept.add(line)
-            } else if (carrying && line.isNotBlank()) {
-                kept.add(line)
-            }
-        }
-        return if (kept.size > maxLines) kept.subList(kept.size - maxLines, kept.size).toList() else kept
-    }
+    fun keep(lines: List<String>, loggerNames: Set<String>, maxLines: Int): List<String> =
+        keepDriverLines(lines, maxLines) { line -> LINE_START.find(line)?.let { it.groupValues[1] in loggerNames } }
 }

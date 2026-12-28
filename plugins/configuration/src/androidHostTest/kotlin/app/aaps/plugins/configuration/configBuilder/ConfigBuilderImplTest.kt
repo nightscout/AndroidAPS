@@ -41,6 +41,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -124,7 +125,7 @@ internal class ConfigBuilderImplTest {
     @Test
     fun aBgSourceSwitchResetsTheCalibrationsOfTheSession() {
         whenever(config.AAPSCLIENT).thenReturn(false)
-        bgSourceSwitch(before = mock(), after = mock())
+        bgSourceSwitch(before = source(), after = source())
 
         sut.performPluginSwitch(sens2, true, PluginType.BGSOURCE)
 
@@ -132,12 +133,15 @@ internal class ConfigBuilderImplTest {
             verifyBlocking(persistenceLayer, timeout(2_000)) { invalidateCalibrationEntry(eq(entry.id), eq(Action.CALIBRATION_REMOVED), eq(Sources.ConfigBuilder), anyOrNull(), any()) }
     }
 
+    private fun source(lifetimeHours: MutableStateFlow<Int> = MutableStateFlow(0)): BgSource =
+        mock<BgSource>().also { whenever(it.sensorLifetimeHours).thenReturn(lifetimeHours) }
+
     /** Selecting the source that is already active changes nothing. */
     @Test
     fun theSameBgSourceKeepsTheCalibrations() {
         whenever(config.AAPSCLIENT).thenReturn(false)
-        val source: BgSource = mock()
-        bgSourceSwitch(before = source, after = source)
+        val same = source()
+        bgSourceSwitch(before = same, after = same)
 
         sut.performPluginSwitch(sens2, true, PluginType.BGSOURCE)
 
@@ -147,7 +151,7 @@ internal class ConfigBuilderImplTest {
     /** The calibrations belong to the master's source. A client only receives them, invalid or not, through Nightscout. */
     @Test
     fun aClientDoesNotResetCalibrations() {
-        bgSourceSwitch(before = mock(), after = mock())
+        bgSourceSwitch(before = source(), after = source())
 
         sut.performPluginSwitch(sens2, true, PluginType.BGSOURCE)
 
@@ -160,20 +164,38 @@ internal class ConfigBuilderImplTest {
     @Test
     fun aBgSourceSwitchTakesTheNewSourcesSensorLifetime() {
         whenever(config.AAPSCLIENT).thenReturn(false)
-        val knowsItsSensor: BgSource = mock()
-        whenever(knowsItsSensor.sensorLifetimeHours).thenReturn(365 * 24)
-        bgSourceSwitch(before = mock(), after = knowsItsSensor)
+        bgSourceSwitch(before = source(), after = source(MutableStateFlow(365 * 24)))
 
         sut.performPluginSwitch(sens2, true, PluginType.BGSOURCE)
 
-        verify(preferences).put(IntNonKey.SensorLifetimeHours, 365 * 24)
+        verify(preferences, atLeastOnce()).put(IntNonKey.SensorLifetimeHours, 365 * 24)
+    }
+
+    /** A driver learns the lifetime only when it reads the sensor. An unknown one later keeps it: the age is still of that sensor. */
+    @Test
+    fun aLifetimeTheSourceLearnsLaterIsKept() {
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        val before = MutableStateFlow(0)
+        val lifetime = MutableStateFlow(0)
+        bgSourceSwitch(before = source(before), after = source(lifetime))
+        sut.performPluginSwitch(sens2, true, PluginType.BGSOURCE)
+        verify(preferences).put(IntNonKey.SensorLifetimeHours, 0)
+
+        lifetime.value = 14 * 24
+        verify(preferences, timeout(2_000)).put(IntNonKey.SensorLifetimeHours, 14 * 24)
+
+        lifetime.value = 0
+        // The source before is not heard any more.
+        before.value = 365 * 24
+        verify(preferences, after(300).times(1)).put(IntNonKey.SensorLifetimeHours, 0)
+        verify(preferences, never()).put(IntNonKey.SensorLifetimeHours, 365 * 24)
     }
 
     /** A source that does not know its sensor clears the lifetime: the user's own limits apply again. */
     @Test
     fun aSourceThatDoesNotKnowItsSensorClearsTheLifetime() {
         whenever(config.AAPSCLIENT).thenReturn(false)
-        bgSourceSwitch(before = mock(), after = mock())
+        bgSourceSwitch(before = source(), after = source())
 
         sut.performPluginSwitch(sens2, true, PluginType.BGSOURCE)
 
@@ -183,7 +205,7 @@ internal class ConfigBuilderImplTest {
     /** The lifetime is the master's: a client gets it with the synced settings and never writes it. */
     @Test
     fun aClientDoesNotWriteTheSensorLifetime() {
-        bgSourceSwitch(before = mock(), after = mock())
+        bgSourceSwitch(before = source(), after = source())
 
         sut.performPluginSwitch(sens2, true, PluginType.BGSOURCE)
 

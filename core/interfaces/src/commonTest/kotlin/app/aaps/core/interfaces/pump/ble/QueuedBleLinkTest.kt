@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.pump.ble
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -15,6 +16,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class QueuedBleLinkTest {
 
     private val service = BleUuid.of("fff0")
@@ -51,6 +53,19 @@ class QueuedBleLinkTest {
         link.writeDone(writeOnly, BleFailure(BleFailure.Kind.REFUSED, platformStatus = 133))
         assertEquals(133, assertIs<BleResult.Failed>(failed.await()).failure.platformStatus)
         assertEquals(LinkState.Up, link.state.value)
+    }
+
+    @Test
+    fun anUnsubscribeIsOkOnlyWhenTheDeviceConfirmsIt() = runTest {
+        val off = async { link.unsubscribe(notifyOnly) }
+        runCurrent()
+        assertEquals(listOf<CharacteristicId?>(notifyOnly), port.unsubscribed)
+        assertTrue(off.isActive, "not confirmed yet")
+
+        link.subscribeDone(notifyOnly, null)
+
+        assertIs<BleResult.Ok<Unit>>(off.await())
+        assertEquals(BleFailure.Kind.NOT_SUPPORTED, assertIs<BleResult.Failed>(link.unsubscribe(missing)).failure.kind)
     }
 
     @Test
@@ -229,6 +244,7 @@ class QueuedBleLinkTest {
     private class RecordingPort : BleLinkPort {
 
         val started = mutableListOf<Started>()
+        val unsubscribed = mutableListOf<CharacteristicId?>()
         var startResult = true
         var released = 0
 
@@ -244,6 +260,11 @@ class QueuedBleLinkTest {
 
         override fun startSubscribe(characteristic: CharacteristicId, kind: Subscription): Boolean {
             started += Started(characteristic, kind = kind)
+            return startResult
+        }
+
+        override fun startUnsubscribe(characteristic: CharacteristicId): Boolean {
+            unsubscribed += characteristic
             return startResult
         }
 

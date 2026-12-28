@@ -40,7 +40,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
-class CarelevoPatchSafetyCheckViewModel @Inject constructor(
+@Inject
+class CarelevoPatchSafetyCheckViewModel(
     private val aapsLogger: AAPSLogger,
     private val carelevoPatch: CarelevoPatch,
     private val commandQueue: CommandQueue,

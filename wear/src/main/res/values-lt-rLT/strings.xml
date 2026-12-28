@@ -254,6 +254,16 @@
     <string name="complication_bg_graph">KG grafikas</string>
     <string name="complication_cwf_image">Pasirinktinis ciferblatas</string>
     <string name="complication_cwf_ambient_bg">Gliukozės rodymas pasirinktinio ciferblato budėjimo režime</string>
+    <string name="complication_glucose_circle">Glikemijos apskritimas</string>
+    <string name="complication_glucose_circle_ambient">Glikemijos rodymas glikemijos apskritimo budėjimo režime</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">prieš %1$s</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">Ciklas didina insulino tiekimą: %1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">Ciklas mažina insulino tiekimą: %1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">Insulino tiekimas nekeičiamas: %1$s</string>
+    <string name="complication_insulin_now">Insulinas dabar</string>
     <string name="complication_cwf_ambient_status">Pasirinktinio ciferblato būsena budėjimo režime</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">Pasirinktinio ciferblato fonas</string>
@@ -271,6 +281,8 @@
     <string name="complication_iob_icon">AIO ikonėlė</string>
     <string name="complication_iob_detailed">AIO detaliai</string>
     <string name="complication_uploader_phone_battery">Telefono baterija</string>
+    <string name="complication_reservoir">Rezervuaras</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">Rezervuaras %1$s</string>
     <string name="running_mode_resume">Atnaujinti ciklą</string>
     <string name="running_mode_reconnect">Iš naujo prijungti pompą</string>
     <string name="label_running_mode_title">Veikimo režimas</string>
@@ -284,6 +296,7 @@
     <string name="title_activity_disconnect_pump">Atjungti pompą</string>
     <string name="title_activity_suspend_loop">Sustabdyti ciklą</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s vėliau</string>
     <string name="wizard_carbs_type">Maisto tipas</string>
     <string name="wizard_carbs_type_bread">Duona</string>
     <string name="wizard_carbs_type_cake">Pyragas</string>

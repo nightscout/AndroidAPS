@@ -189,7 +189,7 @@ class CompactHeaderFitTest {
                 .fetchSemanticsNodes()
                 .flatMap { node ->
                     val results = mutableListOf<TextLayoutResult>()
-                    node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+                    val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
                     results.mapNotNull { result ->
                         val text = result.layoutInput.text.text
                         val full = fullWidths[text]

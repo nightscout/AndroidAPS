@@ -133,7 +133,9 @@ jobs:
             # build would read as green. CircleCI already defaults to `bash -eo pipefail`; this does
             # not rely on that staying true.
             set -o pipefail
+            # 12 workers here, not the 6 of gradle.properties: this step has the whole machine.
             $COMPILE_PIN ./gradlew \
+            -Dorg.gradle.workers.max=12 \
             -Dorg.gradle.jvmargs="-Xmx8g -XX:+UseParallelGC -Xss4m" \
             -Dkotlin.daemon.jvm.options="-Xmx6g,-Xlog:gc:file=/tmp/kotlin-daemon-gc.log" \
             -Dorg.gradle.daemon=true \
@@ -520,7 +522,7 @@ jobs:
           command: |
             export ANDROID_SDK_ROOT=/usr/lib/android-sdk
             export ANDROID_HOME=/usr/lib/android-sdk
-            ./gradlew --stacktrace jacocoAllDebugReport
+            ./gradlew --stacktrace -Dorg.gradle.workers.max=12 jacocoAllDebugReport
 
       - run:
           name: Save test results

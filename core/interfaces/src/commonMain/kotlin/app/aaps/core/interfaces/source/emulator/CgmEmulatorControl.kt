@@ -31,6 +31,12 @@ interface CgmEmulatorControl {
     /** While true, the transmitter cannot be reached: a link that is up is lost, and a connect never comes up. */
     fun setOutOfRange(outOfRange: Boolean): Boolean
 
+    /**
+     * The phone's Bluetooth is switched on or off. Off ends the link, and every scan and connect fails. The transmitter
+     * takes its readings all the same.
+     */
+    fun setBluetoothOn(on: Boolean): Boolean
+
     /** The transmitter gets the next [request] and does what it asks, and its answer is lost. */
     fun loseAnswer(request: EmulatedCgmRequest): Boolean
 

@@ -19,3 +19,11 @@ internal fun ActivateStepPreviewComplete() {
         ActivateStepContent(state = ActivateState.COMPLETE, reservoirLevel = 200.0, onComplete = {}, onCancel = {})
     }
 }
+
+@Preview(showBackground = true, name = "Activate - Complete, patch stopped")
+@Composable
+internal fun ActivateStepPreviewCompleteStopped() {
+    MaterialTheme {
+        ActivateStepContent(state = ActivateState.COMPLETE, reservoirLevel = 200.0, stoppedReason = "daily max suspended", onComplete = {}, onCancel = {})
+    }
+}

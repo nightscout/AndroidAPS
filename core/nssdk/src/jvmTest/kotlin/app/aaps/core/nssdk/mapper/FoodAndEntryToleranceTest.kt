@@ -150,7 +150,7 @@ class FoodAndEntryToleranceTest {
     fun `a value that is not a number is still refused`() {
         val json = """{"type":"food","name":"Apple","portion":100.0,"carbs":"a lot","unit":"g"}"""
 
-        assertThrows<SerializationException> { nsSdkJson.decodeFromString(RemoteFood.serializer(), json) }
+        assertThrows<SerializationException> { val _ = nsSdkJson.decodeFromString(RemoteFood.serializer(), json) }
     }
 
     // ---------------------------------------------------------------- entries

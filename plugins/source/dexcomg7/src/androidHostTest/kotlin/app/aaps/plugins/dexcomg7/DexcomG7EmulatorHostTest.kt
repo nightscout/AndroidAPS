@@ -3,6 +3,7 @@ package app.aaps.plugins.dexcomg7
 import android.content.Context
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
 import app.aaps.plugins.dexcomg7.driver.identity.G7Gs1ApplicatorParser
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
@@ -23,7 +24,7 @@ class DexcomG7EmulatorHostTest : TestBase() {
 
     private val files = mutableMapOf<String, SharedPreferencesMock>()
 
-    private fun host() = DexcomG7AndroidHost(context, config) { error("the log is not read here") }
+    private fun host() = DexcomG7AndroidHost(context, config, { EmulatedBleCentral() }) { error("the log is not read here") }
 
     @BeforeEach
     fun setup() {

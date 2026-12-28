@@ -338,6 +338,10 @@ interface Alerts {
      * kind set to Vibrate rings; where the phone cannot vibrate it plays the sound. Nothing is played while an alarm
      * is sounding: a test must never stop a real one.
      *
+     * A CRITICAL test also shows as an alarm does: a notification on this phone ([AlertPlatform.showTest]) and the
+     * alarm on the watch, so the user sees that it gets there. An answer on the watch ([silence] or [dismiss] with
+     * [TEST_KEY]) ends the test. A new test ends the one before.
+     *
      * @return false when nothing was played because an alarm is sounding
      */
     fun test(kind: AlertKind, severity: AlertSeverity, vibrate: Boolean = false): Boolean
@@ -354,6 +358,13 @@ interface Alerts {
      * active. For a raiser that extends a silence itself, as the BG alarms' smart silence does.
      */
     fun silencedUntil(source: String, key: String): Long
+
+    /**
+     * The line that says until when the active alert of [source] and [key] is silenced, as "Silenced until 01:25", or null
+     * when it is not silenced or not active. Its card and its alarm screen show it: a silenced alert keeps its card while it
+     * lasts, and without the line the user could not see that the silence holds (a tester, 2026-12-24).
+     */
+    fun silenceNote(source: String, key: String): String? = null
 
     /**
      * The alert whose card is ringing now, or null.
@@ -474,6 +485,9 @@ interface Alerts {
         /** How long [test] plays an alarm sound. */
         const val TEST_SECONDS = 5
 
+        /** The key of a [test], on this phone and on the watch. No alert of a raiser has it. */
+        const val TEST_KEY = "test"
+
         /**
          * The usual time of an alert: how long it is quiet after a Dismiss or a swipe. When it ends and the alert is still
          * active, it rings again (decided 2026-11-19).
@@ -531,6 +545,13 @@ interface AlertPlatform {
      * [breakThroughDnd]: it sounds in Do Not Disturb whatever the override says, for a test the user asked for.
      */
     fun chime(alert: Alert, sound: AlarmSound, ringtoneUri: String? = null, vibrateOnly: Boolean = false, breakThroughDnd: Boolean = false)
+
+    /**
+     * The test of a CRITICAL alert ([Alerts.test]): show [alert] as the system notification of an alarm, with no
+     * sound and no buttons, so the test looks as the alarm will. The alarm player plays the sound. [withdrawn] takes it
+     * back. Nothing to do where an alarm has no system notification of its own while the app is open (iOS, the desktop).
+     */
+    fun showTest(alert: Alert) = Unit
 
     /**
      * The alert is silenced until [until] (epoch ms). The core rings it again itself when the time comes, but only

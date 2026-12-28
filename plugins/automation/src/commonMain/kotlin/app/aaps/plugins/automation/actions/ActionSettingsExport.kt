@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.maintenance.ExportResult
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -64,6 +65,7 @@ class ActionSettingsExport(
         var exportResultComment: TextRef        // Comment text set in code
         var exportResultLevel: NotificationLevel // Level for user notification when done
         var announceAlert = false      // Also post an announcement (NS)
+        var exported = false           // A backup reached every place the user chose
 
         if (exportPasswordDataStore.exportPasswordStoreEnabled()) {
 
@@ -87,13 +89,16 @@ class ActionSettingsExport(
                     exportResultLevel = NotificationLevel.INFO // INFO -> e.g. color GREEN
                 }
                 // Execute settings export, then notify user
-                if (!importExportPrefs.exportSharedPreferencesNonInteractive(password)) {
+                val failure = failureMessage(importExportPrefs.exportSharedPreferencesNonInteractive(password))
+                if (failure != null) {
                     // :-( Export failed (see logfile!?)
                     aapsLogger.error(LTag.AUTOMATION, "ERROR: exportSharedPreferencesNonInteractive() failed to export settings")
                     exportResultComment = CoreUiStrings.export_failed
-                    exportResultMessage = rh.gs(CoreUiStrings.export_result_message_failed)
+                    exportResultMessage = failure
                     exportResultLevel = NotificationLevel.IMPORTANT // URGENT -> e.g. color RED
                     announceAlert = true
+                } else {
+                    exported = true
                 }
             } else {
                 // No password or was expired and needs re-entering by user
@@ -142,7 +147,23 @@ class ActionSettingsExport(
         }
 
         rxBus.send(EventRefreshOverview("ActionSettingsExport"))
-        return pumpEnactResultProvider().success(true).comment(exportResultComment)
+        // Not success(true) always, as it was: the automation log showed a failed, expired or disabled
+        // export with the success mark (#5796).
+        return pumpEnactResultProvider().success(exported).comment(exportResultComment)
+    }
+
+    /**
+     * The message for an export that did not reach every place the user chose, or null when it did.
+     *
+     * It names the part that failed. "Settings export FAILED!" after the local file was written would
+     * send the user to look for a backup that they already have. When the user chose no place that
+     * could run, both results are null: nothing was exported, and that is a failure too.
+     */
+    private fun failureMessage(result: ExportResult): String? = when {
+        result.localSuccess == true && result.cloudSuccess == false  -> rh.gs(CoreUiStrings.export_result_message_cloud_failed)
+        result.localSuccess == false && result.cloudSuccess == true  -> rh.gs(CoreUiStrings.export_result_message_local_failed)
+        result.localSuccess != true && result.cloudSuccess != true   -> rh.gs(CoreUiStrings.export_result_message_failed)
+        else                                                         -> null
     }
 
     override fun toJSON(): String {

@@ -14,7 +14,8 @@ import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.Utils
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
@@ -619,7 +620,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
             val minute = data[10].toInt() and 0xFF
             val second = data[11].toInt() and 0xFF
             val ldt = LocalDateTime(year, month, day, hour, minute, second)
-            state.pumpTimeMillis = ldt.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            state.pumpTimeMillis = ldt.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
             // From now on the pump logs its entries in the time it was given.
             stateLock.withLock { state.clockOffsetMs = state.pumpTimeMillis - now() }
         }
@@ -940,7 +941,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     private fun basalSpeed(at: Long = now()): Int = when {
         state.runningMode != RUNNING_MODE_RUNNING           -> 0
         state.isTempBasalRunning && at < tempBasalEnd()     -> (state.tempBasalStep / TEMP_BASAL_STEPS_PER_UNIT / SPEED_UNITS_PER_STEP).roundToInt()
-        else                                                -> state.basalRates[Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZone.currentSystemDefault()).hour]
+        else                                                -> state.basalRates[Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).hour]
     }
 
     /** UNVERIFIED: that a status entry during an extended bolus, for a basal change, has its speed too. */

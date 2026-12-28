@@ -15,7 +15,7 @@ import app.aaps.core.interfaces.notifications.IosNotificationDelegate
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.implementation.lifecycle.IosBackgroundTime
+import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
 import app.aaps.implementation.lifecycle.observeAppForeground
 import app.aaps.implementation.ui.UiInteractionImpl
 import dev.zacsweers.metro.AppScope

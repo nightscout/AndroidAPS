@@ -115,7 +115,7 @@ class IosSystemNotificationPlatform(
     /**
      * iOS shows every notification, unlike Android.
      *
-     * `AlertUrgentAsAndroidNotification` is not consulted, and that is deliberate: it decides whether
+     * `AlertCardsInNotificationBar` is not consulted, and that is deliberate: it decides whether
      * AAPS raises an OS notification at all, and on iOS that choice belongs to the user in Settings.
      * The key says so itself now - it is marked Android only.
      *

@@ -34,7 +34,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -245,7 +246,7 @@ class UploadChunk(
     private val basalSegmentFallbackStep = T.mins(1).msecs()
 
     private fun secondsFromMidnight(timestamp: Long): Int {
-        val localDateTime = Instant.fromEpochMilliseconds(timestamp).toLocalDateTime(TimeZone.currentSystemDefault())
+        val localDateTime = Instant.fromEpochMilliseconds(timestamp).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         return localDateTime.hour * 3600 + localDateTime.minute * 60 + localDateTime.second
     }
 
@@ -257,11 +258,11 @@ class UploadChunk(
     private fun nextBasalBlockBoundary(timestamp: Long, profile: Profile): Long? {
         val seconds = secondsFromMidnight(timestamp)
         val nextSeconds = profile.getBasalValues().map { it.timeAsSeconds }.filter { it > seconds }.minOrNull() ?: 86_400
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         val date = Instant.fromEpochMilliseconds(timestamp).toLocalDateTime(zone).date
         val boundary =
             if (nextSeconds >= 86_400) date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
-            else LocalDateTime(date, LocalTime(nextSeconds / 3600, nextSeconds % 3600 / 60, nextSeconds % 60)).toInstant(zone)
+            else LocalDateTime(date, LocalTime(nextSeconds / 3600, nextSeconds % 3600 / 60, nextSeconds % 60)).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
         return boundary.toEpochMilliseconds().takeIf { it > timestamp }
     }
 

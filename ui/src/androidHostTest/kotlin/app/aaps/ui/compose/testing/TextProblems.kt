@@ -25,7 +25,7 @@ internal fun SemanticsNodeInteractionsProvider.textProblems(where: String, allow
         .fetchSemanticsNodes()
         .flatMap { node ->
             val results = mutableListOf<TextLayoutResult>()
-            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+            val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
             val shown = node.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
             results.mapNotNull { result ->
                 textProblemOf(result, allowEllipsis)?.let { "$where: \"${shown.ifEmpty { result.layoutInput.text.text }}\" $it" }

@@ -18,7 +18,7 @@ import jamorham.keks.crypto.KeksSecurityException
  * Pump loop mirrors Ob1 `Ob1G5StateMachine.doNext` + Juggluco reconnect short-auth:
  * - Install the user's certificate parts ([G7PairingCerts]) + optional saved shared key (persistence channel 2)
  * - When bonded + saved key, libkeks skips Round1–3 (`aNext` → RequestAuth)
- * - Bond via [G7GattClient.awaitBondComplete] (CCCD teardown while BONDING)
+ * - Bond via [G7GattClient.bond] (the login notifications are off while the phone bonds)
  * - Success only when Ob1 would enter GET_DATA (`aNext` length==1)
  *
  * Juggluco recovery (ChallengeReply): if AuthStatus `authenticated != 1`, wipe persisted key
@@ -35,13 +35,12 @@ import jamorham.keks.crypto.KeksSecurityException
  * nothing changed there.
  *
  * The sensor asks for a bond in the middle of an **unbonded** four-digit pairing, and
- * `requestAndroidBond` answers it through [G7GattClient.createBond] and
- * [G7GattClient.awaitBondComplete]. On platforms without a pairing API the GATT client may
- * return true there and let the OS pair on the next encrypted operation. A reconnect with a saved
- * shared key does not pass through `requestAndroidBond` at all.
+ * `requestAndroidBond` answers it through [G7GattClient.bond]. A platform without a pairing API returns true there and
+ * pairs on the next encrypted operation. A reconnect with a saved shared key does not pass through
+ * `requestAndroidBond` at all.
  *
- * ⚠️ ASYNC IMPACT: blocks caller (bleExecutor) on [G7GattClient.awaitKeksNotify] and
- * [G7GattClient.awaitBondComplete]. Do not call from main.
+ * ⚠️ ASYNC IMPACT: blocks caller (bleExecutor) on [G7GattClient.awaitKeksNotify] and [G7GattClient.bond]. Do not call
+ * from main.
  */
 class G7SessionAuthKeks(
     private val gatt: G7GattClient,
@@ -338,14 +337,9 @@ class G7SessionAuthKeks(
     private fun requestAndroidBond(): Boolean {
         if (gatt.isBonded()) return true
         return try {
-            if (!gatt.createBond()) {
-                G7Log.e("${G7LogMarkers.ERROR}: createBond returned false")
-                return false
-            }
-            // Juggluco: BroadcastReceiver + CCCD teardown/restore (not a bare isBonded poll).
-            gatt.awaitBondComplete(bondWaitMs)
+            gatt.bond(bondWaitMs)
         } catch (t: Throwable) {
-            G7Log.e("${G7LogMarkers.ERROR}: createBond ${t.message}", t)
+            G7Log.e("${G7LogMarkers.ERROR}: bond ${t.message}", t)
             false
         }
     }

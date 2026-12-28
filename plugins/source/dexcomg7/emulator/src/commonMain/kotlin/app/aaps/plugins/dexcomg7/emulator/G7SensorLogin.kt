@@ -20,7 +20,12 @@ import kotlin.random.Random
  *
  * The sensor does not check the certificates and the signature: it takes the made-up ones of [MadeUpG7Certs].
  */
-internal class G7SensorLogin(private val sensor: G7EmulatedSensor, private val phone: G7LinkPhone) {
+internal class G7SensorLogin(
+    private val sensor: G7EmulatedSensor,
+    private val phone: G7LinkPhone,
+    /** Closes the link from the sensor's side. */
+    private val closeLink: () -> Unit,
+) {
 
     /** The phone is logged in. */
     var done: Boolean = false
@@ -102,6 +107,9 @@ internal class G7SensorLogin(private val sensor: G7EmulatedSensor, private val p
     private fun onToken(payload: ByteArray) {
         if (payload.size < 10) return
         slot = payload[9].toInt()
+        // Seen on real sensors (see G7EmulatedSensor.refusesSlot): the whole key exchange runs, and about 0.1 s after
+        // this request the sensor closes the link, with no answer and no AuthStatus.
+        if (sensor.refusesSlot(slot)) return closeLink()
         key = if (received.isNotEmpty()) {
             if (!takeRound(3)) return
             Calc.getShortSharedKey(exchange) ?: return

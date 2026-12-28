@@ -3,8 +3,7 @@ package app.aaps.plugins.dexcomg7.driver.gatt
 /**
  * Dex family GATT UUIDs used by xDrip Direct / Ob1 path.
  *
- * They are kept as text, not as a platform UUID type. The text is the protocol, so it lives here
- * and the platform turns it into its own type once - see `G7GattUuids` on Android.
+ * Kept as text. [G7CentralGattClient] and the scanner make a `BleUuid` of the ones they use.
  *
  * Provenance: NightscoutFoundation/xDrip `BluetoothServices.java`
  * at pin `1e86d9a2a52577ed2c30fbf7b69d75fd56e6918f` (GPL-3.0).

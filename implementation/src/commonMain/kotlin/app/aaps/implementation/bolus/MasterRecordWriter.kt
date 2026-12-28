@@ -25,6 +25,7 @@ import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.calibration.AddEntryResult
 import app.aaps.core.interfaces.calibration.calibrationRange
 import app.aaps.core.interfaces.calibration.isCalibrationPluginActive
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -34,6 +35,10 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.PromotionResult
+import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
@@ -42,13 +47,18 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.extensions.friendlyDescription
 import app.aaps.core.ui.extensions.toStringFull
+import app.aaps.implementation.ImplementationStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
- * The batch actions that change stored records without a pump command: removing records and adding a calibration.
+ * The batch actions that change stored records without a pump command: removing records, adding a calibration, and the
+ * switch to the second CGM sensor, which is a sensor change.
  *
  * Only the master runs this, for its own screens and for every paired client, so the records the loop uses change
  * only on the device that doses. A client never removes anything itself: the master's change comes back to it
@@ -508,6 +518,48 @@ class MasterRecordWriter(
             profileUtil.fromMgdlToStringWithUnits(profileUtil.convertToMgdl(range.endInclusive, units))
         )
     }
+
+    // ----- Switch to the second CGM sensor -----
+
+    /**
+     * What the switch would do now: the BG source's text to confirm, or [refusal], why it cannot be done. [allowEarly] says
+     * that the user is warned of a switch before the sensor is ready. With a sensor in use that is out it stays false: if
+     * that sensor reads again before the user confirms, the normal rules hold.
+     */
+    data class SecondSensorSwitchPlan(val lines: List<ConfirmationLine>, val allowEarly: Boolean, val refusal: String?)
+
+    /** Ask the master's BG source whether and how it can switch to its second sensor now. It changes nothing. */
+    suspend fun planSecondSensorSwitch(): SecondSensorSwitchPlan {
+        val bgSource = secondSensorSource() ?: return SecondSensorSwitchPlan(emptyList(), allowEarly = false, refusal = rh.gs(ImplementationStrings.second_sensor_switch_none))
+        return when (val preview = bgSource.previewSwitch()) {
+            is SwitchPreview.Offered -> SecondSensorSwitchPlan(preview.confirmation, allowEarly = preview.offer == CgmSecondSensor.SwitchOffer.EARLY, refusal = null)
+            is SwitchPreview.Refused -> SecondSensorSwitchPlan(emptyList(), allowEarly = false, refusal = bgSource.switchResultText(PromotionResult.Rejected(preview.reason)))
+        }
+    }
+
+    /**
+     * The loop uses the second sensor from now on. The source checks its rules again, because time has passed since the
+     * prepare; a refusal goes to [onError] so the user is told. The source stores the sensor change.
+     *
+     * It is not cancelled with the caller: a screen that closes meanwhile must not leave the exchange half done.
+     */
+    suspend fun switchToSecondSensor(allowEarly: Boolean, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
+        val bgSource = secondSensorSource() ?: return onError(MasterActionExecutor.Failure(rh.gs(ImplementationStrings.second_sensor_switch_none)))
+        val result = try {
+            withContext(NonCancellable + aapsIoDispatcher) { bgSource.promoteStagingToProduction(allowEarly) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The source did not say what happened, so the user is sent to check, not told that nothing was done.
+            aapsLogger.error(LTag.BGSOURCE, "The switch to the second CGM sensor threw", e)
+            return onError(MasterActionExecutor.Failure(rh.gs(ImplementationStrings.second_sensor_switch_error)))
+        }
+        aapsLogger.info(LTag.BGSOURCE, "Switch to the second CGM sensor asked by $source early=$allowEarly: $result")
+        if (result != PromotionResult.Ok)
+            onError(MasterActionExecutor.Failure(bgSource.switchResultText(result), partial = result is PromotionResult.OkFollowUpFailed))
+    }
+
+    private fun secondSensorSource(): CgmSecondSensorSwitch? = activePlugin.activeBgSourceOrNull() as? CgmSecondSensorSwitch
 
     private fun refuseCalibration(message: String, value: ValueWithUnit, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
         uel.log(action = Action.CALIBRATION, source = source, note = "rejected: $message", value = value)

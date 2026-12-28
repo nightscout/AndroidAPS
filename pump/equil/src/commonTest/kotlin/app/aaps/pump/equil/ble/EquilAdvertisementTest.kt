@@ -9,6 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 
 /** The pump's state from an Equil advertisement, in each form a real phone gave it. */
@@ -55,10 +57,10 @@ class EquilAdvertisementTest {
     /** A Pixel, 2026-12-12 14:45:10 by the phone: the pump clock says 14:45:00. */
     @Test
     fun theStateHasThePumpClock() {
-        val zone = TimeZone.of("Europe/Prague")
+        val zone = TimeZoneContext.System.get("Europe/Prague")
         val status = Utils.hexStringToBytes("1A0C0C0E2D0045A8F8000000108004000000000A")
 
-        assertEquals(LocalDateTime(2026, 12, 12, 14, 45, 0).toInstant(zone).toEpochMilliseconds(), EquilAdvertisement.clockOf(status, zone))
+        assertEquals(LocalDateTime(2026, 12, 12, 14, 45, 0).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(), EquilAdvertisement.clockOf(status, zone))
     }
 
     /** No date, as an emulator that sends zeros: no clock. */

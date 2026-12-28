@@ -3,6 +3,7 @@ package app.aaps.pump.carelevo.ble.commands
 import app.aaps.pump.carelevo.ble.BleCommand
 import app.aaps.pump.carelevo.ble.BleMultiCommand
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -22,7 +23,7 @@ internal fun encodeSetTime(
     volume: Int,
     aidMode: Int,
     dateTime: Instant,
-    zone: TimeZone = TimeZone.currentSystemDefault()
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone()
 ): ByteArray {
     require(volume in VOLUME_RANGE) { "volume out of range $VOLUME_RANGE" }
     val local = dateTime.toLocalDateTime(zone)

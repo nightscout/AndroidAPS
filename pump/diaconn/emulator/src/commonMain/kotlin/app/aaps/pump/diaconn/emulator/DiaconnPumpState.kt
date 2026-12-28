@@ -1,6 +1,7 @@
 package app.aaps.pump.diaconn.emulator
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -176,7 +177,7 @@ class DiaconnPumpState {
          */
         fun newPump(): DiaconnPumpState = DiaconnPumpState().apply {
             // The wall clock of the pump, written as if it were UTC (see DiaconnLog)
-            val clock = Instant.fromEpochMilliseconds(poweredOnAt / 1000 * 1000).toLocalDateTime(TimeZone.currentSystemDefault())
+            val clock = Instant.fromEpochMilliseconds(poweredOnAt / 1000 * 1000).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             val record = DiaconnLog.record(clock.toInstant(TimeZone.UTC).epochSeconds, DiaconnLog.RESET_SYS) {
                 u8(battery).u8(RESET_BEFORE_SHIPMENT).u16(0).u16(0)
             }

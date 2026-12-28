@@ -27,9 +27,12 @@ import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.OmnipodEros
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -156,16 +159,17 @@ class OmnipodErosPumpPlugin(
     notificationManager: NotificationManager,
     private val erosHistoryDatabase: ErosHistoryDatabase,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
-    private val protectionCheck: app.aaps.core.interfaces.protection.ProtectionCheck,
+    private val protectionCheck: ProtectionCheck,
     private val blePreCheck: BlePreCheck
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .composeContent { _ ->
+        .composeContent { plugin ->
             OmnipodErosComposeContent(
                 pluginName = rh.gs(R.string.omnipod_eros_name),
                 protectionCheck = protectionCheck,
-                blePreCheck = blePreCheck
+                blePreCheck = blePreCheck,
+                pendingPatchChange = (plugin as OmnipodErosPumpPlugin).pendingPatchChange
             )
         }
         .icon(IcPluginOmnipod)
@@ -173,7 +177,11 @@ class OmnipodErosPumpPlugin(
         .description(TextRef.AndroidRes(R.string.omnipod_eros_pump_description)),
     ownPreferences = ErosBooleanPreferenceKey.entries + ErosLongNonPreferenceKey.entries + ErosStringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump, RileyLinkPumpDevice, OmnipodEros, OwnDatabasePlugin {
+), Pump, RileyLinkPumpDevice, OmnipodEros, OwnDatabasePlugin, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     private var scope: CoroutineScope? = null
     private val displayConnectionMessages = false
@@ -295,10 +303,10 @@ class OmnipodErosPumpPlugin(
             preferences.observe(RileylinkBooleanPreferenceKey.ShowReportedBatteryLevel).drop(1).map {},
             preferences.observe(ErosBooleanPreferenceKey.BatteryChangeLogging).drop(1).map {},
             preferences.observe(ErosBooleanPreferenceKey.TimeChangeEnabled).drop(1).map {},
-            preferences.observe(OmnipodBooleanPreferenceKey.SoundUncertainBolusNotification).drop(1).map {},
-            preferences.observe(OmnipodBooleanPreferenceKey.SoundUncertainSmbNotification).drop(1).map {},
-            preferences.observe(OmnipodBooleanPreferenceKey.SoundUncertainTbrNotification).drop(1).map {},
-            preferences.observe(OmnipodBooleanPreferenceKey.AutomaticallyAcknowledgeAlerts).drop(1).map {},
+            preferences.observe(ErosBooleanPreferenceKey.SoundUncertainBolusNotification).drop(1).map {},
+            preferences.observe(ErosBooleanPreferenceKey.SoundUncertainSmbNotification).drop(1).map {},
+            preferences.observe(ErosBooleanPreferenceKey.SoundUncertainTbrNotification).drop(1).map {},
+            preferences.observe(ErosBooleanPreferenceKey.AutomaticallyAcknowledgeAlerts).drop(1).map {},
         ).collectResilient(newScope, aapsLogger, LTag.PUMP) { aapsOmnipodErosManager.reloadSettings() }
         merge(
             preferences.observe(OmnipodBooleanPreferenceKey.ExpirationReminder).drop(1).map {},
@@ -379,7 +387,7 @@ class OmnipodErosPumpPlugin(
             val activeAlerts = podStateManager.activeAlerts
             if (activeAlerts.size() > 0) {
                 val alerts = TextUtils.join(", ", aapsOmnipodUtil.getTranslatedActiveAlerts(podStateManager))
-                val notificationText = rh.gq(app.aaps.pump.omnipod.common.R.plurals.omnipod_common_pod_alerts, activeAlerts.size(), alerts)
+                val notificationText = rh.gq(R.plurals.omnipod_eros_pod_alerts, activeAlerts.size(), alerts)
                 notificationManager.post(NotificationId.OMNIPOD_POD_ALERTS, notificationText)
                 runBlocking { pumpSync.insertAnnouncement(notificationText, null, PumpType.OMNIPOD_EROS, serialNumber()) }
 
@@ -424,17 +432,17 @@ class OmnipodErosPumpPlugin(
     private fun updatePodWarningNotifications() {
         if (System.currentTimeMillis() > this.nextPodWarningCheck) {
             if (!podStateManager.isPodRunning) {
-                notificationManager.post(NotificationId.OMNIPOD_POD_NOT_ATTACHED, TextRef.AndroidRes(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_pod_not_attached))
+                notificationManager.post(NotificationId.OMNIPOD_POD_NOT_ATTACHED, TextRef.AndroidRes(R.string.omnipod_eros_error_pod_not_attached))
             } else {
                 notificationManager.dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
 
                 if (podStateManager.isSuspended) {
-                    notificationManager.post(NotificationId.OMNIPOD_POD_SUSPENDED, TextRef.AndroidRes(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_pod_suspended))
+                    notificationManager.post(NotificationId.OMNIPOD_POD_SUSPENDED, TextRef.AndroidRes(R.string.omnipod_eros_error_pod_suspended))
                 } else {
                     notificationManager.dismiss(NotificationId.OMNIPOD_POD_SUSPENDED)
 
                     if (podStateManager.timeDeviatesMoreThan(OmnipodConstants.TIME_DEVIATION_THRESHOLD)) {
-                        notificationManager.post(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC, TextRef.AndroidRes(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_time_out_of_sync))
+                        notificationManager.post(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC, TextRef.AndroidRes(R.string.omnipod_eros_error_time_out_of_sync))
                     } else {
                         notificationManager.dismiss(NotificationId.OMNIPOD_TIME_OUT_OF_SYNC)
                     }
@@ -707,7 +715,7 @@ class OmnipodErosPumpPlugin(
 
             notificationManager.post(
                 NotificationId.OMNIPOD_POD_ALERTS_UPDATED,
-                TextRef.AndroidRes(app.aaps.pump.omnipod.common.R.string.omnipod_common_confirmation_expiration_alerts_updated),
+                TextRef.AndroidRes(R.string.omnipod_eros_confirmation_expiration_alerts_updated),
                 validMinutes = 60)
         } else {
             aapsLogger.warn(LTag.PUMP, "Failed to configure alerts in Pod")
@@ -856,7 +864,7 @@ class OmnipodErosPumpPlugin(
             }
             if (!success) {
                 aapsLogger.warn(LTag.PUMP, "Failed to retrieve Pod status on startup")
-                notificationManager.post(NotificationId.OMNIPOD_STARTUP_STATUS_REFRESH_FAILED, TextRef.AndroidRes(app.aaps.pump.omnipod.common.R.string.omnipod_common_error_failed_to_refresh_status_on_startup))
+                notificationManager.post(NotificationId.OMNIPOD_STARTUP_STATUS_REFRESH_FAILED, TextRef.AndroidRes(R.string.omnipod_eros_error_failed_to_refresh_status_on_startup))
             }
         } else {
             aapsLogger.debug(LTag.PUMP, "Not retrieving Pod status on startup: no Pod running")
@@ -966,23 +974,23 @@ class OmnipodErosPumpPlugin(
                     OmnipodIntPreferenceKey.ExpirationAlarmHours,
                     OmnipodBooleanPreferenceKey.LowReservoirAlert,
                     OmnipodIntPreferenceKey.LowReservoirAlertUnits,
-                    OmnipodBooleanPreferenceKey.AutomaticallyAcknowledgeAlerts
+                    ErosBooleanPreferenceKey.AutomaticallyAcknowledgeAlerts
                 )
             ),
             // Notifications subscreen
             PreferenceSubScreenDef(
                 key = "omnipod_eros_notifications",
-                titleResId = app.aaps.pump.omnipod.common.R.string.omnipod_common_preferences_category_notifications,
+                titleResId = R.string.omnipod_eros_preferences_category_notifications,
                 items = listOf(
-                    OmnipodBooleanPreferenceKey.SoundUncertainTbrNotification,
-                    OmnipodBooleanPreferenceKey.SoundUncertainSmbNotification,
-                    OmnipodBooleanPreferenceKey.SoundUncertainBolusNotification
+                    ErosBooleanPreferenceKey.SoundUncertainTbrNotification,
+                    ErosBooleanPreferenceKey.SoundUncertainSmbNotification,
+                    ErosBooleanPreferenceKey.SoundUncertainBolusNotification
                 )
             ),
             // Other subscreen
             PreferenceSubScreenDef(
                 key = "omnipod_eros_other",
-                titleResId = app.aaps.pump.omnipod.common.R.string.omnipod_common_preferences_category_other,
+                titleResId = R.string.omnipod_eros_preferences_category_other,
                 items = listOf(
                     ErosBooleanPreferenceKey.ShowSuspendDeliveryButton,
                     ErosBooleanPreferenceKey.ShowPulseLogButton,

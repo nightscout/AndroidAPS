@@ -418,7 +418,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                                         }
                                     )
                                 } catch (_: ActivityNotFoundException) {
-                                    runCatching {
+                                    val _ = runCatching {
                                         startActivity(
                                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                                 data = "package:$packageName".toUri()

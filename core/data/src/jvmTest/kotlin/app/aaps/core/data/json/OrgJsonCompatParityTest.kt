@@ -222,7 +222,7 @@ class OrgJsonCompatParityTest {
 
         var kotlinxThrew = false
         try {
-            Json.parseToJsonElement(malformed)
+            val _ = Json.parseToJsonElement(malformed)
         } catch (_: Exception) {
             kotlinxThrew = true
         }

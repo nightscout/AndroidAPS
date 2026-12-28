@@ -9,7 +9,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.format
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -19,7 +20,8 @@ import kotlin.time.Clock
 // a view model injects to have one owner. It is a stateless view over the app-scoped DAOs, so one
 // instance is also the only sensible number.
 @SingleIn(AppScope::class)
-class CarelevoConnectNewPatchUseCase @Inject constructor(
+@Inject
+class CarelevoConnectNewPatchUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository,
 ) {
 
@@ -35,7 +37,7 @@ class CarelevoConnectNewPatchUseCase @Inject constructor(
         modelName: String,
         request: CarelevoConnectNewPatchRequestModel
     ): Boolean {
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         val now = Clock.System.now().toLocalDateTime(zone)
         // To the minute, as the stored text has it, so the text and the millis name the same time.
         val bootMinute = LocalDateTime(now.date, LocalTime(now.hour, now.minute))
@@ -45,7 +47,7 @@ class CarelevoConnectNewPatchUseCase @Inject constructor(
                 manufactureNumber = serialNumber,
                 firmwareVersion = firmwareVersion,
                 bootDateTime = bootMinute.format(BOOT_DATE_TIME_FORMAT),
-                bootDateTimeUtcMillis = bootMinute.toInstant(zone).toEpochMilliseconds(),
+                bootDateTimeUtcMillis = bootMinute.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
                 modelName = modelName,
                 insulinAmount = request.volume,
                 insulinRemain = request.volume.toDouble(),

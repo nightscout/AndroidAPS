@@ -257,7 +257,7 @@ class InsulinImpl(
             (Json.parseToJsonElement(value) as? JsonObject)?.get("insulin") as? JsonArray
         }.getOrNull()
         insulinArray?.forEach { element ->
-            runCatching { (element as? JsonObject)?.let { loaded.add(ICfg.fromJsonObject(it)) } }
+            val _ = runCatching { (element as? JsonObject)?.let { loaded.add(ICfg.fromJsonObject(it)) } }
         }
         insulins = loaded
     }

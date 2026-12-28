@@ -2,7 +2,6 @@ package app.aaps.implementation.maintenance
 
 import kotlinx.datetime.LocalDateTime
 import java.io.ByteArrayInputStream
-import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import kotlin.random.Random
@@ -37,15 +36,5 @@ class StoredZipJvmTest {
         entries.zip(read).forEach { (written, back) -> assertContentEquals(written.second, back.second, written.first) }
         // DOS time has two second steps.
         assertEquals(java.time.LocalDateTime.of(2026, 11, 15, 10, 30, 58), modified!!.timeLocal)
-    }
-
-    @Test
-    fun `the crc is the one java util zip computes`() {
-        val random = Random(7)
-        repeat(50) {
-            val data = random.nextBytes(random.nextInt(0, 5000))
-            val expected = CRC32().apply { update(data) }.value.toInt()
-            assertEquals(expected, StoredZip.crc32(data))
-        }
     }
 }

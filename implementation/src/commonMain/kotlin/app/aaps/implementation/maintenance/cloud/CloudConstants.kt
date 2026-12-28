@@ -1,5 +1,7 @@
 package app.aaps.implementation.maintenance.cloud
 
+import kotlin.time.Duration.Companion.minutes
+
 /**
  * Centralized management of cloud-related constants.
  * 
@@ -22,6 +24,14 @@ object CloudConstants {
 
     // Default page size for file listing
     const val DEFAULT_PAGE_SIZE = 5
+
+    /**
+     * How long an unattended settings export waits for the cloud upload.
+     *
+     * The automation rule waits for the upload, and the next rules wait behind it. The limit stops a
+     * network that does not answer from holding them up. An upload that takes longer is a failed one.
+     */
+    val UNATTENDED_UPLOAD_LIMIT = 2.minutes
 }
 
 /**

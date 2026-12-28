@@ -77,6 +77,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 
+internal actual fun g7ApplicatorScanner(): G7ApplicatorScanner? = CameraApplicatorScanner
+
 /**
  * The applicator scanner on Android: a CameraX preview, each frame read by ZXing.
  *

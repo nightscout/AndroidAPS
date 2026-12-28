@@ -54,7 +54,7 @@ class EversenseStateStore(legacy: EversenseLegacyStore, private val preferences:
     /** A short lock: what it guards is a JSON parse and a preference write, never a wait. */
     @OptIn(ExperimentalAtomicApi::class)
     private inline fun <T> locked(block: () -> T): T {
-        while (!busy.compareAndSet(expectedValue = false, newValue = true)) Unit
+        while (!busy.compareAndSet(expectedValue = false, newValue = true)) { /* wait for the short lock */ }
         try {
             return block()
         } finally {

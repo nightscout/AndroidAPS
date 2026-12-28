@@ -1,14 +1,17 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.keys.DexcomG7LongKey
 import app.aaps.shared.tests.TestBase
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
@@ -29,6 +32,9 @@ class DexcomG7AlertRaiserTest : TestBase() {
     private lateinit var alerts: FakeAlerts
     private lateinit var raiser: DexcomG7AlertRaiser
 
+    /** The real English texts, so a test can read an alert as the user does. */
+    private lateinit var text: TextResolver
+
     private val now = 1_000_000_000_000L
     private val minute = 60_000L
     private val hour = 60 * minute
@@ -45,12 +51,16 @@ class DexcomG7AlertRaiserTest : TestBase() {
     /** The app starts: the alerts shown are gone, what is in the preferences stays. */
     private fun start() {
         alerts = FakeAlerts()
-        raiser = DexcomG7AlertRaiser({ alerts }, preferences, dateUtil)
+        text = generatedTextResolver("dexcomG7" to DexcomG7StringsValues::textOf)
+        raiser = DexcomG7AlertRaiser({ alerts }, preferences, dateUtil, text)
     }
 
     private fun update(
-        state: CgmSensorAlertState, at: Long = now, sensorAnswered: Boolean = true, preSoakReadyAtMs: Long? = null, preSoakStartedAtMs: Long = 0L
-    ) = raiser.update(state, sensorAnswered, preSoakReadyAtMs, preSoakStartedAtMs, at)
+        state: CgmSensorAlertState, at: Long = now, sensorAnswered: Boolean = true, preSoakReadyAtMs: Long? = null, preSoakStartedAtMs: Long = 0L,
+        switchToPreSoak: AlertAction? = null,
+    ) = raiser.update(state, sensorAnswered, preSoakReadyAtMs, preSoakStartedAtMs, at, switchToPreSoak)
+
+    private val switchToPreSoak = AlertAction(DexcomG7Strings.dexcom_g7_alert_action_switch_to_presoak) { true }
 
     private fun phoneLink(bond: G7BondRepairState, feed: DexcomG7Feed, at: Long = now, watchOnlySinceMs: Long? = null) =
         raiser.phoneLink(bond, DexcomG7FeedState(feed, watchOnlySinceMs), at)
@@ -99,6 +109,49 @@ class DexcomG7AlertRaiserTest : TestBase() {
     }
 
     @Test
+    fun `a failed or ended sensor offers the switch to the pre-soak sensor`() {
+        update(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR), switchToPreSoak = switchToPreSoak)
+        assertThat(alerts.active.value.single().action).isSameInstanceAs(switchToPreSoak)
+
+        update(CgmSensorAlertState.Expired(now), at = now + minute, switchToPreSoak = switchToPreSoak)
+        val ended = alerts.active.value.single()
+        assertThat(ended.kind).isEqualTo(DexcomG7AlertKind.SENSOR_ENDED)
+        assertThat(ended.action).isSameInstanceAs(switchToPreSoak)
+    }
+
+    /** The same time keeps it the same alert: only its button changes, a silence the user gave it still holds. */
+    @Test
+    fun `a pre-soak sensor started after the failure adds the button to the same alert`() {
+        update(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR))
+        assertThat(alerts.active.value.single().action).isNull()
+
+        update(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR), at = now + minute, switchToPreSoak = switchToPreSoak)
+        val alert = alerts.active.value.single()
+        assertThat(alert.action).isSameInstanceAs(switchToPreSoak)
+        assertThat(alert.raisedAt).isEqualTo(now)
+
+        // Raised again only when the button changes, not every minute.
+        update(CgmSensorAlertState.Failed(CgmSensorFailure.SENSOR_ERROR), at = now + 2 * minute, switchToPreSoak = switchToPreSoak)
+        assertThat(alerts.raised).hasSize(2)
+    }
+
+    @Test
+    fun `an automatic switch after a failed sensor says why it switched`() {
+        raiser.switchedByItself(delayHours = 12, sensorInUseOut = true, nowMs = now)
+
+        assertThat(alerts.active.value.single().text).isEqualTo(DexcomG7Strings.staging_auto_promote_done_sensor_out)
+    }
+
+    /** The hours were a text reference inside a text reference, and the alert showed the name of a class. */
+    @Test
+    fun `an automatic switch after the pre-soak time says the hours`() {
+        raiser.switchedByItself(delayHours = 12, sensorInUseOut = false, nowMs = now)
+
+        assertThat(text.gs(checkNotNull(alerts.active.value.single().text)))
+            .isEqualTo("The pre-soak sensor now feeds the loop. Automatic switch after 12 h.")
+    }
+
+    @Test
     fun `a sensor that works again ends the failure and a later one is a new alert`() {
         update(CgmSensorAlertState.Failed(CgmSensorFailure.OTHER))
         update(CgmSensorAlertState.Ok, at = now + minute)
@@ -109,11 +162,11 @@ class DexcomG7AlertRaiserTest : TestBase() {
     }
 
     @Test
-    fun `no usable value waits twenty minutes from its start`() {
-        update(CgmSensorAlertState.SensorIssue(now), at = now + 19 * minute)
+    fun `no usable value waits fifteen minutes from its start`() {
+        update(CgmSensorAlertState.SensorIssue(now), at = now + 14 * minute)
         assertThat(alerts.raised).isEmpty()
 
-        update(CgmSensorAlertState.SensorIssue(now), at = now + 20 * minute)
+        update(CgmSensorAlertState.SensorIssue(now), at = now + 15 * minute)
         assertThat(alerts.raised.single().kind).isEqualTo(DexcomG7AlertKind.SENSOR_ISSUE)
         assertThat(alerts.raised.single().raisedAt).isEqualTo(now)
 

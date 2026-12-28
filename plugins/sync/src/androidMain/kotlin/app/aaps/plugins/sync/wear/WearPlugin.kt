@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Watch
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.observeChanges
@@ -66,6 +67,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -91,6 +93,7 @@ class WearPlugin(
     private val persistenceLayer: PersistenceLayer,
     private val scenes: SceneAutomationApi,
     private val eatReminder: EatReminder,
+    private val smbSwitch: SmbSwitch,
     notificationManager: NotificationManager,
 ) : PluginBaseWithPreferences(
     pluginDescription = PluginDescription()
@@ -248,6 +251,9 @@ class WearPlugin(
         // running-mode complication and tile do not wait for the next loop run. A wear-side
         // change already refreshes through handleRunningModeConfirmed.
         forward(persistenceLayer.observeChanges<RM>().drop(1), "RunningModeChange")
+        // The overview watchface draws the SMB mark from the switch in force. Nothing else sends when only the switch
+        // changes, so the mark was wrong until the next BG
+        forward(smbSwitch.observe().map { it.isOn }.distinctUntilChanged().drop(1), "SmbSwitchChange") // drop: the current state on collection start
         return requests.receiveAsFlow().debounce(RESEND_DEBOUNCE)
     }
 

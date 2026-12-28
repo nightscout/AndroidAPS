@@ -294,7 +294,7 @@ class ErosOverviewViewModel(
                 label = rh.gs(CoreUiR.string.refresh),
                 icon = Icons.Filled.Refresh,
                 enabled = podStateManager.isPodInitialized && podStateManager.activationProgress.isAtLeast(ActivationProgress.PAIRING_COMPLETED) && rlReady && queueEmpty,
-                onClick = { runCustomCommandWithErrorDialog(CommandGetPodStatus(), rh.gs(CommonR.string.omnipod_common_error_failed_to_refresh_status)) }
+                onClick = { runCustomCommandWithErrorDialog(CommandGetPodStatus(), rh.gs(R.string.omnipod_eros_error_failed_to_refresh_status)) }
             ),
             ScreenAction(
                 label = rh.gs(CommonR.string.omnipod_common_overview_button_silence_alerts),
@@ -397,13 +397,26 @@ class ErosOverviewViewModel(
 
     private fun onActivatePodClicked() {
         viewModelScope.launch {
-            val type = if (podStateManager.isPodInitialized && podStateManager.activationProgress.isAtLeast(ActivationProgress.PRIMING_COMPLETED)) {
-                ActivationType.SHORT
-            } else {
-                ActivationType.LONG
-            }
-            _events.tryEmit(OmnipodOverviewEvent.StartActivation(type))
+            _events.tryEmit(OmnipodOverviewEvent.StartActivation(activationType()))
         }
+    }
+
+    private fun activationType(): ActivationType =
+        if (podStateManager.isPodInitialized && podStateManager.activationProgress.isAtLeast(ActivationProgress.PRIMING_COMPLETED)) ActivationType.SHORT
+        else ActivationType.LONG
+
+    /**
+     * The first step of a pod change: the active pod off first, else the activation of a new one (or of a pod part way
+     * through it). Null while the RileyLink is not ready, as the Activate and Deactivate buttons are off then: its state is shown.
+     */
+    fun patchChangeEvent(): OmnipodOverviewEvent? {
+        val rileyLinkState = rileyLinkServiceData.rileyLinkServiceState
+        if (!rileyLinkState.isReady()) {
+            _events.tryEmit(OmnipodOverviewEvent.ShowSnackbar(rh.gs(rileyLinkState.resourceId)))
+            return null
+        }
+        return if (podStateManager.isPodActivationCompleted) OmnipodOverviewEvent.StartDeactivation
+        else OmnipodOverviewEvent.StartActivation(activationType())
     }
 
     private fun onDiscardPodClicked() {
@@ -448,9 +461,9 @@ class ErosOverviewViewModel(
                 }
                 status
             } else if (podStateManager.podProgressStatus == PodProgressStatus.FAULT_EVENT_OCCURRED) {
-                rh.gs(CommonR.string.omnipod_common_pod_status_pod_fault)
+                rh.gs(R.string.omnipod_eros_pod_status_pod_fault)
             } else if (podStateManager.podProgressStatus == PodProgressStatus.INACTIVE) {
-                rh.gs(CommonR.string.omnipod_common_pod_status_inactive)
+                rh.gs(R.string.omnipod_eros_pod_status_inactive)
             } else {
                 podStateManager.podProgressStatus.toString()
             }

@@ -21,5 +21,10 @@ class AlertCard(
      * on this phone or that the user answered: it has a system notification of its own while it rings
      * ([AlertPlatform.ringing]), and none after the answer (decided 2026-12-17: an alarm is in one place at a time).
      */
-    val inSystemTray: Boolean = true
+    val inSystemTray: Boolean = true,
+    /**
+     * Whether the user has silenced its alert, and the silence still holds. The card is posted again when it ends. The bell of
+     * the overview is quiet while every card is silenced.
+     */
+    val silenced: Boolean = false
 )

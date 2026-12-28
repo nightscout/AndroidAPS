@@ -61,7 +61,7 @@ fun ManageSheetHost(
             showPump = manageState.showPump,
             cancelTempBasalText = manageState.cancelTempBasalText,
             cancelExtendedBolusText = manageState.cancelExtendedBolusText,
-            isPatchPump = manageState.isPatchPump,
+            showPatchChange = manageState.showPatchChange,
             pumpPlugin = manageState.pumpPlugin,
             cgmPlugin = manageState.cgmPlugin,
             customActions = manageState.customActions,

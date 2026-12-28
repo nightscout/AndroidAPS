@@ -33,7 +33,7 @@ How a pump alert works is in `PUMP_DESIGN.md` (sections 2 and 8). How a CGM rais
 |---|---|
 | The card of an alert (`NotificationId.ALERT`) | Nothing. An alert that waits for an answer has a notification of its own, posted by `AndroidAlertPlatform` (section 6, "One place at a time"), and one that was answered has none. Only a kind set to Silent and an INFO alert have their card in the tray, without a sound, as the last row says |
 | Any other URGENT card with a sound (the drivers not on alerts yet, the plugin cards) | A **silent** notification on an alarm channel. The sound comes from `AlarmSoundPlayer`, with a rising volume, so the user is not alerted twice for one alarm |
-| Any other card | Shown in the tray when "raise urgent alarms as Android notification" (`BooleanKey.AlertUrgentAsAndroidNotification`, on by default) is on **and** the card has no buttons, **at any level**. A card with buttons is answered in the app |
+| Any other card | Shown in the tray when "Show AAPS cards in the Android notification bar" (`BooleanKey.AlertCardsInNotificationBar`, on by default; called "Raise urgent alarms as Android notifications" until 2026-12-20) is on **and** the card has no buttons, **at any level**. A card with buttons is answered in the app |
 
 **A card in the tray makes a sound.** The tray channel `AndroidAPS-Overview` is created with HIGH importance and no
 `setSound(null)`, and the notification has priority MAX: the phone plays its default notification sound and shows a
@@ -191,7 +191,8 @@ Alerts keep their three severities: CRITICAL, WARNING, INFO. The list of cards h
     one notification for each of them. A new text of the same alarm does not pop up or vibrate again.
   - The core also knows whose alarm screen is up (`Alerts.alarmScreen`). It closes when the alarm is answered in any other
     place: the notification, the watch, another phone.
-  - The setting "Raise urgent alarms as Android notifications" has no effect on an alert that rings.
+  - The setting "Show AAPS cards in the Android notification bar" (until 2026-12-20 "Raise urgent alarms as Android
+    notifications") has no effect on an alert that rings.
   - Not on iOS yet: every card still has a notification there, also while AAPS is open, so an alarm can be in two places.
     The buttons and their meaning are the same as on Android. The desktop is as before.
 - **Scheduled alerts: ring at a time, unless cancelled before.** The platform books it in advance (a local
@@ -512,8 +513,11 @@ rings because of it (decided 2026-11-21: acceptable).
     It rings when the prediction goes below the threshold within the rule's time ahead, and not when BG is already
     below it (the level rules' job). The curve: with carbs on board the carbs curve, else the unannounced meal curve,
     else the insulin curve; never the zero-temp curve. A prediction older than 15 minutes is not used. It is evaluated
-    at every reading and every new prediction. (Planned first as an alert booked at the predicted time; not done: a
-    new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
+    at every reading and every new prediction. A prediction made more than 4 minutes before the newest reading is not
+    used either: it is the one of the reading before. The loop runs once per 5 minutes, also with a 1-minute sensor, a
+    few seconds after the reading is stored, and until then predicted low stays as it was (2026-12-22, found on a phone:
+    the prediction of BG 50 rang a predicted low for the next reading, 110). (Planned first as an alert booked at the
+    predicted time; not done: a new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
   - All three are rule types in the same list as the level rules (`BgRuleType`), each its own alert kind, so each
     phone chooses Ring, Silent or Off for it. Since 2026-12-17 they are parts of the one BG alarm, not alerts of their
     own.
@@ -548,7 +552,11 @@ rings because of it (decided 2026-11-21: acceptable).
   severity would ring, for 5 seconds, and nothing while an alarm is sounding (the player plays one sound at a time).
   Changed 2026-11-26: the user asked for the test, so it sounds also in Do Not Disturb with the override off (it was
   quiet then, with no word why), and on a row set to Vibrate it vibrates. Test buttons: per kind in Alert kinds (as
-  an alarm), and in the rule dialog (at the severity picked there). The sound names moved from `:implementation` to `:core:interfaces`
+  an alarm), and in the rule dialog (at the severity picked there). Changed 2026-12-22: the test of an alarm (CRITICAL)
+  also shows as an alarm, with its notification on the phone and the alarm on the watch (`Alerts.TEST_KEY`). Before,
+  only its sound played, so Low, Urgent low and Missed readings showed nothing, while a WARNING test showed its
+  notification. Silence or a swipe on the watch ends the test. A new test ends the one before. The watch gets no stop
+  when a real alarm started during the test. The sound names moved from `:implementation` to `:core:interfaces`
   (`AlarmSound.title`). 2e-2: on Android any sound of the phone (the system ringtone picker, "Sound of the phone…";
   `AlertSound.Ringtone` with its uri and name). The alarm player plays it and falls back to the alert's own sound
   when it cannot be opened or fails while playing (deleted, or a file in the phone's storage the app may not read):
@@ -675,8 +683,9 @@ body, not in the alert settings.
   channel is deleted. Only IMPORTANT cards go to the tray: an URGENT card is an alert, which has its own channels.
   The new channel has DEFAULT importance, so it does not pop up either; a pop-up is for alerts. The alarm channels
   stay HIGH.
-- The setting "raise urgent alarms as Android notification" then means "show important cards in the tray", and is
-  named so.
+- The setting "Show AAPS cards in the Android notification bar" then shows only the important cards in the tray. Its
+  name changed on 2026-12-20 (it was "Raise urgent alarms as Android notifications"), when it already touched no alert
+  that rings.
 - `ToastUtils` has one user left (DanaRS) and goes with it.
 
 ### Order of work
@@ -779,6 +788,8 @@ The order matters: step 3 must not come before step 2.
     6). It takes the place of the "On every phone" checkbox of 2f, of Mute, and of the alarm screen and the notification
     at the same time. Dismiss on a client also stops the master's alarm: the user decided against an exception. If BG is
     still past the limit, the alarm rings again on every phone after its usual time.
+    A silenced alert keeps its card, and the card says until when (2026-12-24). The bell of the overview has the colour of
+    the most urgent card that is not silenced. When every card is silenced, the bell is quiet (2026-12-25).
 22. **There is one BG alarm** (2026-12-17, section "The rules"), with the name of the most serious condition and one
     answer. First thought of as "Dismiss of any BG alarm clears all of them"; the user made it simpler. The answer is for
     what the user saw, so it ends when the alarm gets worse or goes to the other side of the range. The answer of the

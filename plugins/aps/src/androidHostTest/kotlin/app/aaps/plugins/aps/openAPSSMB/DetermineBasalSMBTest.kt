@@ -371,4 +371,79 @@ class DetermineBasalSMBTest : TestBaseWithProfile() {
         assertThat(enableSmbWithTempTarget(99.0)).isTrue()
         assertThat(enableSmbWithTempTarget(100.0)).isFalse()
     }
+
+    // --- RT.smbAllowed, which the SMB triangle of the overview shows ----------------------------
+
+    /** SMB always on and allowed, BG steady above the target. Each test changes the one thing that stops SMB. */
+    private fun smbAllowed(
+        profile: OapsProfile = profile().copy(enableSMB_always = true),
+        microBolusAllowed: Boolean = true,
+        bg: Double = 150.0,
+        delta: Double = 0.0,
+        noise: Double = 0.0,
+        mealData: MealData = noMeal(),
+        iob: Array<IobTotal> = iobArray()
+    ): Boolean? = sut.determine_basal(
+        glucose_status = GlucoseStatusSMB(glucose = bg, noise = noise, delta = delta, shortAvgDelta = delta, longAvgDelta = delta, date = currentTime),
+        currenttemp = CurrentTemp(0, 0.0, null),
+        iob_data_array = iob,
+        profile = profile,
+        autosens_data = AutosensResult(ratio = 1.0),
+        meal_data = mealData,
+        microBolusAllowed = microBolusAllowed,
+        currentTime = currentTime,
+        flatBGsDetected = false,
+        dynIsfMode = false
+    ).smbAllowed
+
+    /** A temp target of [mgdl], as the plugin passes it */
+    private fun OapsProfile.withTempTarget(mgdl: Double) = copy(temptargetSet = true, min_bg = mgdl, max_bg = mgdl, target_bg = mgdl)
+
+    @Test
+    fun `a run that could give an SMB says so, also when it needs no insulin`() {
+        assertThat(smbAllowed()).isTrue()
+        // At the target and steady: nothing to correct, but SMB is in use
+        assertThat(smbAllowed(bg = 100.0, iob = Array(48) { i ->
+            val time = currentTime + i * 5 * 60000L
+            IobTotal(time = time, iob = 0.0, activity = 0.0, lastBolusTime = currentTime - 3600000L, iobWithZeroTemp = IobTotal(time = time, iob = 0.0, activity = 0.0))
+        })).isTrue()
+    }
+
+    @Test
+    fun `a high temp target stops SMB unless the user allows it`() {
+        val always = profile().copy(enableSMB_always = true)
+        assertThat(smbAllowed(profile = always.withTempTarget(140.0))).isFalse()
+        assertThat(smbAllowed(profile = always.copy(allowSMB_with_high_temptarget = true).withTempTarget(140.0))).isTrue()
+        assertThat(smbAllowed(profile = always.withTempTarget(5.5 * Constants.MMOLL_TO_MGDL))).isTrue()
+        assertThat(smbAllowed(profile = always.withTempTarget(80.0))).isTrue()
+    }
+
+    @Test
+    fun `a constraint stops SMB`() {
+        assertThat(smbAllowed(microBolusAllowed = false)).isFalse()
+    }
+
+    @Test
+    fun `without SMB always it needs carbs on board`() {
+        val withCob = profile().copy(enableSMB_with_COB = true)
+        assertThat(smbAllowed(profile = withCob)).isFalse()
+        assertThat(smbAllowed(profile = withCob, mealData = noMeal().copy(carbs = 30.0, mealCOB = 20.0))).isTrue()
+    }
+
+    @Test
+    fun `a low predicted glucose, a fast rise and a low glucose stop SMB`() {
+        // A lot of insulin on board: the prediction goes under the threshold
+        assertThat(smbAllowed(iob = Array(48) { i ->
+            val time = currentTime + i * 5 * 60000L
+            IobTotal(time = time, iob = 5.0, activity = 0.05, lastBolusTime = currentTime - 3600000L, iobWithZeroTemp = IobTotal(time = time, iob = 5.0, activity = 0.05))
+        })).isFalse()
+        // More than 20 % of the glucose in 5 minutes
+        assertThat(smbAllowed(delta = 40.0)).isFalse()
+        assertThat(smbAllowed(bg = 60.0)).isFalse()
+    }
+
+    @Test
+    fun `a run that ends early on a bad reading gives no SMB`() {
+        assertThat(smbAllowed(noise = 3.0)).isFalse()
+    }
 }

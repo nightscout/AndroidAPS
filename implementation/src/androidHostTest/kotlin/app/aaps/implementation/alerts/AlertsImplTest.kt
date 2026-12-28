@@ -38,12 +38,15 @@ import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.Event
+import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.implementation.notifications.CommonNotificationManager
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -60,6 +63,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
@@ -132,6 +136,11 @@ class AlertsImplTest : TestBase() {
             chimeRingtones += ringtoneUri
             chimeVibrations += vibrateOnly
             chimeBreaksThrough += breakThroughDnd
+        }
+
+        val testsShown = mutableListOf<String>()
+        override fun showTest(alert: Alert) {
+            testsShown += alert.key
         }
 
         /** Android can; a test sets it off for a phone that cannot. */
@@ -813,6 +822,58 @@ class AlertsImplTest : TestBase() {
         assertThat(systemPlatform.soundingKey).isEqualTo(card().instanceKey)
         assertThat(alertPlatform.screens).hasSize(2)
         assertThat(alertPlatform.withdrawals).contains("occlusion")
+    }
+
+    /** A silence keeps the card of an alert that lasts. The card says until when: without it the silence looked as if it did nothing. */
+    @Test
+    fun `a silenced card says until when and the line goes when the silence ends`() {
+        whenever(dateUtil.timeString(now + 60 * 60_000L)).thenReturn("01:25")
+        whenever(rh.gs(eq(CoreUiStrings.alarm_silenced_until), anyVararg())).thenReturn("Silenced until 01:25")
+        whenever(rh.gs(eq(CoreUiStrings.alarm_card_silenced), anyVararg())).thenReturn("occlusion, silenced")
+        sut.raise(alert())
+        assertThat(card().text).isEqualTo("occlusion")
+
+        sut.silence("pump", "occlusion", 60)
+
+        assertThat(card().text).isEqualTo("occlusion, silenced")
+        verify(rh, atLeastOnce()).gs(CoreUiStrings.alarm_card_silenced, "occlusion", "Silenced until 01:25")
+        verify(rh, atLeastOnce()).gs(CoreUiStrings.alarm_silenced_until, "01:25")
+        assertThat(sut.silenceNote("pump", "occlusion")).isEqualTo("Silenced until 01:25")
+
+        now += 60 * 60_000L
+        sut.checkSilences()
+
+        assertThat(card().text).isEqualTo("occlusion")
+        assertThat(sut.silenceNote("pump", "occlusion")).isNull()
+    }
+
+    /** The bell of the overview reads it: quiet while every card is silenced. */
+    @Test
+    fun `the card of an alert is marked silenced until the silence ends`() {
+        sut.raise(alert())
+        assertThat(card().alertCard?.silenced).isFalse()
+
+        sut.silence("pump", "occlusion", 15)
+        assertThat(card().alertCard?.silenced).isTrue()
+
+        pass(15)
+        assertThat(card().alertCard?.silenced).isFalse()
+    }
+
+    /** It makes no sound at the end, but its card must not say "Silenced until 01:25" after 01:25. */
+    @Test
+    fun `the end of a silence clears the mark of a silent kind too, without a sound`() {
+        sut.setChoice(occlusion, AlertChoice.SILENT)
+        sut.raise(alert(kind = occlusion))
+        sut.silence("pump", "occlusion", 15)
+        assertThat(card().alertCard?.silenced).isTrue()
+
+        pass(15)
+
+        assertThat(card().alertCard?.silenced).isFalse()
+        assertThat(card().sound).isNull()
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(alertPlatform.ringing).isEmpty()
     }
 
     @Test
@@ -2106,6 +2167,117 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)).isFalse()
 
         verify(soundPlayer, never()).play(any(), any(), any(), anyOrNull())
+    }
+
+    // ---- the test of an alarm shows as an alarm: its notification here and the alarm on the watch -----
+
+    /** What this phone told the watch, in order. The same bus also carries the watch events of the notification list. */
+    private fun watchEvents(): List<EventData> {
+        val sent = argumentCaptor<Event>()
+        verify(eventBus, atLeast(0)).send(sent.capture())
+        return sent.allValues.filterIsInstance<EventMobileToWear>().map { it.payload }
+    }
+
+    private fun testSeconds() = scope.advanceTimeBy(Alerts.TEST_SECONDS * 1000L + 1)
+
+    /** Before, only the sound played: nothing on the screen and nothing on the watch, so a user could not test the watch. */
+    @Test
+    fun `the test of an alarm shows its notification and the alarm on the watch, and takes both back`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+
+        assertThat(alertPlatform.testsShown).containsExactly(Alerts.TEST_KEY)
+        val ringing = watchEvents().single() as EventData.AlarmRinging
+        assertThat(ringing.title).isEqualTo("occlusion")
+        assertThat(ringing.source).isEqualTo("pump")
+        assertThat(ringing.key).isEqualTo(Alerts.TEST_KEY)
+        assertThat(ringing.vibrateOnly).isFalse()
+        // The watch shows Silence for an alarm with no answers of its own
+        assertThat(ringing.dismiss).isFalse()
+        assertThat(ringing.silenceMinutes).isEmpty()
+
+        testSeconds()
+
+        assertThat(alertPlatform.withdrawals).containsExactly(Alerts.TEST_KEY)
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+    }
+
+    @Test
+    fun `the test of an alarm set to vibrate only vibrates on the watch`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL, vibrate = true)
+
+        assertThat((watchEvents().single() as EventData.AlarmRinging).vibrateOnly).isTrue()
+    }
+
+    @Test
+    fun `an answer on the watch ends the test at once, and nothing is kept for it`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+
+        sut.silence("pump", Alerts.TEST_KEY, null)
+
+        verify(soundPlayer).stop(any())
+        assertThat(alertPlatform.withdrawals).containsExactly(Alerts.TEST_KEY)
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+        // Its timer ends nothing a second time
+        testSeconds()
+        verify(soundPlayer).stop(any())
+        assertThat(watchEvents().filterIsInstance<EventData.AlarmStopped>()).hasSize(1)
+    }
+
+    @Test
+    fun `dismiss on the watch also ends the test`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+
+        sut.dismiss("pump", Alerts.TEST_KEY)
+
+        verify(soundPlayer).stop(any())
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+    }
+
+    /** The watch shows the real alarm now: a stop at the end of the test would take it away. */
+    @Test
+    fun `a real alarm that starts during the test keeps the watch`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)
+        sut.raise(alert())
+        scope.runCurrent()
+
+        testSeconds()
+
+        assertThat(watchEvents().filterIsInstance<EventData.AlarmStopped>()).isEmpty()
+        assertThat((watchEvents().last() as EventData.AlarmRinging).key).isEqualTo("occlusion")
+    }
+
+    /**
+     * The timer of the first test would cut the second one short. Between two alarms the watch gets no stop: the two
+     * messages can arrive in the other order, and then the new alarm is taken away.
+     */
+    @Test
+    fun `a new test ends the one before, and the watch gets no stop between two alarms`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+        scope.advanceTimeBy(3_000L)
+
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)
+
+        verify(soundPlayer).stop(any())
+        scope.advanceTimeBy(3_000L)
+        // The timer of the first test is gone
+        verify(soundPlayer).stop(any())
+        assertThat(watchEvents().map { it::class }).containsExactly(EventData.AlarmRinging::class, EventData.AlarmRinging::class).inOrder()
+
+        testSeconds()
+
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+    }
+
+    /** A real warning does not go to the watch either. */
+    @Test
+    fun `the test of a warning tells the watch nothing`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.WARNING)
+
+        testSeconds()
+
+        assertThat(watchEvents()).isEmpty()
+        assertThat(alertPlatform.testsShown).isEmpty()
+        assertThat(alertPlatform.withdrawals).containsExactly(Alerts.TEST_KEY)
     }
 
     // ---- a phone ringtone (step 2e-2) ---------------------------------------------------------------

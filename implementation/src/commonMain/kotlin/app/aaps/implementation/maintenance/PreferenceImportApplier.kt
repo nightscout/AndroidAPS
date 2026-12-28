@@ -179,6 +179,15 @@ class PreferenceImportApplier(
                 continue
             }
 
+            // On a client the BG source is not a choice: the build forces NSClient BG on. A file from the
+            // master names the master's source as enabled, and that entry made it the active BG source
+            // of the client. Counted with the device state: which BG source runs here belongs to this
+            // build, not to the file.
+            if (config.AAPSCLIENT && resolved.isSelectionOf(PluginType.BGSOURCE)) {
+                notExportable++
+                continue
+            }
+
             val isPumpConfiguration = resolved.category == KeyCategory.PumpInternal || resolved.isPumpSelection()
             if (keepPumpSettings && isPumpConfiguration) {
                 pumpSkipped++
@@ -256,10 +265,13 @@ class PreferenceImportApplier(
      * rather than asking the plugin list is deliberate: the file can name a driver this build does
      * not have, and that still has to count as pump selection so the checkbox protects it.
      */
-    private fun ResolvedKey.isPumpSelection(): Boolean =
+    private fun ResolvedKey.isPumpSelection(): Boolean = isSelectionOf(PluginType.PUMP)
+
+    /** A `ConfigBuilder_Enabled_*` entry for a plugin of [type], matched by its prefix as [isPumpSelection] says. */
+    private fun ResolvedKey.isSelectionOf(type: PluginType): Boolean =
         category == KeyCategory.ConfigBuilderEnabled &&
             this is ResolvedKey.Composed &&
-            argument.startsWith(PluginType.PUMP.name + "_")
+            argument.startsWith(type.name + "_")
 
     private sealed interface Staged {
         class Write(val edit: KeyValueStore.Editor.() -> Unit) : Staged

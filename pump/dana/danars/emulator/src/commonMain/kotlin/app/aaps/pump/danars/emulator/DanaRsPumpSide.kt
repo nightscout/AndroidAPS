@@ -25,7 +25,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.concurrent.Volatile
@@ -671,7 +671,7 @@ class DanaRsPumpSide(
             return null
         }
         val params = if (decrypted.size > 2) decrypted.copyOfRange(2, decrypted.size) else ByteArray(0)
-        commands.incrementAndFetch()
+        val _ = commands.incrementAndFetch()
         emulator.currentLink = connectionGeneration
         val responseData = emulator.processCommand(opCode, params)
         if (takeFault(lostAnswers, command)) {
@@ -737,7 +737,7 @@ class DanaRsPumpSide(
 
     private fun getTimeBytes(): ByteArray {
         val now = Instant.fromEpochMilliseconds(pumpState.pumpTimeMillis)
-        val ldt = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val ldt = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         return byteArrayOf(
             (ldt.year - 2000).toByte(), ldt.month.number.toByte(), ldt.day.toByte(),
             ldt.hour.toByte(), ldt.minute.toByte(), ldt.second.toByte()

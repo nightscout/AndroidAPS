@@ -64,7 +64,7 @@ import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.rememberOwnViewModelStoreOwner
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.utils.gitRemoteShort
-import app.aaps.implementation.lifecycle.IosBackgroundTime
+import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
 import app.aaps.implementation.lifecycle.IosProtectionLifecycle
 import app.aaps.implementation.logging.AAPSLoggerIos
 import app.aaps.implementation.plugin.IosPermissionState
@@ -203,7 +203,7 @@ private fun installCrashLogging() {
     setUnhandledExceptionHook { throwable ->
         // Nothing in here may throw. A failure inside the hook replaces a readable crash with a
         // confusing one, and the process still has to end either way.
-        runCatching { logger.error(LTag.CORE, "Uncaught exception, the app is stopping", throwable) }
+        val _ = runCatching { logger.error(LTag.CORE, "Uncaught exception, the app is stopping", throwable) }
         terminateWithUnhandledException(throwable)
     }
 }

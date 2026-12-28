@@ -7,6 +7,8 @@ import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.interfaces.source.CalibrationMode
@@ -294,7 +296,7 @@ class ElementAvailabilityTest : TestBase() {
         // Every type except the CGM/calibration and pump entries falls through to `true`. Looping
         // catches the case where someone adds a new entry to the gating `when` without
         // intentional defaults — this test will start failing for the new type.
-        val gated = setOf(ElementType.CGM, ElementType.CALIBRATION, ElementType.FILL, ElementType.BATTERY_CHANGE)
+        val gated = setOf(ElementType.CGM, ElementType.CALIBRATION, ElementType.FILL, ElementType.BATTERY_CHANGE, ElementType.PATCH_CHANGE, ElementType.CANNULA_CHANGE)
         ElementType.entries
             .filterNot { it in gated }
             .forEach { type ->
@@ -313,6 +315,42 @@ class ElementAvailabilityTest : TestBase() {
         whenever(pump.pumpDescription).thenReturn(description)
         whenever(pump.isBatteryChangeLoggingEnabled()).thenReturn(batteryLogging)
         whenever(activePlugin.activePump).thenReturn(pump)
+    }
+
+    @Test
+    fun patchChange_isAvailable_forADriverThatOpensItsOwnChange() {
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>(extraInterfaces = arrayOf(PatchPump::class)))
+
+        assertThat(elementAvailability.isAvailable(ElementType.PATCH_CHANGE)).isTrue()
+    }
+
+    @Test
+    fun patchChange_isUnavailable_forATubedPumpOrTheVirtualPump() {
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>())
+
+        assertThat(elementAvailability.isAvailable(ElementType.PATCH_CHANGE)).isFalse()
+    }
+
+    @Test
+    fun patchChange_isUnavailable_onAClient() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>(extraInterfaces = arrayOf(PatchPump::class)))
+
+        assertThat(elementAvailability.isAvailable(ElementType.PATCH_CHANGE)).isFalse()
+    }
+
+    @Test
+    fun cannulaChange_isUnavailable_forADriverThatOpensItsOwnChange() {
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>(extraInterfaces = arrayOf(PatchPump::class)))
+
+        assertThat(elementAvailability.isAvailable(ElementType.CANNULA_CHANGE)).isFalse()
+    }
+
+    @Test
+    fun cannulaChange_isAvailable_forATubedPump() {
+        whenever(activePlugin.activePumpInternal).thenReturn(mock<Pump>())
+
+        assertThat(elementAvailability.isAvailable(ElementType.CANNULA_CHANGE)).isTrue()
     }
 
     /**

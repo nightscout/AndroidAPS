@@ -1,35 +1,35 @@
 package app.aaps.plugins.dexcomg7.driver
 
+import android.bluetooth.BluetoothManager
 import android.content.Context
-import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
-import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClientAndroid
+import android.os.PowerManager
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.plugins.dexcomg7.driver.gatt.G7AudioLinkState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefsAndroid
-import app.aaps.plugins.dexcomg7.driver.identity.G7StoredSession
-import app.aaps.plugins.dexcomg7.driver.oem.OemDeviceProfile
-import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
-import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerAndroid
+import app.aaps.plugins.dexcomg7.driver.scan.G7ScanLimit
 import app.aaps.plugins.dexcomg7.driver.session.G7AndroidCpuLease
 import app.aaps.plugins.dexcomg7.driver.session.G7AndroidWakeAlarm
 import app.aaps.plugins.dexcomg7.driver.session.G7CpuLease
 import app.aaps.plugins.dexcomg7.driver.session.G7WakeAlarm
 
 /**
- * [G7Platform] on Android: the same four pieces the driver used to build from a `Context`
- * itself, now built here so the driver no longer knows what a `Context` is.
+ * [G7Platform] on Android.
+ *
+ * @param phone gives the phone's Bluetooth. A function, because it is not needed before the driver scans or connects
  */
-class G7AndroidPlatform(context: Context) : G7Platform {
+class G7AndroidPlatform(context: Context, private val phone: () -> BleCentral) : G7Platform {
 
     private val appContext: Context = context.applicationContext
 
     override fun sensorPrefs(fileName: String): G7SensorPrefs =
         G7SensorPrefsAndroid(appContext, fileName)
 
-    override fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner =
-        G7BleScannerAndroid(appContext, sessionHint = hint, slot = slot)
+    override val central: BleCentral get() = phone()
 
-    override fun gattClient(profile: OemDeviceProfile): G7GattClient =
-        G7GattClientAndroid(appContext, profile)
+    override val scanLimit: G7ScanLimit = G7ScanLimit { appContext.getSystemService(PowerManager::class.java)?.isInteractive != false }
+
+    override fun radioNote(): String = G7AudioLinkState.describe(appContext, appContext.getSystemService(BluetoothManager::class.java)?.adapter)
 
     override fun cpuLease(slot: String): G7CpuLease = G7AndroidCpuLease(appContext, slot)
 

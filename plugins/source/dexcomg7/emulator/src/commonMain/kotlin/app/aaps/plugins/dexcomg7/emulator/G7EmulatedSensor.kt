@@ -2,10 +2,14 @@ package app.aaps.plugins.dexcomg7.emulator
 
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
+import app.aaps.core.interfaces.pump.ble.Advertisement
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
 import app.aaps.plugins.dexcomg7.driver.identity.G7AdvSlot
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
-import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
+import app.aaps.plugins.dexcomg7.driver.scan.G7CentralScanner
+import app.aaps.plugins.dexcomg7.emulator.G7SensorMessages.bytes
+import app.aaps.plugins.dexcomg7.emulator.G7SensorMessages.u16
 import kotlin.io.encoding.Base64
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -131,21 +135,26 @@ class G7EmulatedSensor internal constructor(
     /**
      * The sensor loses the keys and the bond of every phone, and the phone does not know it. This is the stale bond of
      * the field logs in the driver's `G7BondRepair`: the link works again only after the phone's bond is removed.
+     *
+     * UNVERIFIED that a sensor which forgot the phone also gives it any slot again: not seen on a real sensor.
      */
-    fun forgetPhone() = lock.withLock { change { it.copy(keys = emptyMap(), bonded = false) } }
+    fun forgetPhone() = lock.withLock { change { it.copy(keys = emptyMap(), bonded = false, phoneSlot = null) } }
 
     // ---------------- what the radio asks. Called with the lock held ----------------
 
     /** The advertisement the phone can hear now, or null. */
-    internal fun advertisement(): G7ScanResult? {
+    internal fun advertisement(): Advertisement? {
         if (!advertises()) return null
-        return G7ScanResult(
-            address = address,
+        val phoneSlotHeld = lastLinkEndMs > 0L && clock.nowMs() - lastLinkEndMs < SLOT_MARK_MS
+        val serialCrc = checkNotNull(G7AdvSlot.expectedSerialCrc16(serial))
+        return Advertisement(
+            device = DeviceId(address),
             name = name,
             rssi = -60 - 5 * kind.ordinal,
-            phoneSlotHeld = lastLinkEndMs > 0L && clock.nowMs() - lastLinkEndMs < SLOT_MARK_MS,
-            serialCrc16 = G7AdvSlot.expectedSerialCrc16(serial),
-        ).apply { seenElapsedMs = clock.elapsedMs() }
+            serviceUuids = listOf(G7CentralScanner.ADVERTISED),
+            manufacturerData = mapOf(G7AdvSlot.DEXCOM_COMPANY_ID to u16(serialCrc) + bytes(if (phoneSlotHeld) G7AdvSlot.PHONE_SLOT_MASK else 0)),
+            serviceData = emptyMap(),
+        )
     }
 
     /**
@@ -181,6 +190,18 @@ class G7EmulatedSensor internal constructor(
 
     internal fun keyFor(slot: Int): ByteArray? = saved.keys[slot]?.let { Base64.decode(it) }
 
+    /**
+     * True when this phone asks for another display slot than the one it paired in first.
+     *
+     * Seen on 2026-12-18 on four expired G7 sensors and one Pixel 10a: once a phone has used a sensor in one slot, the
+     * sensor gives that phone no other slot. Phone (2) after Medical (1) and Medical after Phone were both refused,
+     * and the first slot was still accepted after that. The phone's Bluetooth bond does not matter: a sensor still
+     * refused after the bond was removed on the phone.
+     *
+     * Not copied: Receiver (4) after Medical was accepted once (one sensor). AAPS does not ask for Receiver.
+     */
+    internal fun refusesSlot(slot: Int): Boolean = saved.phoneSlot?.let { it != slot } ?: false
+
     /** A phone has logged in. With a new key it has paired: the sensor keeps the key, and the first one fixes its age. */
     internal fun keepKey(slot: Int, key: ByteArray) {
         if (keyFor(slot)?.contentEquals(key) == true) return
@@ -192,6 +213,7 @@ class G7EmulatedSensor internal constructor(
                 insertedAtMs = insertedAt,
                 readingsFromMs = it.readingsFromMs.ifEmpty { listOf(insertedAt) },
                 keys = it.keys + (slot to Base64.encode(key)),
+                phoneSlot = it.phoneSlot ?: slot,
                 pairedAtMs = clock.nowMs(),
             )
         }
@@ -230,7 +252,8 @@ class G7EmulatedSensor internal constructor(
         }
 
     /** The session ended so long ago that the user has taken the sensor off. */
-    internal val removed: Boolean get() = saved.insertedAtMs > 0L && ageSeconds() > kind.sessionSeconds + REMOVED_AFTER_SECONDS
+    internal val removed: Boolean
+        get() = kind != G7SensorKind.EXPIRED && saved.insertedAtMs > 0L && ageSeconds() > kind.sessionSeconds + REMOVED_AFTER_SECONDS
 
     /** The newest reading, also one of the warm-up, which the sensor does not give out. */
     internal fun lastReading(): Reading? = lastReadingMs()?.let { readingAt(it, sequence = readingTimes().size) }

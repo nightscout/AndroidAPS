@@ -43,6 +43,13 @@ data class RT(
     var IOB: Double? = null,
     var variable_sens: Double? = null,
     var isfMgdlForCarbs: Double? = null, // used to pass to AAPS client
+    /**
+     * Whether this run could give an SMB, for the SMB triangle of the overview (see `InsulinNowProvider.smbState`).
+     * True also when no insulin was needed. False when the run did not allow SMB, for example for a high temp
+     * target, no carbs on board without "SMB always", or a low predicted glucose. Null for an algorithm without
+     * SMB and in a result from an older version. It is only shown, no dose depends on it.
+     */
+    var smbAllowed: Boolean? = null,
 
     var consoleLog: MutableList<String>? = null,
     var consoleError: MutableList<String>? = null

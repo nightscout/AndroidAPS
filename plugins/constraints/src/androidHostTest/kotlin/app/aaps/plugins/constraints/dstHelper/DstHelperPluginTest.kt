@@ -10,7 +10,7 @@ import app.aaps.plugins.constraints.dstHelper.keys.DstHelperLongKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -31,7 +31,7 @@ class DstHelperPluginTest : TestBaseWithProfile() {
 
     private lateinit var plugin: DstHelperPlugin
     private lateinit var savedZone: java.util.TimeZone
-    private val rome = TimeZone.of("Europe/Rome")
+    private val rome = TimeZoneContext.System.get("Europe/Rome")
 
     @BeforeEach
     fun mock() {
@@ -92,7 +92,7 @@ class DstHelperPluginTest : TestBaseWithProfile() {
 
     @Test
     fun `a zone without summer time never changes`() {
-        val kolkata = TimeZone.of("Asia/Kolkata")
+        val kolkata = TimeZoneContext.System.get("Asia/Kolkata")
         assertThat(plugin.wasDST(at("2018-03-25T01:00:00Z"), kolkata)).isFalse()
         assertThat(plugin.willBeDST(at("2018-03-25T01:00:00Z"), kolkata)).isFalse()
     }

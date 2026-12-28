@@ -83,7 +83,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.datetime.offsetAt
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.time.Clock
@@ -96,7 +95,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * construction (member injection), so the tests can still build it with no arguments and set what they need.
  */
 @SingleIn(AppScope::class)
-class DanaRSService @Inject constructor() {
+@Inject
+class DanaRSService {
 
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var rxBus: RxBus

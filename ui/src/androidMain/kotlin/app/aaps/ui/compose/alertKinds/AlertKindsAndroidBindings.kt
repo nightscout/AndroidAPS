@@ -45,7 +45,7 @@ fun openAlarmOverOtherAppsPage(context: Context) {
         context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
         // A phone with no such page: the app's own page has the same switch on most of them
-        runCatching {
+        val _ = runCatching {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

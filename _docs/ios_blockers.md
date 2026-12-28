@@ -1611,7 +1611,7 @@ code rather than written twice. It should be deleted from both the day the Main 
   Android half - channel, dismiss `BroadcastReceiver`, `NotificationCompat`, `PendingIntent` - and
   makes the three way decision the old class made inline: URGENT **with a sound** is posted silently,
   because `AlarmSoundPlayer` owns the ramping audio; anything else is shown only when
-  `AlertUrgentAsAndroidNotification` is set **and** there are no actions; otherwise nothing.
+  `AlertCardsInNotificationBar` is set **and** there are no actions; otherwise nothing.
   `NotificationManagerImpl` is deleted and `CommonNotificationManager` is bound on both platforms.
   Notes for whoever reads this next:
   - the `show(notification, title)` shape is what made it possible. A signature naming a subset of

@@ -762,6 +762,8 @@ class BLECommTest : TestBase() {
 
         override suspend fun subscribe(characteristic: CharacteristicId, kind: Subscription, timeout: Duration): BleResult<Unit> = BleResult.Ok(Unit)
 
+        override suspend fun unsubscribe(characteristic: CharacteristicId, timeout: Duration): BleResult<Unit> = BleResult.Ok(Unit)
+
         override suspend fun write(characteristic: CharacteristicId, data: ByteArray, type: WriteType, timeout: Duration): BleResult<Unit> {
             written += data
             return BleResult.Ok(Unit)

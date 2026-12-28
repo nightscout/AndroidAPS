@@ -43,7 +43,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class CarelevoPatchConnectViewModel @Inject constructor(
+@Inject
+class CarelevoPatchConnectViewModel(
     private val aapsLogger: AAPSLogger,
     private val carelevoPatch: CarelevoPatch,
     private val commandQueue: CommandQueue,

@@ -3,6 +3,7 @@ package app.aaps.pump.equil.manager
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.time.CalendarTime
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.concurrent.AapsLock
@@ -1116,7 +1117,7 @@ class EquilManager(
         val type = data[21].toInt() and 0xff
         val level = data[22].toInt() and 0xff
         val parm = data[23].toInt() and 0xff
-        val eventTime = EquilTime.pumpMillis(year, month, day, hour, min, second)
+        val eventTime = CalendarTime.millis(year, month, day, hour, min, second)
         val equilHistoryPump = EquilHistoryPump()
         equilHistoryPump.battery = battery
         equilHistoryPump.insulin = insulin

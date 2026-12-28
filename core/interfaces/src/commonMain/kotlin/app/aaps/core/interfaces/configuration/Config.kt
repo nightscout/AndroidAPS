@@ -76,6 +76,8 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_DANA_R_V2("emulate_dana_r_v2"),
     EMULATE_CARELEVO("emulate_carelevo"),
     EMULATE_DIACONN("emulate_diaconn"),
+    EMULATE_OMNIPOD_DASH("emulate_omnipod_dash"),
+    EMULATE_OMNIPOD_5("emulate_omnipod_5"),
     EMULATE_TANDEM("emulate_tandem"),
     // Critical tier — the driver resolves these to a WARNING-severity cause and auto-discards the patch.
     EMULATE_CARELEVO_LOW_BATTERY("emulate_carelevo_low_battery"),
@@ -87,6 +89,10 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_EVERSENSE("emulate_eversense"),
     // Emulated Dexcom G7 sensors instead of the phone's Bluetooth, for the Dexcom G7 driver only
     EMULATE_DEXCOM_G7("emulate_dexcom_g7"),
+    // An emulated Libre 2 sensor instead of NFC, Bluetooth and the decoding, for the Libre 2 driver only
+    EMULATE_LIBRE2("emulate_libre2"),
+    // The Libre 2 driver records the bytes of the real sensor to a file in the app's private storage, for tests
+    RECORD_LIBRE2("record_libre2"),
     // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
     // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
     FULL_SYNC_ALL("full_sync_all"),

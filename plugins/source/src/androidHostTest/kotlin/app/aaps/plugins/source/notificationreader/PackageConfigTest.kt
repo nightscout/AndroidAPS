@@ -6,6 +6,7 @@ import app.aaps.plugins.source.cgmapps.CgmApps
 import app.aaps.plugins.source.cgmapps.NotificationReading
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import java.io.File
 
 class PackageConfigTest {
 
@@ -118,5 +119,32 @@ class PackageConfigTest {
         assertThat(config.intervalForPackage("p.seven", default = 0L)).isEqualTo(300_000L)
         // 20 closer to 15
         assertThat(config.intervalForPackage("p.twenty", default = 0L)).isEqualTo(900_000L)
+    }
+
+    // ----- textPrefix -----
+
+    @Test
+    fun `textPrefix is read for every package of the app, and a missing or blank one is no prefix`() {
+        val config = PackageConfig.fromCatalog(
+            CgmApps(
+                apps = listOf(
+                    CgmApp("prefix", "prefix", listOf("p.prefix", "p.prefix2"), NotificationReading("Unknown", textPrefix = "刚刚")),
+                    CgmApp("blank", "blank", listOf("p.blank"), NotificationReading("Unknown", textPrefix = " ")),
+                    app("none", "Unknown", "p.none")
+                )
+            )
+        )
+        assertThat(config.textPrefixForPackage("p.prefix")).isEqualTo("刚刚")
+        assertThat(config.textPrefixForPackage("p.prefix2")).isEqualTo("刚刚")
+        assertThat(config.textPrefixForPackage("p.blank")).isNull()
+        assertThat(config.textPrefixForPackage("p.none")).isNull()
+    }
+
+    /** The catalog the app ships has the prefix of the Chinese AiDEX app (#5770). */
+    @Test
+    fun `the bundled catalog has the AiDEX prefix`() {
+        val config = PackageConfig.fromCatalog(CgmApps.fromJson(File("src/androidMain/assets/cgm_apps.json").readText()))
+        assertThat(config.textPrefixForPackage("com.microtech.aidexx")).isEqualTo("刚刚")
+        assertThat(config.textPrefixForPackage("com.dexcom.g7")).isNull()
     }
 }
