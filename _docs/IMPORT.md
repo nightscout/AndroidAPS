@@ -116,8 +116,8 @@ The resolver also gives each key a `KeyCategory`:
 Ownership comes from `PreferenceKeyResolverFactory`, which asks `ActivePlugin` for every constructed
 plugin and splits them on `pluginDescription.mainType == PluginType.PUMP`. A plugin declares the keys
 it owns with `ownPreferences`, and a plugin may claim a key that lives in a core enum — the virtual
-pump does exactly that for `StringKey.VirtualPumpType` and `BooleanKey.VirtualPumpStatusUpload`,
-because they are its configuration even though they are not in a driver enum.
+pump does exactly that for `StringKey.VirtualPumpType`, because it is its configuration even though
+it is not in a driver enum.
 
 ## What gets dropped
 

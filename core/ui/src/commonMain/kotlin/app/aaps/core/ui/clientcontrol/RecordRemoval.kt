@@ -5,12 +5,9 @@ import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
-import app.aaps.core.interfaces.clientcontrol.FailureReason
-import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.ui.CoreUiStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,18 +71,5 @@ class RecordRemoval(
         _confirmation.value = null
     }
 
-    /**
-     * On a client the round-trip modal already shows a failure that came back from the master; only the block
-     * before sending (master offline, remote control off) has no modal. On a master every failure is shown here.
-     * A commit that was already used (a double tap) stays silent: the removal ran once.
-     */
-    private fun showFailure(rejected: ActionProgress.Rejected) {
-        if (rejected.reason == FailureReason.NoPendingBolus) return
-        val message = when {
-            rejected.reason.isNotDeliveryError() -> rh.gs(rejected.reason.failText())
-            config.AAPSCLIENT                    -> return
-            else                                 -> rejected.detail ?: rh.gs(rejected.reason.failText())
-        }
-        rxBus.send(EventShowDialog.Ok(title = label, message = message))
-    }
+    private fun showFailure(rejected: ActionProgress.Rejected) = showActionFailure(rejected, label, rh, rxBus, config)
 }

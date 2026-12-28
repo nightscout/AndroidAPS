@@ -58,22 +58,28 @@ data class WearUiState(
     val hasCustomWatchface: Boolean = false,
     val watchfaceName: String = "",
     val watchfaceImage: ImageBitmap? = null,
-    /**
-     * Whether the phone's choice of pushed face is the one that shows the custom watchface. When it
-     * is not, a loaded zip reaches the watch but stays invisible there until the choice changes.
-     */
-    val customWatchfaceSelected: Boolean = true,
+    /** The phone's choice of pushed face, as a `PushedWatchfaceId` value */
+    val selectedWatchface: String = PushedWatchfaceId.CWF,
     /** Whether the connected watch reported Watch Face Push (Wear OS 6+); the face choice shows only then */
     val watchFacePushSupported: Boolean = false,
     /** The face the watch reported holding, as a `PushedWatchfaceId` value, or null when unknown or none */
     val installedWatchface: String? = null,
-    /** Name of a custom watchface just sent while the complications face is selected; the screen says so once, then clears it */
+    /** The faces the wear app on the watch can install; another face needs a newer wear app first */
+    val installableWatchfaces: List<String> = PushedWatchfaceId.ALL,
+    /** Name of a custom watchface just sent while another face than the custom one is selected; the screen says so once, then clears it */
     val customWatchfaceNotShown: String? = null,
     val showInfos: Boolean = false,
     val cwfInfosState: CwfInfosState? = null,
     val showImportList: Boolean = false,
     val importItems: List<CwfImportItemState> = emptyList()
-)
+) {
+
+    /**
+     * Whether the chosen pushed face is the one that shows the custom watchface. When it is not, a
+     * loaded zip reaches the watch but stays invisible there until the choice changes.
+     */
+    val customWatchfaceSelected: Boolean get() = selectedWatchface == PushedWatchfaceId.CWF
+}
 
 @Immutable
 data class CwfInfosState(
@@ -155,7 +161,7 @@ class WearViewModel(
         }
         viewModelScope.launch {
             preferences.observe(StringKey.WearPushedWatchface).collect { face ->
-                _uiState.update { it.copy(customWatchfaceSelected = face == PushedWatchfaceId.CWF) }
+                _uiState.update { it.copy(selectedWatchface = face) }
             }
         }
         viewModelScope.launch {
@@ -163,7 +169,8 @@ class WearViewModel(
                 _uiState.update {
                     it.copy(
                         watchFacePushSupported = status?.supported == true,
-                        installedWatchface = status?.installedFace
+                        installedWatchface = status?.installedFace,
+                        installableWatchfaces = PushedWatchfaceId.installable(status?.knownFaces.orEmpty())
                     )
                 }
             }
@@ -187,8 +194,14 @@ class WearViewModel(
         }
     }
 
+    /**
+     * Sends everything to the watch again, and a ping, which the watch always answers with its Watch Face Push
+     * status. Without the ping the face choice could stay hidden: after the wear app started, its first status can
+     * be lost before its message service runs, and later it reports only a status that changed, so it stays silent.
+     */
     fun resendData() {
         rxBus.send(EventData.ActionResendData("WearScreen"))
+        rxBus.send(EventMobileToWear(EventData.ActionPing(dateUtil.now())))
     }
 
     fun openSettingsOnWear() {

@@ -67,6 +67,7 @@ class FileListProviderImpl(
     companion object {
 
         private const val IMPORT_AGE_NOT_YET_OLD_DAYS = 60
+        private const val PREFERENCE_FILE_EXTENSION = ".json"
     }
 
     /**
@@ -78,7 +79,7 @@ class FileListProviderImpl(
 
         try {
             // searching dedicated dir, only for new JSON format
-            ensurePreferenceDirExists()?.listFiles()?.filter { it.isFile && it.name?.endsWith(".json") == true }?.forEach {
+            ensurePreferenceDirExists()?.listFiles()?.filter { it.isFile && it.name?.endsWith(PREFERENCE_FILE_EXTENSION) == true }?.forEach {
                 val content = storage.getFileContents(context.contentResolver, it)
                 if (encryptedPrefsFormat.isPreferencesFile(it, content)) {
                     prefFiles.add(PrefsFile(it.name ?: "UNKNOWN", content, metadataFor(content)))
@@ -179,11 +180,15 @@ class FileListProviderImpl(
         return resultPath
     }
 
-    override fun newPreferenceFile(): DocumentFile? {
+    override fun newPreferenceFileName(): String {
         val timeLocal = LocalDateTime.now().toString(DateTimeFormat.forPattern("yyyy-MM-dd'_'HHmmss"))
-        val dir = ensurePreferenceDirExists()
-        return dir?.createFile("application/json", timeLocal + "_" + config().FLAVOR)
+        return timeLocal + "_" + config().FLAVOR + PREFERENCE_FILE_EXTENSION
     }
+
+    // The name goes without the extension: the storage adds the one that goes with the type. With
+    // the extension in the name, some storages add it a second time.
+    override fun newPreferenceFile(name: String): DocumentFile? =
+        ensurePreferenceDirExists()?.createFile("application/json", name.removeSuffix(PREFERENCE_FILE_EXTENSION))
 
     override fun newExportCsvFile(): DocumentFile? {
         val timeLocal = LocalDateTime.now().toString(DateTimeFormat.forPattern("yyyy-MM-dd'_'HHmmss"))

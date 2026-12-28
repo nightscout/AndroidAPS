@@ -31,6 +31,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
+import app.aaps.core.ui.compose.GeneralColors
 import app.aaps.core.ui.compose.LocalAapsScale
 import app.aaps.core.ui.compose.icons.IcTarget
 import app.aaps.core.ui.compose.icons.IcTtActivity
@@ -58,11 +59,7 @@ fun TempTargetChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val iconColor = when (state) {
-        TempTargetChipState.Active   -> reason.toIconColor()
-        TempTargetChipState.Adjusted -> AapsTheme.generalColors.adjusted
-        TempTargetChipState.None     -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val iconColor = tempTargetIconColor(state, reason, AapsTheme.generalColors, neutral = MaterialTheme.colorScheme.onSurfaceVariant)
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
     // No fill: the icon colour tells a temp target and an adjusted target apart, and a temp target with
     // an end gets a shade for the time passed, see chipShade
@@ -101,9 +98,7 @@ fun TempTargetChip(
                     modifier = Modifier.padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)
                 ) {
                     Icon(
-                        // With no temp target the chip shows the profile target, which is not a manual
-                        // target, so it gets the plain target and not the one with the pencil (#5336).
-                        imageVector = if (state == TempTargetChipState.Active) reason.toIcon() else IcTarget,
+                        imageVector = tempTargetIcon(state, reason),
                         contentDescription = stringResourceOrNull(ElementType.TEMP_TARGET_MANAGEMENT.label()),
                         tint = iconColor,
                         modifier = Modifier.size(AapsSpacing.chipIconSize)
@@ -125,15 +120,29 @@ fun TempTargetChip(
     }
 }
 
-@Composable
-private fun TT.Reason?.toIconColor(): Color = ttReasonColor(AapsTheme.generalColors)
+/**
+ * The colour of the temp target icon: the reason's colour for a temp target, the adjusted colour for a target the loop
+ * changed, else [neutral]. With the colour set as a parameter, so the AAPS widget uses the same rule.
+ */
+internal fun tempTargetIconColor(state: TempTargetChipState, reason: TT.Reason?, colors: GeneralColors, neutral: Color): Color = when (state) {
+    TempTargetChipState.Active   -> reason.ttReasonColor(colors)
+    TempTargetChipState.Adjusted -> colors.adjusted
+    TempTargetChipState.None     -> neutral
+}
+
+/**
+ * The temp target icon. With no temp target the chip shows the profile target, which is not a manual target, so
+ * it gets the plain target and not the one with the pencil (#5336).
+ */
+internal fun tempTargetIcon(state: TempTargetChipState, reason: TT.Reason?): ImageVector =
+    if (state == TempTargetChipState.Active) reason.toIcon() else IcTarget
 
 /**
  * Why the temp target is running, in words. Same wording as `TranslatorImpl.translate(TT.Reason?)`,
  * which cannot be used here because it needs an injected Translator and this is a leaf composable.
  * Null for no reason at all, so nothing is announced rather than a bare "unknown".
  */
-private fun TT.Reason?.toDescription(): TextRef? = when (this) {
+internal fun TT.Reason?.toDescription(): TextRef? = when (this) {
     TT.Reason.CUSTOM       -> CoreUiStrings.custom
     TT.Reason.HYPOGLYCEMIA -> CoreUiStrings.hypo
     TT.Reason.EATING_SOON  -> CoreUiStrings.eatingsoon

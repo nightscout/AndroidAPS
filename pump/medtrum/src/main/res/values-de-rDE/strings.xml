@@ -77,7 +77,7 @@
     <string name="ble_scan_connect_pump_base_first">Verbinde die Pumpenbasis mit einem neuen Patch, um ihn zu aktivieren. Dann wähle ihn von der Liste unten.</string>
     <string name="patch_begin_activation">Kein aktiver Patch. Drücken Sie <b>Weiter</b> um den Aktivierungsprozess zu starten.</string>
     <string name="connect_pump_base">Stelle sicher, dass die Pumpenbasis mit dem Patch verbunden ist, entferne die Restluft und fülle den Patch mit Insulin, dann drücke <b> danach </b>.</string>
-    <string name="note_min_70_units">Hinweis: Für die Aktivierung ist mindestens 70 Einheiten erforderlich.</string>
+    <string name="note_min_70_units">Hinweis: Für die Aktivierung sind mindestens 70 Einheiten erforderlich.</string>
     <string name="reservoir_text_and_level">Reservoir: %.2f IE</string>
     <string name="do_not_attach_to_body">Den Patch noch nicht an den Körper anhängen.</string>
     <string name="half_press_needle">Nadelknopf halb durchdrücken. Drücke dann <b>Weiter</b> um das Füllen zu starten.</string>
@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Entferne den Sicherheitsverschluss. Befestige die Pumpe an Deinem Körper. Drücke dann die Nadel-Taste.</string>
     <string name="activating_pump">Pumpe wird aktiviert und die Anfangs-Basalrate wird festgelegt. Bitte warten.</string>
     <string name="activating_complete">Neuer Patch aktiviert. %.2f Einheiten übrig.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Der Patch ist aktiv, aber er hat die Insulinlieferung gestoppt: %1$s. Finde die Ursache, zum Beispiel eine zu niedrige maximale Insulineinstellung und drücke dann auf dem Medtrum Bildschirm \"%2$s.</string>
     <string name="can_export_settings">Sie können die Einstellungen exportieren, um diese Patchsitzung später wiederherstellen zu können.</string>
     <string name="press_OK_to_return">Drücke <b>OK</b> um zum Hauptbildschirm zurückzukehren.</string>
     <string name="deactivate_sure">Bist Du sicher, dass Du den aktuellen Patch deaktivieren möchtest?</string>

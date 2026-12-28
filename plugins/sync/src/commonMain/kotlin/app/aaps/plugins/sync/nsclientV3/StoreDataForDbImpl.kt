@@ -32,8 +32,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -95,6 +93,7 @@ class StoreDataForDbImpl(
 
     internal val deleteTreatment = SyncedList<String>()
     private val deleteGlucoseValue = SyncedList<String>()
+    private val deleteFood = SyncedList<String>()
 
     private val inserted = SyncedCounters()
     private val updated = SyncedCounters()
@@ -116,52 +115,12 @@ class StoreDataForDbImpl(
     private val treatmentsMutex = Mutex()
     private val nsIdMutex = Mutex()
 
-    // Coalescing channels for fire-and-forget request* methods. CONFLATED so a burst
-    // of N WS arrivals collapses into 1 (or 2) collector runs instead of queueing N
-    // coroutines on the mutex. The buffer is shared, so the single drain catches all.
-    private val glucoseRequests = Channel<Unit>(Channel.CONFLATED)
-    private val calibrationRequests = Channel<Unit>(Channel.CONFLATED)
-    private val treatmentsRequests = Channel<Boolean>(Channel.CONFLATED)
-    private val foodsRequests = Channel<Unit>(Channel.CONFLATED)
-    private val deletedTreatmentsRequests = Channel<Unit>(Channel.CONFLATED)
-    private val deletedGlucoseRequests = Channel<Unit>(Channel.CONFLATED)
-
-    init {
-        appScope.launch { glucoseRequests.consumeEach { storeGlucoseValuesToDb() } }
-        appScope.launch { calibrationRequests.consumeEach { storeCalibrationEntriesToDb() } }
-        appScope.launch { treatmentsRequests.consumeEach { fullSync -> storeTreatmentsToDb(fullSync) } }
-        appScope.launch { foodsRequests.consumeEach { storeFoodsToDb() } }
-        appScope.launch { deletedTreatmentsRequests.consumeEach { updateDeletedTreatmentsInDb() } }
-        appScope.launch { deletedGlucoseRequests.consumeEach { updateDeletedGlucoseValuesInDb() } }
-    }
-
-    override fun requestStoreGlucoseValues() {
-        glucoseRequests.trySend(Unit)
-    }
-
-    override fun requestStoreCalibrationEntries() {
-        calibrationRequests.trySend(Unit)
-    }
-
-    override fun requestStoreTreatments(fullSync: Boolean) {
-        treatmentsRequests.trySend(fullSync)
-    }
-
-    override fun requestStoreFoods() {
-        foodsRequests.trySend(Unit)
-    }
-
-    override fun requestUpdateDeletedTreatments() {
-        deletedTreatmentsRequests.trySend(Unit)
-    }
-
-    override fun requestUpdateDeletedGlucoseValues() {
-        deletedGlucoseRequests.trySend(Unit)
-    }
-
+    // An empty run is normal and writes no log. Each websocket event starts one run, and in a burst of events
+    // the first run stores the data of all of them.
 
     override suspend fun storeGlucoseValuesToDb() = bgMutex.withLock {
-        glucoseValues.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        val values = glucoseValues.snapshotAndClear() ?: return@withLock
+        values.chunked(chunk).forEach { batch ->
             val result = persistenceLayer.insertCgmSourceData(Sources.NSClient, batch.toMutableList(), emptyList(), null)
             updated.add(GV::class.label, result.updated.size)
             inserted.add(GV::class.label, result.inserted.size)
@@ -186,19 +145,22 @@ class StoreDataForDbImpl(
     }
 
     override suspend fun storeFoodsToDb() = treatmentsMutex.withLock {
-        foods.snapshotAndClear()?.let { batch ->
-            val result = persistenceLayer.syncNsFood(batch.toMutableList())
-            updated.add(FD::class.label, result.updated.size)
-            inserted.add(FD::class.label, result.inserted.size)
-            nsIdUpdated.add(FD::class.label, result.invalidated.size)
-            sendLog("Food", FD::class.label)
-            delay(pause)
-        }
+        val batch = foods.snapshotAndClear() ?: return@withLock
+        val result = persistenceLayer.syncNsFood(batch.toMutableList())
+        updated.add(FD::class.label, result.updated.size)
+        inserted.add(FD::class.label, result.inserted.size)
+        invalidated.add(FD::class.label, result.invalidated.size)
+        sendLog("Food", FD::class.label)
+        delay(pause)
         nsClientRepository.addLog("● DONE PROCESSING FOOD", "")
     }
 
     override suspend fun storeTreatmentsToDb(fullSync: Boolean) = treatmentsMutex.withLock {
-        boluses.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        // Empties a buffer and notes that this run has data, so an empty run writes no DONE line.
+        var stored = false
+        fun <T> take(buffer: SyncedList<T>): List<T>? = buffer.snapshotAndClear()?.also { stored = true }
+
+        take(boluses)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsBolus(batch.toMutableList(), doLog = !fullSync)
             inserted.add(BS::class.label, result.inserted.size)
             invalidated.add(BS::class.label, result.invalidated.size)
@@ -208,7 +170,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        carbs.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(carbs)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsCarbs(batch.toMutableList(), doLog = !fullSync)
             inserted.add(CA::class.label, result.inserted.size)
             invalidated.add(CA::class.label, result.invalidated.size)
@@ -218,7 +180,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        temporaryTargets.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(temporaryTargets)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsTemporaryTargets(batch.toMutableList(), doLog = !fullSync)
             inserted.add(TT::class.label, result.inserted.size)
             invalidated.add(TT::class.label, result.invalidated.size)
@@ -229,7 +191,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        temporaryBasals.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(temporaryBasals)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsTemporaryBasals(batch.toMutableList(), doLog = !fullSync)
             inserted.add(TB::class.label, result.inserted.size)
             invalidated.add(TB::class.label, result.invalidated.size)
@@ -240,7 +202,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        effectiveProfileSwitches.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(effectiveProfileSwitches)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsEffectiveProfileSwitches(batch.toMutableList(), doLog = !fullSync)
             inserted.add(EPS::class.label, result.inserted.size)
             invalidated.add(EPS::class.label, result.invalidated.size)
@@ -249,7 +211,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        profileSwitches.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(profileSwitches)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsProfileSwitches(batch.toMutableList(), doLog = !fullSync)
             inserted.add(PS::class.label, result.inserted.size)
             invalidated.add(PS::class.label, result.invalidated.size)
@@ -258,7 +220,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        bolusCalculatorResults.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(bolusCalculatorResults)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsBolusCalculatorResults(batch.toMutableList())
             inserted.add(BCR::class.label, result.inserted.size)
             invalidated.add(BCR::class.label, result.invalidated.size)
@@ -267,7 +229,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        therapyEvents.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(therapyEvents)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsTherapyEvents(batch.toMutableList(), doLog = !fullSync)
             inserted.add(TE::class.label, result.inserted.size)
             invalidated.add(TE::class.label, result.invalidated.size)
@@ -279,7 +241,7 @@ class StoreDataForDbImpl(
 
         delay(pause)
 
-        runningModes.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(runningModes)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsRunningModes(batch.toMutableList(), doLog = !fullSync)
             inserted.add(RM::class.label, result.inserted.size)
             invalidated.add(RM::class.label, result.invalidated.size)
@@ -290,7 +252,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        extendedBoluses.snapshotAndClear()?.chunked(chunk)?.forEach { batch ->
+        take(extendedBoluses)?.chunked(chunk)?.forEach { batch ->
             val result = persistenceLayer.syncNsExtendedBoluses(batch.toMutableList(), doLog = !fullSync)
             // (The client no longer derives "pump fakes temps via EB" from synced data — it is mirrored read-only from
             // the master's RunningConfiguration onto VirtualPump.fakeDataDetected; see RunningConfigurationImpl.)
@@ -303,7 +265,7 @@ class StoreDataForDbImpl(
             delay(pause)
         }
 
-        nsClientRepository.addLog("● DONE PROCESSING TR", "")
+        if (stored) nsClientRepository.addLog("● DONE PROCESSING TR", "")
     }
 
     /**
@@ -501,6 +463,21 @@ class StoreDataForDbImpl(
     override fun addToNsIdFoods(payload: FD): Boolean = nsIdFoods.add(payload)
     override fun addToDeleteTreatment(payload: String): Boolean = deleteTreatment.add(payload)
     override fun addToDeleteGlucoseValue(payload: String): Boolean = deleteGlucoseValue.add(payload)
+    override fun addToDeleteFood(payload: String): Boolean = deleteFood.add(payload)
+
+    /** Foods removed in Nightscout. Unlike a treatment, this applies on a master too: the food database is shared. */
+    override suspend fun updateDeletedFoodsInDb() = treatmentsMutex.withLock {
+        val ids = deleteFood.snapshotAndClear() ?: return@withLock
+        // A short list, so one read finds all of them: there is no look-up of a food by its Nightscout id.
+        val foods = persistenceLayer.getFoods()
+        ids.forEach { id ->
+            foods.firstOrNull { it.ids.nightscoutId == id }?.let { food ->
+                val result = persistenceLayer.invalidateFood(food.id, Action.FOOD_REMOVED, Sources.NSClient)
+                invalidated.add(FD::class.label, result.invalidated.size)
+                sendLog("Food", FD::class.label)
+            }
+        }
+    }
 
     override suspend fun updateDeletedGlucoseValuesInDb() = bgMutex.withLock {
         val ids = deleteGlucoseValue.snapshotAndClear() ?: return@withLock

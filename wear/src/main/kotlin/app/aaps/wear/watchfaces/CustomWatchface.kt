@@ -84,7 +84,6 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.WeekFields
 import kotlin.math.floor
@@ -810,8 +809,9 @@ class CustomWatchface : BaseWatchFace(), CwfRenderTarget {
 
     private fun updateClockHands() {
         // From the render instant, not the wall clock, so a prepared frame carries the hands of the
-        // second it will be shown in - see [setRenderInstant].
-        val now = LocalTime.ofInstant(Instant.ofEpochMilli(renderNow()), ZoneId.systemDefault())
+        // second it will be shown in - see [setRenderInstant]. Not LocalTime.ofInstant: it needs API 31, and
+        // the watch runs on API 30 too (Wear OS 3), where it threw NoSuchMethodError.
+        val now = Instant.ofEpochMilli(renderNow()).atZone(ZoneId.systemDefault()).toLocalTime()
         binding.secondHand.rotation = now.second * 6f
         binding.minuteHand.rotation = now.minute * 6f + now.second * 0.1f
         binding.hourHand.rotation = now.hour * 30f + now.minute * 0.5f + now.second * (0.5f / 60f)

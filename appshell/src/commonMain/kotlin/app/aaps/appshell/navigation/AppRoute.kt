@@ -80,7 +80,7 @@ sealed class AppRoute(val route: String) {
         fun createRoute(carbs: Int? = null, notes: String? = null): String {
             val params = buildList {
                 carbs?.let { add("carbs=$it") }
-                notes?.let { add("notes=${WizardDialog.encodeQueryValue(it)}") }
+                notes?.let { add("notes=${encodeRouteText(it)}") }
             }
             return if (params.isEmpty()) "carbs_dialog"
             else "carbs_dialog?${params.joinToString("&")}"
@@ -95,29 +95,11 @@ sealed class AppRoute(val route: String) {
         fun createRoute(carbs: Int? = null, notes: String? = null): String {
             val params = buildList {
                 carbs?.let { add("carbs=$it") }
-                // Encoded: a food name or a meal note can hold "&", "?", "#", "%" or "/", which would
-                // otherwise cut the note or break the route.
-                notes?.let { add("notes=${encodeQueryValue(it)}") }
+                notes?.let { add("notes=${encodeRouteText(it)}") }
             }
             return if (params.isEmpty()) "wizard_dialog"
             else "wizard_dialog?${params.joinToString("&")}"
         }
-
-        /** Percent-encodes everything except the RFC 3986 unreserved characters, as UTF-8. */
-        internal fun encodeQueryValue(value: String): String = buildString {
-            for (byte in value.encodeToByteArray()) {
-                val c = (byte.toInt() and 0xFF)
-                val ch = c.toChar()
-                if (ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '-' || ch == '.' || ch == '_' || ch == '~') append(ch)
-                else {
-                    append('%')
-                    append(HEX[c shr 4])
-                    append(HEX[c and 0x0F])
-                }
-            }
-        }
-
-        private const val HEX = "0123456789ABCDEF"
     }
 
     data object PluginContent : AppRoute("plugin_content/{pluginIndex}") {
@@ -168,5 +150,20 @@ sealed class AppRoute(val route: String) {
     data object ScanMasterQr : AppRoute("scan_master_qr?wizard={wizard}") {
 
         fun createRoute(fromSetupWizard: Boolean = false) = if (fromSetupWizard) "scan_master_qr?wizard=true" else "scan_master_qr"
+    }
+}
+
+/**
+ * Percent-encodes free text for a navigation route.
+ *
+ * A route is read like a URL. Without the encoding, a line break in the text means that no destination
+ * matches and the app crashes, and `&` or `#` cuts the text. Navigation decodes the value again.
+ */
+internal fun encodeRouteText(text: String): String = buildString {
+    text.encodeToByteArray().forEach { byte ->
+        val code = byte.toInt() and 0xFF
+        val char = code.toChar()
+        if (char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in "-_.~") append(char)
+        else append('%').append(code.toString(16).uppercase().padStart(2, '0'))
     }
 }

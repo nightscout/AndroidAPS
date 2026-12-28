@@ -346,4 +346,49 @@ class DetermineBasalAutoISFTest : TestBaseWithProfile() {
         assertThat(enableSmbAlwaysWithTempTarget(100.0)).isFalse()
         assertThat(enableSmbAlwaysWithTempTarget(5.6 * Constants.MMOLL_TO_MGDL)).isFalse()
     }
+
+    // --- RT.smbAllowed, which the SMB triangle of the overview shows ----------------------------
+
+    /** SMB always on and allowed, BG steady above the target, with a temp target of [tempTargetMgdl] when given */
+    private fun smbAllowed(loopWantedSmb: String = "AAPS", tempTargetMgdl: Double? = null, microBolusAllowed: Boolean = true, delta: Double = 0.0): Boolean? {
+        val always = profile().copy(enableSMB_always = true, allowSMB_with_high_temptarget = false)
+        return sut.determine_basal(
+            glucose_status = glucoseStatus().copy(delta = delta, shortAvgDelta = delta, longAvgDelta = delta),
+            currenttemp = CurrentTemp(0, 0.0, null),
+            iob_data_array = iobArray(),
+            profile = tempTargetMgdl?.let { always.copy(temptargetSet = true, min_bg = it, max_bg = it, target_bg = it) } ?: always,
+            autosens_data = AutosensResult(ratio = 1.0),
+            meal_data = noMeal(),
+            microBolusAllowed = microBolusAllowed,
+            currentTime = currentTime,
+            flatBGsDetected = false,
+            autoIsfMode = false,
+            loop_wanted_smb = loopWantedSmb,
+            profile_percentage = 100,
+            smb_ratio = 0.5,
+            smb_max_range_extension = 1.0,
+            iob_threshold_percent = 100,
+            auto_isf_consoleError = mutableListOf(),
+            auto_isf_consoleLog = mutableListOf()
+        ).smbAllowed
+    }
+
+    @Test
+    fun `the run says if it allowed SMB, as in SMB`() {
+        assertThat(smbAllowed()).isTrue()
+        assertThat(smbAllowed(tempTargetMgdl = 140.0)).isFalse()
+        assertThat(smbAllowed(microBolusAllowed = false)).isFalse()
+        assertThat(smbAllowed(delta = 40.0)).isFalse()
+    }
+
+    /**
+     * With "Enable SMB on even target" the target decides and not the temp target rule: an even high temp target
+     * keeps SMB, an odd target stops it also without a temp target. See `OpenAPSAutoISFPlugin.loop_smb`.
+     */
+    @Test
+    fun `with SMB on even target the target decides`() {
+        assertThat(smbAllowed(loopWantedSmb = "enforced", tempTargetMgdl = 120.0)).isTrue()
+        assertThat(smbAllowed(loopWantedSmb = "blocked")).isFalse()
+        assertThat(smbAllowed(loopWantedSmb = "iobTH")).isFalse()
+    }
 }

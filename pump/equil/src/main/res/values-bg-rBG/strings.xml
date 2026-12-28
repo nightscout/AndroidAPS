@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Пач помпа Equil 5.3 или по-нова</string>
+    <string name="equil_pump_description">Пач помпа Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">Базова базална стойност</string>
     <string name="equil_dressing">Смени резервоара</string>
@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">По-бърз болус може да дава повече аларми за запушване.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1,5 Ед/мин (стандартно)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 Ед/мин</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 Ед/мин</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 Ед/мин</string>
     <string name="equil_tone_mode_mute">Без звук</string>
     <string name="equil_tone_mode_shake">Само вибрация</string>
     <string name="equil_tone_mode_tone">Само звук</string>
@@ -131,8 +129,8 @@
     <string name="equil_common_overview_button_resume_delivery">Възобновяване доставянето на инсулин</string>
     <string name="equil_common_wizard_exit_confirmation_text">Не сте завършили стъпките. Сигурни ли сте?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Изход</string>
-    <string name="equil_support_error">Версията на фърмуера е твърде ниска и не се поддържа</string>
-    <string name="equil_password_tips">Парола за връзка с Equil v5.3 помпа. Тя ще се използва и за разкачане, ЗАПОМНЕТЕ Я. Правилото е: 4 символа, между ABCDEF0123456789.</string>
+    <string name="equil_not_supported">AAPS не поддържа тази помпа или нейната версия на фърмуера</string>
+    <string name="equil_password_tips">По желание задайте парола за сдвояване с помпата Equil. Тази парола ще е нужна и за прекратяване на сдвояването в бъдеще, затова непременно я запомнете. Правило за паролата: трябва да е от 4 знака, избрани от ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Парола</string>
     <string name="equil_hint1">След закачането на помпата към базата, трябва ли да се изкара въздуха от иглата</string>
     <string name="equil_unbind">Разкачане на устройство</string>

@@ -287,6 +287,32 @@ class PreferenceImportApplierTest {
         assertThat(outcome.changed).isEqualTo(1)
     }
 
+    /**
+     * A client has one BG source, NSClient BG, forced on by the build. A file the master exported names the
+     * master's source as enabled. Imported on a client, that entry made the master's source the active BG
+     * source of the client.
+     */
+    @Test fun `a client does not take the BG source selection from the file`() = runTest {
+        val bgSelection = BooleanComposedKey.ConfigBuilderEnabled.composeKey("BGSOURCE_XdripSourcePlugin")
+        val otherSelection = BooleanComposedKey.ConfigBuilderEnabled.composeKey("APS_OpenAPSSMBPlugin")
+
+        val outcome = sut(client = true).apply(prefs(bgSelection to "true", otherSelection to "true"), keepPumpSettings = false)
+
+        assertThat(store.raw).doesNotContainKey(bgSelection)
+        assertThat(outcome.notExportable).isEqualTo(1)
+        // Only the BG source: another selection in the file is still taken
+        assertThat(store.getBoolean(otherSelection, false)).isTrue()
+    }
+
+    @Test fun `a master does take the BG source selection from the file`() = runTest {
+        val bgSelection = BooleanComposedKey.ConfigBuilderEnabled.composeKey("BGSOURCE_XdripSourcePlugin")
+
+        val outcome = sut(client = false).apply(prefs(bgSelection to "true"), keepPumpSettings = false)
+
+        assertThat(store.getBoolean(bgSelection, false)).isTrue()
+        assertThat(outcome.notExportable).isEqualTo(0)
+    }
+
     // ---- the insulin of a 3.x backup (#5453) ----
 
     /** What a 3.4.2.6 export carries for a user on Free-Peak Oref at 38 min, one profile with a 6 h DIA. */

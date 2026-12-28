@@ -12,6 +12,7 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.di.PumpDriver
+import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -69,6 +70,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.min
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
@@ -90,7 +92,8 @@ class MedtrumPlugin(
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val protectionCheck: ProtectionCheck,
     private val blePreCheck: BlePreCheck,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val ch: ConcentrationHelper
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -454,24 +457,13 @@ class MedtrumPlugin(
         )
     }
 
-    private fun updateMaxInsulinLimitsForPumpType() {
-        when (medtrumPump.pumpType()) {
-            PumpType.MEDTRUM_NANO -> {
-                MedtrumIntKey.MedtrumHourlyMaxInsulin.max = 40
-                MedtrumIntKey.MedtrumDailyMaxInsulin.max = 180
-            }
-
-            PumpType.MEDTRUM_300U -> {
-                MedtrumIntKey.MedtrumHourlyMaxInsulin.max = 60
-                MedtrumIntKey.MedtrumDailyMaxInsulin.max = 270
-            }
-
-            else                  -> {
-                // Default values (same as NANO)
-                MedtrumIntKey.MedtrumHourlyMaxInsulin.max = 40
-                MedtrumIntKey.MedtrumDailyMaxInsulin.max = 180
-            }
-        }
+    /**
+     * The settings are in U. The limits of the patch are in patch units, so in U they grow with the
+     * concentration: with U200 the Nano takes up to 360 U a day.
+     */
+    internal fun updateMaxInsulinLimitsForPumpType() {
+        MedtrumIntKey.MedtrumHourlyMaxInsulin.max = floor(medtrumPump.patchHourlyMaxLimit() * ch.concentration).toInt()
+        MedtrumIntKey.MedtrumDailyMaxInsulin.max = floor(medtrumPump.patchDailyMaxLimit() * ch.concentration).toInt()
         // Clamp current values to new max limits
         preferences.put(MedtrumIntKey.MedtrumHourlyMaxInsulin, min(preferences.get(MedtrumIntKey.MedtrumHourlyMaxInsulin), MedtrumIntKey.MedtrumHourlyMaxInsulin.max))
         preferences.put(MedtrumIntKey.MedtrumDailyMaxInsulin, min(preferences.get(MedtrumIntKey.MedtrumDailyMaxInsulin), MedtrumIntKey.MedtrumDailyMaxInsulin.max))

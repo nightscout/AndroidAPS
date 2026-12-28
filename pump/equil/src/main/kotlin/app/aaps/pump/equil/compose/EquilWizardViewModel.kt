@@ -613,7 +613,7 @@ class EquilWizardViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             equilHistoryRecordDao.insert(record)
         }
-        moveStep(EquilWizardStep.ATTACH)
+        moveStep(if (EquilWizardStep.PURGE_AIR in workflowSteps) EquilWizardStep.PURGE_AIR else EquilWizardStep.ATTACH)
     }
 
     private suspend fun fillLoop() {
@@ -664,6 +664,7 @@ class EquilWizardViewModel(
 
     // region Air step
 
+    /** Pushes a little insulin out: the Purge air step before the pump is on the base, and the Air step after it. */
     fun startAirRemoval() {
         _isLoading.value = true
         _errorMessage.value = null

@@ -111,10 +111,11 @@ class EquilPumpState : Serializable {
 }
 
 /**
- * A bolus as the pump gives it: [steps] (160 per unit) spread over [durationMs], the time the command asked for.
+ * A bolus as the pump gives it: [steps] (160 per unit) spread over [durationMs], the time the command asked for. [speed] is
+ * the speed the log shows for it.
  * UNVERIFIED: that the steps are given evenly over that time. The driver shows its progress the same way.
  */
-class RunningBolus(val startedAt: Long, val steps: Int, val durationMs: Long) : Serializable {
+class RunningBolus(val startedAt: Long, val steps: Int, val durationMs: Long, val speed: Int) : Serializable {
 
     /** Steps given so far. */
     var givenSteps: Int = 0

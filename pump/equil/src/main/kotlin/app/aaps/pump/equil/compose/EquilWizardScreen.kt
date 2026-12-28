@@ -15,6 +15,7 @@ import app.aaps.pump.equil.compose.steps.ChangeInsulinStep
 import app.aaps.pump.equil.compose.steps.ConfirmStep
 import app.aaps.pump.equil.compose.steps.FillStep
 import app.aaps.pump.equil.compose.steps.PasswordStep
+import app.aaps.pump.equil.compose.steps.PurgeAirStep
 import app.aaps.pump.equil.compose.steps.SelectInsulinStep
 import app.aaps.pump.equil.compose.steps.SiteLocationStep
 import app.aaps.pump.equil.compose.steps.UnpairConfirmStep
@@ -49,6 +50,7 @@ internal fun EquilWizardScreen(
                 EquilWizardStep.BLE_SCAN -> BleScanStepWrapper(viewModel, onCancel)
                 EquilWizardStep.PASSWORD -> PasswordStep(viewModel, onCancel)
                 EquilWizardStep.FILL -> FillStep(viewModel, onCancel)
+                EquilWizardStep.PURGE_AIR -> PurgeAirStep(viewModel, onCancel)
                 EquilWizardStep.ATTACH -> AttachStep(viewModel, onCancel)
                 EquilWizardStep.AIR -> AirStep(viewModel, onCancel)
                 EquilWizardStep.SELECT_INSULIN -> SelectInsulinStep(viewModel, onCancel)

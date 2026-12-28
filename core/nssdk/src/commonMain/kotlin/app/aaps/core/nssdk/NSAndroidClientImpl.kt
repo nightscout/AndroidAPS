@@ -20,6 +20,7 @@ import app.aaps.core.nssdk.localmodel.treatment.NSTreatment
 import app.aaps.core.nssdk.mapper.toCalibrationMbg
 import app.aaps.core.nssdk.mapper.toLocal
 import app.aaps.core.nssdk.mapper.toNSDeviceStatus
+import app.aaps.core.nssdk.mapper.toFoodChanges
 import app.aaps.core.nssdk.mapper.toNSFood
 import app.aaps.core.nssdk.mapper.toRemoteDeviceStatus
 import app.aaps.core.nssdk.mapper.toRemoteEntry
@@ -491,10 +492,12 @@ class NSAndroidClientImpl(
 
         val response = api.getFoods(limit)
         if (response.isSuccessful) {
+            val documents = response.body()?.result
             return@callWrapper NSAndroidClient.ReadResponse(
                 code = response.code,
                 lastServerModified = 0,
-                values = response.body()?.result?.map(RemoteFood::toNSFood).toNotNull()
+                values = documents?.map(RemoteFood::toNSFood).toNotNull(),
+                documents = documents?.size ?: 0
             )
         } else if (response.code in 400..499)
             throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
@@ -502,18 +505,6 @@ class NSAndroidClientImpl(
             throw UnsuccessfulNightscoutException("Unsuccessful")
     }
 
-    /*
-        override suspend fun getFoodsModifiedSince(from: Long, limit: Int): NSAndroidClient.ReadResponse<List<NSFood>> = callWrapper(dispatcher) {
-
-            val response = api.getFoodsModifiedSince(from, limit)
-            val eTag = response.eTagAsLong() ?: throw UnsuccessfulNightscoutException()
-            if (response.isSuccessful) {
-                return@callWrapper NSAndroidClient.ReadResponse(eTag, response.body()?.result?.map(RemoteFood::toNSFood).toNotNull())
-            } else {
-                throw UnsuccessfulNightscoutException()
-            }
-        }
-    */
     override suspend fun createFood(nsFood: NSFood): CreateUpdateResponse = callWrapper(dispatcher) {
 
         val remoteFood = nsFood.toRemoteFood()
@@ -541,10 +532,9 @@ class NSAndroidClientImpl(
 
     override suspend fun updateFood(nsFood: NSFood): CreateUpdateResponse = callWrapper(dispatcher) {
 
-        val remoteFood = nsFood.toRemoteFood()
         val identifier = nsFood.identifier ?: throw InvalidFormatNightscoutException("Invalid format")
         val response =
-            if (nsFood.isValid) api.updateFood(remoteFood, identifier)
+            if (nsFood.isValid) api.updateFood(nsFood.toFoodChanges(), identifier)
             else api.deleteFood(identifier)
         if (response.isSuccessful || response.code == 404) { // OK or not found
             return@callWrapper CreateUpdateResponse(

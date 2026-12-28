@@ -25,6 +25,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.plugins.sync.nsclientV3.NSAlarmObject
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.SettingsIdentifiers
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientKeyExchange
@@ -35,7 +36,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -50,9 +50,12 @@ import kotlinx.serialization.json.JsonObject
  * branch is not an error.
  *
  * The split that remains is the one that is real: **who owns the socket**. Android keeps it in a
- * bound service holding a wake lock so it survives doze and backgrounding, which is why its
- * websocket recovers where iOS may not. That is a lifecycle concern and stays per platform. What
- * happens to a frame once it arrives is not, and lives here.
+ * bound service so it survives doze and backgrounding, which is why its websocket recovers where iOS
+ * may not. That is a lifecycle concern and stays per platform. What happens to a frame once it
+ * arrives is not, and lives here.
+ *
+ * Every coroutine started here goes through [NsWorkCounter], so the Android service keeps the CPU
+ * awake until the work for a frame ends. Start new ones the same way.
  *
  * Both callers keep their handler methods as one-line delegates, so the characterization tests that
  * were written against each of them still run - `NSClientV3ServiceHandlersTest` against Android's
@@ -82,7 +85,9 @@ class NsFrameHandler(
     private val nsClientRepository: NSClientRepository,
     private val nsDeviceStatusHandler: NSDeviceStatusHandler,
     private val dateUtil: DateUtil,
-    private val appScope: CoroutineScope
+    private val appScope: CoroutineScope,
+    // Every coroutine started here is counted, so Android keeps the CPU awake until it ends.
+    private val nsWorkCounter: NsWorkCounter
 ) {
 
     fun onDataCreateUpdate(raw: String) {
@@ -122,25 +127,25 @@ class NsFrameHandler(
             "entries"      -> {
                 decode(collection, raw) { docString.toNSSgvV3() }?.let {
                     nsIncomingDataProcessor().processSgvs(listOf(it), doFullSync = false, advanceInitialLoadCursor = false)
-                    storeDataForDb.requestStoreGlucoseValues()
+                    store { storeGlucoseValuesToDb() }
                 }
                 // The same collection also carries AAPS calibration entries.
                 decode(collection, raw) { docString.toCalibrationMbg() }?.let {
                     nsIncomingDataProcessor().processCalibrations(listOf(it), doFullSync = false)
-                    storeDataForDb.requestStoreCalibrationEntries()
+                    store { storeCalibrationEntriesToDb() }
                 }
             }
 
-            "profile"      -> appScope.launch { nsIncomingDataProcessor().processProfile(doc, doFullSync = false) }
+            "profile"      -> nsWorkCounter.launch(appScope) { nsIncomingDataProcessor().processProfile(doc, doFullSync = false) }
 
             "treatments"   -> decode(collection, raw) { docString.toNSTreatment() }?.let {
                 nsIncomingDataProcessor().processTreatments(listOf(it), doFullSync = false, advanceInitialLoadCursor = false)
-                storeDataForDb.requestStoreTreatments(fullSync = false)
+                store { storeTreatmentsToDb(fullSync = false) }
             }
 
-            "foods"        -> decode(collection, raw) { docString.toNSFood() }?.let {
+            "food"         -> decode(collection, raw) { docString.toNSFood() }?.let {
                 nsIncomingDataProcessor().processFood(listOf(it))
-                storeDataForDb.requestStoreFoods()
+                store { storeFoodsToDb() }
             }
 
             "settings"     -> onSettings(doc, docString, srvModified)
@@ -159,7 +164,7 @@ class NsFrameHandler(
                     // Only the orphan bookkeeping is deferred, because onSettingsDoc takes the
                     // repository mutex and this runs on the socket's thread, not in a coroutine.
                     // applyCold and the liveness clock stay inline.
-                    appScope.launch { orphanDetector().onSettingsDoc(opened.configuration, srvModified) }
+                    nsWorkCounter.launch(appScope) { orphanDetector().onSettingsDoc(opened.configuration, srvModified) }
                     // A live config push proves the master is alive - at the time it signed it, so a doc put back
                     // later by somebody else does not make a master that is gone look alive.
                     nsClientV3Plugin().bumpMasterSignal(opened.signedAt ?: srvModified)
@@ -177,15 +182,15 @@ class NsFrameHandler(
             // branch, because ack identifiers carry that prefix too and the master receiver would
             // otherwise try to verify an ack as an inbound command.
             config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_ACK_PREFIX)      ->
-                appScope.launch { nsClientV3Plugin().handleClientControlAckEvent(doc) }
+                nsWorkCounter.launch(appScope) { nsClientV3Plugin().handleClientControlAckEvent(doc) }
 
             // Client: master->client live bolus-progress mirror. Same ordering rule as the ACK.
             config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_PROGRESS_PREFIX) ->
-                appScope.launch { nsClientV3Plugin().handleClientControlProgressEvent(doc) }
+                nsWorkCounter.launch(appScope) { nsClientV3Plugin().handleClientControlProgressEvent(doc) }
 
             // Client: the master's answer to the key exchange in the hello. Same ordering rule as the ACK.
             config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_KEY_PREFIX)      ->
-                appScope.launch {
+                nsWorkCounter.launch(appScope) {
                     runCatching { clientKeyExchange().onKeyDoc(doc) }
                         .onFailure { aapsLogger.error(LTag.NSCLIENT, "ClientControl key exchange failed: ${it.message}", it) }
                 }
@@ -195,7 +200,7 @@ class NsFrameHandler(
             // client must not process its own outgoing command (an unknown clientId leads to
             // deleteSettings and an HTTP 410 tombstone).
             !config.AAPSCLIENT && identifier.startsWith(ClientControlPublisher.IDENTIFIER_PREFIX)         ->
-                appScope.launch { nsClientV3Plugin().handleClientControlSettingsEvent(identifier, doc) }
+                nsWorkCounter.launch(appScope) { nsClientV3Plugin().handleClientControlSettingsEvent(identifier, doc) }
         }
     }
 
@@ -210,14 +215,20 @@ class NsFrameHandler(
         when (collection) {
             "treatments" -> {
                 storeDataForDb.addToDeleteTreatment(identifier)
-                storeDataForDb.requestUpdateDeletedTreatments()
+                store { updateDeletedTreatmentsInDb() }
             }
 
             // Only when BG is taken from Nightscout at all: otherwise anyone who can write there could remove
             // this phone's readings.
             "entries"    -> if (nsIncomingDataProcessor().acceptsGlucose(doFullSync = false)) {
                 storeDataForDb.addToDeleteGlucoseValue(identifier)
-                storeDataForDb.requestUpdateDeletedGlucoseValues()
+                store { updateDeletedGlucoseValuesInDb() }
+            }
+
+            // The food database is shared through Nightscout, on a master too: a food removed there goes here as well.
+            "food"       -> {
+                storeDataForDb.addToDeleteFood(identifier)
+                store { updateDeletedFoodsInDb() }
             }
         }
     }
@@ -311,6 +322,17 @@ class NsFrameHandler(
 
             else -> Unit
         }
+    }
+
+    /**
+     * Writes the buffered data to the database in a counted coroutine.
+     *
+     * The frame put its data in a buffer of [StoreDataForDb] already, on the socket thread and in the order
+     * the frames came. The write is not ordered: in a burst of frames the first write stores the data of
+     * all of them, and the others find an empty buffer.
+     */
+    private fun store(write: suspend StoreDataForDb.() -> Unit) {
+        nsWorkCounter.launch(appScope) { storeDataForDb.write() }
     }
 
     /**

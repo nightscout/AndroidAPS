@@ -21,7 +21,7 @@ import kotlinx.serialization.json.JsonObject
 /**
  * [NsConnection] owned by a coroutine scope instead of a service.
  *
- * Android keeps the sockets in a bound service holding a wake lock, so they survive the screen going
+ * Android keeps the sockets in a bound service, so they survive the screen going
  * away. This class has no equivalent, and it stays free of UIKit so it can be tested without one.
  *
  * ## What happens when the socket drops
@@ -223,9 +223,4 @@ class SocketNsConnection(
     private fun JsonObject.str(key: String): String? = NsWsPayload.string(this, key)
     private fun JsonObject.bool(key: String): Boolean? = NsWsPayload.boolean(this, key)
     private fun JsonObject.long(key: String): Long? = NsWsPayload.long(this, key)
-
-    private companion object {
-
-        val COLLECTIONS = listOf("devicestatus", "entries", "profile", "treatments", "foods", "settings")
-    }
 }

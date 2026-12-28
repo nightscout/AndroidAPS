@@ -89,8 +89,9 @@ fun SceneWizardScreen(
 
                     SceneWizardViewModel.STEP_TEMP_TARGET -> TempTargetStep(
                         state = state, onToggle = viewModel::setTtEnabled,
-                        onUpdate = viewModel::updateTtAction, ttPresets = viewModel.ttPresets,
-                        formatBgWithUnits = viewModel::formatBgWithUnits,
+                        units = viewModel.units, toUnits = viewModel::ttTargetInUnits, onTargetChange = viewModel::setTtTargetInUnits,
+                        ttPresets = viewModel.ttPresets, onCopyPreset = viewModel::copyTtFromPreset,
+                        formatBg = viewModel::formatBg,
                         onBack = onBack, onNext = onNext
                     )
 

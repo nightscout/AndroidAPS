@@ -9,11 +9,13 @@ import app.aaps.core.nssdk.interfaces.RunningConfiguration
 import app.aaps.core.nssdk.remotemodel.LastModified
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientRepositoryImpl
 import app.aaps.plugins.sync.nsclientV3.data.NSDeviceStatusHandler
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -23,7 +25,9 @@ import org.mockito.Mock
 import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -51,6 +55,7 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
     @Mock lateinit var runningConfiguration: RunningConfiguration
     @Mock lateinit var orphanDetector: OrphanDetector
 
+    private val nsWorkCounter = NsWorkCounter()
     private lateinit var sut: NsFrameHandler
     private lateinit var lastModified: LastModified
 
@@ -73,7 +78,8 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
             nsClientRepository = NSClientRepositoryImpl(rxBus, aapsLogger),
             nsDeviceStatusHandler = nsDeviceStatusHandler,
             dateUtil = dateUtil,
-            appScope = CoroutineScope(Dispatchers.Unconfined)
+            appScope = CoroutineScope(Dispatchers.Unconfined),
+            nsWorkCounter = nsWorkCounter
         )
     }
 
@@ -91,7 +97,44 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
         sut.onDataCreateUpdate(envelope("entries", sgvDoc()))
 
         verify(nsIncomingDataProcessor).processSgvs(any(), eq(false), eq(false))
-        verify(storeDataForDb).requestStoreGlucoseValues()
+        verify(storeDataForDb).storeGlucoseValuesToDb()
+    }
+
+    /**
+     * The database write runs in a coroutine, after the socket listener returned. On Android the CPU must stay
+     * awake until the write ends.
+     */
+    @Test
+    fun `an entries frame counts as work until the values are stored`() = runTest {
+        val stored = CompletableDeferred<Unit>()
+        whenever(storeDataForDb.storeGlucoseValuesToDb()).doSuspendableAnswer { stored.await() }
+
+        sut.onDataCreateUpdate(envelope("entries", sgvDoc()))
+        assertThat(nsWorkCounter.count).isEqualTo(1)
+
+        stored.complete(Unit)
+        assertThat(nsWorkCounter.count).isEqualTo(0)
+    }
+
+    private fun foodDoc(srvModified: Long = 1000L) =
+        """{"identifier":"f1","srvModified":$srvModified,"date":1000,"type":"food","name":"Apple","portion":100,"carbs":12,"unit":"g"}"""
+
+    /** Nightscout pushes food as "food". The frame was matched as "foods", so a food changed there never came (#5675). */
+    @Test
+    fun `food document is processed and stored`() = runTest {
+        sut.onDataCreateUpdate(envelope("food", foodDoc()))
+
+        verify(nsIncomingDataProcessor).processFood(argThat { (this as List<*>).size == 1 })
+        verify(storeDataForDb).storeFoodsToDb()
+    }
+
+    @Test
+    fun `a live food frame moves the time of the last food load`() = runTest {
+        whenever(nsClientV3Plugin.initialLoadFinished).thenReturn(true)
+
+        sut.onDataCreateUpdate(envelope("food", foodDoc(srvModified = 5000L)))
+
+        assertThat(lastModified.collections.food).isEqualTo(5000L)
     }
 
     @Test
@@ -100,7 +143,7 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
 
         sut.onDataCreateUpdate(envelope("treatments", doc))
 
-        verify(storeDataForDb).requestStoreTreatments(fullSync = false)
+        verify(storeDataForDb).storeTreatmentsToDb(fullSync = false)
     }
 
     /**
@@ -166,7 +209,7 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
     fun `a treatment that cannot be decoded is dropped, not thrown`() = runTest {
         sut.onDataCreateUpdate(envelope("treatments", """{"identifier":"t1","srvModified":1000,"date":{"x":1},"eventType":"Note"}"""))
 
-        verify(storeDataForDb, never()).requestStoreTreatments(any())
+        verify(storeDataForDb, never()).storeTreatmentsToDb(any())
     }
 
     /** Not covered on the Android side; pinned here so the merged version keeps it. */
@@ -177,6 +220,23 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
         sut.onDataCreateUpdate(envelope("profile", doc))
 
         verify(nsIncomingDataProcessor).processProfile(any(), eq(false))
+    }
+
+    /**
+     * A profile is stored in a coroutine. On Android the CPU must stay awake until that coroutine ends,
+     * not only while the socket listener runs.
+     */
+    @Test
+    fun `a profile frame counts as work until the profile is stored`() = runTest {
+        val stored = CompletableDeferred<Unit>()
+        whenever(nsIncomingDataProcessor.processProfile(any(), any())).doSuspendableAnswer { stored.await() }
+        val doc = """{"identifier":"p1","srvModified":1000,"defaultProfile":"x","store":{}}"""
+
+        sut.onDataCreateUpdate(envelope("profile", doc))
+        assertThat(nsWorkCounter.count).isEqualTo(1)
+
+        stored.complete(Unit)
+        assertThat(nsWorkCounter.count).isEqualTo(0)
     }
 
     /**
@@ -239,7 +299,7 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
         sut.onDataDelete("""{"colName":"treatments","identifier":"t1"}""")
 
         verify(storeDataForDb).addToDeleteTreatment("t1")
-        verify(storeDataForDb).requestUpdateDeletedTreatments()
+        verify(storeDataForDb).updateDeletedTreatmentsInDb()
     }
 
     @Test
@@ -249,7 +309,7 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
         sut.onDataDelete("""{"colName":"entries","identifier":"e1"}""")
 
         verify(storeDataForDb).addToDeleteGlucoseValue("e1")
-        verify(storeDataForDb).requestUpdateDeletedGlucoseValues()
+        verify(storeDataForDb).updateDeletedGlucoseValuesInDb()
     }
 
     /**
@@ -263,7 +323,15 @@ class NsFrameHandlerTest : TestBaseWithProfile() {
         sut.onDataDelete("""{"colName":"entries","identifier":"e1"}""")
 
         verify(storeDataForDb, never()).addToDeleteGlucoseValue(any())
-        verify(storeDataForDb, never()).requestUpdateDeletedGlucoseValues()
+        verify(storeDataForDb, never()).updateDeletedGlucoseValuesInDb()
+    }
+
+    @Test
+    fun `deleted food is queued for removal`() = runTest {
+        sut.onDataDelete("""{"colName":"food","identifier":"f1"}""")
+
+        verify(storeDataForDb).addToDeleteFood("f1")
+        verify(storeDataForDb).updateDeletedFoodsInDb()
     }
 
     /** A document with no collection name matches no branch. It must not delete anything. */

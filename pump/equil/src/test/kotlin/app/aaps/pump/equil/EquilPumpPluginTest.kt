@@ -15,6 +15,7 @@ import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
 import app.aaps.pump.equil.keys.EquilBooleanKey
 import app.aaps.pump.equil.keys.EquilBooleanPreferenceKey
+import app.aaps.pump.equil.keys.EquilIntPreferenceKey
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.command.CmdBasalGet
 import app.aaps.pump.equil.manager.customCommands.CmdCancelStaleTempBasal
@@ -52,6 +53,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var blePreCheck: BlePreCheck
 
     private lateinit var equilPumpPlugin: EquilPumpPlugin
+    private val reservoir = MutableStateFlow<Double?>(null)
 
     @BeforeEach
     fun prepareMocks() {
@@ -60,13 +62,45 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         whenever(equilManager.lastConnectionFlow).thenReturn(MutableStateFlow(0L))
         whenever(equilManager.lastBolusTimeFlow).thenReturn(MutableStateFlow(null))
         whenever(equilManager.lastBolusAmountFlow).thenReturn(MutableStateFlow(null))
-        whenever(equilManager.reservoirFlow).thenReturn(MutableStateFlow(0.0))
+        whenever(equilManager.reservoirFlow).thenReturn(reservoir)
         whenever(equilManager.batteryFlow).thenReturn(MutableStateFlow(null))
         equilPumpPlugin =
             EquilPumpPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus, context,
                 pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, blePreCheck, config
             )
+    }
+
+    // --- reservoir level (#5768) ---
+
+    @Test
+    fun `a level that is not known is not an empty reservoir`() {
+        assertNull(equilPumpPlugin.reservoirLevel.value)
+
+        reservoir.value = 0.0
+        assertEquals(0.0, equilPumpPlugin.reservoirLevel.value?.cU)
+    }
+
+    // --- bolus speed (#5869) ---
+
+    /** 6 and 12 U/min were offered before. The setting must show the speed the driver uses, not a number it has no name for. */
+    @Test
+    fun `a stored speed that is no longer offered becomes the fastest that is`() {
+        for (stored in listOf(5, 10)) {
+            Mockito.clearInvocations(preferences)
+            whenever(preferences.get(EquilIntPreferenceKey.EquilBolusSpeed)).thenReturn(stored)
+            equilPumpPlugin.limitStoredBolusSpeed()
+            verify(preferences).put(EquilIntPreferenceKey.EquilBolusSpeed, 20)
+        }
+    }
+
+    @Test
+    fun `a stored speed that is offered stays`() {
+        for (stored in EquilIntPreferenceKey.EquilBolusSpeed.entries.keys) {
+            whenever(preferences.get(EquilIntPreferenceKey.EquilBolusSpeed)).thenReturn(stored)
+            equilPumpPlugin.limitStoredBolusSpeed()
+        }
+        verify(preferences, never()).put(any<EquilIntPreferenceKey>(), any())
     }
 
     // --- low insulin / low battery alarms (#3837) ---

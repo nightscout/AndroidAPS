@@ -462,7 +462,7 @@ class EquilManagerTest : TestBaseWithProfile() {
      */
     @Test
     fun `a stopped bolus counts what was given until the stop, rounded up`() {
-        // 1.3 s at 12 U/min (0.2 U/s) is 0.26 U.
+        // 1.3 s at 0.2 U/s is 0.26 U.
         assertEquals(0.30, equilManager.unitsGivenUntil(start = 0, end = 1_300, unitsPerSecond = 0.2, requested = 2.0), 0.0001)
         // Exactly on a step stays on it.
         assertEquals(0.20, equilManager.unitsGivenUntil(start = 0, end = 1_000, unitsPerSecond = 0.2, requested = 2.0), 0.0001)

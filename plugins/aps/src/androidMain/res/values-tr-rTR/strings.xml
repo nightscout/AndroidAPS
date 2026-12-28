@@ -31,6 +31,9 @@
     <string name="max_basal_multiplier">maks bazal çarpanı</string>
     <string name="max_daily_basal_multiplier">maks günlük bazal çarpan</string>
     <string name="smb_disabled_in_preferences">SMB tercihlerde devre dışı bırakıldı</string>
+    <string name="smb_disabled_by_scene" comment="%1$s=name of the running scene. Why SMB is not given now. Example: SMB turned off by scene Sport">SMB %1$s senaryosu tarafından kapatıldı</string>
+    <string name="smb_scene_turns_on" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB on. This setting applies again when the scene ends.">%1$s senaryosu SMB\'yi açar. Bu ayar, senaryo sona erdiğinde tekrar geçerli olur.</string>
+    <string name="smb_scene_turns_off" comment="%1$s=name of the running scene. Shown under the Enable SMB setting while a scene decides SMB. Example: Scene Sport turns SMB off. This setting applies again when the scene ends.">%1$s senaryosu SMB\'yi kapatır. Bu ayar, senaryo sona erdiğinde tekrar geçerli olur.</string>
     <string name="uam_disabled_in_preferences">UAM tercihlerde devre dışı bırakıldı</string>
     <string name="autosens_disabled_in_preferences">Otoduyarlılık tercihlerde devre dışı bırakıldı</string>
     <!--    Verify if needed in safety-->

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Pompa typu Patch Equil 5.3 lub nowsza</string>
+    <string name="equil_pump_description">Pompa bezdrenowa Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">Baza podstawowa</string>
     <string name="equil_dressing">Zmień zbiornik</string>
@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">Szybszy bolus może powodować więcej alarmów zatkania.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1.5 U/min (standardowa)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 U/min</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 U/min</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 U/min</string>
     <string name="equil_tone_mode_mute">Wyciszenie</string>
     <string name="equil_tone_mode_shake">Tylko wibracje</string>
     <string name="equil_tone_mode_tone">Tylko dźwięk</string>
@@ -131,8 +129,8 @@
     <string name="equil_common_overview_button_resume_delivery">Wznów podawanie</string>
     <string name="equil_common_wizard_exit_confirmation_text">Nie ukończono jeszcze wszystkich kroków. Czy na pewno chcesz zakończyć?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Wyjście</string>
-    <string name="equil_support_error">Zbyt niska wersja firmware\'u urządzenia - nie jest obsługiwana</string>
-    <string name="equil_password_tips">Opcjonalnie ustaw hasło do parowania z pompą Equil v5.3. Hasło to będzie potrzebne również do późniejszego odparowania, dlatego koniecznie je zapamiętaj. Hasło musi mieć 4 znaki, wybrane z zestawu ABCDEF0123456789.</string>
+    <string name="equil_not_supported">AAPS nie obsługuje tej pompy lub jej wersji firmware\'u</string>
+    <string name="equil_password_tips">Opcjonalnie ustaw hasło do parowania z pompą Equil. To hasło będzie też potrzebne w przyszłości do usunięcia parowania, więc koniecznie je zapamiętaj. Zasada hasła: musi mieć 4 znaki, wybrane z ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Ustaw hasło parowania</string>
     <string name="equil_hint1">Po zainstalowaniu pompy na płytce bazowej wybierz, czy usunąć powietrze z igły, która ma być wkłuta.</string>
     <string name="equil_unbind">Rozłącz urządzenie</string>

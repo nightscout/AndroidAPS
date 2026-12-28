@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Pašalinkite apsaugą. Priklijuokite pompą prie kūno. Paspauskite adatos mygtuką.</string>
     <string name="activating_pump">Palaukite, kol bus aktyvuota pompa ir nustatyta pradinė bazė.</string>
     <string name="activating_complete">Naujas rezervuaras įjungtas. Yra %.2f v insulino.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Pompa aktyvi, bet ji sustabdė insulino tiekimą: %1$s. Raskite priežastį, pavyzdžiui, per mažą didžiausio insulino kiekio nustatymą. Tada Medtrum ekrane paspauskite „%2$s“.</string>
     <string name="can_export_settings">Galite eksportuoti nustatymus, kad vėliau galėtumėte atkurti šios pompos sesiją.</string>
     <string name="press_OK_to_return">Norėdami grįžti į pradžios ekraną, spauskite <b>OK</b>.</string>
     <string name="deactivate_sure">Ar tikrai norite išjungti pompą?</string>

@@ -171,7 +171,7 @@ sealed interface BatchAction {
         /** The record types a list screen can remove. */
         enum class Kind {
             BOLUS, CARBS, BOLUS_CALCULATOR_RESULT, TEMPORARY_TARGET, TEMPORARY_BASAL, EXTENDED_BOLUS,
-            PROFILE_SWITCH, RUNNING_MODE, THERAPY_EVENT, GLUCOSE_VALUE, CALIBRATION
+            PROFILE_SWITCH, RUNNING_MODE, THERAPY_EVENT, GLUCOSE_VALUE, CALIBRATION, FOOD
         }
 
         /**
@@ -201,4 +201,25 @@ sealed interface BatchAction {
      * is calibrated on the device that doses. ≤1 per batch.
      */
     data class Calibration(val glucoseMgdl: Double) : BatchAction
+
+    /**
+     * Add a food, or change the food [food]. Food is shared through Nightscout and the master is its only writer,
+     * like for every other record: a client sends the change, and the food comes back to it through Nightscout.
+     *
+     * [food] is null for a new food. For a change, the master finds its own copy by [Remove.Ref] (Nightscout id, or
+     * the local id on the master's own screen) and refuses the change when it does not have the food. The values
+     * replace the stored ones. The master keeps the fields that the screen does not show (the glycemic index).
+     */
+    data class FoodSave(
+        val food: Remove.Ref?,
+        val name: String,
+        val category: String?,
+        val subCategory: String?,
+        val portion: Double,
+        val unit: String,
+        val carbs: Int,
+        val fat: Int?,
+        val protein: Int?,
+        val energy: Int?
+    ) : BatchAction
 }

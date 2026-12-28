@@ -49,6 +49,26 @@ class DeviceStatusCleanupTest {
         assertThat(database.apsResultDao.findById(oldResult)).isNotNull()
     }
 
+    /** These two tables are deleted one day at a time, and the user sees the count after a manual cleanup. */
+    @Test
+    fun `the cleanup deletes old APS results and device statuses of many days and counts them`() = runTest {
+        val now = Clock.System.now().toEpochMilliseconds()
+        val than = now - 93.days.inWholeMilliseconds
+        val keptResult = database.apsResultDao.insert(apsResult(than))
+        val keptStatus = database.deviceStatusDao.insert(deviceStatus(now))
+        val oldTimes = (1..20).map { than - it.days.inWholeMilliseconds }
+        val oldResults = oldTimes.map { database.apsResultDao.insert(apsResult(it)) }
+        val oldStatuses = oldTimes.map { database.deviceStatusDao.insert(deviceStatus(it)) }
+
+        val report = repository.cleanupDatabase(than = than, deleteTrackedChanges = true)
+
+        oldResults.forEach { assertThat(database.apsResultDao.findById(it)).isNull() }
+        oldStatuses.forEach { assertThat(database.deviceStatusDao.findById(it)).isNull() }
+        assertThat(database.apsResultDao.findById(keptResult)).isNotNull()
+        assertThat(database.deviceStatusDao.findById(keptStatus)).isNotNull()
+        assertThat(report.lines().filter { it.isNotEmpty() }).containsExactly("APSResult 20", "DeviceStatus 20")
+    }
+
     private fun deviceStatus(timestamp: Long) = DeviceStatus(timestamp = timestamp, uploaderBattery = 50, isCharging = false)
 
     private fun apsResult(timestamp: Long) = APSResult(

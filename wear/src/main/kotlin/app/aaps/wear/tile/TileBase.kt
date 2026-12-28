@@ -16,6 +16,7 @@ import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.LayoutElementBuilders.Arc
 import androidx.wear.protolayout.LayoutElementBuilders.ArcText
 import androidx.wear.protolayout.LayoutElementBuilders.Box
+import androidx.wear.protolayout.LayoutElementBuilders.ColorFilter
 import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.FONT_WEIGHT_BOLD
 import androidx.wear.protolayout.LayoutElementBuilders.FontStyle
@@ -23,6 +24,7 @@ import androidx.wear.protolayout.LayoutElementBuilders.Image
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.LayoutElementBuilders.Row
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
+import androidx.wear.protolayout.LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END
 import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.protolayout.ModifiersBuilders.Background
 import androidx.wear.protolayout.ModifiersBuilders.Clickable
@@ -56,6 +58,9 @@ private const val MAX_ACTIONS = 4
 private const val SPACING_ACTIONS = 3f
 private const val ICON_SIZE_FRACTION = 0.4f // Percentage of button diameter
 private val BUTTON_COLOR = R.color.gray_850
+
+/** The icon and the text of a button that cannot be used now. */
+private val DISABLED_CONTENT_COLOR = R.color.gray_700
 private const val LARGE_SCREEN_WIDTH_DP = 210
 private const val FLAVOR_HEADER_HEIGHT_DP = 16f
 private const val FLAVOR_HEADER_TEXT_SIZE_SP = 10f
@@ -123,6 +128,9 @@ interface TileSource {
  * @param iconRes Drawable resource ID for the button icon
  * @param action Optional event data to pass to the launched activity
  * @param message Optional message string to pass to the launched activity
+ * @param iconTint ARGB colour that replaces the colours of the icon, or null to draw the icon as it is
+ * @param enabled False for a button that cannot be used now. It keeps its place, is drawn gray and has no tap
+ * action. So the other buttons do not move when it can be used again.
  */
 open class Action(
     val buttonText: String? = null,
@@ -131,6 +139,8 @@ open class Action(
     @DrawableRes val iconRes: Int,
     val action: EventData? = null,
     val message: String? = null,
+    val enabled: Boolean = true,
+    val iconTint: Int? = null,
 )
 
 /**
@@ -158,8 +168,22 @@ abstract class TileBase : TileService() {
     @Inject lateinit var preferences: Preferences
     @Inject lateinit var aapsLogger: AAPSLogger
 
+    /** The name of the images of this tile. It is the first part of [imagesVersion]. */
     abstract val resourceVersion: String
     abstract val source: TileSource
+
+    /**
+     * The version of the images, as the tile and its images give it to the system. The system keeps the images
+     * of a version, and asks for them again only when the tile gives another version.
+     *
+     * An image has the number of its drawable as its name, and a new build can give a drawable another number,
+     * for example when a drawable is added. With a version that stays the same, the system then looks for the new
+     * number in the old images, and the button has no icon or a wrong one until the user adds the tile again.
+     * So the version has the time of the last install: after each update the system asks for the images again.
+     */
+    private val imagesVersion: String by lazy {
+        "$resourceVersion-${packageManager.getPackageInfo(packageName, 0).lastUpdateTime}"
+    }
 
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
@@ -184,7 +208,7 @@ abstract class TileBase : TileService() {
         val protoTimeline = Timeline.fromLayoutElement(layoutElement)
 
         val tile = Tile.Builder()
-            .setResourcesVersion(resourceVersion)
+            .setResourcesVersion(imagesVersion)
             .setTileTimeline(protoTimeline)
 
         val validFor = validFor()
@@ -209,7 +233,7 @@ abstract class TileBase : TileService() {
     ): ListenableFuture<ResourceBuilders.Resources> = serviceScope.future {
         // Build resources using tiles (Resources are simple references, no complex UI)
         ResourceBuilders.Resources.Builder()
-            .setVersion(resourceVersion)
+            .setVersion(imagesVersion)
             .apply {
                 source.getResourceReferences(resources).forEach { resourceId ->
                     addIdToImageMapping(
@@ -360,7 +384,7 @@ abstract class TileBase : TileService() {
      * - Circular background with diameter calculated for optimal screen fit
      * - Icon scaled to 40% of button diameter
      * - Optional primary and secondary text labels
-     * - Click handler that launches the specified activity
+     * - Click handler that launches the specified activity, only for an enabled action
      * - Accessibility semantics for screen readers
      *
      * @param action Action definition with icon, text, and launch target
@@ -371,29 +395,29 @@ abstract class TileBase : TileService() {
         val circleDiameter = circleDiameter(deviceParameters)
         val text = action.buttonText
         val textSub = action.buttonTextSub
+        val modifiers = Modifiers.Builder()
+            .setBackground(
+                Background.Builder()
+                    .setColor(argb(ContextCompat.getColor(baseContext, BUTTON_COLOR)))
+                    .setCorner(Corner.Builder().setRadius(dp(circleDiameter / 2)).build())
+                    .build()
+            )
+            .setSemantics(
+                Semantics.Builder()
+                    .setContentDescription("$text $textSub")
+                    .build()
+            )
+        if (action.enabled) {
+            modifiers.setClickable(
+                Clickable.Builder()
+                    .setOnClick(doAction(action))
+                    .build()
+            )
+        }
         return Box.Builder()
             .setWidth(dp(circleDiameter))
             .setHeight(dp(circleDiameter))
-            .setModifiers(
-                Modifiers.Builder()
-                    .setBackground(
-                        Background.Builder()
-                            .setColor(argb(ContextCompat.getColor(baseContext, BUTTON_COLOR)))
-                            .setCorner(Corner.Builder().setRadius(dp(circleDiameter / 2)).build())
-                            .build()
-                    )
-                    .setSemantics(
-                        Semantics.Builder()
-                            .setContentDescription("$text $textSub")
-                            .build()
-                    )
-                    .setClickable(
-                        Clickable.Builder()
-                            .setOnClick(doAction(action))
-                            .build()
-                    )
-                    .build()
-            )
+            .setModifiers(modifiers.build())
             .addContent(addTextContent(action, deviceParameters))
             .build()
     }
@@ -403,10 +427,16 @@ abstract class TileBase : TileService() {
         val iconSize = dp(circleDiameter * ICON_SIZE_FRACTION)
         val text = action.buttonText
         val textSub = action.buttonTextSub
+        val textColor = argb(ContextCompat.getColor(baseContext, if (action.enabled) R.color.white else DISABLED_CONTENT_COLOR))
         val image = Image.Builder()
             .setWidth(iconSize)
             .setHeight(iconSize)
             .setResourceId(action.iconRes.toString())
+            // The tint draws the whole icon in one colour, so a disabled icon loses its own colours
+            .apply {
+                val tint = if (action.enabled) action.iconTint?.let { argb(it) } else textColor
+                if (tint != null) setColorFilter(ColorFilter.Builder().setTint(tint).build())
+            }
             .build()
 
         if (text == null && textSub == null) {
@@ -419,10 +449,12 @@ abstract class TileBase : TileService() {
             col.addContent(
                 Text.Builder()
                     .setText(text)
+                    // A name that the user wrote can be too long for the button
+                    .setOverflow(TEXT_OVERFLOW_ELLIPSIZE_END)
                     .setFontStyle(
                         FontStyle.Builder()
                             .setWeight(FONT_WEIGHT_BOLD)
-                            .setColor(argb(ContextCompat.getColor(baseContext, R.color.white)))
+                            .setColor(textColor)
                             .setSize(buttonTextSize(deviceParameters, text))
                             .build()
                     )
@@ -433,9 +465,10 @@ abstract class TileBase : TileService() {
             col.addContent(
                 Text.Builder()
                     .setText(textSub)
+                    .setOverflow(TEXT_OVERFLOW_ELLIPSIZE_END)
                     .setFontStyle(
                         FontStyle.Builder()
-                            .setColor(argb(ContextCompat.getColor(baseContext, R.color.white)))
+                            .setColor(textColor)
                             .setSize(buttonTextSize(deviceParameters, textSub))
                             .build()
                     )
