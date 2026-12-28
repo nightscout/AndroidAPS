@@ -1094,6 +1094,11 @@
     <string name="food_management">Еда</string>
     <string name="edit_food">Редактировать продукт</string>
     <string name="add_food">Добавить продукт</string>
+    <string name="food_calculator">Калькулятор еды</string>
+    <string name="back_to_food_list">Добавить еще еду</string>
+    <string name="quantity">Количество</string>
+    <string name="total_carbs">Всего углеводов</string>
+    <string name="continue_to_wizard">Продолжить в Bolus Wizard</string>
     <string name="name">Название</string>
     <string name="category">Категория</string>
     <string name="subcategory">Подкатегория</string>
