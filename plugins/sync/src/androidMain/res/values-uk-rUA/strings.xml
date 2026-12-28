@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Мін. ГК поза діапазоном!</string>
     <string name="wear_action_tempt_max_bg_error">Макс. ГК поза діапазоном!</string>
     <string name="wear_action_tempt_range_error">Недійсний діапазон: нижня ціль (%1$s) не може бути більшою за верхню ціль (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Цього шаблону тимчасової цілі вже немає на телефоні.</string>
     <string name="wear_wizard_settings_summary">Розрахунки, включені в результат калькулятора:</string>
     <string name="wear_general_settings">Загальні налаштування</string>
     <string name="wear_custom_watchface_settings">Налаштування власного циферблата</string>

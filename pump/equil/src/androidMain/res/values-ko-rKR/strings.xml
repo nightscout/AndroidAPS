@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">볼러스가 빠를수록 막힘 알람이 더 자주 울릴 수 있습니다.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1.5 U/min (표준)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 U/min</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 U/min</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 U/min</string>
     <string name="equil_tone_mode_mute">무음</string>
     <string name="equil_tone_mode_shake">진동만</string>
     <string name="equil_tone_mode_tone">소리만</string>

@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-GLIC fora do alvo!</string>
     <string name="wear_action_tempt_max_bg_error">Máx-GLIC fora do alvo!</string>
     <string name="wear_action_tempt_range_error">Intervalo inválido: o alvo baixo (%1$s) não pode ser maior do que o alvo alto (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Esta predefinição de alvo temporário já não está no telefone.</string>
     <string name="wear_wizard_settings_summary">Resultado cálculos incluídos no Assistente:</string>
     <string name="wear_general_settings">Definições Gerais</string>
     <string name="wear_custom_watchface_settings">Definições da watchface personalizada</string>

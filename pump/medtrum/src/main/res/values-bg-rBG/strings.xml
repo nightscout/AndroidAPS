@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Отстранете предпазителя. Прикрепете помпата към тялото. Натиснете бутона на иглата.</string>
     <string name="activating_pump">Активиране на помпата и настройване на първоначален базал. Моля, изчакайте.</string>
     <string name="activating_complete">Активирана нова пач помпа. Остават %.2f Ед.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Пачът е активен, но е спрял подаването на инсулин: %1$s. Намерете причината, например твърде ниска настройка за максимален инсулин. След това натиснете „%2$s“ на екрана на Medtrum.</string>
     <string name="can_export_settings">Можете да експортирате настройките, за да можете по-късно да възстановите тази пач сесия.</string>
     <string name="press_OK_to_return">Натиснете <b>ОК</b>, за да се върнете на главния екран.</string>
     <string name="deactivate_sure">Сигурни ли сте, че искате да деактивирате текущата пач помпа?</string>

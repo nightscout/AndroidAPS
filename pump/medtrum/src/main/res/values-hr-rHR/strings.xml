@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Uklonite sigurnosnu blokadu. Zalijepite pumpu na tijelo. Pritisnite gumb igle.</string>
     <string name="activating_pump">Aktivacija pumpe i postavljanje početne bazalne stope. Pričekajte.</string>
     <string name="activating_complete">Nova pumpa je aktivirana. Preostalo %.2f J.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Pumpa je aktivna, ali je zaustavila isporuku inzulina: %1$s. Pronađite uzrok, na primjer prenisku postavku maksimalnog inzulina. Zatim pritisnite „%2$s“ na zaslonu Medtrum.</string>
     <string name="can_export_settings">Možete izvesti postavke kako biste kasnije mogli vratiti ovu sesiju pumpe.</string>
     <string name="press_OK_to_return">Pritisnite <b>U redu</b> za povratak na glavni zaslon.</string>
     <string name="deactivate_sure">Jeste li sigurni da želite deaktivirati trenutnu pumpu?</string>

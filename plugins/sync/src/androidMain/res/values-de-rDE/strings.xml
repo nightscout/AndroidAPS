@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-BG ist außerhalb des Bereichs!</string>
     <string name="wear_action_tempt_max_bg_error">Max-BG ist außerhalb des Bereichs!</string>
     <string name="wear_action_tempt_range_error">Ungültiger Bereich: Niedriges Ziel (%1s) darf nicht größer sein als Hohes Ziel (%2s)</string>
+    <string name="wear_action_tempt_preset_error">Dieses temporäre Ziel ist nicht mehr auf dem Telefon verfügbar.</string>
     <string name="wear_wizard_settings_summary">Berechnungen, die im Assistenten berücksichtigt werden:</string>
     <string name="wear_general_settings">Allgemeine Einstellungen</string>
     <string name="wear_custom_watchface_settings">Benutzerdefinierte Watchface Einstellungen</string>
