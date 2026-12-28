@@ -297,11 +297,10 @@ Known exceptions of the FreeStyle Libre 2 / 2 Plus driver on 2026-12-27 (`:plugi
   Libre 2 does not answer a request. U3 does not apply (see S7). No screen test covers a second sensor
   (`Libre2ViewModelTest`: which sensor is on which tab) and the sensor states with a problem
   (`Libre2StatusStateTest`: what the status shows).
-- **C2, not checked:** `Libre2UiTest` has no shard annotation, so shard C runs it. CircleCI does not run on a
-  PR from a fork, so its first run is the one after the merge. Last local run of `Libre2ScenarioTest`, its app restart
-  and `Libre2UiTest`: 2026-12-27, commit `477ee488c7`, API 31 with the screen size of CI, all passed.
-- **C1 and C3, not checked:** for the same reason. `Libre2ScenarioTest` has no time in
-  `part_seconds`, and the coverage is not known.
+- **C1 and C2, met:** the first run on CircleCI was the one after the merge (43405, 2026-12-27, commit `25e3767aa1`).
+  `Libre2ScenarioTest` and its app restart passed in shard D, and `Libre2UiTest` in shard C.
+- **C3, not checked:** the unit tests alone give 77.3 % on Codecov. CircleCI sends the instrumented results only when its
+  whole run is green, and a DanaR v2 scenario failed in that run.
 - **R1:** passed on 2026-12-27 with a real FreeStyle Libre 2 Plus (EU) sensor on a Pixel 8, with the Kotlin decoding and
   the link over `BleCentral` (commit `fd2c99aeba`): pairing, login and the first values. It needed a second pairing, see T2.
 - **R2, R3 and R5-R10:** reported as passed by the tester on 2026-12-27, with a real sensor on a Pixel 8 and the same
