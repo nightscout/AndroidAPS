@@ -16,6 +16,10 @@ woke. The face writes the age itself, in both modes, from a count that the watch
 (`GlucoseCircleAmbientComplication` sends it as its title). The picture keeps the room of that line
 free, and its lines do not move with what they hold.
 
+The system writes the count in the language of the watch, and its length is not the same in each
+language: "15m ago" in English, "15 m siden" in Norwegian, "15 min. siden" in Danish. A long age has a
+smaller font, so it stays clear of the ring (`AGE_SMALLER` in the tool).
+
 On the always-on screen the face also writes the reading itself, in white, and the wear app sends the
 ring as a picture without the reading: the same ring, trend mark, running-mode arrow, SMB mark and
 delta (`GlucoseCircleAmbientComplication`). It is a long text complication with a small image. A short
