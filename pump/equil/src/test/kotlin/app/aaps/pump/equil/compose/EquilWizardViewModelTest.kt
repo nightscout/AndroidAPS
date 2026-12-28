@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.interfaces.queue.CustomCommand
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.Event
@@ -22,11 +23,13 @@ import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.R
 import app.aaps.pump.equil.ble.EquilBleTransport
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import app.aaps.pump.equil.manager.EquilManager
+import app.aaps.pump.equil.manager.command.CmdStepSet
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +48,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.verifyNoInteractions
@@ -228,6 +232,66 @@ internal class EquilWizardViewModelTest {
 
         sut.selectNewInfusionSet(true)
         assertThat(sut.newInfusionSet.value).isTrue()
+    }
+
+    /** The reservoir change after its first step, with the answer to "also a new infusion set?". */
+    private fun startReservoirChange(newInfusionSet: Boolean) {
+        whenever(insulinManager.insulins).thenReturn(arrayListOf())
+        runBlocking { whenever(persistenceLayer.getTherapyEventDataFromTime(any(), any())).thenReturn(emptyList()) }
+        whenever(equilPumpPlugin.serialNumber()).thenReturn("A00001")
+        sut.initializeWorkflow(EquilWorkflow.CHANGE_INSULIN)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        sut.selectNewInfusionSet(newInfusionSet)
+        sut.moveStep(EquilWizardStep.FILL)
+    }
+
+    /** #5854: with the old infusion set there was no step to fill the needle of the pump. */
+    @Test
+    fun `with the old infusion set the air can be purged as often as needed before the pump is attached`() = runBlocking<Unit> {
+        val success = mock<PumpEnactResult> { on { success } doReturn true }
+        whenever(commandQueue.customCommand(any())).thenReturn(success)
+        startReservoirChange(newInfusionSet = false)
+
+        sut.finishFill()
+        assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.PURGE_AIR)
+
+        repeat(3) {
+            sut.startAirRemoval()
+            mainDispatcher.scheduler.advanceUntilIdle()
+            assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.PURGE_AIR)
+            assertThat(sut.isLoading.value).isFalse()
+        }
+        val sent = argumentCaptor<CustomCommand>()
+        verifyBlocking(commandQueue, times(3)) { customCommand(sent.capture()) }
+        assertThat(sent.allValues.map { (it as CmdStepSet).step }.distinct()).containsExactly(EquilConst.EQUIL_STEP_AIR)
+
+        sut.moveToNextStep(EquilWizardStep.PURGE_AIR)
+        assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.ATTACH)
+    }
+
+    @Test
+    fun `a purge that fails says so and stays on its step`() = runBlocking<Unit> {
+        val failure = mock<PumpEnactResult> { on { success } doReturn false }
+        whenever(commandQueue.customCommand(any())).thenReturn(failure)
+        whenever(rh.gs(R.string.equil_error)).thenReturn("error")
+        startReservoirChange(newInfusionSet = false)
+        sut.finishFill()
+
+        sut.startAirRemoval()
+        mainDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(sut.errorMessage.value).isEqualTo("error")
+        assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.PURGE_AIR)
+    }
+
+    /** The cannula of a new set is primed after the pump is attached, so there is nothing to purge before. */
+    @Test
+    fun `with a new infusion set the pump is attached right after the fill`() {
+        startReservoirChange(newInfusionSet = true)
+
+        sut.finishFill()
+
+        assertThat(sut.wizardStep.value).isEqualTo(EquilWizardStep.ATTACH)
     }
 
     @Test
