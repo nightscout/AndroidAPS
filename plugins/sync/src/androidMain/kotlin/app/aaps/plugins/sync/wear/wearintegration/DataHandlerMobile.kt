@@ -854,7 +854,7 @@ class DataHandlerMobile(
                 message = "",
                 returnCommand = EventData.ActionSceneStopConfirmed(triggerChain = triggerChain),
                 lines = lines,
-                deferConfirm = config.AAPSCLIENT
+                deferConfirm = true
             )
         )
     }
@@ -970,8 +970,10 @@ class DataHandlerMobile(
     /**
      * Relay a role-transparent PREPARE ([BatchExecutor]/[WizardExecutor]) result to the watch: a [ActionProgress.Prepared]
      * becomes the master-authored confirmation lines screen (carrying only the parked [returnCommand] bolusId); any
-     * failure becomes a [sendError]. [title] is the watch's curved header. On a CLIENT the confirm is marked
-     * [EventData.ConfirmAction.deferConfirm] so the watch waits for the master's real commit terminal (no false "sent").
+     * failure becomes a [sendError]. [title] is the watch's curved header. The confirm is marked
+     * [EventData.ConfirmAction.deferConfirm] so the watch waits for the real commit terminal (no false "sent").
+     * This is the same on a master and on a CLIENT: the message of the watch can get lost on its way to the phone
+     * too, and then the watch must not show a success.
      */
     private fun shipPrepared(progress: ActionProgress, title: String, returnCommand: (bolusId: Long) -> EventData) {
         when (progress) {
@@ -980,7 +982,7 @@ class DataHandlerMobile(
                     title, message = "",
                     returnCommand = returnCommand(progress.id),
                     lines = progress.lines.map { EventData.ConfirmActionLine(it.role.name, it.text) },
-                    deferConfirm = config.AAPSCLIENT,
+                    deferConfirm = true,
                     wizardDetail = progress.wizardDetail,
                 )
             )
@@ -990,15 +992,17 @@ class DataHandlerMobile(
     }
 
     /**
-     * Map a role-transparent COMMIT result: [ActionProgress.Applied] runs [onApplied] and — on a CLIENT — tells the
-     * watch to show its (deferred) success animation via [EventData.RemoteDelivered]; any failure → [sendError].
-     * On a master the watch already showed success locally on ✓ (the confirm wasn't deferred), so no RemoteDelivered.
+     * Map a role-transparent COMMIT result: [ActionProgress.Applied] runs [onApplied] and tells the watch to show
+     * its (deferred) success animation via [EventData.RemoteDelivered]; any failure → [sendError].
+     *
+     * On a master, Applied means that the phone took the command. A bolus is given after that: a pump failure comes
+     * later as the delivery alarm, not through this answer.
      */
     private fun onCommitResult(progress: ActionProgress, onApplied: () -> Unit = {}) {
         when (progress) {
             is ActionProgress.Applied -> {
                 onApplied()
-                if (config.AAPSCLIENT) sendToWear(EventData.RemoteDelivered)
+                sendToWear(EventData.RemoteDelivered)
             }
 
             else                      -> sendError(relayReason(progress))

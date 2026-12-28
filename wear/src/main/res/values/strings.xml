@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Scene Requested</string>
     <string name="scene_end">End</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Skip</string>
-    <string name="action_treatment_confirmation">Treatment Requested</string>
-    <string name="action_bolus_confirmation">Bolus Requested</string>
-    <string name="action_wizard_confirmation">Calculation Requested</string>
-    <string name="action_fill_confirmation">Fill Requested</string>
-    <string name="action_ecarb_confirmation">Carbs Requested</string>
-    <string name="action_profile_switch_confirmation">Profile Switch Requested</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Target [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Low [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">High [%s]</string>
@@ -414,7 +408,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Sent</string>
     <string name="contacting_master">Contacting master…</string>
+    <string name="waiting_for_phone">Waiting for phone…</string>
     <string name="contacting_master_unknown">State unknown — check phone</string>
+    <string name="phone_no_answer">The phone did not answer. Nothing was done. Check the connection to the phone.</string>
+    <string name="phone_send_failed_request">No connection to the phone. Nothing was done.</string>
+    <string name="phone_send_failed_confirm">Not sent to the phone. Check the phone before you try again.</string>
     <string name="tile_settings">Tile settings</string>
     <string name="loop_status_error">Failed to load status</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>
