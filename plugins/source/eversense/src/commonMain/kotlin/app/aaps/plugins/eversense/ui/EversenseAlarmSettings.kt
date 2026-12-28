@@ -1,6 +1,7 @@
 package app.aaps.plugins.eversense.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,7 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -33,6 +37,7 @@ import app.aaps.core.ui.compose.clearFocusOnTap
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseStrings
+import app.aaps.plugins.eversense.packets.AlarmOptions365
 import app.aaps.plugins.eversense.packets.GlucoseAlarmThresholds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -48,6 +53,7 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
     var low by remember { mutableStateOf("") }
     var high by remember { mutableStateOf("") }
     var highEnabled by remember { mutableStateOf(false) }
+    var options365 by remember { mutableStateOf<AlarmOptions365?>(null) }
     var reading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -58,6 +64,7 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
         low = values?.low?.toString().orEmpty()
         high = values?.high?.toString().orEmpty()
         highEnabled = values?.highEnabled == true
+        options365 = values?.options365
     }
 
     LaunchedEffect(connected, retry) {
@@ -87,7 +94,8 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
                 val requestedLow = low.toIntOrNull()
                 val requestedHigh = high.toIntOrNull()
                 val valid = requestedLow != null && requestedHigh != null && current.accepts(requestedLow, requestedHigh)
-                val changed = requestedLow != current.low || requestedHigh != current.high || highEnabled != current.highEnabled
+                val changed = requestedLow != current.low || requestedHigh != current.high ||
+                    highEnabled != current.highEnabled || options365 != current.options365
                 val mgdl = stringResource(CoreUiStrings.units_mgdl)
                 ThresholdField(
                     EversenseStrings.eversense_alarm_threshold_low, low, current.lowRange, mgdl,
@@ -109,23 +117,30 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
                         enabled = !saving
                     )
                 }
+                options365?.let { options ->
+                    AlarmOptions365Fields(options, enabled = !saving) { edited ->
+                        options365 = edited
+                        message = null
+                    }
+                }
                 Button(
                     enabled = valid && changed && !saving,
                     onClick = {
                         if (requestedLow == null || requestedHigh == null) return@Button
                         val requestedHighEnabled = highEnabled
+                        val requestedOptions = options365
                         saving = true
                         message = null
                         scope.launch {
                             try {
                                 // An explicit save finishes even if the user collapses this section meanwhile.
                                 val result = withContext(NonCancellable) {
-                                    driver.writeAlarmThresholds(current, requestedLow, requestedHigh, requestedHighEnabled)
+                                    driver.writeAlarmThresholds(current, requestedLow, requestedHigh, requestedHighEnabled, requestedOptions)
                                 }
                                 show(result)
                                 message = if (
                                     result != null && result.low == requestedLow && result.high == requestedHigh &&
-                                    result.highEnabled == requestedHighEnabled
+                                    result.highEnabled == requestedHighEnabled && result.options365 == requestedOptions
                                 )
                                     EversenseStrings.eversense_alarm_thresholds_saved
                                 else EversenseStrings.eversense_alarm_thresholds_write_failed
@@ -142,6 +157,49 @@ internal fun EversenseAlarmSettings(driver: EversenseDriver) {
         if (connected && !reading && current == null && !saving) {
             TextButton(onClick = { retry++ }) { Text(stringResource(CoreUiStrings.retry)) }
         }
+    }
+}
+
+@Composable
+private fun AlarmOptions365Fields(options: AlarmOptions365, enabled: Boolean, onChange: (AlarmOptions365) -> Unit) {
+    var showSnoozeChoices by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(EversenseStrings.eversense_alarm_high_snooze), modifier = Modifier.weight(1f))
+        Box {
+            OutlinedButton(onClick = { showSnoozeChoices = true }, enabled = enabled) {
+                Text(stringResource(CoreUiStrings.format_mins, options.highSnoozeMinutes))
+            }
+            DropdownMenu(expanded = showSnoozeChoices, onDismissRequest = { showSnoozeChoices = false }) {
+                AlarmOptions365.highSnoozeChoices.forEach { minutes ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(CoreUiStrings.format_mins, minutes)) },
+                        onClick = {
+                            onChange(options.copy(highSnoozeMinutes = minutes))
+                            showSnoozeChoices = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(EversenseStrings.eversense_alarm_do_not_disturb))
+            Text(stringResource(EversenseStrings.eversense_alarm_do_not_disturb_description), style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(
+            checked = options.doNotDisturb,
+            onCheckedChange = { onChange(options.copy(doNotDisturb = it)) },
+            enabled = enabled
+        )
     }
 }
 

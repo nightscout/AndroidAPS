@@ -6,7 +6,9 @@ Use the Eversense plugin to read glucose from an E3 or 365 transmitter over Blue
 
 Select **Eversense** as your CGM source in the AAPS Config Builder. Open the plugin through **Manage → CGM → Eversense** to see **Status & Connection** and **Glucose**. The gear in the upper right opens the same Eversense settings as **Settings → Eversense**.
 
-The gear contains **Enable cloud upload** and **Sync now** for Eversense DMS. The account, transmitter alarms, last upload and documentation are on **Status & Connection**.
+The settings contain **Enable cloud upload** and **Sync now** for Eversense DMS. **Transmitter Placement** appears when Eversense is the active CGM source. The account, transmitter alarms, last upload and documentation are on **Status & Connection**.
+
+<img src="docs/screenshots/4.1/settings-placement.png" width="360" alt="Eversense settings with cloud upload and Transmitter Placement">
 
 ## Sign in to Eversense DMS
 
@@ -42,7 +44,7 @@ Use **Last sync** to see when AAPS refreshed the status. Other rows show the tra
 
 Tap **Calibrate transmitter** to enter a finger-stick reading in the AAPS calibration form. The form shows the allowed range and reports when the transmitter cannot accept a calibration. Use the calibration dates and phase on the status screen to check what the transmitter reports.
 
-Tap **Transmitter placement** to see the live signal from the sensor. Watch how the signal and its timestamp update as you reposition the transmitter over the sensor. The placement guide and the status row show signal strength on a scale from 0 to 100%.
+Tap **Transmitter Placement** in the Eversense settings or on **Status & Connection** to open the placement guide. Watch how the signal and its timestamp update as you reposition the transmitter over the sensor. The placement guide and the status row show signal strength on a scale from 0 to 100%.
 
 <img src="docs/screenshots/4.1/calibration.png" width="280" alt="AAPS calibration form opened from the Eversense status"> <img src="docs/screenshots/4.1/placement-365.png" width="280" alt="Live placement signal and last update time for an emulated Eversense 365">
 
@@ -52,13 +54,15 @@ Turn on **Enable cloud upload** under **Settings → Eversense**. AAPS checks on
 
 Check **Last cloud upload** on **Status & Connection** for the latest successful upload and any problem with the current attempt. On an E3 used without an account, this row explains why readings are not uploaded while the banner still shows the Bluetooth connection. **Sync now** refreshes transmitter data over Bluetooth.
 
-## Set the transmitter's glucose warning thresholds
+## Set transmitter glucose alarms
 
 **Transmitter alarms (vibration)** on **Status & Connection** shows the limits read from the transmitter. Tap the row while connected to edit the lower or upper limit in mg/dL or switch the high alarm on or off. The range under each field shows which values the transmitter accepts. Tap **Save** and check the values AAPS reads back.
 
+On the Eversense 365, **High glucose alarm snooze** sets how long the transmitter waits before repeating a high glucose alarm. Choose 15–180 minutes in 15-minute steps. **Do not disturb** silences lower-priority transmitter vibrations. Tap **Save** to apply either setting.
+
 These settings control the transmitter's vibration. The phone uses the AAPS glucose alarm settings.
 
-<img src="docs/screenshots/4.1/alarm-thresholds.png" width="360" alt="Transmitter alarm editor with low and high limits and the high alarm switch">
+<img src="docs/screenshots/4.1/alarm-thresholds.png" width="360" alt="Eversense 365 transmitter alarm editor with thresholds, high alarm snooze and Do not disturb">
 
 ## Replace or unpair a transmitter
 

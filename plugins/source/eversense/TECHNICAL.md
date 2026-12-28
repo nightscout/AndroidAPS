@@ -15,6 +15,8 @@ The status, placement, pairing, and transmitter alarm text is defined in the Eve
 
 The status screen labels the serial rows **Transmitter** and **Sensor**. The 365 reads both from the existing sensor information response. The linked sensor serial uses the manufacturer's display byte order and excludes the last two protocol bytes. For E3, the driver reads the linked sensor register and displays the lower three bytes as a decimal number. Firmware that rejects that read can still complete a sync. The driver associates each serial with the active Bluetooth device ID, which is used only to choose whether to show it or a dash. The E3 driver has no separate hardware serial for the transmitter.
 
+**Transmitter Placement** in the Eversense settings opens the same guide as the status screen. Both entry points use `EversensePlacementViewModel` and the same lifecycle to stop diagnostic readings when the guide closes or the app moves to the background.
+
 The placement guide's diagnostic signal reading is already scaled to 0–100%. In the status row, the stored signal can also come from an Eversense 365 glucose packet. The status view model clamps that value to 0–100% before formatting it and selecting the signal label.
 
 **Sync now** forces the driver to refresh over the existing Bluetooth connection before reading glucose. On 365 it also lets the existing glucose reader check for missing records. The DMS uploader runs hourly and can also be started from Eversense settings.
