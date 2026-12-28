@@ -31,9 +31,11 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.StopDeliveryCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.SuspendDeliveryCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
+import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
@@ -111,6 +113,8 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         const val CONCURRENCY_TIMEOUT_MS = 5_000L
         // Short wait used to prove that something is still blocked. It is a bound, not a sleep.
         const val BLOCKED_PROBE_MS = 200L
+        // Where an alarm status answer has the number of the last programming command
+        const val LAST_SEQUENCE_BYTE = 7
     }
 
     @Mock lateinit var ble: O5BleManager
@@ -1892,6 +1896,58 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.enacted).isTrue()
         assertThat(state.pendingDoseCommand).isNull()
         verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+    }
+
+    /**
+     * A pod that stopped with an empty reservoir while a temp basal ran. AAPS did not know it yet. The answers are those
+     * of a real pod to the cancel and to the status read after it, see `RealO5PodResponseTest`.
+     *
+     * [lastSequence] is the last programming command the pod took: 14 is the start of the temp basal, as on the real pod.
+     */
+    private fun podStoppedWithAFault(lastSequence: Int = 14) {
+        state.activationProgress = ActivationProgress.COMPLETED
+        state.updateFromDefaultStatusResponse(status(14, DeliveryStatus.TEMP_BASAL_ACTIVE))
+        state.msgSequenceNumber = 4
+        val answers = ArrayDeque(listOf("0216020d0000000e079a181294000012c0040009000194c1", "0216020d0000000e079a181294000012c00400090001c194"))
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
+            Observable.defer {
+                val answer = answers.removeFirst().chunked(2).map { byte -> byte.toInt(16).toByte() }.toByteArray()
+                answer[LAST_SEQUENCE_BYTE] = lastSequence.toByte()
+                state.updateFromAlarmStatusResponse(AlarmStatusResponse(answer))
+                Observable.error<PodEvent>(IllegalStateException("The pod reported a fault"))
+            }
+        }
+    }
+
+    @Test
+    fun `a temp basal cancel that a pod with a fault refuses is reported as failed`() = runBlocking<Unit> {
+        podStoppedWithAFault()
+
+        val result = plugin.cancelTempBasal(false)
+
+        // Before, "no temp basal runs" counted as proof, and that is true for each pod that stopped by itself.
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(result.comment).contains(AlarmType.ALARM_EMPTY_RESERVOIR.toString())
+        verifyBlocking(history) { markFailure(7L) }
+        verifyBlocking(history, never()) { markSuccess(any()) }
+        // The cancel is settled: nothing waits, and only the fault rings.
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(alerts.raised.map { it.kind }).doesNotContain(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+        assertThat(alerts.activeKinds()).contains(OmnipodAlertKind.EMPTY_RESERVOIR)
+    }
+
+    @Test
+    fun `a temp basal cancel the pod took before its fault is reported as done`() = runBlocking<Unit> {
+        podStoppedWithAFault(lastSequence = 4)
+
+        val result = plugin.cancelTempBasal(false)
+
+        assertThat(result.success).isTrue()
+        assertThat(result.enacted).isTrue()
+        verifyBlocking(history) { markSuccess(7L) }
+        verifyBlocking(history, never()) { markFailure(any()) }
+        assertThat(state.pendingDoseCommand).isNull()
     }
 
     @Test
