@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-BG fuori range!</string>
     <string name="wear_action_tempt_max_bg_error">Max-BG fuori range!</string>
     <string name="wear_action_tempt_range_error">Intervallo non valido: Obiettivo basso (%1$s) non può essere maggiore di Obiettivo alto (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Questa preimpostazione di target temporaneo non è più sul telefono.</string>
     <string name="wear_wizard_settings_summary">Calcoli inclusi nel risultato del Calcolatore:</string>
     <string name="wear_general_settings">Impostazioni generali</string>
     <string name="wear_custom_watchface_settings">Impostazioni watchface personalizzata</string>
