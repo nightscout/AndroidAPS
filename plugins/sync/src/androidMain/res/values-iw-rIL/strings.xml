@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">ערך הסוכר המינימלי מחוץ לטווח!</string>
     <string name="wear_action_tempt_max_bg_error">ערך הסוכר המקסימלי מחוץ לטווח!</string>
     <string name="wear_action_tempt_range_error">טווח לא תקין: היעד הנמוך (%1$s) לא יכול להיות גבוה מהיעד הגבוה (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">ההגדרה המוכנה הזאת של יעד זמני כבר לא קיימת בטלפון.</string>
     <string name="wear_wizard_settings_summary">חישובים הכלולים בתוצאת האשף:</string>
     <string name="wear_general_settings">הגדרות כלליות</string>
     <string name="wear_custom_watchface_settings">הגדרות פני שעון מותאמים אישית</string>
