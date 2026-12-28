@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Min. GUK izvan raspona!</string>
     <string name="wear_action_tempt_max_bg_error">Maks. GUK izvan raspona!</string>
     <string name="wear_action_tempt_range_error">Nevažeći raspon: donji cilj (%1$s) ne može biti veći od gornjeg cilja (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Ovaj predložak privremenog cilja više nije na telefonu.</string>
     <string name="wear_wizard_settings_summary">Izračuni uključeni u rezultat kalkulatora:</string>
     <string name="wear_general_settings">Opće postavke</string>
     <string name="wear_custom_watchface_settings">Postavke prilagođenog Watchfacea</string>

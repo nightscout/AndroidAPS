@@ -204,6 +204,10 @@
     <string name="temp_target_activity">Träning</string>
     <string name="temp_target_manual">Manuellt</string>
     <string name="temp_target_cancel">Avbryt</string>
+    <string name="temp_target_custom">Eget tillfälligt målvärde</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Förinställningar</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Målvärde: %1$s %2$s</string>
     <string name="tile_none">Inget</string>
     <string name="tile_no_config">Ingen konfiguration tillgänglig</string>
     <string name="wear_control_not_enabled">Wear-kontroller inaktiverade</string>

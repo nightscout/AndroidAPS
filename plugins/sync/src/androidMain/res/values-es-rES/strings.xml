@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">¡Glucosa mínima fuera de rango!</string>
     <string name="wear_action_tempt_max_bg_error">¡Glucosa máxima fuera de rango!</string>
     <string name="wear_action_tempt_range_error">Rango inválido: El objetivo bajo (%1$s) no puede ser mayor que el objetivo alto (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Este ajuste preestablecido de objetivo temporal ya no está en el teléfono</string>
     <string name="wear_wizard_settings_summary">Cálculos incluidos en el resultado del asistente:</string>
     <string name="wear_general_settings">Configuración general</string>
     <string name="wear_custom_watchface_settings">Configuración personalizada de esferas</string>

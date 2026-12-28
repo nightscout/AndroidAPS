@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Minimali gliukozės reikšmė nepatenka į leistiną intervalą!</string>
     <string name="wear_action_tempt_max_bg_error">Maksimali gliukozės reikšmė nepatenka į leistiną intervalą!</string>
     <string name="wear_action_tempt_range_error">Netinkamas diapazonas: apatinis riba (%1$s) negali būti didesnė už viršutinę ribą (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Šio laikino tikslo ruošinio telefone nebėra.</string>
     <string name="wear_wizard_settings_summary">Skaičiavimai, įtraukiami į rezultatą:</string>
     <string name="wear_general_settings">Bendrieji nustatymai</string>
     <string name="wear_custom_watchface_settings">Pasirinktinių ciferblatų nustatymai</string>

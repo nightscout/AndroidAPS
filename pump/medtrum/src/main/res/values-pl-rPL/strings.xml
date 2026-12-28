@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Zdejmij blokadę zabezpieczającą. Przymocuj pompę do ciała. Naciśnij przycisk igły.</string>
     <string name="activating_pump">Aktywowanie pompy i ustawianie początkowej dawki bazowej. Proszę czekać.</string>
     <string name="activating_complete">Nowy Patch aktywowany. Pozostało %.2f jednostek.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Patch jest aktywny, ale zatrzymał podawanie insuliny: %1$s. Znajdź przyczynę, na przykład zbyt niskie ustawienie maksymalnej ilości insuliny. Potem naciśnij „%2$s” na ekranie Medtrum.</string>
     <string name="can_export_settings">Możesz wyeksportować ustawienia, aby móc odzyskać tę sesję patcha później.</string>
     <string name="press_OK_to_return">Naciśnij <b>OK</b>, aby powrócić do ekranu głównego.</string>
     <string name="deactivate_sure">Czy na pewno chcesz dezaktywować bieżący Patch?</string>

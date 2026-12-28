@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">בולוס מהיר יותר עלול לגרום ליותר התראות חסימה.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1.5 יח\'/דקה (רגיל)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 יח\'/דקה</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 יח\'/דקה</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 יח\'/דקה</string>
     <string name="equil_tone_mode_mute">השתקה</string>
     <string name="equil_tone_mode_shake">רטט בלבד</string>
     <string name="equil_tone_mode_tone">צליל בלבד</string>

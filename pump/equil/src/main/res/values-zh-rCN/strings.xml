@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">更快的大剂量可能触发更多堵塞警报。</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1.5 U/分 (标准)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 U/分</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 U/分</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 U/分</string>
     <string name="equil_tone_mode_mute">静音</string>
     <string name="equil_tone_mode_shake">仅振动</string>
     <string name="equil_tone_mode_tone">仅声音</string>

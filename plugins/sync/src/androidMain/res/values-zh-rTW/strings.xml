@@ -172,6 +172,7 @@
     <string name="wear_action_tempt_min_bg_error">最低血糖超出範圍！</string>
     <string name="wear_action_tempt_max_bg_error">最高血糖超出範圍！</string>
     <string name="wear_action_tempt_range_error">無效範圍：低目標 (%1$s) 不能大於高目標 (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">這個臨時目標預設已不在手機上。</string>
     <string name="wear_wizard_settings_summary">嚮導結果中包含的計算:</string>
     <string name="wear_general_settings">一般設定</string>
     <string name="wear_custom_watchface_settings">自訂錶盤設定</string>

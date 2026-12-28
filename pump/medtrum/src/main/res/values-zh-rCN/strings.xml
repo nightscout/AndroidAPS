@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">取下安全锁。将泵安装到机身上。按下针头按钮。</string>
     <string name="activating_pump">正在启动泵并设置初始基础速率。请等待。</string>
     <string name="activating_complete">新贴片已激活。剩余 %.2f 单位。</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">贴片已激活，但它停止了胰岛素输注：%1$s。请找出原因，例如最大胰岛素量设置过低。然后在移宇界面上点击“%2$s”。</string>
     <string name="can_export_settings">您可以导出设置，以便稍后恢复此贴片会话。</string>
     <string name="press_OK_to_return">按<b>OK</b>返回主屏幕。</string>
     <string name="deactivate_sure">您确定要停用当前贴片吗？</string>
