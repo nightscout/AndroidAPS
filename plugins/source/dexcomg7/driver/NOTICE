@@ -69,7 +69,7 @@ AGPL-3.0; tested there on G7 sensors):
   parse/G7CalibrationBoundsRx.kt        ← G7CalibrationBoundsMessage (0x32)
 
 Co-derived with Juggluco (also listed in section 2):
-  gatt/G7GattClient.kt, gatt/G7GattClientAndroid.kt,
+  gatt/G7GattClient.kt, gatt/G7CentralGattClient.kt,
   oem/OemDeviceProfile.kt, session/G7AuthStatusRx.kt,
   session/G7SessionAuth.kt, session/G7SessionAuthKeks.kt,
   session/G7EgvSession.kt
@@ -104,13 +104,13 @@ not a verbatim copy):
   identity/G7Gs1ApplicatorParser.kt     ← BarCode GS1 AIs / dexcomEnd PIN
   identity/G7SensorIdentity.kt          ← GS1 Data Matrix fields / DexDeviceName
   identity/G7SensorStore.kt             ← short-auth reconnect persistence pattern
-  scan/G7BleScannerAndroid.kt           ← isG7 scan soft-filter / sticky match
+  scan/G7CentralScanner.kt              ← isG7 scan soft-filter / sticky match
 
 Co-derived with xDrip (also listed in section 1):
-  gatt/G7GattClient.kt, gatt/G7GattClientAndroid.kt
-                                             ← bond wait, createBond(TRANSPORT_LE) via
-                                               reflection, removeBond, CCCD teardown/restore,
-                                               MTU "never request" on Dex path
+  gatt/G7GattClient.kt, gatt/G7CentralGattClient.kt
+                                             ← bond wait, bond over LE, removeBond, CCCD
+                                               teardown/restore, MTU "never request" on Dex path
+                                               (the Android calls are in AndroidBleCentral)
   oem/OemDeviceProfile.kt, oem/DeviceProfileRegistry.kt  ← Dex-path MTU / interval defaults
   session/G7AuthStatusRx.kt             ← DexGattCallback.authenticate ChallengeReply semantics
   session/G7SessionAuthKeks.kt          ← auth!=1 recovery, removeBond, CCCD teardown
@@ -148,7 +148,7 @@ Original to AndroidAPS (no upstream provenance marker):
   G7CalibrationOutcome.kt, session/G7CalibrationQueue.kt,
   session/G7CalibrationGate.kt.
 The OEM device-profile abstraction (oem/) and the Android GATT plumbing bulk of
-gatt/G7GattClientAndroid.kt are original AAPS implementation; only the
+gatt/G7CentralGattClient.kt are original AAPS implementation; only the
 protocol choreography within them is derived (see sections 1 and 2).
 
 Ideas taken from AndroidAPS pull request #5397 (Dexcom G7 direct, author

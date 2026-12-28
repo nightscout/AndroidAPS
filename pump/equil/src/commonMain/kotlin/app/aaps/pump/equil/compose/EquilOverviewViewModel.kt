@@ -226,6 +226,10 @@ class EquilOverviewViewModel(
         }
     }
 
+    /** The wizard of a patch change: a new reservoir (and maybe a new infusion set), or the pairing while no pump is paired. */
+    fun patchChangeWorkflow(): EquilWorkflow =
+        if (equilManager.equilState?.serialNumber.isNullOrEmpty()) EquilWorkflow.PAIR else EquilWorkflow.CHANGE_INSULIN
+
     private fun buildManagementActions(isPaired: Boolean): List<ScreenAction> = buildList {
         if (!isPaired) {
             add(

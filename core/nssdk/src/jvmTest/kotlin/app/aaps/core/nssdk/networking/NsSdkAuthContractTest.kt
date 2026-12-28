@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -186,6 +187,49 @@ class NsSdkAuthContractTest {
 
         assertThat(refreshHadAuthHeader).isFalse()
         assertThat(lastRefreshTarget).isEqualTo("/api/v2/authorization/request/REFRESH_TOKEN")
+    }
+
+    /** People share their logs, so the digest of the access token must not be in them. The short name of the subject may be. */
+    @Test
+    fun `the log shows the subject name of the access token but not its digest`() = runTest {
+        val log = logOfARefreshWith("abbrev-0123456789abcdef")
+
+        // The server still gets the real token. Only the log hides it.
+        assertThat(lastRefreshTarget).isEqualTo("/api/v2/authorization/request/abbrev-0123456789abcdef")
+        val refreshLines = log.filter { it.contains("/authorization/request/") }
+        assertThat(refreshLines).hasSize(2)
+        refreshLines.forEach { assertThat(it).endsWith("/api/v2/authorization/request/abbrev-***") }
+        assertThat(log.none { it.contains("0123456789abcdef") }).isTrue()
+        // The other calls keep their full address.
+        assertThat(log.count { it.contains("/api/v3/entries") }).isEqualTo(4)
+    }
+
+    /** A user can type anything as the token, for example the API secret. Then no part of it may be in the log. */
+    @Test
+    fun `the log hides a token that is not a subject name and a digest as a whole`() = runTest {
+        listOf("REFRESH_TOKEN", "my-own-secret").forEach { token ->
+            val refreshLines = logOfARefreshWith(token).filter { it.contains("/authorization/request/") }
+            assertThat(refreshLines).hasSize(2)
+            refreshLines.forEach { assertThat(it).endsWith("/api/v2/authorization/request/***") }
+        }
+    }
+
+    private suspend fun logOfARefreshWith(token: String): List<String> {
+        val log = CopyOnWriteArrayList<String>()
+        val loggingClient = NSAndroidClientImpl(
+            baseUrl = server.url("/").toString().trimEnd('/'),
+            accessToken = token,
+            logging = true,
+            logger = { log += it },
+            dispatcher = Dispatchers.Unconfined
+        )
+        val dataCalls = AtomicInteger(0)
+        route(
+            data = { if (dataCalls.incrementAndGet() == 1) status(401, "unauthorized") else ok() },
+            refresh = { ok("""{"token":"NEW_JWT","iat":1,"exp":2}""") }
+        )
+        loggingClient.getSgvs()
+        return log
     }
 
     // ---------------------------------------------------------------- refresh outcomes

@@ -12,4 +12,4 @@ package app.aaps.plugins.dexcomg7.driver
  * means anything.
  * `G7ScanResult.seenElapsedMs` is a value of this clock and nothing else.
  */
-internal expect fun g7ElapsedMs(): Long
+expect fun g7ElapsedMs(): Long

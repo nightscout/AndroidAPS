@@ -463,11 +463,9 @@ class G7EgvCalibrationGateTest {
         override fun enableControlIndications() = Unit
         override fun enableBackfillNotifications() = Unit
         override fun isBonded(): Boolean = false
-        override fun createBond(): Boolean = false
+        override fun bond(timeoutMs: Long): Boolean = false
         override fun removeBond(): Boolean = false
-        override fun awaitBondComplete(timeoutMs: Long): Boolean = false
         override fun awaitKeksNotify(timeoutMs: Long): G7KeksNotify? = null
-        override fun awaitNotify(timeoutMs: Long): ByteArray? = null
         override fun awaitControlNotify(timeoutMs: Long): ByteArray? = null
         override fun awaitBackfillNotify(timeoutMs: Long): ByteArray? = null
     }

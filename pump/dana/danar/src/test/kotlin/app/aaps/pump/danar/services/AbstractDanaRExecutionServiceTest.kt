@@ -128,8 +128,8 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
     /** What AAPS has stored near the start the pump reports. */
     private fun recordedInAaps(tempBasals: List<TB> = emptyList(), extendedBoluses: List<EB> = emptyList()) {
         persistenceLayer.stub {
-            onBlocking { getTemporaryBasalsStartingFromTimeToTime(any(), any(), any()) } doAnswer { call -> tempBasals.filter { it.timestamp in call.getArgument<Long>(0)..call.getArgument<Long>(1) } }
-            onBlocking { getExtendedBolusesStartingFromTimeToTime(any(), any(), any()) } doAnswer { call -> extendedBoluses.filter { it.timestamp in call.getArgument<Long>(0)..call.getArgument<Long>(1) } }
+            on { getTemporaryBasalsStartingFromTimeToTime(any(), any(), any()) } doAnswer { call -> tempBasals.filter { it.timestamp in call.getArgument<Long>(0)..call.getArgument<Long>(1) } }
+            on { getExtendedBolusesStartingFromTimeToTime(any(), any(), any()) } doAnswer { call -> extendedBoluses.filter { it.timestamp in call.getArgument<Long>(0)..call.getArgument<Long>(1) } }
         }
     }
 

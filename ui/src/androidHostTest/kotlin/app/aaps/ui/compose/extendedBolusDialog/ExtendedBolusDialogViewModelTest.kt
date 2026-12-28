@@ -1,6 +1,8 @@
 package app.aaps.ui.compose.extendedBolusDialog
 
+import app.aaps.core.data.model.RM
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Constraint
@@ -15,7 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -34,10 +38,12 @@ internal class ExtendedBolusDialogViewModelTest {
     @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var batchExecutor: BatchExecutor
     @Mock private lateinit var rxBus: RxBus
+    @Mock private lateinit var loop: Loop
 
     private val pump: PumpWithConcentration = mock()
     private val pumpDescription: PumpDescription = mock()
     private val maxConstraint: Constraint<Double> = mock()
+    private val closedLoopConstraint: Constraint<Boolean> = mock()
 
     private lateinit var sut: ExtendedBolusDialogViewModel
 
@@ -49,11 +55,16 @@ internal class ExtendedBolusDialogViewModelTest {
         whenever(pump.pumpDescription).thenReturn(pumpDescription)
         whenever(maxConstraint.value()).thenReturn(10.0)
         whenever(constraintChecker.getMaxExtendedBolusAllowed()).thenReturn(maxConstraint)
-        sut = ExtendedBolusDialogViewModel(
-            constraintChecker, activePlugin, config, rh, batchExecutor, rxBus,
-            CoroutineScope(UnconfinedTestDispatcher())
-        )
+        whenever(closedLoopConstraint.value()).thenReturn(true)
+        whenever { constraintChecker.isClosedLoopAllowed() }.thenReturn(closedLoopConstraint)
+        whenever { loop.runningMode() }.thenReturn(RM.Mode.CLOSED_LOOP)
+        sut = createSut()
     }
+
+    private fun createSut() = ExtendedBolusDialogViewModel(
+        constraintChecker, activePlugin, config, rh, batchExecutor, rxBus, loop,
+        CoroutineScope(UnconfinedTestDispatcher())
+    )
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
@@ -71,5 +82,23 @@ internal class ExtendedBolusDialogViewModelTest {
     fun `acceptLoopStopWarning marks the warning accepted`() {
         sut.acceptLoopStopWarning()
         assertThat(sut.uiState.value.loopStopWarningAccepted).isTrue()
+    }
+
+    /** The warning of a new dialog, when the user chose [mode] and nothing forbids closed loop */
+    private fun warningShownIn(mode: RM.Mode): Boolean {
+        var shown = false
+        runTest {
+            whenever(loop.runningMode()).thenReturn(mode)
+            val dialog = createSut()
+            advanceUntilIdle()
+            shown = dialog.uiState.value.showLoopStopWarning
+        }
+        return shown
+    }
+
+    @Test
+    fun `the loop stop warning is shown in closed loop and not in open loop`() {
+        assertThat(warningShownIn(RM.Mode.CLOSED_LOOP)).isTrue()
+        assertThat(warningShownIn(RM.Mode.OPEN_LOOP)).isFalse()
     }
 }

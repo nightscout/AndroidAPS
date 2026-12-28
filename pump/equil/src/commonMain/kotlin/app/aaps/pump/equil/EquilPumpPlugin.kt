@@ -17,6 +17,8 @@ import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PatchPump
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -103,11 +105,12 @@ class EquilPumpPlugin(
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
-        .composeContent { _ ->
+        .composeContent { plugin ->
             EquilComposeContent(
                 pluginName = rh.gs(EquilStrings.equil_name),
                 protectionCheck = protectionCheck,
-                bleReadyCheck = bleReadyCheck
+                bleReadyCheck = bleReadyCheck,
+                pendingPatchChange = (plugin as EquilPumpPlugin).pendingPatchChange
             )
         }
         .icon(IcPluginEquil)
@@ -115,7 +118,11 @@ class EquilPumpPlugin(
         .description(EquilStrings.equil_pump_description),
     ownPreferences = EquilBooleanKey.entries + EquilIntPreferenceKey.entries + EquilStringKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump {
+), Pump, PatchPump {
+
+    internal val pendingPatchChange = PendingPatchChange()
+
+    override fun requestPatchChange() = pendingPatchChange.request()
 
     override val pumpDescription: PumpDescription
     private val pumpType = PumpType.EQUIL

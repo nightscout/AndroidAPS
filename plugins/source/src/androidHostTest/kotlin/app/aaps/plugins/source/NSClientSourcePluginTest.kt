@@ -2,6 +2,7 @@ package app.aaps.plugins.source
 
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -26,6 +27,14 @@ class NSClientSourcePluginTest : TestBase() {
     @Test
     fun `plugin is created`() {
         assertThat(nsClientSourcePlugin).isNotNull()
+    }
+
+    /** Nightscout carries only the readings, so the rest comes from the master. */
+    @Test
+    fun `the sensor state is the one of the master`() {
+        assertThat(nsClientSourcePlugin.sensorState.value).isEqualTo(CgmSensorState())
+        nsClientSourcePlugin.showMasterSensorState(CgmSensorState(problemSinceMs = 5_000L))
+        assertThat(nsClientSourcePlugin.sensorState.value).isEqualTo(CgmSensorState(problemSinceMs = 5_000L))
     }
 
     /** The default is decided when the plugin is built, so the config has to be set up first. */

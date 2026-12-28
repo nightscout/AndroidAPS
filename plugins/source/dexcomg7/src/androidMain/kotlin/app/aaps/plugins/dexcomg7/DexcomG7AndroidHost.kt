@@ -1,31 +1,17 @@
 package app.aaps.plugins.dexcomg7
 
-import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.LoggerUtils
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
-import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.plugins.dexcomg7.driver.G7AndroidPlatform
-import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
-import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
-import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7InstalledApps
 import app.aaps.plugins.dexcomg7.driver.G7InstalledAppsAndroid
 import app.aaps.plugins.dexcomg7.driver.G7LogMarkers
 import app.aaps.plugins.dexcomg7.driver.G7Platform
-import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
-import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsStore
-import app.aaps.plugins.dexcomg7.driver.scan.G7BleScanner
-import app.aaps.plugins.dexcomg7.driver.scan.G7BleScannerAndroid
-import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusalStore
-import app.aaps.plugins.dexcomg7.emulator.EmulatedG7Platform
-import app.aaps.plugins.dexcomg7.emulator.G7EmulatorClock
-import app.aaps.plugins.dexcomg7.emulator.G7SensorKind
 import app.aaps.plugins.dexcomg7.logs.DriverLogReader
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -36,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * [DexcomG7Host] on Android: the driver registry, the driver lines of `AndroidAPS.log` and the `connectedDevice`
+ * [DexcomG7Host] on Android: the driver lines of `AndroidAPS.log` and the `connectedDevice`
  * foreground service.
  */
 @ContributesBinding(AppScope::class, binding = binding<DexcomG7Host>())
@@ -44,11 +30,12 @@ import kotlinx.coroutines.withContext
 @Inject
 class DexcomG7AndroidHost(
     private val context: Context,
-    private val config: Config,
-    // A function, not the type: the plugin tests build this host around a bare Context, and they
-    // never open the log screen.
+    config: Config,
+    // Functions, not the types: the plugin tests build this host around a bare Context, and they
+    // never scan and never open the log screen.
+    private val bleCentral: () -> BleCentral,
     private val loggerUtils: () -> LoggerUtils,
-) : DexcomG7Host {
+) : DexcomG7BaseHost(config) {
 
     /**
      * Resolved on first use, not in the constructor.
@@ -59,72 +46,15 @@ class DexcomG7AndroidHost(
      */
     private val appContext: Context by lazy { context.applicationContext }
 
-    /** The emulated sensors of the `emulate_dexcom_g7` option file, or null: the phone's Bluetooth is used. */
-    private val emulated: EmulatedG7Platform? by lazy {
-        if (config.isEnabled(ExternalOptions.EMULATE_DEXCOM_G7)) {
-            EmulatedG7Platform(G7AndroidPlatform(appContext), G7EmulatorClock(elapsedMs = SystemClock::elapsedRealtime))
-        } else null
-    }
-
-    private val platform: G7Platform by lazy { emulated ?: G7AndroidPlatform(appContext) }
-
-    override fun attachPlatform(driver: G7CgmDriver) = driver.attach(platform)
-
-    /**
-     * True unless the phone's Bluetooth is known to be switched off. A phone without Bluetooth, or one
-     * that does not let the app ask, counts as on: then the driver's own message is shown as it is.
-     */
-    override fun bluetoothOn(): Boolean =
-        emulated != null || try {
-            appContext.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
-        } catch (_: SecurityException) {
-            true
-        }
-
-    override val emulatorControl: CgmEmulatorControl? get() = emulated?.control
-
-    override fun emulatedSensors(): List<DexcomG7Host.EmulatedSensor> {
-        val sensors = emulated?.sensors?.all ?: return emptyList()
-        // The start wizard offers the new and the running sensor. The expired one is for the emulator's own tests.
-        return listOf(G7SensorKind.NEW, G7SensorKind.RUNNING).mapNotNull { kind -> sensors.firstOrNull { it.kind == kind && !it.paired } }
-            .map { DexcomG7Host.EmulatedSensor(name = it.name, isNew = it.kind == G7SensorKind.NEW, applicatorCode = it.applicatorCode) }
-    }
+    override fun phonePlatform(): G7Platform = G7AndroidPlatform(appContext, bleCentral)
 
     /** Emulated sensors use no radio, so they need no permission. */
     override fun bluetoothAllowed(): Boolean = emulated != null || G7BlePermissions.granted(appContext)
-
-    override fun slotStore(namespace: String?): G7SensorStore =
-        G7SensorStore(platform.sensorPrefs(G7SensorStore.prefsFileName(namespace)))
-
-    override fun pairingCertsStore(): G7PairingCertsStore =
-        G7PairingCertsStore(platform.sensorPrefs(G7PairingCertsStore.PREFS_FILE))
-
-    override fun refusalStore(): G7AuthRefusalStore =
-        G7AuthRefusalStore(platform.sensorPrefs(G7AuthRefusalStore.PREFS_FILE))
-
-    override val stagingNamespace: String = G7CgmDrivers.STAGING_NAMESPACE
-
-    override fun productionDriver(): G7CgmDriver = G7CgmDrivers.default()
-
-    override fun stagingDriver(): G7CgmDriver = G7CgmDrivers.staging()
-
-    override fun existingProductionDriver(): G7CgmDriver? = G7CgmDrivers.existingProduction()
-
-    override fun existingStagingDriver(): G7CgmDriver? = G7CgmDrivers.existingStaging()
-
-    override fun attachProductionDriver(watcher: G7GlucoseWatcher): G7CgmDriver =
-        G7CgmDrivers.production(watcher)
-
-    override fun promoteStagingInstance(): G7CgmDriver? = G7CgmDrivers.promoteStagingInstance()
 
     override fun setSessionServiceWanted(wanted: Boolean) {
         if (wanted) DexcomG7SessionService.start(appContext)
         else DexcomG7SessionService.stop(appContext)
     }
-
-    /** The start wizard's own scanner instance, with no hint until the wizard sets one. */
-    override fun screenScanner(): G7BleScanner =
-        emulated?.scanner() ?: G7BleScannerAndroid(appContext, sessionHint = null)
 
     /**
      * The Wear OS data layer. `EventMobileToWear` is picked up by the wear plugin, which sends it to

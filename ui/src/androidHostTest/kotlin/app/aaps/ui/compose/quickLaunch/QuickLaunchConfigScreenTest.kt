@@ -254,7 +254,7 @@ class QuickLaunchConfigScreenTest {
         val handles = compose.onAllNodesWithContentDescription(context.getString(CoreUiR.string.reorder)).fetchSemanticsNodes()
         val moveDownActions = handles.flatMap { it.config[SemanticsActions.CustomActions] }.filter { it.label == moveDown }
         assertThat(moveDownActions).hasSize(1)
-        moveDownActions.single().action()
+        val _ = moveDownActions.single().action()
         compose.waitForIdle()
 
         assertThat(storedActions()).containsExactly(QuickLaunchAction.Carbs, QuickLaunchAction.Wizard, QuickLaunchAction.QuickLaunchConfig).inOrder()

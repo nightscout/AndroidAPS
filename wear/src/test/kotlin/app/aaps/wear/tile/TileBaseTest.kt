@@ -15,6 +15,7 @@ import app.aaps.wear.AAPSLoggerTest
 import app.aaps.wear.tile.source.ActionSource
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.ListenableFuture
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito
@@ -23,7 +24,12 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+
+/** The time of the last install of the app in these tests, in milliseconds. */
+private const val INSTALL_TIME = 1_700_000_000_000L
 
 /**
  * Covers the shared tile layout engine [TileBase] via the concrete [ActionsTileService]: onTileRequest across
@@ -36,6 +42,14 @@ internal class TileBaseTest {
 
     private val prefs = mock<Preferences>()
     private val source = mock<ActionSource>()
+
+    @Before fun install() = installedAt(INSTALL_TIME)
+
+    /** Sets the time of the last install of the app, as the system reports it. */
+    private fun installedAt(time: Long) {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).lastUpdateTime = time
+    }
 
     private fun service(): ActionsTileService =
         Robolectric.buildService(ActionsTileService::class.java).get().also {
@@ -155,7 +169,7 @@ internal class TileBaseTest {
         whenever(source.getValidFor()).thenReturn(60_000L)
         val tile = service().tileRequest(request())
         assertThat(tile.freshnessIntervalMillis).isEqualTo(60_000L)
-        assertThat(tile.resourcesVersion).isEqualTo("ActionsTileService")
+        assertThat(tile.resourcesVersion).isEqualTo("ActionsTileService-$INSTALL_TIME")
     }
 
     @Test fun `null valid-for leaves the freshness interval unset`() {
@@ -170,9 +184,30 @@ internal class TileBaseTest {
     @Test fun `resources request maps every source drawable id and carries the version`() {
         whenever(source.getResourceReferences(any())).thenReturn(listOf(111, 222))
         val res = service()
-            .resourcesRequest(RequestBuilders.ResourcesRequest.Builder().setVersion("ActionsTileService").build())
-        assertThat(res.version).isEqualTo("ActionsTileService")
+            .resourcesRequest(RequestBuilders.ResourcesRequest.Builder().setVersion("ActionsTileService-$INSTALL_TIME").build())
+        assertThat(res.version).isEqualTo("ActionsTileService-$INSTALL_TIME")
         assertThat(res.idToImageMapping.keys).containsExactly("111", "222")
+    }
+
+    /**
+     * A new build can give a drawable another number. The system asks for the images again only when the version
+     * changes, so a version that stayed the same left a button without its icon after an update.
+     */
+    @Test fun `the version of the images changes with an update of the app, for the tile and for its images`() {
+        enabled()
+        whenever(source.getSelectedActions()).thenReturn(listOf(action()))
+        whenever(source.getValidFor()).thenReturn(null)
+        whenever(source.getResourceReferences(any())).thenReturn(listOf(111))
+        val before = service()
+        val versionBefore = before.tileRequest(request()).resourcesVersion
+        assertThat(before.resourcesRequest(RequestBuilders.ResourcesRequest.Builder().build()).version).isEqualTo(versionBefore)
+
+        installedAt(INSTALL_TIME + 60_000L)
+        val after = service()
+        val versionAfter = after.tileRequest(request()).resourcesVersion
+
+        assertThat(versionAfter).isNotEqualTo(versionBefore)
+        assertThat(after.resourcesRequest(RequestBuilders.ResourcesRequest.Builder().build()).version).isEqualTo(versionAfter)
     }
 
     // ---- every concrete TileBase subclass wires its own source + resource version ----
@@ -201,7 +236,7 @@ internal class TileBaseTest {
 
             val tile = svc.tileRequest(request())
 
-            assertThat(tile.resourcesVersion).isEqualTo(svc.resourceVersion)
+            assertThat(tile.resourcesVersion).isEqualTo("${svc.resourceVersion}-$INSTALL_TIME")
         }
     }
 }

@@ -131,6 +131,7 @@
     <string name="taskname">任务名称</string>
     <string name="edit_short">编辑</string>
     <string name="preconditions">前置条件：</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">已停止，当前不为真：%1$s</string>
     <string name="user_action">用户操作</string>
     <string name="system_automation">系统自动化</string>
     <string name="run_automations">运行自动化</string>

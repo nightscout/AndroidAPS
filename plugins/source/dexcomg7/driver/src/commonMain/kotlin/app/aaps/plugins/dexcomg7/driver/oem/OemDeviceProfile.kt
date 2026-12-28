@@ -23,8 +23,6 @@ data class OemDeviceProfile(
     val connectRetryCount: Int,
     /** Delay between connect retries. */
     val connectRetryDelayMs: Long,
-    /** Preferred ATT MTU request (OS may negotiate lower). */
-    val preferredMtu: Int,
     /** When true, `DexcomG7SessionService` runs as a connectedDevice foreground service. */
     val useForegroundService: Boolean,
     /** Faster / denser reconnect backoff when true. */
@@ -41,12 +39,7 @@ data class OemDeviceProfile(
      * 0 = skip (MAC-only connectGatt).
      */
     val preConnectScanMs: Long = 0L,
-    /**
-     * When true, request MTU on CONNECTED before discover.
-     * When false, discover (+ CCCD) first — Ob1 never requests MTU; safer on Samsung.
-     */
-    val requestMtuOnConnect: Boolean = true,
-    /** Call hidden BluetoothGatt.refresh() before close / reconnect. */
+    /** Android forgets the sensor's services when a link ends, so the next connect reads them again. */
     val useGattRefresh: Boolean = false,
     /**
      * Use connectGatt(autoConnect=true) when attempt index >= this.
@@ -60,24 +53,26 @@ data class OemDeviceProfile(
      * (see driver). Later attempts connect by known MAC after a best-effort scan.
      */
     val requireAdvBeforeConnect: Boolean = false,
-    /**
-     * Force `BluetoothGatt.CONNECTION_PRIORITY_HIGH` (7.5 ms interval) on connect. Juggluco's
-     * Dex / ONE+ path does **not** — an aggressive interval correlated with the transmitter
-     * terminating the link (peer status 19) right after the post-auth `0x4E`. Default off: let
-     * the OS negotiate the interval, as Juggluco does.
-     */
-    val forceHighConnectionPriority: Boolean = false,
-    /**
-     * Request a larger ATT MTU. Juggluco's Dex / ONE+ path **never** requests MTU (stays at 23,
-     * which fits an EGV frame); requesting 517→23 mid-connection is an extra exchange the ONE+
-     * dislikes. Default off. [requestMtuOnConnect] only chooses *when* to request, if this is on.
-     */
-    val requestMtu: Boolean = false,
+    /** Wait for the sensor's next cycle with a connect that stays in place. Null: with a scan, as an Android phone does. */
+    val standingConnect: StandingConnect? = null,
+)
+
+/**
+ * How a device waits for the sensor's next cycle without a scan, see `standing` of `G7BleSessionSkeleton`.
+ */
+data class StandingConnect(
+    /** The least time between two of them, counted from the start of the one before. */
+    val minGapMs: Long,
+    /** The longest time the device scans at the start of a session before it places the first one. */
+    val startupScanMs: Long,
+    /** After one that ended without a reading: scan one window before the next one. */
+    val scanAfterMiss: Boolean,
 )
 
 enum class OemProfileId {
     PIXEL,
     SAMSUNG,
     MOTOROLA,
+    APPLE,
     GENERIC_FALLBACK,
 }

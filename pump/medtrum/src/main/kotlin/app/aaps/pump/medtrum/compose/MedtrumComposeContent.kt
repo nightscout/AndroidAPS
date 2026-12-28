@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.interfaces.pump.BlePreCheck
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
@@ -30,7 +31,8 @@ import app.aaps.pump.medtrum.R as MedtrumR
 class MedtrumComposeContent(
     private val pluginName: String,
     private val protectionCheck: ProtectionCheck,
-    private val blePreCheck: BlePreCheck
+    private val blePreCheck: BlePreCheck,
+    private val pendingPatchChange: PendingPatchChange
 ) : ComposablePluginContent {
 
     @Composable
@@ -78,18 +80,29 @@ class MedtrumComposeContent(
             }
         }
 
+        fun startPatchWorkflow(step: PatchStep) {
+            patchViewModel.reset()
+            startPatchStep = step
+            showPatchWorkflow = true
+        }
+
+        // A change asked for outside this screen, as on the patch status light. Its Bolus protection has passed there.
+        LaunchedEffect(pendingPatchChange) {
+            while (true) {
+                pendingPatchChange.take()
+                if (!showPatchWorkflow) startPatchWorkflow(overviewViewModel.changePatchStep())
+            }
+        }
+
         // Handle one-time events from overview
         LaunchedEffect(overviewViewModel) {
             overviewViewModel.events.collect { event ->
                 when (event) {
+                    // A patch change is an operation on insulin delivery, so it asks for the Bolus protection
                     is MedtrumOverviewEvent.StartPatchWorkflow -> {
                         if (!showPatchWorkflow) {
-                            protectionCheck.requestProtection(ProtectionCheck.Protection.PREFERENCES) { result ->
-                                if (result == ProtectionResult.GRANTED) {
-                                    patchViewModel.reset()
-                                    startPatchStep = event.startStep
-                                    showPatchWorkflow = true
-                                }
+                            protectionCheck.requestProtection(ProtectionCheck.Protection.BOLUS) { result ->
+                                if (result == ProtectionResult.GRANTED) startPatchWorkflow(event.startStep)
                             }
                         }
                     }

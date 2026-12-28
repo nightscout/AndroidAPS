@@ -4,18 +4,22 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -50,8 +54,14 @@ interface EmulatedPeripheral {
      */
     suspend fun onBond(pin: String?): BleResult<Unit>? = onBond()
 
+    /** The phone removed its bond. The device keeps its own side of it, as a real one does. */
+    fun onBondRemoved() {}
+
     /** Ok makes the characteristic subscribed: [PeripheralLink.send] works on it from then on. */
     suspend fun onSubscribe(link: PeripheralLink, characteristic: CharacteristicId): BleResult<Unit>? = BleResult.Ok(Unit)
+
+    /** Ok ends the subscription: nothing sent on the characteristic arrives any more. */
+    suspend fun onUnsubscribe(link: PeripheralLink, characteristic: CharacteristicId): BleResult<Unit>? = BleResult.Ok(Unit)
 
     suspend fun onWrite(link: PeripheralLink, characteristic: CharacteristicId, data: ByteArray, type: WriteType): BleResult<Unit>?
 
@@ -80,8 +90,8 @@ class PeripheralLink internal constructor() {
         return true
     }
 
-    /** The device drops the link, as when it goes out of range. */
-    fun drop() = port.link.lost(BleFailure(BleFailure.Kind.NO_LINK, message = "the device dropped the link"))
+    /** The device drops the link, as when it goes out of range. [platformStatus]: the code a phone gives for that end. */
+    fun drop(platformStatus: Int? = null) = port.link.lost(BleFailure(BleFailure.Kind.NO_LINK, platformStatus, "the device dropped the link"))
 }
 
 /**
@@ -101,7 +111,6 @@ class EmulatedBleCentral(
 
     private val peripherals = MutableStateFlow<Map<DeviceId, EmulatedPeripheral>>(emptyMap())
     private val links = MutableStateFlow<Set<QueuedBleLink>>(emptySet())
-    private val scanning = Mutex()
 
     private val _adapterState = MutableStateFlow(AdapterState.ON)
     override val adapterState: StateFlow<AdapterState> = _adapterState
@@ -121,46 +130,63 @@ class EmulatedBleCentral(
     /** The devices added, for a test that needs the emulator behind its central. */
     val devices: Collection<EmulatedPeripheral> get() = peripherals.value.values
 
-    /** Bluetooth switched on or off, or the permission taken away. Not [AdapterState.ON] drops every link, as a phone does. */
+    /**
+     * Bluetooth switched on or off, or the permission taken away. Not [AdapterState.ON] drops every link and ends every
+     * scan and connect, as a phone does.
+     */
     fun setAdapterState(state: AdapterState) {
         _adapterState.value = state
         if (state != AdapterState.ON) links.value.forEach { it.lost(BleFailure(BleFailure.Kind.BLUETOOTH_OFF, message = "Bluetooth is $state")) }
     }
 
     override fun scan(filter: ScanFilter): Flow<Advertisement> = flow {
-        scanning.withLock {
-            while (true) {
-                unavailable()?.let { throw BleException(it) }
-                for (peripheral in peripherals.value.values) {
-                    val advertisement = peripheral.advertisement() ?: continue
-                    if (filter.matches(advertisement)) emit(advertisement)
-                }
-                delay(advertisingInterval)
+        while (true) {
+            unavailable()?.let { throw BleException(it) }
+            for (peripheral in peripherals.value.values) {
+                val advertisement = peripheral.advertisement() ?: continue
+                if (filter.matches(advertisement)) emit(advertisement)
             }
+            delay(advertisingInterval)
         }
     }
 
     override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> {
         unavailable()?.let { return BleResult.Failed(it) }
-        val link: BleResult<BleLink>? = withTimeoutOrNull(options.timeout) {
-            // A device that is not there, or does not answer, leaves the connect waiting, as a real one does.
-            val peripheral = peripherals.value[device] ?: awaitCancellation()
-            val peripheralLink = PeripheralLink()
-            val port = EmulatedPort(peripheral, peripheralLink)
-            port.link = QueuedBleLink(device, peripheral.services, port, aapsLogger)
-            peripheralLink.port = port
-            if (!peripheral.onConnect(peripheralLink)) awaitCancellation()
-            if (options.androidBondBeforeDiscovery) {
-                val bonded = emulatedBonding.bond(peripheral) ?: awaitCancellation()
-                if (bonded is BleResult.Failed) {
-                    port.link.close()
-                    return@withTimeoutOrNull BleResult.Failed(bonded.failure)
-                }
+        return withTimeoutOrNull(options.timeout) { untilSwitchedOff { open(device, options) } }
+            ?: BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT, message = "$device did not answer in ${options.timeout}"))
+    }
+
+    private suspend fun open(device: DeviceId, options: ConnectOptions): BleResult<BleLink> {
+        // A device that is not there, or does not answer, leaves the connect waiting, as a real one does.
+        val peripheral = peripherals.value[device] ?: awaitCancellation()
+        val peripheralLink = PeripheralLink()
+        val port = EmulatedPort(peripheral, peripheralLink)
+        port.link = QueuedBleLink(device, peripheral.services, port, aapsLogger)
+        peripheralLink.port = port
+        if (!peripheral.onConnect(peripheralLink)) awaitCancellation()
+        if (options.androidBondBeforeDiscovery) {
+            val bonded = emulatedBonding.bond(peripheral) ?: awaitCancellation()
+            if (bonded is BleResult.Failed) {
+                port.link.close()
+                return BleResult.Failed(bonded.failure)
             }
-            links.update { it + port.link }
-            BleResult.Ok(port.link)
         }
-        return link ?: BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT, message = "$device did not answer in ${options.timeout}"))
+        links.update { it + port.link }
+        // Switched off in this moment: setAdapterState did not see this link.
+        unavailable()?.let { port.link.lost(it) }
+        return BleResult.Ok(port.link)
+    }
+
+    /** What [connect] gives. When Bluetooth is switched off, a phone ends a connect that still waits, also one with no time limit. */
+    private suspend fun untilSwitchedOff(connect: suspend () -> BleResult<BleLink>): BleResult<BleLink> = coroutineScope {
+        val connecting = async { connect() }
+        val switchedOff = async { _adapterState.mapNotNull { unavailable() }.first() }
+        val result = select<BleResult<BleLink>> {
+            connecting.onAwait { it }
+            switchedOff.onAwait { BleResult.Failed(it) }
+        }
+        coroutineContext.cancelChildren()
+        result
     }
 
     private fun unavailable(): BleFailure? = when (_adapterState.value) {
@@ -198,6 +224,15 @@ class EmulatedBleCentral(
             scope.launch {
                 val result = peripheral.onSubscribe(peripheralLink, characteristic) ?: return@launch
                 if (result is BleResult.Ok) subscribed.update { it + characteristic }
+                link.subscribeDone(characteristic, result.failureOrNull())
+            }
+            return true
+        }
+
+        override fun startUnsubscribe(characteristic: CharacteristicId): Boolean {
+            scope.launch {
+                val result = peripheral.onUnsubscribe(peripheralLink, characteristic) ?: return@launch
+                if (result is BleResult.Ok) subscribed.update { it - characteristic }
                 link.subscribeDone(characteristic, result.failureOrNull())
             }
             return true
@@ -246,6 +281,7 @@ class EmulatedBleCentral(
 
         override suspend fun removeBond(device: DeviceId): BleResult<Unit> {
             states.update { it - device }
+            peripherals.value[device]?.onBondRemoved()
             return BleResult.Ok(Unit)
         }
     }

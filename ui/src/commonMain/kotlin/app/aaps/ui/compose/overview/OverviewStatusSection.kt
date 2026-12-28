@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,16 +40,17 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.requiredRole
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.StatusLevel
-import app.aaps.core.ui.compose.dialogs.OkCancelDialog
-import app.aaps.core.ui.compose.dialogs.OkDialog
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PreferenceSheetContent
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.rememberFullSheetState
 import app.aaps.core.ui.compose.statusLevelToColor
 import app.aaps.core.ui.compose.statusLevelToDescription
 import app.aaps.core.ui.compose.stringResource
@@ -75,16 +75,15 @@ fun OverviewStatusSection(
     // in use. Null for every other source, so nothing changes for them.
     warmUpStatus: StatusItem? = null,
     secondSensorStatus: StatusItem? = null,
-    // The second sensor is ready, so its row offers the Switch button. False until then, so the
-    // button is missing rather than shown and refused.
+    // The user can switch to the second sensor, so its row offers the Switch button. False until then, so
+    // the button is missing rather than shown and refused.
     canPromoteSecondSensor: Boolean = false,
-    // Switches the loop to the second sensor, after the user has confirmed it.
+    // Asks the user to confirm the switch: it changes where the loop gets its glucose from.
     onPromoteSecondSensor: () -> Unit = {},
-    // Result of the last switch, shown in a dialog until the user closes it.
-    promotionMessage: String? = null,
-    onDismissPromotionMessage: () -> Unit = {},
     showFill: Boolean,
     showPumpBatteryChange: Boolean,
+    // The pump driver opens its own patch change. Then the Patch row's button starts it, in place of the Fill dialog.
+    showPatchChange: Boolean = false,
     // The status-row action buttons (fill / sensor insert / battery change) open mutating screens — hidden on an
     // unpaired client (null callback drops just the button; the status row's age/level stays visible). Same gate as nav/Manage/chips.
     commandsAllowed: Boolean = true,
@@ -99,8 +98,7 @@ fun OverviewStatusSection(
     val compactItems = items.filter { it.compactAge || (it.compactLevel && it.level != null) }
 
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
-    var showPromoteDialog by rememberSaveable { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberFullSheetState()
 
     AapsCard(
         modifier = modifier
@@ -178,7 +176,9 @@ fun OverviewStatusSection(
                         onSensorInsertClick = if (commandsAllowed && role.allows(ElementType.SENSOR_INSERT.role)) {
                             { onNavigate(NavigationRequest.Element(ElementType.SENSOR_INSERT)) }
                         } else null,
-                        onFillClick = if (showFill && commandsAllowed && role.allows(ElementType.CANNULA_CHANGE.role)) {
+                        onFillClick = if (showPatchChange && commandsAllowed && role.allows(ElementType.PATCH_CHANGE.role)) {
+                            { onNavigate(NavigationRequest.Element(ElementType.PATCH_CHANGE)) }
+                        } else if (showFill && commandsAllowed && role.allows(ElementType.CANNULA_CHANGE.role)) {
                             { onNavigate(NavigationRequest.Element(ElementType.CANNULA_CHANGE)) }
                         } else null,
                         onInsulinChangeClick = if (showFill && commandsAllowed && role.allows(ElementType.FILL.role)) {
@@ -187,37 +187,13 @@ fun OverviewStatusSection(
                         onBatteryChangeClick = if (showPumpBatteryChange && commandsAllowed && role.allows(ElementType.BATTERY_CHANGE.role)) {
                             { onNavigate(NavigationRequest.Element(ElementType.BATTERY_CHANGE)) }
                         } else null,
-                        onPromoteSecondSensorClick = if (canPromoteSecondSensor && commandsAllowed) {
-                            { showPromoteDialog = true }
+                        onPromoteSecondSensorClick = if (canPromoteSecondSensor && commandsAllowed && role.allows(BatchAction.SecondSensorSwitch.requiredRole)) {
+                            onPromoteSecondSensor
                         } else null
                     )
                 }
             }
         }
-    }
-
-    // The switch changes where the loop gets its glucose from, so it is confirmed first. The result is
-    // shown in a dialog and not in a message that goes away by itself: a refusal has a reason to read.
-    if (showPromoteDialog) {
-        OkCancelDialog(
-            title = stringResource(UiStrings.overview_second_sensor_label),
-            message = stringResource(UiStrings.overview_second_sensor_switch_confirm),
-            onConfirm = {
-                showPromoteDialog = false
-                // Called even if the sensor stopped being ready while the dialog was open: the source
-                // checks its own rules again, and a refusal is then shown with its reason.
-                onPromoteSecondSensor()
-            },
-            onDismiss = { showPromoteDialog = false }
-        )
-    }
-
-    promotionMessage?.let { message ->
-        OkDialog(
-            title = stringResource(UiStrings.overview_second_sensor_label),
-            message = message,
-            onDismiss = onDismissPromotionMessage
-        )
     }
 
     if (showSettingsSheet) {
@@ -323,7 +299,7 @@ private fun CompactStatusItem(item: StatusItem) {
             text = buildAnnotatedString {
                 if (showAge) {
                     withStyle(SpanStyle(color = ageColor)) {
-                        append(item.age)
+                        append(item.compactText ?: item.age)
                     }
                 }
                 if (showLevel) {

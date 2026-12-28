@@ -18,9 +18,13 @@ class NotificationParser(private val packageConfig: PackageConfig) {
     /**
      * Extract a glucose value from notification text strings.
      * Returns result only if exactly one text yields a valid glucose (avoids ambiguity).
+     *
+     * A text must be the value and nothing else. The one exception is the app's own [PackageConfig.textPrefixForPackage].
+     * Do not search for a number inside a text instead: an alert such as "above 13.9 mmol/L" would become a reading.
      */
     fun extractGlucose(texts: List<String>, packageName: String, useMgdl: Boolean): GlucoseResult? {
-        val validValues = texts.mapNotNull { parseGlucoseMgdl(it, useMgdl) }
+        val prefix = packageConfig.textPrefixForPackage(packageName).orEmpty()
+        val validValues = texts.mapNotNull { parseGlucoseMgdl(it.trim().removePrefix(prefix), useMgdl) }
             .filter { it in GLUCOSE_RANGE }
 
         return if (validValues.size == 1)

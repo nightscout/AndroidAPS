@@ -75,6 +75,7 @@ internal class FakeBleLink(override val device: DeviceId, val is365: Boolean) : 
 
     override fun maxWriteLength(type: WriteType): Int = MTU - 3
     override suspend fun subscribe(characteristic: CharacteristicId, kind: Subscription, timeout: Duration): BleResult<Unit> = subscribeResult
+    override suspend fun unsubscribe(characteristic: CharacteristicId, timeout: Duration): BleResult<Unit> = BleResult.Ok(Unit)
 
     override suspend fun write(characteristic: CharacteristicId, data: ByteArray, type: WriteType, timeout: Duration): BleResult<Unit> {
         if (_state.value != LinkState.Up) return BleResult.Failed(BleFailure(BleFailure.Kind.NO_LINK))

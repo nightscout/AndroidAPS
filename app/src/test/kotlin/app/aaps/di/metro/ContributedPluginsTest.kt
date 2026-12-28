@@ -28,7 +28,8 @@ class ContributedPluginsTest {
 
     @Test
     fun `every contributed plugin appears under its order key`() {
-        assertThat(plugins.keys).containsExactly(
+        // 560 is Libre 2, which only the full and pumpcontrol flavours link: `Libre2PluginKeyTest` in `src/testFull`.
+        assertThat(plugins.keys - LIBRE2_KEY).containsExactly(
             // persistent notification
             0,
             // iob/cob calculator, built in MainPluginsBindings. The history browser's second one is
@@ -193,5 +194,11 @@ class ContributedPluginsTest {
         // a second instance would be enabled by nobody and started by nobody.
         val root = testRoot()
         assertThat(root.contributedPlugins[600]).isSameInstanceAs(root.contributedPlugins[600])
+    }
+
+    private companion object {
+
+        /** The key of `Libre2SourcePlugin`. */
+        const val LIBRE2_KEY = 560
     }
 }

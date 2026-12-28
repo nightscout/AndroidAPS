@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7.emulator
 
+import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmAlarm
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
@@ -24,6 +25,8 @@ internal class G7EmulatorControl(private val sensors: G7EmulatedSensors) : CgmEm
     override fun setGlucose(mgdl: Int?): Boolean = done { sensor.setGlucose(mgdl) }
 
     override fun setOutOfRange(outOfRange: Boolean): Boolean = done { sensor.inRange = !outOfRange }
+
+    override fun setBluetoothOn(on: Boolean): Boolean = done { sensors.central.setAdapterState(if (on) AdapterState.ON else AdapterState.OFF) }
 
     /**
      * UNVERIFIED: the sensor takes the reading as given when its answer is lost, so it is silent until the next one. The

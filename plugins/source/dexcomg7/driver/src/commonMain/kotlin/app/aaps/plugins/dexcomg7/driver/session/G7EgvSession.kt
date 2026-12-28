@@ -126,6 +126,13 @@ class G7EgvSession(
     @Volatile
     private var backfillAttempted = false
 
+    /** A glucose message of the warm-up as it was reported: when it came, and the warm-up length used for it. */
+    private class WarmupReport(val egv: G7GlucoseParser.ParsedEgv, val atMs: Long, val warmupMs: Long)
+
+    /** The last glucose message, or null when the sensor was not in its warm-up then. */
+    @Volatile
+    private var warmupReport: WarmupReport? = null
+
     /** 0x52 is asked at most once per connection. */
     @Volatile
     private var sensorInfoAsked = false
@@ -143,6 +150,7 @@ class G7EgvSession(
      *
      * @param notifyTimeoutMs per-wait for Control indication (Ob1 uses ~10s)
      * @param rewriteIntervalMs re-issue EGlucoseTx after idle
+     * @throws IllegalStateException when the EGV request fails [MAX_FAILED_EGV_WRITES] times in a row: the link is gone
      */
     fun run(
         shouldContinue: () -> Boolean,
@@ -163,9 +171,26 @@ class G7EgvSession(
         // Ob1 speakSlowly() — give CCCD write time before Control write.
         if (!g7Sleep(CCCD_SETTLE_MS)) return
 
+        // When Bluetooth on the phone goes off, Android may not report that the link is down: the
+        // client stays "connected" and every write fails. The loop then asked again every 10 s and
+        // never reconnected, also after Bluetooth was on again: no reading until AAPS was restarted
+        // (S10+, 2026-12-22, 143 failed writes in 24 min). So some failed writes in a row end the
+        // cycle as a failure, and the session closes the link and connects again.
+        var failedWrites = 0
+        fun requestEgv(short: Boolean) {
+            if (writeEgvRequest(preferShort = short)) {
+                failedWrites = 0
+                return
+            }
+            failedWrites++
+            if (failedWrites >= MAX_FAILED_EGV_WRITES) {
+                throw IllegalStateException("G7_GATT: Control write failed $failedWrites times in a row, the link is gone")
+            }
+        }
+
         // Juggluco getdatacmd / Ob1 doGetData (G7): Control CCCD → 0x4E only.
         var lastWriteMs = 0L
-        writeEgvRequest(preferShort = true)
+        requestEgv(short = true)
         lastWriteMs = Clock.System.now().toEpochMilliseconds()
 
         var preferShort = true
@@ -181,7 +206,7 @@ class G7EgvSession(
                 continue
             }
             if (now - lastWriteMs >= rewriteIntervalMs) {
-                writeEgvRequest(preferShort = preferShort)
+                requestEgv(short = preferShort)
                 lastWriteMs = now
             }
             val packet = gatt.awaitControlNotify(notifyTimeoutMs)
@@ -216,11 +241,11 @@ class G7EgvSession(
                     gatt.isConnected()
                 ) {
                     performSessionStart(reason = "egv_timeout_new_start", shouldContinue = shouldContinue)
-                    writeEgvRequest(preferShort = preferShort)
+                    requestEgv(short = preferShort)
                     lastWriteMs = Clock.System.now().toEpochMilliseconds()
                     continue
                 }
-                writeEgvRequest(preferShort = preferShort)
+                requestEgv(short = preferShort)
                 lastWriteMs = Clock.System.now().toEpochMilliseconds()
                 continue
             }
@@ -535,22 +560,25 @@ class G7EgvSession(
         }
     }
 
-    private fun writeEgvRequest(preferShort: Boolean) {
+    /** Writes the EGV request; false when the write failed. */
+    private fun writeEgvRequest(preferShort: Boolean): Boolean {
         val payload = if (preferShort) {
             G7EGlucoseTx.requestShort()
         } else {
             G7EGlucoseTx.requestWithCrc()
         }
-        try {
+        return try {
             gatt.writeControl(payload)
             G7Log.d(
                 "${G7LogMarkers.SESSION}: wrote EGlucoseTx short=$preferShort " +
                     "opcode=0x${(G7EGlucoseTx.OPCODE.toInt() and 0xff).toString(16)}",
             )
+            true
         } catch (t: Throwable) {
             val msg = t.message ?: "G7_CONTROL_WRITE_FAILED"
             G7Log.e("${G7LogMarkers.ERROR}: $msg", t)
             onError(msg, false)
+            false
         }
     }
 
@@ -613,15 +641,7 @@ class G7EgvSession(
             lastDexTimeAtMs = Clock.System.now().toEpochMilliseconds()
         }
 
-        val egvNowMs = Clock.System.now().toEpochMilliseconds()
-        val warmup = G7CalibrationMapper.toWarmupState(
-            state = parsed.calibration,
-            nowMs = egvNowMs,
-            sessionAgeSeconds = parsed.sessionAgeSeconds,
-            warmupMs = warmupMs(),
-            stateCode = parsed.stateCode,
-        ).copy(sensorStartEpochMs = G7SensorStart.fromEgv(parsed.opcode, parsed.sessionAgeSeconds, egvNowMs))
-        onWarmup(warmup)
+        reportSensorState(parsed, atMs = Clock.System.now().toEpochMilliseconds())
 
         val sample = parsed.sample
         if (parsed.usable && sample != null) {
@@ -650,9 +670,36 @@ class G7EgvSession(
             if (parsed.calibration.warmingUp()) {
                 maybeAskSensorInfo(shouldContinue)
                 // After the ask, so a real answer comes first. The driver keeps the guess only when there is none.
-                G7ExtendedVersionRx.fromWarmup(parsed.opcode, parsed.calibration, parsed.sessionAgeSeconds)?.let(onLongWarmup)
+                G7ExtendedVersionRx.fromWarmup(parsed.opcode, parsed.calibration, parsed.sessionAgeSeconds)?.let {
+                    onLongWarmup(it)
+                    repeatWarmupIfLengthChanged()
+                }
             }
         }
+    }
+
+    /** Tells what the glucose message [egv] says about the sensor. [atMs] is the time the message came. */
+    private fun reportSensorState(egv: G7GlucoseParser.ParsedEgv, atMs: Long) {
+        val length = warmupMs()
+        warmupReport = if (egv.calibration.inWarmup()) WarmupReport(egv, atMs, length) else null
+        onWarmup(
+            G7CalibrationMapper.toWarmupState(
+                state = egv.calibration,
+                nowMs = atMs,
+                sessionAgeSeconds = egv.sessionAgeSeconds,
+                warmupMs = length,
+                stateCode = egv.stateCode,
+            ).copy(sensorStartEpochMs = G7SensorStart.fromEgv(egv.opcode, egv.sessionAgeSeconds, atMs))
+        )
+    }
+
+    /**
+     * The sensor says how long it warms up only after its first message, which was reported with the default length. The
+     * next message comes five minutes later, and the end of the warm-up was wrong until then. So the same message is
+     * reported again, with the time it came, when the length is another one.
+     */
+    private fun repeatWarmupIfLengthChanged() {
+        warmupReport?.takeIf { it.warmupMs != warmupMs() }?.let { reportSensorState(it.egv, it.atMs) }
     }
 
     /** The state byte as sent, so a state without a name can be read out of a log. */
@@ -713,10 +760,17 @@ class G7EgvSession(
                 "warmup=${info.warmupSeconds}s",
         )
         onSensorInfo(info)
+        repeatWarmupIfLengthChanged()
     }
 
     companion object {
         const val CCCD_SETTLE_MS: Long = 200L
+
+        /**
+         * EGV requests that fail in a row before the link counts as gone. One can fail while the stack is
+         * busy; three in a row (about 20 s with the 10 s notify wait) is no busy stack.
+         */
+        const val MAX_FAILED_EGV_WRITES: Int = 3
         const val DEFAULT_NOTIFY_TIMEOUT_MS: Long = 10_000L
         const val DEFAULT_REWRITE_INTERVAL_MS: Long = 5 * 60_000L
         const val SESSION_START_TIMEOUT_MS: Long = 15_000L

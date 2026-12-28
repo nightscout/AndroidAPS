@@ -8,7 +8,8 @@ import app.aaps.pump.carelevo.domain.usecase.basal.model.StartTempBasalInfusionR
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 
-class CarelevoStartTempBasalInfusionUseCase @Inject constructor(
+@Inject
+class CarelevoStartTempBasalInfusionUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository,
     private val infusionInfoRepository: CarelevoInfusionInfoRepository
 ) {

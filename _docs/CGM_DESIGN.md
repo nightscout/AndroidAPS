@@ -13,7 +13,7 @@ section 7 is a design, not built. The decisions are in section 9.
 | Kind | What it does | Today |
 |---|---|---|
 | Receiver | Another app talks to the sensor. AAPS gets the readings by broadcast, content provider or notification. | xDrip, BYODA, Glimp, Glunovo, Intelligo, Instara, the notification reader and others. Android only. |
-| CGM driver | AAPS talks to the transmitter itself, over Bluetooth. It owns the link, the pairing, the calibration and the alarms. | Eversense E3 and 365. Android and iOS. |
+| CGM driver | AAPS talks to the transmitter itself, over Bluetooth. It owns the link, the pairing, the calibration and the alarms. | Eversense E3 and 365, Dexcom G7 and ONE+. Android and iOS. |
 
 A CGM driver holds the only link the transmitter allows, so the vendor app is stopped while AAPS runs it. **AAPS is
 then the only app that can warn the user**, about the glucose and about the transmitter. This is the main
@@ -28,7 +28,9 @@ Section 3 is for every source. The rest of this file is for CGM drivers.
 | What | How | Notes |
 |---|---|---|
 | The source | `BgSource` and `PluginBase` with `PluginType.BGSOURCE` | Every member of `BgSource` has a default; a source overrides what it knows. |
-| Sensor lifetime | `BgSource.sensorLifetimeHours` | Only when the source knows its sensor model. The master keeps it in `IntNonKey.SensorLifetimeHours`, synced to the clients, and the sensor age colours follow `SensorLifetime` on every phone. The manual limits are hidden while it is known. |
+| Sensor lifetime | `BgSource.sensorLifetimeHours` | Only when the source knows its sensor model. The source reports it as a flow and never writes the key: core on the master keeps it in `IntNonKey.SensorLifetimeHours`, synced to the clients, and the sensor age colours follow `SensorLifetime` on every phone. The manual limits are hidden while it is known. An unknown lifetime keeps the last one; a change of the BG source clears it. |
+| Warm-up, sensor issue, second sensor | `BgSource.sensorState` | One value for the overview and the driver's own screen. It holds points in time, not a time left or an age. Null for a part that the source does not have. The master sends it to its clients in the hot settings doc, so a client shows the same rows. The driver does nothing for that. |
+| Switch to the second sensor | `CgmSecondSensorSwitch`, `CgmSecondSensor.switchedByUser` and `switchOffer` | Only when the user does the switch (Dexcom G7). The source has one set of rules: `switchOffer` offers by them, `previewSwitch` gives the text to confirm or the reason of a refusal, and `promoteStagingToProduction` checks them again. The overview of the master and of a client use the same path, `BatchAction.SecondSensorSwitch`; the driver does nothing for the clients. A source that switches by itself sets `switchedByUser` to false: the overview then shows the row and no button. |
 | Battery | `BgSource.sensorBatteryLevel` | -1 when the source does not have it. |
 | Calibration | `calibrationMode`, and in `CalibrationMode.SOURCE` also `calibrationRangeMgdl`, `calibrationRefusal`, `calibrationNote`, `calibrate` | The AAPS dialog takes the value; the source passes it on. |
 | Vendor app | `appPackages` | What the CGM button opens. Empty for a driver. |
@@ -39,7 +41,7 @@ A CGM driver also has, as a pump driver does:
 |---|---|
 | Its screen | `ComposablePluginContent`: the status in the pumps' layout (`PumpOverviewScreen`: banner, value rows, picture, buttons at the bottom), the pairing wizard and its other steps (Eversense: the placement guide) as routes of the same screen. No Activity of its own. |
 | Its registration | A binding container per platform that has the ports (Eversense: `EversenseAndroidRegistration`, `EversenseIosRegistration`). The desktop has none. |
-| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file (Eversense: `emulate_eversense`, Dexcom G7: `emulate_dexcom_g7`). Section 7. |
+| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file (Eversense: `emulate_eversense`, Dexcom G7: `emulate_dexcom_g7`). What does not go over Bluetooth has it behind a port of the driver (Libre 2: the NFC scan, `emulate_libre2`). Section 7. |
 
 ### What a source uses
 
@@ -210,8 +212,10 @@ See the `kmp-module-flip` skill.
 
 ### What exists (Dexcom G7)
 
-- Emulated sensors behind the driver's own `G7Platform`, as the driver does not use `BleCentral` yet. Several run at the
-  same time, so the pre-soak can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
+- Emulated sensors on `EmulatedBleCentral`, one `EmulatedPeripheral` each. Several run at the same time, so the pre-soak
+  can be tried: the option file `emulate_dexcom_g7` switches them on in the app.
+- The driver's rules differ per phone (`DeviceProfile`). A test gives the emulated phone the rules of an iPhone, so they
+  are tested on every platform.
 - One unpaired sensor of each kind is always near. The pairing code is the last 4 digits of the name. `DX021001` (code
   1001) is a new 15-day sensor and warms up for 62 minutes. `DX022001` (code 2001) is a 10-day sensor that has run for
   3 days and gives readings at once. Each closes the link 3.27 s after its backfill and does not answer 0x52
@@ -223,6 +227,25 @@ See the `kmp-module-flip` skill.
 - They have files of their own, so the real sensor's code and key stay as they are. They have made-up certificates, and
   no watch link.
 - The readings are stored, used by the loop and uploaded as real ones. Use them only on a test phone with an emulated
+  or virtual pump.
+
+### What exists (Libre 2)
+
+- An emulated sensor on `EmulatedBleCentral`, an `EmulatedPeripheral`. It also stands behind two ports of the driver:
+  `Libre2SensorReader` for NFC and `Libre2Algorithm` for the decoding. `Libre2Manager` and the Bluetooth link
+  (`Libre2SensorLink`) are the real driver. The option file
+  `emulate_libre2` switches it on. The scan steps of the wizard on the Libre 2 screen then have buttons in place of NFC: scan
+  the sensor on the body, or put on a new one and scan it.
+- The sensor is a new one, as from the box. Its first scan activates and pairs it, it warms up for 60 minutes, and then
+  gives a value each minute. The scenario tests cannot wait for that: they ask for one that has run for 3 days.
+- The sensor stays over an app restart or an update, and wears on meanwhile. Each scenario test starts with a new one.
+- It has a store folder of its own (`libre2-emulated`), so a real sensor's state stays as it is. Its uid and address are
+  made up.
+- It is a sensor of the first generation. The login of the second one is tested with golden data
+  (`Libre2SensorLinkTest`).
+- It gives what the decoding of a real sensor gives: the newest minute, and quarter hours that are 17 minutes old or
+  more. A minute without a link stays missing.
+- The readings are stored, used by the loop and uploaded as real ones. Use it only on a test phone with an emulated
   or virtual pump.
 
 ### The scenario tests (built in December 2026, with the Dexcom G7 as the first driver)

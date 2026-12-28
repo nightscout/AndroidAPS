@@ -48,7 +48,7 @@
     <string name="medtronic_error_pump_incorrect_basal_profile_selected">Le profil Basal défini sur la pompe est incorrect (doit être STD).</string>
     <string name="medtronic_error_pump_wrong_tbr_type_set">Mauvais type DBT (TBR) réglé sur la pompe (doit être Absolu).</string>
     <string name="medtronic_error_pump_wrong_max_bolus_set">Mauvais paramètre Max Bolus sur la pompe (doit être %1$.2f).</string>
-    <string name="medtronic_error_pump_wrong_max_basal_set">Mauvais paramètre Max Bolus sur la pompe (doit être %1$.2f).</string>
+    <string name="medtronic_error_pump_wrong_max_basal_set">Mauvais paramètre Basal Max sur la pompe (doit être %1$.2f).</string>
     <string name="medtronic_error_operation_not_possible_no_configuration">L\'opération n\'est pas possible.\n\n Vous devez d\'abord configurer la pompe Medtronic avant de pouvoir utiliser cette fonction.</string>
     <string name="medtronic_error_pump_24h_time_change_requested">Un changement de temps de plus de 24h a été demandé.</string>
     <!-- MDT History -->
@@ -77,7 +77,7 @@
     <string name="medtronic_cmd_desc_get_settings">Obtenir les paramètres</string>
     <string name="medtronic_cmd_desc_get_model">Obtenir le modèle de pompe</string>
     <string name="medtronic_cmd_desc_get_basal_profile">Obtenir le profil Basal</string>
-    <string name="medtronic_cmd_desc_set_basal_profile">Obtenir le profil Basal</string>
+    <string name="medtronic_cmd_desc_set_basal_profile">Définir le profil Basal</string>
     <string name="medtronic_cmd_desc_get_tbr">Obtenir le Basal Temporaire</string>
     <string name="medtronic_cmd_desc_set_tbr">Définir le Basal Temporaire</string>
     <string name="medtronic_cmd_desc_cancel_tbr">Annuler basal temporaire</string>

@@ -830,7 +830,7 @@ internal class CarelevoPatchMoreTest {
         sut.onBluetoothStateChanged(bleState(enabled = true))
         var reentered = false
         bonding.stub {
-            onBlocking { removeBond(any()) } doAnswer {
+            on { removeBond(any()) } doAnswer {
                 if (!reentered) {
                     reentered = true
                     // A queued CmdDiscard racing the ViewModel force-discard fallback: must be skipped.

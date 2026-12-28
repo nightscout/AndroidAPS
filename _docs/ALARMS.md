@@ -513,8 +513,11 @@ rings because of it (decided 2026-11-21: acceptable).
     It rings when the prediction goes below the threshold within the rule's time ahead, and not when BG is already
     below it (the level rules' job). The curve: with carbs on board the carbs curve, else the unannounced meal curve,
     else the insulin curve; never the zero-temp curve. A prediction older than 15 minutes is not used. It is evaluated
-    at every reading and every new prediction. (Planned first as an alert booked at the predicted time; not done: a
-    new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
+    at every reading and every new prediction. A prediction made more than 4 minutes before the newest reading is not
+    used either: it is the one of the reading before. The loop runs once per 5 minutes, also with a 1-minute sensor, a
+    few seconds after the reading is stored, and until then predicted low stays as it was (2026-12-22, found on a phone:
+    the prediction of BG 50 rang a predicted low for the next reading, 110). (Planned first as an alert booked at the
+    predicted time; not done: a new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
   - All three are rule types in the same list as the level rules (`BgRuleType`), each its own alert kind, so each
     phone chooses Ring, Silent or Off for it. Since 2026-12-17 they are parts of the one BG alarm, not alerts of their
     own.
@@ -549,7 +552,11 @@ rings because of it (decided 2026-11-21: acceptable).
   severity would ring, for 5 seconds, and nothing while an alarm is sounding (the player plays one sound at a time).
   Changed 2026-11-26: the user asked for the test, so it sounds also in Do Not Disturb with the override off (it was
   quiet then, with no word why), and on a row set to Vibrate it vibrates. Test buttons: per kind in Alert kinds (as
-  an alarm), and in the rule dialog (at the severity picked there). The sound names moved from `:implementation` to `:core:interfaces`
+  an alarm), and in the rule dialog (at the severity picked there). Changed 2026-12-22: the test of an alarm (CRITICAL)
+  also shows as an alarm, with its notification on the phone and the alarm on the watch (`Alerts.TEST_KEY`). Before,
+  only its sound played, so Low, Urgent low and Missed readings showed nothing, while a WARNING test showed its
+  notification. Silence or a swipe on the watch ends the test. A new test ends the one before. The watch gets no stop
+  when a real alarm started during the test. The sound names moved from `:implementation` to `:core:interfaces`
   (`AlarmSound.title`). 2e-2: on Android any sound of the phone (the system ringtone picker, "Sound of the phone…";
   `AlertSound.Ringtone` with its uri and name). The alarm player plays it and falls back to the alert's own sound
   when it cannot be opened or fails while playing (deleted, or a file in the phone's storage the app may not read):
@@ -781,6 +788,8 @@ The order matters: step 3 must not come before step 2.
     6). It takes the place of the "On every phone" checkbox of 2f, of Mute, and of the alarm screen and the notification
     at the same time. Dismiss on a client also stops the master's alarm: the user decided against an exception. If BG is
     still past the limit, the alarm rings again on every phone after its usual time.
+    A silenced alert keeps its card, and the card says until when (2026-12-24). The bell of the overview has the colour of
+    the most urgent card that is not silenced. When every card is silenced, the bell is quiet (2026-12-25).
 22. **There is one BG alarm** (2026-12-17, section "The rules"), with the name of the most serious condition and one
     answer. First thought of as "Dismiss of any BG alarm clears all of them"; the user made it simpler. The answer is for
     what the user saw, so it ends when the alarm gets worse or goes to the other side of the range. The answer of the

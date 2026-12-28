@@ -1120,8 +1120,8 @@ class CarelevoPumpPluginLifecycleTest {
         val tempBasalCoordinator: CarelevoTempBasalCoordinator = mock()
         val ended: PumpEnactResult = mock()
         whenever { coordinator.updateBasalProfile(any(), any(), any(), any()) }.thenAnswer { invocation ->
-            invocation.getArgument<() -> PumpEnactResult>(1).invoke()
-            invocation.getArgument<() -> PumpEnactResult>(2).invoke()
+            val _ = invocation.getArgument<() -> PumpEnactResult>(1).invoke()
+            val _ = invocation.getArgument<() -> PumpEnactResult>(2).invoke()
             ended
         }
         whenever(bolusCoordinator.cancelExtendedBolus(any(), any())).thenReturn(ended)

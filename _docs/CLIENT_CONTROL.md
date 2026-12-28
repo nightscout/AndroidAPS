@@ -185,7 +185,7 @@ Each paired client has a role, set on the master. The roles are a ladder (`Clien
 |---|---|---|
 | `ReadOnly` | Read-only | nothing; it sees everything, and `Hello`/`Ping` still work, so it stays paired and shows online |
 | `MealAssistant` | Meals | bolus, wizard, QuickWizard, carbs and eCarbs, stop a bolus, dismiss the bolus-failed alarm |
-| `Caregiver` | Caregiver | every command except setting preferences: temp targets, profile switch, running mode, TBR and extended bolus, careportal and device events, scenes, deletes, calibration, food |
+| `Caregiver` | Caregiver | every command except setting preferences: temp targets, profile switch, running mode, TBR and extended bolus, careportal and device events, scenes, deletes, calibration, switch to the second CGM sensor, food |
 | `Admin` | Admin | also defines presets and changes synced settings (`PreferencesUpdate`) |
 
 This is a simpler form of the per-permission idea in issue #5348. One thing that issue asks for is not possible: carbs plus temp target without bolus (a meal assistant cannot set a temp target).
@@ -298,7 +298,7 @@ The **scene executor uses a separate `pendingScenes` map** (own id-space, shorte
 
 ### 3.4 The master authors the confirmation
 
-All confirmation builders live on the master in `MasterActionExecutorImpl`: `buildConfirmationLines` (manual wizard) and, for batches, `buildFixedLines` + `buildTtLine` + `buildPsLine` + `buildRmLine` + `buildTempBasalLine` + `buildExtendedBolusLine` + `buildCancelLine` + `buildInsulinActivateLine`. Removing records, removing start events and adding a calibration get their lines from `MasterRecordWriter`, which also applies them. Each line carries a `ConfirmationRole` (`BOLUS`, `CARBS`, `PRIMARY`, `NORMAL`, `WARNING`) → mapped to a theme color in the UI layer. The client/watch render the list verbatim.
+All confirmation builders live on the master in `MasterActionExecutorImpl`: `buildConfirmationLines` (manual wizard) and, for batches, `buildFixedLines` + `buildTtLine` + `buildPsLine` + `buildRmLine` + `buildTempBasalLine` + `buildExtendedBolusLine` + `buildCancelLine` + `buildInsulinActivateLine`. Removing records, removing start events, adding a calibration and the switch to the second CGM sensor get their lines from `MasterRecordWriter`, which also applies them (the lines of the switch are the BG source's own). Each line carries a `ConfirmationRole` (`BOLUS`, `CARBS`, `PRIMARY`, `NORMAL`, `WARNING`) → mapped to a theme color in the UI layer. The client/watch render the list verbatim.
 
 **Decision-B bundle order at commit** (`MasterActionExecutorImpl` confirm path) — the safety net survives an async pump failure:
 
@@ -311,7 +311,7 @@ All confirmation builders live on the master in `MasterActionExecutorImpl`: `bui
 
 ## 4. Entity coverage
 
-`BatchAction` (`core/interfaces/.../bolus/BatchAction.kt`) is the domain union: `Bolus`, `TempTarget`, `ProfileSwitch`, `RunningMode`, `TempBasal`, `ExtendedBolus`, `CancelTempBasal`, `CancelExtendedBolus`, `InsulinActivate`, `RemoveStartEvents` and `Calibration` (at most one of each per batch), plus `TherapyEvent`, `TherapyEventEdit` and `Remove` (any number). `BatchActionDto` (`plugins/sync/.../clientcontrol/BatchActionMapping.kt`) is the flat type-tagged wire form (`TYPE_*` constants).
+`BatchAction` (`core/interfaces/.../bolus/BatchAction.kt`) is the domain union: `Bolus`, `TempTarget`, `ProfileSwitch`, `RunningMode`, `TempBasal`, `ExtendedBolus`, `CancelTempBasal`, `CancelExtendedBolus`, `InsulinActivate`, `RemoveStartEvents`, `Calibration` and `SecondSensorSwitch` (at most one of each per batch), plus `TherapyEvent`, `TherapyEventEdit` and `Remove` (any number). `BatchActionDto` (`plugins/sync/.../clientcontrol/BatchActionMapping.kt`) is the flat type-tagged wire form (`TYPE_*` constants).
 
 | User action | Command / route | Pattern | Note |
 |---|---|---|---|
@@ -335,6 +335,7 @@ All confirmation builders live on the master in `MasterActionExecutorImpl`: `bui
 | CarePortal / sensor change | `BatchAction.TherapyEvent` | two-step | the master stores it (insert-if-new by timestamp); the calibration dialog's "sensor change" button too |
 | Site location edit | `BatchAction.TherapyEventEdit` | two-step | the master finds the event by timestamp + type; a missing one is an error |
 | Calibration | `BatchAction.Calibration(glucoseMgdl)` | two-step | the master checks the conditions and pairs the value with **its** latest sensor reading, so the loop's BG is calibrated; refusal texts are built on the master |
+| Switch to the second CGM sensor (the pre-soak) | `BatchAction.SecondSensorSwitch` | two-step | carries nothing: the master asks **its** BG source (`CgmSecondSensorSwitch.previewSwitch`), so the rules, the warning of an early switch and the refusals are the same on every phone. The source checks again at commit. `pumpDirect` (60s TTL): one sensor link is closed and another started. A switch that is done but whose next step failed is `PartialFailure`, never "not applied" |
 | **Remove records** (every list screen: treatments tabs, BG, calibration) | `BatchAction.Remove(kind, refs)` | two-step | only **Nightscout ids** travel; the master finds, describes and removes its own copies and the change comes back through NS. The client never removes anything itself. A record the master does not have is not removed and the confirmation says so (all missing → refused). Known limit: when xDrip uploads BG and AAPS on the master does not, the master's BG has no NS id, so a client cannot remove BG |
 | Remove "AndroidAPS started" events | `BatchAction.RemoveStartEvents` | two-step | matched by the master's own text (the events carry it in the master's language) |
 | Food add / change | `BatchAction.FoodSave(food, values)` | two-step | the master stores it and uploads it, so it is the only phone that writes food to NS. Saving the editor is the confirmation (no dialog). Only the **Nightscout id** of the food travels; a change of a food the master does not have is refused (it would bring back a removed food). The master keeps what the screen does not show (`gi`) |
@@ -354,8 +355,8 @@ The master publishes its running configuration across **two** `settings` docs, s
 | | COLD (`SettingsIdentifiers.COLD`) | HOT (`SettingsIdentifiers.STATE`) |
 |---|---|---|
 | Debounce | 5 s (`COLD_DEBOUNCE_MS`) | 1 s (`HOT_DEBOUNCE_MS`) |
-| Carries | `syncedPrefs` (flat `Map<String,String>`), pump type, `isFakingTempsByExtendedBoluses`, `usedAutosensOnMainPhone`, `readsSensorItself`, version, plugin selection (`ActivePlugin*` keys), scene/quickwizard/automation/insulin defs, `authorizedClients` roster | active scene snapshot (or null) only |
-| Triggers | WS-connect rising edge, any synced-key change, `EventConfigBuilderChange`, roster changes, `forceColdRepublish` | WS-connect rising edge, scene lifecycle (`hotKeys()`) |
+| Carries | `syncedPrefs` (flat `Map<String,String>`), pump type, `isFakingTempsByExtendedBoluses`, `usedAutosensOnMainPhone`, `readsSensorItself`, version, plugin selection (`ActivePlugin*` keys), scene/quickwizard/automation/insulin defs, `authorizedClients` roster | what runs now: the active scene snapshot (or null), the "time to eat" timer, the BG alarm silences for every phone, `sensorState` (what the BG source tells about its sensors: warm-up, sensor issue, second sensor) |
+| Triggers | WS-connect rising edge, any synced-key change, `EventConfigBuilderChange`, roster changes, `forceColdRepublish` | WS-connect rising edge, a change of a key in `hotKeys()`, a change of the sensor state (`hotChanges()`) |
 
 Kept separate so a cold-doc apply (which has no `activeScene` block) **never clears a running scene**.
 
@@ -363,14 +364,16 @@ Kept separate so a cold-doc apply (which has no `activeScene` block) **never cle
 
 **Client apply (read-only mirror):**
 - **Cold** → adopt version (notify on mismatch), switch `VirtualPump` to the master's pump type, apply each synced pref via `putRemote` (does **not** echo, §5.2), mirror `isFakingTempsByExtendedBoluses` verbatim to `VirtualPump.fakeDataDetected` (null = older master → leave unchanged), put `usedAutosensOnMainPhone`, and put `readsSensorItself` (the master's BG source is a `CgmDriver`; null = older master → false). This is a **read-only mirror** — the client must not derive these itself.
-- **Hot** → pass the active-scene snapshot (or null) to `ActiveSceneSync.applyActiveScene()`.
+- **Hot** → pass the active-scene snapshot (or null) to `ActiveSceneSync.applyActiveScene()`, the timer to `EatReminder.applyRemote()` and the sensor state to `NSClientSource.showMasterSensorState()`, and keep the silences. A part that is not in the doc is over, so its copy is cleared.
+
+**The sensor state** (`CgmSensorState`) holds points in time, never a time left, so it changes only when something happens. The last value of a second sensor is the exception: it changes with each reading, so a new value alone sends a doc at most every 15 minutes (`isSameForClients`). A client ends a warm-up by itself at its end time, also when the master is offline (`forClients`). `switchOffer` says whether and how the user can switch to the second sensor now, worked out by the master's source, so a client has no copy of the rules.
 
 Notable invariants:
 - **Raw value, not mode-adjusted.** `syncedPrefs` serializes the **raw** persisted value (or the computed default when unset), not `preferences.get()`'s mode-adjusted effective value. Each device re-applies the mode rules on read. Simple mode itself is synced, so both phones apply the same rules. The client-control switch travels the same way (see §2.9).
 - **Flat map.** A new bidirectional setting needs **zero** publisher changes — it auto-appears as another map entry.
 - **Roster appended at publish time.** `AuthorizedClientsRepository` is in `:plugins:sync` but `RunningConfigurationImpl` is in `:plugins:configuration`; to avoid an inter-module dep, the roster is appended to the JSON in `RunningConfigurationPublisher.publishCold` *after* `configuration()`. Block absence is a backward-compat marker — clients must **not** infer orphan from `null`, only from "block present + clientId missing". Pending entries are deliberately omitted (a pairing client would otherwise wrongly think it isn't paired yet).
 - **Self-healing republish.** On WS reconnect (debounced 3 s, `WS_RECONNECT_DEBOUNCE_MS`) the master republishes its **entire** config (not just changes), recovering: an offline edit that failed to publish, an auto-pruned doc, or a `start()`-before-NS-ready initial publish. `LoadSettingsWorker` unconditionally GETs both docs on every loop, pulling any missed WS push. Republishing unchanged config is idempotent (per-key LWW no-ops → no echo storm).
-- **A cold doc that was not published is tried again** (`publishColdOrRetry`): after 30 s, then each time twice as long, up to 10 min, until one goes through. Not published means the pump is not initialized (`configuration()` is empty: a Dana is not initialized after a failed connection until its next good status read), no Nightscout client yet, or the upload failed. Before this, the skip was silent and nothing repeated it until the next change: a new client waited 8 minutes for the roster with its role (2026-10-21). The hot doc has no retry yet.
+- **A doc that was not published is tried again** (`Retry`, one for each doc): after 30 s, then each time twice as long, up to 10 min, until one goes through. Not published means the app is not initialized (`configuration()` is empty, cold doc only), no Nightscout client yet, or the upload failed. Before this, the skip was silent and nothing repeated it until the next change: a new client waited 8 minutes for the roster with its role (2026-10-21). The hot doc has the retry since 2026-12-27.
 
 ### 5.2 Bidirectional preference sync — LWW + echo-break (pessimistic)
 

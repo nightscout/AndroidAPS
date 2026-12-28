@@ -103,7 +103,8 @@ plugin buckets only there. The two client targets are unchanged. What the full a
   something wakes it, and the wake is the CGM: Eversense on iOS keeps a connect open with no time limit.
   Seen on an iPhone on 2026-11-21 with an Eversense 365 and a CareLevo patch: the 365 sends a keep-alive
   every minute and a reading every five, each one wakes the app, and the loop ran and gave SMBs to the
-  patch with the phone locked.
+  patch with the phone locked. The Dexcom G7 driver (2026-12-25) keeps a connect open in the same way: iOS wakes the app
+  when the sensor comes on the air, about every five minutes. It ran only against its emulator, not yet on an iPhone.
 - **iOS freezes the app about 10 seconds after each wake, whatever it is doing.** Seen the same day: a
   patch connect froze half way and timed out on the next wake, and a loop run waited 52 s for its
   decision. The calculation and the command queue now ask for background time (`IosBackgroundTime`, up

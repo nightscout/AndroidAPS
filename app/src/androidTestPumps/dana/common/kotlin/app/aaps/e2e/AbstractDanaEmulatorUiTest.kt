@@ -101,8 +101,8 @@ abstract class AbstractDanaEmulatorUiTest {
         // BLEComm.connect gates on this before it ever reaches the transport.
         instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_CONNECT)
         // BlePreCheckHost pops "Application needs bluetooth permission" over the pump screen without this.
-        runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching {
+        val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
+        val _ = runCatching {
             instrumentation.uiAutomation.grantRuntimePermission(PKG, "android.permission.POST_NOTIFICATIONS")
         }
 
@@ -128,14 +128,14 @@ abstract class AbstractDanaEmulatorUiTest {
         // deferred emulator callback left in flight keeps talking to the pump into whichever test
         // starts next, whose UI then recomposes under uiautomator and dies with a StaleObjectException
         // (see the same note in DanaRsEmulatorPumpTest). Drain everything before the component dies.
-        runCatching { commandQueue.clear() }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { commandQueue.clear() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
         tearDownPump()
         // A pump stays elected, as it does for a user who turns a driver off. With the category empty
         // the next wake of the queue reaches `activePlugin.activePump` in `CommandExecutor.drainOnce`,
         // which resolves the pump before it looks at whether there is anything to do, and that read is
         // the "No pump selected" assertion. Same reason as in `PumpScenario.stopDriver`.
-        runCatching {
+        val _ = runCatching {
             runBlocking {
                 commandQueue.withHold("dana ui: test end", VIRTUAL_PUMP_HOLD) {
                     pluginStore.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()
@@ -309,7 +309,7 @@ abstract class AbstractDanaEmulatorUiTest {
         // The sheet animates in/out, so the node can invalidate between find and press — swallow the
         // stale hit and let waitForOverview's loop retry rather than fail the whole test on it. (Seen
         // only under package-run load; harmless in isolation.)
-        runCatching { if (device.modalSheetIsUp()) device.pressBack() }
+        val _ = runCatching { if (device.modalSheetIsUp()) device.pressBack() }
     }
 
     /**
@@ -502,7 +502,7 @@ abstract class AbstractDanaEmulatorUiTest {
     }
 
     protected fun logScreen(tag: String) {
-        runCatching {
+        val _ = runCatching {
             val items = device.findObjects(By.pkg(PKG)).mapNotNull { o ->
                 val txt = runCatching { o.text }.getOrNull()?.takeIf { it.isNotBlank() }
                 val desc = runCatching { o.contentDescription }.getOrNull()?.takeIf { it.isNotBlank() }

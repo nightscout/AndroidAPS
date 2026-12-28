@@ -44,7 +44,7 @@ class EncryptedStoreFileTest {
         fs.createDirectories(dir)
         val newJob = SupervisorJob().also { job = it }
         return try {
-            openEncryptedStore(file.toString(), cipher, emptyList(), CoroutineScope(Dispatchers.Default + newJob)) { failures.incrementAndFetch() }
+            openEncryptedStore(file.toString(), cipher, emptyList(), CoroutineScope(Dispatchers.Default + newJob)) { val _ = failures.incrementAndFetch() }
         } catch (e: Exception) {
             close()
             throw e

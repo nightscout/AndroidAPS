@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
+import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposablePluginContent
@@ -30,6 +31,7 @@ import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.carelevo.CarelevoStrings
 import app.aaps.pump.carelevo.common.CarelevoAlarmNotifier
 import app.aaps.pump.carelevo.compose.alarm.CarelevoAlarmHost
+import app.aaps.pump.carelevo.compose.dialog.CarelevoActionDialog
 import app.aaps.pump.carelevo.compose.patchflow.CarelevoPatchFlowScreen
 import app.aaps.pump.carelevo.presentation.type.CarelevoScreenType
 import app.aaps.pump.carelevo.presentation.viewmodel.CarelevoOverviewViewModel
@@ -40,7 +42,8 @@ class CarelevoComposeContent(
     private val protectionCheck: ProtectionCheck,
     private val bleReadyCheck: BleReadyCheck,
     private val central: BleCentral,
-    private val config: Config
+    private val config: Config,
+    private val pendingPatchChange: PendingPatchChange
 ) : ComposablePluginContent {
 
     /**
@@ -121,22 +124,51 @@ class CarelevoComposeContent(
             }
         }
 
-        val startWorkflow: (CarelevoScreenType) -> Unit = remember(protectionCheck) {
-            { screenType ->
-                if (screenType == CarelevoScreenType.CONNECTION_FLOW_START) {
-                    protectionCheck.requestProtection(ProtectionCheck.Protection.PREFERENCES) { result ->
-                        if (result == ProtectionResult.GRANTED) {
-                            workflowDismissed = false
-                            manualWorkflowScreen = screenType
-                            latchedWorkflowScreen = null
-                        }
-                    }
-                } else {
-                    workflowDismissed = false
-                    manualWorkflowScreen = screenType
-                    latchedWorkflowScreen = null
+        // Connecting and discarding a patch are operations on insulin delivery: the Bolus protection
+        val requestProtection: (() -> Unit) -> Unit = remember(protectionCheck) {
+            { onGranted ->
+                protectionCheck.requestProtection(ProtectionCheck.Protection.BOLUS) { result ->
+                    if (result == ProtectionResult.GRANTED) onGranted()
                 }
             }
+        }
+        val openWorkflow: (CarelevoScreenType) -> Unit = { screenType ->
+            workflowDismissed = false
+            manualWorkflowScreen = screenType
+            latchedWorkflowScreen = null
+        }
+        val startWorkflow: (CarelevoScreenType) -> Unit = remember(requestProtection) {
+            { screenType ->
+                if (screenType == CarelevoScreenType.CONNECTION_FLOW_START) requestProtection { openWorkflow(screenType) }
+                else openWorkflow(screenType)
+            }
+        }
+
+        // A change asked for outside this screen, as on the patch status light. Its Bolus protection has passed there.
+        // With a patch on, the discard comes first (after the user confirms it), and its end opens the connection.
+        var showChangeDiscardDialog by remember { mutableStateOf(false) }
+        LaunchedEffect(pendingPatchChange) {
+            while (true) {
+                pendingPatchChange.take()
+                val inWorkflow = manualWorkflowScreen != null || latchedWorkflowScreen != null || (checkScreen != null && !workflowDismissed)
+                if (inWorkflow) continue
+                if (overviewViewModel.hasPatch()) showChangeDiscardDialog = true
+                else openWorkflow(CarelevoScreenType.CONNECTION_FLOW_START)
+            }
+        }
+        if (showChangeDiscardDialog) {
+            CarelevoActionDialog(
+                title = stringResource(CarelevoStrings.carelevo_dialog_patch_discard_message_title),
+                content = stringResource(CarelevoStrings.carelevo_dialog_patch_discard_message_desc),
+                onDismissRequest = { showChangeDiscardDialog = false },
+                primaryText = stringResource(CarelevoStrings.carelevo_btn_confirm),
+                onPrimaryClick = {
+                    showChangeDiscardDialog = false
+                    overviewViewModel.startDiscardProcess(onDiscarded = { openWorkflow(CarelevoScreenType.CONNECTION_FLOW_START) })
+                },
+                secondaryText = stringResource(CarelevoStrings.carelevo_btn_cancel),
+                onSecondaryClick = { showChangeDiscardDialog = false }
+            )
         }
 
         Box {
@@ -145,7 +177,8 @@ class CarelevoComposeContent(
                     CarelevoOverviewScreen(
                         viewModel = overviewViewModel,
                         snackbarHostState = snackbarHostState,
-                        onStartWorkflow = startWorkflow
+                        onStartWorkflow = startWorkflow,
+                        requestProtection = requestProtection
                     )
                 }
 

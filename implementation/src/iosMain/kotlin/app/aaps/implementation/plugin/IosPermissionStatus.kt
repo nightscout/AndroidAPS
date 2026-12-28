@@ -3,6 +3,7 @@ package app.aaps.implementation.plugin
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.IosPermission
+import app.aaps.core.ui.compose.openAppSettings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -16,9 +17,6 @@ import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
-import platform.Foundation.NSURL
-import platform.UIKit.UIApplication
-import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -109,7 +107,7 @@ class SystemIosPermissionStatus(
     override fun ask(permission: String, onDone: () -> Unit) {
         dispatch_async(dispatch_get_main_queue()) {
             if (state(permission) != IosPermissionState.NOT_ASKED) {
-                openSettings()
+                openAppSettings()
                 onDone()
                 return@dispatch_async
             }
@@ -158,9 +156,4 @@ class SystemIosPermissionStatus(
     }
 
     private fun location(): CLLocationManager = locationManager ?: CLLocationManager().also { locationManager = it }
-
-    private fun openSettings() {
-        val url = NSURL.URLWithString(UIApplicationOpenSettingsURLString) ?: return
-        UIApplication.sharedApplication.openURL(url, options = emptyMap<Any?, Any?>(), completionHandler = null)
-    }
 }

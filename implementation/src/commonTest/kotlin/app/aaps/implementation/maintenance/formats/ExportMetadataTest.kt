@@ -52,6 +52,23 @@ class ExportMetadataTest {
         assertEquals("iPhone iOS 26.5", metadata[PrefsMetadataKeyImpl.DEVICE_MODEL]?.value)
     }
 
+    // ----- The name in an export: one rule for every platform -----
+
+    @Test
+    fun `the instance name goes before the name of the device`() {
+        assertEquals("Alice", ExportMetadata.deviceName(instanceName = "Alice", defaultInstanceName = "User", systemName = "iPhone"))
+    }
+
+    @Test
+    fun `with no instance name the export carries the name of the device`() {
+        assertEquals("iPhone", ExportMetadata.deviceName(instanceName = "", defaultInstanceName = "User", systemName = "iPhone"))
+    }
+
+    @Test
+    fun `the default instance name counts as no name`() {
+        assertEquals("iPhone", ExportMetadata.deviceName(instanceName = "User", defaultInstanceName = "User", systemName = "iPhone"))
+    }
+
     /** A row shown in red would tell the user their own fresh backup is suspect. */
     @Test
     fun `a new export claims nothing is wrong with it`() {

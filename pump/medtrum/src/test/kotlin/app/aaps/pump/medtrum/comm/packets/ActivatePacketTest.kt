@@ -53,6 +53,18 @@ class ActivatePacketTest : MedtrumTestBase() {
         assertThat(result.contentToString()).isEqualTo(expectedByteArray.contentToString())
     }
 
+    // The maximums, in steps of 0.05 patch units, at bytes 8-9 (hourly) and 10-11 (daily). The settings are in U.
+    // With U200 they were sent as they are, and the patch allowed twice the insulin of the settings (#5738).
+    @Test fun withU200TheMaximumsAreSentInPatchUnits() = runTest {
+        medtrumPump.desiredHourlyMaxInsulin = 20
+        medtrumPump.desiredDailyMaxInsulin = 60
+
+        val request = ActivatePacket(packetInjector, byteArrayOf(3, 16, 14, 0, 0, 1, 2, 12, 12, 12), 2.0).getRequest()
+
+        assertThat(request.copyOfRange(8, 10).toInt()).isEqualTo(200)
+        assertThat(request.copyOfRange(10, 12).toInt()).isEqualTo(600)
+    }
+
     // The TDD of today, in steps of 0.05 patch units, at bytes 12-13. The case these pin: with U200 the
     // TDD was sent in U, the patch counted twice the insulin of today and stopped at once.
 

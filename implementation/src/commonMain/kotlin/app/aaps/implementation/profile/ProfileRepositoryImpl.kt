@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -202,11 +202,21 @@ class ProfileRepositoryImpl(
         runCatching {
             withContext(aapsIoDispatcher) {
                 val original = profilesList[index]
-                profilesList.add(original.copy(name = rh.gs(CoreUiStrings.profile_clone_name, original.name)))
+                profilesList.add(original.copy(name = freeCloneName(original.name)))
                 storeSettingsInternal(timestamp = dateUtil.now())
             }
             snapshot()
         }
+    }
+
+    /** Profiles are found by name, so a second clone of the same profile gets a number. */
+    private fun freeCloneName(originalName: String): String {
+        val taken = profilesList.mapTo(HashSet()) { it.name }
+        val first = rh.gs(CoreUiStrings.profile_clone_name, originalName)
+        if (first !in taken) return first
+        return generateSequence(2) { it + 1 }
+            .map { rh.gs(CoreUiStrings.profile_clone_name_numbered, originalName, it) }
+            .first { it !in taken }
     }
 
     override suspend fun remove(index: Int): Result<Unit> = mutex.withLock {
@@ -699,7 +709,7 @@ class ProfileRepositoryImpl(
                             put("target_low", target.lowToJsonArray())
                             put("target_high", target.highToJsonArray())
                             put("units", if (mgdl) GlucoseUnit.MGDL.asText else GlucoseUnit.MMOL.asText)
-                            put("timezone", TimeZone.currentSystemDefault().id)
+                            put("timezone", TimeZoneContext.System.currentTimeZone().id)
                         }
                     }
                 }

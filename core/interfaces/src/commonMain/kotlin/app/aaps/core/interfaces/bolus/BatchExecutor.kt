@@ -24,8 +24,8 @@ interface BatchExecutor {
      * master applies the parked bundle (bolus + TT per the ordering rule) EXACTLY once. Client → round-trip; master →
      * local. Returns [ActionProgress.Applied] or a failure ([ActionProgress.Rejected.NoPendingBolus] if already consumed).
      *
-     * [pumpDirect] = this commit drives a slow pump command on the master (a TBR / extended-bolus SET or CANCEL) that
-     * blocks until the pump enacts it — the client then waits the longer pump round-trip window for the real result
+     * [pumpDirect] = this commit drives a slow command on the master (a TBR / extended-bolus SET or CANCEL, the switch to
+     * the second CGM sensor) that blocks until the pump enacts it or the sensors are exchanged — the client then waits the longer pump round-trip window for the real result
      * instead of giving up early. Leave false for a bolus/carbs commit (fast queue-ack + progress mirror).
      */
     suspend fun commit(id: Long, source: Sources, label: String, pumpDirect: Boolean = false): ActionProgress

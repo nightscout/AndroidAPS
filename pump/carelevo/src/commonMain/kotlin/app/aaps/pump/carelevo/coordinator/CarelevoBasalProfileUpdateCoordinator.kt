@@ -17,7 +17,6 @@ import app.aaps.pump.carelevo.domain.usecase.CarelevoUseCaseResponse
 import app.aaps.pump.carelevo.domain.usecase.basal.CarelevoSetBasalProgramUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -29,10 +28,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @SingleIn(AppScope::class)
-class CarelevoBasalProfileUpdateCoordinator @Inject constructor(
+@Inject
+class CarelevoBasalProfileUpdateCoordinator(
     private val aapsLogger: AAPSLogger,
     private val rh: TextResolver,
-    private val pumpEnactResultProvider: Provider<PumpEnactResult>,
+    private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val carelevoPatch: CarelevoPatch,
     private val bleSession: CarelevoBleSession,
     private val setBasalProgramUseCase: CarelevoSetBasalProgramUseCase

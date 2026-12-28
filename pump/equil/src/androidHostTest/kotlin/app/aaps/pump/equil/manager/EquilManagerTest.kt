@@ -41,7 +41,7 @@ import kotlinx.coroutines.test.runTest
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import app.aaps.core.utils.notifyAll
@@ -810,7 +810,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     /** The last real record read, as the database gives it: logged by the pump 5 minutes ago. */
     private fun lastRealRecordRead(index: Int) {
         equilHistoryPumpDao.stub {
-            onBlocking { newestLoggedSince(eq("7000F3"), eq(now - 24 * 3600_000L)) } doReturn
+            on { newestLoggedSince(eq("7000F3"), eq(now - 24 * 3600_000L)) } doReturn
                 EquilHistoryPump().apply { eventIndex = index; eventTimestamp = now - 5 * 60_000 }
         }
     }
@@ -877,7 +877,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
     /** An advertisement whose pump clock is [offsetMs] off the phone clock. */
     private fun advertiseClock(offsetMs: Long) {
-        val clock = Instant.fromEpochMilliseconds(System.currentTimeMillis() + offsetMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        val clock = Instant.fromEpochMilliseconds(System.currentTimeMillis() + offsetMs).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val status = ByteArray(20)
         status[0] = (clock.year - 2000).toByte()
         status[1] = clock.month.number.toByte()

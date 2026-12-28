@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -123,9 +124,6 @@ private const val ZOOM_SYNC_TOLERANCE = 1e-4f
 
 /** A graph below BG whose scroll differs from the scroll of BG by less than this is not scrolled again. */
 private const val SCROLL_SYNC_TOLERANCE_PX = 0.5f
-
-/** Moves the pill up over the treatment belt (48 dp, of which 16 dp overlap the BG graph). */
-private val INSPECT_PILL_OFFSET = (-32).dp
 
 /**
  * The space the time labels took under each graph below BG, before they were removed (measured: the plot
@@ -478,14 +476,33 @@ fun GraphsSection(
 
     // Set by the BG graph, read by every graph
     val inspect = remember { GraphInspectState() }
+    // How much of the top of this section the scrolling parent cuts off. The pill goes this much lower,
+    // so it stays in view when the graphs are scrolled down (#5805).
+    var hiddenTopPx by remember { mutableIntStateOf(0) }
+    val bgReadings by graphViewModel.bgReadingsFlow.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .onGloballyPositioned { hiddenTopPx = it.hiddenTopPx() }
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .stopsBgFling(bgScrollForwarder)
             .closesInspectPillOnTouch(inspect)
     ) {
+        // First, so its place is the top of the belt. It takes no height and is drawn over every graph.
+        // Own composable, so a finger move does not recompose this section.
+        LeftToRight {
+            GraphInspectOverlay(
+                inspect = inspect,
+                graphViewModel = graphViewModel,
+                bgReadings = bgReadings,
+                minTimestamp = derivedTimeRange?.first,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .belowHiddenTop { hiddenTopPx }
+                    .padding(top = 2.dp, start = 36.dp, end = 36.dp)
+            )
+        }
         // Treatment Belt Graph - running mode background + therapy events. A hold or a tap shows the pill.
         LeftToRight {
             TreatmentBeltGraphCompose(
@@ -509,7 +526,6 @@ fun GraphsSection(
         // because the current value is what matters most and a listener may stop there, plus what
         // is on board. The description goes on the graph itself rather than the Box, so the edit
         // button beside it stays a separate control.
-        val bgReadings by graphViewModel.bgReadingsFlow.collectAsStateWithLifecycle()
         val profileUtil = LocalProfileUtil.current
         val decimalFormatter = LocalDecimalFormatter.current
         val recentValues = remember(bgReadings, profileUtil.units) {
@@ -616,17 +632,6 @@ fun GraphsSection(
                             .padding(end = BG_EDIT_BUTTON_PADDING_END, top = BG_EDIT_BUTTON_PADDING_TOP)
                     )
                 }
-                // Own composable, so a finger move does not recompose this section
-                GraphInspectOverlay(
-                    inspect = inspect,
-                    graphViewModel = graphViewModel,
-                    bgReadings = bgReadings,
-                    minTimestamp = derivedTimeRange?.first,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = INSPECT_PILL_OFFSET)
-                        .padding(top = 2.dp, start = 36.dp, end = 36.dp)
-                )
             }
         }
         // A node of its own rather than more text on the graph above, so a listener reaches the

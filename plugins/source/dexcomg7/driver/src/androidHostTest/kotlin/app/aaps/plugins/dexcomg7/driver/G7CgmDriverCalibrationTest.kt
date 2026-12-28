@@ -1,5 +1,7 @@
 package app.aaps.plugins.dexcomg7.driver
 
+import app.aaps.core.interfaces.pump.ble.BleCentral
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.plugins.dexcomg7.driver.gatt.G7GattClient
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorIdentity
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorPrefs
@@ -289,6 +291,7 @@ class G7CgmDriverCalibrationTest {
         private val files = mutableMapOf<String, MemoryPrefs>()
 
         override fun sensorPrefs(fileName: String): G7SensorPrefs = files.getOrPut(fileName) { MemoryPrefs() }
+        override val central: BleCentral = EmulatedBleCentral()
         override fun scanner(hint: G7StoredSession?, slot: String): G7BleScanner = G7BleScannerStub()
         override fun gattClient(profile: OemDeviceProfile): G7GattClient =
             throw IllegalStateException("no radio in this test")

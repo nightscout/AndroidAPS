@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-class CarelevoInfusionInfoMonitorUseCase @Inject constructor(
+@Inject
+class CarelevoInfusionInfoMonitorUseCase(
     private val infusionInfoRepository: CarelevoInfusionInfoRepository
 ) {
 

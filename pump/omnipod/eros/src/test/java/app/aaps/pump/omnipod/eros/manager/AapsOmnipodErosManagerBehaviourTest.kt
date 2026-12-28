@@ -165,7 +165,7 @@ internal class AapsOmnipodErosManagerBehaviourTest {
 
     /** Anything the chain does not recognise still produces a message rather than throwing. */
     @Test fun `an unrecognised exception falls back to the unexpected exception message`() =
-        expect(IllegalStateException("nope"), CommonR.string.omnipod_common_error_unexpected_exception)
+        expect(IllegalStateException("nope"), R.string.omnipod_eros_error_unexpected_exception)
 
     // ---- the suspended fake TBR ------------------------------------------------------------------
 
@@ -180,7 +180,7 @@ internal class AapsOmnipodErosManagerBehaviourTest {
     }
 
     private fun givenPumpState(state: PumpSync.PumpState) {
-        pumpSync.stub { onBlocking { expectedPumpState() } doReturn state }
+        pumpSync.stub { on { expectedPumpState() } doReturn state }
     }
 
     @Test fun `no temporary basal at all means no suspended fake tbr`() {

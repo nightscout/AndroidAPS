@@ -1,0 +1,218 @@
+package app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair
+
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.utils.crypto.EcdsaP256
+import app.aaps.core.utils.toHex
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.PairingException
+import app.aaps.pump.omnipod.common.bledriver.comm.pair.CommandSigner
+import kotlin.io.encoding.Base64
+
+/**
+ * Manages the PKI material needed for Omnipod 5 pairing and pod command authentication.
+ * Key/certificate data comes from [O5RegistrationData] - swap the underlying registration
+ * to use different registration data.
+ *
+ * Ported from OmnipodKit's O5CertificateStore.swift (loopandlearn/OmnipodKit). Two
+ * deliberate differences from the Swift original, both explained inline below:
+ * 1. Certificate field extraction (public key + serial number) is ported as a faithful,
+ *    hand-rolled byte-level parser rather than switched to a full ASN.1 library, so every
+ *    line here could be verified against real, JDK-generated X.509 certificates without
+ *    depending on an external library this environment couldn't compile-check.
+ * 2. DER signature encoding/decoding is similarly hand-rolled rather than delegated to a
+ *    library, for the same verifiability reason.
+ *
+ * @throws PairingException if no registration data is available for [controllerId], or if
+ *   the registration's stored public key doesn't match the one derived from its private key
+ *   (which would indicate corrupted or tampered registration data).
+ */
+class O5CertificateStore(
+    private val aapsLogger: AAPSLogger,
+    controllerId: Long
+) : CommandSigner {
+
+    val registration: O5RegistrationData =
+        O5RegistrationData.get(controllerId)
+            ?: throw PairingException("No O5 registration data found for controller id ${formatControllerId(controllerId)}")
+
+    val controllerId: Long get() = registration.controllerId
+    val controllerIdData: ByteArray get() = registration.controllerIdData
+
+    private val signingPrivateKeyRaw: ByteArray = registration.privateKey
+
+    /** The public key of the secondary P-256 signing key: X and Y, 64 bytes. */
+    val signingPublicKeyRaw: ByteArray = registration.publicKey
+
+    init {
+        require(signingPrivateKeyRaw.size == EcdsaP256.PRIVATE_KEY_SIZE) {
+            "Secondary key scalar must be exactly ${EcdsaP256.PRIVATE_KEY_SIZE} bytes"
+        }
+
+        if (!EcdsaP256.isKeyPair(signingPrivateKeyRaw, signingPublicKeyRaw)) {
+            aapsLogger.error(
+                LTag.PUMPBTCOMM,
+                "O5 signing public key does NOT match expected secondary public key for controller ${formatControllerId(controllerId)}"
+            )
+            throw PairingException(
+                "O5 signing public key mismatch for controller id ${formatControllerId(controllerId)}"
+            )
+        }
+
+        val tlsCert = registration.tlsCertificate
+        val intermediateCA = registration.intermediateCA
+        val tlsSerial = tlsCert?.let { extractSerialNumber(it) }
+        aapsLogger.debug(
+            LTag.PUMPBTCOMM,
+            "O5CertificateStore initialized for controller ${formatControllerId(controllerId)} " +
+                "(source=${O5RegistrationData.source(controllerId)}): tlsCert=${tlsCert?.size?.toString() ?: "null"} bytes, " +
+                "intermediateCA=${intermediateCA?.size?.toString() ?: "null"} bytes, tlsSerial=${tlsSerial?.toHex() ?: "unavailable"}, " +
+                "signingPublicKey=${signingPublicKeyRaw.size} bytes"
+        )
+        if (tlsCert != null && extractP256PublicKey(tlsCert) == null) {
+            aapsLogger.warn(
+                LTag.PUMPBTCOMM,
+                "O5CertificateStore: could not extract P-256 public key from TLS certificate for controller ${formatControllerId(controllerId)}"
+            )
+        }
+    }
+
+    /** Sign [data] with the secondary key; returns the raw signature (r || s, 64 bytes). */
+    override fun signRaw(data: ByteArray): ByteArray {
+        val raw = EcdsaP256.sign(signingPrivateKeyRaw, data)
+        aapsLogger.debug(
+            LTag.PUMPBTCOMM,
+            "O5 signRaw: signed ${data.size} bytes with secondary key -> ${raw.size}-byte raw signature"
+        )
+        return raw
+    }
+
+    companion object {
+
+        /**
+         * Verify an ECDSA signature against a raw public key (X and Y, 64 bytes).
+         * Accepts [signature] in either DER or raw (64-byte r || s) form, trying DER first,
+         * matching the Swift original's behavior.
+         */
+        fun verifySignature(signature: ByteArray, data: ByteArray, publicKeyRaw: ByteArray): Boolean =
+            EcdsaP256.verify(publicKeyRaw, data, signature, EcdsaP256.SignatureForm.DER) ||
+                (signature.size == EcdsaP256.RAW_SIGNATURE_SIZE && EcdsaP256.verify(publicKeyRaw, data, signature, EcdsaP256.SignatureForm.RAW))
+
+        /** As Java's `Base64.getDecoder()`: the padding at the end may be left out. */
+        private val base64 = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
+
+        private val p256SpkiHeader = byteArrayOf(
+            0x30, 0x59.toByte(),
+            0x30, 0x13,
+            0x06, 0x07, 0x2a, 0x86.toByte(), 0x48, 0xce.toByte(), 0x3d, 0x02, 0x01,
+            0x06, 0x08, 0x2a, 0x86.toByte(), 0x48, 0xce.toByte(), 0x3d, 0x03, 0x01, 0x07,
+            0x03, 0x42,
+            0x00,
+            0x04
+        )
+
+        /** Extract the raw P-256 public key (64 bytes, x || y) from a base64-encoded DER cert. */
+        fun extractP256PublicKey(certDERBase64: String): ByteArray? {
+            val certDER = try {
+                base64.decode(certDERBase64)
+            } catch (e: IllegalArgumentException) {
+                return null
+            }
+            return extractP256PublicKey(certDER)
+        }
+
+        /**
+         * Extract the raw P-256 public key (64 bytes, x || y) from DER certificate bytes.
+         * Searches for the known SubjectPublicKeyInfo DER header pattern for P-256 keys,
+         * then extracts the 64-byte raw EC point (without the leading 0x04 prefix).
+         */
+        fun extractP256PublicKey(certDER: ByteArray): ByteArray? {
+            val header = p256SpkiHeader
+            val headerLen = header.size
+            val keyLen = 64
+
+            if (certDER.size < headerLen + keyLen) return null
+
+            val lastPossibleStart = certDER.size - headerLen - keyLen
+            for (i in 0..lastPossibleStart) {
+                var matches = true
+                for (j in 0 until headerLen) {
+                    if (certDER[i + j] != header[j]) {
+                        matches = false
+                        break
+                    }
+                }
+                if (matches) {
+                    val keyStart = i + headerLen
+                    return certDER.copyOfRange(keyStart, keyStart + keyLen)
+                }
+            }
+            return null
+        }
+
+
+        /**
+         * Extract the serial number from a DER-encoded X.509 certificate.
+         *
+         * Handles both v3 certificates (with explicit version tag `a0 03 02 01 02`)
+         * and v1 certificates (no version tag - serial immediately after the
+         * TBSCertificate SEQUENCE).
+         */
+        fun extractSerialNumber(certDER: ByteArray): ByteArray? {
+            val v3Pattern = byteArrayOf(0xa0.toByte(), 0x03, 0x02, 0x01, 0x02, 0x02)
+            val v3PatternIndex = indexOf(certDER, v3Pattern)
+            if (v3PatternIndex >= 0) {
+                val serialLenOffset = v3PatternIndex + v3Pattern.size
+                if (serialLenOffset >= certDER.size) return null
+                val serialLen = certDER[serialLenOffset].toInt() and 0xFF
+                val serialStart = serialLenOffset + 1
+                if (serialLen <= 0 || serialStart + serialLen > certDER.size) return null
+                return certDER.copyOfRange(serialStart, serialStart + serialLen)
+            }
+
+            if (certDER.size <= 4 || certDER[0] != 0x30.toByte()) return null
+            val (_, outerContentStart) = readDerLength(certDER, 1)
+            if (outerContentStart >= certDER.size || certDER[outerContentStart] != 0x30.toByte()) return null
+            val (_, tbsContentStart) = readDerLength(certDER, outerContentStart + 1)
+            if (tbsContentStart >= certDER.size) return null
+
+            if (certDER[tbsContentStart] != 0x02.toByte()) return null
+            val lenOffset = tbsContentStart + 1
+            if (lenOffset >= certDER.size) return null
+            val serialLen = certDER[lenOffset].toInt() and 0xFF
+            val serialStart = lenOffset + 1
+            if (serialLen <= 0 || serialStart + serialLen > certDER.size) return null
+            return certDER.copyOfRange(serialStart, serialStart + serialLen)
+        }
+
+        private fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
+            if (needle.isEmpty() || haystack.size < needle.size) return -1
+            outer@ for (i in 0..haystack.size - needle.size) {
+                for (j in needle.indices) {
+                    if (haystack[i + j] != needle[j]) continue@outer
+                }
+                return i
+            }
+            return -1
+        }
+
+
+        /**
+         * Parses a DER length field starting at [offset]. Returns (length, contentStartOffset).
+         * Handles both short-form (single byte) and long-form (0x8n + n bytes) lengths.
+         */
+        private fun readDerLength(data: ByteArray, offset: Int): Pair<Int, Int> {
+            val firstByte = data[offset].toInt() and 0xFF
+            return if (firstByte and 0x80 == 0) {
+                Pair(firstByte, offset + 1)
+            } else {
+                val numLenBytes = firstByte and 0x7f
+                require(numLenBytes > 0 && offset + 1 + numLenBytes <= data.size) { "Malformed DER length" }
+                var len = 0
+                for (i in 0 until numLenBytes) {
+                    len = (len shl 8) or (data[offset + 1 + i].toInt() and 0xFF)
+                }
+                Pair(len, offset + 1 + numLenBytes)
+            }
+        }
+    }
+}

@@ -11,7 +11,8 @@ import app.aaps.pump.carelevo.domain.usecase.userSetting.model.CarelevoUserSetti
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
-class CarelevoCreateUserSettingInfoUseCase @Inject constructor(
+@Inject
+class CarelevoCreateUserSettingInfoUseCase(
     private val userSettingInfoRepository: CarelevoUserSettingInfoRepository
 ) {
 

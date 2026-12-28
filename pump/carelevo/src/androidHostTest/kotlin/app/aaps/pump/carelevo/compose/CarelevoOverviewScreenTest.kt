@@ -113,7 +113,8 @@ class CarelevoOverviewScreenTest {
                     CarelevoOverviewScreen(
                         viewModel = viewModel,
                         snackbarHostState = snackbarHostState,
-                        onStartWorkflow = { startedWorkflows += it }
+                        onStartWorkflow = { startedWorkflows += it },
+                        requestProtection = { it() }
                     )
                     SnackbarHost(hostState = snackbarHostState)
                 }

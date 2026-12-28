@@ -47,7 +47,8 @@ struct ClientApp: App {
 /// runs - built by the Kotlin graph on the other side of this call.
 struct AapsAppView: UIViewControllerRepresentable {
 
-    func makeUIViewController(context: Context) -> UIViewController {
+    // `Self.Context`: AapsShared has a Kotlin class `Context`, which hides the plain name.
+    func makeUIViewController(context: Self.Context) -> UIViewController {
         // AAPS was started by `ClientApp.init`; this only hands over its screen. The two arguments
         // are used only if nothing started it before.
         //
@@ -61,7 +62,7 @@ struct AapsAppView: UIViewControllerRepresentable {
         )
     }
 
-    func updateUIViewController(_ controller: UIViewController, context: Context) {}
+    func updateUIViewController(_ controller: UIViewController, context: Self.Context) {}
 }
 
 /// The whole screen is AAPS.

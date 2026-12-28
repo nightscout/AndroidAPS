@@ -803,7 +803,7 @@ class ClientControlReceiver(
         // AtomicReference (not a plain captured var): the onError closure CAN, in the microscopic window between
         // confirm() returning and syncDone.store(true), be invoked on the appScope thread — give the sync-path write a
         // memory barrier so the read below can never miss it. (Same reason syncDone is an AtomicBoolean.)
-        val deliverError = AtomicReference<String?>(null)
+        val deliverError = AtomicReference<MasterActionExecutor.Failure?>(null)
         // The onError closure fires BOTH synchronously (a mode-gate reject → feeds THIS command's Done ack) and later,
         // asynchronously (the pump delivery failed — the outcome the Done ack couldn't wait for). After confirm() returns
         // the synchronous phase is over, so any further failure is the async one: relay it as a late Delivery ack the
@@ -828,12 +828,14 @@ class ClientControlReceiver(
             // already bolusing, so the queue rejected this one), disarm now so a LATER unrelated master bolus isn't
             // mirrored to this client during the remaining arm-TTL. Skip if it IS streaming (its terminal Cleared
             // frame disarms instead); compareAndSet so a newer commit's arm is never clobbered (fires sync OR async).
-            if (!progressDelivering) progressClientId.compareAndSet(entry.clientId, null)
+            if (!progressDelivering) {
+                val _ = progressClientId.compareAndSet(entry.clientId, null)
+            }
             // The reason travels with the late ack: a command dropped on purpose must not ring the client's alarm,
             // and this callback is the only place that knows — by now confirm() has long returned.
             val reason = if (failure.cancelled) FailureReason.Cancelled else FailureReason.ExecutionFailed
             if (syncDone.load()) appScope.launch { writeDeliveryFailureAck(entry, envelope.counter, failure.comment, reason) }
-            else deliverError.store(failure.comment)
+            else deliverError.store(failure)
         }, message.asAdvisor, correctionU = message.correctionU, caller = entry.caller)
         syncDone.store(true)
         val delivered = result is MasterActionExecutor.ConfirmResult.Delivered
@@ -852,8 +854,10 @@ class ClientControlReceiver(
             result is MasterActionExecutor.ConfirmResult.NotAllowed -> AckOutcome(AckStatus.Failed, FailureReason.NotAllowedForRole.name)
             // Dropped from the queue on purpose (a settings import on the master). The client must show the plain
             // "cancelled" message, not the delivery alarm — so the reason travels, not the generic failure.
-            result is MasterActionExecutor.ConfirmResult.Cancelled -> AckOutcome(AckStatus.Failed, FailureReason.Cancelled.name, err)
-            err != null                                           -> AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name, err)
+            result is MasterActionExecutor.ConfirmResult.Cancelled -> AckOutcome(AckStatus.Failed, FailureReason.Cancelled.name, err?.comment)
+            // Done and kept, but a step after it failed: the client must not say "not applied".
+            err?.partial == true                                  -> AckOutcome(AckStatus.Failed, FailureReason.PartialFailure.name, err.comment)
+            err != null                                           -> AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name, err.comment)
             else                                                  -> AckOutcome(AckStatus.Ok, null)
         }
     }

@@ -2,10 +2,14 @@ package app.aaps.plugins.dexcomg7.emulator
 
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
+import app.aaps.core.interfaces.pump.ble.Advertisement
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
 import app.aaps.plugins.dexcomg7.driver.identity.G7AdvSlot
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
-import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
+import app.aaps.plugins.dexcomg7.driver.scan.G7CentralScanner
+import app.aaps.plugins.dexcomg7.emulator.G7SensorMessages.bytes
+import app.aaps.plugins.dexcomg7.emulator.G7SensorMessages.u16
 import kotlin.io.encoding.Base64
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -139,15 +143,18 @@ class G7EmulatedSensor internal constructor(
     // ---------------- what the radio asks. Called with the lock held ----------------
 
     /** The advertisement the phone can hear now, or null. */
-    internal fun advertisement(): G7ScanResult? {
+    internal fun advertisement(): Advertisement? {
         if (!advertises()) return null
-        return G7ScanResult(
-            address = address,
+        val phoneSlotHeld = lastLinkEndMs > 0L && clock.nowMs() - lastLinkEndMs < SLOT_MARK_MS
+        val serialCrc = checkNotNull(G7AdvSlot.expectedSerialCrc16(serial))
+        return Advertisement(
+            device = DeviceId(address),
             name = name,
             rssi = -60 - 5 * kind.ordinal,
-            phoneSlotHeld = lastLinkEndMs > 0L && clock.nowMs() - lastLinkEndMs < SLOT_MARK_MS,
-            serialCrc16 = G7AdvSlot.expectedSerialCrc16(serial),
-        ).apply { seenElapsedMs = clock.elapsedMs() }
+            serviceUuids = listOf(G7CentralScanner.ADVERTISED),
+            manufacturerData = mapOf(G7AdvSlot.DEXCOM_COMPANY_ID to u16(serialCrc) + bytes(if (phoneSlotHeld) G7AdvSlot.PHONE_SLOT_MASK else 0)),
+            serviceData = emptyMap(),
+        )
     }
 
     /**

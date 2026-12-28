@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.DpSize
 import app.aaps.core.data.model.RM
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.interfaces.overview.SmbState
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalAapsScale
@@ -85,13 +88,9 @@ internal fun RunningModeRing(
     bg: @Composable () -> Unit
 ) {
     val color = mode?.toColor() ?: MaterialTheme.colorScheme.onSurfaceVariant
-    val smb = if (mode?.isNormal() == true) smbState else SmbState.OFF
+    val smb = shownSmb(mode, smbState)
     val smbColor = ElementType.INSULIN.color()
-    val description = when (smb) {
-        SmbState.OFF     -> modeName
-        SmbState.ON      -> stringResource(InterfacesStrings.values_with_comma, modeName, stringResource(CoreUiStrings.smb_shortname))
-        SmbState.BLOCKED -> stringResource(InterfacesStrings.values_with_comma, modeName, stringResource(CoreUiStrings.smb_not_allowed_now))
-    }
+    val description = smb.spokenRef()?.let { stringResource(InterfacesStrings.values_with_comma, modeName, stringResource(it)) } ?: modeName
     val size = runningModeRingSize(circleSize)
     val unit = circleSize / CIRCLE_UNITS
     val haptic = LocalHapticFeedback.current
@@ -112,8 +111,7 @@ internal fun RunningModeRing(
                 .semantics { contentDescription = description }
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                if (mode != null) drawModeArrow(color, stopped = mode.isStopped(), progress = updateProgress)
-                if (smb != SmbState.OFF) drawSmbMark(smbColor, blocked = smb == SmbState.BLOCKED)
+                drawRunningMode(mode = mode, color = color, smbState = smb, smbColor = smbColor, progress = updateProgress)
             }
         }
         // The circle where the ring is drawn in it. BG brings its own padding, so it is centred on that place
@@ -133,6 +131,41 @@ internal fun RunningModeRing(
 
 /** Before the running-mode button, which has the default 0. */
 private const val BG_TRAVERSAL_INDEX = -1f
+
+/** SMB as it is shown with this [mode]: only in the normal closed loop, because SMB runs only there. */
+internal fun shownSmb(mode: RM.Mode?, smbState: SmbState): SmbState = if (mode?.isNormal() == true) smbState else SmbState.OFF
+
+/**
+ * What a screen reader reads for SMB after the mode's name, for example the "SMB" of "Closed Loop, SMB", or
+ * null when SMB is not shown.
+ */
+internal fun SmbState.spokenRef(): TextRef? = when (this) {
+    SmbState.OFF     -> null
+    SmbState.ON      -> CoreUiStrings.smb_shortname
+    SmbState.BLOCKED -> CoreUiStrings.smb_not_allowed_now
+}
+
+/**
+ * The running-mode arrow and SMB, in a drawing of the size of [RunningModeRing] (see [runningModeRingSize]).
+ * Also drawn by the glucose circle widget, on a bitmap.
+ *
+ * @param mode the running mode, or null when not known: then there is no arrow
+ * @param color the mode's colour
+ * @param smbState SMB as it is shown, see [shownSmb]
+ * @param smbColor the insulin colour, for SMB
+ * @param progress how far the calculation after a new reading has got, see [lightOn]
+ */
+internal fun DrawScope.drawRunningMode(mode: RM.Mode?, color: Color, smbState: SmbState, smbColor: Color, progress: Float = 0f) {
+    if (mode != null) drawModeArrow(color, stopped = mode.isStopped(), progress = progress)
+    if (smbState != SmbState.OFF) drawSmbMark(smbColor, blocked = smbState == SmbState.BLOCKED)
+}
+
+/**
+ * Draws [block] in the BG circle's square of a drawing of the size of [RunningModeRing]: there the BG ring is
+ * drawn, see `drawBgRing`.
+ */
+internal fun DrawScope.inBgCircle(block: DrawScope.() -> Unit) =
+    inset(left = LEFT_UNITS * unit, top = TOP_UNITS * unit, right = EDGE_UNITS * unit, bottom = EDGE_UNITS * unit, block = block)
 
 /**
  * The part of the BG ring to draw with this [mode]: without the arrow's place and a gap at its head and tail
