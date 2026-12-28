@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Entferne den Sicherheitsverschluss. Befestige die Pumpe an Deinem Körper. Drücke dann die Nadel-Taste.</string>
     <string name="activating_pump">Pumpe wird aktiviert und die Anfangs-Basalrate wird festgelegt. Bitte warten.</string>
     <string name="activating_complete">Neuer Patch aktiviert. %.2f Einheiten übrig.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Der Patch ist aktiv, aber er hat die Insulinlieferung gestoppt: %1$s. Finde die Ursache, zum Beispiel eine zu niedrige maximale Insulineinstellung und drücke dann auf dem Medtrum Bildschirm \"%2$s.</string>
     <string name="can_export_settings">Sie können die Einstellungen exportieren, um diese Patchsitzung später wiederherstellen zu können.</string>
     <string name="press_OK_to_return">Drücke <b>OK</b> um zum Hauptbildschirm zurückzukehren.</string>
     <string name="deactivate_sure">Bist Du sicher, dass Du den aktuellen Patch deaktivieren möchtest?</string>

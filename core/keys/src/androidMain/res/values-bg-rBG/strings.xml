@@ -289,7 +289,7 @@
     <string name="pref_title_ama_min_5m_carbs_impact">AMA мин. въздействие на въглехидратите за 5 мин</string>
     <string name="pref_title_smb_min_5m_carbs_impact">SMB мин. въздействие на въглехидратите за 5 мин</string>
     <string name="openapsama_min_5m_carb_impact_summary">По подразбиране:3.0 (AMA) или 8.0 (SMB). Това е настройка колко се абсорбират за 5 мин. По подразбиране 3мг/дл/5мин. Това влияе върху скоростта на усвояване на въглехидратите и на изчисленията за бъдеща въглехидратна абсорбция и колко тя влияе на бъдещата КЗ, когато тя пада и ли не се качва повече от очакваното.</string>
-    <string name="pref_title_absorption_cutoff">Максимална абсорбция</string>
+    <string name="pref_title_absorption_cutoff">Гранично време за абсорбция</string>
     <string name="absorption_cutoff_summary">Времето след което всяко хранене се счита за поето. Оставащите въглехидрати ще бъдат премахнати.</string>
     <string name="pref_title_absorption_maxtime">Максимално Време за абсорбция</string>
     <string name="absorption_max_time_summary">Времето в часове, за което се очаква всички въглехидрати от храненето да бъдат абсорбирани</string>
