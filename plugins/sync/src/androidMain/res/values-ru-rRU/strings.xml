@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Мин ГК вне диапазона!</string>
     <string name="wear_action_tempt_max_bg_error">Макс ГК вне диапазона!</string>
     <string name="wear_action_tempt_range_error">Недопустимый диапазон: значение Низкой цели (%1$s) не может быть больше Высокой цели (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Этой предустановки временной цели больше нет на телефоне.</string>
     <string name="wear_wizard_settings_summary">Расчеты включены в результат калькулятора: </string>
     <string name="wear_general_settings">Общие настройки</string>
     <string name="wear_custom_watchface_settings">Настройка циферблатов</string>
