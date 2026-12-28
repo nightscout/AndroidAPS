@@ -1,6 +1,7 @@
 package app.aaps.pump.tandem.common.comm.history
 
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -47,33 +48,24 @@ class HistoryPostProcessor(
 
     companion object {
         val TAG = LTag.PUMPCOMM
+        var DEBUG = false
     }
 
 
     fun setupHistoryPostProcessor(debugHistory: Boolean) {
         historyPrefix = if (debugHistory) "HST: " else ""
+        DEBUG = debugHistory
     }
 
 
-    fun postProcessHistory(historyLogs: MutableCollection<HistoryLog>) {
+    suspend fun postProcessHistory(historyLogs: MutableCollection<HistoryLog>) {
 
         val sortedLogs = historyLogs.sortedBy { it.sequenceNum }
 
-        // TODO temporary
-        sortedLogs.zipWithNext().forEach { (previous, current) ->
-            val difference = current.sequenceNum - previous.sequenceNum
-
-            if (difference > 1) {
-                aapsLogger.error(TAG,
-                    "Missing ${difference - 1} entries between " +
-                        "${previous.sequenceNum} and ${current.sequenceNum}"
-                )
-            }
+        if (DEBUG) {
+            val json = gson.toJson(sortedLogs.map { toDebugJson(it) })
+            aapsLogger.error(TAG, "${historyPrefix}postProcessHistory: ${json}")
         }
-
-        //val json = gson.toJson(sortedLogs.map { toDebugJson(it) })
-
-        //aapsLogger.error(TAG, "postProcessHistory: ${json}")
 
         val suspendResumeList: MutableList<HistoryLog> = mutableListOf()
         val tbrMap: MutableMap<Int, Pair<HistoryLog?, HistoryLog?>> = mutableMapOf()
@@ -86,53 +78,50 @@ class HistoryPostProcessor(
 
                     aapsLogger.debug(TAG, "${historyPrefix}PostProcess - NS Cannula Change -> CannulaFilledHistoryLog")
 
-                    runBlocking {
+                    val listSiteChanges = dbDataHandler.getUnassignedSiteChanges()
+                    val timestamp = historyLog.pumpTimeSecInstant.toEpochMilli()
+                    val siteChangeRecord = findSiteChangeNearestToHistory(timestamp, listSiteChanges)
 
-                        val listSiteChanges = dbDataHandler.getUnassignedSiteChanges()
-                        val timestamp = historyLog.pumpTimeSecInstant.toEpochMilli()
-                        val siteChangeRecord = findSiteChangeNearestToHistory(timestamp, listSiteChanges)
+                    //aapsLogger.debug(TAG, "TimeStamp Of History Log: ${historyLog.pumpTimeSecInstant}" )
 
-                        aapsLogger.debug(TAG, "debug: TimeStamp Of History Log: ${historyLog.pumpTimeSecInstant}" )
+                    pumpSync.insertTherapyEventIfNewWithTimestamp(
+                        timestamp = timestamp,
+                        type = TE.Type.CANNULA_CHANGE,
+                        note = null,
+                        pumpId = historyLog.sequenceNum,
+                        pumpType = pumpStatus.pumpType,
+                        pumpSerial = pumpStatus.serialNumber.toString()
+                    )
 
-                        pumpSync.insertTherapyEventIfNewWithTimestamp(
+                    if (siteChangeRecord!=null) {
+
+                        aapsLogger.debug(TAG, "${historyPrefix}Site change Record found: $siteChangeRecord")
+
+                        val location = siteChangeRecord.siteLocation?.let {
+                            runCatching { TE.Location.valueOf(it) }.getOrNull()
+                        }
+
+                        val arrow = siteChangeRecord.siteArrow?.let {
+                            runCatching { TE.Arrow.valueOf(it) }.getOrNull()
+                        }
+
+                        val therapyEventDataFromTimeList = persistenceLayer.getTherapyEventDataFromTime(
                             timestamp = timestamp,
                             type = TE.Type.CANNULA_CHANGE,
-                            note = null,
-                            pumpId = historyLog.sequenceNum,
-                            pumpType = pumpStatus.pumpType,
-                            pumpSerial = pumpStatus.serialNumber.toString()
+                            ascending = true
                         )
 
-                        if (siteChangeRecord!=null) {
+                        val te = therapyEventDataFromTimeList.firstOrNull()
 
-                            aapsLogger.debug(TAG, "Site change Record found: $siteChangeRecord")
+                        if (te == null) {
+                            // The site change stays unassigned, so a later history read can try again.
+                            aapsLogger.warn(TAG, "${historyPrefix}No Therapy Event found for Cannula Change at $timestamp, site location not stored now.")
+                        } else {
+                            aapsLogger.debug(TAG, "${historyPrefix}Found Therapy Event and updating it: $te")
 
-                            val location = siteChangeRecord.siteLocation?.let {
-                                runCatching { TE.Location.valueOf(it) }.getOrNull()
-                            }
+                            persistenceLayer.insertOrUpdateTherapyEvent(te.copy(location = location, arrow = arrow))
 
-                            val arrow = siteChangeRecord.siteArrow?.let {
-                                runCatching { TE.Arrow.valueOf(it) }.getOrNull()
-                            }
-
-                            val therapyEventDataFromTimeList = persistenceLayer.getTherapyEventDataFromTime(
-                                timestamp = timestamp,
-                                type = TE.Type.CANNULA_CHANGE,
-                                ascending = true
-                            )
-
-                            val te = therapyEventDataFromTimeList.firstOrNull()
-
-                            if (te == null) {
-                                // The site change stays unassigned, so a later history read can try again.
-                                aapsLogger.warn(TAG, "No Therapy Event found for Cannula Change at $timestamp, site location not stored now.")
-                            } else {
-                                aapsLogger.debug(TAG, "Found Theraphy Event and updating it: $te")
-
-                                persistenceLayer.insertOrUpdateTherapyEvent(te.copy(location = location, arrow = arrow))
-
-                                dbDataHandler.updateSiteChangeWithStoredTrue(siteChangeRecord)
-                            }
+                            dbDataHandler.updateSiteChangeWithStoredTrue(siteChangeRecord)
                         }
                     }
                 }
@@ -141,32 +130,29 @@ class HistoryPostProcessor(
 
                     aapsLogger.debug(TAG, "${historyPrefix}PostProcess - NS Insulin Change -> CartridgeFilledHistoryLog")
 
-                    runBlocking {
-                        pumpSync.insertTherapyEventIfNewWithTimestamp(
-                            timestamp = historyLog.pumpTimeSecInstant.toEpochMilli(),
-                            type = TE.Type.INSULIN_CHANGE,
-                            note = null,
-                            pumpId = historyLog.sequenceNum,
-                            pumpType = pumpStatus.pumpType,
-                            pumpSerial = pumpStatus.serialNumber.toString()
-                        )
-                    }
+                    pumpSync.insertTherapyEventIfNewWithTimestamp(
+                        timestamp = historyLog.pumpTimeSecInstant.toEpochMilli(),
+                        type = TE.Type.INSULIN_CHANGE,
+                        note = null,
+                        pumpId = historyLog.sequenceNum,
+                        pumpType = pumpStatus.pumpType,
+                        pumpSerial = pumpStatus.serialNumber.toString()
+                    )
+
                 }
 
                 is BolusCompletedHistoryLog -> {
-                    runBlocking {
 
-                        aapsLogger.debug(TAG, "${historyPrefix}PostProcess - Bolus - $historyLog")
+                    aapsLogger.debug(TAG, "${historyPrefix}PostProcess - Bolus - $historyLog")
 
-                        pumpSync.syncBolusWithPumpId(
-                            timestamp = historyLog.pumpTimeSecInstant.toEpochMilli(),
-                            amount = PumpInsulin(historyLog.insulinDelivered.toDouble()),
-                            pumpId = tandemPumpUtil.getPrefixedIdForDb(pumpEventId = historyLog.bolusId.toLong(), isBolus = true),
-                            pumpType = pumpStatus.pumpType,
-                            pumpSerial = pumpStatus.serialNumber.toString(),
-                            type = null
-                        )
-                    }
+                    pumpSync.syncBolusWithPumpId(
+                        timestamp = historyLog.pumpTimeSecInstant.toEpochMilli(),
+                        amount = PumpInsulin(historyLog.insulinDelivered.toDouble()),
+                        pumpId = tandemPumpUtil.getPrefixedIdForDb(pumpEventId = historyLog.bolusId.toLong(), isBolus = true),
+                        pumpType = pumpStatus.pumpType,
+                        pumpSerial = pumpStatus.serialNumber.toString(),
+                        type = null
+                    )
                 }
 
                 is PumpingSuspendedHistoryLog,
@@ -189,15 +175,15 @@ class HistoryPostProcessor(
             } // when
         }  // for
 
-        processSuspendResume(suspendResumeList)
         processTBRs(tbrMap)
+        processSuspendResume(suspendResumeList)
 
     }
 
     private fun processTBRs(tbrMap: MutableMap<Int, Pair<HistoryLog?, HistoryLog?>>) {
 
         if (tbrMap.isEmpty()) {
-            aapsLogger.error(TAG, "No TBRs to process")
+            aapsLogger.debug(TAG, "${historyPrefix}No TBRs to process")
             return
         }
 
@@ -210,7 +196,11 @@ class HistoryPostProcessor(
             }
         )
 
-        aapsLogger.error(TAG, "processTBRs: ${json}")
+        if (DEBUG) {
+            aapsLogger.error(TAG, "${historyPrefix}processTBRs: $json")
+        } else {
+            aapsLogger.info(TAG, "${historyPrefix}processTBRs: $json")
+        }
 
         val tbrsWithStart: MutableList<Pair<HistoryLog?, HistoryLog?>> = mutableListOf()
         val tbrsWithoutStart: MutableList<Pair<HistoryLog?, HistoryLog?>> = mutableListOf()
@@ -232,7 +222,7 @@ class HistoryPostProcessor(
             }
         )
 
-        aapsLogger.error(TAG, "processTBRs - tbrsWithStart:\n $json")
+        aapsLogger.debug(TAG, "${historyPrefix}processTBRs - tbrsWithStart:\n $json")
 
         for (tbrPair in tbrsWithStart) {
             addTbrEntry(tbrPair)
@@ -247,7 +237,7 @@ class HistoryPostProcessor(
             }
         )
 
-        aapsLogger.error(TAG, "processTBRs - tbrsWithoutStart:\n $json")
+        aapsLogger.debug(TAG, "${historyPrefix}processTBRs - tbrsWithoutStart:\n $json")
 
         for (tbrPair in tbrsWithoutStart) {
             val end: TempRateCompletedHistoryLog = tbrPair.second as TempRateCompletedHistoryLog
@@ -258,7 +248,7 @@ class HistoryPostProcessor(
             }
 
             if (firstEntry==null) {
-                aapsLogger.error(TAG, "processTBRs - Couldn't find TempRateActivatedHistoryLog for tempRateId=${end.tempRateId} - Skipping record")
+                aapsLogger.warn(TAG, "${historyPrefix}processTBRs - Couldn't find TempRateActivatedHistoryLog for tempRateId=${end.tempRateId} - Skipping record")
                 continue
             }
 
@@ -275,19 +265,35 @@ class HistoryPostProcessor(
         val end: TempRateCompletedHistoryLog? = tbrPair.second as TempRateCompletedHistoryLog?
 
         // No end record yet: the temp basal still runs, or its end is not in the pump's history yet
-        val duration = if (end != null && end.timeLeft > 0) {
-            start.duration - end.timeLeft
+        val duration = if (end != null) {
+
+            var outDuration =  (start.duration - end.timeLeft).toLong()  // try timeLeft first
+
+            if (outDuration==0L) {  // if timeLeft is 0 then duration must have been less that entry update time (we assume that pump updates timeLeft every minute or so)
+                outDuration = ((end.pumpTimeSec - start.pumpTimeSec) * 1000L)
+
+                if (outDuration <= 0) {  // if duration is 0 or less, then the TBR ran under 1 s, or maybe time was moved back, in such case we go with original value
+                    outDuration = start.duration.toLong()
+                    aapsLogger.warn(TAG, "${historyPrefix}Tried to determine TBR length with timeLeft which produced duration 0, so fallback was time difference between records, which produced negative value, which means that there was probably TZ or Winter/Summer time change, we had to default to original duration.")
+                } else {
+                    aapsLogger.warn(TAG, "${historyPrefix}Tried to determine TBR length with timeLeft which produced duration 0, so fallback was time difference between records ($outDuration ms).")
+                }
+            }
+
+            outDuration
+
         } else {
-            start.duration
+            start.duration.toLong()
         }
+
+        aapsLogger.info(TAG, "${historyPrefix}Add/Update Tbr Entry with Sync: rate=${start.percent.toDouble()}, duration=${duration/60000.0} min")
 
         runBlocking {
             pumpSync.syncTemporaryBasalWithPumpId(
                 timestamp = start.pumpTimeSecInstant.toEpochMilli(),
                 rate = PumpRate(start.percent.toDouble()),
-                duration = duration.toLong(),
+                duration = duration, // ms
                 isAbsolute = false,
-                // null keeps the type AAPS stored (a new record gets NORMAL); the history does not know the type
                 type = null,
                 pumpId = tandemPumpUtil.getPrefixedIdForDb(pumpEventId = start.tempRateId.toLong(), isBolus = false),
                 pumpType = pumpStatus.pumpType,
@@ -298,45 +304,91 @@ class HistoryPostProcessor(
     }
 
 
-    private fun processSuspendResume(suspendResumeList: MutableList<HistoryLog>) {
-        //TODO("Not yet implemented")
-        // TODO process suspend resume
+    private suspend fun processSuspendResume(suspendResumeList: MutableList<HistoryLog>) {
 
         if (suspendResumeList.isEmpty()) {
-            aapsLogger.error(TAG, "No Suspend/Resume to process")
+            aapsLogger.debug(TAG, "${historyPrefix}No Suspend/Resume to process")
             return
         }
 
-        // create Pairs
-        //    X - resume         -> Db Download -> Straightforward process
-        //                            found:
-        //                            not found: not in history yet, ignore
-        //    suspend - resume   -> Straightforward process
-        //    suspend - X        -> Straightforward process with duration 80h
-
-
-        aapsLogger.error(TAG, "processSuspendResume not implemented")
-
         val json = gson.toJson(suspendResumeList.map { toDebugJson(it) })
+        aapsLogger.debug(TAG, "${historyPrefix}processSuspendResume: $json")
 
+        var startEntry: PumpingSuspendedHistoryLog? = null
+        var endEntry: PumpingResumedHistoryLog? = null
 
-        aapsLogger.error(TAG, "processSuspendResume: ${json}")
+        for (entry in suspendResumeList) {
 
-        // runBlocking {
-        //     pumpSync.syncTemporaryBasalWithPumpId(
-        //         timestamp = historyLog.pumpTimeSecInstant.toEpochMilli(),
-        //         rate = PumpRate(0.0),
-        //         duration = T.hours(80).msecs(),   // no end known; the resume record ends it
-        //         isAbsolute = true,
-        //         type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
-        //         pumpId = historyLog.sequenceNum,
-        //         pumpType = pumpStatus.pumpType,
-        //         pumpSerial = pumpStatus.serialNumber.toString()
-        //     )
-        // }
+            if (entry is PumpingSuspendedHistoryLog) {
+                startEntry = entry
+            } else {
+                endEntry = entry as PumpingResumedHistoryLog
+            }
 
+            if (startEntry!=null && endEntry!=null) {
+                val suspendResumePair = SuspendResumePair(start = startEntry,
+                                                          end = endEntry)
+                aapsLogger.debug("${historyPrefix}Found Suspend/Resume Pair: $suspendResumePair")
+                addSuspendRecord(suspendResumePair = suspendResumePair, fromDb = false)
+                startEntry = null
+                endEntry = null
+            } else if (endEntry!=null) {
+                val previousSuspendResumeRecord = dbDataHandler.getPreviousSuspendResumeRecord(endEntry.sequenceNum)
+
+                if (previousSuspendResumeRecord!=null) {
+                    if (previousSuspendResumeRecord.typeId == DbDataHandler.PUMPING_SUSPENDED_TYPE_ID) {
+                        val startRecord = PumpingSuspendedHistoryLog()
+                        startRecord.parse(previousSuspendResumeRecord.payload)
+
+                        val suspendResumePair = SuspendResumePair(start = startRecord,
+                                                                  end = endEntry)
+                        aapsLogger.debug("${historyPrefix}Found Suspend/Resume Pair (Suspend from Db): $suspendResumePair")
+                        addSuspendRecord(suspendResumePair = suspendResumePair, fromDb = true)
+                    } else if (previousSuspendResumeRecord.typeId == DbDataHandler.PUMPING_RESUMED_TYPE_ID) {
+                        aapsLogger.warn(TAG, "Couldn't find Suspend Record, we will ignore this. Found in Db $previousSuspendResumeRecord, found in history records: $endEntry")
+                    }
+                } else {
+                    aapsLogger.warn(TAG, "${historyPrefix}No Suspend or Resume Database Record found")
+                }
+                // This resume is done in all cases. If it stays, the next suspend is paired with it.
+                endEntry = null
+            }
+        }
+
+        if (startEntry!=null) {
+            aapsLogger.debug(TAG, "${historyPrefix}Found only Suspend in History, creating Start Suspend with duration of 80 hrs: $startEntry, will be updated as soon as we get Resume event.")
+            addSuspendRecord(suspendResumePair = SuspendResumePair(start = startEntry), fromDb = false)
+        }
+    }
+
+    private suspend fun addSuspendRecord(suspendResumePair: SuspendResumePair, fromDb: Boolean) {
+
+        var duration =  T.hours(80).msecs()
+
+        if (suspendResumePair.end!=null) {
+            duration = suspendResumePair.end.pumpTimeSecInstant.toEpochMilli() - suspendResumePair.start.pumpTimeSecInstant.toEpochMilli()
+
+            if (duration<=0) {  // this could happen if time zone switched
+                aapsLogger.warn(TAG, "${historyPrefix}Tried to determine Suspend/Resume length with time difference between records, which produced negative value, which means that there was probably TZ or Winter/Summer time change, so we defaulted to 1 minute.")
+                duration = 60_000L
+            }
+        }
+
+        aapsLogger.info(TAG, "${historyPrefix}Add/Update Tbr(Suspend) Entry with Sync: start=${suspendResumePair.start.pumpTimeSecInstant}, fromDb=$fromDb, duration=${duration/60000.0} min")
+
+        pumpSync.syncTemporaryBasalWithPumpId(
+            timestamp = suspendResumePair.start.pumpTimeSecInstant.toEpochMilli(),
+            rate = PumpRate(0.0),
+            duration = duration,
+            isAbsolute = true,
+            type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
+            pumpId = tandemPumpUtil.getSuspendIdForDb(suspendResumePair.start.sequenceNum),
+            pumpType = pumpStatus.pumpType,
+            pumpSerial = pumpStatus.serialNumber.toString()
+        )
 
     }
+
 
     fun findSiteChangeNearestToHistory(targetTime: Long, items: List<TandemSiteChangeEntity>?): TandemSiteChangeEntity? {
 
@@ -386,6 +438,9 @@ class HistoryPostProcessor(
             }
         }
     }
-
-
 }
+
+private data class SuspendResumePair(
+    val start: PumpingSuspendedHistoryLog,
+    val end: PumpingResumedHistoryLog? = null
+)

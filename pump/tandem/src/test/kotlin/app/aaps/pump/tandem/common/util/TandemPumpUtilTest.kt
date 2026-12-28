@@ -30,6 +30,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -304,6 +305,13 @@ class TandemPumpUtilTest : TestBaseWithProfile() {
         assertThat(util.getPrefixedIdForDb(3L, isBolus = false)).isEqualTo(TandemPumpUtil.TBR_PREFIX + 65_536L + 3L)
         // The bolus ids have their own rounds.
         assertThat(util.getPrefixedIdForDb(3L, isBolus = true)).isEqualTo(TandemPumpUtil.BOLUS_PREFIX + 3L)
+    }
+
+    @Test
+    fun `a suspend id is the sequence number of the suspend record with the suspend prefix`() {
+        assertThat(util.getSuspendIdForDb(80_000L)).isEqualTo(TandemPumpUtil.SUSPEND_PREFIX + 80_000L)
+        // The sequence number does not wrap, so it needs no rounds and is not stored.
+        verify(preferences, never()).put(eq(TandemStringNonPreferenceKey.PumpIdRounds), any<String>())
     }
 
     companion object {

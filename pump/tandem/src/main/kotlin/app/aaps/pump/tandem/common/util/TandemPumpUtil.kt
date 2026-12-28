@@ -287,6 +287,7 @@ class TandemPumpUtil(
         onReadError = { aapsLogger.error(LTag.PUMPCOMM, "PumpIdRounds: stored state cannot be read, starting again at round 0", it) }
     )
 
+
     /**
      * Gives the pump id for the AAPS database. We don't use the real pumpId (each item has a lot of entries), but
      * the id of the bolus or TBR, with a prefix, so that we can tell them apart.
@@ -306,6 +307,11 @@ class TandemPumpUtil(
 
         val kind = if (isBolus) PumpIdRounds.Kind.BOLUS else PumpIdRounds.Kind.TBR
         return prefix + pumpIdRounds.toFullId(serial.toString(), kind, pumpEventId)
+    }
+
+
+    fun getSuspendIdForDb(sequenceId: Long): Long {
+        return SUSPEND_PREFIX + sequenceId
     }
 
 

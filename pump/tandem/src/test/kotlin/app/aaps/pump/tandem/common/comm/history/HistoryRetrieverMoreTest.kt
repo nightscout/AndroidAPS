@@ -27,6 +27,7 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogStatusR
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusCompletedHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.HistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.HistoryLogStreamResponse
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -161,7 +162,8 @@ class HistoryRetrieverMoreTest {
         val requests = sentRequests()
         assertThat(requests[0]).isInstanceOf(HistoryLogStatusRequest::class.java)
         val logRequest = requests[1] as HistoryLogRequest
-        assertThat(logRequest.startLog).isEqualTo(0L)
+        // The pump sends the records that END at the number asked for (seen on a real Mobi, 2026-12-21)
+        assertThat(logRequest.startLog).isEqualTo(4L)
         assertThat(logRequest.numberOfLogs).isEqualTo(5)
 
         val stored = argumentCaptor<MutableCollection<HistoryLog>>()
@@ -169,7 +171,7 @@ class HistoryRetrieverMoreTest {
         assertThat(stored.firstValue.map { it.sequenceNum }).containsExactly(0L, 1L, 2L, 3L, 4L)
 
         val processed = argumentCaptor<MutableCollection<HistoryLog>>()
-        verify(historyPostProcessor).postProcessHistory(processed.capture())
+        runBlocking { verify(historyPostProcessor).postProcessHistory(processed.capture()) }
         assertThat(processed.firstValue.map { it.sequenceNum }).containsExactly(0L, 1L, 2L, 3L, 4L)
 
         assertThat(pumpStatus.semaphoreHistory).isTrue()
@@ -189,7 +191,7 @@ class HistoryRetrieverMoreTest {
 
         assertThat(result).isTrue()
         assertThat(sentRequests().filterIsInstance<HistoryLogRequest>()).isEmpty()
-        verify(historyPostProcessor, never()).postProcessHistory(any())
+        runBlocking { verify(historyPostProcessor, never()).postProcessHistory(any()) }
         assertThat(pumpStatus.semaphoreHistory).isFalse()
     }
 
@@ -215,7 +217,7 @@ class HistoryRetrieverMoreTest {
 
         // Only the new history is post processed
         val processed = argumentCaptor<MutableCollection<HistoryLog>>()
-        verify(historyPostProcessor).postProcessHistory(processed.capture())
+        runBlocking { verify(historyPostProcessor).postProcessHistory(processed.capture()) }
         assertThat(processed.firstValue.map { it.sequenceNum }).containsExactly(101L, 102L, 103L, 104L, 105L)
 
         val summary = savedSummary()
@@ -260,7 +262,7 @@ class HistoryRetrieverMoreTest {
 
         verify(tandemPumpUtil, never()).historyProgress = anyOrNull()
         verify(dbDataHandler).addHistoryLogs(any(), eq(true))
-        verify(historyPostProcessor).postProcessHistory(any())
+        runBlocking { verify(historyPostProcessor).postProcessHistory(any()) }
     }
 
     @Test
@@ -276,8 +278,25 @@ class HistoryRetrieverMoreTest {
         val requests = argumentCaptor<Message>()
         verify(communication, times(2)).sendCommand(requests.capture())
         val again = requests.secondValue as HistoryLogRequest
-        assertThat(again.startLog).isEqualTo(1L)
+        // Asked from the newest missing record back: 3, 2, 1
+        assertThat(again.startLog).isEqualTo(3L)
         assertThat(again.numberOfLogs).isEqualTo(3)
+    }
+
+    @Test
+    fun `records outside the chunk do not count for it`() {
+        // Before 2026-12-21 the driver asked from the oldest record of a chunk, and the pump sent the records that
+        // end there. The map then had as many records as the chunk wanted, but the wrong ones, and the chunk was
+        // taken as complete. Records that are not in the chunk are now dropped.
+        sut.communication = communication
+        sut.receivedStatus(HistoryLogStatusResponse(5, 0, 4))
+        val logs = bolusLogs(0L..4L, minutesAgo = 30)
+        val outside = bolusLogs(5L..7L, minutesAgo = 20)
+
+        sut.receivedLogStreamResponse(stream(listOf(logs[1], logs[2]) + outside))
+
+        verify(dbDataHandler, never()).addHistoryLogs(any(), any())
+        assertThat(sut.progressCurrentChunk).isEqualTo(2)
     }
 
     @Test
@@ -290,7 +309,7 @@ class HistoryRetrieverMoreTest {
         sut.receivedLogStreamResponse(stream(logs.subList(1, 4)))
 
         val processed = argumentCaptor<MutableCollection<HistoryLog>>()
-        verify(historyPostProcessor).postProcessHistory(processed.capture())
+        runBlocking { verify(historyPostProcessor).postProcessHistory(processed.capture()) }
         assertThat(processed.firstValue.map { it.sequenceNum }).containsExactly(0L, 1L, 2L, 3L, 4L)
     }
 }

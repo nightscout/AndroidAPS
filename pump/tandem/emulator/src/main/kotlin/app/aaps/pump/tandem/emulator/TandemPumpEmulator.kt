@@ -19,10 +19,14 @@ import com.jwoglom.pumpx2.pump.messages.request.control.CancelBolusRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.ChangeControlIQSettingsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.ChangeTimeDateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.CreateIDPRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.DeleteIDPRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.DismissNotificationRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.InitiateBolusRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.RenameIDPRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.ResumePumpingRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetActiveIDPRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetIDPSegmentRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetIDPSettingsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetMaxBasalLimitRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetMaxBolusLimitRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest
@@ -57,10 +61,14 @@ import com.jwoglom.pumpx2.pump.messages.response.control.CancelBolusResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.ChangeControlIQSettingsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.ChangeTimeDateResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.CreateIDPResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.DeleteIDPResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.DismissNotificationResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.InitiateBolusResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.RenameIDPResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.ResumePumpingResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetActiveIDPResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSegmentResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSettingsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetMaxBasalLimitResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetMaxBolusLimitResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
@@ -297,6 +305,10 @@ class TandemPumpEmulator(
         is IDPSegmentRequest             -> listOf(idpSegment(request.idpId, request.segmentIndex))
         is CreateIDPRequest              -> createProfile(request)
         is SetIDPSegmentRequest          -> setSegment(request)
+        is SetIDPSettingsRequest         -> setProfileSettings(request)
+        is RenameIDPRequest              -> renameProfile(request)
+        is DeleteIDPRequest              -> deleteProfile(request)
+        is SetActiveIDPRequest           -> setActiveProfile(request)
 
         // History
         is HistoryLogStatusRequest       -> listOf(
@@ -494,7 +506,7 @@ class TandemPumpEmulator(
 
     /** UNVERIFIED: the active profile is in slot 0, a free slot is -1. */
     private fun profileStatus(now: Long): ProfileStatusResponse {
-        val ids = listOf(state.activeProfileId).filter { it >= 0 } + state.profiles.keys.filter { it != state.activeProfileId }
+        val ids = profileSlots()
         val slot = { i: Int -> ids.getOrElse(i) { -1 } }
         return ProfileStatusResponse(ids.size, slot(0), slot(1), slot(2), slot(3), slot(4), slot(5), activeSegment(now))
     }
@@ -516,8 +528,16 @@ class TandemPumpEmulator(
         return IDPSegmentResponse(id, index, segment.startMinutes, segment.basalMilliunits, segment.carbRatio, segment.targetBg, segment.isf, ALL_SEGMENT_FIELDS)
     }
 
-    /** UNVERIFIED: a new profile becomes the active one when there is none. The driver writes no "activate". */
+    /** The profile ids by slot: the active profile in slot 0, then the others. */
+    private fun profileSlots(): List<Int> =
+        listOf(state.activeProfileId).filter { it >= 0 } + state.profiles.keys.filter { it != state.activeProfileId }
+
+    /**
+     * UNVERIFIED: a new profile becomes the active one when there is none. A pump holds at most [MAX_PROFILES]
+     * profiles; a create after that is refused with status 1.
+     */
     private fun createProfile(request: CreateIDPRequest): List<Message> {
+        if (state.profiles.size >= MAX_PROFILES) return listOf(CreateIDPResponse(1, 0))
         val id = state.nextProfileId++
         state.profiles[id] = TandemPumpState.Profile(
             id, request.profileName, request.profileInsulinDuration, request.profileCarbEntry != 0,
@@ -539,10 +559,7 @@ class TandemPumpEmulator(
      */
     private fun setSegment(request: SetIDPSegmentRequest): List<Message> {
 
-        val ids = listOf(state.activeProfileId).filter { it >= 0 } +
-            state.profiles.keys.filter { it != state.activeProfileId }
-
-        val expectedProfileId = ids.getOrNull(request.profileIndex)
+        val expectedProfileId = profileSlots().getOrNull(request.profileIndex)
 
         if (expectedProfileId != request.idpId) {
             log(
@@ -587,16 +604,64 @@ class TandemPumpEmulator(
         return listOf(SetIDPSegmentResponse(byteArrayOf(if (done) 0 else 1, request.idpId.toByte())))
     }
 
+    /**
+     * UNVERIFIED: the insulin duration or the carb entry of one profile. As for a segment, the profile id must be the
+     * one in the slot of the request; else the answer is status 1.
+     */
+    private fun setProfileSettings(request: SetIDPSettingsRequest): List<Message> {
+        val profile = state.profiles[request.idpId]
+        if (profile == null || profileSlots().getOrNull(request.profileIndex) != request.idpId) {
+            log("Profile settings refused: id=${request.idpId}, slot=${request.profileIndex}")
+            return listOf(SetIDPSettingsResponse(1))
+        }
+        when (request.changeType) {
+            SetIDPSettingsRequest.ChangeType.CHANGE_INSULIN_DURATION -> profile.insulinDuration = request.profileInsulinDuration
+            SetIDPSettingsRequest.ChangeType.CHANGE_CARB_ENTRY       -> profile.carbEntry = request.profileCarbEntry != 0
+            else                                                     -> return listOf(SetIDPSettingsResponse(1))
+        }
+        events(QualifyingEvent.PROFILE_CHANGE)
+        return listOf(SetIDPSettingsResponse(0))
+    }
+
+    /** UNVERIFIED: the answer has the number of profiles; an unknown id is refused with status 1. */
+    private fun renameProfile(request: RenameIDPRequest): List<Message> {
+        val profile = state.profiles[request.idpId] ?: return listOf(RenameIDPResponse(1, state.profiles.size))
+        profile.name = request.profileName
+        events(QualifyingEvent.PROFILE_CHANGE)
+        return listOf(RenameIDPResponse(0, state.profiles.size))
+    }
+
+    /** UNVERIFIED: the active profile cannot be deleted; that and an unknown id are refused with status 1. */
+    private fun deleteProfile(request: DeleteIDPRequest): List<Message> {
+        if (request.idpId == state.activeProfileId || state.profiles.remove(request.idpId) == null) {
+            return listOf(DeleteIDPResponse(1, request.idpId))
+        }
+        events(QualifyingEvent.PROFILE_CHANGE)
+        return listOf(DeleteIDPResponse(0, request.idpId))
+    }
+
+    /** UNVERIFIED: the profile becomes the active one (slot 0); an unknown id is refused with status 1. */
+    private fun setActiveProfile(request: SetActiveIDPRequest): List<Message> {
+        if (!state.profiles.containsKey(request.idpId)) return listOf(SetActiveIDPResponse(1))
+        state.activeProfileId = request.idpId
+        events(QualifyingEvent.PROFILE_CHANGE)
+        return listOf(SetActiveIDPResponse(0))
+    }
+
     // --- History ---
 
     /**
      * The answer to a log request, then the records in stream messages. Captured and in the pumpX2 tests: up to 3
-     * records in a stream message, the newest first. UNVERIFIED: the order of the messages (oldest first here), and
-     * what a real pump sends for numbers it does not hold (here: nothing for them).
+     * records in a stream message, the newest first.
+     *
+     * The number in the request is the NEWEST record asked for: the pump sends the [HistoryLogRequest.numberOfLogs]
+     * records that end at it, not the ones that start at it (seen on a real Mobi, 2026-12-21). A record is in the
+     * history as soon as the action is done. UNVERIFIED: the order of the messages (oldest first here), and what a
+     * real pump sends for numbers it does not hold (here: nothing for them).
      */
     private fun historyLog(request: HistoryLogRequest): List<Message> {
-        val first = request.startLog
-        val last = first + request.numberOfLogs - 1
+        val last = request.startLog
+        val first = last - request.numberOfLogs + 1
         val records = state.history.filter { it.sequenceNum in first..last }.map { it.bytes }
         val id = (streamId++) and 0x7F
         return listOf(HistoryLogResponse(0, id)) +
@@ -841,6 +906,10 @@ class TandemPumpEmulator(
         is SetTempRateRequest       -> EmulatedCommand.TEMP_BASAL_START
         is StopTempRateRequest      -> EmulatedCommand.TEMP_BASAL_STOP
         is CreateIDPRequest,
+        is RenameIDPRequest,
+        is DeleteIDPRequest,
+        is SetActiveIDPRequest,
+        is SetIDPSettingsRequest,
         is SetIDPSegmentRequest     -> EmulatedCommand.BASAL_PROFILE
 
         is HomeScreenMirrorRequest,
@@ -874,6 +943,9 @@ class TandemPumpEmulator(
         }
 
         private const val MS_PER_MINUTE = 60_000L
+
+        /** UNVERIFIED: the most profiles a Mobi holds, as on a t:slim X2. */
+        private const val MAX_PROFILES = 6
         /** Bytes of a `TempRateStatusResponse`. */
         private const val TEMP_RATE_STATUS_SIZE = 16
 

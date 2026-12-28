@@ -9,8 +9,13 @@ import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.helpers.Dates
 import com.jwoglom.pumpx2.pump.messages.request.control.BolusPermissionRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.CancelBolusRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.CreateIDPRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.DeleteIDPRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.InitiateBolusRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.RenameIDPRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetActiveIDPRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetIDPSegmentRequest
+import com.jwoglom.pumpx2.pump.messages.request.control.SetIDPSettingsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetPumpSoundsRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.StopTempRateRequest
@@ -27,8 +32,13 @@ import com.jwoglom.pumpx2.pump.messages.request.currentStatus.PumpGlobalsRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateRequest
 import com.jwoglom.pumpx2.pump.messages.response.control.BolusPermissionResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.CancelBolusResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.CreateIDPResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.DeleteIDPResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.InitiateBolusResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.RenameIDPResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetActiveIDPResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSegmentResponse
+import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSettingsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBolusStatusResponse
@@ -313,7 +323,7 @@ class TandemPumpEmulatorTest {
         }
         val status = ask<HistoryLogStatusResponse>(HistoryLogStatusRequest())
         val count = (status.lastSequenceNum - status.firstSequenceNum + 1).toInt()
-        val messages = emulator.handle(HistoryLogRequest(status.firstSequenceNum, count)).messages
+        val messages = emulator.handle(HistoryLogRequest(status.lastSequenceNum, count)).messages
         assertThat(messages.first()).isInstanceOf(HistoryLogResponse::class.java)
         val streams = messages.drop(1).map { it as HistoryLogStreamResponse }
         streams.forEach { stream ->
@@ -646,8 +656,91 @@ class TandemPumpEmulatorTest {
     private fun readHistory() = run {
         val status = ask<HistoryLogStatusResponse>(HistoryLogStatusRequest())
         val count = (status.lastSequenceNum - status.firstSequenceNum + 1).toInt()
-        emulator.handle(HistoryLogRequest(status.firstSequenceNum, count)).messages
+        emulator.handle(HistoryLogRequest(status.lastSequenceNum, count)).messages
             .filterIsInstance<HistoryLogStreamResponse>()
             .flatMap { it.historyLogs }
+    }
+
+    // --- Profiles: create, rename, settings, switch, delete ---
+
+    private fun createProfile(name: String): Int =
+        ask<CreateIDPResponse>(CreateIDPRequest(name, 10_000, 600, 110, 50, 300, 1)).newIdpId
+
+    @Test
+    fun `a rename changes the name of the profile`() {
+        val id = emulator.state.activeProfileId
+        val response = ask<RenameIDPResponse>(RenameIDPRequest(id, 0, "AAPS A"))
+        assertThat(response.isStatusOK).isTrue()
+        assertThat(ask<IDPSettingsResponse>(IDPSettingsRequest(id)).name).isEqualTo("AAPS A")
+    }
+
+    @Test
+    fun `a new profile is not active and is in slot 1`() {
+        val activeId = emulator.state.activeProfileId
+        val newId = createProfile("AAPS B")
+        val status = ask<ProfileStatusResponse>(ProfileStatusRequest())
+        assertThat(status.numberOfProfiles).isEqualTo(2)
+        assertThat(status.idpSlotIds).containsExactly(activeId, newId).inOrder()
+    }
+
+    @Test
+    fun `a seventh profile is refused`() {
+        repeat(5) { createProfile("P$it") }
+        assertThat(emulator.state.profiles).hasSize(6)
+        val response = ask<CreateIDPResponse>(CreateIDPRequest("P7", 10_000, 600, 110, 50, 300, 1))
+        assertThat(response.status).isNotEqualTo(0)
+        assertThat(emulator.state.profiles).hasSize(6)
+    }
+
+    @Test
+    fun `settings change the insulin duration and the carb entry of the profile in its slot`() {
+        val newId = createProfile("AAPS B")
+        val duration = ask<SetIDPSettingsResponse>(
+            SetIDPSettingsRequest(newId, 1, 360, 0, SetIDPSettingsRequest.ChangeType.CHANGE_INSULIN_DURATION)
+        )
+        val carbEntry = ask<SetIDPSettingsResponse>(
+            SetIDPSettingsRequest(newId, 1, 0, 0, SetIDPSettingsRequest.ChangeType.CHANGE_CARB_ENTRY)
+        )
+        assertThat(duration.isStatusOK).isTrue()
+        assertThat(carbEntry.isStatusOK).isTrue()
+        val settings = ask<IDPSettingsResponse>(IDPSettingsRequest(newId))
+        assertThat(settings.insulinDuration).isEqualTo(360)
+        assertThat(settings.carbEntry).isFalse()
+    }
+
+    @Test
+    fun `settings for a profile in the wrong slot are refused`() {
+        val newId = createProfile("AAPS B")
+        val response = ask<SetIDPSettingsResponse>(
+            SetIDPSettingsRequest(newId, 0, 360, 0, SetIDPSettingsRequest.ChangeType.CHANGE_INSULIN_DURATION)
+        )
+        assertThat(response.isStatusOK).isFalse()
+        assertThat(emulator.state.profiles.getValue(newId).insulinDuration).isEqualTo(300)
+    }
+
+    @Test
+    fun `a switch makes the profile active, in slot 0, and gives its basal`() {
+        val oldId = emulator.state.activeProfileId
+        val newId = createProfile("AAPS B")
+        val response = ask<SetActiveIDPResponse>(SetActiveIDPRequest(newId, 1))
+        assertThat(response.isStatusOK).isTrue()
+        assertThat(ask<ProfileStatusResponse>(ProfileStatusRequest()).idpSlotIds).containsExactly(newId, oldId).inOrder()
+        assertThat(emulator.snapshot(linkUp = true).basal).containsExactlyElementsIn(List(24) { 0.6 })
+    }
+
+    @Test
+    fun `a switch to an unknown profile is refused`() {
+        val activeId = emulator.state.activeProfileId
+        assertThat(ask<SetActiveIDPResponse>(SetActiveIDPRequest(99, 1)).isStatusOK).isFalse()
+        assertThat(emulator.state.activeProfileId).isEqualTo(activeId)
+    }
+
+    @Test
+    fun `an inactive profile can be deleted, the active one cannot`() {
+        val activeId = emulator.state.activeProfileId
+        val newId = createProfile("AAPS B")
+        assertThat(ask<DeleteIDPResponse>(DeleteIDPRequest(activeId, 0)).isStatusOK).isFalse()
+        assertThat(ask<DeleteIDPResponse>(DeleteIDPRequest(newId, 1)).isStatusOK).isTrue()
+        assertThat(emulator.state.profiles.keys).containsExactly(activeId)
     }
 }

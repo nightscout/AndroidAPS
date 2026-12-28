@@ -28,6 +28,8 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusCompletedHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.CarbEnteredHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.HistoryLog
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.PumpingResumedHistoryLog
+import com.jwoglom.pumpx2.pump.messages.response.historyLog.PumpingSuspendedHistoryLog
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.TempRateActivatedHistoryLog
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Single
@@ -231,6 +233,31 @@ class DbDataHandlerTest {
     @Test
     fun `the temp rate type id is the pumpX2 type id of TempRateActivated`() {
         assertThat(DbDataHandler.TEMP_RATE_ACTIVATED_TYPE_ID).isEqualTo(TempRateActivatedHistoryLog().typeId())
+    }
+
+    @Test
+    fun `the previous suspend or resume record is read before this sequence id for the serial of the pump`(): Unit = runBlocking {
+        val suspend = entityOf(PumpingSuspendedHistoryLog(TIME, 50, 0, 0, 1, 0))
+        whenever(
+            historyDao.findPreviousHistoryRecordBlocking(
+                SERIAL.toInt(), 60L, listOf(DbDataHandler.PUMPING_SUSPENDED_TYPE_ID, DbDataHandler.PUMPING_RESUMED_TYPE_ID)
+            )
+        ).thenReturn(suspend)
+
+        assertThat(sut.getPreviousSuspendResumeRecord(60L)).isEqualTo(suspend)
+    }
+
+    @Test
+    fun `the previous suspend or resume record is null when there is none`(): Unit = runBlocking {
+        whenever(historyDao.findPreviousHistoryRecordBlocking(any(), any(), any())).thenReturn(null)
+
+        assertThat(sut.getPreviousSuspendResumeRecord(60L)).isNull()
+    }
+
+    @Test
+    fun `the suspend and resume type ids are the pumpX2 type ids`() {
+        assertThat(DbDataHandler.PUMPING_SUSPENDED_TYPE_ID).isEqualTo(PumpingSuspendedHistoryLog().typeId())
+        assertThat(DbDataHandler.PUMPING_RESUMED_TYPE_ID).isEqualTo(PumpingResumedHistoryLog().typeId())
     }
 
     // Qualifying events

@@ -30,12 +30,23 @@ data class HistoryRequestInfo(
     val historyLogMap: MutableMap<Long, HistoryLog> = mutableMapOf()
 ) {
     fun chunkComplete(): Boolean {
-        return historyLogMap.size == numberOfLogs ||
-            ( historyLogMap.contains(startSequence) && historyLogMap.contains(endSequence) )
+        return chunkHasAllItems() ||
+            (historyLogMap.containsKey(startSequence) &&
+                historyLogMap.containsKey(endSequence))
     }
 
     fun chunkHasAllItems(): Boolean {
-        return historyLogMap.size == numberOfLogs
+        return (startSequence..endSequence).all {
+            historyLogMap.containsKey(it)
+        }
+    }
+
+    fun addLogs(historyLogs: Collection<HistoryLog>) {
+        for (historyLog in historyLogs) {
+            if (historyLog.sequenceNum in startSequence..endSequence) {
+                historyLogMap[historyLog.sequenceNum] = historyLog
+            }
+        }
     }
 
     override fun toString(): String {

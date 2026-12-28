@@ -36,6 +36,7 @@ import java.time.format.DateTimeFormatter
 import java.util.stream.Collectors
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.runBlocking
 import kotlin.collections.mutableListOf
 
 /*
@@ -315,7 +316,10 @@ class HistoryRetriever(
         val summaryData = preferences.get(TandemStringNonPreferenceKey.HistorySummaryData)
         if (summaryData.isNotBlank()) {
             historySummaryDto = pumpUtil.gsonRegular.fromJson(summaryData, HistorySummaryDto::class.java)
-            aapsLogger.debug(TAG, "${historyPrefix}Initial Summary: $historySummaryDto")
+            if (historySummaryDto!=null && historySummaryDto!!.serialNumber==0) {
+                historySummaryDto!!.serialNumber = pumpStatus.serialNumber.toInt()
+            }
+            aapsLogger.debug(TAG, "${historyPrefix}Loaded Summary: $historySummaryDto")
         }
 
         val gc = GregorianCalendar()
@@ -536,12 +540,16 @@ class HistoryRetriever(
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal fun usePartOfChunk(needed: Int, inputRange: HistoryRange): HistoryRange {
-        val newMissedRange = HistoryRange(inputRange.start, inputRange.end-needed)
+        val newMissedRange = HistoryRange(start = inputRange.start,
+                                          end = inputRange.end-needed,
+                                          newHistory = inputRange.newHistory)
         this.historySummaryDto!!.missedRanges.add(newMissedRange)
 
         aapsLogger.debug(TAG, "${historyPrefix}New Missed Range: $newMissedRange")
 
-        val newSelectedRange = HistoryRange(inputRange.end-needed+1, inputRange.end)
+        val newSelectedRange = HistoryRange(start = inputRange.end-needed+1,
+                                            end = inputRange.end,
+                                            newHistory = inputRange.newHistory)
 
         aapsLogger.debug(TAG, "${historyPrefix}Returned Range: $newSelectedRange")
 
@@ -552,7 +560,9 @@ class HistoryRetriever(
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal fun getMissedRangesFromActiveProcessing(): List<HistoryRange> {
         val historyRangeList = this.historySummaryDto!!.activeProcessing.stream()
-            .map { item -> HistoryRange(item.startSequence, item.endSequence) }
+            .map { item -> HistoryRange(start = item.startSequence,
+                                        end = item.endSequence,
+                                        newHistory = item.newHistory) }
             .collect(Collectors.toList())
 
         this.historySummaryDto!!.activeProcessing.clear()
@@ -605,7 +615,7 @@ class HistoryRetriever(
     private fun prepareChunksFromRange(historyRange: HistoryRange): MutableList<HistoryRequestInfo> {
         return prepareChunks(startRange = historyRange.start,
                              endRange = historyRange.end,
-                             newHistory = false)
+                             newHistory = historyRange.newHistory)
     }
 
 
@@ -645,7 +655,7 @@ class HistoryRetriever(
     internal fun executeNextLogGet(queue: ArrayDeque<HistoryRequestInfo>) {
         currentRequest = queue.removeFirst()
         aapsLogger.info(TAG, "${historyPrefix}executeNextLogGet (start=${currentRequest!!.startSequence}, end=${currentRequest!!.endSequence}, count=${currentRequest!!.numberOfLogs})")
-        val req = HistoryLogRequest(currentRequest!!.startSequence, currentRequest!!.numberOfLogs)
+        val req = HistoryLogRequest(currentRequest!!.endSequence, currentRequest!!.numberOfLogs)
         this.communication.sendCommand(req)
     }
 
@@ -654,7 +664,7 @@ class HistoryRetriever(
 
         aapsLogger.debug(TAG, "${historyPrefix}Received from Stream: numberOfHistoryLogs=${message.numberOfHistoryLogs}, streamId=${message.streamId}, historyLogsSize=${message.historyLogs.size} ")
 
-        this.currentRequest!!.historyLogMap.putAll(message.historyLogs.associateBy { it.sequenceNum })
+        this.currentRequest!!.addLogs(message.historyLogs)
 
         this.progressCurrentChunk = currentRequest!!.historyLogMap.size
 
@@ -724,22 +734,26 @@ class HistoryRetriever(
     var listOfRequestInfo: MutableList<HistoryRequestInfo> = mutableListOf()
 
     private fun addForPostProcessing(historyRequestInfo: HistoryRequestInfo) {
-        aapsLogger.error(TAG, "addForPostProcessing() - [newHistory=${historyRequestInfo.newHistory}]")
+        aapsLogger.debug(TAG, "addForPostProcessing() - [newHistory=${historyRequestInfo.newHistory}]")
 
         if (historyRequestInfo.newHistory) {
-            aapsLogger.error(TAG, "addForPostProcessing() - chunk ADDED for postprocessing [${historyRequestInfo.startSequence}-${historyRequestInfo.endSequence}]")
+            if (DEBUG_HISTORY) {
+                aapsLogger.error(TAG, "addForPostProcessing() - chunk ADDED for postprocessing [${historyRequestInfo.startSequence}-${historyRequestInfo.endSequence}]")
+            } else {
+                aapsLogger.info(TAG, "addForPostProcessing() - chunk ADDED for postprocessing [${historyRequestInfo.startSequence}-${historyRequestInfo.endSequence}]")
+            }
             listOfRequestInfo.add(historyRequestInfo)
         } else {
-            aapsLogger.error(TAG, "addForPostProcessing() - chunk IGNORED for post processing")
+            aapsLogger.debug(TAG, "addForPostProcessing() - chunk IGNORED for post processing")
         }
-
     }
 
     private fun postProcessHistory() {
         val historyLogs: MutableList<HistoryLog> = mutableListOf()
 
         if (listOfRequestInfo.isEmpty()) {
-            aapsLogger.error(TAG, "postProcessHistory() - postprocessing SKIPPED - no new History found")
+            aapsLogger.info(TAG, "postProcessHistory() - postprocessing SKIPPED - no new History found")
+            return
         }
 
         for (requestInfo in listOfRequestInfo) {
@@ -749,8 +763,11 @@ class HistoryRetriever(
         listOfRequestInfo.clear()
 
         if (historyLogs.isNotEmpty()) {
-            aapsLogger.error(TAG, "postProcessHistory() - post processing HISTORY")
-            historyPostProcessor.postProcessHistory(historyLogs)
+            aapsLogger.debug(TAG, "postProcessHistory() - post processing HISTORY")
+
+            runBlocking {
+                historyPostProcessor.postProcessHistory(historyLogs)
+            }
         }
     }
 

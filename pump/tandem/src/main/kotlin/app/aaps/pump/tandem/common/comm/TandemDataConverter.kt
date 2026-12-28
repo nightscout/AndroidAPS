@@ -175,6 +175,8 @@ class TandemDataConverter(
 
         val segmentList: ArrayList<IDPSegmentDto> = arrayListOf()
 
+        val profileInsulinDuration = ((profile.iCfg?.dia ?: 5.0) * 60.0).roundToInt()  // if duration is not set (which shouldn't happen, we default to 5)
+
         val basVals = profile.getBasalValues()
 
         for ((index, basVal) in basVals.withIndex()) {
@@ -191,6 +193,7 @@ class TandemDataConverter(
             idp.profileTargetBG = findCorrectValueInProfile(basVal.timeAsSeconds, profile.getSingleTargetsMgdl()).roundToInt()
             idp.profileCarbRatio = (findCorrectValueInProfile(basVal.timeAsSeconds, profile.getIcsValues()) * 1000L).roundToLong()
             idp.profileISF = findCorrectValueInProfile(basVal.timeAsSeconds, profile.getIsfsMgdlValues()).roundToInt()
+            idp.profileInsulinDuration = profileInsulinDuration
 
             segmentList.add(idp)
 

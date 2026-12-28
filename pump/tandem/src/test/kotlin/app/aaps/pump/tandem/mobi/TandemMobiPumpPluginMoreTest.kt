@@ -318,7 +318,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
 
         rxBus.send(EventRefreshPumpData(listOf(RefreshData.PUMP_ALARMS, RefreshData.PUMP_SITE_CHANGED)))
 
-        verify(commandQueue, timeout(3000)).readStatus("Status Refresh (Alarms)")
+        verify(commandQueue, timeout(3000)).readStatus("Status Refresh (Mobi QE)")
         assertThat(plannedRefreshes()[PumpDataRefreshType.Custom_3]).isLessThan(System.currentTimeMillis())
         assertThat(plannedRefreshes()[PumpDataRefreshType.RemainingInsulin]).isLessThan(System.currentTimeMillis())
     }

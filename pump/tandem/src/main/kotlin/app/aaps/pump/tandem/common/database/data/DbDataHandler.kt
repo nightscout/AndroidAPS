@@ -43,6 +43,8 @@ class DbDataHandler(
         val TAG = LTag.PUMPCOMM
 
         const val TEMP_RATE_ACTIVATED_TYPE_ID = 2
+        const val PUMPING_SUSPENDED_TYPE_ID = 11
+        const val PUMPING_RESUMED_TYPE_ID = 12
     }
 
 
@@ -134,6 +136,19 @@ class DbDataHandler(
         return list.lastOrNull()
     }
 
+    suspend fun getPreviousSuspendResumeRecord(
+        sequenceId: Long
+    ): TandemHistoryRecordEntity? {
+        return tandemPumpDatabase.historyRecordDao()
+            .findPreviousHistoryRecordBlocking(
+                pumpSerial = pumpStatus.serialNumber.toInt(),
+                sequenceId = sequenceId,
+                typeIds = listOf(
+                    PUMPING_SUSPENDED_TYPE_ID,
+                    PUMPING_RESUMED_TYPE_ID
+                )
+            )
+    }
 
     fun getCurrentQEItemsBlocking(): List<TandemQualifyingEventEntity> {
 

@@ -38,6 +38,10 @@ every section fails. Fix D5, D7 and D8 first (they change how much insulin is gi
 Rechecked on 2026-12-15 (statuses in the D table updated): D1, D3, D9 pass (D1 and D9 on the emulator), D2 is a written
 exception, D4 passes on the emulator (fixed 2026-12-15), D5, D6, D7, D8 are partial. Older checks below.
 
+Rechecked on 2026-12-28 (the user): D5, D7 and D8 pass. Their last open item was the profile write that fails
+halfway, now fixed and tested on the real pump (R25). The lost-answer paths of D7 and D8 (TBR, bolus stop) are tested
+on the emulator only, because they are hard to make on a real pump. D6 passes since 2026-12-16.
+
 Rechecked on 2026-12-08 after the lifecycle and rounding changes (code only): D1 and D5 went from FAIL to PARTIAL,
 D6 is better but still PARTIAL. D2, D3, D4, D7, D8 and D9 did not change.
 D1 rechecked again on 2026-12-09 (fifth time): PASS from code review, cleanup done, `:pump:tandem` compiles. Not yet
@@ -61,158 +65,241 @@ status read that asks the pump nothing, old items 1 and 3 (2026-12-15, see D4 an
 paths with no scenario, old item 5 (2026-12-15, see "Other safety points"), the lost answer to a new temp basal,
 old item 1 (2026-12-15, see "Other safety points"), the TBR records of the history, old item 2 (2026-12-15, see
 "Other safety points"; a new item 2 was found on the way), the alarm path through the 5 minute read, old item 4
-(2026-12-15: tested on the real pump, see D8).
+(2026-12-15: tested on the real pump, see D8), CI, old item 4 (2026-12-20: the scenarios and `TandemUiTest` run
+on the fork's own CI, see C in "Other sections"), the ids of the pump that repeat, old item 2 (2026-12-20: fixed
+in `c82ee62e96`, see "Pump ids that repeat"), the stop and start of the insulin not recorded, old item 1 (2026-12-22:
+fixed by the user, `aSuspendInControlX2IsRecorded` passes; not committed; tested on the real pump by the user, 2026-12-28, R20 to R22; see
+"Suspend and resume from the history"), the profile write that fails halfway, old item 1 (2026-12-28: fixed by
+the user with two AAPS profiles, unit tests and scenarios pass; not committed; tested on the real pump by the user, 2026-12-28, R25; see
+"Profile write with two AAPS profiles"), the emulator that did not answer the new profile requests, old item 2
+(2026-12-28, see the same section).
 
-**Temp basal (insulin given or counted wrong)**
+**Real pump**
 
-1. (D2 exception point 3, finding 8; test `aSuspendInControlX2IsRecorded`) A stop or start of the insulin (from the
-   Actions screens, ControlX2 or the pump) is not recorded in AAPS. In progress (2026-12-14): the history collects
-   `PumpingSuspendedHistoryLog` / `PumpingResumedHistoryLog` (`HistoryPostProcessor.processSuspendResume`), but
-   nothing is stored yet (not working yet). Design: see "How the history may be used for this" in the D2 section.
-2. (no acceptance point; found while fixing the history) The ids of the pump repeat. `tempRateId` and `bolusId` are 16-bit (pumpX2 `readShort`, 0 to 65535;
-   the user's Mobi was at TBR id 13404 on 2026-12-15). AAPS finds a record by its pump id with no time limit
-   (`findByPumpIds`), so when an id comes again, a new TBR or bolus updates (moves) the record of about a year before
-   instead of making a new one. This is the whole driver, not only the history. Not known: what the pump does after
-   65535 (it starts again at 0, or something else). Found 2026-12-15. **Fixed in the code, 2026-12-17** (the "nearest"
-   rule, see "Design proposal" below): tested with unit tests and on the emulator, not committed, waits for the
-   user's review; not tested on the real pump (no real pump has gone past 65535 yet).
-   - **The stop is the more dangerous side.** `SyncPumpCancelTemporaryBasalIfAnyTransaction` first looks for a record
-     with the same `endId` (`findByPumpEndIds`, no time limit) and, if one exists, does nothing ("assume TBR has been
-     cut already"). After the ids come round again, the stop of a TBR can find a TBR of a year before that was ended
-     with the same id, and the stop is lost: AAPS keeps a TBR that the pump has stopped. The `endId`s are TBR pump ids:
-     the driver's stops use `getPrefixedIdForDb(..., isBolus = false)` (the cancel, the stop from the UI event, the
-     stop after a lost cancel), `checkTempBasalAgainstPump` uses the TBR's own pump id, and a new TBR ends the one
-     before with `endId` = its own pump id (`SyncPumpTemporaryBasalTransaction`).
-   - Places that build a pump id (all through `TandemPumpUtil.getPrefixedIdForDb`): in the plugin the TBR start
-     (`storeStartedTbr`), three TBR stops, the bolus and the carbs that go with it (both use the bolus id); in
-     `HistoryPostProcessor` the history bolus and the history TBR.
-   - AAPS cannot help: `PersistenceLayer` has no lookup of a TBR or bolus by pump id, and changing `findByPumpIds` /
-     `findByPumpEndIds` would change every driver. Pump time as the id does not work for the bolus (the driver knows
-     the `bolusId` at the start, the history has the end time).
-   - Idea discussed (not decided): a "round" per kind, AAPS pump id = prefix + round × 65536 + id; today's ids are
-     round 0, so stored records keep their ids. Kept in one String preference as JSON keyed by pump serial
-     (`tbrRound`, `tbrLast`, `bolusRound`, `bolusLast`), never reset on removal, so a pump removed and paired again
-     goes on with its round; preferences are in the settings export. Not in the driver's Tandem database: it holds
-     data only for a short time.
-     - The driver's own new ids (TBR start, bolus start) only go forward: a new id smaller than the last one means
-       the pump went past 65535, so round + 1 (also after a long time away: last 60000, back at 3000 or 10000).
-     - The history also brings older records (13403 after the driver set 13404) and newer ones the driver never saw
-       (a quick bolus on the pump), so "smaller → round + 1" is wrong there. Discussed: count across 65535,
-       `d = (x − last + 65536) % 65536`; `d` < 32768 is at or after `last` (round + 1 if `x < last`, `last` moves),
-       otherwise before `last` (round − 1 if `x > last`, `last` stays). The history reads only about 1.5 months
-       (at most about 13,000 TBR ids at one TBR every 5 minutes), so it never reaches 32768.
-     - Stops and cancels need the round too (see the first point); they stop the TBR running now, so its round.
-     - Not caught: the ids going all the way round while the pump is away from AAPS.
-     - Rejected on the way: a reset of the round at pump removal (the same pump can come back); a "half range" rule
-       for the driver's own ids, and a turn only inside a window near 65535 (the switch is at 65536, nothing else).
-   - **Design proposal (2026-12-16).** It replaces the round idea above with a simpler form, and it changes two
-     points of it (marked below). **In progress (2026-12-16; tested on the emulator 2026-12-17, see below; not
-     committed, not tested on the real pump):** `PumpIdRounds` (the rule and the stored state, preference `TandemStringNonPreferenceKey.PumpIdRounds`)
-     with `PumpIdRoundsTest` (21 tests, pass); `TandemPumpUtil.getPrefixedIdForDb` uses it, with the same signature,
-     so the callers did not change. Decided by the user: the "nearest" rule for all ids (change 1); change 2 (the
-     database at start) is not done: a user who does not import the settings also loses the objectives, so nobody
-     does it. 2026-12-17: the emulator ids go round (`TandemPumpState.takeTempRateId` / `takeBolusId`, UNVERIFIED: a
-     TBR goes on with 0, a bolus with 1, because 0 is "no permission"), with 2 emulator tests (pass). Scenario
-     `TandemScenarioTest.idsThatComeAgainAfter65535MakeNewRecords`: AAPS has TBR 1 (ended with end id 1) and bolus 1
-     from about a year before, then the pump gives TBRs 65534, 65535, 0, 1, the stop of TBR 1, boluses 65535 and 1,
-     and a history read. Run 2026-12-17 on a temporary emulator (API 33): without the fix it FAILS ("AAPS has a temp
-     basal the pump does not run": the new TBR 1 moved the old record, which kept its end id, and the stop found that
-     end id and did nothing); with the fix it PASSES (stored ids 65534 to 65537 for the TBRs, 65535 and 65537 for the
-     boluses, the old records not changed). The whole `TandemScenarioTest` class with the fix: OK (36 tests, 2
-     ignored), no retry. The restart pair (`appKilledDuringABolus`, killRestart 1 and 2) with the fix: both PASS
-     (2026-12-17), no retry. Not tested on the real pump (no real pump has gone past 65535 yet).
-     - Seen on the way, fixed 2026-12-17 (not committed): the driver kept `LastTbrId` = 0 as "no TBR", but 0 is a real
-       id after 65535. Two places used it: (1) the lost-answer check of a new TBR (`tbrStartedWithLostAnswer`) took
-       TBR 0 after a stop for the TBR before and reported that it did not start, so AAPS had no TBR while the pump ran
-       one, until the history (10 to 15 min); (2) the stop at a status read (`resetTbrInDatabaseIfTbrCancelled`, only
-       when the running TBR has no id) skipped id 0 (`testTbrId > 0`). Since the TBR read uses
-       `TempRateStatusRequest`, the TBR after a restart has its id, so (2) is used only when only `TempRateRequest`
-       answered. Fix: the key is removed when no TBR runs (`preferences.remove`, 5 places in the plugin and one in
-       `TandemPumpRemoval`), and the check is `!= null`. A `LastTbrId` = 0 kept from an older version now counts as
-       id 0, which is harmless. Scenario `TandemScenarioTest.aTempBasalWithId0WhoseAnswerIsLostIsKnown` (TBR 65535,
-       its stop, TBR 0 with a lost answer, no status read): without the fix it FAILS (log: "the pump runs the TBR:
-       false (... id=0, previous id=0)"), with the fix it PASSES (2026-12-17, temporary emulator). After the fix: the
-       whole class OK (37 tests, 2 ignored), the restart pair PASS, no retry; `:pump:tandem` unit tests pass.
-     - Keep one number per pump serial and per kind (TBR, bolus): `lastFull`, the last full id = round × 65536 + id.
-       A raw id `x` from the pump becomes a full id with `d = (x − lastFull % 65536 + 65536) % 65536`: if `d` <
-       32768, the full id is `lastFull + d` (at or after `lastFull`), otherwise `lastFull − (65536 − d)` (before
-       `lastFull`). `lastFull` moves only when the result is larger. No round is kept: it comes out of the sum.
-     - The driver and the history use the same `lastFull`. So a history record for TBR 13404 gets the same full id
-       as the driver gave the start of that TBR (`d` = 0), also after a turn. With two states they could give two
-       different rounds for one TBR, and the TBR would be stored twice.
-     - All pump ids go through `TandemPumpUtil.getPrefixedIdForDb` already: give it the serial and the kind, and
-       let it use the rule above. The prefix stays (`TBR_PREFIX` / `BOLUS_PREFIX` + full id). TBR and bolus are in
-       different tables, so their ids cannot meet.
-     - The stops do not make the id again from the raw id. The driver keeps the full id of the running TBR when it
-       starts it (next to `currentTempBasalInternal`), and the cancel, the stop from the UI event and the stop after
-       a lost cancel use that full id as the `endId`.
-     - Reads and writes of `lastFull` need a lock: the history post-processing and the command queue can run at the
-       same time.
-     - Records stored before the fix keep their ids: with no state the round is 0.
-     - **Change 1: no "only forward" rule for the driver's own ids.** The driver also gets ids that are not new:
-       the running TBR read at start (`initializePump`, `checkTempBasalAgainstPump`), the last bolus status, an id
-       read again after a lost answer. If such an id is a little smaller than `lastFull` (the history moved it
-       already), "only forward" makes it one round too high: a second record, and `lastFull` stays one round too
-       high, so all later records get the wrong round. That is the same bug, but for good. The "nearest" rule
-       (`d` < 32768) is wrong only after more than 32768 TBRs while AAPS is not connected, and a Mobi without AAPS
-       makes almost no TBRs. To decide: "nearest" for all ids, or "only forward" only for the answer to a start.
-     - **Change 2: `lastFull` comes also from the database, not only from the preference.** A Full sync on a new
-       main phone takes the boluses and TBRs back from Nightscout with `pumpId`, `pumpType`, `pumpSerial` and
-       `endId` (checked 2026-12-16: `NsIncomingDataProcessor.processTreatments`, `TemporaryBasalExtension` /
-       `BolusExtension`, only records an AAPS master wrote, see `FullSyncSources`). If the preference is lost (new
-       phone, data cleared, no settings import), the driver starts at round 0 and meets these records again: the
-       first bug comes back. So at driver start `lastFull` = the larger of the preference and the newest record of
-       this pump serial and pump type in the database (`PersistenceLayer.getNewestBolus`,
-       `getTemporaryBasalsStartingFromTime(…, ascending = false)`; the TBR read needs a time limit, to check). The
-       preference then only saves a database read. A normal master does not take boluses or TBRs from Nightscout
-       outside a Full sync (`accept` in `processTreatments`).
-     - The same database start also covers the update itself: if the pump goes past 65535 near the time of the
-       update, older history records (just below 65535) come out below `lastFull`, in the round before, as they
-       should. A test for this case is needed.
-     - Not caught (as before): the ids going round while the pump is away from AAPS (more than 32768 TBRs).
-     - Not checked: whether an AAPS client can store Tandem pump records itself (it should not; only the master
-       talks to the pump).
-     - Tests: unit tests of the rule (65534 → 3; 13404 then 13403 from the history; a history id equal to the
-       driver's last id; an older id read again at start; a start from the database with no preference). The
-       emulator needs a start value for `tempRateId` and `bolusId`, so a scenario can start at 65530, run TBRs, a
-       cancel and a bolus past 65535, and show that no old record moves and no stop is lost. It must fail before
-       the fix.
+1. (R Real pump) **R1 to R25 are all done (the last ones, R19 to R25, by the user on 2026-12-28).** See "Real pump
+   tests (R list)" below. Nothing is open.
 
-**Profile**
+### Pump ids that repeat (old list item 2, done 2026-12-20)
 
-3. (D7 Pump's answer checked) A profile write that fails halfway leaves part of the new profile on the pump. AAPS
-   keeps the old profile and writes again later, but until then the pump gives the half-written profile. Left as it is
-   for now (decided 2026-12-14). More information and two possible fixes: see "Profile write that fails halfway" below.
+Found while fixing the history (no acceptance point). The ids of the pump repeat. `tempRateId` and `bolusId` are 16-bit (pumpX2 `readShort`, 0 to 65535;
+the user's Mobi was at TBR id 13404 on 2026-12-15). AAPS finds a record by its pump id with no time limit
+(`findByPumpIds`), so when an id comes again, a new TBR or bolus updates (moves) the record of about a year before
+instead of making a new one. This is the whole driver, not only the history. Not known: what the pump does after
+65535 (it starts again at 0, or something else). Found 2026-12-15. **Fixed in the code, 2026-12-17** (the "nearest"
+rule, see "Design proposal" below), committed in `c82ee62e96`: tested with unit tests and on the emulator; not
+tested on the real pump (no real pump has gone past 65535 yet).
+- **The stop is the more dangerous side.** `SyncPumpCancelTemporaryBasalIfAnyTransaction` first looks for a record
+  with the same `endId` (`findByPumpEndIds`, no time limit) and, if one exists, does nothing ("assume TBR has been
+  cut already"). After the ids come round again, the stop of a TBR can find a TBR of a year before that was ended
+  with the same id, and the stop is lost: AAPS keeps a TBR that the pump has stopped. The `endId`s are TBR pump ids:
+  the driver's stops use `getPrefixedIdForDb(..., isBolus = false)` (the cancel, the stop from the UI event, the
+  stop after a lost cancel), `checkTempBasalAgainstPump` uses the TBR's own pump id, and a new TBR ends the one
+  before with `endId` = its own pump id (`SyncPumpTemporaryBasalTransaction`).
+- Places that build a pump id (all through `TandemPumpUtil.getPrefixedIdForDb`): in the plugin the TBR start
+  (`storeStartedTbr`), three TBR stops, the bolus and the carbs that go with it (both use the bolus id); in
+  `HistoryPostProcessor` the history bolus and the history TBR.
+- AAPS cannot help: `PersistenceLayer` has no lookup of a TBR or bolus by pump id, and changing `findByPumpIds` /
+  `findByPumpEndIds` would change every driver. Pump time as the id does not work for the bolus (the driver knows
+  the `bolusId` at the start, the history has the end time).
+- Idea discussed (not decided): a "round" per kind, AAPS pump id = prefix + round × 65536 + id; today's ids are
+  round 0, so stored records keep their ids. Kept in one String preference as JSON keyed by pump serial
+  (`tbrRound`, `tbrLast`, `bolusRound`, `bolusLast`), never reset on removal, so a pump removed and paired again
+  goes on with its round; preferences are in the settings export. Not in the driver's Tandem database: it holds
+  data only for a short time.
+  - The driver's own new ids (TBR start, bolus start) only go forward: a new id smaller than the last one means
+    the pump went past 65535, so round + 1 (also after a long time away: last 60000, back at 3000 or 10000).
+  - The history also brings older records (13403 after the driver set 13404) and newer ones the driver never saw
+    (a quick bolus on the pump), so "smaller → round + 1" is wrong there. Discussed: count across 65535,
+    `d = (x − last + 65536) % 65536`; `d` < 32768 is at or after `last` (round + 1 if `x < last`, `last` moves),
+    otherwise before `last` (round − 1 if `x > last`, `last` stays). The history reads only about 1.5 months
+    (at most about 13,000 TBR ids at one TBR every 5 minutes), so it never reaches 32768.
+  - Stops and cancels need the round too (see the first point); they stop the TBR running now, so its round.
+  - Not caught: the ids going all the way round while the pump is away from AAPS.
+  - Rejected on the way: a reset of the round at pump removal (the same pump can come back); a "half range" rule
+    for the driver's own ids, and a turn only inside a window near 65535 (the switch is at 65536, nothing else).
+- **Design proposal (2026-12-16).** It replaces the round idea above with a simpler form, and it changes two
+  points of it (marked below). **Done (2026-12-16; tested on the emulator 2026-12-17, see below; committed in
+  `c82ee62e96`; not tested on the real pump):** `PumpIdRounds` (the rule and the stored state, preference `TandemStringNonPreferenceKey.PumpIdRounds`)
+  with `PumpIdRoundsTest` (21 tests, pass); `TandemPumpUtil.getPrefixedIdForDb` uses it, with the same signature,
+  so the callers did not change. Decided by the user: the "nearest" rule for all ids (change 1); change 2 (the
+  database at start) is not done: a user who does not import the settings also loses the objectives, so nobody
+  does it. 2026-12-17: the emulator ids go round (`TandemPumpState.takeTempRateId` / `takeBolusId`, UNVERIFIED: a
+  TBR goes on with 0, a bolus with 1, because 0 is "no permission"), with 2 emulator tests (pass). Scenario
+  `TandemScenarioTest.idsThatComeAgainAfter65535MakeNewRecords`: AAPS has TBR 1 (ended with end id 1) and bolus 1
+  from about a year before, then the pump gives TBRs 65534, 65535, 0, 1, the stop of TBR 1, boluses 65535 and 1,
+  and a history read. Run 2026-12-17 on a temporary emulator (API 33): without the fix it FAILS ("AAPS has a temp
+  basal the pump does not run": the new TBR 1 moved the old record, which kept its end id, and the stop found that
+  end id and did nothing); with the fix it PASSES (stored ids 65534 to 65537 for the TBRs, 65535 and 65537 for the
+  boluses, the old records not changed). The whole `TandemScenarioTest` class with the fix: OK (36 tests, 2
+  ignored), no retry. The restart pair (`appKilledDuringABolus`, killRestart 1 and 2) with the fix: both PASS
+  (2026-12-17), no retry. Not tested on the real pump (no real pump has gone past 65535 yet).
+  - Seen on the way, fixed 2026-12-17 (not committed): the driver kept `LastTbrId` = 0 as "no TBR", but 0 is a real
+    id after 65535. Two places used it: (1) the lost-answer check of a new TBR (`tbrStartedWithLostAnswer`) took
+    TBR 0 after a stop for the TBR before and reported that it did not start, so AAPS had no TBR while the pump ran
+    one, until the next history read (up to 5 min; see "History read from the wrong end"); (2) the stop at a status read (`resetTbrInDatabaseIfTbrCancelled`, only
+    when the running TBR has no id) skipped id 0 (`testTbrId > 0`). Since the TBR read uses
+    `TempRateStatusRequest`, the TBR after a restart has its id, so (2) is used only when only `TempRateRequest`
+    answered. Fix: the key is removed when no TBR runs (`preferences.remove`, 5 places in the plugin and one in
+    `TandemPumpRemoval`), and the check is `!= null`. A `LastTbrId` = 0 kept from an older version now counts as
+    id 0, which is harmless. Scenario `TandemScenarioTest.aTempBasalWithId0WhoseAnswerIsLostIsKnown` (TBR 65535,
+    its stop, TBR 0 with a lost answer, no status read): without the fix it FAILS (log: "the pump runs the TBR:
+    false (... id=0, previous id=0)"), with the fix it PASSES (2026-12-17, temporary emulator). After the fix: the
+    whole class OK (37 tests, 2 ignored), the restart pair PASS, no retry; `:pump:tandem` unit tests pass.
+  - Keep one number per pump serial and per kind (TBR, bolus): `lastFull`, the last full id = round × 65536 + id.
+    A raw id `x` from the pump becomes a full id with `d = (x − lastFull % 65536 + 65536) % 65536`: if `d` <
+    32768, the full id is `lastFull + d` (at or after `lastFull`), otherwise `lastFull − (65536 − d)` (before
+    `lastFull`). `lastFull` moves only when the result is larger. No round is kept: it comes out of the sum.
+  - The driver and the history use the same `lastFull`. So a history record for TBR 13404 gets the same full id
+    as the driver gave the start of that TBR (`d` = 0), also after a turn. With two states they could give two
+    different rounds for one TBR, and the TBR would be stored twice.
+  - All pump ids go through `TandemPumpUtil.getPrefixedIdForDb` already: give it the serial and the kind, and
+    let it use the rule above. The prefix stays (`TBR_PREFIX` / `BOLUS_PREFIX` + full id). TBR and bolus are in
+    different tables, so their ids cannot meet.
+  - The stops do not make the id again from the raw id. The driver keeps the full id of the running TBR when it
+    starts it (next to `currentTempBasalInternal`), and the cancel, the stop from the UI event and the stop after
+    a lost cancel use that full id as the `endId`.
+  - Reads and writes of `lastFull` need a lock: the history post-processing and the command queue can run at the
+    same time.
+  - Records stored before the fix keep their ids: with no state the round is 0.
+  - **Change 1: no "only forward" rule for the driver's own ids.** The driver also gets ids that are not new:
+    the running TBR read at start (`initializePump`, `checkTempBasalAgainstPump`), the last bolus status, an id
+    read again after a lost answer. If such an id is a little smaller than `lastFull` (the history moved it
+    already), "only forward" makes it one round too high: a second record, and `lastFull` stays one round too
+    high, so all later records get the wrong round. That is the same bug, but for good. The "nearest" rule
+    (`d` < 32768) is wrong only after more than 32768 TBRs while AAPS is not connected, and a Mobi without AAPS
+    makes almost no TBRs. To decide: "nearest" for all ids, or "only forward" only for the answer to a start.
+  - **Change 2: `lastFull` comes also from the database, not only from the preference.** A Full sync on a new
+    main phone takes the boluses and TBRs back from Nightscout with `pumpId`, `pumpType`, `pumpSerial` and
+    `endId` (checked 2026-12-16: `NsIncomingDataProcessor.processTreatments`, `TemporaryBasalExtension` /
+    `BolusExtension`, only records an AAPS master wrote, see `FullSyncSources`). If the preference is lost (new
+    phone, data cleared, no settings import), the driver starts at round 0 and meets these records again: the
+    first bug comes back. So at driver start `lastFull` = the larger of the preference and the newest record of
+    this pump serial and pump type in the database (`PersistenceLayer.getNewestBolus`,
+    `getTemporaryBasalsStartingFromTime(…, ascending = false)`; the TBR read needs a time limit, to check). The
+    preference then only saves a database read. A normal master does not take boluses or TBRs from Nightscout
+    outside a Full sync (`accept` in `processTreatments`).
+  - The same database start also covers the update itself: if the pump goes past 65535 near the time of the
+    update, older history records (just below 65535) come out below `lastFull`, in the round before, as they
+    should. A test for this case is needed.
+  - Not caught (as before): the ids going round while the pump is away from AAPS (more than 32768 TBRs).
+  - Not checked: whether an AAPS client can store Tandem pump records itself (it should not; only the master
+    talks to the pump).
+  - Tests: unit tests of the rule (65534 → 3; 13404 then 13403 from the history; a history id equal to the
+    driver's last id; an older id read again at start; a start from the database with no preference). The
+    emulator needs a start value for `tempRateId` and `bolusId`, so a scenario can start at 65530, run TBRs, a
+    cancel and a bolus past 65535, and show that no old record moves and no stop is lost. It must fail before
+    the fix.
 
-**Test code and tests**
+### History read from the wrong end (found 2026-12-21, not committed)
 
-4. (C CI) `TandemScenarioTest` in CircleCI. Done 2026-12-15 (not yet run on CI): the class joins the scenario work
-   list by itself (`@ShardD` from `AbstractPumpScenarioTest`); `aSuspendInControlX2IsRecorded` is `@Ignore`d until
-   item 1 is fixed, so CI is not red; the restart pair (`appKilledDuringABolus`, which CI runs for every class) passes.
-   Decided 2026-12-15: a bolus that runs while the app is killed is not followed after the restart; AAPS gets it from
-   the history (10 to 15 min on a real Mobi; IOB is low by that bolus until then). The Tandem class reads the history
-   after the restart through the hook `readStatusAfterRestart` (new, `open`, in `AbstractPumpScenarioTest`; the
-   other pumps keep the plain status read). Still open:
-   - `part_seconds` in `.circleci/scenario-worker.sh`: add Tandem once CI has run it (from its Collect lines). The
-     whole class took about 11.5 min on the local emulator.
-   - `TandemUiTest` on CI's screen (320 x 640, 160 dpi): PASS on a local AVD with that screen (API 33; no API 31
-     image here), 2026-12-15, after one fix in shared test code: it first stopped at the start on the app's
-     "Permissions Required" sheet ("Overview never appeared"). On a small screen the sheet covers the whole screen and
-     has no "Close sheet" node, so `ScreenDriver.waitForOverview` now also presses Back when it finds the sheet's
-     "Drag handle". Permissions were granted with `adb` first (the "AAPS Directory" row cannot be, so the sheet still
-     opens). Two runs, each PASS only on the second attempt (RetryRule). **Not solved, the user looks into it:**
-     - The first attempt failed in `TandemUiTest.visitHistory`. The history screen loaded the bolus row
-       (`BolusCompleted`, it was in the database), but `waitForVisible("BolusCompleted")` did not see it for 30 s. The
-       test then took its "not found" path: toolbar Back to the Data screen, which reloads itself twice at once, and
-       the second toolbar Back hit a `StaleObjectException`. So the stale tap is only the end of it; the real failure
-       is the bolus row that the test did not see.
-     - The second attempt may be a false pass: the new pump had no bolus row in the database (only
-       `PumpingResumed`), and the test still found "BolusCompleted" 0.1 s after the tap. "Data screen started" was
-       logged twice around the tap.
-     - Possible cause (the user): the Semaphore on the Pump/Mobi overview shows 3 texts that open History, Events or
-       Notifications directly. They stay clickable while the queue runs (here after Refresh), and they should be
-       disabled then.
-5. (R Real pump) The tests on a real pump that are still open: see "Real pump tests (R list)" below.
+- **What the user saw on the real pump:** a Mobi puts a record in its history as soon as the action is done. The
+  earlier note "a real Mobi writes its history 5 to 10 minutes later, so AAPS sees a record 10 to 15 minutes late"
+  (2026-12-14) was wrong. The delay came from the driver.
+- **The bug:** `HistoryRetriever.executeNextLogGet` sent `HistoryLogRequest(startSequence, count)`. The pump answers
+  with the `count` records that END at the number sent (it counts back). So the driver got older records. Their
+  number was the same as the chunk wanted, so `chunkComplete()` took the chunk as complete, and the newest records
+  came only with later reads.
+- **The fix (the user):** the request sends `endSequence`. `HistoryRequestInfo.addLogs` keeps only records inside the
+  chunk, and `chunkHasAllItems()` checks each number of the chunk, not only the count.
+- **Emulator (2026-12-21):** `TandemPumpEmulator.historyLog` read forward from the number in the request, the same
+  wrong reading as the old driver, so the scenarios never showed the bug. It now counts back as the real pump does.
+  It already added each record at once. Emulator unit tests: 32, 0 failures.
+- **Tests:** `HistoryRetrieverMoreTest` expects the request from the newest record (4 for the chunk 0 to 4, and 3 for
+  the missing records 1 to 3). New test `records outside the chunk do not count for it` (the old bug: records 5 to 7
+  for the chunk 0 to 4 are dropped, and the chunk is not stored). History tests: 58, 0 failures.
+- **What changes:** a record now reaches AAPS at the next history read, up to 5 minutes after the action (the
+  `PumpStatus` refresh), not 10 to 15 minutes. The places below that said "10 to 15 minutes" are corrected.
+- **Run with the fix (2026-12-21, temporary emulator `citest_local`, API 31, 320 x 640, as CI):**
+  `TandemScenarioTest` 37 of 37 PASS (1,148 s); the restart pair (killRestart 1 and 2) PASS; `TandemUiTest` PASS
+  on the second run (401 s, no RetryRule). Its first run failed at the start ("Overview never appeared"): a system
+  "Application Not Responding" dialog of `com.android.systemui` covered the screen, an emulator fault. JVM: Tandem
+  848 tests and emulator 32 tests, 0 failures.
+- **Real pump:** tested by the user, 2026-12-28 (R19).
+
+### Change cartridge: stop the temp basal first (2026-12-21, not committed)
+
+- **The change (the user):** `ChangeCartridgeScreen` reads `ds.tempRateActive`. While a temp basal runs on a running
+  pump, the screen shows `ca_before_stopping_stop_tbr` in place of `ca_before_stop_delivery`, and the Stop insulin
+  button is off (`enabled = !hasActiveNotifications && tempRateActive.value == false`).
+- **Found in the review:** the screen did not read the temp basal itself. Its request list
+  (`changeCartridgeScreenCommands`) had only `HomeScreenMirrorRequest`, `TimeSinceResetRequest` and
+  `LoadStatusRequest`, so `tempRateActive` was the value that another screen read last. A temp basal that ended while
+  the screen was open kept Stop insulin off.
+- **Fix (2026-12-21):** `TempRateRequest()` is added to `changeCartridgeScreenCommands`. The screen sends this list
+  when it opens and at each refresh (every 60 s, and on a pull to refresh).
+- **Tests (`ChangeCartridgeScreenTest`, now 19):**
+    - `a running temp basal must be stopped first, so stop insulin is off and the screen says why`;
+    - `when the temp basal ends, stop insulin is offered again`;
+    - `the screen reads the temp basal itself and does not keep an old value` (an old "temp basal runs" value, the
+      pump answers that none runs, Stop insulin becomes on);
+    - `the screen asks for the alerts and the pump state when it opens` also checks for a `TempRateRequest`.
+- **Result:** action screen tests (`app.aaps.pump.tandem.mobi.ui.actions.*`) 126, 0 failures.
+- **Small difference left:** `StartStopInsulinScreen` checks `tempRateActive != true`, this screen `== false`. They
+  differ only for null, and the value starts as false.
+- **Real pump:** tested by the user, 2026-12-28 (R24).
+
+### Suspend and resume from the history (old list item 1, done 2026-12-22, not committed)
+
+- **The change (the user), in `HistoryPostProcessor`:**
+    - `processSuspendResume` goes through the suspend and resume records of one read in sequence order. A suspend
+      and the resume after it make one pair.
+    - A resume with no suspend before it in the read asks the database for the previous suspend or resume record
+      (`DbDataHandler.getPreviousSuspendResumeRecord`, new DAO query `findPreviousHistoryRecordBlocking`, type ids
+      `PUMPING_SUSPENDED_TYPE_ID = 11` and `PUMPING_RESUMED_TYPE_ID = 12`). A stored suspend makes the pair. A stored
+      resume, or no record, means the suspend is not known, and the resume is skipped.
+    - A suspend with no resume after it (the pump is stopped now) is stored open, for 80 hours.
+    - Each suspend is one `syncTemporaryBasalWithPumpId`: rate 0, absolute, type PUMP_SUSPEND, duration = resume time
+      minus suspend time. Pump id: `TandemPumpUtil.getSuspendIdForDb` = `SUSPEND_PREFIX` (1,500,000,000) + the
+      sequence number of the suspend. The resume later syncs the same id again with the real duration, which closes
+      the open record.
+    - The TBRs of a read are now processed before the suspends.
+    - `postProcessHistory` is now `suspend` (the `runBlocking` blocks inside are gone); `HistoryRetriever` calls it in
+      one `runBlocking`.
+- **TBR changes in the same work (the user), final state 2026-12-22:**
+    - The type is null again (for a short time it was `NORMAL`, which turned a SUPERBOLUS TBR into NORMAL).
+    - **TBR length (`addTbrEntry`)**, for a TBR with a stop record:
+        1. `start.duration - end.timeLeft` first.
+        2. If that is 0: the pump updates `timeLeft` only about once a minute, so the TBR was stopped before the first
+           update. Then the length is the pump time of the stop minus the pump time of the start.
+        3. If that is 0 or less (start and stop in the same pump second, or the pump clock was set back, for example
+           a time zone or summer time change): the full `start.duration`, with a warning in the log.
+      A TBR with no stop record keeps `start.duration`. In practice a TBR does not run less than 5 s; step 3 is there
+      so that a length of 0 never reaches PumpSync.
+    - **Why step 3 is needed:** `TB` requires `duration > 0`. In the first scenario run with lengths from the pump times
+      only, `idsThatComeAgainAfter65535MakeNewRecords` gave `duration=0.0 s` (FAST emulator: start and stop in the
+      same second), and the `IllegalArgumentException` crashed the whole app: it is thrown on the main thread, in
+      the handling of the pump answers, and nothing catches it. The real pump answers come the same way.
+    - **Suspend length (`addSuspendRecord`):** the resume time minus the suspend time; if that is 0 or less, 1 minute,
+      with a warning in the log.
+- **Found in the review and fixed (2026-12-22):** a resume whose suspend was not found stayed in `endEntry`. The next
+  suspend of the same read was then paired with that older resume: a PUMP_SUSPEND record with a negative duration,
+  and the running suspend got no open record. This can happen in the first read after pairing. Now `endEntry` is
+  cleared in every case. `addSuspendRecord` is now `suspend` and calls `pumpSync` with no `runBlocking`.
+- **Not in the code from the design in the D2 section:** the 24 h window. All new records of a read are processed.
+- **Tests:**
+    - `HistoryPostProcessorTest` (36): a pair in one read; an open suspend for 80 h; a resume whose suspend is only in
+      the database; a resume after a stored resume, and a resume with no record, are skipped; a resume with no
+      suspend found is not paired with a later suspend (the bug); two suspends in one read; TBRs before suspends.
+      TBR length: from `timeLeft` first; from the pump times when `timeLeft` did not change (45 s); the full duration
+      when the pump times go back, and when start and stop are in the same second. Suspend length: 1 minute when the
+      resume has an earlier pump time, and when both are in the same second. The TBR tests expect type null.
+      After the `<= 0` change: history tests 71 (`HistoryPostProcessorTest` 36), 0 failures.
+    - `DbDataHandlerTest`: `getPreviousSuspendResumeRecord` with and without a record; the type ids 11 and 12 are the
+      pumpX2 type ids.
+    - `TandemPumpUtilTest`: `getSuspendIdForDb`.
+    - `HistoryRetrieverMoreTest`: the checks of `postProcessHistory` run in `runBlocking` (it is `suspend` now).
+- **Results:** full JVM run before the fix: Tandem 862 tests, 0 failures, 1 skipped; emulator 32, 0 failures. After the
+  fix, the history tests: 66, 0 failures. Coverage: `HistoryPostProcessor` 192 of 192 lines;
+  `processSuspendResume` 19 of 20 branches (the missed one: a database record that is neither a suspend nor a resume,
+  which the query does not return).
+- **Scenarios:** `aSuspendInControlX2IsRecorded` and `aTempBasalTypeIsKeptByTheHistory` are no longer `@Ignore`
+  (2026-12-22). `aSuspendOnThePumpIsRecorded` stays `@Ignore`: a Mobi cannot stop the insulin while AAPS runs.
+  Run 2026-12-22 (temporary emulator `citest_local`, build before the `<= 0` change, type null, length `timeLeft`
+  first): `TandemScenarioTest` OK, 38 tests (1,149 s): 35 PASS, 3 skipped by assumption (the two extended bolus
+  tests and `appKilledDuringABolus`, as before), `aSuspendOnThePumpIsRecorded` ignored; no
+  RetryRule, no crash. `aSuspendInControlX2IsRecorded`, `aTempBasalTypeIsKeptByTheHistory` and
+  `idsThatComeAgainAfter65535MakeNewRecords` PASS. The restart pair and `TandemUiTest` were not run.
+- **Real pump:** tested by the user, 2026-12-28 (R20 to R22 suspend and resume, R23 TBR length and type).
 
 ### Real pump tests (R list, 2026-12-15)
 
@@ -222,18 +309,23 @@ the command. Look in the log for the marker given.
 
 Done by the user (2026-12-15): a driver reload (settings import), the temp basal percent fix, the alarms (through
 the qualifying event, and again through the status read after the alarm was cleared), removing the pump out of
-range, the max basal and max bolus write, and R15 to R18 (marked "done" below). On 2026-12-16: R7 to R10 and R12 to R14. On 2026-12-17: R4 to R6 and R11. Before: the `TempRateStatusRequest` answer and its id (same as
+range, the max basal and max bolus write, and R15 to R18 (marked "done" below). On 2026-12-16: R7 to R10 and R12 to R14. On 2026-12-17: R4 to R6 and R11. On 2026-12-22: R1 to R3. Before: the `TempRateStatusRequest` answer and its id (same as
 `SetTempRateResponse`, U1 pairing).
 
 **Bolus**
 
-- R1. A normal bolus ends at once with the pump's amount: one record in AAPS, the amount the pump gave, no "not
+- R1. **Done (the user, 2026-12-22).** A normal bolus ends at once with the pump's amount: one record in AAPS, the amount the pump gave, no "not
   confirmed" message (D7).
-- R2. How long the pump shows ALREADY_DELIVERED after a bolus before a new bolus can start: two small boluses right
-  after each other (`sendBolus`).
-- R3. A bolus with no answer for 30 s (phone out of range during the bolus): AAPS counts it in full and shows the
-  urgent "not confirmed" message (`settleBolus`, `TANDEM_BOLUS_NOT_CONFIRMED`); 10 to 15 min later the history sets
-  the amount the pump gave on the same record. Also: is 30 s with no answer enough on a real pump?
+- R2. **Done (the user, 2026-12-22).** Two small boluses right after each other (`sendBolus`): the pump takes the
+  second one. No time measurement is needed: `ALREADY_DELIVERED_OR_INVALID` only means that no bolus runs.
+  `pollBolusUntilDone` stops on it and then reads the last bolus, and it compares the bolus id, so an old status of
+  the bolus before cannot be taken for the new one. `cancelBolus` reads it as "finished or never started".
+- R3. **Done (the user, 2026-12-22).** A bolus with no answer for 30 s (phone out of range during the bolus): AAPS counts it in full and shows the
+  urgent "not confirmed" message (`settleBolus`, `TANDEM_BOLUS_NOT_CONFIRMED`); at the next history read (up to 5 min
+  later, since the fix of 2026-12-21) the history sets the amount the pump gave on the same record. Whether 30 s is
+  the best wait is hard to test and is not measured: a wait that is too short only gives an early "not confirmed"
+  message. The record is still right: `settleBolus` finds the bolus by its id when the pump answers again, and the
+  history sets the amount.
 - R4. **Done (the user, 2026-12-17).** A bolus stopped by the user in AAPS: one record with the amount given, the stop is a success.
 - R5. **Done (the user, 2026-12-17).** A bolus stop that is lost (stop pressed while out of range): the urgent "bolus not stopped" alarm
   (`tandem_bolus_not_stopped`).
@@ -272,18 +364,47 @@ range, the max basal and max bolus write, and R15 to R18 (marked "done" below). 
 - R18. **Done (the user, 2026-12-15).** `DebugCommands` opens only in engineering mode, and the bolus, TBR, suspend and resume requests are not in
   it (D3).
 
+**Added 2026-12-22, for the changes made after R1 to R18 (R19 to R25 done by the user on 2026-12-28)**
+
+- R19. **Done (the user, 2026-12-28).** History read (see "History read from the wrong end"): a bolus or a TBR made on the pump or in AAPS is in the
+  history at the next history read (up to 5 min), not 10 to 15 min later. Log: `HistoryRetriever` asks with the
+  newest sequence number of the chunk, and the chunk has all its records.
+- R20. **Done (the user, 2026-12-28).** Suspend and resume from the Actions screen (see "Suspend and resume from the history"): stop the insulin, then
+  start it again. After the next history read AAPS has one PUMP_SUSPEND record (0 U/h) from the stop to the start,
+  with id `SUSPEND_PREFIX` + the sequence number of the stop. While the pump is stopped, before the start: the record
+  is open (80 h) and AAPS counts no basal.
+- R21. **Done (the user, 2026-12-28).** A stop made in ControlX2 while AAPS is off (the real case of `aSuspendInControlX2IsRecorded`): stop in
+  ControlX2, start AAPS, then the same for the start. AAPS records the stop and, later, its end.
+- R22. **Done (the user, 2026-12-28).** A pump that stays stopped over a long time without a link (or a new pairing while it is stopped): the open
+  PUMP_SUSPEND record is made, and the start closes it with the real length.
+- R23. **Done (the user, 2026-12-28).** TBR length from the history (see "TBR changes in the same work"): a TBR cancelled after some minutes gets its
+  length from `timeLeft`; a TBR cancelled in less than a minute gets it from the pump times (log: "fallback was time
+  difference between records"). A superbolus TBR keeps its type SUPERBOLUS after the history read.
+- R24. **Done (the user, 2026-12-28).** Change cartridge with a TBR running (see "Change cartridge: stop the temp basal first"): the screen shows the
+  "stop the TBR first" text and Stop insulin is off. Stop the TBR in the Actions screen, go back: after the screen's
+  next read (open, pull to refresh, or 60 s) Stop insulin is on.
+- R25. **Done (the user, 2026-12-28).** The profile write with two AAPS profiles (see "Profile write with two AAPS profiles"):
+    - First AAPS start on a pump with only the user's profile: "AAPS A" and "AAPS B" are made, the user's profile is
+      kept, and the profile that was active stays active until the first write.
+    - A profile write with several segments: the inactive AAPS profile gets the segments, DIA and carb entry off, then
+      becomes active. The next write goes to the other one.
+    - What the Mobi does that the unit tests only guess: CREATE with segment index 0 adds at the end; a switch while a
+      TBR runs (is the TBR stopped?) and during a bolus (refused?); the carb ratio that the pump stores (rounding, see
+      "Open points" in that section); the DIA range that the pump takes.
+    - A profile changed in ControlX2 while AAPS is off: at the next AAPS start the setup fixes it.
+
 ### D. Driver rules
 
 | Rule | Result | Main problem |
 |---|---|---|
 | D1 Start/stop | PASS on the emulator (2026-12-15: `aDriverReloadKeepsThePump` and `aPumpSwitchedAwayAndBackKeepsItsTempBasal` pass; a driver reload tested on the real pump by the user, 2026-12-15) | Done: `onStart` makes a new `coroutineScope` before `super.onStart()`; `onStop` resets `firstRun`, `isDriverInitialized`, the TBR (`clearTbr`) and calls `resetPumpSettings()`, which clears `tandemPumpFirmware`, `settings`, `featuresV1`/`featuresV2`, `tandemPumpVersion`, `tandemAlerts`/`tandemAlarms`, `tandemLastBolus`, `tandemSiteReminder`, `apiVersionResponse`, `currentTempBasalInternal`, `preventQueueExecution` and the semaphores (`clearSemaphore()`). What must survive is loaded again on start: serial and site reminder from preferences (`initPumpStatusData`), profile and running TBR from the pump (`initializePump`), `LastTbrId` stays in preferences. `TandemService.onDestroy` always calls `disconnectFromPumpWithDispose()`: the old communication manager is released and `btAddressUsed` cleared; `TandemPumpConnectionManager.disconnectFromPump` clears `inConnectMode` and passes `disposeConnection` on. In `TandemPumpConnector.disconnectFromPump` the `preventReconnect` reset now runs after `c.disconnect()` and only when `dispose` is true, so the latch set by `forceResetBluetoothHandler()` no longer blocks the next start, and other disconnects (pairing wizard) keep it; `bolusId` and `activeBolusData` are cleared there too. The dispose reset also runs when no communication manager is left (an earlier teardown, for example the pairing wizard, already released it), so `preventReconnect`, `bolusId` and `activeBolusData` are always cleared on dispose. Firmware after a reload: the service is only bound (no `startService`), so `unbindService` in `onStop` always destroys it and the next `bindService` makes a new instance; the old `onDestroy` (dispose) runs first. Every start therefore does a new handshake, and `receiveMessageInConnectMode` sets `tandemPumpFirmware` from `ApiVersionResponse` before `TimeSinceResetResponse` marks the pump connected, so no queue command runs with `Unknown` firmware. Left over, not a D1 problem: `retrieveFirmwareVersion` reads `PumpApiVersion` from preferences but only logs it. Tested on the emulator by the two scenarios above; a reload on the real pump was tested by the user on 2026-12-15. Since 2026-12-15 `resetPumpSettings()` also sets `pumpRunningState` to Unknown. |
-| D2 Queue owns the pump | written exception (2026-12-10), one point to implement below (list item 1: stop and start of the insulin recorded) | The Mobi has no screen, so changing the cartridge, stopping and starting the insulin, filling the cannula and the tubing and other management are AAPS screens that talk to the pump directly (`TandemUICommunication` on `TandemPumpCommunicationManager`). This talk cannot go through the queue. While these screens are open the queue is set to busy (`preventQueueExecution`), and no history is read. See "D2 exception" below. |
+| D2 Queue owns the pump | written exception (2026-12-10); its point 3 (stop and start of the insulin recorded) done 2026-12-22, old list item 1 | The Mobi has no screen, so changing the cartridge, stopping and starting the insulin, filling the cannula and the tubing and other management are AAPS screens that talk to the pump directly (`TandemUICommunication` on `TandemPumpCommunicationManager`). This talk cannot go through the queue. While these screens are open the queue is set to busy (`preventQueueExecution`), and no history is read. See "D2 exception" below. |
 | D3 No test code | PASS (fixed 2026-12-15, not yet tested on a phone) | Was: `DebugCommands` built any pumpX2 request by reflection, bolus and temp rate included, opened by a double tap in `PumpInfo` with no gate. Now: only in engineering mode, and without the bolus, TBR, suspend and resume requests (`BLOCKED_REQUESTS`); `PrimeTubingSuspendRequest` is kept on purpose (priming can get stuck). See "Other safety points". The emulator link (`EmulatorTandemLink`) only picks the emulator by the build flag, as other drivers do; the faults live in the emulator. |
 | D4 Follow-up commands | PASS (fixed 2026-12-15; tested on the real pump by the user, 2026-12-16: R7 to R10) | Fixed 2026-12-15: each status read after the first sends one `TempRateRequest` (`checkTempBasalAgainstPump`) and ends a TBR that AAPS has and the pump no longer runs (`aTempBasalCancelWhoseCheckIsLostTooIsKnownAfterAStatusRead` and `aTempBasalCancelWhoseAnswerIsLostIsKnown` pass). A TBR the pump runs that AAPS does not have: since 2026-12-15 the read gives its `tempRateId` (`TempRateStatusRequest`), see D7. History is read only in `getFullPumpStatus` (every 5 min). `refreshAfterUI` queues a status read only after the screen closes. Done 2026-12-15: a temp basal stopped in the Actions screen is ended in AAPS at once (`TBR_STOPPED`, scenario `aTempBasalStoppedInActionsIsEnded`). |
-| D5 Amounts | PARTIAL (fixed 2026-12-11; the temp basal percent and the max basal / max bolus write tested on the real pump by the user, 2026-12-15) | **Fixed 2026-12-11: the temp basal percent.** An uncommitted change had made it worse, it rounded to whole 100 %: The uncommitted change in `TandemMobiPumpPlugin.setTempBasalAbsolute` is `(absoluteRate / baseBasalRate.cU).roundToInt() * 100`: it rounds the ratio first, then multiplies. 0.6 U/h on a 0.4 U/h base gives 200 % (was 149 %, asked 150 %); 1.2 U/h on 1.0 U/h gives 100 %, so no temp basal at all; 0.4 U/h on 1.0 U/h gives 0 %. Now `(absoluteRate / baseBasalRate.cU * 100).roundToInt()`; `theAmountsReachThePumpAsAsked` passes on the emulator (log: abs=0.6, base=0.4, percent 150). Same in `applyBasalPercentConstraints`: `(maxBasalBySettings / baseBasalRate.cU).roundToInt() * 100`; now rounded down, as a limit must be: `floor(maxBasalBySettings / baseBasalRate.cU * 100 + 1e-9).toInt()`. Done and correct: `sendBolus` rounds to the pump step and sends `roundToLong`; `getIDPSegmentsFromProfile` rounds basal rate, target, carb ratio and ISF; DIA in `CreateIDPRequest` is now `(dia * 60).roundToInt()` minutes (pumpX2 test: 300 = 5 h); `setMaxBasal` and `setMaxBolus` take whole units, so `* 1000` is exact; `FillCannulaScreen` rounds to 0.1 U first, and `InsulinUnit.from1To1000` (a cut in pumpX2) gives the exact value for every 0.1 step from 0.1 to 3.0 (checked). Fixed 2026-12-13: the max basal read back from the pump was cut to whole units (`from1000To1(maxBasal).toInt()`), and the max bolus too (`maxBolus /= 1000`), so a pump at 2.5 U/h with 2 U/h asked (10.5 U with 10 U) was not written again. `checkThatSettingsAreEnforced` now compares both in milliunits; `aLimitNotInWholeUnitsIsWrittenAgain` failed before (2500 on the pump) and passes now. Tested on the real pump by the user (2026-12-15). |
+| D5 Amounts | PASS (the user, 2026-12-28; fixed 2026-12-11; the temp basal percent and the max basal / max bolus write tested on the real pump by the user, 2026-12-15) | **Fixed 2026-12-11: the temp basal percent.** An uncommitted change had made it worse, it rounded to whole 100 %: The uncommitted change in `TandemMobiPumpPlugin.setTempBasalAbsolute` is `(absoluteRate / baseBasalRate.cU).roundToInt() * 100`: it rounds the ratio first, then multiplies. 0.6 U/h on a 0.4 U/h base gives 200 % (was 149 %, asked 150 %); 1.2 U/h on 1.0 U/h gives 100 %, so no temp basal at all; 0.4 U/h on 1.0 U/h gives 0 %. Now `(absoluteRate / baseBasalRate.cU * 100).roundToInt()`; `theAmountsReachThePumpAsAsked` passes on the emulator (log: abs=0.6, base=0.4, percent 150). Same in `applyBasalPercentConstraints`: `(maxBasalBySettings / baseBasalRate.cU).roundToInt() * 100`; now rounded down, as a limit must be: `floor(maxBasalBySettings / baseBasalRate.cU * 100 + 1e-9).toInt()`. Done and correct: `sendBolus` rounds to the pump step and sends `roundToLong`; `getIDPSegmentsFromProfile` rounds basal rate, target, carb ratio and ISF; DIA in `CreateIDPRequest` is now `(dia * 60).roundToInt()` minutes (pumpX2 test: 300 = 5 h); `setMaxBasal` and `setMaxBolus` take whole units, so `* 1000` is exact; `FillCannulaScreen` rounds to 0.1 U first, and `InsulinUnit.from1To1000` (a cut in pumpX2) gives the exact value for every 0.1 step from 0.1 to 3.0 (checked). Fixed 2026-12-13: the max basal read back from the pump was cut to whole units (`from1000To1(maxBasal).toInt()`), and the max bolus too (`maxBolus /= 1000`), so a pump at 2.5 U/h with 2 U/h asked (10.5 U with 10 U) was not written again. `checkThatSettingsAreEnforced` now compares both in milliunits; `aLimitNotInWholeUnitsIsWrittenAgain` failed before (2500 on the pump) and passes now. Tested on the real pump by the user (2026-12-15). |
 | D6 Writes kept apart | PASS (the user, 2026-12-16) | Limits are kept in preferences (good). Done: `PumpConnectionManager.checkAdditionalResponseData` now needs `isSuccess`, so a refused TBR is no longer written into `currentTempBasal` (this is in `pump/common`, so other drivers on `PumpConnectionManager` get it too). Fixed 2026-12-12: `setNewBasalProfile` reads the profile back from the pump into `basalsByHour`. Tested on the real pump by the user (2026-12-16: R12, R13). |
-| D7 Pump's answer checked | PARTIAL (2026-12-15: bolus and profile checked, temp basal checked once after a lost answer; open: list item 3; the quick bolus write tested on the real pump by the user, 2026-12-16, R14) | **Fixed:** `checkThatSettingsAreEnforced` (also the quick bolus write, `setQuickBolus` now returns its result) now keeps the result of each write: `setMaxBolus` and `setMaxBasal` check the pump's status, and a failed write is reported with `TandemPumpSettingsFailedToUpdate`, not as updated. **Bolus (`TandemPumpConnector.sendBolus`), fixed 2026-12-13 (finding 2):** a lost `InitiateBolusResponse`, 30 s with no `CurrentBolusStatusResponse`, a failed `getBolus()` after the delivery, and REQUESTING to ALREADY_DELIVERED with DELIVERING never seen all go to `settleBolus`, which compares the pump's last bolus id with the id from the permission. Not tested on the real pump. Scenarios since 2026-12-15 for each path (see "Other safety points"): no status answer for 30 s, the last bolus not readable, the last bolus id late, and the history correcting a bolus counted in full. Fixed 2026-12-15: a bolus stop that is lost is reported to the user (scenario `aStopThatIsLostIsReported`). **Temp basal (`TandemMobiPumpPlugin`):** done 2026-12-14 (list items 1, 2): after a lost answer `tbrStartedWithLostAnswer` and `sendCancelTbrToPump` read the pump once and report what it does; the AAPS record comes later from the history, so the two scenarios stay FAIL by design. Since 2026-12-15 the next status read ends a TBR the pump no longer runs (D4); since 2026-12-15 a TBR started with a lost answer is stored in AAPS at once with its real pump id (`TempRateStatusRequest`, see "Other safety points"). Fixed 2026-12-12 (finding 3, safety): `readTBR` returns three states (running, none, unknown); on unknown `cancelTempBasal` and `setTempBasalPercent` fail and AAPS keeps what it has. Not yet tested on the real pump. **Profile (`sendBasalProfile`):** fixed (2026-12-11): `checkResponse` now also catches a `StatusMessage` whose status is not OK, so a refused segment stops the write; a failed `deleteIDPSegment` stops the write too. More than `MAX_BOLUS_SEGMENTS` (16) segments: fixed (2026-12-11): nothing is written, the user gets `TandemBasalProfileError` and the write is reported as failed, so AAPS keeps the old profile, which still matches the pump. The log text and the dead cut of `segmentCount` were cleaned up too. Still open: a failure halfway leaves a half written profile on the pump (AAPS keeps the old `basalsByHour`, so the queue writes again, but until then the pump runs the half profile; list item 3). Fixed 2026-12-12: after success `basalsByHour` is read back from the pump. |
-| D8 User told | PARTIAL (fixed 2026-12-13; the alarms tested on the real pump by the user, 2026-12-15) | Fixed 2026-12-13: alarms raised by the pump are shown (`TandemNotificationsProcessor`, one urgent notification per alarm). An ALARM qualifying event makes the `Custom_3` refresh (read the alarms only) due and queues a status read; the 5 minute PumpStatus read is the base. On the emulator only the event path is tested. On the real pump (the user, 2026-12-15) both paths work: the alarm came through the qualifying event, and after the user cleared it, it came again through the status read. So no emulator scenario for the 5 minute path is planned (it would need a hook to hold back the events and take more than 5 minutes). Fixed 2026-12-13: a bolus the pump stopped is stored with the amount given and returns `success(false)` with a message (a stop by the user stays a success); the last bolus is used only when its id matches ours. A bolus the pump cannot confirm is counted in full and the user gets the urgent `TandemBolusNotConfirmed` notification. Fixed 2026-12-15: a bolus stop that is lost gives an urgent alarm (`tandem_bolus_not_stopped`). Not tested on the real pump. |
+| D7 Pump's answer checked | PASS (the user, 2026-12-28; the TBR paths after a lost answer are tested on the emulator only, they are hard to make on a real pump. 2026-12-15: bolus and profile checked, temp basal checked once after a lost answer; the profile write that fails halfway fixed by the user 2026-12-28, unit tests and scenarios pass, tested on the real pump by the user 2026-12-28 (R25); the quick bolus write tested on the real pump by the user, 2026-12-16, R14) | **Fixed:** `checkThatSettingsAreEnforced` (also the quick bolus write, `setQuickBolus` now returns its result) now keeps the result of each write: `setMaxBolus` and `setMaxBasal` check the pump's status, and a failed write is reported with `TandemPumpSettingsFailedToUpdate`, not as updated. **Bolus (`TandemPumpConnector.sendBolus`), fixed 2026-12-13 (finding 2):** a lost `InitiateBolusResponse`, 30 s with no `CurrentBolusStatusResponse`, a failed `getBolus()` after the delivery, and REQUESTING to ALREADY_DELIVERED with DELIVERING never seen all go to `settleBolus`, which compares the pump's last bolus id with the id from the permission. The 30 s case was tested on the real pump by the user (2026-12-22, R3); the other paths on the emulator only. Scenarios since 2026-12-15 for each path (see "Other safety points"): no status answer for 30 s, the last bolus not readable, the last bolus id late, and the history correcting a bolus counted in full. Fixed 2026-12-15: a bolus stop that is lost is reported to the user (scenario `aStopThatIsLostIsReported`). **Temp basal (`TandemMobiPumpPlugin`):** done 2026-12-14 (list items 1, 2): after a lost answer `tbrStartedWithLostAnswer` and `sendCancelTbrToPump` read the pump once and report what it does; the AAPS record comes later from the history, so the two scenarios stay FAIL by design. Since 2026-12-15 the next status read ends a TBR the pump no longer runs (D4); since 2026-12-15 a TBR started with a lost answer is stored in AAPS at once with its real pump id (`TempRateStatusRequest`, see "Other safety points"). Fixed 2026-12-12 (finding 3, safety): `readTBR` returns three states (running, none, unknown); on unknown `cancelTempBasal` and `setTempBasalPercent` fail and AAPS keeps what it has. Tested on the emulator only (hard to make on a real pump). **Profile (`sendBasalProfile`):** fixed (2026-12-11): `checkResponse` now also catches a `StatusMessage` whose status is not OK, so a refused segment stops the write; a failed `deleteIDPSegment` stops the write too. More than `MAX_BOLUS_SEGMENTS` (16) segments: fixed (2026-12-11): nothing is written, the user gets `TandemBasalProfileError` and the write is reported as failed, so AAPS keeps the old profile, which still matches the pump. The log text and the dead cut of `segmentCount` were cleaned up too. Fixed 2026-12-28 (the user): a failure halfway no longer leaves a half written profile active. The write goes to the AAPS profile that is not active and switches only after the read-back matches (see "Profile write with two AAPS profiles"). Scenarios pass and tested on the real pump by the user (2026-12-28, R25). Fixed 2026-12-12: after success `basalsByHour` is read back from the pump. |
+| D8 User told | PASS (the user, 2026-12-28; fixed 2026-12-13; the alarms tested on the real pump by the user, 2026-12-15; the alarm for a lost bolus stop is tested on the emulator only, it is hard to make on a real pump) | Fixed 2026-12-13: alarms raised by the pump are shown (`TandemNotificationsProcessor`, one urgent notification per alarm). An ALARM qualifying event makes the `Custom_3` refresh (read the alarms only) due and queues a status read; the 5 minute PumpStatus read is the base. On the emulator only the event path is tested. On the real pump (the user, 2026-12-15) both paths work: the alarm came through the qualifying event, and after the user cleared it, it came again through the status read. So no emulator scenario for the 5 minute path is planned (it would need a hook to hold back the events and take more than 5 minutes). Fixed 2026-12-13: a bolus the pump stopped is stored with the amount given and returns `success(false)` with a message (a stop by the user stays a success); the last bolus is used only when its id matches ours. A bolus the pump cannot confirm is counted in full and the user gets the urgent `TandemBolusNotConfirmed` notification. Fixed 2026-12-15: a bolus stop that is lost gives an urgent alarm (`tandem_bolus_not_stopped`). Tested on the emulator only (`aStopThatIsLostIsReported`; hard to make on a real pump). |
 | D9 Remove a dead pump | PASS (fixed 2026-12-13; removing the pump out of range tested on the real pump by the user, 2026-12-15) | `TandemPumpRemoval` (called by `tearDownExistingPump`, runs in the application scope, so it ends also without the screen): (1) a temp basal AAPS has is cancelled through the queue; (2) disconnect, Bluetooth bond removed, pairing data cleared; (3) `pumpSync.connectNewPump()`, `resetPumpSettings()` (since 2026-12-15 also `pumpRunningState` = Unknown, so the overview shows no old pump; U6), `LastTbrId` removed (since 2026-12-17; it was set to 0 before); (4) when the pump was not reached, an urgent message says until when its temp basal may still run (a Mobi cannot stop it by hand). The `EventPumpForceDisconnect` handler (sent only by the removal) resets `firstRun`, `isDriverInitialized` and the TBR, and no longer uses `tandemService!!`. After a new pairing `reconnectAfterDataChange` sets `firstRun` before the connect (the queue read was faster) and queues `readStatus("New pump paired")`; before, a pump paired after a removal stayed not ready until the 5 minute refresh, and the test passed its pairing only because the old driver state was never cleared. `startRePairing` (no callers) deleted. The removal of a pump out of range takes as long as the queue's connection limit. |
 
 ### D2 exception: the management screens (2026-12-10)
@@ -304,7 +425,8 @@ Points checked inside this design (2026-12-10):
    Only a very short window is left: a command that the queue starts between the tap and the lock.
 2. **By design: the Data screen also sets the lock**, because it talks to the pump directly too. While it is open the
    loop sends no temp basal and no SMB. The lock is released when the screen is left, or after 30 min at the latest.
-3. **To be implemented: a stop or start of the insulin from these screens must be recorded in AAPS.**
+3. **Implemented (2026-12-22, not committed, see "Suspend and resume from the history"): a stop or start of the
+   insulin from these screens must be recorded in AAPS.**
    `StartStopInsulinScreen`, `ChangeCartridgeScreen` and `FillCannulaScreen` send `SuspendPumpingRequest` and
    `ResumePumpingRequest` directly, with no `pumpSync` call. Without a record AAPS counts basal while the pump is
    stopped. Same gap as driver finding 8 (a stop in ControlX2 is not recorded).
@@ -347,9 +469,9 @@ Points checked inside this design (2026-12-10):
 - **E Emulator:** IN PROGRESS (2026-12-09). `:pump:tandem:emulator` exists (`TandemPumpEmulator`,
   `TandemEmulatorTransport`), with 26 unit tests (2026-12-15). No known emulator fault (E1 fixed 2026-12-10).
 - **S Scenarios:** IN PROGRESS (2026-12-09). `TandemScenarioTest` and `TandemPumpUnderTest` exist and run. Many
-  scenarios fail, see "Scenario run" below. Not in CI yet.
+  scenarios fail, see "Scenario run" below. In CI since 2026-12-20 (fork's own job, see C).
 - **U Screens:** DONE on the emulator (2026-12-15), U1 a written exception. `TandemUiTest` passes, see the table
-  below. Not in CI yet (list item 4). Found and fixed on the way: the `prepareChunks` history read (see "Other
+  below. In CI since 2026-12-20 (fork's own job, see C). Found and fixed on the way: the `prepareChunks` history read (see "Other
   safety points"), the system Back on the pump screens, and the old pump state after a removal (see the table).
 
   The U rules (`_docs/PUMP_DRIVER_ACCEPTANCE.md`, section U): one class `<Pump>UiTest : AbstractPumpUiTest()` per
@@ -393,22 +515,75 @@ Points checked inside this design (2026-12-10):
   pumpX2 link (`EmulatorTandemLink` in place of `PumpX2TandemLink`), so there is no driver code between the link and
   the pump that the scenarios miss. A JVM test would run `TandemPumpConnector`, `TandemPumpCommunicationManager` and
   the emulator, the same code as the scenarios, which also run the queue, PumpSync and the database. The only gain
-  would be the unit run in CI and the coverage; CI comes with the scenarios in CircleCI (list item 4). Same reason as
+  would be the unit run in CI and the coverage; CI runs the scenarios since 2026-12-20 (see C). Same reason as
   T2: the link is pumpX2, not our own transport. `HistoryRetrieverTest` stays a normal unit test with mocks and is not
   counted as T3.
-- **C CI / coverage:** FAIL. Not in CircleCI, not in `part_seconds`. Unit test coverage of `:pump:tandem` went from
-  3.7 % to 65.7 % of the lines on 2026-12-17 and 2026-12-18 (see "Unit tests and coverage" below); not committed, not seen on Codecov.
+- **C CI / coverage:** PASS (2026-12-20), on the fork's own CI, not on CircleCI (old list item 4).
+  - **JVM tests:** GitHub "Tandem CI" (`.github/workflows/tandem-ci.yml`), the same tests as `unit-tests.yml` for all
+    modules. Green on `853068e084` (2026-12-18, about 39 min) and on PR 5693. Its coverage upload is skipped (no
+    `CODECOV_TOKEN` on the fork). Unit test coverage of `:pump:tandem` went from 3.7 % to 65.7 % of the lines (see
+    "Unit tests and coverage" below).
+  - **Scenarios and screens:** GitHub "Tandem Acceptance CI" (`.github/workflows/tandem-acceptance-ci.yml`, script
+    `.github/tandem-acceptance-runner.sh`). Green on `06712b2506` (2026-12-19,
+    https://github.com/andyrozman/AndroidAPS/actions/runs/50548363361): APK build 9 min, tests 21.5 min. An emulator on
+    a hosted runner, API 31, no device profile (the default 320 x 640 screen, as CircleCI). It runs `TandemUiTest`,
+    then `TandemScenarioTest` through `.github/tandem-scenario-worker.sh` (the work list of the CircleCI worker,
+    Tandem classes only), with the two app restart runs of `appKilledDuringABolus`. The job fails unless
+    `TandemUiTest` prints "OK (n tests)" and every scenario item ends with 0.
+  - **Codecov:** the acceptance job uploads the instrumented coverage (flag `instrumented`, `fail_ci_if_error`).
+    `pump/tandem/` on `06712b2506`: 78.0 % (8,245 of 10,565 lines).
+  - **Why not CircleCI:** CircleCI does not run a PR from a fork on the self-hosted runner. PR 5693 (`b9a125f25a`,
+    2026-12-19): job 43196 failed at once with no step run, "Forked prs not allowed to run on OSS projects"
+    (`oss-fork-on-runner`; the job needs `resource_class: nightscout/android`). Every PR from `andyrozman/AndroidAPS`
+    gets this; it is not a test failure.
+  - **Not known:** whether `TandemUiTest` passed on its first try. `RetryRule` runs a test again after a timeout, and
+    the job is green when the second try passes. Look for `RetryRule: ` in `logcat.txt` of the
+    `tandem-acceptance-results` artifact (kept 7 days).
+  - **After a merge into `dev`:** add Tandem to `part_seconds` in `.circleci/scenario-worker.sh`, from the Collect
+    lines of the first CircleCI run. Until then the class counts as the longest (999 s) and goes first, which is safe.
+    The whole class took about 11.5 min on the local emulator.
+  - **Open, `TandemUiTest` History row (from 2026-12-15, the user looks into it):** on a local AVD with CI's screen
+    (API 33) it passed twice, each only on the second attempt.
+    - The first attempt failed in `TandemUiTest.visitHistory`: the history screen loaded the bolus row
+      (`BolusCompleted`, it was in the database), but `waitForVisible("BolusCompleted")` did not see it for 30 s. The
+      test then took its "not found" path, and the second toolbar Back hit a `StaleObjectException` (the Data screen
+      reloads itself twice at once). The real failure is the bolus row that the test did not see.
+    - The second attempt may be a false pass: the new pump had no bolus row (only `PumpingResumed`), and the test
+      still found "BolusCompleted" 0.1 s after the tap.
+    - Possible cause (the user): the 3 texts on the Pump/Mobi overview that open History, Events or Notifications
+      stay clickable while the queue runs, and they should be disabled then.
+    - Fixed on the way (2026-12-15): on a small screen the "Permissions Required" sheet covers the whole screen and
+      has no "Close sheet" node, so `ScreenDriver.waitForOverview` also presses Back when it finds the sheet's "Drag
+      handle".
 - **R Real pump:** not checked (needs a person and a pump).
 
 ### Unit tests and coverage (2026-12-17)
 
 For C. JVM tests only (`:pump:tandem:testDebugUnitTest`): unit tests with mocks, and Compose screen tests on
-Robolectric (see group 2 below); no emulator. Coverage from
-`:pump:tandem:createDebugUnitTestCoverageReport` (JaCoCo, lines). Not committed, not yet seen on Codecov.
+Robolectric (see group 2 below); no emulator. They pass on CI with `853068e084` (2026-12-18). Coverage from
+`:pump:tandem:createDebugUnitTestCoverageReport` (JaCoCo, lines). Not yet seen on Codecov.
 
 - **Whole module:** 423 of 11,525 lines (3.7 %) before, 4,926 of 11,523 (42.7 %) with the unit tests, 7,596 of
   11,564 (65.7 %) with the screen tests (2026-12-18). 836 tests, 0 failures, 1 skipped (overview bug 4, see below).
   What is left: see "What has no tests yet".
+- **Whole module, 2026-12-28, unit and emulator tests merged:** measured locally with the exclusions of
+  `jacocoAllDebugReport`, on one build: the unit run (`:pump:tandem:testDebugUnitTest`, 970 tests, 0 failures,
+  1 skipped) and `TandemUiTest` and `TandemScenarioTest` (38 tests) with `-e coverage true` on a temporary emulator
+  (API 31), from the same classes.
+
+  | Tests | Lines | Branches |
+  |---|---|---|
+  | Unit only | 8,348 of 12,179 (68.5 %) | 2,772 of 4,723 (58.7 %) |
+  | Emulator only | 5,672 of 12,179 (46.6 %) | 1,586 of 4,723 (33.6 %) |
+  | **Merged** | **9,853 of 12,179 (80.9 %)** | **3,196 of 4,723 (67.7 %)** |
+
+  What the emulator tests add most (lines, unit only → merged): `mobi/ui/actions` 285 → 810 of 1,440,
+  `mobi/ui/overview` 380 → 653 of 810, `mobi/ui/data` 0 → 263 of 701, `common/database/dao` 3 → 185 of 605,
+  `common/service` 0 → 108 of 189, `common/comm/link` 0 → 27 of 102. Still low: `mobi/ui/data` (history and
+  notification screens), `common/database/dao` (Room code), `common/comm/link` (the real BLE link, which the
+  emulator replaces), and the debug, sound and pump info screens in `mobi/ui/actions`. Codecov merges the `unit` and
+  `instrumented` uploads the same way, so it should show about 81 %; it can differ a little, because CI runs the
+  scenarios in parts with retries and the unit job uses `-Pcoverage`. Not yet seen on Codecov.
 - **Run time and test JVMs (2026-12-18):** each test JVM starts Robolectric once, about 20 s alone, but 50 to 85 s
   when all JVMs start it at the same time. Measured on 12 cores, tests already compiled, two runs each: the default
   of 6 JVMs 271 s and 268 s, 2 JVMs 211 s and 209 s, 1 JVM 213 s and 200 s (about 57 s of each is Gradle with no
@@ -428,13 +603,19 @@ Robolectric (see group 2 below); no emulator. Coverage from
   `maint/TandemPumpRemovalTest`, `history/HistoryPostProcessorTest`, `history/HistoryRetrieverMoreTest`,
   `ui/TandemUICommunicationTest`, `ui/CoreCartridgeActionsModelUnitTest` (the main file already has a class named
   `CoreCartridgeActionsModelTest`), and 3 tests more in `HistoryRetrieverTest`.
-- **`common.database` package:** 333 of 993 lines; 342 of 358 without the Room generated `*_Impl` classes (50 before).
-  Mocks only, as the user chose: `data/TandemHistoryConverterTest` (18 tests; 125 of 132 lines), `data/DbDataHandlerTest`
-  (23; 123 of 127), `cleanup/PumpDbCleanupTest` (6; 18 of 18), `TandemPumpDatabaseTest` (4; 27 of 28, with
-  `Room.databaseBuilder` as a static mock). The DAOs and the `*_Impl` classes need a real Room database (Robolectric
-  or an instrumented test); not done. The CI coverage report does not leave `*_Impl` out
-  (`buildSrc/.../jacoco-aggregation.gradle.kts`), so they count on Codecov. Not covered either: the private
-  `TandemHistoryConverter.printElement`, which nothing calls (dead code, not removed).
+- **`common.database` package (updated 2026-12-21):** 342 of 993 lines; 342 of 349 without the Room generated
+  `*_Impl` classes (50 before 2026-12-17). Measured with the package's own tests only (62 tests, 0 failures), so the
+  package does not depend on other tests for its coverage. Mocks only, no database, as the user chose:
+  `data/TandemHistoryConverterTest` (18 tests; 125 of 132 lines), `data/DbDataHandlerTest` (23; all lines),
+  `cleanup/PumpDbCleanupTest` (6; all), `TandemPumpDatabaseTest` (4, with `Room.databaseBuilder` as a static mock).
+  Added 2026-12-21: `dao/TandemDaoTest` (4; each DAO and the database class made with its real constructor and real
+  calls for methods with a body, the Room queries stubbed), `data/dto/TandemHistoryRecordDtoTest` (2),
+  `data/dto/TandemQualifyingEventDtoTest` (2), `data/defs/DatabaseDefsTest` (3). The DAOs have only abstract queries
+  now; a DAO method with a body added later is tested in `TandemDaoTest` in the same way.
+  - **Not covered:** the private `TandemHistoryConverter.printElement` (7 lines), which nothing calls; kept on
+    purpose (user, 2026-12-21). The `*_Impl` classes and the auto-migrations (644 lines) run only with a real Room
+    database (Robolectric or an instrumented test); not done. The CI coverage report does not leave `*_Impl` out
+    (`buildSrc/.../jacoco-aggregation.gradle.kts`), so they count on Codecov.
 - **Not covered, on purpose:** the connect timeouts of `TandemPumpCommunicationManager` (30 s, 60 s, 180 s) and the
   watchdog of `HistoryRetriever`; they read the clock and sleep directly, so a test would wait that long. The
   pumpX2 link (`PumpX2TandemLink`, see T2).
@@ -528,7 +709,8 @@ Not bugs, or open:
 #### What has no tests yet (2026-12-18)
 
 Unit coverage of `:pump:tandem` on 2026-12-18: 3,485 of 11,517 lines (30 %). The 8,032 lines not covered, in four
-groups:
+groups (the numbers of 2026-12-28 are in "Unit tests and coverage" above: unit 68.5 %, merged with the emulator
+tests 80.9 %):
 
 1. **Driver logic (about 1,200 lines). Done 2026-12-18, except `TandemProfileManagement`.** Unit tests with a mocked
    `TandemPumpCommunicationManager` (real pumpX2 answers).
@@ -537,7 +719,9 @@ groups:
      cannot be reached (the communication manager matches answers by their opcode); if one came, some casts (as in
      `getTime`) would throw.
    - `TandemProfileManagement` 1 of 355. **Left out on purpose** (the user, 2026-12-18): it will still be extended,
-     tests now would have to be written again.
+     tests now would have to be written again. **Tests added 2026-12-28**, after the new profile write: 102 tests in
+     `TandemProfileManagementSetupTest` and `TandemProfileManagementWriteTest` (see "Profile write with two AAPS
+     profiles"). Coverage 581 of 686 lines; without `sendBasalProfileOld` (69 lines, to be removed) 581 of 617 (94 %).
    - `TandemPumpConnectionManager` 0 → 89 of 89, `TandemPumpUtil` 33 → 118 of 136, `TandemPumpStatus` 110 of 110.
    - `TandemMobiPumpPlugin` 476 → 797 of 815 (`TandemMobiPumpPluginMoreTest`, and the 20 tests of
      `TandemMobiPumpPluginTest` that did not run before, see the trap above).
@@ -569,15 +753,135 @@ groups:
 3. **Android and BLE (about 350 lines).** `TandemService` 0 of 189, `PumpX2TandemLink` 0 of 61 and its factory (T2
    exception), `di` 0 of 12. Need an Android runtime or the radio; the scenarios run the service on CircleCI. No unit
    tests planned.
-4. **Room generated code (about 650 lines).** The DAO `*_Impl` classes (539) and the database classes. Need a real
-   Room database; not done (the user chose mocks only). Counted on Codecov (`*_Impl` is not excluded).
+4. **Room generated code (644 lines, checked 2026-12-21).** The DAO `*_Impl` classes (536), `TandemPumpDatabase_Impl`
+   (102) and the two auto-migrations (6). Need a real Room database; not done (the user chose mocks only). Counted on
+   Codecov (`*_Impl` is not excluded).
 
 Small gaps (about 120 lines): done 2026-12-18 with group 1. Left: about 20 lines in classes with only a constructor
 or getters (`PumpStateX2`, `PumpConfigurationDto`, `PumpProfileDto`, the response DTOs with no logic).
 
-### Profile write that fails halfway (list item 3, 2026-12-14)
+### Profile write with two AAPS profiles (old list item 1, done 2026-12-28, not committed)
 
-How the write works now (`TandemPumpConnector.sendBasalProfile`): it changes the active profile (slot 0) in place. It
+This is fix A of "Profile write that fails halfway" below, written by the user. Code:
+`common/driver/connector/helpers/TandemProfileManagement.kt` (moved from `connector/`). The old write is still there
+as `sendBasalProfileOld`, to be removed later. Logging is still at error level, to be changed to debug or info later.
+
+- **The idea:** AAPS keeps two profiles of its own on the pump, "AAPS A" and "AAPS B" (`PROFILE_A_NAME`,
+  `PROFILE_B_NAME`). A write always goes to the one that is not active (the target). Only when the target was
+  written and read back correctly does AAPS make it active (`SetActiveIDPRequest`). A failure at any step leaves the
+  old profile active, so the pump never runs a half profile. The user's own profiles are kept.
+- **Setup (`readPumpProfilesStatusAndSetupPumpIfNeeded`), at each AAPS start:**
+    - Reads `ProfileStatusRequest` and the settings of each profile. Note: `ProfileStatusResponse.getIdpSlotIds()`
+      gives only `numberOfProfiles` entries, not 6. Loops that went to 6 crashed (`IndexOutOfBoundsException`);
+      fixed 2026-12-28 (`indices` and `getOrNull`).
+    - A second "AAPS A" or "AAPS B" is renamed to `IdpId_<id>`.
+    - When an AAPS profile is missing, it is made (`CreateIDPRequest`, with segment 0 of the new profile). With no
+      profile on the pump, "AAPS A" is made and active, "AAPS B" is the target. With one profile (the pump's
+      default), it is renamed to "AAPS A", "AAPS B" is made and is the target; the old profile stays active until
+      the first write (on purpose, the user).
+    - After the setup both AAPS profiles are always on the pump, and the target is the one that is not active.
+    - Profiles cannot change while AAPS runs (no edit on the Mobi, ControlX2 cannot run with AAPS). A change made
+      outside AAPS is fixed at the next start. Later writes only read the status.
+- **Write (`sendBasalProfile` → `writeBasalProfileInternal`):**
+    1. A Mobi only. More than 16 segments: `TandemBasalProfileError` and failure. `validateProfileSegments`: the
+       first segment at 0, the segments in order, not empty.
+    2. Setup (see above), then read the target (`getBasalProfileInternalBySlotIndex`).
+    3. `updateTargetProfileSettings`: `SetIDPSettingsRequest` for the DIA (`CHANGE_INSULIN_DURATION`, from the AAPS
+       profile, default 5 h in `TandemDataConverter`, in minutes) and carb entry off (`CHANGE_CARB_ENTRY`), only
+       when they differ. A refused change stops the write.
+    4. The old segments of the target are deleted (not when the setup has just made the target: then segment 0
+       came with `CreateIDPRequest`). Segment 0 is changed with `MODIFY_SEGMENT_ID`, the others are made with
+       `CREATE_SEGMENT`, always with segment index 0: the pump adds it at the end (an index 1..x forces the
+       position and gives an error when it is wrong; the user).
+    5. Read-back: `validateInactiveProfile` (the target is still not active, DIA and carb entry are right) and
+       `verifyBasalProfile` (each segment compared with what was sent).
+    6. `switchToTargetProfileAndCheck`: `SetActiveIDPRequest`, then slot 0 must be the target.
+- **Tests (2026-12-28)**, with a shared fake pump `FakeProfilePump` (marked UNVERIFIED: its rules come from the
+  emulator and from the user, not from a capture of the real pump). It answers all profile requests, keeps the
+  emulator's segment rules (CREATE with index 0 adds at the end, 16 at most, no two segments with the same start,
+  the last segment cannot be deleted, slot and idpId must match) and has faults: no answer, an answer lost after the
+  pump did the work, a refusal (also after N requests), a basal stored with an offset, settings answered OK but not
+  changed, no answer to the status read after a switch. Added later the same day: no answer after N requests, a
+  switch answered OK but not done, a segment delete answered OK but not done, a segment answer with the wrong index,
+  and a profile made active outside AAPS.
+    - `TandemProfileManagementSetupTest` (38, then 59): all setup cases (0 to 6 profiles, duplicates, AAPS profiles missing
+      or active, changes made outside AAPS found at the next start, failures during the setup). The 20 added: every
+      branch of the setup for 2 and for 3 or more profiles (AAPS A or B missing, one or two of each, active or not),
+      the fallback when no AAPS profile is active, and a refused rename, create or status read in each branch. The
+      last one added: no AAPS A and two AAPS B, the pump refuses the rename of the second AAPS B.
+    - `TandemProfileManagementWriteTest` (32, then 43): normal writes (A and B in turn, user profiles not touched, extra
+      segments deleted, 16 segments), new profiles (segment 0 not written again), settings, the checks before a
+      write, failures during the write (the old profile stays active and the next write is complete), the switch
+      refused or its answer lost. The 8 added: no answer to the first status read, the carb entry change refused
+      after the DIA change, a segment start after 23:59, a switch answered OK but not done (the next write switches),
+      no answer to the settings read of the target, a segment answer with the wrong index, deletes answered OK but not
+      done (the read-back finds the segment count), no answer to the status read of the read-back. The 3 added
+      last: a target in slot 3, 4 and 5 (AAPS profiles after three or more user profiles; all writes and the switch
+      go to that slot, the user profiles do not change).
+    - Two old tests changed to match the user's code: `TandemPumpConnectorTest` (stub of `sendBasalProfile`) and
+      `TandemMobiPumpPluginMoreTest` (the "Status Refresh (Mobi QE)" read).
+    - Result: `:pump:tandem:testDebugUnitTest` 938 tests, 0 failures, 1 skipped. With the 28 added tests: the two
+      classes 98 tests, 0 failures. With the last 4 tests: 102 tests, 0 failures; the whole module 970 tests,
+      0 failures, 1 skipped.
+    - **Coverage of `TandemProfileManagement` (2026-12-28):** 581 of 686 lines, 378 of 523 branches. Without
+      `sendBasalProfileOld`: 581 of 617 lines (94 %), was 514 (83 %). Not covered, about 36 lines:
+        - The checks in `validateInactiveProfile` and `verifyBasalProfile` that `getPumpProfileDto` already makes
+          (no status, wrong settings id, missing or wrong segment): they cannot fail after a read that passed.
+        - "Unexpected response" after each request (a cast): the communication manager matches answers by opcode.
+        - An invalid slot index in `getPumpProfileDto`, and "too many segments" in `validateProfileSegments`
+          (`sendBasalProfile` stops such a profile before).
+        - Getters that nothing calls (the injected objects, `getIdpStatusId`); `getActiveBasalProfile` (the connector
+          tests mock this class).
+- **Open points (small, from the review):**
+    - The DIA is not checked against the pump's range (thought to be 2 to 8 h, not checked on the Mobi).
+    - The carb ratio is sent ×1000 with no rounding to a pump step. If the pump rounds it, the exact compare in
+      `verifyBasalProfile` fails and no write can succeed. Check on the real pump (R25).
+    - The `profile` parameter of `verifyBasalProfile` is not used.
+    - `TandemDataConverter` makes a new segment only where the basal changes (older code); a change of only carb
+      ratio, target or ISF does not make a segment.
+- **Emulator (2026-12-28, not committed):** `TandemPumpEmulator` did not answer `RenameIDPRequest`,
+  `DeleteIDPRequest`, `SetActiveIDPRequest` and `SetIDPSettingsRequest` (BAD_OPCODE). Now it does, with the rules of
+  `FakeProfilePump`, all marked UNVERIFIED:
+    - Rename: an unknown id is refused (status 1).
+    - Delete: the active profile and an unknown id are refused.
+    - Set active: the profile goes to slot 0; an unknown id is refused.
+    - Settings: DIA or carb entry; refused when the id is not the one in the slot of the request (as for a segment).
+    - Create: refused after 6 profiles (`MAX_PROFILES`).
+    - The slot order is in one place now (`profileSlots`). All four requests are `EmulatedCommand.BASAL_PROFILE`, so
+      the profile faults of a test hit them too.
+    - `TandemPumpEmulatorTest`: 8 new tests; emulator tests 40, 0 failures.
+- **Scenarios (2026-12-28, temporary emulator `citest_local`, FAST):** `TandemScenarioTest` OK, 38 tests (932 s):
+  34 PASS, 3 skipped by assumption (the two extended bolus tests and `appKilledDuringABolus`, as before),
+  `aSuspendOnThePumpIsRecorded` ignored. No RetryRule, no crash, no "no answer known" from the emulator. The log has
+  the new requests (create, rename, settings, set active), so the pairing ran the setup and the writes switched
+  profiles. The test profile is flat, so a write is one segment; `aProfileWhoseAnswerIsLostIsKnown` passes. The
+  restart pair and `TandemUiTest` were not run.
+- **Real pump:** tested by the user, 2026-12-28 (R25).
+- **Full test run before the check-in (2026-12-28, after the user's last changes in `TandemProfileManagement`,
+  `HistoryRetriever`, `HistoryPostProcessor` and `TandemMobiPluginVersion`):**
+    - JVM: `:pump:tandem` 938 tests, 0 failures, 1 skipped; `:pump:tandem:emulator` 40 tests, 0 failures.
+    - Temporary emulator `citest_local` (API 31, FAST), new build:
+        - `TandemScenarioTest` OK, 38 tests (903 s): 34 PASS, 3 skipped by assumption (the two extended bolus tests and
+          `appKilledDuringABolus` in a normal run), `aSuspendOnThePumpIsRecorded` ignored.
+        - Restart pair (`appKilledDuringABolus`, `killRestart 1` and `2`): both OK (38 s, 43 s).
+        - `TandemUiTest` OK (389 s).
+        - Logcat of all runs: no RetryRule, no crash, no "no answer known" from the emulator.
+    - Full CI JVM suite (`testFullDebugUnitTest testDebugUnitTest jvmTest testAndroidHostTest :desktop:shell:test`,
+      `--continue`, 53 min): BUILD FAILED with two failures, none in Tandem code. About 14,000 tests ran in 54 modules
+      (some modules came from the build cache), 1 failure, 8 skipped.
+        - `:plugins:sync:compileAndroidHostTest`: `LoadBgWorkerTest` does not compile ("No value passed for parameter
+          `legacyBgRetriever`"). It comes from the local NS patch, which is never committed; so the `:plugins:sync`
+          host tests did not run in this suite.
+        - `:pump:dana:danars:emulator`: `EmulatorBleTransportTest.deferredPairingKeyIsDroppedWhenTheConnectionEndedFirst`
+          (expected 1 message, got 2). Nothing under `pump/dana` was changed; the class run alone passes (9 of 9), so
+          it was a timing failure under the load of the full run.
+
+### Profile write that fails halfway (list item 1, 2026-12-14)
+
+**Fixed 2026-12-28 with fix A, see "Profile write with two AAPS profiles" above.** The text below is the state
+before that fix.
+
+How the write worked before (`TandemPumpConnector.sendBasalProfile`): it changes the active profile (slot 0) in place. It
 deletes segments n..1 one by one, changes segment 0 (`MODIFY_SEGMENT_ID`), then creates segments 1..m. On any failure
 it stops and returns failure. The pump then runs what is left: in the worst case (a failure right after the deletes)
 only segment 0, whose rate runs all day, until AAPS writes again (the keep alive worker, about 5 minutes later).
@@ -609,9 +913,9 @@ Possible fixes (not done):
 ### Other safety points (from the review, not each checked)
 
 - A new TBR whose answer is lost (fixed 2026-12-15, not yet tested on the real pump): the driver read the pump with
-  `TempRateRequest`, which has no `tempRateId`, so AAPS got the TBR only from the history 10 to 15 minutes later
-  (IOB too low for a high TBR in that time). A temporary id was not used: the history is too late for it, and a cancel
-  or a new TBR can come in between. Now `retrieveTemporaryBasal` reads `TempRateStatusRequest` (opCode 30), which
+  `TempRateRequest`, which has no `tempRateId`, so AAPS got the TBR only from the history, then thought to be 10 to
+  15 minutes later (IOB too low for a high TBR in that time; since 2026-12-21 it is up to 5 minutes, see "History read
+  from the wrong end"). A temporary id was not used: a cancel or a new TBR can come in before the history read. Now `retrieveTemporaryBasal` reads `TempRateStatusRequest` (opCode 30), which
   gives the running TBR with its `tempRateId`. Checked on a real Mobi (2026-12-15): it answers, and its id is the one
   of `SetTempRateResponse` (13404 in both, log of 17:35 and 17:46); the duration is in seconds (1800), the start is
   pump time as in the history. Captured bytes: {1, 92,52, 125, -27,-23,-89,35, -109,-53,7,0, 8,7,0,0}. After a lost
@@ -633,12 +937,13 @@ Possible fixes (not done):
   with the history read): failed without the fix (`expected: SUPERBOLUS, but was: NORMAL`), passes with it.
   Left as it is (decided 2026-12-15):
   - A TBR the pump runs and AAPS does not know (set outside AAPS) is kept only in the driver until the history adds it,
-    10 to 15 minutes later. The user: this does not happen in real use.
+    at the next history read (up to 5 minutes; it was 10 to 15 before the fix of 2026-12-21). The user: this does not happen in real use.
   - A TBR stopped outside AAPS is stopped in AAPS at the next status read (`checkTempBasalAgainstPump`), up to 5
     minutes late. That sets `endId`, after which the exact end in the history is ignored.
   - The batch is logged as JSON at error level on purpose, while testing.
-  The emulator writes its history at once, a real Mobi 5 to 10 minutes later. The scenario only checks what the
-  driver does with the record, not when it comes.
+  The emulator writes its history at once, as a real Mobi does (the "5 to 10 minutes later" of 2026-12-15 was the
+  driver bug, see "History read from the wrong end"). The scenario only checks what the driver does with the record,
+  not when it comes.
 - Bolus paths that end in `settleBolus` (code of 2026-12-13, scenarios added 2026-12-15, not yet tested on the real
   pump). Four Tandem-only scenarios, all PASS on the first run, each fault seen firing in the log:
   `aBolusWhoseStatusAnswersAreLostIsFoundByItsId` (no `CurrentBolusStatusRequest` answer for 35 s: the driver stops
@@ -758,7 +1063,7 @@ Codes: PASS, FAIL, SKIP (the test does not apply). The run had 27 tests.
 | aTempBasalCancelWhoseCheckIsLostTooIsKnownAfterAStatusRead | PASS (after the status read TBR check, 2026-12-15) | failed before: no status read asked the pump |
 | aDeadPumpCanBeRemoved | PASS (after the D9 fix, 2026-12-13) | the adapter waits 60 s for the removal now (was 10 s): the removal tries the queue first |
 | aBolusThePumpStopsCountsWhatItGave | PASS (after the bolus fix, 2026-12-13) | reported as not given: 0.5 U of 2.0 U |
-| aSuspendInControlX2IsRecorded (Tandem only) | IGNORED (2026-12-15, so CI is not red; was FAIL) | driver: a stop made in ControlX2 is not recorded (8); list item 1 |
+| aSuspendInControlX2IsRecorded (Tandem only) | PASS (2026-12-22, after the suspend and resume fix; was IGNORED from 2026-12-15, before that FAIL) | driver: a stop made in ControlX2 was not recorded (8); old list item 1 |
 | anEmptyReservoirRaisesAnAlarm | PASS (after the alarm fix, 2026-12-13) | through the ALARM qualifying event, not the 5 minute read |
 | anOcclusionRaisesAnAlarm | PASS (after the alarm fix, 2026-12-13) | through the ALARM qualifying event, not the 5 minute read |
 | fullRun | PASS (after E1 fix, 2026-12-10) | |
@@ -934,6 +1239,8 @@ alone after the change below.
    Not checked in the code yet. Sources the driver could use: `HomeScreenMirrorResponse.basalStatusIconId` (4 =
    SUSPEND), and the history records `PumpingSuspendedHistoryLog` / `PumpingResumedHistoryLog`, which
    `HistoryPostProcessor` ignores now.
+   - 2026-12-22: the history records are now used (the user, not committed). See "Suspend and resume from the
+     history". `aSuspendInControlX2IsRecorded` is still ignored and has not been run with the change.
 
 Proposed order (not agreed yet): fix 3 first (safety, stands alone), then 2, then 1. Each fix: the failing scenario first,
 then the fix, then a test on the real pump, then a commit.

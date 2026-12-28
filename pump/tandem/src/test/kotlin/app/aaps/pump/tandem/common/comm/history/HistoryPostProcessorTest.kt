@@ -6,7 +6,9 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.PumpSync.TemporaryBasalType.PUMP_SUSPEND
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
@@ -41,6 +43,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -91,7 +94,7 @@ class HistoryPostProcessorTest {
         sut.setupHistoryPostProcessor(debugHistory = true)
     }
 
-    private fun process(vararg logs: HistoryLog) = sut.postProcessHistory(logs.toMutableList())
+    private suspend fun process(vararg logs: HistoryLog) = sut.postProcessHistory(logs.toMutableList())
 
     private fun timeOf(pumpTimeSec: Long): Long = Dates.fromJan12008EpochSecondsToDate(pumpTimeSec).toEpochMilli()
 
@@ -103,6 +106,18 @@ class HistoryPostProcessorTest {
 
     private fun tbrEnd(seq: Long, tempRateId: Int, timeLeftMs: Long, time: Long = START_TIME + 600) =
         TempRateCompletedHistoryLog(time, seq, 8, tempRateId, timeLeftMs)
+
+    private fun suspendDbId(seq: Long) = TandemPumpUtil.SUSPEND_PREFIX + seq
+
+    private fun suspendLog(seq: Long, time: Long = START_TIME) = PumpingSuspendedHistoryLog(time, seq, 0, 0, 1, 0)
+
+    private fun resumeLog(seq: Long, time: Long = START_TIME + 600) = PumpingResumedHistoryLog(time, seq, 0, 0)
+
+    /** A record as the driver stored it in its own database in an earlier history read. */
+    private fun storedEntity(log: HistoryLog, typeId: Int) = TandemHistoryRecordEntity(
+        sequenceId = log.sequenceNum, pumpSerial = SERIAL.toInt(), typeId = typeId,
+        pumpTime = log.pumpTimeSecInstant.toEpochMilli(), payload = log.cargo, createdAt = 0, updatedAt = 0
+    )
 
     private fun bolus(seq: Long, bolusId: Int, insulin: Float, time: Long = START_TIME) =
         BolusCompletedHistoryLog(time, seq, 3, bolusId, 0f, insulin, insulin)
@@ -178,6 +193,54 @@ class HistoryPostProcessorTest {
     }
 
     @Test
+    fun `a TBR stopped early takes its length from the time left first`(): Unit = runBlocking {
+        // The time left says 10 min ran; the pump times say 7 min 30 s
+        process(
+            tbrStart(seq = 10, tempRateId = 7, durationMs = 30 * 60_000f),
+            tbrEnd(seq = 11, tempRateId = 7, timeLeftMs = 20 * 60_000L, time = START_TIME + 450)
+        )
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(10 * 60_000L), eq(false), isNull(), eq(tbrDbId(7)), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `a TBR stopped before its time left changed takes its length from the pump times`(): Unit = runBlocking {
+        // The pump updates the time left about once a minute: a TBR stopped after 45 s still has all its time left
+        process(
+            tbrStart(seq = 10, tempRateId = 7, durationMs = 30 * 60_000f),
+            tbrEnd(seq = 11, tempRateId = 7, timeLeftMs = 30 * 60_000L, time = START_TIME + 45)
+        )
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(45_000L), eq(false), isNull(), eq(tbrDbId(7)), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `a TBR stopped in the same pump second keeps its full duration and does not give 0`(): Unit = runBlocking {
+        // AAPS refuses a temp basal of 0 ms (TB requires duration > 0), so 0 must never reach PumpSync
+        process(
+            tbrStart(seq = 10, tempRateId = 7, durationMs = 30 * 60_000f),
+            tbrEnd(seq = 11, tempRateId = 7, timeLeftMs = 30 * 60_000L, time = START_TIME)
+        )
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(30 * 60_000L), eq(false), isNull(), eq(tbrDbId(7)), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `a TBR whose pump times go back keeps its full duration`(): Unit = runBlocking {
+        // The pump clock was set back (time zone or summer time) between the start and the stop
+        process(
+            tbrStart(seq = 10, tempRateId = 7, durationMs = 30 * 60_000f),
+            tbrEnd(seq = 11, tempRateId = 7, timeLeftMs = 30 * 60_000L, time = START_TIME - 3600)
+        )
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(30 * 60_000L), eq(false), isNull(), eq(tbrDbId(7)), any(), any())
+        Unit
+    }
+
+    @Test
     fun `a TBR that ran out is sent with its full duration`(): Unit = runBlocking {
         process(
             tbrStart(seq = 10, tempRateId = 7, durationMs = 30 * 60_000f),
@@ -208,7 +271,7 @@ class HistoryPostProcessorTest {
             tbrEnd(seq = 11, tempRateId = 7, timeLeftMs = 0L),
             tbrStart(seq = 12, tempRateId = 8, percent = 50f),
             // missing records between 12 and 20 are only logged
-            tbrEnd(seq = 20, tempRateId = 8, timeLeftMs = 5 * 60_000L)
+            tbrEnd(seq = 20, tempRateId = 8, timeLeftMs = 5 * 60_000L, time = START_TIME + 25 * 60)
         )
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(any(), argThat { cU == 150.0 }, any(), any(), isNull(), eq(tbrDbId(7)), any(), any())
@@ -226,7 +289,7 @@ class HistoryPostProcessorTest {
         )
         whenever(dbDataHandler.getTbrStartRecord(9)).thenReturn(stored)
 
-        process(tbrEnd(seq = 11, tempRateId = 9, timeLeftMs = 15 * 60_000L))
+        process(tbrEnd(seq = 11, tempRateId = 9, timeLeftMs = 15 * 60_000L, time = START_TIME + 45 * 60))
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             eq(timeOf(START_TIME)), argThat { cU == 120.0 }, eq(45 * 60_000L), eq(false), isNull(), eq(tbrDbId(9)), any(), any()
@@ -359,20 +422,129 @@ class HistoryPostProcessorTest {
         assertThat(sut.findSiteChangeNearestToHistory(1_000_000L, null)).isNull()
     }
 
-    // Other records
+    // Suspend and resume
 
     @Test
-    fun `suspend and resume records are not sent to PumpSync yet`() {
-        process(
-            PumpingSuspendedHistoryLog(START_TIME, 30, 0, 0, 1, 0),
-            PumpingResumedHistoryLog(START_TIME + 600, 31, 0, 0)
-        )
+    fun `a suspend and its resume in one read are one PUMP_SUSPEND record with the time between them`(): Unit = runBlocking {
+        process(suspendLog(seq = 30), resumeLog(seq = 31, time = START_TIME + 600))
 
-        verifyNoInteractions(pumpSync)
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            eq(timeOf(START_TIME)), argThat { cU == 0.0 }, eq(600_000L), eq(true), eq(PUMP_SUSPEND), eq(suspendDbId(30)),
+            eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString())
+        )
+        verify(dbDataHandler, never()).getPreviousSuspendResumeRecord(any())
+        Unit
     }
 
     @Test
-    fun `records of other types are ignored`() {
+    fun `a suspend whose resume has an earlier pump time is stored for 1 minute`(): Unit = runBlocking {
+        // The pump clock was set back between the suspend and the resume
+        process(suspendLog(seq = 30), resumeLog(seq = 31, time = START_TIME - 3600))
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(60_000L), eq(true), eq(PUMP_SUSPEND), eq(suspendDbId(30)), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `a suspend and resume in the same pump second are stored for 1 minute, not 0`(): Unit = runBlocking {
+        process(suspendLog(seq = 30), resumeLog(seq = 31, time = START_TIME))
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(60_000L), eq(true), eq(PUMP_SUSPEND), eq(suspendDbId(30)), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `a suspend with no resume yet is stored for 80 hours`(): Unit = runBlocking {
+        process(suspendLog(seq = 30))
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            eq(timeOf(START_TIME)), argThat { cU == 0.0 }, eq(T.hours(80).msecs()), eq(true), eq(PUMP_SUSPEND), eq(suspendDbId(30)), any(), any()
+        )
+        Unit
+    }
+
+    @Test
+    fun `a resume whose suspend is only in the database ends that suspend record`(): Unit = runBlocking {
+        // The suspend came in an earlier read and was stored for 80 hours; the same id now gets the real length
+        whenever(dbDataHandler.getPreviousSuspendResumeRecord(31)).thenReturn(storedEntity(suspendLog(seq = 30), DbDataHandler.PUMPING_SUSPENDED_TYPE_ID))
+
+        process(resumeLog(seq = 31, time = START_TIME + 900))
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            eq(timeOf(START_TIME)), argThat { cU == 0.0 }, eq(900_000L), eq(true), eq(PUMP_SUSPEND), eq(suspendDbId(30)), any(), any()
+        )
+        Unit
+    }
+
+    @Test
+    fun `a resume whose previous record in the database is a resume is skipped`(): Unit = runBlocking {
+        whenever(dbDataHandler.getPreviousSuspendResumeRecord(41))
+            .thenReturn(storedEntity(resumeLog(seq = 31), DbDataHandler.PUMPING_RESUMED_TYPE_ID))
+
+        process(resumeLog(seq = 41, time = START_TIME + 900))
+
+        verify(pumpSync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `a resume with no suspend in the history or the database is skipped`(): Unit = runBlocking {
+        whenever(dbDataHandler.getPreviousSuspendResumeRecord(31)).thenReturn(null)
+
+        process(resumeLog(seq = 31))
+
+        verify(dbDataHandler).getPreviousSuspendResumeRecord(31)
+        verify(pumpSync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `a resume with no suspend found is not paired with a later suspend`(): Unit = runBlocking {
+        // First read after pairing: the suspend of resume 31 is older than the read, and a new suspend 40 still runs
+        whenever(dbDataHandler.getPreviousSuspendResumeRecord(31)).thenReturn(null)
+
+        process(resumeLog(seq = 31, time = START_TIME + 600), suspendLog(seq = 40, time = START_TIME + 3600))
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            eq(timeOf(START_TIME + 3600)), any(), eq(T.hours(80).msecs()), eq(true), eq(PUMP_SUSPEND), eq(suspendDbId(40)), any(), any()
+        )
+        verify(pumpSync, times(1)).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `two suspends in one read are two records, and the last one with no resume is open`(): Unit = runBlocking {
+        process(
+            resumeLog(seq = 31, time = START_TIME + 600),
+            suspendLog(seq = 30),
+            suspendLog(seq = 40, time = START_TIME + 3600),
+            resumeLog(seq = 41, time = START_TIME + 4200),
+            suspendLog(seq = 50, time = START_TIME + 7200)
+        )
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(600_000L), any(), eq(PUMP_SUSPEND), eq(suspendDbId(30)), any(), any())
+        verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), eq(600_000L), any(), eq(PUMP_SUSPEND), eq(suspendDbId(40)), any(), any())
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            eq(timeOf(START_TIME + 7200)), any(), eq(T.hours(80).msecs()), any(), eq(PUMP_SUSPEND), eq(suspendDbId(50)), any(), any()
+        )
+        verify(pumpSync, times(3)).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())
+        Unit
+    }
+
+    @Test
+    fun `the TBRs of a read are sent before its suspends`(): Unit = runBlocking {
+        process(suspendLog(seq = 30, time = START_TIME + 60), tbrStart(seq = 10, tempRateId = 7))
+
+        val order = inOrder(pumpSync)
+        order.verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), isNull(), eq(tbrDbId(7)), any(), any())
+        order.verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), eq(PUMP_SUSPEND), eq(suspendDbId(30)), any(), any())
+        Unit
+    }
+
+    // Other records
+
+    @Test
+    fun `records of other types are ignored`(): Unit = runBlocking {
         process(AlarmActivatedHistoryLog(START_TIME, 40, 1))
 
         verifyNoInteractions(pumpSync)

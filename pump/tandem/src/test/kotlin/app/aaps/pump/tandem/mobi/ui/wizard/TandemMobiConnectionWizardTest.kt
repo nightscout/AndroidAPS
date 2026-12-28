@@ -26,10 +26,8 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
-import org.junit.jupiter.api.Disabled
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -125,22 +123,20 @@ class TandemMobiConnectionWizardTest {
 
     // BLE check
 
-    // @Disabled("Some problem needs to be checked")
-    // @Ignore
-    // @Test
-    // fun `when Bluetooth is off the host shows the message and OK closes the wizard`() {
-    //     whenever(blePreCheck.checkBleReady()).thenReturn(BlePreCheckResult.BLE_NOT_ENABLED)
-    //     setContent()
-    //
-    //     waitForText(text(Rco.string.ble_not_enabled))
-    //     compose.onNodeWithText(text(R.string.tandem_wizard_intro_title)).assertDoesNotExist()
-    //
-    //     compose.onNodeWithText(text(Rco.string.ok)).performClick()
-    //     compose.waitForIdle()
-    //
-    //     assertThat(finishCount).isEqualTo(1)
-    //     verify(vm, never()).initializeBLEScanner(anyOrNull())
-    // }
+    @Test
+    fun `when Bluetooth is off the host shows the message and OK closes the wizard`() {
+        whenever(blePreCheck.checkBleReady()).thenReturn(BlePreCheckResult.BLE_NOT_ENABLED)
+        setContent()
+
+        waitForText(text(Rco.string.ble_not_enabled))
+        compose.onNodeWithText(text(R.string.tandem_wizard_intro_title)).assertDoesNotExist()
+
+        compose.onNodeWithText(text(Rco.string.ok)).performClick()
+        compose.waitForIdle()
+
+        assertThat(finishCount).isEqualTo(1)
+        verify(vm, never()).initializeBLEScanner(anyOrNull())
+    }
 
     @Test
     fun `when Bluetooth is ready the host sets up the scanner and shows the introduction`() {

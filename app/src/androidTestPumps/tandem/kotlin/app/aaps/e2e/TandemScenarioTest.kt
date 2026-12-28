@@ -60,7 +60,6 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
         return scenario.readStatus()
     }
 
-    @Ignore("Fails until list item 1 of Tandem_Notes.md (the stop and start of the insulin recorded) is fixed")
     @Test
     fun aSuspendInControlX2IsRecorded() {
         scenario.bringUp()

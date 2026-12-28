@@ -49,6 +49,7 @@ import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlarmStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlertStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LoadStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TimeSinceResetRequest
 import com.jwoglom.pumpx2.pump.messages.response.controlStream.EnterChangeCartridgeModeStateStreamResponse
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,7 @@ fun ChangeCartridgeScreen(
     val activeInsulinLabel by coreCartridgeActionsModel.activeInsulinLabel.collectAsStateWithLifecycle()
 
     val pumpRunningState = ds.pumpRunningState.observeAsState()
+    val tempRateActive = ds.tempRateActive.observeAsState()
     val inChangeCartridgeMode = ds.inChangeCartridgeMode.observeAsState()
     val enterChangeCartridgeState = ds.enterChangeCartridgeState.observeAsState()
     val detectingCartridgeState = ds.detectingCartridgeState.observeAsState()
@@ -306,7 +308,14 @@ fun ChangeCartridgeScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = resourceHelper.gs(R.string.ca_before_stop_delivery, resourceHelper.gs(R.string.cc_action)),
+                    text = if (tempRateActive.value == true) {
+                        resourceHelper.gs(R.string.ca_before_stopping_stop_tbr)
+                    } else {
+                        resourceHelper.gs(
+                            R.string.ca_before_stop_delivery,
+                            resourceHelper.gs(R.string.cc_action)
+                        )
+                    },
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
@@ -368,7 +377,8 @@ fun ChangeCartridgeScreen(
                         SecondaryActionButton(
                             text = resourceHelper.gs(R.string.ca_btn_suspend_insulin),
                             onClick = { showSuspendDialog = true },
-                            enabled = !hasActiveNotifications,
+                            enabled = !hasActiveNotifications &&
+                                tempRateActive.value == false,
                             loading = isSuspending,
                             modifier = Modifier.weight(1f)
                         )
@@ -398,10 +408,13 @@ fun ChangeCartridgeScreen(
     )
 }
 
+// TempRateRequest: the stop insulin button depends on tempRateActive, so read it here and do not use
+// the value that another screen read before.
 val changeCartridgeScreenCommands = listOf(
     HomeScreenMirrorRequest(),
     TimeSinceResetRequest(),
-    LoadStatusRequest()
+    LoadStatusRequest(),
+    TempRateRequest()
 )
 
 // @Preview(showBackground = true)

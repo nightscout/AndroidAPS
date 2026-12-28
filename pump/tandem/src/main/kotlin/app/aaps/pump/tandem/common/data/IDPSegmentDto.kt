@@ -8,4 +8,5 @@ class IDPSegmentDto {
     var profileCarbRatio: Long = 0
     var profileTargetBG = 0
     var profileISF = 0
+    var profileInsulinDuration = 0
 }

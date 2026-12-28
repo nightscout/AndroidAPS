@@ -35,6 +35,7 @@ import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlarmStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlertStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LoadStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TimeSinceResetRequest
 import com.jwoglom.pumpx2.pump.messages.response.controlStream.DetectingCartridgeStateStreamResponse
 import com.jwoglom.pumpx2.pump.messages.response.controlStream.EnterChangeCartridgeModeStateStreamResponse
@@ -146,6 +147,48 @@ class ChangeCartridgeScreenTest {
     }
 
     @Test
+    fun `a running temp basal must be stopped first, so stop insulin is off and the screen says why`() {
+        ds.pumpRunningState.value = PumpRunningState.Running
+        ds.tempRateActive.value = true
+        setContent()
+
+        compose.onNodeWithText(text(R.string.ca_before_stopping_stop_tbr)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.ca_before_stop_delivery, text(R.string.cc_action))).assertDoesNotExist()
+        button(R.string.ca_btn_suspend_insulin).assertIsNotEnabled()
+        button(R.string.cc_btn_begin).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `when the temp basal ends, stop insulin is offered again`() {
+        ds.pumpRunningState.value = PumpRunningState.Running
+        ds.tempRateActive.value = true
+        setContent()
+        button(R.string.ca_btn_suspend_insulin).assertIsNotEnabled()
+
+        ds.tempRateActive.value = false
+
+        compose.onNodeWithText(text(R.string.ca_before_stop_delivery, text(R.string.cc_action))).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.ca_before_stopping_stop_tbr)).assertDoesNotExist()
+        button(R.string.ca_btn_suspend_insulin).assertIsEnabled()
+    }
+
+    @Test
+    fun `the screen reads the temp basal itself and does not keep an old value`() {
+        // An old value from another screen says that a temp basal runs. The pump says that none runs.
+        ds.pumpRunningState.value = PumpRunningState.Running
+        ds.tempRateActive.value = true
+        pump.onSend = { messages ->
+            if (messages.any { it is TempRateRequest }) ds.tempRateActive.value = false
+        }
+        setContent()
+
+        compose.waitUntil(5_000) { pump.count(TempRateRequest::class.java) >= 1 }
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.ca_before_stopping_stop_tbr)).assertDoesNotExist()
+        button(R.string.ca_btn_suspend_insulin).assertIsEnabled()
+    }
+
+    @Test
     fun `a stopped pump can begin, and no stop button is shown`() {
         ds.pumpRunningState.value = PumpRunningState.Suspended
         setContent()
@@ -185,6 +228,7 @@ class ChangeCartridgeScreenTest {
         assertThat(pump.count(AlarmStatusRequest::class.java)).isAtLeast(1)
         assertThat(pump.count(HomeScreenMirrorRequest::class.java)).isAtLeast(1)
         assertThat(pump.count(TimeSinceResetRequest::class.java)).isAtLeast(1)
+        assertThat(pump.count(TempRateRequest::class.java)).isAtLeast(1)
     }
 
     // Stop insulin

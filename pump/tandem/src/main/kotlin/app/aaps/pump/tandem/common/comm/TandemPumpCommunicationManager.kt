@@ -449,7 +449,7 @@ class TandemPumpCommunicationManager(
 
 
     override fun onQualifyingEvents(events: Set<QualifyingEvent>) {
-        aapsLogger.info(TAG, "QE: onReceiveQualifyingEvent: %s (creating AAPS event)", events)
+        aapsLogger.info(TAG, "QE: onReceiveQualifyingEvent: [${events.joinToString { it.name }}] (creating AAPS event)")
         // we store all qualifying events
         rxBus.send(EventHandleQualifyingEvent(events = events, dateTime = System.currentTimeMillis()))
 

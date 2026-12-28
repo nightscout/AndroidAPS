@@ -44,6 +44,14 @@ abstract class TandemHistoryRecordDao {
         typeIds: List<Int>
     ): List<TandemHistoryRecordEntity>
 
+    @Query(""" SELECT * FROM history_records  WHERE pumpSerial = :pumpSerial AND sequenceId < :sequenceId AND typeId IN (:typeIds)
+    ORDER BY sequenceId DESC LIMIT 1 """)
+    abstract suspend fun findPreviousHistoryRecordBlocking(
+        pumpSerial: Int,
+        sequenceId: Long,
+        typeIds: List<Int>
+    ): TandemHistoryRecordEntity?
+
     @Delete
     abstract fun delete(tandemHistoryRecordEntity: TandemHistoryRecordEntity): Completable
 
