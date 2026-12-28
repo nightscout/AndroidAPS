@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Güvenlik kilidini çıkarın. Pompayı vücudunuza takın. İğne düğmesine basın.</string>
     <string name="activating_pump">Pompa etkinleştiriliyor ve başlangıç bazal oranı ayarlanıyor. Lütfen bekleyin.</string>
     <string name="activating_complete">Yeni Patch etkinleştirildi. %.2f Ü kaldı.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Patch aktif ancak insülin iletimini durdurdu: %1$s. Nedeni bulun; örneğin, çok düşük girilmiş bir maksimum insülin ayarı söz konusu olabilir. Ardından Medtrum ekranında \"%2$s\" butonuna basın.</string>
     <string name="can_export_settings">Bu patch oturumunu daha sonra kurtarabilmek için ayarları dışa aktarabilirsiniz.</string>
     <string name="press_OK_to_return">Ana ekrana dönmek için <b>Tamam</b>\'a basın.</string>
     <string name="deactivate_sure">Mevcut patch\'i devre dışı bırakmak istediğinizden emin misiniz?</string>
