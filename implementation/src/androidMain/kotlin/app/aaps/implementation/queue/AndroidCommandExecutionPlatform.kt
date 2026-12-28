@@ -1,9 +1,11 @@
 package app.aaps.implementation.queue
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import app.aaps.core.utils.extensions.safeDisable
@@ -28,6 +30,8 @@ class AndroidCommandExecutionPlatform(
     private val context: Context
 ) : CommandExecutionPlatform {
 
+    private val adapter: BluetoothAdapter? get() = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager?)?.adapter
+
     override fun acquireWakeLock(tag: String, durationMs: Long): WakeLockHandle? {
         val wakeLock = (context.getSystemService(Context.POWER_SERVICE) as PowerManager?)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag)
@@ -44,6 +48,11 @@ class AndroidCommandExecutionPlatform(
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
 
+    override fun isBluetoothOff(): Boolean = adapter?.isEnabled == false
+
+    /** Android 13 took this away from apps, see [safeEnable]. */
+    override val canSwitchBluetoothOn: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+
     override val canRestartBluetooth: Boolean get() = true
 
     /**
@@ -52,7 +61,7 @@ class AndroidCommandExecutionPlatform(
      * are the same one second settles the executor used inline before.
      */
     override suspend fun restartBluetooth() {
-        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager?)?.adapter ?: return
+        val adapter = adapter ?: return
         adapter.safeDisable(0)
         delay(1000)
         adapter.safeEnable(0)

@@ -29,6 +29,10 @@ class DesktopCommandExecutionPlatform() : CommandExecutionPlatform {
 
     override fun hasBluetoothPermission(): Boolean = false
 
+    override fun isBluetoothOff(): Boolean = false
+
+    override val canSwitchBluetoothOn: Boolean = false
+
     override val canRestartBluetooth: Boolean = false
 
     override suspend fun restartBluetooth() = Unit
