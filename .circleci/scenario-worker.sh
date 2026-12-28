@@ -31,6 +31,8 @@ part_seconds() {
     # after that run.
     O5ScenarioTest) echo 1500 ;;
     DashScenarioTest) echo 1165 ;;
+    # Measured on CircleCI 43405 (2026-12-27): 1541 and 726 s.
+    Libre2ScenarioTest) echo 1130 ;;
     # Measured on CircleCI 42463 (2026-11-12): 709 and 584 s.
     DiaconnScenarioTest) echo 650 ;;
     # Measured on CircleCI 43097 (2026-12-15): 795 and 771 s.
