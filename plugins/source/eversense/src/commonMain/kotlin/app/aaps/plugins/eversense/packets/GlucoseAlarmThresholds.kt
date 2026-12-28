@@ -17,13 +17,22 @@ internal data class GlucoseAlarmThresholds(
     val high: Int,
     val lowRange: IntRange,
     val highRange: IntRange,
-    val highEnabled: Boolean
+    val highEnabled: Boolean,
+    val options365: AlarmOptions365? = null
 ) {
 
     fun accepts(newLow: Int, newHigh: Int): Boolean =
         (newLow == low || newLow in lowRange) && (newHigh == high || newHigh in highRange) && newLow < newHigh
 
     fun asStatus() = TransmitterAlarmState(deviceId, low, high, highEnabled)
+}
+
+internal data class AlarmOptions365(val doNotDisturb: Boolean, val highSnoozeMinutes: Int) {
+
+    companion object {
+
+        val highSnoozeChoices = 15..180 step 15
+    }
 }
 
 internal suspend fun EversenseLink.readAlarmStatus(is365: Boolean): TransmitterAlarmState? = try {
@@ -41,13 +50,15 @@ internal class Eversense365AlarmSettings : EversenseBasePacket(
 
     override fun parseResponse(): Response? {
         if (receivedData.size < 65) return null
-        return Response(read(63), read(60), read(47), read(49), receivedData[59].toInt() != 0)
+        val options = AlarmOptions365(doNotDisturb = receivedData[44].toInt() != 0, highSnoozeMinutes = receivedData[62].toInt())
+        return Response(read(63), read(60), read(47), read(49), receivedData[59].toInt() != 0, options)
     }
 
     private fun read(offset: Int) = BinaryFields.unsigned(receivedData, offset, 2).toInt()
 
-    data class Response(val low: Int, val high: Int, val targetLow: Int, val targetHigh: Int, val highEnabled: Boolean) :
-        EversenseBasePacket.Response()
+    data class Response(
+        val low: Int, val high: Int, val targetLow: Int, val targetHigh: Int, val highEnabled: Boolean, val options: AlarmOptions365
+    ) : EversenseBasePacket.Response()
 }
 
 internal class EversenseE3ReadAlarmRegister(register: EversenseE3Memory) : E3RegisterPacket(
@@ -92,7 +103,7 @@ internal suspend fun EversenseLink.readGlucoseAlarmThresholds(is365: Boolean): G
         val values = writePacket<Eversense365AlarmSettings.Response>(Eversense365AlarmSettings())
         return GlucoseAlarmThresholds(
             id, values.low, values.high, 55..minOf(115, values.targetLow - 1),
-            maxOf(125, values.targetHigh + 1)..350, values.highEnabled
+            maxOf(125, values.targetHigh + 1)..350, values.highEnabled, values.options
         )
     }
     suspend fun read(register: EversenseE3Memory) =
@@ -130,6 +141,27 @@ private class WriteHighAlarmEnabled(is365: Boolean, enabled: Boolean) : Eversens
     override fun parseResponse() = Response()
 
     class Response : EversenseBasePacket.Response()
+}
+
+private class WriteAlarmOption365(type: Byte, private val value: Int) : EversenseBasePacket(
+    PacketSpec.v2(Eversense365Packets.WriteCommandId, Eversense365Packets.WriteResponseId, type)
+) {
+
+    override fun getRequestData() = byteArrayOf(value.toByte())
+    override fun parseResponse() = Response()
+
+    class Response : EversenseBasePacket.Response()
+}
+
+internal suspend fun EversenseLink.writeAlarmOptions365(current: AlarmOptions365, requested: AlarmOptions365) {
+    if (requested.highSnoozeMinutes != current.highSnoozeMinutes) {
+        require(requested.highSnoozeMinutes in AlarmOptions365.highSnoozeChoices)
+        writePacket<WriteAlarmOption365.Response>(WriteAlarmOption365(Eversense365Packets.WriteHighGlucoseAlarmRepeat, requested.highSnoozeMinutes))
+    }
+    if (requested.doNotDisturb != current.doNotDisturb) {
+        // The wire flag means do not disturb, the inverse of the manufacturer's vibrate-mode argument.
+        writePacket<WriteAlarmOption365.Response>(WriteAlarmOption365(Eversense365Packets.WriteVibrateMode, if (requested.doNotDisturb) 1 else 0))
+    }
 }
 
 internal suspend fun EversenseLink.writeHighAlarmEnabled(is365: Boolean, enabled: Boolean) {
