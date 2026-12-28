@@ -86,6 +86,7 @@ import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.interfaces.scenes.SceneChainResolver
 import app.aaps.core.interfaces.tempTargets.ttDurationMinutes
+import app.aaps.core.interfaces.tempTargets.ttPresets
 import app.aaps.core.interfaces.tempTargets.ttTargetMgdl
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
@@ -295,6 +296,10 @@ class DataHandlerMobile(
             )
         }
         onEvent<EventData.RunningModeRequest> { handleAvailableRunningModes() }
+        onEvent<EventData.TempTargetPresetRequest> {
+            sendTempTargetPresets()
+            sendStatus("TempTargetPresetRequest")
+        }
         onControlEvent<EventData.RunningModeSelected> { handleRunningModeSelected(it) }
         onControlEvent<EventData.RunningModeConfirmed> { handleRunningModeConfirmed(it) }
         onEvent<EventData.ActionTddStatus> { handleTddStatus() }
@@ -1110,6 +1115,17 @@ class DataHandlerMobile(
             EventData.ActionTempTargetPreCheck.TempTargetCommand.PRESET_EATING   -> sendPreset(TT.Reason.EATING_SOON)
             EventData.ActionTempTargetPreCheck.TempTargetCommand.CANCEL          -> sendTt(BatchAction.TempTarget(TT.Reason.WEAR.text, 0.0, 0.0, 0, 0))
 
+            // A preset of the list the watch got from this phone (sendTempTargetPresets). The values are read
+            // again here, so a preset that was changed after the watch got the list starts with its new values.
+            EventData.ActionTempTargetPreCheck.TempTargetCommand.PRESET_ID       -> {
+                val preset = preferences.ttPresets().firstOrNull { it.id == action.presetId }
+                if (preset == null) {
+                    sendError(rh.gs(SyncStrings.wear_action_tempt_preset_error))
+                    return
+                }
+                sendTt(BatchAction.TempTarget(preset.reason.text, preset.targetValue, preset.targetValue, T.msecs(preset.duration).mins().toInt(), 0))
+            }
+
             EventData.ActionTempTargetPreCheck.TempTargetCommand.MANUAL          -> {
                 if (profileFunction.getUnits() == GlucoseUnit.MGDL != action.isMgdl) {
                     sendError(rh.gs(SyncStrings.wear_action_tempt_unit_error))
@@ -1291,6 +1307,8 @@ class DataHandlerMobile(
         // Same condition as the live push in WearPlugin (scenes.activeFlow) — the tile is fed by both,
         // so a resend must not disagree with the flow about whether the STOP button belongs there.
         sendActiveSceneState(scenes.hasSceneToStop())
+        // Temp target presets
+        sendTempTargetPresets()
         // GraphData
         buildGraphData()?.let { sendToWear(it) }
         // Treatments
@@ -1345,6 +1363,41 @@ class DataHandlerMobile(
     fun sendScenes() {
         val enabled = scenes.getScenes().filter { it.isEnabled }
         sendToWear(EventData.SceneList(ArrayList(enabled.map { it.toWear() })))
+    }
+
+    /**
+     * The temp target presets for the picker on the watch, in the order the phone shows them. A fixed preset has
+     * no stored name, so its name comes from its reason, as on the phone.
+     */
+    // internal, not private, so the test can drive it without the rest of resendData.
+    internal fun sendTempTargetPresets() {
+        val units = profileFunction.getUnits()
+        val entries = preferences.ttPresets().map { preset ->
+            val kind = if (preset.isDeletable) EventData.TempTargetPresetList.Kind.CUSTOM else preset.reason.toPresetKind()
+            EventData.TempTargetPresetList.PresetEntry(
+                id = preset.id,
+                title = kind.fixedName() ?: preset.name ?: "",
+                target = profileUtil.toTargetRangeString(preset.targetValue, preset.targetValue, GlucoseUnit.MGDL, units),
+                durationMinutes = T.msecs(preset.duration).mins().toInt(),
+                kind = kind
+            )
+        }
+        sendToWear(EventData.TempTargetPresetList(ArrayList(entries)))
+    }
+
+    private fun TT.Reason.toPresetKind(): EventData.TempTargetPresetList.Kind = when (this) {
+        TT.Reason.EATING_SOON  -> EventData.TempTargetPresetList.Kind.EATING_SOON
+        TT.Reason.ACTIVITY     -> EventData.TempTargetPresetList.Kind.ACTIVITY
+        TT.Reason.HYPOGLYCEMIA -> EventData.TempTargetPresetList.Kind.HYPO
+        else                   -> EventData.TempTargetPresetList.Kind.CUSTOM
+    }
+
+    /** The name of a fixed preset as the phone shows it, or null for a preset of the wearer. */
+    private fun EventData.TempTargetPresetList.Kind.fixedName(): String? = when (this) {
+        EventData.TempTargetPresetList.Kind.EATING_SOON -> rh.gs(CoreUiStrings.eatingsoon)
+        EventData.TempTargetPresetList.Kind.ACTIVITY    -> rh.gs(CoreUiStrings.activity)
+        EventData.TempTargetPresetList.Kind.HYPO        -> rh.gs(CoreUiStrings.hypo)
+        EventData.TempTargetPresetList.Kind.CUSTOM      -> null
     }
 
     /**
@@ -1620,10 +1673,12 @@ class DataHandlerMobile(
         var tempTargetLevel = 0
         var tempTargetDuration = -1L
         var tempTargetTotalDuration = -1L
+        var tempTargetFromScene = false
         val tempTarget = persistenceLayer.getTemporaryTargetActiveAt(dateUtil.now())?.let { tempTarget ->
             tempTargetLevel = 2     // Yellow
             tempTargetDuration = tempTarget.end - dateUtil.now()
             tempTargetTotalDuration = tempTarget.duration
+            tempTargetFromScene = tempTarget.id == activeSceneSync.getActiveState()?.scopedRecords?.ttId
             profileUtil.toTargetRangeString(tempTarget.lowTarget, tempTarget.highTarget, GlucoseUnit.MGDL, units)
         } ?: profileFunction.getProfile()?.let { profile ->
             // If the target is not the same as set in the profile then oref has overridden it
@@ -1716,7 +1771,8 @@ class DataHandlerMobile(
                 insulinRateText = insulinNow.rateText,
                 insulinSmbText = insulinNow.smbText,
                 reservoirRangeMax = reservoirRangeMax,
-                tempTargetTotalDuration = tempTargetTotalDuration
+                tempTargetTotalDuration = tempTargetTotalDuration,
+                tempTargetFromScene = tempTargetFromScene
             )
         )
     }

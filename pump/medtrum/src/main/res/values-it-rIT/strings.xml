@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Rimuovi il blocco di sicurezza. Fissa il micro al corpo. Premi il tasto dell\'ago.</string>
     <string name="activating_pump">Attivazione del micro e impostazione della velocità basale iniziale. Attendi.</string>
     <string name="activating_complete">Nuova patch attivata. %.2f unità rimanenti.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Il cerotto è attivo, ma ha interrotto la somministrazione di insulina: %1$s. Trova la causa, per esempio un\'impostazione massima dell\'insulina troppo bassa. Poi premi \"%2$s\" sullo schermo Medtrum.</string>
     <string name="can_export_settings">È possibile esportare le impostazioni per poter recuperare questa patch in seguito.</string>
     <string name="press_OK_to_return">Premi <b>OK</b> per tornare alla schermata principale.</string>
     <string name="deactivate_sure">Sei sicuro di voler disattivare la patch corrente?</string>

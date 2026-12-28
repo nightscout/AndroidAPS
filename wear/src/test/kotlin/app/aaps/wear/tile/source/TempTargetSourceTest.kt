@@ -3,11 +3,14 @@ package app.aaps.wear.tile.source
 import android.content.Context
 import android.content.res.Resources
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.rx.weardata.EventData.TempTargetPresetList.Kind
+import app.aaps.core.interfaces.rx.weardata.EventData.TempTargetPresetList.PresetEntry
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.AAPSLoggerTest
 import app.aaps.wear.R
 import app.aaps.wear.interaction.actions.BackgroundActionActivity
 import app.aaps.wear.interaction.actions.TempTargetActivity
+import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.tile.source.StaticTileSource.StaticAction
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -20,9 +23,10 @@ import org.mockito.kotlin.whenever
 /**
  * Tests for [TempTargetSource] — the Temp-Target tile action source.
  *
- * Focuses on TempTargetSource-specific outputs (the five [StaticAction]s and their
+ * Focuses on TempTargetSource-specific outputs (the six fixed [StaticAction]s and their
  * [EventData.ActionTempTargetPreCheck] payloads, the manual action carrying a null action,
- * the default-config keys, the Cancel slot shown only while a temp target runs, and
+ * the default-config keys, the Cancel slot that is disabled while no temp target runs, the
+ * actions for the presets that the user made on the phone, and
  * getValidFor()==null) while also exercising the shared
  * [StaticTileSource] flow (default seeding + preference lookup + fallback) end-to-end.
  */
@@ -45,6 +49,7 @@ class TempTargetSourceTest {
     private val hypoText = "Hypo"
     private val manualText = "Manual"
     private val cancelText = "Cancel"
+    private val presetsText = "Presets"
 
     @BeforeEach
     fun setup() {
@@ -55,6 +60,7 @@ class TempTargetSourceTest {
         whenever(resources.getString(R.string.temp_target_hypo)).thenReturn(hypoText)
         whenever(resources.getString(R.string.temp_target_manual)).thenReturn(manualText)
         whenever(resources.getString(R.string.temp_target_cancel)).thenReturn(cancelText)
+        whenever(resources.getString(R.string.temp_target_tile_presets)).thenReturn(presetsText)
 
         // getSelectedActions() reaches through context.resources
         whenever(context.resources).thenReturn(resources)
@@ -69,17 +75,95 @@ class TempTargetSourceTest {
             null
         }.whenever(sp).putString(any<String>(), any())
 
+        // No preset list from the phone yet
+        whenever(sp.getString(R.string.key_temp_target_presets, "")).thenReturn("")
+
         source = TempTargetSource(context, sp, aapsLogger)
+    }
+
+    /** Stores a preset list as the phone sends it: the three fixed presets, then two of the user. */
+    private fun phoneSentPresets() {
+        val list = EventData.TempTargetPresetList(
+            arrayListOf(
+                PresetEntry("eatingsoon", "Eating Soon", "4.5", 45, Kind.EATING_SOON),
+                PresetEntry("activity", "Activity", "8.0", 90, Kind.ACTIVITY),
+                PresetEntry("hypo", "Hypo", "7.0", 60, Kind.HYPO),
+                PresetEntry("id-sport", "Sport", "7.5", 120, Kind.CUSTOM),
+                PresetEntry("id-night", "Night", "6.0", 480, Kind.CUSTOM)
+            )
+        )
+        whenever(sp.getString(R.string.key_temp_target_presets, "")).thenReturn(list.serialize())
     }
 
     private fun ttCommand(action: EventData?): EventData.ActionTempTargetPreCheck.TempTargetCommand? =
         (action as? EventData.ActionTempTargetPreCheck)?.command
 
     @Test
-    fun getActionsExposesFiveActionsWithExpectedSettingNamesInOrder() {
+    fun getActionsExposesSixFixedActionsWithExpectedSettingNamesInOrder() {
         val actions = source.getActions(resources)
         assertThat(actions.map { it.settingName })
-            .containsExactly("activity", "eating_soon", "hypo", "manual", "cancel")
+            .containsExactly("activity", "eating_soon", "hypo", "manual", "cancel", "picker")
+            .inOrder()
+    }
+
+    @Test
+    fun pickerActionOpensThePickerWithoutACommand() {
+        val picker = source.getActions(resources).single { it.settingName == "picker" }
+
+        assertThat(picker.action).isNull()
+        assertThat(picker.activityClass).isEqualTo(TempTargetPickerActivity::class.java.name)
+        assertThat(picker.buttonText).isEqualTo(presetsText)
+    }
+
+    @Test
+    fun getActionsAddsThePresetsOfTheUserAfterTheFixedActions() {
+        phoneSentPresets()
+
+        val actions = source.getActions(resources)
+
+        // the three fixed presets of the phone list are not added a second time
+        assertThat(actions.map { it.settingName })
+            .containsExactly("activity", "eating_soon", "hypo", "manual", "cancel", "picker", "preset:id-sport", "preset:id-night")
+            .inOrder()
+        val sport = actions.single { it.settingName == "preset:id-sport" }
+        assertThat(sport.buttonText).isEqualTo("Sport")
+        assertThat(sport.activityClass).isEqualTo(BackgroundActionActivity::class.java.name)
+        assertThat(sport.message).isEqualTo(confirmation)
+        assertThat(sport.iconTint).isNotNull()
+        val command = sport.action as EventData.ActionTempTargetPreCheck
+        assertThat(command.command).isEqualTo(EventData.ActionTempTargetPreCheck.TempTargetCommand.PRESET_ID)
+        assertThat(command.presetId).isEqualTo("id-sport")
+        // the fixed actions keep their own icon colours
+        assertThat(actions.take(6).map { it.iconTint }).containsExactly(null, null, null, null, null, null)
+    }
+
+    @Test
+    fun getSelectedActionsShowsAPresetOfTheUserInItsSlot() {
+        phoneSentPresets()
+        store["tile_tempt_1"] = "preset:id-night"
+        store["tile_tempt_2"] = "hypo"
+        store["tile_tempt_3"] = "picker"
+        store["tile_tempt_4"] = "none"
+
+        val selected = source.getSelectedActions().filterIsInstance<StaticAction>()
+
+        assertThat(selected.map { it.settingName })
+            .containsExactly("preset:id-night", "hypo", "picker")
+            .inOrder()
+    }
+
+    @Test
+    fun getSelectedActionsDropsThePlaceOfAPresetThatIsNoLongerOnThePhone() {
+        phoneSentPresets()
+        store["tile_tempt_1"] = "preset:id-deleted"
+        store["tile_tempt_2"] = "hypo"
+        store["tile_tempt_3"] = "activity"
+        store["tile_tempt_4"] = "manual"
+
+        val selected = source.getSelectedActions().filterIsInstance<StaticAction>()
+
+        assertThat(selected.map { it.settingName })
+            .containsExactly("hypo", "activity", "manual")
             .inOrder()
     }
 
@@ -188,7 +272,7 @@ class TempTargetSourceTest {
     }
 
     @Test
-    fun getSelectedActionsHidesCancelWhileNoTempTargetRuns() {
+    fun getSelectedActionsKeepsCancelDisabledWhileNoTempTargetRuns() {
         whenever(sp.getBoolean(R.string.key_temp_target_active, false)).thenReturn(false)
         store["tile_tempt_1"] = "cancel"
         store["tile_tempt_2"] = "hypo"
@@ -197,9 +281,12 @@ class TempTargetSourceTest {
 
         val selected = source.getSelectedActions().filterIsInstance<StaticAction>()
 
-        // the cancel slot is dropped, the other three keep their order
+        // the cancel slot stays, so the other three do not move; only cancel cannot be used
         assertThat(selected.map { it.settingName })
-            .containsExactly("hypo", "activity", "manual")
+            .containsExactly("cancel", "hypo", "activity", "manual")
+            .inOrder()
+        assertThat(selected.map { it.enabled })
+            .containsExactly(false, true, true, true)
             .inOrder()
     }
 
@@ -216,6 +303,7 @@ class TempTargetSourceTest {
         assertThat(selected.map { it.settingName })
             .containsExactly("cancel", "hypo", "activity", "manual")
             .inOrder()
+        assertThat(selected.all { it.enabled }).isTrue()
     }
 
     @Test
@@ -228,7 +316,7 @@ class TempTargetSourceTest {
 
         val selected: List<StaticAction> = source.getSelectedActions().filterIsInstance<StaticAction>()
 
-        // fallback returns getActions().take(4) -> first four of the five actions
+        // fallback returns getActions().take(4) -> first four of the fixed actions
         assertThat(selected).hasSize(4)
         assertThat(selected.map { it.settingName })
             .containsExactly("activity", "eating_soon", "hypo", "manual")
@@ -238,7 +326,7 @@ class TempTargetSourceTest {
     @Test
     fun getResourceReferencesReturnsIconForEachAction() {
         val refs = source.getResourceReferences(resources)
-        assertThat(refs).hasSize(5)
+        assertThat(refs).hasSize(6)
         assertThat(refs).containsExactlyElementsIn(source.getActions(resources).map { it.iconRes })
     }
 }

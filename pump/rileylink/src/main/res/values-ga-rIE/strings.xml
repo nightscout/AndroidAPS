@@ -1,17 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- PumpDeviceState -->
+    <string name="pump_status_never_contacted">Gan teagmháil riamh</string>
+    <string name="pump_status_sleeping">Ina chodladh</string>
+    <string name="pump_status_waking_up">Ag dúiseacht</string>
+    <string name="pump_status_active">Gníomhach</string>
+    <string name="pump_status_error_comm">Earráid chumarsáide</string>
+    <string name="pump_status_timeout_comm">Cumarsáid thar am</string>
+    <string name="pump_status_invalid_config">Cumraíocht neamhbhailí</string>
+    <string name="medtronic_pump_encoding_title">Ionchódú Medtronic</string>
+    <string name="medtronic_pump_encoding_4b6b_local">Ionchódú 4b6b (bogearraí)</string>
+    <string name="medtronic_pump_encoding_4b6b_rileylink">Ionchódú 4b6b crua-earraí</string>
+    <string name="medtronic_pump_frequency_us_ca">SAM &amp; Ceanada (916 MHz)</string>
+    <string name="medtronic_pump_frequency_worldwide">Domhanda (868 MHz)</string>
     <!-- RL BLE Config -->
+    <string name="riley_link_ble_config_scan_scanning">Ag scanadh</string>
     <string name="riley_link_ble_config_connected_never">Riamh</string>
     <!-- RL Status Page -->
+    <string name="rileylink_status">Stádas RileyLink</string>
+    <string name="medtronic_pump_status">Stádas an phumpa</string>
     <string name="rileylink_title">RileyLink</string>
+    <string name="rileylink_address">Seoladh:</string>
     <string name="rileylink_name">Ainm:</string>
+    <string name="rileylink_battery_level">Leibhéal an cheallra:</string>
     <string name="rileylink_battery_level_value">%1$d%%</string>
+    <string name="rileylink_connection_status">Stádas an naisc:</string>
+    <string name="rileylink_connection_error">Earráid naisc:</string>
+    <string name="rileylink_device">Gléas</string>
+    <string name="rileylink_device_type">Cineál gléis:</string>
+    <string name="rileylink_configured_device_model">Samhail an ghléis chumraithe:</string>
+    <string name="rileylink_connected_device_model">Samhail an ghléis nasctha:</string>
+    <string name="rileylink_last_used_frequency">Minicíocht dheireanach:</string>
+    <string name="rileylink_last_device_contact">Teagmháil dheireanach:</string>
+    <string name="rileylink_firmware_version">Leagan dochtearraí:</string>
+    <string name="rileylink_firmware_version_value">BLE113: %1$s\nCC110: %2$s</string>
+    <string name="rileylink_firmware_version_value_orange">Fw: %1$s\nHw: %2$s</string>
+    <string name="rileylink_pump_serial_number">Sraithuimhir an phumpa:</string>
+    <string name="rileylink_pump_frequency">Minicíocht an phumpa:</string>
+    <string name="rileylink_pump_frequency_value">%1$.2f MHz</string>
     <!-- RL State -->
+    <string name="rileylink_state_bt_init">Ag túsú Bluetooth…</string>
+    <string name="rileylink_state_bt_error">Earráid Bluetooth</string>
+    <string name="rileylink_state_bt_ready">Bluetooth réidh</string>
+    <string name="rileylink_state_not_started">Gan tosú</string>
+    <string name="rileylink_state_rl_init">Ag túsú RileyLink…</string>
+    <string name="rileylink_state_rl_error">Earráid RileyLink</string>
+    <string name="rileylink_state_pc_tune_up">Ag tiúnadh RileyLink agus an phumpa</string>
+    <string name="rileylink_state_pc_error">Fadhb ag nascadh leis an bpumpa</string>
     <string name="rileylink_state_connected">Nasctha</string>
+    <string name="rileylink_state_rl_ready">RileyLink réidh</string>
     <!-- RL Errors -->
+    <string name="rileylink_error_not_rl">Ní RileyLink é an gléas</string>
+    <string name="rileylink_error_unreachable">Níl teacht ar RileyLink</string>
+    <string name="rileylink_error_bt_disabled">Bluetooth díchumasaithe</string>
+    <string name="rileylink_error_no_bt_adapter">Níl oiriúntóir Bluetooth ann</string>
+    <string name="rileylink_error_tuneup_failed">Theip ar an tiúnadh</string>
+    <string name="rileylink_error_pod_unreachable">Níl teacht ar an bPod</string>
     <!-- RileyLink - Common -->
+    <string name="rileylink_target_device_medtronic">Pumpa Medtronic</string>
+    <string name="rileylink_target_device_omnipod">Omnipod (Eros)</string>
     <!-- RileyLink - Preferences -->
+    <string name="riley_link_show_battery_level">Taispeáin leibhéal an cheallra a thuairiscíonn OrangeLink/EmaLink/DiaLink</string>
+    <string name="riley_link_show_battery_level_summary">NÍ oibríonn sé leis an RileyLink bunaidh. B\'fhéidir nach n-oibreoidh sé le gléasanna eile atá cosúil le RileyLink.</string>
     <plurals name="duration_days">
         <item quantity="one">%1$d lá</item>
         <item quantity="two">%1$d lá</item>
@@ -26,4 +76,9 @@
         <item quantity="many">%1$d uair</item>
         <item quantity="other">%1$d uair</item>
     </plurals>
+    <string name="orange_use_scanning_level">Úsáid scanadh</string>
+    <string name="orange_use_scanning_level_summary">Scan roimh nascadh le OrangeLink. Ba cheart go gcuirfeadh sé feabhas ar na naisc (is féidir é a úsáid le clóin eile de RileyLink freisin, más gá)</string>
+    <string name="rileylink_pair">Péireáil RileyLink</string>
+    <string name="rileylink_pair_success">Péireáladh RileyLink go rathúil</string>
+    <string name="rileylink_config_reset">Athshocraíodh cumraíocht RileyLink</string>
 </resources>

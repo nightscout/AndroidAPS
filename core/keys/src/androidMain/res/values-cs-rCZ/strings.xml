@@ -289,7 +289,7 @@
     <string name="pref_title_ama_min_5m_carbs_impact">AMA min 5m dopad sacharidů</string>
     <string name="pref_title_smb_min_5m_carbs_impact">SMB min 5m dopad sacharidů</string>
     <string name="openapsama_min_5m_carb_impact_summary">Výchozí hodnota: 3.0 (AMA) nebo 8.0 (SMB). Toto je nastavení pro výchozí dopad absorpce sacharidů za 5 minut. Výchozí očekávaný je 3 mg/dl/5 min. Ovlivňuje, jak rychle se COB snižuje a jaká absorpce sacharidů se předpokládá při výpočtu budoucí predikované glykémie, když glykémie klesá více, než se očekávalo, nebo neroste tolik, jak se očekávalo.</string>
-    <string name="pref_title_absorption_cutoff">Doba absorpce</string>
+    <string name="pref_title_absorption_cutoff">Mezní čas absorpce</string>
     <string name="absorption_cutoff_summary">Čas, po kterém je jakékoli jídlo považováno za absorbované. Zbylé sacharidy budou odříznuty.</string>
     <string name="pref_title_absorption_maxtime">Maximální doba absorpce</string>
     <string name="absorption_max_time_summary">Čas v hodinách, do kdy se očekává absorpce všech sacharidů z jídla</string>

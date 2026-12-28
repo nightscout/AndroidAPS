@@ -5,6 +5,7 @@ import androidx.wear.protolayout.DeviceParametersBuilders.SCREEN_SHAPE_ROUND
 import androidx.wear.protolayout.LayoutElementBuilders.Box
 import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
+import androidx.wear.protolayout.LayoutElementBuilders.Row
 import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.ResourceBuilders
@@ -58,8 +59,8 @@ internal class TileBaseTest {
             it.actionSource = source
         }
 
-    private fun action(text: String? = "Bolus", sub: String? = "1.0U") =
-        Action(buttonText = text, buttonTextSub = sub, activityClass = "app.aaps.wear.Foo", iconRes = 0, action = null, message = null)
+    private fun action(text: String? = "Bolus", sub: String? = "1.0U", enabled: Boolean = true) =
+        Action(buttonText = text, buttonTextSub = sub, activityClass = "app.aaps.wear.Foo", iconRes = 0, action = null, message = null, enabled = enabled)
 
     private fun request(round: Boolean = true, widthDp: Int = 220, heightDp: Int = 220): RequestBuilders.TileRequest {
         // Only ROUND is a named constant here; leaving the shape unset (undefined) is != ROUND, so it drives the
@@ -151,6 +152,18 @@ internal class TileBaseTest {
         assertThat(column).isInstanceOf(Column::class.java)
         // The shape of four actions: a row, the spacer, a row.
         assertThat((column as Column).contents).hasSize(3)
+    }
+
+    /** A button that cannot be used now keeps its place in the grid, without a tap action. */
+    @Test fun `a disabled action keeps its place and has no tap action`() {
+        enabled()
+        whenever(source.getValidFor()).thenReturn(null)
+        whenever(source.getSelectedActions()).thenReturn(listOf(action(), action(enabled = false)))
+        val row = (contentOf(service()) as Column).contents.first() as Row
+        val buttons = row.contents.filterIsInstance<Box>()
+        assertThat(buttons).hasSize(2)
+        assertThat(buttons[0].modifiers?.clickable).isNotNull()
+        assertThat(buttons[1].modifiers?.clickable).isNull()
     }
 
     @Test fun `square screen with icon-only and long-label actions still builds a column`() {
