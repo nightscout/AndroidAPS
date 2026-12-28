@@ -101,23 +101,34 @@ class OverviewFaceTemplateTest {
 
     @Test
     fun `a longer age of the reading has a smaller font`() {
-        // The face takes the first rule that is true, so the rule for the longest age must be first, and each
-        // rule after it must be for a shorter age with a larger font. The last rule is the one without a length.
-        val condition = elements(slot("GlucoseCircleAmbient"), "Condition").single { condition ->
-            elements(condition, "Expression").any { it.getAttribute("name") == "hasAge" }
-        }
-        val rules = elements(condition, "Expression").associate { it.getAttribute("name") to it.textContent }
-        val steps = elements(condition, "Compare").map { compare ->
-            val longerThan = Regex("""textLength\(\[COMPLICATION\.TITLE]\) > (\d+)""").find(rules.getValue(compare.getAttribute("expression")))?.groupValues?.get(1)?.toInt()
+        // The rules for the length are in a list of their own, inside the rule that asks for an age at all. The
+        // face takes the first rule that is true, so the rule for the longest age must be first, and each rule
+        // after it must be for a shorter age with a larger font. The usual size is the default of the list: a
+        // Galaxy Watch5 showed no age when the usual size was one more rule in one list with "hasAge".
+        val conditions = elements(slot("GlucoseCircleAmbient"), "Condition")
+        val hasAge = conditions.single { condition -> expressionNames(condition).contains("hasAge") }
+        val sizes = conditions.single { condition -> expressionNames(condition).let { names -> names.isNotEmpty() && names.all { it.startsWith("ageOver") } } }
+        assertThat(elements(hasAge, "Condition")).contains(sizes)
+
+        val rules = elements(sizes, "Expression").associate { it.getAttribute("name") to it.textContent }
+        val steps = elements(sizes, "Compare").map { compare ->
+            val longerThan = Regex("""textLength\(\[COMPLICATION\.TITLE]\) > (\d+)""").find(rules.getValue(compare.getAttribute("expression")))!!.groupValues[1].toInt()
             longerThan to elements(compare, "Font").single().getAttribute("size").toInt()
         }
+        val usualSize = elements(elements(sizes, "Default").single(), "Font").single().getAttribute("size").toInt()
 
-        assertThat(steps.last().first).isNull()
-        assertThat(steps.dropLast(1).map { it.first!! }).isInStrictOrder(reverseOrder<Int>())
-        assertThat(steps.map { it.second }).isInStrictOrder()
+        assertThat(steps).isNotEmpty()
+        assertThat(steps.map { it.first }).isInStrictOrder(reverseOrder<Int>())
+        assertThat(steps.map { it.second } + usualSize).isInStrictOrder()
         // Every size is written at the same place
-        assertThat(elements(condition, "PartText").map { "${it.getAttribute("x")} ${it.getAttribute("y")} ${it.getAttribute("width")} ${it.getAttribute("height")}" }.distinct()).hasSize(1)
+        assertThat(elements(sizes, "PartText").map { "${it.getAttribute("x")} ${it.getAttribute("y")} ${it.getAttribute("width")} ${it.getAttribute("height")}" }.distinct()).hasSize(1)
     }
+
+    /** The names of the rules of this list only, not of a list inside it. */
+    private fun expressionNames(condition: Element): List<String> =
+        (0 until condition.childNodes.length).map { condition.childNodes.item(it) }.filterIsInstance<Element>()
+            .filter { it.tagName == "Expressions" }
+            .flatMap { elements(it, "Expression") }.map { it.getAttribute("name") }
 
     private fun slot(name: String): Element = elements(template, "ComplicationSlot").single { it.getAttribute("name") == name }
 

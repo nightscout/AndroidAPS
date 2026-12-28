@@ -487,15 +487,26 @@ def face():
                 </Condition>
                 </Group>
                 <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading.
-                     A long age, as "15 min. siden", has a smaller font: the first rule that is true is used. -->
+                     A long age, as "15 min. siden", has a smaller font: the first rule that is true is used.
+                     The rules for the length are in a group of their own, with the usual size as their default.
+                     In one list with "hasAge" a Galaxy Watch5 showed no age at all after the face was loaded
+                     with a short age: it then took no rule. So a rule that is not ready gives the usual size. -->
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasAge">
+                <Group name="age" x="0" y="0" width="{CIRCLE}" height="{CIRCLE}">
                 <Condition>
                     <Expressions>
 {age_rules()}
-                        <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
                     </Expressions>
 {age_texts()}
-                    <Compare expression="hasAge">
+                    <Default>
 {text(40, AGE_Y, CIRCLE - 80, AGE_H, AGE_SIZE, AGE_COLOR, "[COMPLICATION.TITLE]")}
+                    </Default>
+                </Condition>
+                </Group>
                     </Compare>
                 </Condition>
             </Complication>
