@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-BG poza zakresem!</string>
     <string name="wear_action_tempt_max_bg_error">Max-BG poza zakresem!</string>
     <string name="wear_action_tempt_range_error">Nieprawidłowy zakres: Niski cel (%1$s) nie może być większy niż wysoki cel (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Tego presetu celu tymczasowego nie ma już w telefonie.</string>
     <string name="wear_wizard_settings_summary">Obliczenia uwzględnione w wynikach kreatora:</string>
     <string name="wear_general_settings">Ustawienia ogólne</string>
     <string name="wear_custom_watchface_settings">Ustawienia niestandardowej tarczy</string>
