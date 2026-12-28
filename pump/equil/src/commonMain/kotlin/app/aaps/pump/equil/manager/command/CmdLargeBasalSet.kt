@@ -28,8 +28,8 @@ class CmdLargeBasalSet(
     init {
         if (insulin != 0.0) {
             step = Utils.unitsToSteps(insulin)
-            // Whole seconds, rounded up: rounded to the nearest, 0.25 U at 5 s/U got 1 s, that is 15 U/min, faster than
-            // the 12 U/min the speed setting promises (found by the pump scenario tests). At least 1 s.
+            // Whole seconds, rounded up: rounded to the nearest, 0.06 U at 20 s/U would get 1 s, that is 3.6 U/min, faster
+            // than the speed setting (found by the pump scenario tests). At least 1 s.
             stepTime = ceil(insulin * secondsPerUnit - ROUNDING).toInt().coerceAtLeast(1)
         }
     }

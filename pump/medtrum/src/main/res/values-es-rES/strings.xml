@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Retira el cierre de seguridad. Acopla la bomba al cuerpo. Pulsa el botón de la aguja</string>
     <string name="activating_pump">Activando la bomba y ajustando la tasa basal inicial. Espera por favor</string>
     <string name="activating_complete">Nuevo parche activado %.2f Unidades restantes</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">El parche está activo, pero ha detenido la infusión: %1$s. Busque la causa, por ejemplo, un ajuste de insulina máxima demasiado bajo. Después, pulse \"%2$s\" en la pantalla de Medtrum</string>
     <string name="can_export_settings">Puedes exportar los ajustes para poder recuperar esta sesión del parche más adelante</string>
     <string name="press_OK_to_return">Presiona <b>OK</b> para volver a la pantalla principal</string>
     <string name="deactivate_sure">¿Estás seguro de que quieres desactivar el parche actual?</string>

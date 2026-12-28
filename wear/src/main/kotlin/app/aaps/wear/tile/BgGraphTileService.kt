@@ -83,7 +83,11 @@ class BgGraphTileService : TileService() {
                 .collect { data ->
                     renderAndCache(data)
                     resourceVersion.set(System.currentTimeMillis())
-                    getUpdater(this@BgGraphTileService)
+                    // The app's context, not this service: the updater binds to the system with the context
+                    // it gets. Bound through the service, the binding went when the system ended the service
+                    // just after the request. The updater then unbound a binding that was gone, and the
+                    // "Service not registered" it threw ended the whole wear app.
+                    getUpdater(applicationContext)
                         .requestUpdate(BgGraphTileService::class.java)
                 }
         }

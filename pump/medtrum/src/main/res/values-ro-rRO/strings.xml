@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Scoateți siguranța. Atașați pompa pe corp. Apăsați butonul acului.</string>
     <string name="activating_pump">Se activează pompa și se setează rata bazală inițială. Vă rugăm să așteptați.</string>
     <string name="activating_complete">Plasture nou activat. %.2f unități rămase.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Pompa este activă, dar a oprit administrarea insulinei: %1$s. Găsiți cauza, de exemplu o setare maximă de insulină care este prea mică. Apoi apăsați \"%2$s\" pe ecranul Medtrum.</string>
     <string name="can_export_settings">Puteți exporta setările pentru a putea recupera această sesiune de plasture mai târziu.</string>
     <string name="press_OK_to_return">Apăsați <b>OK</b> pentru a reveni la ecranul principal.</string>
     <string name="deactivate_sure">Sigur doriți să dezactivați plasturele curent?</string>
