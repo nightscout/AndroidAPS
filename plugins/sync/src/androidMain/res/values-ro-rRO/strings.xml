@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Glicemia minimă în afara limitelor!</string>
     <string name="wear_action_tempt_max_bg_error">Glicemia maximă în afara limitelor!</string>
     <string name="wear_action_tempt_range_error">Interval invalid: Ținta inferioară (%1$s) nu poate fi mai mare decât Ținta superioară (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Această presetare țintă temporară nu mai este pe telefon.</string>
     <string name="wear_wizard_settings_summary">Calcule incluse în rezultatul asistentului:</string>
     <string name="wear_general_settings">Setări generale</string>
     <string name="wear_custom_watchface_settings">Setări cadran personalizat</string>
