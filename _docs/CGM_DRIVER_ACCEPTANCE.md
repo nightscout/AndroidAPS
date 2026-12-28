@@ -8,10 +8,11 @@ Each requirement has an id (B1, D1, E1, ...) so a review, a PR or a test can nam
 **Should** is expected; a driver that does not do it says why. How to build it is in `CGM_DESIGN.md`. This file says
 what has to pass, not how.
 
-**A new driver meets every Must before it is merged, sections K and T2 included.** "Android first, the rest later" does
-not pass: a driver written without `BleCentral` and shared code has to be written twice, and tested on a real
-transmitter twice. Only the drivers named under "Exceptions" are still on the way, and no driver is added to them. A
-source that only receives readings from another app is not a driver: only section B is for it.
+**A new driver meets every Must before it is merged, sections K and T2 included.** Only section I waits for a release of
+the iOS app. "Android first, the rest later" does not pass: a driver written without `BleCentral` and shared code has to
+be written twice, and tested on a real transmitter twice. Only the drivers named under "Exceptions" are still on the
+way, and no driver is added to them. A source that only receives readings from another app is not a driver: only section
+B is for it.
 
 ## B. Readings (every BG source)
 
@@ -174,6 +175,51 @@ firmware.
 - **R10** The transmitter clock off: set at the next sync.
 - **R11** The vendor cloud upload, when the user turned it on, received in the vendor's account.
 
+## I. The transmitter on an iPhone (a person runs these)
+
+For a driver that the iOS app registers (K2). The simulator has no Bluetooth, so these tests need a real iPhone. A pass
+on Android does not count here.
+
+This section is not needed to merge a driver, because a contributor may have no iPhone. It is needed before a release of
+the iOS app offers the driver. Until then the driver has a line under "Exceptions" that says which of these tests have
+not run. The result goes in the PR, with the date, the transmitter and its firmware, the iPhone model and the iOS
+version. Never write a serial number there.
+
+iOS stops an app that is not on the screen about 10 seconds after a Bluetooth event. While the app holds background time
+(`IosBackgroundTime`), it is about 30 seconds. The timers of the app stand still then. The readings of the CGM wake the
+app, so they also keep the loop running.
+
+- **I1 The R tests.** R1 to R11 pass on an iPhone, as far as the transmitter can do them.
+- **I2 A night in the background.** The phone is locked for 8 hours, with AAPS not on the screen. Each reading is stored
+  once, and in time: no reading waits until the user opens AAPS. Do it once with a pump and once with the virtual pump,
+  because a real pump wakes the app too.
+- **I3 The next connect waits in iOS, not in the app (checked in review).** After a link lost by the radio, or one that
+  went silent, the driver asks iOS for the next connect with no time limit, and no wait of its own comes first. Such a
+  wait stands still with the app, and then no reading comes. A pause that D4 needs is short enough to end while iOS
+  still runs the app.
+- **I4 Out of range while the phone is locked.** Take the phone away for 30 minutes and bring it back. The readings go
+  on and the gap is filled from the history, and nobody opens AAPS for it.
+- **I5 The app ended.** After the next start the transmitter is still paired and no reading is stored twice. Do it in
+  three ways:
+  - iOS ends the app: iOS starts AAPS again when the transmitter connects, and the readings go on.
+  - The user swipes the app away: iOS does not start AAPS again, so the readings stop until the user opens it. This is
+    not a failure of the driver. The missed readings alarm of I6 still rings.
+  - The phone restarts: write down what happens before the first unlock and after it.
+- **I6 The missed readings alarm with the phone locked.** This alarm is off by default: turn it on first, and write down
+  the limit of the test (15 minutes is the lowest). Keep the transmitter out of range for longer than that. The alarm
+  rings with AAPS not on the screen, although no reading wakes the app. iOS plays it as the sound of a notification, so
+  the phone must not be on silent.
+- **I7 A low alarm with the phone locked.** A low reading rings with AAPS not on the screen and the phone set to silent.
+  The setting that overrides Do Not Disturb is on, as it is by default. Use a real transmitter, because an emulated one
+  does not wake a locked phone. Never make a real low: raise the limit of the low alarm above the reading of now, and
+  put it back after the test. Write down what the user gets with that setting off.
+- **I8 No address and no bond.** iOS gives no MAC address, and its id of a transmitter is different on each phone. The
+  driver finds the transmitter by what it advertises and stores the id that iOS gave. When iOS does
+  not know the stored id, the driver finds the transmitter again or says that it must be paired again. It does not try
+  to connect for ever.
+- **I9 Permission refused or Bluetooth off.** The pair screen says what is wrong and what to do. Test it with Bluetooth
+  off, and with each permission that the driver uses on iOS refused (Bluetooth, camera, NFC).
+
 ## C. CI and coverage
 
 - **C1** The scenario class runs in CircleCI shard D (it gets there by `@ShardD` on the base class), and has its time in
@@ -209,15 +255,23 @@ its own now, and its glucose alarms raise nothing, as the core BG alarms exist):
   "same as before", not "right".
 - **Eversense, R:** only R1 in part, on a test 365 without a sensor (2026-11-21): pairing, sign-in, registration,
   full sync; no readings. Nothing on an E3.
+- **Eversense, I1-I9:** not run as section I asks. A 365 with a sensor feeds the loop on an iPhone 15 Pro Max (iOS
+  27.2.1). Seen there on 2026-12-28: with AAPS not on the screen, the readings came and the loop ran. After Bluetooth
+  was off for 3 minutes, the link came back by itself 11 s after Bluetooth was on, and the missed reading was filled in.
+  With the process ended (I5), iOS started AAPS again 28 s later, at the next packet of the transmitter. With AAPS
+  swiped away, iOS did not start it again. After a start by hand the link was up in 1 s. A first run for I2, 2 hours
+  and 13 minutes and not the night: the phone was locked and off the cable, with an Omnipod 5 as the pump, and nobody
+  opened AAPS. All 27 readings were stored once, 5 minutes apart, and the packet that wakes AAPS came every minute. The
+  night, I2 with the virtual pump, I4, I6, I7 and I8 are open.
 
 Known exceptions of the Dexcom ONE+ / G7 driver on 2026-12-25 (`:plugins:source:dexcomg7`, branch `dexcom`; it is on
 `BleCentral` and in shared code since then, so the T2, D2, K1-K3 and S4 lines went):
 
 - **T2, not run with a sensor:** since the driver uses `BleCentral`, it has run only against its emulator: no real
   sensor on a phone or on the watch.
-- **K2, not run on an iPhone:** the driver is in the iOS app, and its rules for an iPhone (a connect without a time
-  limit, no scan) pass against the emulator (`EmulatedG7OnIPhoneTest`). It has not paired with a real sensor from an
-  iPhone. The iPhone's camera reads the code of a real applicator, with its separators (`0x1D`): seen on 2026-12-26.
+- **K2 and I1-I9, not run on an iPhone:** the driver is in the iOS app, and its rules for an iPhone (a connect without a
+  time limit, no scan) pass against the emulator (`EmulatedG7OnIPhoneTest`). It has not paired with a real sensor from
+  an iPhone. The iPhone's camera reads the code of a real applicator, with its separators (`0x1D`): seen on 2026-12-26.
 - **E2:** the emulator (`:plugins:source:dexcomg7:emulator`) is built from the driver's code and the field logs in its
   comments. Nothing was recorded for it, so all of it is `UNVERIFIED`.
 - **S1:** a G7 has no unpairing. **S2:** it sends the age of a reading, not a time, so its clock cannot be off. **S9:**
