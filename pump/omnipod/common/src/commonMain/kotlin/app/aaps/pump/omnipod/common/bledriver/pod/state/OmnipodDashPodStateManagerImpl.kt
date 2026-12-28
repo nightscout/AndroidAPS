@@ -117,6 +117,11 @@ class OmnipodDashPodStateManagerImpl(
             }
         }
 
+    override fun replaceBluetoothAddress(address: String) {
+        podState.bluetoothAddress = address
+        store()
+    }
+
     override var connectionAttempts: Int
         get() = lock.withLock { podState.connectionAttempts }
         set(value) {

@@ -20,6 +20,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.Ids
 import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.EnDecrypt
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.UnknownPodAddressException
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.CharacteristicType
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageIO
@@ -179,6 +180,7 @@ abstract class CentralBleConnection(
 
             is BleResult.Failed -> {
                 aapsLogger.debug(LTag.PUMPBTCOMM, "Connecting $podType failed: ${result.failure}")
+                if (result.failure.kind == BleFailure.Kind.UNKNOWN_DEVICE) throw UnknownPodAddressException(device.value)
                 // Bluetooth cannot be used at all. The old code waited here too, so the queue does not ask again at once.
                 if (result.failure.kind in CANNOT_CONNECT_NOW) {
                     if (stop != null) stop.await(SLEEP_WHEN_FAILING_TO_CONNECT_MS.milliseconds) else sleepBlocking(SLEEP_WHEN_FAILING_TO_CONNECT_MS)

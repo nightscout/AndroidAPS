@@ -62,6 +62,9 @@ interface OmnipodDashPodStateManager {
     val activationTime: Long?
     var uniqueId: Long? // TODO make Int
     var bluetoothAddress: String?
+
+    /** The same pod has another address on this phone. [bluetoothAddress] itself can be set only once for a pod. */
+    fun replaceBluetoothAddress(address: String)
     var ltk: ByteArray?
     var eapAkaSequenceNumber: Long
 

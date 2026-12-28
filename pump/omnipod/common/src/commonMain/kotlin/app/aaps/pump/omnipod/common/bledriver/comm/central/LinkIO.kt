@@ -99,6 +99,7 @@ open class LinkIO(
 
                 // Nothing was sent.
                 BleFailure.Kind.NOT_AUTHORIZED,
+                BleFailure.Kind.UNKNOWN_DEVICE,
                 BleFailure.Kind.NOT_SUPPORTED  -> BleSendErrorSending("Could not write on $type: ${result.failure}")
             }
         }

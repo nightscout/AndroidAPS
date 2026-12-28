@@ -173,7 +173,7 @@ class IosBleCentral(
     override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> {
         unavailable()?.let { return BleResult.Failed(it) }
         val peripheral = peripheralOf(device)
-            ?: return BleResult.Failed(BleFailure(BleFailure.Kind.NOT_SUPPORTED, message = "iOS does not know ${device.value}: scan for it first"))
+            ?: return BleResult.Failed(BleFailure(BleFailure.Kind.UNKNOWN_DEVICE, message = "iOS does not know ${device.value}: scan for it first"))
         // A delegate call names only the peripheral. The end of the last link must come first, or it reaches this one.
         val key = peripheral.identifier.UUIDString
         withTimeoutOrNull(OLD_LINK_WAIT) { connections.first { key !in it } }

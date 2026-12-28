@@ -15,6 +15,9 @@ interface O5Radio {
     /** Scans for one Omnipod 5 pod that is not paired yet, and returns its address. */
     fun scanForNewPod(): String
 
+    /** Scans for the pod that is paired with the controller [controllerId], and returns its address on this phone. */
+    fun scanForPairedPod(controllerId: Long): String
+
     /**
      * A connection to the pod at [podAddress]. [controllerId] is the id for the hello packet during a pairing, when
      * the pod state does not hold it yet; null for a pod that is already paired.
