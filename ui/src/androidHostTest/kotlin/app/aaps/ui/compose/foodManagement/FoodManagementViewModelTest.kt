@@ -234,9 +234,26 @@ internal class FoodManagementViewModelTest {
         assertThat(state.editorProtein).isEmpty()
         assertThat(state.editorEnergy).isEqualTo("180")
         assertThat(state.editorEnergyKcal).isEmpty()
+        assertThat(state.editorBarcode).isEqualTo("12345678")
         assertThat(state.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.Idle)
         verify(aapsLogger).info(LTag.HTTP, "Open Food Facts lookup started for barcode=12345678")
         verify(aapsLogger).info(LTag.HTTP, "Open Food Facts product found")
+    }
+
+    @Test
+    fun `not found lookup keeps the scanned barcode in the editor`() = runBlocking<Unit> {
+        whenever(openFoodFactsClient.findByBarcode("12345678"))
+            .thenReturn(OpenFoodFactsResult.NotFound)
+        build(client = false)
+        runPending()
+        sut.openEditor()
+
+        sut.onBarcodeScanEvent(FoodBarcodeScanEvent.Scanned("12345678"))
+        runPending()
+
+        assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.NotFound)
+        assertThat(sut.uiState.value.editorBarcode).isEqualTo("12345678")
+        verify(aapsLogger).info(LTag.HTTP, "Open Food Facts product not found")
     }
 
     @Test
@@ -251,6 +268,7 @@ internal class FoodManagementViewModelTest {
         runPending()
 
         assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.LookupFailed)
+        assertThat(sut.uiState.value.editorBarcode).isEqualTo("12345678")
         verify(aapsLogger).info(LTag.HTTP, "Open Food Facts lookup started for barcode=12345678")
         verify(aapsLogger).error(LTag.HTTP, "Open Food Facts lookup failed: http_status=503")
     }
@@ -273,6 +291,7 @@ internal class FoodManagementViewModelTest {
 
         assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.LookupFailed)
         assertThat(sut.uiState.value.barcodeLookupError).isEqualTo("Product found with a different product type")
+        assertThat(sut.uiState.value.editorBarcode).isEqualTo("3329770077003")
     }
 
     @Test
@@ -287,6 +306,7 @@ internal class FoodManagementViewModelTest {
         runPending()
 
         assertThat(sut.uiState.value.barcodeLookupStatus).isEqualTo(FoodBarcodeLookupStatus.NoData)
+        assertThat(sut.uiState.value.editorBarcode).isEqualTo("4840022006569")
         verify(aapsLogger).info(LTag.HTTP, "Open Food Facts product found without importable food data")
     }
 

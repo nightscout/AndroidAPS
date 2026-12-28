@@ -274,6 +274,7 @@ class FoodManagementViewModel(
                     _uiState.update {
                         if (it.showEditor && it.editorFood == null) it.copy(
                             barcodeLookupStatus = FoodBarcodeLookupStatus.NotFound,
+                            editorBarcode = code,
                             barcodeLookupError = null
                         ) else it
                     }
@@ -284,6 +285,7 @@ class FoodManagementViewModel(
                     _uiState.update {
                         if (it.showEditor && it.editorFood == null) it.copy(
                             barcodeLookupStatus = FoodBarcodeLookupStatus.NoData,
+                            editorBarcode = code,
                             barcodeLookupError = null
                         ) else it
                     }
@@ -294,6 +296,7 @@ class FoodManagementViewModel(
                     _uiState.update {
                         if (it.showEditor && it.editorFood == null) it.copy(
                             barcodeLookupStatus = FoodBarcodeLookupStatus.LookupFailed,
+                            editorBarcode = code,
                             barcodeLookupError = result.message
                         ) else it
                     }
