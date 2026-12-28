@@ -101,11 +101,32 @@
                     </Default>
                 </Condition>
                 </Group>
-                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading. -->
+                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading.
+                     A long age, as "15 min. siden", has a smaller font: the first rule that is true is used. -->
                 <Condition>
                     <Expressions>
+                        <Expression name="ageOver11"><![CDATA[textLength([COMPLICATION.TITLE]) > 11]]></Expression>
+                        <Expression name="ageOver9"><![CDATA[textLength([COMPLICATION.TITLE]) > 9]]></Expression>
                         <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
                     </Expressions>
+                    <Compare expression="ageOver11">
+                <PartText x="40" y="171" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="23" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Compare expression="ageOver9">
+                <PartText x="40" y="171" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
                     <Compare expression="hasAge">
                 <PartText x="40" y="171" width="180" height="34">
                     <Text align="CENTER" ellipsis="TRUE">

@@ -91,11 +91,32 @@ class OverviewFaceTemplateTest {
         val slot = slot("GlucoseCircleAmbient")
         assertThat(slot.hasAttribute("alpha")).isFalse()
         val ages = elements(slot, "PartText").filter { part -> elements(part, "Parameter").any { it.getAttribute("expression") == "[COMPLICATION.TITLE]" } }
-        assertThat(ages).hasSize(1)
+        // One PartText for each font size: a long age, as "15 min. siden", has a smaller font to stay in the ring
+        assertThat(ages).hasSize(3)
         val ambientOnly = elements(slot, "Group").single { it.getAttribute("alpha") == "0" }
         assertThat(elements(ambientOnly, "PartText")).containsNoneIn(ages)
         // The reading is in that group
         assertThat(elements(ambientOnly, "PartText")).hasSize(2)
+    }
+
+    @Test
+    fun `a longer age of the reading has a smaller font`() {
+        // The face takes the first rule that is true, so the rule for the longest age must be first, and each
+        // rule after it must be for a shorter age with a larger font. The last rule is the one without a length.
+        val condition = elements(slot("GlucoseCircleAmbient"), "Condition").single { condition ->
+            elements(condition, "Expression").any { it.getAttribute("name") == "hasAge" }
+        }
+        val rules = elements(condition, "Expression").associate { it.getAttribute("name") to it.textContent }
+        val steps = elements(condition, "Compare").map { compare ->
+            val longerThan = Regex("""textLength\(\[COMPLICATION\.TITLE]\) > (\d+)""").find(rules.getValue(compare.getAttribute("expression")))?.groupValues?.get(1)?.toInt()
+            longerThan to elements(compare, "Font").single().getAttribute("size").toInt()
+        }
+
+        assertThat(steps.last().first).isNull()
+        assertThat(steps.dropLast(1).map { it.first!! }).isInStrictOrder(reverseOrder<Int>())
+        assertThat(steps.map { it.second }).isInStrictOrder()
+        // Every size is written at the same place
+        assertThat(elements(condition, "PartText").map { "${it.getAttribute("x")} ${it.getAttribute("y")} ${it.getAttribute("width")} ${it.getAttribute("height")}" }.distinct()).hasSize(1)
     }
 
     private fun slot(name: String): Element = elements(template, "ComplicationSlot").single { it.getAttribute("name") == name }
