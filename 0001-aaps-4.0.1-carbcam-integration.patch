@@ -1,0 +1,171 @@
+From 76ac1fd66136121836ca7de57fe1fd5f0796c8b3 Mon Sep 17 00:00:00 2001
+From: 10BE Software GmbH <support@ns.10be.de>
+Date: Sun, 27 Dec 2026 22:50:00 +0100
+Subject: [PATCH] Allow 10BE CarbCam to prefill the AAPS 4.0.1 Bolus Wizard
+
+Base: nightscout/AndroidAPS tag 4.0.1 (9c8787bc00).
+
+Adds a small, whitelisted external entry point that lets 10BE CarbCam
+(package de.be10.carbcam) open the AAPS V4 Compose Bolus Wizard with
+the carbs and optional notes prefilled.
+
+  * WizardLaunchActivity checks the caller against a hard-coded
+    whitelist (de.be10.carbcam + debug variants), others are ignored.
+  * Carbs are bounds-checked to 1..80 g, notes cut to 200 chars.
+  * ComposeMainActivity navigates to the existing
+    AppRoute.WizardDialog.createRoute(carbs, notes); the wizard reads
+    them from SavedStateHandle. No change to ViewModel or screen.
+  * The user confirms in the native wizard as always. This patch never
+    queues insulin.
+
+Intent action: info.nightscout.androidaps.action.OPEN_BOLUS_WIZARD
+---
+ app/src/main/AndroidManifest.xml              | 13 +++++
+ .../kotlin/app/aaps/ComposeMainActivity.kt    | 29 ++++++++++
+ .../aaps/activities/WizardLaunchActivity.kt   | 56 +++++++++++++++++++
+ 3 files changed, 98 insertions(+)
+ create mode 100644 app/src/main/kotlin/app/aaps/activities/WizardLaunchActivity.kt
+
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index e87519e..cea8c8b 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -218,6 +218,19 @@
+             android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity"
+             tools:node="remove" />
+ 
++
++        <!-- CarbCam trampoline: whitelisted external launcher for the Bolus Wizard. -->
++        <activity
++            android:name="app.aaps.activities.WizardLaunchActivity"
++            android:exported="true"
++            android:excludeFromRecents="true"
++            android:launchMode="singleInstance"
++            android:theme="@style/AppTheme.NoActionBar">
++            <intent-filter>
++                <action android:name="info.nightscout.androidaps.action.OPEN_BOLUS_WIZARD" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
++        </activity>
+     </application>
+ 
+ </manifest>
+diff --git a/app/src/main/kotlin/app/aaps/ComposeMainActivity.kt b/app/src/main/kotlin/app/aaps/ComposeMainActivity.kt
+index bcfbd04..3fb977a 100644
+--- a/app/src/main/kotlin/app/aaps/ComposeMainActivity.kt
++++ b/app/src/main/kotlin/app/aaps/ComposeMainActivity.kt
+@@ -236,6 +236,9 @@ class ComposeMainActivity : MetroAppCompatActivity() {
+     }
+     private var navController: NavHostController? = null
+     private val _autoShowNotifications = mutableStateOf(false)
++    // CarbCam: pending navigation route built from an external Intent.
++    // Consumed by a LaunchedEffect in AppContent once the navController is ready.
++    private val pendingWizardRoute = mutableStateOf<String?>(null)
+     private val disposable = CompositeDisposable()
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+@@ -304,6 +307,25 @@ class ComposeMainActivity : MetroAppCompatActivity() {
+         setContent {
+             MainContent()
+         }
++
++        // CarbCam: external launch may already carry the wizard prefill.
++        processExternalWizardIntent(intent)
++    }
++
++    override fun onNewIntent(intent: Intent) {
++        super.onNewIntent(intent)
++        setIntent(intent)
++        processExternalWizardIntent(intent)
++    }
++
++    private fun processExternalWizardIntent(intent: Intent?) {
++        intent ?: return
++        val carbs = intent.getIntExtra("open_wizard_carbs", 0)
++        if (carbs <= 0) return
++        val notes = intent.getStringExtra("open_wizard_notes") ?: ""
++        intent.removeExtra("open_wizard_carbs")
++        intent.removeExtra("open_wizard_notes")
++        pendingWizardRoute.value = AppRoute.WizardDialog.createRoute(carbs = carbs, notes = notes)
+     }
+ 
+     @Composable
+@@ -357,6 +379,13 @@ class ComposeMainActivity : MetroAppCompatActivity() {
+         // Trigger initial refresh when app content first appears (after init completes)
+         LaunchedEffect(Unit) { refreshOnResume() }
+ 
++        // CarbCam: deliver any pending external wizard navigation once per Intent.
++        LaunchedEffect(pendingWizardRoute.value) {
++            val route = pendingWizardRoute.value ?: return@LaunchedEffect
++            pendingWizardRoute.value = null
++            navController.navigate(route)
++        }
++
+         // Track last navigated route as a Crashlytics custom key for crash reports
+         DisposableEffect(navController) {
+             val listener = NavController.OnDestinationChangedListener { _, dest, _ ->
+diff --git a/app/src/main/kotlin/app/aaps/activities/WizardLaunchActivity.kt b/app/src/main/kotlin/app/aaps/activities/WizardLaunchActivity.kt
+new file mode 100644
+index 0000000..5cdddc6
+--- /dev/null
++++ b/app/src/main/kotlin/app/aaps/activities/WizardLaunchActivity.kt
+@@ -0,0 +1,56 @@
++package app.aaps.activities
++
++import android.content.Intent
++import android.os.Bundle
++import androidx.appcompat.app.AppCompatActivity
++import app.aaps.ComposeMainActivity
++
++/**
++ * Trampoline that lets whitelisted external apps (10BE CarbCam) prefill the
++ * Compose Bolus Wizard without being able to open any other screen.
++ *
++ * Flow:
++ *   CarbCam -> this activity -> ComposeMainActivity with open_wizard_carbs/notes extras
++ *   -> ComposeMainActivity navigates to AppRoute.WizardDialog.createRoute(carbs, notes)
++ *   -> WizardDialogViewModel.initialize() reads carbs/notes from SavedStateHandle
++ *
++ * The user confirms in the native wizard; this activity never queues insulin.
++ */
++class WizardLaunchActivity : AppCompatActivity() {
++
++    companion object {
++        const val EXTRA_CARBS = "carbs"
++        const val EXTRA_NOTES = "notes"
++
++        private val ALLOWED_CALLERS = setOf(
++            "de.be10.carbcam",
++            "de.be10.carbcam.debug",
++            "de.be10.carbcam-debug",
++        )
++    }
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++
++        val caller = callingPackage ?: referrer?.host
++        if (caller !in ALLOWED_CALLERS) {
++            finish()
++            return
++        }
++
++        val carbs = intent.getIntExtra(EXTRA_CARBS, 0)
++        val notes = intent.getStringExtra(EXTRA_NOTES)?.take(200) ?: ""
++
++        if (carbs <= 0 || carbs > 80) {
++            finish()
++            return
++        }
++
++        startActivity(Intent(this, ComposeMainActivity::class.java).apply {
++            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
++            putExtra("open_wizard_carbs", carbs)
++            putExtra("open_wizard_notes", notes)
++        })
++        finish()
++    }
++}
+-- 
+2.43.0
+
