@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Glucèmia mínima fora de rang!</string>
     <string name="wear_action_tempt_max_bg_error">Glucèmia màxima fora de rang!</string>
     <string name="wear_action_tempt_range_error">Rang no vàlid: l\'objectiu baix (%1$s) no pot ser més gran que l\'objectiu alt (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Aquest objectiu temporal predefinit ja no és al telèfon.</string>
     <string name="wear_wizard_settings_summary">Càlculs inclosos al resultat de l\'assistent:</string>
     <string name="wear_general_settings">Configuració general</string>
     <string name="wear_custom_watchface_settings">Configuració del watchface personalitzat</string>
