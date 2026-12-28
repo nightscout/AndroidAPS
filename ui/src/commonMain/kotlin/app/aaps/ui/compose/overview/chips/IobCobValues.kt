@@ -238,15 +238,24 @@ internal fun valueTextSizes(): List<ValueTextSize> =
  * Only styled: the text stays exactly as the translation made it.
  */
 internal fun valueWithSmallUnit(value: String, unit: SpanStyle): AnnotatedString {
-    val firstDigit = value.indexOfFirst { it.isDigit() }
-    if (firstDigit < 0) return AnnotatedString(value)
-    val start = if (firstDigit > 0 && value[firstDigit - 1] in SIGNS) firstDigit - 1 else firstDigit
-    val end = value.indexOfLast { it.isDigit() } + 1
+    val number = numberRange(value) ?: return AnnotatedString(value)
+    val end = number.last + 1
     return buildAnnotatedString {
         append(value)
-        if (start > 0) addStyle(unit, 0, start)
+        if (number.first > 0) addStyle(unit, 0, number.first)
         if (end < value.length) addStyle(unit, end, value.length)
     }
+}
+
+/**
+ * Where the number is in [value]: from its sign or first digit to its last digit. Null when there is no digit.
+ * Used by [valueWithSmallUnit] and by the AAPS widget, which shows the unit small in the same way.
+ */
+internal fun numberRange(value: String): IntRange? {
+    val firstDigit = value.indexOfFirst { it.isDigit() }
+    if (firstDigit < 0) return null
+    val start = if (firstDigit > 0 && value[firstDigit - 1] in SIGNS) firstDigit - 1 else firstDigit
+    return start..value.indexOfLast { it.isDigit() }
 }
 
 /** A sign right before the number belongs to it: a negative IOB keeps its minus big. */

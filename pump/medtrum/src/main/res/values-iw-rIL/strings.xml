@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">הסירו את נעילת הבטיחות. הצמידו את המשאבה לגוף. לחצו על לחצן המחט.</string>
     <string name="activating_pump">המשאבה בתהליך הפעלה והגדרת הקצב הבזאלי הראשוני. נא להמתין.</string>
     <string name="activating_complete">פאץ\' חדש הופעל. נותרו %.2f יחידות.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">הפאץ׳ פעיל, אבל הוא עצר את מתן האינסולין: %1$s. יש למצוא את הסיבה, למשל הגדרת אינסולין מקסימלי נמוכה מדי. לאחר מכן יש ללחוץ על ”%2$s” במסך Medtrum.</string>
     <string name="can_export_settings">ניתן לייצא את ההגדרות כדי להיות מסוגלים לשחזר את הפעלת המשאבה הנוכחית מאוחר יותר.</string>
     <string name="press_OK_to_return">לחצו על <b>OK</b> כדי לחזור למסך הראשי.</string>
     <string name="deactivate_sure">האם אתם בטוחים שברצונכם להשבית את הפאץ\' הנוכחי?</string>

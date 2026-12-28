@@ -14,7 +14,6 @@ import app.aaps.core.ui.R
 import app.aaps.core.ui.compose.insulin.SelectInsulin
 import app.aaps.core.ui.compose.pump.WizardButton
 import app.aaps.core.ui.compose.pump.WizardStepLayout
-import app.aaps.pump.medtrum.code.PatchStep
 import app.aaps.pump.medtrum.compose.MedtrumPatchViewModel
 
 /**
@@ -33,7 +32,7 @@ fun SelectInsulinStep(
     WizardStepLayout(
         primaryButton = WizardButton(
             text = stringResource(R.string.next),
-            onClick = { viewModel.moveStep(PatchStep.PRIME) }
+            onClick = { viewModel.advanceFromInsulin() }
         ),
         secondaryButton = WizardButton(
             text = stringResource(R.string.cancel),

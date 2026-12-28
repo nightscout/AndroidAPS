@@ -52,7 +52,7 @@ fun RetryActivationStep(
                 MedtrumPatchViewModel.SetupStep.FILLED -> viewModel.forceMoveStep(PatchStep.SELECT_INSULIN)
                 MedtrumPatchViewModel.SetupStep.PRIMING -> viewModel.forceMoveStep(PatchStep.PRIMING)
                 MedtrumPatchViewModel.SetupStep.PRIMED -> viewModel.forceMoveStep(PatchStep.PRIME_COMPLETE)
-                MedtrumPatchViewModel.SetupStep.ACTIVATED -> viewModel.forceMoveStep(PatchStep.ACTIVATE_COMPLETE)
+                MedtrumPatchViewModel.SetupStep.ACTIVATED -> viewModel.completeRetriedActivation()
 
                 else -> unexpectedStateMessage = setupStep.toString()
             }

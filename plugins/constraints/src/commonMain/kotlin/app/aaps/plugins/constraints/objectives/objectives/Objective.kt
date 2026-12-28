@@ -47,14 +47,14 @@ abstract class Objective(
 
     suspend fun isCompleted(): Boolean {
         for (task in tasks) {
-            if (!task.shouldBeIgnored() && !task.isCompleted()) return false
+            if (!task.isCompleted()) return false
         }
         return true
     }
 
     suspend fun isCompleted(trueTime: Long): Boolean {
         for (task in tasks) {
-            if (!task.shouldBeIgnored() && !task.isCompleted(trueTime)) return false
+            if (!task.isCompleted(trueTime)) return false
         }
         return true
     }
@@ -85,8 +85,6 @@ abstract class Objective(
             this.learned.add(learned)
             return this
         }
-
-        open fun shouldBeIgnored(): Boolean = false
     }
 
     inner class MinimumDurationTask internal constructor(objective: Objective, private val minimumDuration: Long) : Task(objective, ConstraintsStrings.time_elapsed) {

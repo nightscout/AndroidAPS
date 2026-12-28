@@ -24,6 +24,7 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.data.model.TT
 import app.aaps.core.interfaces.notifications.AapsNotification
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.ui.compose.PHONE_COLUMN_MIN_WIDTH_DP
 import app.aaps.core.ui.compose.TABLET_MIN_SW_DP
@@ -106,10 +107,10 @@ fun OverviewScreen(
      */
     onStackedLayout: (Boolean) -> Unit = {},
     /**
-     * Opens the menu while the top bar is hidden, in every layout: then the menu button is left of the
+     * The menu and the settings buttons while the top bar is hidden, in every layout: left and right of the
      * profile pill. Null while the bar shows.
      */
-    onCompactMenuClick: (() -> Unit)? = null,
+    compactTopBar: CompactTopBar? = null,
     modifier: Modifier = Modifier
 ) {
     var showNotificationSheet by remember { mutableStateOf(false) }
@@ -197,7 +198,7 @@ fun OverviewScreen(
                     eatReminderBanner = eatReminderBanner,
                     overlaidBarsHeight = overlaidBarsHeight,
                     calcProgress = calcProgress,
-                    onCompactMenuClick = onCompactMenuClick
+                    compactTopBar = compactTopBar
                 )
             } else if (twoColumns) {
                 OverviewScreenSplit(
@@ -237,7 +238,7 @@ fun OverviewScreen(
                     eatReminderBanner = eatReminderBanner,
                     overlaidBarsHeight = overlaidBarsHeight,
                     calcProgress = calcProgress,
-                    onCompactMenuClick = onCompactMenuClick
+                    compactTopBar = compactTopBar
                 )
             } else {
                 OverviewScreenStacked(
@@ -277,7 +278,7 @@ fun OverviewScreen(
                     eatReminderBanner = eatReminderBanner,
                     overlaidBarsHeight = overlaidBarsHeight,
                     calcProgress = calcProgress,
-                    onCompactMenuClick = onCompactMenuClick
+                    compactTopBar = compactTopBar
                 )
             }
         }

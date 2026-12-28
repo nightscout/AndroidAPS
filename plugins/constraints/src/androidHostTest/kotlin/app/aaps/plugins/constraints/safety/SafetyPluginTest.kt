@@ -119,8 +119,36 @@ class SafetyPluginTest : TestBaseWithProfile() {
         assertThat(c.value()).isFalse()
     }
 
+    /** #5817: the user chose open loop, and nothing forbids closed loop */
     @Test
-    fun openLoopPreventsSMB() = runTest {
+    fun chosenOpenLoopPreventsSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        whenever(persistenceLayer.getRunningModeActiveAt(any())).thenReturn(RM(timestamp = 0, mode = RM.Mode.OPEN_LOOP, duration = 0))
+        val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
+        assertThat(c.getReasons()).contains("SMB not allowed in open loop mode")
+        assertThat(c.value()).isFalse()
+    }
+
+    @Test
+    fun closedLoopAndLgsAllowSMB() = runTest {
+        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true, aapsLogger))
+        for (mode in listOf(RM.Mode.CLOSED_LOOP, RM.Mode.CLOSED_LOOP_LGS)) {
+            whenever(persistenceLayer.getRunningModeActiveAt(any())).thenReturn(RM(timestamp = 0, mode = mode, duration = 0))
+            assertThat(safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger)).value()).isTrue()
+        }
+    }
+
+    /** Else the user could not change from open loop to closed loop */
+    @Test
+    fun chosenOpenLoopDoesNotForbidClosedLoop() = runTest {
+        whenever(config.isEngineeringModeOrRelease()).thenReturn(true)
+        whenever(pumpWithConcentration.isFakingTempsByExtendedBoluses).thenReturn(true)
+        whenever(persistenceLayer.getRunningModeActiveAt(any())).thenReturn(RM(timestamp = 0, mode = RM.Mode.OPEN_LOOP, duration = 0))
+        assertThat(safetyPlugin.isClosedLoopAllowed(ConstraintObject(true, aapsLogger)).value()).isTrue()
+    }
+
+    @Test
+    fun forbiddenClosedLoopPreventsSMB() = runTest {
         whenever(preferences.get(BooleanKey.ApsUseSmb)).thenReturn(true)
         whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(false, aapsLogger))
         val c = safetyPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))

@@ -940,6 +940,34 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         assertThat(create().prepareBatch(listOf(hypo))).isInstanceOf(MasterActionExecutor.PrepareResult.Preview::class.java)
     }
 
+    private val cancelTarget = BatchAction.TempTarget(reason = TT.Reason.CUSTOM.text, lowMgdl = 0.0, highMgdl = 0.0, durationMinutes = 0, startOffsetMinutes = 0)
+
+    private suspend fun targetInForce(reason: TT.Reason) {
+        val tt = TT(timestamp = dateUtil.now() - T.mins(10).msecs(), duration = T.hours(1).msecs(), reason = reason, lowTarget = 120.0, highTarget = 120.0)
+        whenever(persistenceLayer.getTemporaryTargetActiveAt(any())).thenReturn(tt)
+    }
+
+    /** The scene's own target is Custom, so nobody ends it from outside while the scene runs */
+    @Test
+    fun prepareBatch_theEndOfTheScenesTempTargetIsRefusedWhileASceneRuns() = runTest {
+        sceneRunning()
+        targetInForce(TT.Reason.CUSTOM)
+
+        val result = create().prepareBatch(listOf(cancelTarget))
+
+        assertThat((result as MasterActionExecutor.PrepareResult.Error).message).isEqualTo(refusedByScene)
+    }
+
+    /** A Hypo temp target set during the scene can be ended from everywhere, as it was set */
+    @Test
+    fun prepareBatch_theEndOfAHypoTempTargetIsAllowedWhileASceneRuns() = runTest {
+        stubPassthroughConstraints()
+        sceneRunning()
+        targetInForce(TT.Reason.HYPOGLYCEMIA)
+
+        assertThat(create().prepareBatch(listOf(cancelTarget))).isInstanceOf(MasterActionExecutor.PrepareResult.Preview::class.java)
+    }
+
     /** The bolus must not be refused for its eating-soon target: the target is left out, and the confirmation says so */
     @Test
     fun prepareBatch_theTempTargetOfABolusIsLeftOutWhileASceneRuns() = runTest {
@@ -2061,6 +2089,38 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         executor.confirm(prepared.bolusId, Sources.NSClient, { })
 
         verify(masterRecordWriter).addCalibration(eq(BatchAction.Calibration(120.0)), eq(Sources.NSClient), any())
+    }
+
+    // ----- Food: the master is the only writer, a client sends its change here -----
+
+    private val foodSave = BatchAction.FoodSave(
+        food = BatchAction.Remove.Ref(nsId = "f1"), name = "Apple", category = null, subCategory = null, portion = 100.0, unit = "g",
+        carbs = 14, fat = null, protein = null, energy = null
+    )
+
+    @Test
+    fun prepareBatch_foodSave_confirmStoresItOnTheMaster() = runTest {
+        stubPassthroughConstraints()
+        val line = ConfirmationLine(ConfirmationRole.PRIMARY, "Food: Apple")
+        whenever(masterRecordWriter.planFoodSaves(listOf(foodSave))).thenReturn(MasterRecordWriter.FoodSavePlan(listOf(line), refusal = null))
+        val executor = create()
+
+        val prepared = executor.prepareBatch(listOf(foodSave)) as MasterActionExecutor.PrepareResult.Preview
+        verify(masterRecordWriter, never()).saveFoods(any(), any(), any())
+        val result = executor.confirm(prepared.bolusId, Sources.NSClient, { })
+
+        assertThat(prepared.lines).containsExactly(line)
+        assertThat(result).isEqualTo(MasterActionExecutor.ConfirmResult.Delivered)
+        verify(masterRecordWriter).saveFoods(eq(listOf(foodSave)), eq(Sources.NSClient), any())
+        verify(commandQueue, never()).bolus(anyOrNull())
+    }
+
+    @Test
+    fun prepareBatch_foodSave_ofAFoodTheMasterDoesNotHave_isRefusedWithTheReason() = runTest {
+        stubPassthroughConstraints()
+        whenever(masterRecordWriter.planFoodSaves(any())).thenReturn(MasterRecordWriter.FoodSavePlan(emptyList(), refusal = "not here"))
+
+        assertThat(create().prepareBatch(listOf(foodSave))).isEqualTo(MasterActionExecutor.PrepareResult.Error("not here"))
     }
 
     // ---- #5381: no SMB between the calculation of a bolus and its confirmation ----

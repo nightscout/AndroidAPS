@@ -80,6 +80,14 @@ internal fun BatchAction.toDto(): BatchActionDto = when (this) {
 
     is BatchAction.RemoveStartEvents   -> BatchActionDto(type = BatchActionDto.TYPE_REMOVE_START_EVENTS)
     is BatchAction.Calibration         -> BatchActionDto(type = BatchActionDto.TYPE_CALIBRATION, glucoseMgdl = glucoseMgdl)
+
+    // Only the Nightscout id of a changed food travels, as for a removal. A food without one is only on this phone:
+    // the master cannot find it, so the change arrives there as a new food.
+    is BatchAction.FoodSave            -> BatchActionDto(
+        type = BatchActionDto.TYPE_FOOD_SAVE, nsIds = listOfNotNull(food?.nsId),
+        foodName = name, foodCategory = category, foodSubCategory = subCategory, portion = portion, unit = unit,
+        carbs = carbs, fat = fat, protein = protein, energy = energy
+    )
 }
 
 /** Upper bound for [BatchActionDto.localOnlyCount] on the master side. */
@@ -138,6 +146,14 @@ internal fun BatchActionDto.toDomain(): BatchAction? = when (type) {
     }
     BatchActionDto.TYPE_REMOVE_START_EVENTS   -> BatchAction.RemoveStartEvents
     BatchActionDto.TYPE_CALIBRATION           -> glucoseMgdl?.let { BatchAction.Calibration(it) }
+    // A food without a name, or with more than one target, drops the action (the master then rejects an empty batch).
+    BatchActionDto.TYPE_FOOD_SAVE             -> foodName?.takeIf { it.isNotBlank() && nsIds.size <= 1 }?.let { name ->
+        BatchAction.FoodSave(
+            food = nsIds.firstOrNull()?.let { BatchAction.Remove.Ref(nsId = it) },
+            name = name, category = foodCategory, subCategory = foodSubCategory, portion = portion, unit = unit ?: "g",
+            carbs = carbs, fat = fat, protein = protein, energy = energy
+        )
+    }
 
     else                                      -> null
 }

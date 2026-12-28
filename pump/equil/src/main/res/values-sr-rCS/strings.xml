@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Equil 5.3 ili novija patch pumpa</string>
+    <string name="equil_pump_description">Equil patch pumpa</string>
     <!--  start  -->
     <string name="equil_basal_speed">Osnovni bazal</string>
     <string name="equil_dressing">Promena rezervoara</string>
@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">Brži bolus može dati više alarma za okluziju.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1,5 J/min (standardno)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 J/min</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 J/min</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 J/min</string>
     <string name="equil_tone_mode_mute">Bez zvuka</string>
     <string name="equil_tone_mode_shake">Samo vibracija</string>
     <string name="equil_tone_mode_tone">Samo ton</string>
@@ -131,8 +129,8 @@
     <string name="equil_common_overview_button_resume_delivery">Nastavi isporuku</string>
     <string name="equil_common_wizard_exit_confirmation_text">Niste završili sve korake. Da li ste sigurni da želite da izađete?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Izlaz</string>
-    <string name="equil_support_error">Verzija firmware-a je preniska. Nije podržano.</string>
-    <string name="equil_password_tips">Po želji postavite lozinku za uparivanje sa pumpom Equil v5.3. Ova lozinka će se koristiti i za prekid uparivanja u budućnosti, zato je obavezno zapamtite. Pravilo za lozinku: mora imati 4 znaka, izabrana od ABCDEF0123456789.</string>
+    <string name="equil_not_supported">AAPS ne podržava ovu pumpu ili njenu verziju firmware-a</string>
+    <string name="equil_password_tips">Po želji postavite lozinku za uparivanje sa pumpom Equil. Ova lozinka će se koristiti i za prekid uparivanja u budućnosti, zato je obavezno zapamtite. Pravilo za lozinku: mora imati 4 znaka, izabrana od ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Postavi lozinku za uparivanje</string>
     <string name="equil_hint1">Nakon postavljanja pumpe na osnovnu ploču izaberite da li želite da izbacite vazduh iz kanile.</string>
     <string name="equil_unbind">Prekini uparivanje uređaja</string>

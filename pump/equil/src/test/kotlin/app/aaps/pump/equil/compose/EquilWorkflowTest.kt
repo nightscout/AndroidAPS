@@ -22,13 +22,14 @@ internal class EquilWorkflowTest {
     }
 
     @Test
-    fun `reservoir change without a new infusion set skips the site and the cannula prime`() {
-        // Priming a cannula that is already in the body would push insulin into the body.
+    fun `reservoir change without a new infusion set purges the air before the pump is on the base`() {
+        // Priming a cannula that is already in the body would push insulin into the body, so no AIR step. The needle of
+        // the pump is empty after the change, so its air goes out while the pump is off the base (#5854).
         val steps = EquilWorkflow.CHANGE_INSULIN.steps(siteRotationEnabled = true, insulinSelectionEnabled = false, newInfusionSet = false)
 
         assertThat(steps).containsExactly(
             EquilWizardStep.CHANGE_INSULIN, EquilWizardStep.ASSEMBLE, EquilWizardStep.FILL,
-            EquilWizardStep.ATTACH, EquilWizardStep.CONFIRM
+            EquilWizardStep.PURGE_AIR, EquilWizardStep.ATTACH, EquilWizardStep.CONFIRM
         ).inOrder()
     }
 
@@ -38,6 +39,7 @@ internal class EquilWorkflowTest {
 
         assertThat(steps).contains(EquilWizardStep.SITE_LOCATION)
         assertThat(steps).contains(EquilWizardStep.AIR)
+        assertThat(steps).doesNotContain(EquilWizardStep.PURGE_AIR)
     }
 
     @Test

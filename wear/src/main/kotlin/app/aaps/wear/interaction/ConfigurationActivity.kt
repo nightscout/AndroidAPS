@@ -1,6 +1,7 @@
 package app.aaps.wear.interaction
 
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -14,6 +15,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.wear.R
 import app.aaps.wear.data.ComplicationDataRepository
+import app.aaps.wear.interaction.menus.MainMenuActivity
 import app.aaps.wear.preference.WearPreferenceActivity
 import app.aaps.wear.watchfaces.CircleWatchface
 import app.aaps.wear.watchfaces.CustomWatchface
@@ -79,6 +81,17 @@ class ConfigurationActivity : WearPreferenceActivity(), CustomWatchfaceSettingsH
         aapsLogger.debug(LTag.WEAR, "ConfigurationActivity::onCreate watchfaceComponentName = $watchfaceComponentName")
 
         super.onCreate(savedInstanceState)
+
+        // Started without the editor's intent: no watch face and no action, so there is nothing to set up here.
+        // The service notification started it like this until 29d0439762, but Crashlytics still showed it on
+        // 4.0.1, which has that fix ("name is null", 2026-12). Open the main menu instead, as the notification does.
+        if (watchfaceComponentName == null && intent.action == null) {
+            aapsLogger.debug(LTag.WEAR, "ConfigurationActivity::onCreate without the editor's intent, opening the main menu")
+            startActivity(Intent(this, MainMenuActivity::class.java))
+            finish()
+            return
+        }
+
         title = "Watchface"
 
         val view = window.decorView as ViewGroup
@@ -130,8 +143,6 @@ class ConfigurationActivity : WearPreferenceActivity(), CustomWatchfaceSettingsH
     suspend fun awaitEditorSession(): EditorSession = editorSessionDeferred!!.await()
 
     override fun createPreferenceFragment(): PreferenceFragmentCompat {
-        val configFileName = intent.action
-
         // CustomWatchface has its own screen, built in code, so it needs no xml here - see
         // CustomWatchfaceConfigurationFragment.
         if (watchfaceComponentName?.className == CustomWatchface::class.java.name) {
@@ -139,19 +150,16 @@ class ConfigurationActivity : WearPreferenceActivity(), CustomWatchfaceSettingsH
             return CustomWatchfaceConfigurationFragment.newInstance()
         }
 
-        // Determine which preference XML to load based on the watchface component
+        // Determine which preference XML to load based on the watchface component. There is no xml for any
+        // other: it used to be looked up by the name of the intent action, but every watch face in the manifest
+        // uses the editor's action, no xml has that name, and with no action the lookup threw "name is null".
         val resXmlId = when (watchfaceComponentName?.className) {
             CircleWatchface::class.java.name       -> R.xml.watch_face_configuration_circle
             DigitalStyleWatchface::class.java.name -> R.xml.watch_face_configuration_digitalstyle
-
-            else                                   -> {
-                // Fallback: try to use the old method with action
-                @Suppress("DiscouragedApi")
-                resources.getIdentifier(configFileName, "xml", applicationContext.packageName)
-            }
+            else                                   -> 0
         }
 
-        aapsLogger.debug(LTag.WEAR, "ConfigurationActivity::createPreferenceFragment --->> action: $configFileName")
+        aapsLogger.debug(LTag.WEAR, "ConfigurationActivity::createPreferenceFragment --->> action: ${intent.action}")
         aapsLogger.debug(LTag.WEAR, "ConfigurationActivity::createPreferenceFragment --->> component: ${watchfaceComponentName?.className}")
         aapsLogger.debug(LTag.WEAR, "ConfigurationActivity::createPreferenceFragment --->> resXmlId: $resXmlId")
 
@@ -187,7 +195,7 @@ class ConfigurationActivity : WearPreferenceActivity(), CustomWatchfaceSettingsH
          * Recursively apply multiline layout to all preferences to allow long text to wrap
          * instead of being truncated with "..."
          */
-        private fun applyMultilineLayoutToAllPreferences(group: androidx.preference.PreferenceGroup?) {
+        private fun applyMultilineLayoutToAllPreferences(group: PreferenceGroup?) {
             group?.let {
                 for (i in 0 until it.preferenceCount) {
                     val preference = it.getPreference(i)

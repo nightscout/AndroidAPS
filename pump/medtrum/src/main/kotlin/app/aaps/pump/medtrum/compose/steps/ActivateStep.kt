@@ -31,6 +31,7 @@ fun ActivateStep(
 ) {
     val patchStep by viewModel.patchStep.collectAsStateWithLifecycle()
     val setupStep by viewModel.setupStep.collectAsStateWithLifecycle()
+    val pumpState by viewModel.medtrumPump.pumpStateFlow.collectAsStateWithLifecycle()
 
     val isActivating = patchStep == PatchStep.ACTIVATE
     val isComplete = patchStep == PatchStep.ACTIVATE_COMPLETE
@@ -50,10 +51,7 @@ fun ActivateStep(
     LaunchedEffect(setupStep) {
         if (!isActivating) return@LaunchedEffect
         when (setupStep) {
-            MedtrumPatchViewModel.SetupStep.ACTIVATED -> {
-                viewModel.executeInsulinProfileSwitch()
-                viewModel.moveStep(PatchStep.ACTIVATE_COMPLETE)
-            }
+            MedtrumPatchViewModel.SetupStep.ACTIVATED -> viewModel.moveStep(PatchStep.ACTIVATE_COMPLETE)
 
             MedtrumPatchViewModel.SetupStep.INITIAL,
             MedtrumPatchViewModel.SetupStep.PRIMED    -> Unit
@@ -71,6 +69,7 @@ fun ActivateStep(
     ActivateStepContent(
         state = state,
         reservoirLevel = viewModel.medtrumPump.reservoir,
+        stoppedReason = if (pumpState.isSuspendedByPump()) stringResource(pumpState.label) else null,
         onComplete = { viewModel.moveToPostActivationStep() },
         onCancel = onCancel
     )
@@ -97,6 +96,7 @@ internal enum class ActivateState { ACTIVATING, COMPLETE }
 internal fun ActivateStepContent(
     state: ActivateState,
     reservoirLevel: Double = 0.0,
+    stoppedReason: String? = null,
     onComplete: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -129,6 +129,15 @@ internal fun ActivateStepContent(
                     text = stringResource(R.string.activating_complete, reservoirLevel),
                     style = MaterialTheme.typography.bodyLarge
                 )
+                // The patch stopped delivery by itself: tell the user what to do
+                stoppedReason?.let { reason ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.activated_but_suspended, reason, stringResource(R.string.reset_alarms_label)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.can_export_settings),

@@ -77,7 +77,7 @@ class ServiceNsConnection(
     }
 
     override fun start(reason: String) {
-        // The service holds a wake lock for as long as it is bound, so it is bound only while a websocket is needed.
+        // An open socket wakes the phone for each ping of the server, so the service is bound only while a websocket is needed.
         if (!nsClientV3Plugin().websocketNeeded) return stop()
         val bound = service
         if (bound != null) {

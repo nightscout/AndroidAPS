@@ -33,21 +33,23 @@ enum class EquilIntPreferenceKey(
 
     /**
      * Bolus speed, stored as seconds per unit: the pump takes the bolus duration in the bolus command.
-     * Tested on a real pump up to 12 U/min; 30 U/min ended in "Abnormal infusion stopped" (#5142).
+     *
+     * 3 U/min is the fastest the pump can give. It takes a shorter time, but then it gives 3 U/min for that time and ends,
+     * and says nothing about the rest. Measured on a real pump (firmware 5.4, #5869) with 10 U: 10 U given at 3 U/min, 5 U at
+     * 6 U/min and 2.5 U at 12 U/min. So the time of a bolus says nothing about its amount: before a faster speed is
+     * offered, compare the reservoir before and after a bolus of 10 U.
      */
     EquilBolusSpeed(
         key = "key_equil_bolus_speed",
         defaultValue = 40,
-        min = 5,
+        min = 20,
         max = 40,
         titleResId = R.string.equil_bolus_speed,
         summaryResId = R.string.equil_bolus_speed_summary,
         preferenceType = PreferenceType.LIST,
         entriesResIds = mapOf(
             40 to R.string.equil_bolus_speed_1_5,
-            20 to R.string.equil_bolus_speed_3,
-            10 to R.string.equil_bolus_speed_6,
-            5 to R.string.equil_bolus_speed_12
+            20 to R.string.equil_bolus_speed_3
         )
     ),
     ;

@@ -40,27 +40,6 @@ import app.aaps.wear.data.ComplicationData as ComplicationStore
  */
 class RunningModeComplication : ModernBaseComplicationProviderService() {
 
-    /** Icon, color and accessibility label for one running mode. */
-    private data class ModeAppearance(
-        @DrawableRes val iconRes: Int,
-        val colorArgb: Int,
-        @StringRes val fullLabelRes: Int
-    )
-
-    private fun LoopStatusData.LoopMode.appearance(): ModeAppearance = when (this) {
-        LoopStatusData.LoopMode.CLOSED         -> ModeAppearance(R.drawable.ic_loop_closed_green, LoopClosedColor.toArgb(), R.string.loop_status_closed)
-        LoopStatusData.LoopMode.OPEN           -> ModeAppearance(R.drawable.ic_loop_open, LoopOpenColor.toArgb(), R.string.loop_status_open)
-        LoopStatusData.LoopMode.LGS            -> ModeAppearance(R.drawable.ic_loop_lgs, LoopLgsColor.toArgb(), R.string.loop_status_lgs)
-        LoopStatusData.LoopMode.DISABLED       -> ModeAppearance(R.drawable.ic_loop_disabled, LoopDisabledColor.toArgb(), R.string.loop_status_disabled)
-        // Icon red like ic_loop_paused (LoopSuspendedColor yellow is the suspend TEXT color, not the icon color)
-        LoopStatusData.LoopMode.SUSPENDED      -> ModeAppearance(R.drawable.ic_loop_paused, LoopDisabledColor.toArgb(), R.string.loop_status_suspended)
-        LoopStatusData.LoopMode.PUMP_SUSPENDED -> ModeAppearance(R.drawable.ic_loop_paused, LoopDisabledColor.toArgb(), R.string.loop_status_pump_suspended)
-        LoopStatusData.LoopMode.DST_SUSPENDED  -> ModeAppearance(R.drawable.ic_loop_paused, LoopDisabledColor.toArgb(), R.string.loop_status_dst_suspended)
-        LoopStatusData.LoopMode.DISCONNECTED   -> ModeAppearance(R.drawable.ic_loop_disconnected, LoopDisconnectedColor.toArgb(), R.string.loop_status_disconnected)
-        LoopStatusData.LoopMode.SUPERBOLUS     -> ModeAppearance(R.drawable.ic_bolus, LoopSuperbolusColor.toArgb(), R.string.loop_status_superbolus)
-        LoopStatusData.LoopMode.UNKNOWN        -> ModeAppearance(R.drawable.ic_loop_closed_green, LoopUnknownColor.toArgb(), R.string.loop_status_unknown)
-    }
-
     override fun buildComplicationData(
         type: ComplicationType,
         data: ComplicationStore,
@@ -121,4 +100,25 @@ class RunningModeComplication : ModernBaseComplicationProviderService() {
     override fun getComplicationAction(): ComplicationAction = ComplicationAction.RUNNING_MODE
 
     override fun getProviderCanonicalName(): String = RunningModeComplication::class.java.canonicalName!!
+}
+
+/** Icon, color and accessibility label for one running mode. The one table of the wear app for how a mode looks. */
+internal data class ModeAppearance(
+    @DrawableRes val iconRes: Int,
+    val colorArgb: Int,
+    @StringRes val fullLabelRes: Int
+)
+
+internal fun LoopStatusData.LoopMode.appearance(): ModeAppearance = when (this) {
+    LoopStatusData.LoopMode.CLOSED         -> ModeAppearance(R.drawable.ic_loop_closed_green, LoopClosedColor.toArgb(), R.string.loop_status_closed)
+    LoopStatusData.LoopMode.OPEN           -> ModeAppearance(R.drawable.ic_loop_open, LoopOpenColor.toArgb(), R.string.loop_status_open)
+    LoopStatusData.LoopMode.LGS            -> ModeAppearance(R.drawable.ic_loop_lgs, LoopLgsColor.toArgb(), R.string.loop_status_lgs)
+    LoopStatusData.LoopMode.DISABLED       -> ModeAppearance(R.drawable.ic_loop_disabled, LoopDisabledColor.toArgb(), R.string.loop_status_disabled)
+    // Icon red like ic_loop_paused (LoopSuspendedColor yellow is the suspend TEXT color, not the icon color)
+    LoopStatusData.LoopMode.SUSPENDED      -> ModeAppearance(R.drawable.ic_loop_paused, LoopDisabledColor.toArgb(), R.string.loop_status_suspended)
+    LoopStatusData.LoopMode.PUMP_SUSPENDED -> ModeAppearance(R.drawable.ic_loop_paused, LoopDisabledColor.toArgb(), R.string.loop_status_pump_suspended)
+    LoopStatusData.LoopMode.DST_SUSPENDED  -> ModeAppearance(R.drawable.ic_loop_paused, LoopDisabledColor.toArgb(), R.string.loop_status_dst_suspended)
+    LoopStatusData.LoopMode.DISCONNECTED   -> ModeAppearance(R.drawable.ic_loop_disconnected, LoopDisconnectedColor.toArgb(), R.string.loop_status_disconnected)
+    LoopStatusData.LoopMode.SUPERBOLUS     -> ModeAppearance(R.drawable.ic_bolus, LoopSuperbolusColor.toArgb(), R.string.loop_status_superbolus)
+    LoopStatusData.LoopMode.UNKNOWN        -> ModeAppearance(R.drawable.ic_loop_closed_green, LoopUnknownColor.toArgb(), R.string.loop_status_unknown)
 }

@@ -1,6 +1,8 @@
 package app.aaps.ui.compose.overview.chips
 
+import app.aaps.core.interfaces.overview.InsulinDirection
 import app.aaps.core.interfaces.overview.graph.TbrState
+import app.aaps.core.interfaces.overview.insulinDirection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

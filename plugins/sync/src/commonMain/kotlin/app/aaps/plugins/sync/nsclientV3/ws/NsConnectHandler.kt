@@ -122,7 +122,10 @@ class NsConnectHandler(
          *
          * One list, because the two copies of it were the reason `settings` reached Android and not
          * the other platforms. Adding a name here adds it everywhere, which is the point.
+         *
+         * The names are those of Nightscout: "food", not "foods". Nightscout leaves out a name it does
+         * not know and gives no error, so food was never pushed while this said "foods" (#5675).
          */
-        val COLLECTIONS = listOf("devicestatus", "entries", "profile", "treatments", "foods", "settings")
+        val COLLECTIONS = listOf("devicestatus", "entries", "profile", "treatments", "food", "settings")
     }
 }

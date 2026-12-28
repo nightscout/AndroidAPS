@@ -62,6 +62,22 @@
     <!-- RileyLink - Preferences -->
     <string name="riley_link_show_battery_level">إظهار مستوى البطارية الذي يبلغ عنه OrangeLink/EmaLink/DiaLink</string>
     <string name="riley_link_show_battery_level_summary">لا يعمل مع جهاز RileyLink الأصلي. قد لا يعمل مع بدائل RileyLink الأخرى.</string>
+    <plurals name="duration_days">
+        <item quantity="zero">%1$d أيام</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يوماً</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="zero">%1$d ساعة</item>
+        <item quantity="one">ساعة واحدة</item>
+        <item quantity="two">ساعتان</item>
+        <item quantity="few">%1$d ساعات</item>
+        <item quantity="many">%1$d ساعة</item>
+        <item quantity="other">%1$d ساعة</item>
+    </plurals>
     <string name="orange_use_scanning_level">استخدام البحث</string>
     <string name="orange_use_scanning_level_summary">قم بالبحث قبل الاتصال بـ OrangeLink، فهذا يحسن الاتصال (يمكن استخدامه أيضاً مع بدائل RileyLink الأخرى، إذا لزم الأمر)</string>
     <string name="rileylink_pair">إقران RileyLink</string>

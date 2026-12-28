@@ -7,9 +7,11 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientRepositoryImpl
 import app.aaps.plugins.sync.nsclientV3.data.NSDeviceStatusHandler
 import app.aaps.plugins.sync.nsclientV3.keys.NsclientBooleanKey
+import app.aaps.plugins.sync.nsclientV3.ws.NsFrameHandler
 import app.aaps.plugins.sync.nsclientV3.ws.NsSocket
 import app.aaps.plugins.sync.nsclientV3.ws.NsSocketFactory
 import app.aaps.plugins.sync.nsclientV3.ws.ServiceNsConnection
@@ -19,6 +21,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -33,6 +38,9 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
     @Mock lateinit var nsClientV3Plugin: NSClientV3Plugin
 
     @Mock lateinit var nsSocketFactory: NsSocketFactory
+    @Mock lateinit var nsFrameHandler: NsFrameHandler
+
+    private val nsWorkCounter = NsWorkCounter()
 
     private lateinit var nsClientMvvmRepository: NSClientRepositoryImpl
     private lateinit var sut: NSClientV3Service
@@ -68,6 +76,8 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
             it.nsClientRepository = nsClientMvvmRepository
             it.nsSocketFactory = nsSocketFactory
             it.nsConnection = nsConnection
+            it.nsFrameHandler = nsFrameHandler
+            it.nsWorkCounter = nsWorkCounter
         }
     }
 
@@ -375,6 +385,31 @@ class NSClientV3ServiceTest : TestBaseWithProfile() {
         val logs = nsClientMvvmRepository.logList.value
         assertThat(logs.any { it.action == "► WS" && it.text?.contains("do connect storage TestReason") ?: false }).isTrue()
         assertThat(logs.any { it.action == "► WS" && it.text?.contains("do connect alarm TestReason") ?: false }).isTrue()
+        sut.shutdownWebsockets()
+    }
+
+    /**
+     * The service holds its wake lock only while Nightscout work runs. A socket event is such work for as
+     * long as its listener runs, and the count must be zero again after it.
+     */
+    @Test
+    fun `a socket event counts as work while its listener runs`() {
+        whenever(preferences.get(StringKey.NsClientUrl)).thenReturn("http://something")
+        whenever(nsClientV3Plugin.websocketNeeded).thenReturn(true)
+        whenever(preferences.get(NsclientBooleanKey.NsPaused)).thenReturn(false)
+        whenever(nsClientV3Plugin.isAllowed).thenReturn(true)
+        val socket = mock<NsSocket>()
+        whenever(nsSocketFactory.create(any())).thenReturn(socket)
+        var countInListener = -1
+        doAnswer { countInListener = nsWorkCounter.count }.whenever(nsFrameHandler).onDataCreateUpdate(any())
+        sut.initializeWebSockets("Test")
+        val listener = argumentCaptor<(String) -> Unit>()
+        verify(socket).on(eq("create"), listener.capture())
+
+        listener.firstValue("{}")
+
+        assertThat(countInListener).isEqualTo(1)
+        assertThat(nsWorkCounter.count).isEqualTo(0)
         sut.shutdownWebsockets()
     }
 }

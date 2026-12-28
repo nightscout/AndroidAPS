@@ -167,17 +167,36 @@ class EquilPumpEmulatorTest {
         sendCommand(byteArrayOf(0x01, 0x03), ByteArray(16))
     }
 
-    // A real pump takes at most 12 U/min (#5142): 0.5 U needs 2.5 s, 10 U 50 s. The basal uses a little insulin meanwhile.
+    // The basal uses a little insulin during a bolus.
 
     @Test
     fun `a bolus takes the time its command asks for`() {
-        bolus(steps = 80, seconds = 3)
+        bolus(steps = 24, seconds = 3)
         assertTrue(emulator.snapshot(linkUp = true).bolusRunning)
         Thread.sleep(3100)
         val after = emulator.snapshot(linkUp = true)
         assertFalse(after.bolusRunning)
-        assertEquals(listOf(0.5), after.boluses)
-        assertEquals(149.5, after.reservoir!!, 0.01)
+        assertEquals(listOf(0.15), after.boluses)
+        assertEquals(149.85, after.reservoir!!, 0.01)
+    }
+
+    /**
+     * #5869, measured on a real pump (2026-12-27): it gives 3 U/min at most, for the time it was told, and the log has the
+     * speed that was asked for. 10 U in 100 s (6 U/min) gave 5 U, 10 U in 50 s (12 U/min) gave 2.5 U.
+     */
+    @Test
+    fun `a bolus faster than 3 U per min gives only what 3 U per min gives in its time`() {
+        bolus(steps = 32, seconds = 2) // 0.2 U at 6 U/min
+        assertEquals(57600, lastEvent().largeRate)
+        Thread.sleep(2100)
+        assertEquals(listOf(0.1), emulator.snapshot(linkUp = true).boluses)
+        bolus(steps = 64, seconds = 2) // 0.4 U at 12 U/min, 115200: the log has its low 16 bits
+        assertEquals(49664, lastEvent().largeRate)
+        Thread.sleep(2100)
+        val after = emulator.snapshot(linkUp = true)
+        assertFalse(after.bolusRunning)
+        assertEquals(listOf(0.1, 0.1), after.boluses)
+        assertEquals(149.8, after.reservoir!!, 0.01)
     }
 
     @Test
@@ -431,8 +450,8 @@ class EquilPumpEmulatorTest {
         assertEquals(160, lastEvent().rate)
         assertEquals(14400, lastEvent().largeRate)
         stopBolus()
-        bolus(steps = 160, seconds = 5) // 12 U/min is 115200, the low 16 bits are 49664
-        assertEquals(49664, lastEvent().largeRate)
+        bolus(steps = 160, seconds = 20) // 3 U/min
+        assertEquals(28800, lastEvent().largeRate)
     }
 
     /** As the real records 1711-1717: the temp basal ends, the reservoir is empty, the pump rewinds and stops. */

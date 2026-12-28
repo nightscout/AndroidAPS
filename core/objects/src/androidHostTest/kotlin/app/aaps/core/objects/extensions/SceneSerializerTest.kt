@@ -22,7 +22,7 @@ class SceneSerializerTest : TestBase() {
             icon = "exercise",
             defaultDurationMinutes = 60,
             actions = listOf(
-                SceneAction.TempTarget(reason = TT.Reason.ACTIVITY, targetMgdl = 140.0),
+                SceneAction.TempTarget(targetMgdl = 140.0),
                 SceneAction.ProfileSwitch(profileName = "Sport", percentage = 80, timeShiftHours = 1),
                 SceneAction.SmbToggle(enabled = false),
                 SceneAction.LoopModeChange(mode = RM.Mode.CLOSED_LOOP_LGS),
@@ -48,7 +48,6 @@ class SceneSerializerTest : TestBase() {
 
         // Verify each action type round-tripped correctly
         val tt = restored.actions[0] as SceneAction.TempTarget
-        assertThat(tt.reason).isEqualTo(TT.Reason.ACTIVITY)
         assertThat(tt.targetMgdl).isEqualTo(140.0)
 
         val ps = restored.actions[1] as SceneAction.ProfileSwitch
@@ -176,20 +175,32 @@ class SceneSerializerTest : TestBase() {
     }
 
     @Test
-    fun tempTarget_allReasons_roundTrip() {
-        for (reason in TT.Reason.entries) {
-            val scene = Scene(
-                id = "tt-${reason.name}",
-                name = reason.text,
-                actions = listOf(
-                    SceneAction.TempTarget(reason = reason, targetMgdl = 100.0)
-                )
-            )
+    fun tempTarget_writesTheCustomReason_forOlderApps() {
+        val scene = Scene(id = "tt", name = "TT", actions = listOf(SceneAction.TempTarget(targetMgdl = 100.0)))
 
-            val restored = listOf(scene).toJson().toScenes()[0]
-            val tt = restored.actions[0] as SceneAction.TempTarget
-            assertThat(tt.reason).isEqualTo(reason)
-        }
+        val action = JSONArray(listOf(scene).toJson()).getJSONObject(0).getJSONArray("actions").getJSONObject(0)
+        assertThat(action.getString("reason")).isEqualTo(TT.Reason.CUSTOM.text)
+        assertThat(action.getDouble("targetMgdl")).isEqualTo(100.0)
+    }
+
+    @Test
+    fun tempTarget_ofAnOlderScene_keepsItsValue_andDropsItsReason() {
+        // Stored before the reason was dropped: a Driving scene with a Hypo temp target
+        val json = JSONArray().apply {
+            put(JSONObject().apply {
+                put("id", "driving")
+                put("name", "Driving")
+                put("actions", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("type", "temp_target")
+                        put("reason", TT.Reason.HYPOGLYCEMIA.text)
+                        put("targetMgdl", 108.0)
+                    })
+                })
+            })
+        }.toString()
+
+        assertThat(json.toScenes()[0].actions).containsExactly(SceneAction.TempTarget(targetMgdl = 108.0))
     }
 
     @Test

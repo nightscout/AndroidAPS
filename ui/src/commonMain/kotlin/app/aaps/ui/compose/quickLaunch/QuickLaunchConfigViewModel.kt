@@ -114,7 +114,9 @@ class QuickLaunchConfigViewModel(
             .map { resolver.resolveItem(it) }
 
         // Available Profiles (always show all — duplicates with different presets are allowed)
-        val profileNames = profileRepository.profileNames()
+        // Two profiles can have the same name. The action only knows the name, so one entry is enough, and
+        // the list needs a unique key for each entry.
+        val profileNames = profileRepository.profileNames().distinct()
         val availableProfiles = profileNames
             .map { QuickLaunchAction.ProfileAction(it) }
             .filter { it.isVisibleInMode() }

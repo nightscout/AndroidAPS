@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.db.ProcessedTbrEbData
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.SensitivityOverviewData
 import app.aaps.core.interfaces.overview.graph.BgInfoData
@@ -46,6 +47,7 @@ import app.aaps.ui.R
 import app.aaps.ui.UiStrings
 import app.aaps.ui.compose.manageSheet.FakePumpPlugin
 import app.aaps.ui.compose.manageSheet.ManageViewModel
+import app.aaps.ui.compose.overview.OverviewStates
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
@@ -95,6 +97,7 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
     /** Shared with the composables through `LocalDecimalFormatter`, so the two cannot format differently. */
     val decimalFormatter: DecimalFormatter = screen.decimalFormatter
     val processedDeviceStatusData: ProcessedDeviceStatusData = mock()
+    val insulinNowProvider: InsulinNowProvider = mock()
     val iobCobCalculator: IobCobCalculator = mock()
     val constraintChecker: ConstraintsChecker = mock()
     // A fake, not a mock: the chip collects this on every screen, and an unstubbed mock hands
@@ -190,8 +193,12 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
         GraphViewModel(cache, false, graphConfigRepository, aapsLogger, screen.preferences, screen.dateUtil, rh)
     }
 
+    val overviewStates: OverviewStates by lazy {
+        OverviewStates(persistenceLayer, rh, screen.dateUtil, loop, screen.config, iobCobCalculator, sensitivityOverview, insulinNowProvider)
+    }
+
     val chipsViewModel: ChipsViewModel by lazy {
-        ChipsViewModel(cache, iobCobCalculator, loop, screen.config, persistenceLayer, sensitivityOverview, rh, rxBus)
+        ChipsViewModel(cache, overviewStates, iobCobCalculator, rh, rxBus)
     }
 
     val statusViewModel: StatusViewModel by lazy {

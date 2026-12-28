@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Bomba patch Equil 5.3 o més nova</string>
+    <string name="equil_pump_description">Bomba patch Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">Basal base</string>
     <string name="equil_dressing">Canviar reservori</string>
@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">Un bolus més ràpid pot donar més alarmes d\'oclusió.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1,5 U/min (estàndard)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 U/min</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 U/min</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 U/min</string>
     <string name="equil_tone_mode_mute">Silenci</string>
     <string name="equil_tone_mode_shake">Només vibració</string>
     <string name="equil_tone_mode_tone">Només so</string>
@@ -131,8 +129,8 @@
     <string name="equil_common_overview_button_resume_delivery">Reprendre lliurament</string>
     <string name="equil_common_wizard_exit_confirmation_text">Encara no heu completat tots els passos. Esteu segurs que voleu sortir?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Sortir</string>
-    <string name="equil_support_error">Versió del firmware massa antiga. No és compatible</string>
-    <string name="equil_password_tips">Opcionalment, establiu una contrasenya per emparellar amb la bomba Equil v5.3. Aquesta contrasenya també es farà servir per desemparellar en el futur, així que assegureu-vos de recordar-la. Regla de la contrasenya: ha de tenir 4 caràcters, triats entre ABCDEF0123456789.</string>
+    <string name="equil_not_supported">AAPS no és compatible amb aquesta bomba o amb la seva versió del firmware</string>
+    <string name="equil_password_tips">Opcionalment, establiu una contrasenya per a l\'emparellament amb la bomba Equil. Aquesta contrasenya també es farà servir per desemparellar-la en el futur, així que assegureu-vos de recordar-la. Regla de la contrasenya: ha de tenir 4 caràcters, triats entre ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Establir contrasenya d\'emparellament</string>
     <string name="equil_hint1">Després de col·locar la bomba a la placa base, trieu si voleu purgar l\'aire de l\'agulla.</string>
     <string name="equil_unbind">Desemparellar dispositiu</string>

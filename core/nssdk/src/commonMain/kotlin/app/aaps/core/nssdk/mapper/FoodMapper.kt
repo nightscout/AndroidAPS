@@ -3,6 +3,9 @@ package app.aaps.core.nssdk.mapper
 import app.aaps.core.nssdk.localmodel.food.NSFood
 import app.aaps.core.nssdk.nsSdkJson
 import app.aaps.core.nssdk.remotemodel.RemoteFood
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Convert to [RemoteFood] and back to [NSFood]
@@ -42,6 +45,24 @@ internal fun RemoteFood.toNSFood(): NSFood? {
 
         else   -> return null
     }
+}
+
+/**
+ * The fields of a food change: only the values a user edits. Nightscout refuses a change of `date`, `app` and
+ * its other fixed fields, see `NightscoutApi.updateFood`. A value that was removed is sent as null, because a
+ * missing field keeps the old value. No category is "", as the Nightscout food editor writes it.
+ */
+internal fun NSFood.toFoodChanges(): JsonObject = buildJsonObject {
+    put("name", name)
+    put("category", category.orEmpty())
+    put("subcategory", subCategory.orEmpty())
+    put("unit", unit)
+    put("portion", portion)
+    put("carbs", carbs)
+    put("fat", fat)
+    put("protein", protein)
+    put("energy", energy)
+    put("gi", gi)
 }
 
 internal fun NSFood.toRemoteFood(): RemoteFood =

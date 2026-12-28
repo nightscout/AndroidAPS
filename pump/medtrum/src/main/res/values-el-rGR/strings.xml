@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Αφαιρέστε το κλείδωμα ασφάλειας. Τοποθετήστε την αντλία στο σώμα. Πατήστε το κουμπί της βελόνας.</string>
     <string name="activating_pump">Ενεργοποίηση αντλίας και καθορισμός αρχικού βασικού ρυθμού. Παρακαλώ περιμένετε.</string>
     <string name="activating_complete">Νέο patch ενεργοποιήθηκε. Απομένουν %.2f μονάδες.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Το patch είναι ενεργό, αλλά σταμάτησε τη χορήγηση ινσουλίνης: %1$s. Βρείτε την αιτία, για παράδειγμα μια πολύ χαμηλή ρύθμιση μέγιστης ινσουλίνης. Μετά πατήστε «%2$s» στην οθόνη Medtrum.</string>
     <string name="can_export_settings">Μπορείτε να εξαγάγετε τις ρυθμίσεις, ώστε να μπορείτε να επαναφέρετε αυτή τη συνεδρία του patch αργότερα.</string>
     <string name="press_OK_to_return">Πατήστε <b>OK</b> για να επιστρέψετε στην κύρια οθόνη.</string>
     <string name="deactivate_sure">Είστε βέβαιοι ότι θέλετε να απενεργοποιήσετε το τρέχον patch;</string>

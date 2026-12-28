@@ -205,6 +205,9 @@ class NSClientV3Plugin(
         // to notice it was cancelled, short enough that a child which never cooperates cannot hold
         // the stop open.
         private val STOP_JOIN_TIMEOUT_MS = T.secs(5).msecs()
+
+        /** Reads the saved load times. A key it does not know is skipped, see `readLastLoadedSrvModified`. */
+        private val savedStateJson = Json { ignoreUnknownKeys = true }
     }
 
     private var scope = CoroutineScope(aapsIoDispatcher + SupervisorJob())
@@ -277,7 +280,13 @@ class NSClientV3Plugin(
         super.onStart()
         syncChangeNotice.showOnce()
 
-        lastLoadedSrvModified = Json.decodeFromString(preferences.get(NsclientStringKey.V3LastModified))
+        // WorkManager keeps a round when the process ends without onStop: after an app update, a kill by the system or
+        // a crash. The rest of that round then runs in this process, with the new state. Its device status step marks
+        // the first load as done, although this process loaded nothing, and the start round, queued behind it, then
+        // stopped at once. So a round left by an earlier process is cancelled before anything here can start one.
+        nsLoadExecutor.cancel()
+
+        lastLoadedSrvModified = readLastLoadedSrvModified()
 
         setClient()
 
@@ -413,8 +422,8 @@ class NSClientV3Plugin(
      * A client always does: Nightscout is its BG source, and it should show new data at once. A master only
      * when it needs one: for client control, because commands come only over the WebSocket, and when
      * Nightscout is its BG source, because without it each BG would reach the loop up to 5 minutes late.
-     * Otherwise the master checks Nightscout every 5 minutes. That uses less battery than an open socket, and
-     * on Android the socket also holds a wake lock. NS alarms and announcements come over the WebSocket too,
+     * Otherwise the master checks Nightscout every 5 minutes. That uses less battery than an open socket, which
+     * wakes the phone for each ping of the server. NS alarms and announcements come over the WebSocket too,
      * so a master gets them only in these cases.
      */
     val websocketNeeded: Boolean
@@ -449,9 +458,14 @@ class NSClientV3Plugin(
      * create/update events here. The receiver verifies every envelope and — when the master toggle is off —
      * rejects cleanly with a signed ACK (one place) rather than silently
      * dropping it, which would time a client out into a false "master offline" alarm in the toggle race window.
+     *
+     * Runs in the caller's coroutine and returns when the receiver has written the ACK. The frame handler counts
+     * that coroutine as Nightscout work, so on Android the CPU stays awake until then. A bolus then runs in the
+     * command queue, which has its own wake lock. Before, this launched a second coroutine and returned at once,
+     * so the count ended too early.
      */
     suspend fun handleClientControlSettingsEvent(identifier: String, doc: JsonObject) {
-        scope.launch {
+        withContext(aapsIoDispatcher) {
             runCatching { clientControlReceiver.onSettingsDocChanged(identifier, doc) }
                 .onFailure { aapsLogger.error(LTag.NSCLIENT, "ClientControl WS dispatch failed for $identifier: ${it.message}", it) }
         }
@@ -753,7 +767,7 @@ class NSClientV3Plugin(
         when (collection) {
             NsClient.Collection.ENTRIES    -> lastLoadedSrvModified.collections.entries == 0L
             NsClient.Collection.TREATMENTS -> lastLoadedSrvModified.collections.treatments == 0L
-            NsClient.Collection.FOODS      -> lastLoadedSrvModified.collections.foods == 0L
+            NsClient.Collection.FOODS      -> lastLoadedSrvModified.collections.food == 0L
             NsClient.Collection.PROFILE    -> lastLoadedSrvModified.collections.profile == 0L
             NsClient.Collection.SETTINGS   -> lastLoadedSrvModified.collections.settings == 0L
         }
@@ -1218,6 +1232,18 @@ class NSClientV3Plugin(
     fun storeLastLoadedSrvModified() {
         preferences.put(NsclientStringKey.V3LastModified, Json.encodeToString(LastModified.serializer(), lastLoadedSrvModified))
     }
+
+    /**
+     * The saved load times, read in onStart. A failure here stopped the whole plugin from starting, so it must not throw:
+     * - A key it does not know is skipped. Until #5675 the food time was saved as "foods", and a strict read of it failed.
+     * - Text that cannot be read at all gives zero times, as on a new phone, and the next round is a first load.
+     */
+    internal fun readLastLoadedSrvModified(): LastModified =
+        runCatching { savedStateJson.decodeFromString(LastModified.serializer(), preferences.get(NsclientStringKey.V3LastModified)) }
+            .getOrElse { error ->
+                aapsLogger.error(LTag.NSCLIENT, "Saved load times cannot be read, starting from zero", error)
+                LastModified(LastModified.Collections())
+            }
 
     internal fun executeLoop(origin: String) {
         // After the first load, data comes over the websocket while it is up; the loop is needed only without it.

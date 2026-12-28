@@ -876,7 +876,7 @@ class DiaconnG8Service : MetroService() {
     }
 
     /** What the pump said to the confirm of a setting. A setting takes effect only with its confirm. */
-    private enum class Confirm {
+    internal enum class Confirm {
 
         /** The pump took the setting. */
         DONE,
@@ -884,8 +884,18 @@ class DiaconnG8Service : MetroService() {
         /** The pump does not do it: no confirmation code came for the setting, or the pump refused the confirm. */
         NOT_DONE,
 
-        /** The confirm got no answer: the pump may have taken the setting, only a read of the pump tells. */
-        NO_ANSWER
+        /** The confirm got no answer that could be read: the pump may have taken the setting, only a read of the pump tells. */
+        NO_ANSWER;
+
+        companion object {
+
+            /** @param result what the pump answered, 0 when it took the setting. Null when the answer could not be read. */
+            fun of(answered: Boolean, result: Int?): Confirm = when {
+                !answered || result == null -> NO_ANSWER
+                result == 0                 -> DONE
+                else                        -> NOT_DONE
+            }
+        }
     }
 
     /**
@@ -914,11 +924,7 @@ class DiaconnG8Service : MetroService() {
         val confirm = AppConfirmSettingPacket(injector, msgType, diaconnG8Pump.otpNumber)
         sendMessage(confirm, 2000)
         diaconnG8Pump.otpNumber = 0
-        val result = when {
-            !confirm.isReceived                 -> Confirm.NO_ANSWER
-            diaconnG8Pump.confirmResult == 0 -> Confirm.DONE
-            else                                -> Confirm.NOT_DONE
-        }
+        val result = Confirm.of(confirm.isReceived, diaconnG8Pump.confirmResult)
         aapsLogger.debug(LTag.PUMPCOMM, "Confirm of 0x${"%02X".format(msgType)}: $result (pump result ${diaconnG8Pump.confirmResult})")
         return result
     }

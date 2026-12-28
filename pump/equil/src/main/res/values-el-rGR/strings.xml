@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Αντλία patch Equil 5.3 ή νεότερη</string>
+    <string name="equil_pump_description">Αυτοκόλλητη αντλία Equil</string>
     <!--  start  -->
     <string name="equil_basal_speed">Βάση βασικού ρυθμού</string>
     <string name="equil_dressing">Αλλαγή δεξαμενής</string>
@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">Ένα πιο γρήγορο bolus μπορεί να προκαλέσει περισσότερους συναγερμούς έμφραξης.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1,5 U/min (κανονική)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 U/min</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 U/min</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 U/min</string>
     <string name="equil_tone_mode_mute">Σίγαση</string>
     <string name="equil_tone_mode_shake">Μόνο δόνηση</string>
     <string name="equil_tone_mode_tone">Μόνο ήχος</string>
@@ -131,8 +129,8 @@
     <string name="equil_common_overview_button_resume_delivery">Συνέχιση χορήγησης</string>
     <string name="equil_common_wizard_exit_confirmation_text">Δεν έχετε ολοκληρώσει όλα τα βήματα ακόμα. Είστε βέβαιοι ότι θέλετε να βγείτε;</string>
     <string name="equil_common_wizard_exit_confirmation_title">Έξοδος</string>
-    <string name="equil_support_error">Η έκδοση υλικολογισμικού είναι πολύ χαμηλή. Δεν υποστηρίζεται</string>
-    <string name="equil_password_tips">Αν θέλετε, ορίστε έναν κωδικό για τη σύζευξη με την αντλία Equil v5.3. Ο κωδικός αυτός θα χρησιμοποιηθεί και για την κατάργηση της σύζευξης στο μέλλον, οπότε φροντίστε να τον θυμάστε. Κανόνας κωδικού: πρέπει να έχει 4 χαρακτήρες από τους ABCDEF0123456789.</string>
+    <string name="equil_not_supported">Το AAPS δεν υποστηρίζει αυτή την αντλία ή την έκδοση υλικολογισμικού της</string>
+    <string name="equil_password_tips">Προαιρετικά, ορίστε έναν κωδικό για τη σύζευξη με την αντλία Equil. Ο ίδιος κωδικός θα χρειαστεί και για την κατάργηση της σύζευξης στο μέλλον, γι\' αυτό φροντίστε να τον θυμάστε. Κανόνας κωδικού: πρέπει να έχει 4 χαρακτήρες, από τους ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Ορισμός κωδικού σύζευξης</string>
     <string name="equil_hint1">Αφού τοποθετήσετε την αντλία στη βάση, επιλέξτε αν θα γίνει εξαέρωση του καθετήρα.</string>
     <string name="equil_unbind">Κατάργηση σύζευξης συσκευής</string>

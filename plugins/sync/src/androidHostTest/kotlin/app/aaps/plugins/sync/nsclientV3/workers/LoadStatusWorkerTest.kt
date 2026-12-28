@@ -11,6 +11,10 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.UserEntryLogger
+import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.notifications.NotificationAction
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.source.NSClientSource
@@ -21,11 +25,13 @@ import app.aaps.core.nssdk.localmodel.ApiPermissions
 import app.aaps.core.nssdk.localmodel.Status
 import app.aaps.core.nssdk.localmodel.Storage
 import app.aaps.core.nssdk.remotemodel.LastModified
+import app.aaps.plugins.sync.SyncStringsValues
 import app.aaps.plugins.sync.nsclientV3.DataSyncSelectorV3
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.ReceiverDelegate
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientRepositoryImpl
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -36,8 +42,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.reflect.KClass
 import kotlin.test.assertIs
@@ -61,12 +71,13 @@ internal class LoadStatusWorkerTest : TestBaseWithProfile() {
     private lateinit var nsClientV3Plugin: NSClientV3Plugin
     private lateinit var receiverDelegate: ReceiverDelegate
     private lateinit var sut: LoadStatusWorker
+    private val text = generatedTextResolver("sync" to SyncStringsValues::textOf)
 
     private fun buildSut(): LoadStatusWorker =
         TestListenableWorkerBuilder<LoadStatusWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                    LoadStatusWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadStatusRunner(aapsLogger, nsClientV3Plugin, nsClientMvvmRepository))
+                    LoadStatusWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadStatusRunner(aapsLogger, config, text, notificationManager, nsClientV3Plugin, nsClientMvvmRepository))
             })
             .build()
 
@@ -205,24 +216,53 @@ internal class LoadStatusWorkerTest : TestBaseWithProfile() {
         nsClientV3Plugin.nsAndroidClient = nsAndroidClient
         sut = buildSut()
 
-        val status = Status(
-            version = "14.2.6",
-            apiVersion = "1.0",
-            srvDate = now,
-            storage = Storage(storage = "storage", version = "1.0"),
-            apiPermissions = ApiPermissions(
-                deviceStatus = ApiPermission(create = true, read = true, update = true, delete = true),
-                entries = ApiPermission(create = true, read = true, update = true, delete = true),
-                food = ApiPermission(create = true, read = true, update = true, delete = true),
-                profile = ApiPermission(create = true, read = true, update = true, delete = true),
-                settings = ApiPermission(create = true, read = true, update = true, delete = true),
-                treatments = ApiPermission(create = true, read = true, update = true, delete = true)
-            )
-        )
-        whenever(nsAndroidClient.getStatus()).thenReturn(status)
+        whenever(nsAndroidClient.getStatus()).thenReturn(statusOf("14.2.6"))
 
         val result = sut.doWorkAndLog()
 
         assertIs<ListenableWorker.Result.Success>(result)
     }
+
+    /** An older Nightscout gets the notice, but the sync goes on: most of it still works. */
+    @Test
+    fun `an older Nightscout gets the unsupported version notice`() = runTest(timeout = 30.seconds) {
+        whenever(config.SUPPORTED_NS_VERSION).thenReturn(150009)
+        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
+        sut = buildSut()
+        whenever(nsAndroidClient.getStatus()).thenReturn(statusOf("15.0.8"))
+
+        val result = sut.doWorkAndLog()
+
+        assertIs<ListenableWorker.Result.Success>(result)
+        verify(notificationManager).post(eq(NotificationId.OLD_NS), eq("Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer."), any<NotificationLevel>(), any<Int>(), anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<() -> Boolean>())
+        verify(notificationManager, never()).dismiss(NotificationId.OLD_NS)
+    }
+
+    /** A supported version removes a notice that an older Nightscout left. */
+    @Test
+    fun `a supported Nightscout removes the notice`() = runTest(timeout = 30.seconds) {
+        whenever(config.SUPPORTED_NS_VERSION).thenReturn(150009)
+        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
+        sut = buildSut()
+        whenever(nsAndroidClient.getStatus()).thenReturn(statusOf("15.0.9"))
+
+        sut.doWorkAndLog()
+
+        verify(notificationManager).dismiss(NotificationId.OLD_NS)
+    }
+
+    private fun statusOf(version: String) = Status(
+        version = version,
+        apiVersion = "1.0",
+        srvDate = now,
+        storage = Storage(storage = "storage", version = "1.0"),
+        apiPermissions = ApiPermissions(
+            deviceStatus = ApiPermission(create = true, read = true, update = true, delete = true),
+            entries = ApiPermission(create = true, read = true, update = true, delete = true),
+            food = ApiPermission(create = true, read = true, update = true, delete = true),
+            profile = ApiPermission(create = true, read = true, update = true, delete = true),
+            settings = ApiPermission(create = true, read = true, update = true, delete = true),
+            treatments = ApiPermission(create = true, read = true, update = true, delete = true)
+        )
+    )
 }

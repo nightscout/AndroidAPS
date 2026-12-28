@@ -1,16 +1,30 @@
 package app.aaps.ui.compose.foodManagement
 
 import app.aaps.core.data.model.FD
+import app.aaps.core.data.model.IDs
+import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.BatchExecutor
+import app.aaps.core.interfaces.clientcontrol.ActionProgress
+import app.aaps.core.interfaces.clientcontrol.FailureReason
+import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventShowDialog
+import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.keys.BooleanNonKey
+import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.CoreUiStrings
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -23,7 +37,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -32,6 +49,15 @@ internal class FoodManagementViewModelTest {
 
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var aapsLogger: AAPSLogger
+    @Mock private lateinit var batchExecutor: BatchExecutor
+    @Mock private lateinit var nsClient: NsClient
+    @Mock private lateinit var rh: TextResolver
+    @Mock private lateinit var rxBus: RxBus
+    @Mock private lateinit var config: Config
+
+    private val paired = MutableStateFlow(true)
+    private val reachable = MutableStateFlow(true)
+    private val role = MutableStateFlow(ClientRole.Caregiver)
     @Mock private lateinit var preferences: Preferences
 
     private lateinit var sut: FoodManagementViewModel
@@ -40,19 +66,35 @@ internal class FoodManagementViewModelTest {
     @BeforeEach
     fun setUp() {
         MockitoAnnotations.openMocks(this)
-        // StandardTestDispatcher defers the init{} loadData() launch (no advanceUntilIdle), so construction
-        // stays clean and we test the synchronous update methods against the default state. The observeChanges()
-        // cold flow is still built synchronously during init, so it must be stubbed non-null.
+        // StandardTestDispatcher defers the init{} launches until the scheduler runs, so construction stays clean
+        // and the synchronous update methods are tested against the default state. The observeChanges() cold flow
+        // is still built synchronously during init, so it must be stubbed non-null.
         Dispatchers.setMain(dispatcher)
         whenever(persistenceLayer.observeChanges(FD::class)).thenReturn(emptyFlow())
-        sut = FoodManagementViewModel(persistenceLayer, aapsLogger, preferences)
+        whenever(nsClient.masterOrPairedClientFlow).thenReturn(paired)
+        whenever(nsClient.masterReachable).thenReturn(reachable)
+        whenever(nsClient.clientRole).thenReturn(role)
+        whenever(rh.gs(CoreUiStrings.clientcontrol_fail_not_paired)).thenReturn("not paired")
+        whenever(rh.gs(CoreUiStrings.clientcontrol_fail_not_reachable)).thenReturn("master offline")
+        whenever(rh.gs(CoreUiStrings.clientcontrol_fail_not_allowed_for_role)).thenReturn("role")
+        whenever(rh.gs(CoreUiStrings.add_food)).thenReturn("Add Food")
+        whenever(rh.gs(CoreUiStrings.edit_food)).thenReturn("Edit Food")
+        whenever(rh.gs(CoreUiStrings.removerecord)).thenReturn("Remove")
     }
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
+    private fun build(client: Boolean): FoodManagementViewModel {
+        whenever(config.AAPSCLIENT).thenReturn(client)
+        return FoodManagementViewModel(persistenceLayer, aapsLogger, batchExecutor, nsClient, rh, rxBus, config, preferences).also { sut = it }
+    }
+
+    private fun runPending() = dispatcher.scheduler.advanceUntilIdle()
+
     @Test
     fun `default uiState is loading with empty filters`() {
+        build(client = false)
         val state = sut.uiState.value
         assertThat(state.isLoading).isTrue()
         assertThat(state.searchQuery).isEmpty()
@@ -60,10 +102,13 @@ internal class FoodManagementViewModelTest {
         assertThat(state.filterSubCategory).isEqualTo(GroupFilter.All)
         assertThat(state.sortFoodsByName).isFalse()
         assertThat(state.showEditor).isFalse()
+        // Closed until the state is known
+        assertThat(state.editAllowed).isFalse()
     }
 
     @Test
     fun `setSearchQuery updates the state`() {
+        build(client = false)
         sut.setSearchQuery("apple")
 
         assertThat(sut.uiState.value.searchQuery).isEqualTo("apple")
@@ -71,6 +116,7 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `setFilterCategory sets category and clears subcategory`() {
+        build(client = false)
         sut.setFilterSubCategory(GroupFilter.Named("Sub"))
         sut.setFilterCategory(GroupFilter.Named("Fruit"))
 
@@ -81,6 +127,7 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `setFilterSubCategory updates the state`() {
+        build(client = false)
         sut.setFilterSubCategory(GroupFilter.Named("Berries"))
 
         assertThat(sut.uiState.value.filterSubCategory).isEqualTo(GroupFilter.Named("Berries"))
@@ -88,6 +135,7 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `editor update setters update the state`() {
+        build(client = false)
         sut.updateEditorName("Banana")
         sut.updateEditorCategory("Fruit")
         sut.updateEditorSubCategory("Tropical")
@@ -112,6 +160,7 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `openEditor with null resets editor fields to defaults and shows editor`() {
+        build(client = false)
         sut.updateEditorName("stale")
         sut.openEditor(null)
 
@@ -125,17 +174,130 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `closeEditor hides the editor`() {
+        build(client = false)
         sut.openEditor(null)
         sut.closeEditor()
 
         assertThat(sut.uiState.value.showEditor).isFalse()
     }
 
-    @Test
-    fun `clearUndo clears the undo food`() {
-        sut.clearUndo()
+    // ----- Who can change food -----
 
-        assertThat(sut.uiState.value.undoFood).isNull()
+    @Test
+    fun `the master can change food`() {
+        build(client = false)
+        runPending()
+
+        assertThat(sut.uiState.value.editAllowed).isTrue()
+        assertThat(sut.uiState.value.readOnlyReason).isNull()
+    }
+
+    @Test
+    fun `a paired client with a reachable master and the caregiver role can change food`() {
+        build(client = true)
+        runPending()
+
+        assertThat(sut.uiState.value.editAllowed).isTrue()
+    }
+
+    /** Each reason that keeps a client from reaching the master makes the list read-only, and says why. */
+    @Test
+    fun `a client that cannot reach the master only shows the food`() {
+        build(client = true)
+
+        paired.value = false
+        runPending()
+        assertThat(sut.uiState.value.editAllowed).isFalse()
+        assertThat(sut.uiState.value.readOnlyReason).isEqualTo("not paired")
+
+        paired.value = true
+        reachable.value = false
+        runPending()
+        assertThat(sut.uiState.value.readOnlyReason).isEqualTo("master offline")
+
+        reachable.value = true
+        role.value = ClientRole.MealAssistant
+        runPending()
+        assertThat(sut.uiState.value.readOnlyReason).isEqualTo("role")
+
+        role.value = ClientRole.Caregiver
+        runPending()
+        assertThat(sut.uiState.value.editAllowed).isTrue()
+    }
+
+    // ----- Saving and removing go through the master -----
+
+    @Test
+    fun `saving sends the food to the master and closes the editor when it is stored`() = runBlocking<Unit> {
+        whenever(batchExecutor.prepare(any(), eq(Sources.Food), any())).thenReturn(ActionProgress.Prepared(id = 7))
+        whenever(batchExecutor.commit(eq(7L), eq(Sources.Food), any(), any())).thenReturn(ActionProgress.Applied)
+        build(client = true)
+        runPending()
+        val food = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, gi = 2, ids = IDs(nightscoutId = "f1"))
+        sut.openEditor(food)
+        sut.updateEditorCarbs("14")
+        sut.updateEditorFat("")
+
+        sut.saveFood()
+        runPending()
+
+        val captor = argumentCaptor<List<BatchAction>>()
+        verify(batchExecutor).prepare(captor.capture(), eq(Sources.Food), eq("Edit Food"))
+        val save = captor.firstValue.single() as BatchAction.FoodSave
+        assertThat(save.food).isEqualTo(BatchAction.Remove.Ref(nsId = "f1", localId = 3))
+        assertThat(save.carbs).isEqualTo(14)
+        assertThat(save.fat).isNull()
+        verify(persistenceLayer, never()).insertOrUpdateFood(any())
+        assertThat(sut.uiState.value.showEditor).isFalse()
+        assertThat(sut.uiState.value.isSaving).isFalse()
+    }
+
+    @Test
+    fun `a refused save keeps the editor open and says why`() = runBlocking<Unit> {
+        whenever(batchExecutor.prepare(any(), eq(Sources.Food), any())).thenReturn(ActionProgress.Rejected(FailureReason.ExecutionFailed, "no"))
+        build(client = false)
+        runPending()
+        sut.openEditor(null)
+        sut.updateEditorName("Pear")
+
+        sut.saveFood()
+        runPending()
+
+        verify(rxBus).send(any<EventShowDialog.Ok>())
+        assertThat(sut.uiState.value.showEditor).isTrue()
+    }
+
+    @Test
+    fun `nothing is sent while food cannot be changed`() = runBlocking<Unit> {
+        paired.value = false
+        build(client = true)
+        runPending()
+        sut.openEditor(null)
+        sut.updateEditorName("Pear")
+
+        sut.saveFood()
+        runPending()
+
+        verify(batchExecutor, never()).prepare(any(), any(), any())
+    }
+
+    @Test
+    fun `removing asks the master to describe the removal`() = runBlocking<Unit> {
+        whenever(batchExecutor.prepare(any(), eq(Sources.Food), any())).thenReturn(ActionProgress.Prepared(id = 9))
+        build(client = false)
+        runPending()
+        sut.openEditor(FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, ids = IDs(nightscoutId = "f1")))
+
+        sut.deleteAndCloseEditor()
+        runPending()
+
+        val captor = argumentCaptor<List<BatchAction>>()
+        verify(batchExecutor).prepare(captor.capture(), eq(Sources.Food), any())
+        val remove = captor.firstValue.single() as BatchAction.Remove
+        assertThat(remove.kind).isEqualTo(BatchAction.Remove.Kind.FOOD)
+        assertThat(remove.records).containsExactly(BatchAction.Remove.Ref(nsId = "f1", localId = 3))
+        assertThat(sut.removal.confirmation.value?.id).isEqualTo(9)
+        assertThat(sut.uiState.value.showEditor).isFalse()
     }
 
     // ---- Filters "All / None / a group", the sort, and a filter left on an empty group ----
@@ -148,7 +310,8 @@ internal class FoodManagementViewModelTest {
     private fun screenWith(vararg foods: FD, changes: Flow<List<FD>> = emptyFlow()): FoodManagementViewModel {
         runBlocking { whenever(persistenceLayer.getFoods()).thenReturn(foods.toList()) }
         whenever(persistenceLayer.observeChanges(FD::class)).thenReturn(changes)
-        val vm = FoodManagementViewModel(persistenceLayer, aapsLogger, preferences)
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        val vm = FoodManagementViewModel(persistenceLayer, aapsLogger, batchExecutor, nsClient, rh, rxBus, config, preferences)
         dispatcher.scheduler.runCurrent()
         return vm
     }
@@ -267,6 +430,7 @@ internal class FoodManagementViewModelTest {
 
     @Test
     fun `a group typed with other capitals is saved with the spelling already used`() {
+        stubSaveApplied()
         val vm = screenWith(apple)
         vm.openEditor(null)
         vm.updateEditorName("Pear")
@@ -277,14 +441,14 @@ internal class FoodManagementViewModelTest {
         vm.saveFood()
         dispatcher.scheduler.runCurrent()
 
-        val saved = argumentCaptor<FD>()
-        runBlocking { verify(persistenceLayer).insertOrUpdateFood(saved.capture()) }
-        assertThat(saved.firstValue.category).isEqualTo("Fruit")
-        assertThat(saved.firstValue.subCategory).isEqualTo("Fresh")
+        val saved = savedFood()
+        assertThat(saved.category).isEqualTo("Fruit")
+        assertThat(saved.subCategory).isEqualTo("Fresh")
     }
 
     @Test
     fun `a new group is saved as typed, and an empty one as no group`() {
+        stubSaveApplied()
         val vm = screenWith(apple)
         vm.openEditor(null)
         vm.updateEditorName("Crisps")
@@ -294,9 +458,20 @@ internal class FoodManagementViewModelTest {
         vm.saveFood()
         dispatcher.scheduler.runCurrent()
 
-        val saved = argumentCaptor<FD>()
-        runBlocking { verify(persistenceLayer).insertOrUpdateFood(saved.capture()) }
-        assertThat(saved.firstValue.category).isEqualTo("Snacks")
-        assertThat(saved.firstValue.subCategory).isNull()
+        val saved = savedFood()
+        assertThat(saved.category).isEqualTo("Snacks")
+        assertThat(saved.subCategory).isNull()
+    }
+
+    private fun stubSaveApplied() = runBlocking<Unit> {
+        whenever(batchExecutor.prepare(any(), eq(Sources.Food), any())).thenReturn(ActionProgress.Prepared(id = 7))
+        whenever(batchExecutor.commit(eq(7L), eq(Sources.Food), any(), any())).thenReturn(ActionProgress.Applied)
+    }
+
+    /** The food that the save sent to the master. */
+    private fun savedFood(): BatchAction.FoodSave {
+        val captor = argumentCaptor<List<BatchAction>>()
+        runBlocking { verify(batchExecutor).prepare(captor.capture(), eq(Sources.Food), any()) }
+        return captor.firstValue.single() as BatchAction.FoodSave
     }
 }

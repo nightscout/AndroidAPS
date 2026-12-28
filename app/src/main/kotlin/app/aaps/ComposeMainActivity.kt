@@ -99,8 +99,6 @@ import app.aaps.implementation.plugin.PluginPermissionsImpl
 import app.aaps.implementation.protection.BiometricCheck
 import app.aaps.plugins.automation.AutomationRuntime
 import app.aaps.plugins.configuration.setupwizard.SWDefinition
-import app.aaps.plugins.source.DexcomPlugin
-import app.aaps.plugins.source.activities.RequestDexcomPermissionActivity
 import app.aaps.settingsstore.AndroidStorage
 import app.aaps.settingsstore.SettingsUnreadableActivity
 import app.aaps.ui.compose.configuration.ConfigurationViewModel
@@ -403,9 +401,6 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                                 } catch (_: Exception) {
                                     permissionsSnackbarHostState.showSnackbar(getString(app.aaps.ui.R.string.permission_directory_picker_error))
                                 }
-
-                            effect.group.permissions.contains(DexcomPlugin.PERMISSION)                                  ->
-                                startActivity(Intent(this@ComposeMainActivity, RequestDexcomPermissionActivity::class.java))
 
                             effect.group.permissions.contains(Manifest.permission.POST_NOTIFICATIONS)                   ->
                                 startActivity(

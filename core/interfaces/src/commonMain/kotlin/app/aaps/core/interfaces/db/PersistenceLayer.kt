@@ -55,7 +55,7 @@ enum class VacuumResult {
     /** The database was compacted. */
     DONE,
 
-    /** It did not fit in memory at first, so old APS results and device statuses were deleted, and then it was compacted. */
+    /** It did not fit in memory at first, so more APS results and old device statuses were deleted, and then it was compacted. */
     DONE_AFTER_TRIM,
 
     /** It did not fit in memory even after that. Trying again soon would only fail the same way. */
@@ -87,8 +87,9 @@ interface PersistenceLayer {
      * Heavy and memory intensive — only call when nothing else is using the DB (e.g. on startup
      * before plugins/loop/sync start). May throw if the DB is busy/locked.
      *
-     * When the database does not fit in memory, APS results and device statuses older than a few days
-     * are deleted and it is tried once more - see [VacuumResult].
+     * VACUUM needs the whole database in memory, so APS results older than a month are deleted first.
+     * When it does not fit even then, APS results and device statuses older than a few days are deleted
+     * and it is tried once more - see [VacuumResult].
      */
     suspend fun vacuumDatabase(): VacuumResult
 

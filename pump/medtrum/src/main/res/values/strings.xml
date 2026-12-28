@@ -92,6 +92,7 @@
     <string name="remove_safety_lock">Remove the safety lock. Attach the pump to the body. Press the needle button.</string>
     <string name="activating_pump">Activating pump and setting initial basal rate. Please Wait.</string>
     <string name="activating_complete">New patch activated. %.2f Units remaining.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">The patch is active, but it stopped insulin delivery: %1$s. Find the cause, for example a maximum insulin setting that is too low. Then press \"%2$s\" on the Medtrum screen.</string>
     <string name="can_export_settings">You can export the settings to be able to recover this patch session later.</string>
     <string name="press_OK_to_return">Press <b>OK</b> to return to main screen.</string>
 

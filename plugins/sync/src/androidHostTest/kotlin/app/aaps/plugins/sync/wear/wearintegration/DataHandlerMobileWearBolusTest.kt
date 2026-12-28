@@ -3,6 +3,7 @@ import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
+import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
@@ -26,10 +27,13 @@ import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.RunningModeList.AvailableRunningMode
+import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.objects.wizard.QuickWizard
 import app.aaps.core.objects.wizard.QuickWizardEntry
@@ -270,6 +274,57 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         }
         verifyBlocking(batchExecutor, never()) { prepare(any(), any(), any()) }
         assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+    }
+    // --- Temp target presets for the picker on the watch ---------------------------------------------------
+    /** The fixed "eating soon" preset, then one preset of the wearer, as the phone stores them. */
+    private fun stubPresets() {
+        val presets = listOf(
+            TTPreset(id = "eatingsoon", reason = TT.Reason.EATING_SOON, targetValue = 90.0, duration = 45 * 60_000L, isDeletable = false),
+            TTPreset(id = "abc", name = "Bike", reason = TT.Reason.CUSTOM, targetValue = 140.0, duration = 90 * 60_000L)
+        )
+        whenever(preferences.get(StringNonKey.TempTargetPresets)).thenReturn(presets.toJson())
+    }
+    @Test fun `a preset by its id relays the target and the duration of that preset`() = runTest {
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        stubPresets()
+        stubBatchPrepared(9L, lines = listOf(ConfirmationLine(ConfirmationRole.NORMAL, "Temporary target: 140 mg/dl (90 mins)")))
+        val confirm = capturedConfirm {
+            sut.handleTempTargetPreCheck(
+                EventData.ActionTempTargetPreCheck(EventData.ActionTempTargetPreCheck.TempTargetCommand.PRESET_ID, presetId = "abc")
+            )
+        }
+        verifyBlocking(batchExecutor) { prepare(eq(listOf(BatchAction.TempTarget(TT.Reason.CUSTOM.text, 140.0, 140.0, 90, 0))), any(), any()) }
+        assertThat(confirm.returnCommand).isEqualTo(EventData.ActionTempTargetConfirmed(9L))
+    }
+    @Test fun `a preset id that the phone no longer has sends an error and no relay`() = runTest {
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        stubPresets()
+        val sent = capturedConfirm {
+            sut.handleTempTargetPreCheck(
+                EventData.ActionTempTargetPreCheck(EventData.ActionTempTargetPreCheck.TempTargetCommand.PRESET_ID, presetId = "gone")
+            )
+        }
+        verifyBlocking(batchExecutor, never()) { prepare(any(), any(), any()) }
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+    }
+    @Test fun `the preset list goes to the watch in the order of the phone`() {
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MMOL)
+        stubPresets()
+        whenever(rh.gs(CoreUiStrings.eatingsoon)).thenReturn("Eating Soon")
+        // The targets as the phone writes them in its own unit, as in the status it sends
+        val eatingSoonTarget = profileUtil.toTargetRangeString(90.0, 90.0, GlucoseUnit.MGDL, GlucoseUnit.MMOL)
+        val bikeTarget = profileUtil.toTargetRangeString(140.0, 140.0, GlucoseUnit.MGDL, GlucoseUnit.MMOL)
+        val sent = captureAll { sut.sendTempTargetPresets() }
+        assertThat(sent).containsExactly(
+            EventData.TempTargetPresetList(
+                arrayListOf(
+                    // A fixed preset has no stored name: the phone sends the name it shows
+                    EventData.TempTargetPresetList.PresetEntry("eatingsoon", "Eating Soon", eatingSoonTarget, 45, EventData.TempTargetPresetList.Kind.EATING_SOON),
+                    EventData.TempTargetPresetList.PresetEntry("abc", "Bike", bikeTarget, 90, EventData.TempTargetPresetList.Kind.CUSTOM)
+                )
+            )
+        )
+        assertThat(eatingSoonTarget).isNotEqualTo(bikeTarget)
     }
     // --- Profile switch (unified onto the shared prepareBatch/confirm + applyProfileSwitch path) -----------
     @Test fun `profile switch precheck relays a ProfileSwitch batch and ships its bolusId + master lines`() = runTest {

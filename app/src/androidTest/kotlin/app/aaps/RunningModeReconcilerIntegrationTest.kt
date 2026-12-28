@@ -18,6 +18,7 @@ import app.aaps.di.newRxHelper
 import app.aaps.di.testGraphs
 import app.aaps.helpers.IntegrationWaits
 import app.aaps.helpers.RxHelper
+import app.aaps.helpers.loadTestProfileStore
 import app.aaps.implementation.profile.ProfileFunctionImpl
 import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryWorker
 import app.aaps.testcategories.ShardB
@@ -68,8 +69,6 @@ class RunningModeReconcilerIntegrationTest : AapsInstrumentedTest() {
     private lateinit var integrationWaits: IntegrationWaits
     private val loop get() = testGraphs.loop
     private val profileFunction get() = testGraphs.profileFunction
-    private val profileRepository get() = testGraphs.profileRepository
-    private val nsIncomingDataProcessor get() = testGraphs.nsIncomingDataProcessor
     private val pumpSync get() = testGraphs.pumpSync
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -394,8 +393,7 @@ class RunningModeReconcilerIntegrationTest : AapsInstrumentedTest() {
             pumpSync.expectedPumpState().profile != null
         ) return
 
-        nsIncomingDataProcessor.processProfile(Json.parseToJsonElement(profileData).jsonObject, true)
-        val store = profileRepository.profile.value ?: error("no profile store after NS import")
+        val store = loadTestProfileStore(Json.parseToJsonElement(profileData).jsonObject)
         val defaultName = store.getDefaultProfileName() ?: error("no default profile name")
         profileFunction.createProfileSwitch(
             profileStore = store,

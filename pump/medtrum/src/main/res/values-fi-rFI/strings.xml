@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Poista turvalukko. Kiinnitä pumppu kehoon. Paina neulapainiketta.</string>
     <string name="activating_pump">Pumppua aktivoidaan ja alkuperäistä basaalitasoa asetetaan. Odota.</string>
     <string name="activating_complete">Uusi patch aktivoitu. Jäljellä %.2f U.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Patch on aktiivinen, mutta se pysäytti insuliinin annostelun: %1$s. Etsi syy, esimerkiksi liian matala insuliinin enimmäismäärän asetus. Paina sitten ”%2$s” Medtrum-näkymässä.</string>
     <string name="can_export_settings">Voit viedä asetukset, jotta voit palauttaa tämän patch-istunnon myöhemmin.</string>
     <string name="press_OK_to_return">Palaa päänäkymään painamalla <b>OK</b>.</string>
     <string name="deactivate_sure">Haluatko varmasti poistaa nykyisen patchin käytöstä?</string>
