@@ -426,8 +426,10 @@ Known exceptions in drivers that are in the tree now:
     know that address, the driver scans for the pod by its controller id. It stores the new address only when the pod
     has proved that it has our key. Tested against the emulator (`O5EmulatorLinkTest`, `DashEmulatorLinkTest`). It was
     not seen on a real pod what a paired pod advertises.
-  - **I9, not passed:** with Bluetooth off, a command ends after 2 minutes. The reason is only in the log, the screens
-    say "Connecting" and then nothing. The pair screen was not tried, because a pod was running.
+  - **I9, in part** (build `ca847e87b5`): with Bluetooth off, a status read ended after 10 s with the reason, and a card
+    on the main screen and an iOS banner said what to do. The card went away 30 s after Bluetooth was on again, and the
+    next status read reached the pod in 3 s. Before that build a command ended after 2 minutes, with the reason only in
+    the log. Open: the Bluetooth permission refused, and the pair screen, because a pod was running.
   - **Found:** after a change of the time zone, AAPS calculates the daily totals of 7 days again. With AAPS not on the
     screen this took longer than the 30 s that iOS gives, and the loop ran 44 s after the reading. It happens once for
     each new zone.
