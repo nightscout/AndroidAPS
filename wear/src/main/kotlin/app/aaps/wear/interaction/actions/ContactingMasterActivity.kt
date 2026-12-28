@@ -31,10 +31,11 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.aaps.wear.BuildConfig
 import app.aaps.wear.R
+import app.aaps.wear.comm.PHONE_ANSWER_TIMEOUT
 import app.aaps.wear.interaction.actions.ContactingMasterActivity.Companion.show
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The text under the spinner. The watch app of a client flavor talks to a client phone, and that phone asks its
@@ -46,13 +47,6 @@ internal fun waitingTextRes(flavor: String): Int =
 
 /** True for the watch app of an AAPSClient phone. Its phone sends every action on to the master. */
 internal fun isClientFlavor(flavor: String): Boolean = flavor == "aapsclient" || flavor == "aapsclient2" || flavor == "aapsclient3"
-
-/**
- * How long the spinner shows before it tells that the outcome is not known. The phone of AAPS or Pumpcontrol
- * does the action itself and answers in about a second. A client phone asks its master through Nightscout, and
- * that round-trip has its own time limit: the spinner must not give up before it.
- */
-internal fun answerTimeLimit(flavor: String): Duration = if (isClientFlavor(flavor)) 20.seconds else 10.seconds
 
 /**
  * Transient spinner ("Contacting master…" or "Waiting for phone…", see [waitingTextRes]) shown while an action of
@@ -79,6 +73,7 @@ class ContactingMasterActivity : ComponentActivity() {
         // The wearer waits for the outcome of a therapy action: the screen must not go dark before it comes.
         // The flag is taken away at the time limit below, because the "unknown" text stays until it is swiped away.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val limit = intent.getLongExtra(EXTRA_LIMIT_MS, PHONE_ANSWER_TIMEOUT.inWholeMilliseconds).milliseconds
 
         setContent {
             MaterialTheme {
@@ -86,7 +81,7 @@ class ContactingMasterActivity : ComponentActivity() {
                 // outcome is unknown (they must verify on the phone/NS, never assume it didn't deliver).
                 var unknown by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
-                    delay(answerTimeLimit(BuildConfig.FLAVOR))
+                    delay(limit)
                     unknown = true
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
@@ -141,11 +136,24 @@ class ContactingMasterActivity : ComponentActivity() {
         // where a terminal (dismiss) arrives before the spinner's onCreate runs: onCreate reads this and self-finishes.
         @Volatile private var pending = false
 
-        /** Show the spinner (no-op if one is already up — the prepare spinner stays through to the lines screen). */
-        fun show(context: Context) {
+        private const val EXTRA_LIMIT_MS = "limitMs"
+
+        /**
+         * Show the spinner (no-op if one is already up — the prepare spinner stays through to the lines screen).
+         *
+         * After [limit] the spinner tells that the outcome is not known. The usual limit is for a wait on a ✓
+         * and for a client phone that asks its master. A wait on the first answer to a request gives a longer
+         * one: there the watch still waits, and its own error comes at the end.
+         */
+        fun show(context: Context, limit: Duration = PHONE_ANSWER_TIMEOUT) {
             if (current != null || pending) return
             pending = true
-            context.startActivity(Intent(context, ContactingMasterActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            context.startActivity(
+                Intent(context, ContactingMasterActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(EXTRA_LIMIT_MS, limit.inWholeMilliseconds)
+                }
+            )
         }
 
         /** Dismiss the spinner when a terminal arrives (cancels a still-pending show, or no-ops if never shown). */

@@ -253,6 +253,84 @@ internal class PhoneAnswerWaitTest {
     }
 
     @Test
+    fun `with two requests the confirmation of the older one is dropped and the newer one is shown`() = runTest {
+        val sut = sut(backgroundScope)
+
+        // The wearer sent the request again while the first one still waited: slow connection
+        sut.start()
+        sut.start()
+
+        // The phone answers in the order of the requests
+        assertThat(sut.mayShow(CONFIRM)).isFalse()
+        assertThat(sut.mayShow(CONFIRM)).isTrue()
+        assertThat(sut.mayShow(CONFIRM)).isFalse()
+    }
+
+    @Test
+    fun `with three requests only the last confirmation is shown`() = runTest {
+        val sut = sut(backgroundScope)
+
+        repeat(3) { sut.start() }
+
+        assertThat(sut.mayShow(CONFIRM)).isFalse()
+        assertThat(sut.mayShow(CONFIRM)).isFalse()
+        assertThat(sut.mayShow(CONFIRM)).isTrue()
+    }
+
+    @Test
+    fun `an error for the older request is shown and the newer request still waits`() = runTest {
+        val sut = sut(backgroundScope)
+
+        sut.start()
+        sut.start()
+
+        assertThat(sut.mayShow(ERROR)).isTrue()
+        assertThat(sut.mayShow(CONFIRM)).isTrue()
+    }
+
+    @Test
+    fun `the time limit counts from the newest request and ends the wait of all requests`() = runTest {
+        val sut = sut(backgroundScope)
+
+        sut.start()
+        advanceTimeBy(TIMEOUT / 2)
+        sut.start()
+        advanceTimeBy(TIMEOUT - 1.milliseconds)
+        assertThat(timeouts).isEqualTo(0)
+
+        advanceTimeBy(2.milliseconds)
+        assertThat(timeouts).isEqualTo(1)
+        assertThat(sut.mayShow(CONFIRM)).isFalse()
+        assertThat(sut.mayShow(CONFIRM)).isFalse()
+    }
+
+    @Test
+    fun `a request that did not leave the watch is taken out and the other request still counts`() = runTest {
+        val sut = sut(backgroundScope)
+
+        sut.start()
+        sut.start()
+        // The send of one of them failed, so the phone answers only one
+        assertThat(sut.answered()).isTrue()
+
+        assertThat(sut.mayShow(CONFIRM)).isTrue()
+        assertThat(sut.answered()).isFalse()
+    }
+
+    @Test
+    fun `when the answer to the older request never comes the newer confirmation is dropped and the time limit tells the wearer`() = runTest {
+        val sut = sut(backgroundScope)
+
+        sut.start()
+        sut.start()
+        // The only answer that comes is for the newer request, but the watch cannot know that
+        assertThat(sut.mayShow(CONFIRM)).isFalse()
+
+        advanceTimeBy(TIMEOUT + 1.milliseconds)
+        assertThat(timeouts).isEqualTo(1)
+    }
+
+    @Test
     fun `each tap on the check mark of a confirm screen is a confirm of the wearer`() {
         val confirms = listOf(
             EventData.ActionBolusConfirmed(bolusId = 1L),
@@ -297,8 +375,8 @@ internal class PhoneAnswerWaitTest {
     private companion object {
 
         val SLOW = 1500.milliseconds
-        val TIMEOUT = 10.seconds
-        val WORK_LIMIT = 22.seconds
+        val TIMEOUT = 20.seconds
+        val WORK_LIMIT = 20.seconds
 
         val CONFIRM = EventData.ConfirmAction("Treatment", "", returnCommand = EventData.ActionBolusConfirmed(1L))
         val ERROR = EventData.ConfirmAction("Error", "No pump", returnCommand = EventData.Error(1L))

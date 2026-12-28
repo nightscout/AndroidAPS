@@ -27,7 +27,6 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.wear.BuildConfig
 import app.aaps.wear.R
 import app.aaps.wear.complications.BgGraphComplication
 import app.aaps.wear.complications.BrCobIobComplication
@@ -66,7 +65,6 @@ import app.aaps.wear.interaction.WatchfaceConfigurationActivity
 import app.aaps.wear.interaction.actions.AcceptActivity
 import app.aaps.wear.interaction.actions.ContactingMasterActivity
 import app.aaps.wear.interaction.actions.ProfileSwitchActivity
-import app.aaps.wear.interaction.actions.answerTimeLimit
 import app.aaps.wear.interaction.menus.PreferenceMenuActivity
 import app.aaps.wear.tile.ActionsTileService
 import app.aaps.wear.tile.BgGraphTileService
@@ -113,8 +111,10 @@ class DataHandlerWear(
         scope = dataStoreScope,
         slowAfter = PHONE_ANSWER_SLOW,
         timeout = PHONE_ANSWER_TIMEOUT,
-        workLimit = answerTimeLimit(BuildConfig.FLAVOR) + PHONE_WORK_MARGIN,
-        onSlow = { ContactingMasterActivity.show(context) },
+        // The answer of the master has the same slow way back to the watch as the first answer of the phone
+        workLimit = PHONE_ANSWER_TIMEOUT,
+        // The watch still waits: this spinner must not tell "unknown" before the error of the wait
+        onSlow = { ContactingMasterActivity.show(context, PHONE_ANSWER_TIMEOUT + PHONE_SPINNER_MARGIN) },
         onTimeout = {
             aapsLogger.debug(LTag.WEAR, "No answer from the phone in $PHONE_ANSWER_TIMEOUT")
             showWatchError(R.string.phone_no_answer)

@@ -18,17 +18,26 @@ import kotlin.time.Duration.Companion.seconds
 internal val PHONE_ANSWER_SLOW: Duration = 1500.milliseconds
 
 /**
- * How long the watch waits for the first answer of its own phone to a request. A phone that is connected
- * answers in about a second, also a client phone: it says at once that it asks its master. A confirmation
- * that comes later is dropped, so the wearer must send the request again.
+ * How long the watch waits for an answer of the phone: for the answer to a request, and for the answer to the ✓
+ * of the confirm screen. One limit for all flavors, because the slow part is the way between the watch and its
+ * phone.
+ *
+ * After a request, a confirmation that comes later is dropped, so the wearer must send the request again. After
+ * the ✓ nothing is dropped: the spinner tells that the outcome is not known, and a later answer still shows.
+ *
+ * Over Bluetooth the answer comes in about a second. Without Bluetooth the messages go through the cloud sync of
+ * Wear OS. Measured on a Galaxy Watch5 on 2026-12-28: a few seconds there and back when cloud sync runs, but
+ * about 30 s in the first minutes after Bluetooth went off. A limit of 10 s made each request fail in those
+ * minutes.
+ * 20 s is the choice between that and a long wait when the phone is not there at all.
  */
-internal val PHONE_ANSWER_TIMEOUT: Duration = 10.seconds
+internal val PHONE_ANSWER_TIMEOUT: Duration = 20.seconds
 
 /**
- * Added to the time limit of the spinner for a client phone that asks its master. The spinner starts a
- * moment after the request, and an answer that comes just before its "unknown" text must still count.
+ * The spinner of a slow answer to a request must not tell "unknown" while the watch still waits. Its own time
+ * limit is this much longer than [PHONE_ANSWER_TIMEOUT], so the error of the wait comes first and closes it.
  */
-internal val PHONE_WORK_MARGIN: Duration = 2.seconds
+internal val PHONE_SPINNER_MARGIN: Duration = 5.seconds
 
 /**
  * True for a request of the watch that the phone always answers. The answer is a confirmation or an error.
@@ -89,14 +98,18 @@ internal fun EventData.ConfirmAction.asksToConfirm(): Boolean =
  * - No answer after [timeout]: the wait ends and [onTimeout] runs.
  * - [phoneWorks]: a client phone took the request and asks its master. The wait then ends after [workLimit],
  *   without [onTimeout]: the spinner that the phone asked for tells the wearer.
- * - [answered]: an answer came. It tells if the watch waited for one.
+ * - [mayShow] and [answered]: an answer came.
  *
  * An answer that comes after the time limit is late: the wearer got an error and maybe sent the request again.
  * The phone keeps each prepared dose for some minutes. So two late confirmations, each with its own ✓, are two
  * doses. So a confirmation that the watch did not wait for must be dropped: [mayShow] decides that.
  *
- * A new [start] replaces a wait that runs: only the newest request counts. The phone does not say which request
- * an answer is for, so after a second request the watch takes the first confirmation that comes.
+ * The wearer can send a request again while an older one still waits, mostly when the connection is slow. Only
+ * the newest request counts then, and the time limit starts again. The phone does not say which request an answer
+ * is for. But it answers the requests in the order it got them, so the watch counts: with two requests that wait,
+ * the first confirmation is for the older one and is dropped, and the second is shown. When the answer to the
+ * older request never comes, the confirmation of the newer one is dropped by mistake, and the wearer gets the
+ * error of the time limit. That is the safe direction.
  */
 internal class PhoneAnswerWait(
     private val scope: CoroutineScope,
@@ -109,23 +122,25 @@ internal class PhoneAnswerWait(
 
     private val lock = Any()
     private var job: Job? = null
-    private var waiting = false
+
+    /** The requests that still wait for their answer. The newest one is the one that counts. */
+    private var outstanding = 0
 
     /** The watch sent a request that the phone must answer. */
     fun start() = synchronized(lock) {
         job?.cancel()
-        waiting = true
+        outstanding += 1
         job = scope.launch {
             val me = coroutineContext.job
             delay(slowAfter)
             // In the lock: an answer that comes at this moment must close what onSlow shows, not the other way round
-            synchronized(lock) { if (waiting && job === me) onSlow() }
+            synchronized(lock) { if (outstanding > 0 && job === me) onSlow() }
             delay(timeout - slowAfter)
             // In the lock too: an answer that comes at this moment is then late, and the wearer does not get the
             // confirm screen and the error together
             synchronized(lock) {
-                if (waiting && job === me) {
-                    waiting = false
+                if (outstanding > 0 && job === me) {
+                    outstanding = 0
                     job = null
                     onTimeout()
                 }
@@ -142,14 +157,14 @@ internal class PhoneAnswerWait(
      */
     fun phoneWorks(): Boolean {
         synchronized(lock) {
-            if (!waiting) return false
+            if (outstanding == 0) return false
             job?.cancel()
             job = scope.launch {
                 val me = coroutineContext.job
                 delay(workLimit)
                 synchronized(lock) {
-                    if (waiting && job === me) {
-                        waiting = false
+                    if (outstanding > 0 && job === me) {
+                        outstanding = 0
                         job = null
                     }
                 }
@@ -159,29 +174,44 @@ internal class PhoneAnswerWait(
     }
 
     /**
-     * The phone sent [action]. Returns true when the watch may show it, and ends the wait when the action is the
-     * answer to a request.
+     * The phone sent [action]. Returns true when the watch may show it. An action that is the answer to a request
+     * takes that request out of the wait.
      *
      * - A page that only shows data (pump status, loop status, TDD) is always shown. It is not the answer to a
      *   request, so the wait goes on.
      * - An error is always shown, also when it is late.
-     * - A confirmation with a ✓ is shown only when the watch waited for it. A late one is dropped.
+     * - A confirmation with a ✓ is shown only when it is the answer to the newest request. One that is late, or
+     *   that is for an older request, is dropped.
      */
     fun mayShow(action: EventData.ConfirmAction): Boolean {
         if (action.returnCommand == null) return true
-        val expected = answered()
-        return expected || !action.asksToConfirm()
+        synchronized(lock) {
+            // Nothing waits: the answer is late
+            if (outstanding == 0) return !action.asksToConfirm()
+            val forNewestRequest = takeOneAnswer()
+            return forNewestRequest || !action.asksToConfirm()
+        }
     }
 
     /**
-     * An answer of the phone came. Returns true when the watch waited for one, and false for an answer that is
-     * late or that nobody asked for.
+     * One request got its answer, or will never get one (its message did not leave the watch). Returns true when
+     * the watch waited for an answer, and false for an answer that is late or that nobody asked for.
      */
     fun answered(): Boolean = synchronized(lock) {
+        if (outstanding == 0) return@synchronized false
+        takeOneAnswer()
+        true
+    }
+
+    /**
+     * Takes the oldest request out of the wait. Returns true when it was also the newest one: the wait then ends.
+     * Call it in [lock], and only while a request waits.
+     */
+    private fun takeOneAnswer(): Boolean {
+        outstanding -= 1
+        if (outstanding > 0) return false
         job?.cancel()
         job = null
-        val wasWaiting = waiting
-        waiting = false
-        wasWaiting
+        return true
     }
 }
