@@ -1,6 +1,9 @@
 package app.aaps.plugins.eversense
 
 import app.aaps.core.interfaces.pump.ble.AdapterState
+import app.aaps.core.interfaces.pump.ble.Advertisement
+import app.aaps.core.interfaces.pump.ble.BleException
+import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.plugins.eversense.DriverHarness.Companion.ADDRESS
@@ -9,13 +12,16 @@ import app.aaps.plugins.eversense.DriverHarness.Companion.NAME
 import app.aaps.plugins.eversense.DriverHarness.Companion.START
 import app.aaps.plugins.eversense.EversenseDriver.ConnectionState
 import app.aaps.plugins.eversense.connection.EversenseLink
+import app.aaps.plugins.eversense.connection.EversenseSession
 import app.aaps.plugins.eversense.packets.e3.EnterDiagnosticModePacket
 import app.aaps.plugins.eversense.packets.e3.EversenseE3Packets
 import app.aaps.plugins.eversense.packets.e3.PingPacket
 import app.aaps.plugins.eversense.util.StorageKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
@@ -527,5 +533,123 @@ class EversenseDriverTest {
         assertEquals(ConnectionState.CONNECTING, driver.connectionState.value)
         advance(1)
         assertFalse(central.links[1].isUp)
+    }
+
+    // ----- a stored id that this phone does not know -----
+
+    private val newId = DeviceId("AA:BB:CC:DD:EE:FF")
+
+    private fun advertisementOf(device: DeviceId, name: String?) =
+        Advertisement(device, name, rssi = -60, serviceUuids = listOf(EversenseSession.SERVICE), manufacturerData = emptyMap(), serviceData = emptyMap())
+
+    /** The phone knows only [known]. A driver that connects without a pause fails the test here, or it would never end. */
+    private fun phoneKnowsOnly(known: DeviceId?) {
+        central.answer = { device ->
+            check(central.connects.size < 50) { "connects without a pause" }
+            if (device == known) BleResult.Ok(central.newLink(device).also { central.links += it })
+            else BleResult.Failed(BleFailure(BleFailure.Kind.UNKNOWN_DEVICE))
+        }
+    }
+
+    /** As after a move to another iPhone: the transmitter has another id there. Its name, with the serial number, is the same. */
+    @Test fun aTransmitterWithAnUnknownIdIsFoundByItsNameAndKeepsItsNewId(): Unit = harness.also { it.reconnectWithoutTimers = true }.run { driver ->
+        harness.pairedE3()
+        phoneKnowsOnly(newId)
+        central.advertisements += listOf(
+            advertisementOf(DeviceId("11:11:11:11:11:11"), "T999999"),
+            advertisementOf(DeviceId("22:22:22:22:22:22"), null),
+            advertisementOf(newId, NAME)
+        )
+        driver.start()
+        runCurrent()
+        assertEquals(ConnectionState.READY, driver.connectionState.value)
+        assertEquals(newId, central.links.single().device)
+        assertEquals(newId.value, harness.store.getString(StorageKeys.REMOTE_DEVICE_KEY, null))
+        assertEquals(NAME, harness.store.getString(StorageKeys.REMOTE_DEVICE_NAME, null))
+        assertEquals(1, central.scans)
+
+        // The new id is known: a lost link waits for the transmitter, with no new search
+        central.links[0].lose(status = 8)
+        runCurrent()
+        assertEquals(Duration.INFINITE, central.connects.last().timeout)
+        assertEquals(ConnectionState.READY, driver.connectionState.value)
+        assertEquals(1, central.scans)
+    }
+
+    /** On iOS the search waits as long as it takes, as a pending connect does, and does not try to connect meanwhile. */
+    @Test fun withoutTimersTheSearchWaitsUntilTheTransmitterIsThere(): Unit = harness.also { it.reconnectWithoutTimers = true }.run { driver ->
+        harness.pairedE3()
+        phoneKnowsOnly(newId)
+        central.scanned = { flow { delay(30 * minute); emit(advertisementOf(newId, NAME)); awaitCancellation() } }
+        driver.start()
+        runCurrent()
+        advance(30 * minute - 1)
+        assertEquals(1, central.connects.size)
+        assertEquals(1, central.scans)
+        assertEquals(ConnectionState.CONNECTING, driver.connectionState.value)
+        advance(1)
+        assertEquals(ConnectionState.READY, driver.connectionState.value)
+    }
+
+    /** Where timers run, a search ends after its time and starts again on the backoff. */
+    @Test fun aSearchThatFindsNothingIsDoneAgainOnTheBackoff(): Unit = harness.run { driver ->
+        harness.pairedE3()
+        phoneKnowsOnly(null)
+        central.scanned = { flow { awaitCancellation() } }
+        driver.start()
+        runCurrent()
+        for (wait in listOf(5_000L, 10_000L, 20_000L)) {
+            val before = central.scans
+            advance(EversenseDriver.SEARCH_TIME.inWholeMilliseconds)
+            assertEquals(ConnectionState.DISCONNECTED, driver.connectionState.value)
+            advance(wait - 1)
+            assertEquals(before, central.scans)
+            advance(1)
+            assertEquals(before + 1, central.scans)
+        }
+        assertEquals(ADDRESS, harness.store.getString(StorageKeys.REMOTE_DEVICE_KEY, null))
+    }
+
+    /** Found under the id the phone refused: the next connect may fail at once again, so it waits on the backoff. */
+    @Test fun aTransmitterFoundUnderTheSameUnknownIdIsNotTriedWithoutAPause(): Unit = harness.also { it.reconnectWithoutTimers = true }.run { driver ->
+        harness.pairedE3()
+        phoneKnowsOnly(null)
+        central.advertisements += advertisementOf(DeviceId(ADDRESS), NAME)
+        driver.start()
+        runCurrent()
+        assertEquals(1, central.connects.size)
+        advance(4_999)
+        assertEquals(1, central.connects.size)
+        advance(1)
+        assertEquals(2, central.connects.size)
+    }
+
+    /** Bluetooth switched off during the search: it ends, and starts again when Bluetooth is on. */
+    @Test fun aSearchThatCannotRunWaitsForBluetooth(): Unit = harness.also { it.reconnectWithoutTimers = true }.run { driver ->
+        harness.pairedE3()
+        phoneKnowsOnly(newId)
+        central.scanned = { flow { throw BleException(BleFailure(BleFailure.Kind.BLUETOOTH_OFF)) } }
+        driver.start()
+        runCurrent()
+        assertEquals(1, central.scans)
+        assertEquals(ConnectionState.DISCONNECTED, driver.connectionState.value)
+
+        central.scanned = { flow { emit(advertisementOf(newId, NAME)); awaitCancellation() } }
+        driver.onBluetoothAvailable()
+        runCurrent()
+        assertEquals(ConnectionState.READY, driver.connectionState.value)
+    }
+
+    /** An unpair during the search: the transmitter found later is not stored again. */
+    @Test fun anUnpairEndsTheSearch(): Unit = harness.also { it.reconnectWithoutTimers = true }.run { driver ->
+        harness.pairedE3()
+        phoneKnowsOnly(newId)
+        central.scanned = { flow { delay(minute); emit(advertisementOf(newId, NAME)); awaitCancellation() } }
+        driver.start()
+        runCurrent()
+        driver.clearStoredDevice()
+        advance(2 * minute)
+        assertNull(harness.store.getString(StorageKeys.REMOTE_DEVICE_KEY, null))
+        assertEquals(1, central.connects.size)
     }
 }
