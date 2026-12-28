@@ -45,6 +45,12 @@ kotlin {
         androidMain.get().dependsOn(jvmSharedMain)
         jvmMain.get().dependsOn(jvmSharedMain)
 
+        jvmSharedMain.dependencies {
+            // Unpacks the .xz key files of RemoteKeyStore. Plain Java, so one actual serves both
+            // JVMs; iOS uses Foundation's LZMA, which needs no library.
+            implementation(libs.org.tukaani.xz)
+        }
+
         commonMain {
             dependencies {
                 implementation(project(":core:data"))
