@@ -875,6 +875,57 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `a bolus while another one runs stops the pod with a fault`() {
+        // From a field report of a real Dash pod (LoopKit/pod#38). UNVERIFIED for an Omnipod 5 pod.
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            emulator = PodEmulator(now = { clock }, productId = productId)
+            activate()
+            send(bolus(2.0))
+            clock += 20_000
+            val before = status()
+
+            val fault = send(bolus(1.0)) as AlarmStatusResponse
+
+            assertEquals(PodStatus.ALARM, fault.podStatus)
+            assertEquals(AlarmType.ALARM_ILLEGAL_PUMP_STATE, fault.alarmType)
+            assertEquals(DeliveryStatus.SUSPENDED, fault.deliveryStatus)
+            assertTrue(fault.immediateBolusWhenAlarmOccurred)
+            assertTrue(before.bolusPulsesRemaining > 0)
+            assertEquals(before.bolusPulsesRemaining, fault.bolusPulsesRemaining)
+            assertEquals(before.totalPulsesDelivered, fault.totalPulsesDelivered)
+            // The command that made the fault is not the last programming command the pod took.
+            assertEquals(before.sequenceNumberOfLastProgrammingCommand, fault.sequenceNumberOfLastProgrammingCommand)
+            // Only the pulses of the first bolus that were given.
+            assertEquals(2.0 - before.bolusPulsesRemaining * 0.05, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
+        }
+    }
+
+    @Test
+    fun `a bolus during the cannula step stops the pod with a fault`() {
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 52_000
+        send(basal(50))
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 15_000
+
+        val fault = send(bolus(52 * 0.05, PRIME_RATE)) as AlarmStatusResponse
+
+        // The numbers of the real Dash pod: 15 s into a bolus of 52 pulses, 37 pulses not given.
+        assertEquals(AlarmType.ALARM_ILLEGAL_PUMP_STATE, fault.alarmType)
+        assertEquals(37, fault.bolusPulsesRemaining.toInt())
+        assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
+    }
+
+    @Test
+    fun `a pod takes a bolus after the one before has ended`() {
+        activate()
+        send(bolus(1.0))
+        clock += 60_000
+        assertEquals(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, (send(bolus(0.5)) as DefaultStatusResponse).deliveryStatus)
+    }
+
+    @Test
     fun `a Dash pod refuses a temp basal while another one runs`() {
         // UNVERIFIED: not sent to a real Dash pod. An Omnipod 5 pod stops with a fault, see above.
         activate()

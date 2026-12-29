@@ -258,7 +258,14 @@ class PodEmulator(
             CMD_PROGRAM_INSULIN -> {
                 val program = blocks.getOrNull(1) ?: return nak(NAK_ILLEGAL_PARAM)
                 when (program.type) {
-                    CMD_PROGRAM_BOLUS      -> if (!startBolus(program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
+                    CMD_PROGRAM_BOLUS      -> {
+                        if (s.bolus != null) {
+                            // See startBolus: the pod stops for good, and does not take the number of this command.
+                            fault(ALARM_ILLEGAL_PUMP_STATE, now())
+                            return alarmStatus()
+                        }
+                        if (!startBolus(program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
+                    }
                     CMD_PROGRAM_TEMP_BASAL -> {
                         if (s.tempBasal != null && productId == PRODUCT_ID_OMNIPOD_5) {
                             // See startTempBasal: the pod stops for good. The number of the last programming command
@@ -403,8 +410,13 @@ class PodEmulator(
 
     /**
      * A bolus: tenth pulses and the time between two tenth pulses. Before the pod runs, this is one of the two priming
-     * steps. UNVERIFIED: that a pod which gives a bolus refuses another one, and with which NAK code. The driver never
-     * sends one then.
+     * steps.
+     *
+     * A pod that gives a bolus does not refuse another one: it stops for good with fault 0x31. A field report of a real Dash
+     * pod says so (LoopKit/pod#38). The other bolus came 15 s into the bolus of the cannula step. The alarm status kept the
+     * number of the command before, and said that 37 pulses of the running bolus were not given. The caller does that.
+     * UNVERIFIED for an Omnipod 5 pod, but one did the same for a second temp basal: see [startTempBasal]. The drivers never
+     * send a bolus then.
      */
     private fun startBolus(body: ByteArray): Boolean {
         val s = state
@@ -779,7 +791,11 @@ class PodEmulator(
         val s = state
         if (s.faulted) return
         s.bolusAtAlarm = s.bolus?.priming == false
-        s.bolus?.let { endBolus(it) }
+        s.bolus?.let {
+            endBolus(it)
+            // Also for a priming step: see [startBolus].
+            s.bolusPulsesNotDelivered = it.pulses - it.givenPulses
+        }
         s.tempBasal = null
         settleRunningStatus()
         s.podStatusAtAlarm = s.podStatus
