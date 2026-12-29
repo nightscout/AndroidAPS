@@ -114,10 +114,10 @@ class SceneChangeActivity : RequestDialogActivity() {
                         draft = current,
                         title = sceneName ?: stringResource(R.string.scene_ongoing),
                         isMgdl = isMgdl,
-                        onStepPercentage = { direction -> step { it.stepPercentage(direction) } },
-                        onStepTarget = { direction -> step { it.stepTarget(direction, if (isMgdl) GlucoseUnit.MGDL else GlucoseUnit.MMOL, startTargetMgdl) } },
+                        onStepPercentage = { direction -> step { it.withPercentageStep(direction) } },
+                        onStepTarget = { direction -> step { it.withTargetStep(direction, if (isMgdl) GlucoseUnit.MGDL else GlucoseUnit.MMOL, startTargetMgdl) } },
                         onToggleSmb = { step { it.toggleSmb() } },
-                        onStepEnd = { direction -> step { it.stepEnd(direction, System.currentTimeMillis()) } },
+                        onStepEnd = { direction -> step { it.withEndStep(direction, System.currentTimeMillis()) } },
                         onConfirm = ::requestChange
                     )
                 }
@@ -379,6 +379,24 @@ private fun SceneChangeRequestScreen(lines: List<String>, onConfirm: () -> Unit)
         else Text(text = stringResource(R.string.scene_change_nothing), color = WearSecondaryText, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
+
+/**
+ * One step of the percentage, or the same draft when the percentage cannot move in that direction.
+ *
+ * The three `with…Step` functions ask the `canStep…` question of [SceneDraft] before the step, as the scene card of
+ * the phone does. Without the question, a step of the target at the end of its range moves the target by less than
+ * the watch shows (180 to 180.16 mg/dL), and the dialog then offers a change that the wearer cannot see.
+ */
+internal fun SceneDraft.withPercentageStep(direction: Int): SceneDraft =
+    if (canStepPercentage(direction)) stepPercentage(direction) else this
+
+/** One step of the target, or the same draft when the target cannot move in that direction. */
+internal fun SceneDraft.withTargetStep(direction: Int, units: GlucoseUnit, startMgdl: Double): SceneDraft =
+    if (canStepTarget(direction, units, startMgdl)) stepTarget(direction, units, startMgdl) else this
+
+/** One step of the end, or the same draft when the end cannot move in that direction. */
+internal fun SceneDraft.withEndStep(direction: Int, now: Long): SceneDraft =
+    if (canStepEnd(direction, now)) stepEnd(direction, now) else this
 
 private val SmbValueBackground = Color.White.copy(alpha = 0.15f)
 
