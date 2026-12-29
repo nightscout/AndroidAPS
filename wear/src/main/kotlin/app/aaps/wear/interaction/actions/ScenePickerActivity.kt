@@ -134,6 +134,8 @@ class ScenePickerActivity : MenuListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTitle(R.string.menu_scenes)
         super.onCreate(savedInstanceState)
+        // A tap on the time of the Overview watchface opens this picker directly
+        if (closedWhileWearControlIsOff()) return
         // Built from the events directly: reading SP here could race with the SP write of DataHandlerWear for
         // the same event. lifecycleScope is Main and ends with the activity.
         rxBus.toFlow(EventData.SceneList::class)

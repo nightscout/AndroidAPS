@@ -123,6 +123,7 @@ class TempTargetPickerActivity : MenuListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTitle(R.string.loop_status_temp_target)
         super.onCreate(savedInstanceState)
+        if (closedWhileWearControlIsOff()) return
         // Built from the event directly: reading SP here could race with the SP write of DataHandlerWear for
         // the same event. lifecycleScope is Main and ends with the activity.
         rxBus.toFlow(EventData.TempTargetPresetList::class)

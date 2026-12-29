@@ -54,9 +54,11 @@ import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventUpdateSelectedWatchface
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.wear.di.WearMetroActivity
 import app.aaps.wear.interaction.actions.WearDivider
+import app.aaps.wear.interaction.menus.MainMenuActivity
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineStart
@@ -90,6 +92,23 @@ abstract class MenuListActivity : WearMetroActivity() {
     /** Rebuilds the menu from [provideElements] — for items whose visibility is resolved asynchronously */
     protected fun refreshElements() {
         elements = provideElements()
+    }
+
+    /**
+     * For a picker whose rows change the therapy. While the phone has "Wear control" off, it opens the main menu,
+     * which shows the disabled state, and closes itself. Call it first in `onCreate`, after `super.onCreate`.
+     *
+     * The main menu, the tiles and a tap on a complication already ask this before they open a picker. But a
+     * watchface can open a picker directly, as the Overview watchface opens the scene picker by a tap on its time,
+     * and a watchface that another person makes can do the same. So each picker asks too.
+     *
+     * @return true when the picker was closed
+     */
+    protected fun closedWhileWearControlIsOff(): Boolean {
+        if (preferences.get(BooleanKey.WearControl)) return false
+        startActivity(Intent(this, MainMenuActivity::class.java))
+        finish()
+        return true
     }
 
     /** True when a menu opened this list with [openPicker]. A tap on a complication or a tile button does not. */

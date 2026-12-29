@@ -50,6 +50,7 @@ class RunningModePickerActivity : MenuListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTitle(R.string.label_running_mode_title)
         super.onCreate(savedInstanceState)
+        if (closedWhileWearControlIsOff()) return
         // Refresh the rows when a fresh list arrives. Built from the event payload directly -
         // reading SP here could race with DataHandlerWear's SP write for the same event.
         // lifecycleScope is Main and dies with the activity.
