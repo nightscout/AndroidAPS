@@ -94,37 +94,50 @@ class SceneChoiceTest {
     }
 
     @Test
-    fun `the line is above the first scene that can start, under the rows of the running scene`() {
+    fun `a line is above the first scene of the user, under the rows of the running scene`() {
         val state = EventData.ActiveSceneState(active = true, sceneName = "Sport", chainTargetName = "Sleep", card = runningCard())
         val choices = sceneChoices(state, listOf(sleep, sport), now)
 
         // Change, End, Skip, then the scenes
-        assertThat(firstStartRowAfterActiveScene(choices)).isEqualTo(3)
+        assertThat(dividerRows(choices)).containsExactly(3)
         assertThat(choices[3]).isEqualTo(SceneChoice.Start(sleep))
     }
 
-    /** The scene ended and its banner is open: End, then the Ongoing scene, which starts a scene too */
     @Test
-    fun `the line is above the ongoing scene when it comes after end`() {
+    fun `a line is between the ongoing scene and the scenes of the user`() {
+        val state = EventData.ActiveSceneState(active = false, card = ongoingCard)
+        val choices = sceneChoices(state, listOf(sleep, sport), now)
+
+        // Ongoing, then the scenes
+        assertThat(dividerRows(choices)).containsExactly(1)
+        assertThat(choices[1]).isEqualTo(SceneChoice.Start(sleep))
+    }
+
+    /** The scene ended and its banner is open: End, the Ongoing scene, the scenes - three groups, two lines */
+    @Test
+    fun `a line is above the ongoing scene after end, and one more above the scenes of the user`() {
         val state = EventData.ActiveSceneState(active = true, sceneName = "Sport", endTime = now - 60_000L, card = ongoingCard)
         val choices = sceneChoices(state, listOf(sleep), now)
 
-        assertThat(firstStartRowAfterActiveScene(choices)).isEqualTo(1)
-        assertThat(choices[1]).isEqualTo(SceneChoice.Ongoing)
+        assertThat(choices).containsExactly(SceneChoice.End, SceneChoice.Ongoing, SceneChoice.Start(sleep)).inOrder()
+        assertThat(dividerRows(choices)).containsExactly(1, 2)
     }
 
     @Test
-    fun `no line when no scene is active`() {
-        val state = EventData.ActiveSceneState(active = false, card = ongoingCard)
+    fun `no line when the user has made no scene`() {
+        val ongoingOnly = EventData.ActiveSceneState(active = false, card = ongoingCard)
+        val runningOnly = EventData.ActiveSceneState(active = true, sceneName = "Sport", card = runningCard())
 
-        assertThat(firstStartRowAfterActiveScene(sceneChoices(state, listOf(sleep, sport), now))).isNull()
+        assertThat(dividerRows(sceneChoices(ongoingOnly, emptyList(), now))).isEmpty()
+        assertThat(dividerRows(sceneChoices(runningOnly, emptyList(), now))).isEmpty()
     }
 
+    /** A phone that sends no card: only the scenes, one group */
     @Test
-    fun `no line when a scene runs and the phone has no scene to start`() {
-        val state = EventData.ActiveSceneState(active = true, sceneName = "Sport", card = runningCard())
+    fun `no line when the list has only the scenes of the user`() {
+        val state = EventData.ActiveSceneState(active = false)
 
-        assertThat(firstStartRowAfterActiveScene(sceneChoices(state, emptyList(), now))).isNull()
+        assertThat(dividerRows(sceneChoices(state, listOf(sleep, sport), now))).isEmpty()
     }
 
     @Test

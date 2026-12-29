@@ -73,16 +73,26 @@ internal fun sceneChoices(state: EventData.ActiveSceneState?, scenes: List<Scene
     scenes.forEach { add(SceneChoice.Start(it)) }
 }
 
-/** True for a row that does something with the active scene: Change, End and Skip. The other rows start a scene. */
-internal val SceneChoice.isForActiveScene: Boolean
-    get() = this is SceneChoice.Change || this is SceneChoice.End || this is SceneChoice.Skip
+/**
+ * The group of a row. The picker has three, in this order: what the wearer does with the active scene (Change, End,
+ * Skip), the Ongoing scene, and the scenes that the user made on the phone.
+ */
+private val SceneChoice.group: Int
+    get() = when (this) {
+        SceneChoice.Change,
+        SceneChoice.End,
+        is SceneChoice.Skip  -> 0
+
+        SceneChoice.Ongoing  -> 1
+        is SceneChoice.Start -> 2
+    }
 
 /**
- * The place of the row that gets a line above it: the first row that starts a scene, when rows for the active scene
- * are above it. Null when the list has only one of the two groups, so there is nothing to divide.
+ * The places of the rows that get a line above them: the first row of each group that has another group above it.
+ * It is empty when the list has only one group, so there is nothing to divide.
  */
-internal fun firstStartRowAfterActiveScene(choices: List<SceneChoice>): Int? =
-    choices.indexOfFirst { !it.isForActiveScene }.takeIf { it > 0 }
+internal fun dividerRows(choices: List<SceneChoice>): Set<Int> =
+    choices.indices.filter { it > 0 && choices[it].group != choices[it - 1].group }.toSet()
 
 /** What the watch sends to the phone for this row, or null for a row that opens the dialog. */
 internal fun SceneChoice.toCommand(): EventData? = when (this) {
@@ -101,8 +111,8 @@ internal fun SceneChoice.toCommand(): EventData? = when (this) {
  * It also opens when the wearer asks for a temp target or a profile switch while a scene runs. The running scene
  * owns them, so they are changed here (see `isOwnedByRunningScene`). The phone opens its scenes sheet the same way.
  *
- * The header shows the active scene and the time it has left. A thin line divides the rows for the active scene
- * from the scenes that can start. A row sends its command through
+ * The header shows the active scene and the time it has left. A thin line divides the rows for the active scene,
+ * the Ongoing scene and the scenes that the user made (see [dividerRows]). A row sends its command through
  * [BackgroundActionActivity], as the scene tile does. The phone asks the wearer to confirm on the watch, so the
  * picker has no confirm step.
  *
@@ -168,9 +178,9 @@ class ScenePickerActivity : MenuListActivity() {
             stateRead = true
         }
         choices = sceneChoices(state, list, System.currentTimeMillis())
-        // A line divides the rows for the active scene from the scenes that can start
-        val firstStartRow = firstStartRowAfterActiveScene(choices)
-        return choices.mapIndexed { index, choice -> choice.toMenuItem(dividerAbove = index == firstStartRow) }
+        // A line divides the rows for the active scene, the Ongoing scene and the scenes of the user
+        val dividers = dividerRows(choices)
+        return choices.mapIndexed { index, choice -> choice.toMenuItem(dividerAbove = index in dividers) }
     }
 
     private fun SceneChoice.toMenuItem(dividerAbove: Boolean): MenuItem = when (this) {
