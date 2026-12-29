@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Scena zatražena</string>
     <string name="scene_end">Završi</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Preskoči</string>
-    <string name="action_treatment_confirmation">Zatražen tretman</string>
-    <string name="action_bolus_confirmation">Zatražen bolus</string>
-    <string name="action_wizard_confirmation">Zatražen izračun</string>
-    <string name="action_fill_confirmation">Zatraženo punjenje</string>
-    <string name="action_ecarb_confirmation">Zatraženi ugljikohidrati</string>
-    <string name="action_profile_switch_confirmation">Zatražena zamjena profila</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Cilj [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Nisko [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Visoko [%s]</string>
@@ -327,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f J</string>
     <string name="wizard_confirmation_sent">Poslano</string>
     <string name="contacting_master">Kontaktiranje glavnog uređaja…</string>
+    <string name="waiting_for_phone">Čekanje telefona…</string>
     <string name="contacting_master_unknown">Stanje nepoznato — provjerite telefon</string>
+    <string name="phone_no_answer">Telefon nije odgovorio. Ništa nije izvršeno. Provjerite vezu s telefonom.</string>
+    <string name="phone_send_failed_request">Nema veze s telefonom. Ništa nije izvršeno.</string>
+    <string name="phone_send_failed_confirm">Nije poslano na telefon. Provjerite telefon prije ponovnog pokušaja.</string>
     <string name="tile_settings">Postavke pločica</string>
     <string name="loop_status_error">Učitavanje statusa nije uspjelo</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>
