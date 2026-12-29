@@ -718,10 +718,11 @@ fun rememberNowLine(minTimestamp: Long, nowTimestamp: Long, color: Color): NowLi
 
 /**
  * The second tier of the overview graphs, at a little more than half the strength of its colour: what
- * the loop calculates or guesses. On BG the basal, the SMBs and the profile switch, on the belt the COB
- * failover dots, and every series line on the graphs below BG (IOB, COB and the others). BG, boluses,
- * carbs and meter values are the first tier, at full colour. A line that runs the whole width at full
- * colour has more ink than all the BG dots together, and drew the eye away from BG.
+ * the loop calculates or guesses. On BG the basal, the SMBs and the profile switch, and every series line
+ * on the graphs below BG (IOB, COB and the others). BG, boluses, carbs and meter values are the first
+ * tier, at full colour. A line that runs the whole width at full colour has more ink than all the BG dots
+ * together, and drew the eye away from BG. The COB failover dots are the exception: small and only where
+ * absorption was guessed, they are in full colour so they stand out from the COB line they sit on.
  */
 internal const val SECOND_TIER_ALPHA = 0.6f
 
@@ -904,6 +905,28 @@ fun bgAxisTop(realMax: Double?, predictionMax: Double?, highMark: Double, headro
     val predictionTop = predictionMax?.coerceAtMost(realTop + headroom) ?: realTop
     return maxOf(realTop, predictionTop)
 }
+
+/**
+ * The top of the BG axis, raised a little so the amount above a bolus marker fits. Without this a
+ * bolus near the top of the graph has no room for its amount, and the amount is not drawn.
+ *
+ * [bolusReadings] are the glucose values the bolus markers in view stand on. [roomFraction] is the
+ * part of the axis height that a marker and its amount need above that value. The axis starts at 0,
+ * so a top of `reading / (1 - roomFraction)` leaves that part free.
+ *
+ * The raise is at most [BOLUS_ROOM_MAX_GRID_STEPS] grid steps of [dataTop] (10 -> 12 mmol/L). One
+ * step was not enough for a bolus on a reading at the high mark. Where two are not enough either,
+ * the amount stays hidden as before.
+ */
+fun bgAxisTopWithBolusRoom(dataTop: Double, bolusReadings: List<Double>, roomFraction: Double): Double {
+    val highest = bolusReadings.maxOrNull() ?: return dataTop
+    if (roomFraction <= 0.0 || roomFraction >= 1.0 || dataTop <= 0.0) return dataTop
+    val needed = highest / (1.0 - roomFraction)
+    return needed.coerceIn(dataTop, dataTop + BOLUS_ROOM_MAX_GRID_STEPS * boundGrid(dataTop))
+}
+
+/** How many grid steps [bgAxisTopWithBolusRoom] may raise the top of the BG axis. */
+private const val BOLUS_ROOM_MAX_GRID_STEPS = 2
 
 /** Rounds [value] up to [boundGrid] of itself, for a lone bound. 0 for a value that is not positive. */
 fun niceUp(value: Double): Double {

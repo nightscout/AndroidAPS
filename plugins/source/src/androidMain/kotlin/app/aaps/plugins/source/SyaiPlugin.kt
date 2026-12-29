@@ -2,6 +2,7 @@ package app.aaps.plugins.source
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.aaps.core.data.model.GV
@@ -24,6 +25,8 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.workflow.LoggingWorker
 import app.aaps.core.objects.workflow.MetroWorkerCreator
 import app.aaps.core.ui.compose.icons.IcPluginSyai
+import app.aaps.core.utils.receivers.DataInbox
+import app.aaps.core.utils.receivers.Inbox
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -34,6 +37,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
@@ -72,7 +76,8 @@ class SyaiPlugin(
         aapsLogger: AAPSLogger,
         fabricPrivacy: FabricPrivacy,
         private val syaiPlugin: SyaiPlugin,
-        private val persistenceLayer: PersistenceLayer
+        private val persistenceLayer: PersistenceLayer,
+        private val dataInbox: DataInbox
     ) : LoggingWorker(context, params, Dispatchers.IO, aapsLogger, fabricPrivacy) {
 
         /**
@@ -85,13 +90,15 @@ class SyaiPlugin(
             override fun create(context: Context, params: WorkerParameters): SyaiWorker
         }
 
+        override suspend fun doWorkAndLog(): Result =
+            dataInbox.processAll(SyaiInbox, syaiPlugin.isEnabled(), aapsLogger) { processBundle(it) }
+
         @SuppressLint("CheckResult")
-        override suspend fun doWorkAndLog(): Result {
+        private suspend fun processBundle(bundle: Bundle): Result {
             var ret = Result.success()
-            if (!syaiPlugin.isEnabled()) return Result.success(workDataOf("Result" to "Plugin not enabled"))
-            val collection = inputData.getString("collection") ?: return Result.failure(workDataOf("Error" to "missing collection"))
+            val collection = bundle.getString("collection") ?: return Result.failure(workDataOf("Error" to "missing collection"))
             if (collection == "entries") {
-                val data = inputData.getString("data")
+                val data = bundle.getString("data")
                 aapsLogger.debug(LTag.BGSOURCE, "Received Syai Data $data")
                 if (!data.isNullOrEmpty()) {
                     try {
@@ -115,6 +122,9 @@ class SyaiPlugin(
                         }
                         try {
                             persistenceLayer.insertCgmSourceData(Sources.SyaiTag, glucoseValues, emptyList(), null)
+                        } catch (e: CancellationException) {
+                            // The inbox puts this data back for the next run.
+                            throw e
                         } catch (e: Exception) {
                             ret = Result.failure(workDataOf("Error" to e.toString()))
                         }
@@ -130,3 +140,5 @@ class SyaiPlugin(
         }
     }
 }
+
+object SyaiInbox : Inbox<Bundle>("syai-bg", SyaiPlugin.SyaiWorker::class.java)

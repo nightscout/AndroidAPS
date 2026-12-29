@@ -2,6 +2,7 @@ package app.aaps.ui.compose.overview
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import app.aaps.core.ui.compose.AapsSpacing
  * @param progress 0..1 for the bar under the header, or null for no bar
  * @param trailing at the end of the header row: a button, or a value to see at a glance
  * @param actions buttons in a row under everything, at the end; null for none
+ * @param onClick a tap on the card, or null when the card is not a tap target
  */
 @Composable
 fun OverviewBannerCard(
@@ -37,13 +39,13 @@ fun OverviewBannerCard(
     modifier: Modifier = Modifier,
     progress: Float? = null,
     trailing: @Composable () -> Unit = {},
-    actions: (@Composable RowScope.() -> Unit)? = null
+    actions: (@Composable RowScope.() -> Unit)? = null,
+    onClick: (() -> Unit)? = null
 ) {
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)
-    ) {
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .padding(horizontal = AapsSpacing.medium, vertical = AapsSpacing.small)
+    val content: @Composable ColumnScope.() -> Unit = {
         Column(modifier = Modifier.padding(AapsSpacing.large)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,4 +94,6 @@ fun OverviewBannerCard(
             }
         }
     }
+    if (onClick != null) ElevatedCard(onClick = onClick, modifier = cardModifier, content = content)
+    else ElevatedCard(modifier = cardModifier, content = content)
 }

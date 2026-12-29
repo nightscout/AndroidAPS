@@ -35,7 +35,7 @@ class ConfigImpl(
     private val externalOptionsOverride: ExternalOptionsOverride
 ) : Config {
 
-    override val SUPPORTED_NS_VERSION = 150000 // 15.0.0
+    override val SUPPORTED_NS_VERSION = 150009 // 15.0.9
     override val APS = BuildConfig.FLAVOR == "full"
     override val AAPSCLIENT = BuildConfig.FLAVOR == "aapsclient" || BuildConfig.FLAVOR == "aapsclient2" || BuildConfig.FLAVOR == "aapsclient3"
     override val AAPSCLIENT1 = BuildConfig.FLAVOR == "aapsclient"
@@ -118,4 +118,12 @@ class ConfigImpl(
     // lookup below stays cached - that really is fixed for the life of the process.
     override fun isEnabled(option: ExternalOptions): Boolean =
         option in externalOptionsOverride.enabled() || option.filename in markerFiles()
+
+    override fun useOnce(option: ExternalOptions): Boolean {
+        if (option in externalOptionsOverride.enabled()) return true
+        val file = fileListProvider().ensureExtraDirExists()?.findFile(option.filename) ?: return false
+        // isEnabled reads the names kept since app start: it must not keep saying yes once the file is gone.
+        if (file.delete()) markerFiles = markerFiles?.minus(option.filename)
+        return true
+    }
 }

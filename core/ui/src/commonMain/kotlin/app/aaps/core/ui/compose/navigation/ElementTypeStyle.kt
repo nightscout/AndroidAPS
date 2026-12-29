@@ -58,72 +58,75 @@ import app.aaps.core.ui.compose.icons.Pump
  */
 
 @Composable
-fun ElementType.color(): Color = when (this) {
+fun ElementType.color(): Color = color(AapsTheme.elementColors)
+
+/** The colour of this element in the colour set [c]: for code that cannot read the theme, such as the widgets. */
+fun ElementType.color(c: ElementColors): Color = when (this) {
     ElementType.INSULIN,
     ElementType.TREATMENT,
-    ElementType.FILL                    -> AapsTheme.elementColors.insulin
+    ElementType.FILL                    -> c.insulin
 
-    ElementType.CARBS                   -> AapsTheme.elementColors.carbs
-    ElementType.BOLUS_WIZARD            -> AapsTheme.elementColors.bolusWizard
+    ElementType.CARBS                   -> c.carbs
+    ElementType.BOLUS_WIZARD            -> c.bolusWizard
     ElementType.QUICK_WIZARD,
-    ElementType.QUICK_WIZARD_MANAGEMENT -> AapsTheme.elementColors.quickWizard
+    ElementType.QUICK_WIZARD_MANAGEMENT -> c.quickWizard
 
-    ElementType.FOOD_MANAGEMENT         -> AapsTheme.elementColors.carbs
+    ElementType.FOOD_MANAGEMENT         -> c.carbs
 
-    ElementType.CGM_XDRIP               -> AapsTheme.elementColors.cgmXdrip
-    ElementType.CGM_DEX                 -> AapsTheme.elementColors.cgmDex
-    ElementType.CALIBRATION             -> AapsTheme.elementColors.calibration
-    ElementType.INSULIN_MANAGEMENT      -> AapsTheme.elementColors.insulin
+    ElementType.CGM_XDRIP               -> c.cgmXdrip
+    ElementType.CGM_DEX                 -> c.cgmDex
+    ElementType.CALIBRATION             -> c.calibration
+    ElementType.INSULIN_MANAGEMENT      -> c.insulin
 
-    ElementType.PROFILE_MANAGEMENT      -> AapsTheme.elementColors.profileSwitch
+    ElementType.PROFILE_MANAGEMENT      -> c.profileSwitch
 
-    ElementType.TEMP_TARGET_MANAGEMENT  -> AapsTheme.elementColors.tempTarget
+    ElementType.TEMP_TARGET_MANAGEMENT  -> c.tempTarget
 
-    ElementType.BG_CHECK                -> AapsTheme.elementColors.bgCheck
-    ElementType.NOTE                    -> AapsTheme.elementColors.note
-    ElementType.EXERCISE                -> AapsTheme.elementColors.exercise
-    ElementType.QUESTION                -> AapsTheme.elementColors.question
-    ElementType.ANNOUNCEMENT            -> AapsTheme.elementColors.announcement
+    ElementType.BG_CHECK                -> c.bgCheck
+    ElementType.NOTE                    -> c.note
+    ElementType.EXERCISE                -> c.exercise
+    ElementType.QUESTION                -> c.question
+    ElementType.ANNOUNCEMENT            -> c.announcement
 
     ElementType.SENSOR_INSERT,
     ElementType.BATTERY_CHANGE,
-    ElementType.CANNULA_CHANGE          -> AapsTheme.elementColors.deviceMaintenance
+    ElementType.CANNULA_CHANGE          -> c.deviceMaintenance
 
-    ElementType.SITE_ROTATION           -> AapsTheme.elementColors.siteRotation
-    ElementType.TEMP_BASAL              -> AapsTheme.elementColors.tempBasal
-    ElementType.EXTENDED_BOLUS          -> AapsTheme.elementColors.extendedBolus
+    ElementType.SITE_ROTATION           -> c.siteRotation
+    ElementType.TEMP_BASAL              -> c.tempBasal
+    ElementType.EXTENDED_BOLUS          -> c.extendedBolus
     ElementType.AUTOMATION,
-    ElementType.AUTOMATION_MANAGEMENT   -> AapsTheme.elementColors.automation
+    ElementType.AUTOMATION_MANAGEMENT   -> c.automation
 
-    ElementType.PUMP                    -> AapsTheme.elementColors.pump
+    ElementType.PUMP                    -> c.pump
     ElementType.SETTINGS,
-    ElementType.QUICK_LAUNCH_CONFIG     -> AapsTheme.elementColors.settings
+    ElementType.QUICK_LAUNCH_CONFIG     -> c.settings
 
-    ElementType.TREATMENTS              -> AapsTheme.elementColors.treatments
+    ElementType.TREATMENTS              -> c.treatments
     ElementType.STATISTICS,
-    ElementType.TDD_CYCLE_PATTERN       -> AapsTheme.elementColors.statistics
+    ElementType.TDD_CYCLE_PATTERN       -> c.statistics
 
-    ElementType.PROFILE_HELPER          -> AapsTheme.elementColors.profileSwitch
+    ElementType.PROFILE_HELPER          -> c.profileSwitch
     ElementType.HISTORY_BROWSER,
     ElementType.SETUP_WIZARD,
     ElementType.MAINTENANCE,
-    ElementType.CONFIGURATION           -> AapsTheme.elementColors.navigation
+    ElementType.CONFIGURATION           -> c.navigation
 
-    ElementType.ABOUT                   -> AapsTheme.elementColors.aaps
+    ElementType.ABOUT                   -> c.aaps
 
-    ElementType.COB                     -> AapsTheme.elementColors.cob
-    ElementType.SENSITIVITY             -> AapsTheme.elementColors.sensitivity
+    ElementType.COB                     -> c.cob
+    ElementType.SENSITIVITY             -> c.sensitivity
     ElementType.SCENE,
-    ElementType.SCENE_MANAGEMENT        -> AapsTheme.elementColors.scene
+    ElementType.SCENE_MANAGEMENT        -> c.scene
 
     ElementType.AUTHORIZED_CLIENTS,
-    ElementType.PAIR_WITH_MASTER        -> AapsTheme.elementColors.navigation
+    ElementType.PAIR_WITH_MASTER        -> c.navigation
 
-    ElementType.RUNNING_MODE            -> AapsTheme.elementColors.runningMode
-    ElementType.USER_ENTRY              -> AapsTheme.elementColors.userEntry
-    ElementType.LOOP                    -> AapsTheme.elementColors.loop
-    ElementType.AAPS                    -> AapsTheme.elementColors.aaps
-    ElementType.EXIT                    -> AapsTheme.elementColors.navigation
+    ElementType.RUNNING_MODE            -> c.runningMode
+    ElementType.USER_ENTRY              -> c.userEntry
+    ElementType.LOOP                    -> c.loop
+    ElementType.AAPS                    -> c.aaps
+    ElementType.EXIT                    -> c.navigation
 }
 
 fun ElementType.icon(): ImageVector = when (this) {

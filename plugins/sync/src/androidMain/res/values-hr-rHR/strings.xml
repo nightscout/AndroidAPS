@@ -7,13 +7,11 @@
     <string name="blocked_by_charging">Blokirano opcijama punjenja</string>
     <string name="blocked_by_connectivity">Blokirano opcijama povezivanja</string>
     <string name="no_connectivity">Nema veze</string>
-    <string name="unsupported_ns_version">Nepodržana verzija Nightscouta</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s nije podržan. Ažurirajte Nightscout na %2$s ili noviju verziju.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Ovlašteni klijenti</string>
     <string name="authorized_clients_add">Dodaj klijenta</string>
-    <string name="authorized_clients_comm_switch_title">Dopusti upravljanje s klijenta</string>
-    <string name="authorized_clients_comm_switch_summary">Upareni klijenti mogu slati potpisane naredbe preko Nightscouta. Isključite za prekid komunikacije bez uklanjanja klijenata.</string>
     <string name="authorized_clients_state_active">Aktivan</string>
     <string name="authorized_clients_state_pending">Na čekanju</string>
     <string name="authorized_clients_last_seen">Zadnji put viđen %1$s</string>
@@ -51,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Nightscout token ovog telefona nije administratorski token, pa ne može napraviti token za klijenta. Ovdje koristite administratorski token ili dodajte klijenta pomoću PIN-a.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout već ima token s ovim nazivom i drugim pravima. Odaberite drugi naziv.</string>
     <string name="authorized_clients_token_problem_name_in_use">Klijent s ovim nazivom već je na popisu. Odaberite drugi naziv ili najprije uklonite tog klijenta.</string>
+    <string name="authorized_clients_secret_not_stored">Ovaj telefon nije mogao spremiti tajni ključ za uparivanje, pa klijent nije dodan. PIN ili QR kod za njega ne bi radio. Pojedinosti potražite u dnevniku AAPS-a.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout nije prikazao novi token, pa je on ponovno uklonjen. Ništa nije ostalo. Pokušajte ponovno.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout nije prikazao novi token i nije ga bilo moguće ponovno ukloniti. Izbrišite token %1$s u Nightscoutu, a zatim pokušajte ponovno.</string>
     <string name="authorized_clients_tokens_header">Samo čitanje Nightscouta</string>
@@ -79,6 +78,7 @@
     <string name="pair_with_master_error_expired">Ovo uparivanje je isteklo. Napravite novi PIN na glavnom uređaju.</string>
     <string name="pair_with_master_error_network">Nightscout nije dostupan. Provjerite vezu i pokušajte ponovno.</string>
     <string name="pair_with_master_error_secret_store">Tajni ključ za uparivanje nije bilo moguće spremiti, pa je uparivanje otkazano. Ništa nije promijenjeno. Pokušajte ponovno, a ako se greška ponavlja, ponovno pokrenite aplikaciju.</string>
+    <string name="pair_with_master_error_token">Nightscout ne prihvaća token ovog telefona ili token dopušta samo čitanje. PIN to ne može popraviti. Na glavnom uređaju dodajte ovaj telefon pomoću QR koda i skenirajte ga ovdje ili unesite ispravan token u postavkama NSClienta.</string>
     <string name="pair_with_master_retry">Pokušaj ponovno</string>
     <string name="pair_with_master_already_paired_title">Već upareno</string>
     <string name="pair_with_master_already_paired_master">Trenutno upareno s glavnim uređajem %1$s. Za unos novog PIN-a najprije raskinite uparivanje.</string>
@@ -106,7 +106,11 @@
     <string name="client_setup_done_paired">Nightscout je postavljen i telefon je uparen. Glavni uređaj prikazat će ga kao aktivnog kada se poveže.</string>
     <string name="client_setup_done_ns_only">Nightscout je postavljen. Za upravljanje glavnim uređajem s ovog telefona, uparite i njega.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS sada koristi Nightscout na nov način. Ovaj telefon samo prenosi podatke u Nightscout. Više ne prihvaća tretmane, privremene ciljeve ni promjene profila koji su uneseni u Nightscoutu ili iz drugih aplikacija. Za promjene s drugog telefona koristite AAPSClient s upravljanjem s klijenta (postavke NSClienta → Daljinsko upravljanje → Dopusti upravljanje s klijenta). Potpuna sinkronizacija preuzima samo podatke koje je zapisao AAPS.</string>
+    <string name="nsclient_sync_changed_client">AAPS sada koristi Nightscout na nov način. Promjene napravljene u ovoj aplikaciji dolaze do glavnog uređaja samo putem upravljanja s klijenta. Uparite ovaj telefon s glavnim uređajem (Upravljanje → Upari s glavnim uređajem) i na glavnom uređaju uključite Dopusti upravljanje s klijenta.</string>
     <string name="clientcontrol_orphan_notification">Glavni AAPS više ne prepoznaje ovaj uređaj. Za ponovno uparivanje otvorite izbornik Upravljanje → Upari s glavnim uređajem.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout ne prihvaća token ovog telefona ili token dopušta samo čitanje. Na glavnom uređaju ponovno dodajte ovaj telefon pomoću QR koda. Ovdje otvorite izbornik Upravljanje → Upari s glavnim uređajem, rasparite telefon ako je još uparen i skenirajte kod. Ili unesite ispravan token u postavkama NSClienta.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -116,8 +120,8 @@
     <string name="clear_log">Očisti dnevnik</string>
     <string name="full_sync">Potpuna sinkronizacija</string>
     <string name="full_sync_comment">Potpuna sinkronizacija? Može potrajati mnogo sati, a dok ne završi, nećete vidjeti nove podatke u NS-u.</string>
-    <string name="ns_sync_options">Sinkronizacija</string>
     <string name="ns_alarm_options">Mogućnosti alarma</string>
+    <string name="ns_alarms_need_websocket">Radi samo kada je upravljanje s klijenta uključeno ili je Nightscout izvor GUK-a. Samo tada telefon održava WebSocket vezu s Nightscoutom.</string>
     <string name="ns_remote_control_options">Daljinsko upravljanje</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Ako je omogućeno, prijenos ide na testne poslužitelje umjesto na uobičajene</string>
@@ -170,12 +174,19 @@
     <string name="wear_action_tempt_min_bg_error">Min. GUK izvan raspona!</string>
     <string name="wear_action_tempt_max_bg_error">Maks. GUK izvan raspona!</string>
     <string name="wear_action_tempt_range_error">Nevažeći raspon: donji cilj (%1$s) ne može biti veći od gornjeg cilja (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Ovaj predložak privremenog cilja više nije na telefonu.</string>
     <string name="wear_wizard_settings_summary">Izračuni uključeni u rezultat kalkulatora:</string>
     <string name="wear_general_settings">Opće postavke</string>
     <string name="wear_custom_watchface_settings">Postavke prilagođenog Watchfacea</string>
     <string name="wear_custom_watchface">Prilagođeni Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instaliranje…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Sat prikazuje Watchface s komplikacijama. Odaberite prilagođeni Watchface kako biste vidjeli %1$s na satu.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">Na satu</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Ažurirajte AAPS na satu za korištenje ovog Watchfacea</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Koristi na satu</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Watchface koji učitate ispod. Odaberite dizajn iz zajednice ili napravite vlastiti. Ne može se mijenjati na satu.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Svi vaši podaci na prvi pogled: GUK graf, glukoza, IOB, COB, bazal i drugo na mjestima za AAPS komplikacije.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Jednostavan i čitljiv, kao AAPS Pregled: krug GUK-a, IOB, COB i što petlja radi s inzulinom.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Na satu se prikazuje %1$s. Odaberite Prilagođeni Watchface da biste na satu vidjeli %2$s.</string>
     <string name="wear_pushed_watchface_confirm_title">Promijeniti Watchface na satu?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s zamijenit će %2$s na satu.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s zamijenit će %2$s na satu. Komplikacije koje ste promijenili u uređivaču Watchfacea vratit će se na zadane.</string>

@@ -65,7 +65,7 @@ object DesktopStorage {
                 cipher = cipher,
                 migrations = listOf(PropertiesFileMigration(propertiesFile, storeFile, cipher, log)),
                 scope = CoroutineScope(Dispatchers.IO + job),
-                onSaveFailure = { log.error(LTag.CORE, "Settings could not be saved, the next change tries again: ${it.message}") }
+                onSaveFailure = { log.error(LTag.CORE, "Settings could not be saved, AAPS tries again: ${it.message}") }
             )
         } catch (e: Exception) {
             // Shut the failed DataStore down completely before anything else happens: a second open of

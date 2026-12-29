@@ -244,15 +244,17 @@ abstract class AbstractDanaRScenarioTest : AbstractPumpScenarioTest() {
     /**
      * The profile write never reaches the pump, so the pump goes on with its basal. A write with no answer was taken as
      * done, and AAPS ran a basal the pump did not give. Sent again, it reaches the pump.
+     *
+     * The alarm of the failed write is checked by [PumpScenario.profileWrittenOnce], when that write ends. Checked after
+     * the queue was idle, it was gone now and then: AAPS can write the switch a second time, which then goes through.
      */
     @Test
     fun aLostProfileWriteIsNotDone() {
         scenario.bringUp()
         scenario.pair()
         assertWithMessage("fault").that(scenario.control.loseCommand(EmulatedCommand.BASAL_PROFILE)).isTrue()
-        assertWithMessage("AAPS takes the write as done, the pump gives ${scenario.control.state().basal}")
+        assertWithMessage("AAPS takes the write as done (no FAILED_UPDATE_PROFILE alarm), the pump gives ${scenario.control.state().basal}")
             .that(scenario.profileWrittenOnce(PROFILE_PERCENT)).isFalse()
-        scenario.checkAlarm(NotificationId.FAILED_UPDATE_PROFILE)
         scenario.switchProfile(PROFILE_PERCENT)
         scenario.checkStatusShown()
     }

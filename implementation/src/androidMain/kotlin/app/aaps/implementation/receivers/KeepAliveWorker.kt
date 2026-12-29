@@ -264,6 +264,12 @@ class KeepAliveWorker(
         // last read status attempt and the current time can be slightly over 5 minutes (for example,
         // 300041 milliseconds instead of exactly 300000). Add 30 extra seconds to allow for
         // plenty of tolerance.
+        // The running EPS was made for a switch that is no longer in force. A temporary switch that ended on the
+        // same values as the profile under it is the case that needs this: nothing else differs, and the EPS has
+        // no end of its own. The pump is not set again for an equal profile, only a new EPS is written. Master
+        // only: on a client the link is the master's id, and a client writes no EPS.
+        val fromAnotherSwitch = !config.AAPSCLIENT && runningProfile is ProfileSealed.EPS &&
+            runningProfile.value.originalPsId.let { it != null && it != ps.id }
         val runningMode = loop.runningMode()
         if (lastReadStatus != 0L && (now - lastReadStatus).coerceIn(minimumValue = 0, maximumValue = null) <= T.secs(5 * 60 + 30).msecs()) {
             localAlertUtils.checkPumpUnreachableAlarm(lastConnection, isStatusOutdated, runningMode == RM.Mode.DISCONNECTED_PUMP)
@@ -275,7 +281,7 @@ class KeepAliveWorker(
             (
                 (!pump.isThisProfileSet(requestedProfile) ||
                     !requestedProfile.isAppliedAs(runningProfile) ||
-                    (runningProfile is ProfileSealed.EPS && runningProfile.value.originalEnd < dateUtil.now() && runningProfile.value.originalDuration != 0L)
+                    fromAnotherSwitch
                     )
                     && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE)
                 )

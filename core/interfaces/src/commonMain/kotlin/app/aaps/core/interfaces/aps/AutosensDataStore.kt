@@ -37,6 +37,8 @@ interface AutosensDataStore {
     fun getAutosensDataAtTime(fromTime: Long): AutosensData?
     fun getBucketedDataTableCopy(): MutableList<InMemoryGlucoseValue>?
     fun createBucketedData(aapsLogger: AAPSLogger, dateUtil: DateUtil)
+
+    /** The share (0..1) of the last [timeInMinutes] in which carbs absorption fell back to the minimum rate. */
     fun slowAbsorptionPercentage(timeInMinutes: Int): Double
     /**
      * True when this store already holds [gv] with the same data, so a change carrying it cannot alter
@@ -75,3 +77,14 @@ interface AutosensDataStore {
     fun roundUpTime(time: Long): Long
     fun reset()
 }
+
+/**
+ * The share (0..1) of the last hour in which carbs absorption fell back to the minimum rate, when it is more
+ * than a quarter, else null. Then COB may be too high: the bolus wizard warns, and the COB value in the
+ * overview says "slow absorption". One rule for both, so they always agree.
+ */
+fun AutosensDataStore.slowAbsorptionWarning(): Double? =
+    slowAbsorptionPercentage(SLOW_ABSORPTION_WINDOW_MINUTES).takeIf { it > SLOW_ABSORPTION_WARNING_SHARE }
+
+private const val SLOW_ABSORPTION_WINDOW_MINUTES = 60
+private const val SLOW_ABSORPTION_WARNING_SHARE = 0.25

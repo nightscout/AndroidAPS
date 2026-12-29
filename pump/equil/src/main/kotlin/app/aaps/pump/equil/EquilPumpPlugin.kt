@@ -136,6 +136,7 @@ class EquilPumpPlugin(
     private var scope: CoroutineScope? = null
 
     override suspend fun onStart() {
+        limitStoredBolusSpeed()
         // Before super.onStart, which asks for the first status read.
         equilManager.startLink()
         super.onStart()
@@ -181,6 +182,13 @@ class EquilPumpPlugin(
         // next pod activation.
         preferences.observe(DoubleKey.SafetyMaxBolus).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { resendPumpSettings() }
         preferences.observe(DoubleKey.ApsMaxBasal).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { resendPumpSettings() }
+    }
+
+    /** Faster speeds were offered before (#5869). The setting must show the speed the driver uses. */
+    @VisibleForTesting
+    internal fun limitStoredBolusSpeed() {
+        val key = EquilIntPreferenceKey.EquilBolusSpeed
+        if (preferences.get(key) < key.min) preferences.put(key, key.min)
     }
 
     private suspend fun resendPumpSettings() {
@@ -319,7 +327,7 @@ class EquilPumpPlugin(
             return PumpRate(delivered ?: equilManager.equilState?.basalSchedule?.rateAt(now) ?: 0.0)
         }
 
-    override val reservoirLevel: StateFlow<PumpInsulin> = equilManager.reservoirFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = equilManager.reservoirFlow.mapState { it?.let(::PumpInsulin) }
     override val batteryLevel: StateFlow<Int?> = equilManager.batteryFlow
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {

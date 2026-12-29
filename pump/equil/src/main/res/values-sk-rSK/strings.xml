@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="equil_name">Equil</string>
-    <string name="equil_pump_description">Náplasťová pumpa Equil 5.3 alebo novšia</string>
+    <string name="equil_pump_description">Equil Patch pumpa</string>
     <!--  start  -->
     <string name="equil_basal_speed">Základný bazál</string>
     <string name="equil_dressing">Vymeniť zásobník</string>
@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">Rýchlejšie dávkovanie bolusu môže viesť k častejším alarmom oklúzie.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1,5 U/min (štandard)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 U/min</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 U/min</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 U/min</string>
     <string name="equil_tone_mode_mute">Stíšiť</string>
     <string name="equil_tone_mode_shake">Iba vibrovať</string>
     <string name="equil_tone_mode_tone">Iba zvuky</string>
@@ -131,8 +129,8 @@
     <string name="equil_common_overview_button_resume_delivery">Obnoviť podávanie inzulínu</string>
     <string name="equil_common_wizard_exit_confirmation_text">Ešte ste nedokončili všetky kroky. Naozaj chcete odísť?</string>
     <string name="equil_common_wizard_exit_confirmation_title">Ukončiť</string>
-    <string name="equil_support_error">Verzia firmvéru je príliš stará. Nie je podporovaná.</string>
-    <string name="equil_password_tips">Voliteľne nastavte heslo pre párovanie s pumpou Equil v5.3. Toto heslo sa bude v budúcnosti používať aj na zrušenie párovania, preto si ho zapamätajte. Pravidlo pre heslo: musí mať 4 znaky zo skupiny ABCDEF0123456789.</string>
+    <string name="equil_not_supported">AAPS nepodporuje túto pumpu alebo verziu jej firmvéru</string>
+    <string name="equil_password_tips">Voliteľne môžete nastaviť heslo na párovanie s pumpou Equil. Toto heslo sa bude v budúcnosti používať aj na zrušenie párovania, preto si ho dobre zapamätajte. Heslo musí pozostávať zo 4 znakov vybraných z ABCDEF0123456789.</string>
     <string name="equil_set_pair_password">Nastaviť heslo pre spárovanie</string>
     <string name="equil_hint1">Po nasadení pumpy na základňu zvoľte, či chcete odstrániť vzduch zo zavedenej ihly.</string>
     <string name="equil_unbind">Zrušiť párovanie zariadenia</string>

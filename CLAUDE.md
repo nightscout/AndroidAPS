@@ -183,6 +183,9 @@ reported `NO-SOURCE`. That was wrong by the time anyone read it, and it caused w
   PR text, UI strings and chat, write plain, simple English. Many readers and contributors are
   non-native speakers. Prefer short common words and short sentences; avoid idioms, slang, rare
   vocabulary, and needlessly complex phrasing. Clear over clever.
+    - For commit messages, PR and issue text, code comments and KDoc, and agent prompts, use the
+      `asd-ste100` skill. Use its STE-flavored mode for text that people read. Use its strict mode
+      for agent prompts, skills and error messages.
 - **Think critically, don't just agree** — Before implementing, evaluate whether the agreed approach
   is actually the best solution. Challenge assumptions, point out potential issues, suggest better
   alternatives. The user may miss something too. Ask "Is this the best way?" before writing code.

@@ -103,6 +103,18 @@ class IosClientOptionsTest {
         }
     }
 
+    /** A one-use option: found once, and the file is gone after that. */
+    @Test
+    fun `useOnce finds the marker once and deletes it`() {
+        assertFalse(sut.useOnce(ExternalOptions.FULL_SYNC_ALL), "no file, nothing to use")
+
+        createMarker(ExternalOptions.FULL_SYNC_ALL)
+
+        assertTrue(sut.useOnce(ExternalOptions.FULL_SYNC_ALL))
+        assertFalse(manager.fileExistsAtPath("$extra/${ExternalOptions.FULL_SYNC_ALL.filename}"), "the file is deleted")
+        assertFalse(sut.useOnce(ExternalOptions.FULL_SYNC_ALL), "and so it works only once")
+    }
+
     /** A build with no Documents directory answers off rather than failing. */
     @Test
     fun `no extra directory means every option is off`() {
@@ -110,5 +122,6 @@ class IosClientOptionsTest {
 
         assertFalse(none.isEnabled(ExternalOptions.ENGINEERING_MODE))
         assertFalse(none.isEngineeringMode())
+        assertFalse(none.useOnce(ExternalOptions.FULL_SYNC_ALL))
     }
 }

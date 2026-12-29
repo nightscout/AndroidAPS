@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.bolus.WizardExecutor
@@ -19,6 +20,9 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
+import app.aaps.core.interfaces.iob.IobCobCalculator
+import app.aaps.core.interfaces.overview.SensitivityOverview
+import app.aaps.core.interfaces.overview.graph.BgDataPoint
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.overview.graph.ProfileDisplayData
 import app.aaps.core.interfaces.overview.graph.RunningModeDisplayData
@@ -47,6 +51,10 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.objects.wizard.QuickWizard
+import app.aaps.core.interfaces.overview.InsulinNow
+import app.aaps.core.interfaces.overview.InsulinNowProvider
+import app.aaps.core.interfaces.overview.SmbState
+import app.aaps.ui.compose.overview.OverviewStates
 import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
 import app.aaps.ui.compose.quickLaunch.QuickLaunchResolver
 import app.aaps.ui.compose.quickLaunch.QuickLaunchSerializer
@@ -70,6 +78,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
@@ -109,6 +118,10 @@ internal class MainViewModelTest {
     @Mock private lateinit var visibilityContext: VisibilityContext
     @Mock private lateinit var eatReminder: EatReminder
     @Mock private lateinit var clientControlDispatcher: ClientControlActionDispatcher
+    @Mock private lateinit var iobCobCalculator: IobCobCalculator
+    @Mock private lateinit var sensitivityOverview: SensitivityOverview
+    @Mock private lateinit var smbSwitch: SmbSwitch
+    @Mock private lateinit var insulinNowProvider: InsulinNowProvider
 
     private lateinit var sut: MainViewModel
 
@@ -133,6 +146,10 @@ internal class MainViewModelTest {
         whenever(overviewDataCache.profileFlow).thenReturn(MutableStateFlow<ProfileDisplayData?>(null))
         whenever(overviewDataCache.runningModeFlow).thenReturn(MutableStateFlow<RunningModeDisplayData?>(null))
         whenever(overviewDataCache.tbrFlow).thenReturn(MutableStateFlow<TbrDisplayData?>(null))
+        // Folded in with the TBR, so the insulin-now chip follows each loop result at once
+        whenever(overviewDataCache.predictionsFlow).thenReturn(MutableStateFlow(emptyList<BgDataPoint>()))
+        // The insulin-now chip always formats the temp basal, 100 % with none
+        whenever(rh.gs(any<TextRef>(), anyVararg())).thenReturn("100%")
         // Folded into the toolbar's combine: a QuickWizard entry outside its time window is hidden.
         whenever(quickWizard.changes).thenReturn(MutableStateFlow(0))
 
@@ -144,7 +161,10 @@ internal class MainViewModelTest {
 
         // Preference observers created (launchIn deferred) in init.
         whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(true))
-        whenever(preferences.observe(BooleanKey.ApsUseSmb)).thenReturn(MutableStateFlow(false))
+        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = false, sceneName = null)))
+        // The shared source of insulin now and the SMB state: a mock answers null, which the chips cannot take
+        whenever { insulinNowProvider.insulinNow(anyOrNull(), any()) }.thenReturn(InsulinNow())
+        whenever { insulinNowProvider.smbState(any()) }.thenReturn(SmbState.OFF)
         whenever(preferences.observe(StringNonKey.QuickLaunchActions)).thenReturn(MutableStateFlow(""))
         // Toolbar actions are valid unless a test says otherwise. The view model built here refreshes its
         // toolbar when the first runTest runs the deferred collectors, and an unstubbed isValid (false)
@@ -161,8 +181,22 @@ internal class MainViewModelTest {
         automation, persistenceLayer, aapsLogger, quickLaunchResolver, wizardExecutor,
         batchExecutor, uel, loop, protectionCheck, sceneActions, sceneChainTargetResolver,
         sceneStore, activeSceneManager, rxBus, nsClient, visibilityContext,
-        CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher
+        CoroutineScope(UnconfinedTestDispatcher()), eatReminder, clientControlDispatcher,
+        OverviewStates(persistenceLayer, rh, dateUtil, loop, config, iobCobCalculator, sensitivityOverview, insulinNowProvider), smbSwitch,
+        insulinNowProvider
     )
+
+    @Test
+    fun `the overview shows the smb state of the shared source, asked with the switch in force`() = runTest {
+        // The rule itself is tested in InsulinNowProviderImplTest; here only that the overview asks it
+        whenever(smbSwitch.observe()).thenReturn(MutableStateFlow(SmbSwitch.State(isOn = true, sceneName = null)))
+        whenever(rh.gs(any<TextRef>())).thenReturn("text")
+        whenever { insulinNowProvider.smbState(true) }.thenReturn(SmbState.BLOCKED)
+        sut = buildSut()
+        backgroundScope.launch { sut.uiState.collect {} }
+        runCurrent()
+        assertThat(sut.uiState.value.smbState).isEqualTo(SmbState.BLOCKED)
+    }
 
     @Test
     fun `eat reminder buttons go through the dispatcher and change the timer on the master`() = runTest {

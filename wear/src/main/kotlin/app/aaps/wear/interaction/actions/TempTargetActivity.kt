@@ -1,6 +1,5 @@
 package app.aaps.wear.interaction.actions
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -29,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.activity.ConfirmationActivity
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.HorizontalPageIndicator
@@ -43,10 +41,9 @@ import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData.ActionTempTargetPreCheck
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
-import app.aaps.wear.di.WearMetroActivity
 import dev.zacsweers.metro.Inject
 
-class TempTargetActivity : WearMetroActivity() {
+class TempTargetActivity : RequestDialogActivity() {
 
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var sp: SP
@@ -61,7 +58,7 @@ class TempTargetActivity : WearMetroActivity() {
         val targetFormat = if (isMGDL) NumberFormat.INTEGER else NumberFormat.DECIMAL_1
         val targetRange = if (isMGDL) Constants.TT_RANGE_MGDL else Constants.TT_RANGE_MMOL
         val targetDefault = if (isMGDL) 101.0 else 5.6
-        val unit = if (isMGDL) "mg/dL" else "mmol/L"
+        val unit = glucoseUnitLabel(isMGDL)
         val pageCount = if (isSingleTarget) 3 else 4
 
         setContent {
@@ -141,13 +138,7 @@ class TempTargetActivity : WearMetroActivity() {
 
     private fun confirmTempTarget(isMGDL: Boolean, duration: Int, low: Double, high: Double) {
         rxBus.send(EventWearToMobile(ActionTempTargetPreCheck(ActionTempTargetPreCheck.TempTargetCommand.MANUAL, isMGDL, duration, low, high)))
-        startActivity(
-            Intent(this, ConfirmationActivity::class.java).apply {
-                putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
-                putExtra(ConfirmationActivity.EXTRA_MESSAGE, getString(R.string.action_tempt_confirmation))
-            }
-        )
-        finish()
+        waitForAnswer()
     }
 }
 
@@ -162,7 +153,7 @@ private fun TempTargetRequestScreen(
     val haptic = LocalHapticFeedback.current
     var confirmationSent by remember { mutableStateOf(false) }
     val format = if (isMGDL) NumberFormat.INTEGER else NumberFormat.DECIMAL_1
-    val unit = if (isMGDL) "mg/dL" else "mmol/L"
+    val unit = glucoseUnitLabel(isMGDL)
     val isRange = low != high
     val targetText = if (!isRange) "${format.format(low)} $unit"
     else "${format.format(low)} \u2013 ${format.format(high)} $unit"
@@ -195,7 +186,7 @@ private fun TempTargetRequestScreen(
             Icon(
                 painter = painterResource(R.drawable.ic_confirm),
                 contentDescription = stringResource(R.string.confirm),
-                tint = ConfirmGreen,
+                tint = confirmTint(confirmationSent),
                 modifier = Modifier.fillMaxSize()
             )
         }

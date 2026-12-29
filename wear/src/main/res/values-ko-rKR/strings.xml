@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">장면 요청됨</string>
     <string name="scene_end">종료</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">건너뛰기</string>
-    <string name="action_treatment_confirmation">처치 요청됨</string>
-    <string name="action_bolus_confirmation">볼러스 요청됨</string>
-    <string name="action_wizard_confirmation">계산 요청됨</string>
-    <string name="action_fill_confirmation">채우기 요청됨</string>
-    <string name="action_ecarb_confirmation">탄수화물 요청됨</string>
-    <string name="action_profile_switch_confirmation">프로파일 전환 요청됨</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">목표 [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">낮음 [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">높음 [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">활동</string>
     <string name="temp_target_manual">수동</string>
     <string name="temp_target_cancel">취소</string>
+    <string name="temp_target_custom">사용자 지정 임시 목표</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">프리셋</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">목표: %1$s %2$s</string>
     <string name="tile_none">없음</string>
     <string name="tile_no_config">사용 가능한 설정 없음</string>
     <string name="wear_control_not_enabled">Wear 조작 불가능함</string>
@@ -254,6 +252,16 @@
     <string name="complication_bg_graph">혈당 그래프</string>
     <string name="complication_cwf_image">사용자 지정 워치 페이스</string>
     <string name="complication_cwf_ambient_bg">사용자 지정 워치 페이스 상시 표시 혈당</string>
+    <string name="complication_glucose_circle">혈당 원</string>
+    <string name="complication_glucose_circle_ambient">혈당 원 상시 표시 혈당</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">%1$s 전</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">루프가 인슐린을 늘림: %1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">루프가 인슐린을 줄임: %1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">인슐린 변경 없음: %1$s</string>
+    <string name="complication_insulin_now">현재 인슐린 주입</string>
     <string name="complication_cwf_ambient_status">사용자 지정 워치 페이스 상시 표시 상태</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">사용자 지정 워치 페이스 배경</string>
@@ -271,6 +279,8 @@
     <string name="complication_iob_icon">IoB 아이콘</string>
     <string name="complication_iob_detailed">IoB 상세</string>
     <string name="complication_uploader_phone_battery">업로더/휴대폰 배터리</string>
+    <string name="complication_reservoir">레저버</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">레저버 %1$s</string>
     <string name="running_mode_resume">루프 재개</string>
     <string name="running_mode_reconnect">펌프 재연결</string>
     <string name="label_running_mode_title">실행 모드</string>
@@ -284,6 +294,7 @@
     <string name="title_activity_disconnect_pump">펌프 연결 해제</string>
     <string name="title_activity_suspend_loop">루프 일시 중지</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s 예정</string>
     <string name="wizard_carbs_type">식사 유형</string>
     <string name="wizard_carbs_type_bread">빵</string>
     <string name="wizard_carbs_type_cake">케이크</string>
@@ -310,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">전송됨</string>
     <string name="contacting_master">마스터에 연결 중…</string>
+    <string name="waiting_for_phone">휴대폰 응답 대기 중…</string>
     <string name="contacting_master_unknown">상태 알 수 없음 — 휴대폰을 확인하십시오</string>
+    <string name="phone_no_answer">휴대폰이 응답하지 않았습니다. 아무 작업도 실행되지 않았습니다. 휴대폰과의 연결을 확인하십시오.</string>
+    <string name="phone_send_failed_request">휴대폰에 연결되어 있지 않습니다. 아무 작업도 실행되지 않았습니다.</string>
+    <string name="phone_send_failed_confirm">휴대폰으로 전송되지 않았습니다. 다시 시도하기 전에 휴대폰을 확인하십시오.</string>
     <string name="tile_settings">타일 설정</string>
     <string name="loop_status_error">상태를 불러오지 못했습니다</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

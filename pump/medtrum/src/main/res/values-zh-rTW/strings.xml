@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">移除安全鎖。將幫浦連線到身體。按針按鈕。</string>
     <string name="activating_pump">啟動幫浦並設定初始基礎率。請稍候。</string>
     <string name="activating_complete">新貼片已啟動。剩餘 %.2f 單位。</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">貼片已啟動，但已停止胰島素輸注：%1$s。請找出原因，例如胰島素最大用量設定過低。接著在 Medtrum 螢幕上按下「%2$s」。</string>
     <string name="can_export_settings">您可以匯出設定以便稍後恢復此貼片會話。</string>
     <string name="press_OK_to_return">按 <b>確定</b> 返回主畫面。</string>
     <string name="deactivate_sure">您確定要停用目前貼片嗎？</string>

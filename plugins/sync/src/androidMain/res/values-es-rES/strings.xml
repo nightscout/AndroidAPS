@@ -7,13 +7,11 @@
     <string name="blocked_by_charging">Bloqueado por opciones de carga</string>
     <string name="blocked_by_connectivity">Bloqueado por opciones de conectividad</string>
     <string name="no_connectivity">Sin conectividad</string>
-    <string name="unsupported_ns_version">Versión de Nightscout no soportada</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s no es compatible. Actualice Nightscout a %2$s o posterior</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Clientes autorizados</string>
     <string name="authorized_clients_add">Añadir cliente</string>
-    <string name="authorized_clients_comm_switch_title">Permitir el control del cliente</string>
-    <string name="authorized_clients_comm_switch_summary">Permite que los clientes vinculados envíen comandos firmados a través de Nightscout. Desactívalo para detener la comunicación sin eliminarlos</string>
     <string name="authorized_clients_state_active">Activo</string>
     <string name="authorized_clients_state_pending">Pendiente</string>
     <string name="authorized_clients_last_seen">Visto por última vez %1$s</string>
@@ -51,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">El token de Nightscout de este teléfono no es un token de administrador, por lo que no puede generar un token para el cliente. Utiliza un token de administrador aquí, o añade el cliente con el PIN</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout tiene un token con este nombre y otros permisos. Elige otro nombre</string>
     <string name="authorized_clients_token_problem_name_in_use">Ya hay un cliente con este nombre en la lista. Elige otro nombre o elimina ese cliente primero</string>
+    <string name="authorized_clients_secret_not_stored">Este teléfono no ha podido almacenar el secreto de emparejamiento, por lo que no se ha añadido el cliente. Un PIN o código QR para él no funcionaría. El registro de AAPS tiene los detalles</string>
     <string name="authorized_clients_token_problem_failed">Nightscout no enumeró el nuevo token, por lo que se eliminó de nuevo. No quedó nada atrás. Inténtalo de nuevo</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout no enumeró el nuevo token y no se pudo eliminar de nuevo. Elimina el token %1$s en Nightscout y vuelve a intentarlo</string>
     <string name="authorized_clients_tokens_header">Leer solo Nightscout</string>
@@ -79,6 +78,7 @@
     <string name="pair_with_master_error_expired">Este emparejamiento ha caducado. Genera un PIN nuevo en el máster</string>
     <string name="pair_with_master_error_network">No se pudo conectar con Nightscout. Comprueba la conexión e inténtalo de nuevo</string>
     <string name="pair_with_master_error_secret_store">No se ha podido almacenar el secreto de emparejamiento, por lo que se ha cancelado el emparejamiento. No se ha modificado nada. Vuelve a intentarlo y, si el fallo persiste, reinicia la aplicación</string>
+    <string name="pair_with_master_error_token">Nightscout no acepta el token de este teléfono, o el token solo permite leer. Un PIN no puede solucionarlo. En el máster, añade este teléfono con un código QR y escanéalo aquí, o introduce un token que funcione en los ajustes de NSClient.</string>
     <string name="pair_with_master_retry">Inténtalo de nuevo</string>
     <string name="pair_with_master_already_paired_title">Ya está emparejado</string>
     <string name="pair_with_master_already_paired_master">Actualmente emparejado con el máster %1$s. Desempareja primero para introducir un nuevo PIN</string>
@@ -106,7 +106,11 @@
     <string name="client_setup_done_paired">Nightscout está configurado y el teléfono está emparejado. El máster lo muestra como activo cuando se ha conectado</string>
     <string name="client_setup_done_ns_only">Nightscout está configurado. Para controlar el máster desde este teléfono, emparéjalo también</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS ahora utiliza Nightscout de una nueva manera. Este teléfono únicamente sube datos a Nightscout. Ya no acepta tratamientos, objetivos temporales ni cambios de perfil introducidos en Nightscout o desde otras aplicaciones. Para realizar cambios desde otro teléfono, utilice AAPSClient con el control de clientes (Ajustes de NSClient → Control remoto → Permitir control de clientes). La sincronización completa toma únicamente los datos que escribió AAPS</string>
+    <string name="nsclient_sync_changed_client">AAPS ahora utiliza Nightscout de una nueva manera. Los cambios realizados en esta aplicación llegan al master únicamente a través del control de clientes. Empareje este teléfono con el master (Administrar → Emparejar con master) y active Permitir control de clientes en el master</string>
     <string name="clientcontrol_orphan_notification">El máster de AAPS ya no reconoce este dispositivo. Abre la pantalla Administrar → Emparejar con el máster para volver a emparejar</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout no acepta el token de este teléfono, o el token solo permite leer. En el máster, añade de nuevo este teléfono con un código QR. Aquí, abre la pantalla Administrar → Emparejar con el máster, desvincula el teléfono si todavía está emparejado y escanea el código. O introduce un token que funcione en los ajustes de NSClient</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -116,8 +120,8 @@
     <string name="clear_log">Borrar log</string>
     <string name="full_sync">Sincronización completa</string>
     <string name="full_sync_comment">¿Sincronización completa? Puede tardar muchas horas y hasta que finalice no verá datos nuevos en NS</string>
-    <string name="ns_sync_options">Sincronización</string>
     <string name="ns_alarm_options">Opciones de alarmas</string>
+    <string name="ns_alarms_need_websocket">Funciona únicamente cuando el control de clientes está activado o Nightscout es la fuente de glucemia. Solo entonces mantiene el teléfono una conexión WebSocket con Nightscout</string>
     <string name="ns_remote_control_options">Control remoto</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Si está activada, las subidas se realizarán a los servidores de prueba en lugar de a los habituales</string>
@@ -170,12 +174,19 @@
     <string name="wear_action_tempt_min_bg_error">¡Glucosa mínima fuera de rango!</string>
     <string name="wear_action_tempt_max_bg_error">¡Glucosa máxima fuera de rango!</string>
     <string name="wear_action_tempt_range_error">Rango inválido: El objetivo bajo (%1$s) no puede ser mayor que el objetivo alto (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Este ajuste preestablecido de objetivo temporal ya no está en el teléfono</string>
     <string name="wear_wizard_settings_summary">Cálculos incluidos en el resultado del asistente:</string>
     <string name="wear_general_settings">Configuración general</string>
     <string name="wear_custom_watchface_settings">Configuración personalizada de esferas</string>
     <string name="wear_custom_watchface">Esfera personalizada: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Instalando…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">El reloj muestra la esfera de complicaciones. Selecciona Esfera personalizada para ver %1$s en el reloj</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">En el reloj</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Actualice AAPS en el reloj para usar esta esfera de reloj</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Usar en el reloj</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">La esfera de reloj que cargue a continuación. Elija un diseño de la comunidad o cree uno propio. No se puede cambiar en el reloj</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Todos sus datos de un vistazo: Gráfico de glucosa, glucosa, IOB, COB, basal y más en las ranuras de complicaciones de AAPS</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Sencilla y fácil de leer, como el resumen de AAPS: el círculo de GS, IOB, COB y lo que hace el lazo con la insulina</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">El reloj muestra %1$s. Seleccione Esfera de reloj personalizada para ver %2$s en el reloj</string>
     <string name="wear_pushed_watchface_confirm_title">¿Cambiar la esfera en el reloj?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s reemplazará a %2$s en el reloj</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s reemplazará a %2$s en el reloj. Las complicaciones que hayas cambiado en el editor de la esfera volverán a los valores predeterminados</string>

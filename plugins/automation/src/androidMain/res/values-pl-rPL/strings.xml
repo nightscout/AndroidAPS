@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Sceny</string>
     <string name="action_run_scene">Uruchom scenę</string>
     <string name="action_run_scene_short">Uruchom scenę: %1$s</string>
+    <string name="action_stop_scene">Zatrzymaj scenę</string>
+    <string name="action_stop_scene_short">Zatrzymaj scenę: %1$s</string>
+    <string name="action_scene_not_running">Scena nie jest uruchomiona</string>
+    <string name="precondition_scene_running_name">Scena uruchomiona</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scena %1$s jest uruchomiona</string>
     <string name="action_enable_scene">Włącz scenę</string>
     <string name="action_enable_scene_short">Włącz scenę: %1$s</string>
     <string name="action_disable_scene">Wyłącz scenę</string>
@@ -126,6 +131,7 @@
     <string name="taskname">Nazwa zadania</string>
     <string name="edit_short">EDYTUJ</string>
     <string name="preconditions">Warunki wstępne:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Zatrzymano, warunek nie jest teraz spełniony: %1$s</string>
     <string name="user_action">Akcja użytkownika</string>
     <string name="system_automation">Automatyzacja systemowa</string>
     <string name="run_automations">Uruchom automatyzację</string>

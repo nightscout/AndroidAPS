@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.EPS
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
@@ -54,28 +55,30 @@ internal fun ProfileCarouselCard(
     activeProfileSwitch: EPS?,
     nextProfileName: String?,
     formatBasalSum: (Double) -> String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The switch in force when it has a duration, for the progress: the EPS has no duration. Null when permanent. */
+    temporarySwitch: PS? = null
 ) {
     val dateUtil = LocalDateUtil.current
     // Check if active profile has modifications (percentage, timeshift, or duration)
     val isModified = activeProfileSwitch?.let { eps ->
-        eps.originalPercentage != 100 || eps.originalTimeshift != 0L || eps.originalDuration != 0L
+        eps.originalPercentage != 100 || eps.originalTimeshift != 0L || temporarySwitch != null
     } ?: false
 
     // Calculate progress and remaining time for temporary profiles with auto-update
-    val hasDuration = activeProfileSwitch?.originalDuration?.let { it > 0L } ?: false
+    val hasDuration = temporarySwitch != null
     var progress by remember { mutableFloatStateOf(0f) }
     var remainingMs by remember { mutableLongStateOf(0L) }
 
     // Auto-update progress every 30 seconds
-    LaunchedEffect(isActive, hasDuration, activeProfileSwitch?.timestamp) {
-        if (isActive && hasDuration) {
+    LaunchedEffect(isActive, temporarySwitch?.timestamp, temporarySwitch?.duration) {
+        if (isActive && temporarySwitch != null) {
             while (true) {
                 val now = dateUtil.now()
-                val elapsed = now - activeProfileSwitch.timestamp
-                val remaining = activeProfileSwitch.originalDuration - elapsed
+                val elapsed = now - temporarySwitch.timestamp
+                val remaining = temporarySwitch.duration - elapsed
                 progress = if (remaining > 0) {
-                    (elapsed.toFloat() / activeProfileSwitch.originalDuration.toFloat()).coerceIn(0f, 1f)
+                    (elapsed.toFloat() / temporarySwitch.duration.toFloat()).coerceIn(0f, 1f)
                 } else 1f
                 remainingMs = remaining.coerceAtLeast(0L)
                 delay(30_000L) // Update every 30 seconds

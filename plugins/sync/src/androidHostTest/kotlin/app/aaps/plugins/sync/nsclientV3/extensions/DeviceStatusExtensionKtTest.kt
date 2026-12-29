@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.workflow.CalculationWorkflow
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.mapper.convertToRemoteAndBack
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
+import app.aaps.plugins.sync.nsclientV3.NsWorkCounter
 import app.aaps.plugins.sync.nsclientV3.data.NSDeviceStatusHandler
 import app.aaps.plugins.sync.nsclientV3.data.ProcessedDeviceStatusDataImpl
 import app.aaps.shared.tests.TestBase
@@ -49,7 +50,7 @@ internal class DeviceStatusExtensionKtTest : TestBase() {
         nsDeviceStatusHandler = NSDeviceStatusHandler(
             preferences, config, dateUtil, processedDeviceStatusData, aapsLogger,
             persistenceLayer, overviewData, calculationWorkflow, rxBus, testScope,
-            { nsClientV3Plugin }, { apsResult }, { iobCobCalculator }
+            { nsClientV3Plugin }, { apsResult }, { iobCobCalculator }, NsWorkCounter()
         )
         whenever(config.AAPSCLIENT).thenReturn(true)
         // The handler stores the loop result of the device status

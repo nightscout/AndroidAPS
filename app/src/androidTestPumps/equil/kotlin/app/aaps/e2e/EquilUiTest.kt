@@ -18,8 +18,8 @@ class EquilUiTest : AbstractPumpUiTest() {
 
 /**
  * The Equil wizards and overview: PAIR (ASSEMBLE → BLE scan → PASSWORD → FILL → ATTACH → AIR → CONFIRM, the genuine ~13
- * command activation chain), History with both tabs, Suspend and Resume, CHANGE_INSULIN with the same infusion set (no
- * AIR step, the branch pairing never takes) and UNPAIR (DETACH → CONFIRM → result).
+ * command activation chain), History with both tabs, Suspend and Resume, CHANGE_INSULIN with the same infusion set
+ * (PURGE_AIR before ATTACH and no AIR step, the branch pairing never takes) and UNPAIR (DETACH → CONFIRM → result).
  *
  * The FILL/AIR "Next" only enables after its async command settles, so [ScreenDriver.openVia] retries there.
  */
@@ -74,7 +74,7 @@ object EquilScreens : PumpScreens {
         screen.waitForExactOrThrow("Suspend", COMMAND_TIMEOUT)
     }
 
-    /** A new reservoir in the same infusion set: no AIR step, and no cannula change recorded. */
+    /** A new reservoir in the same infusion set: the air is purged before the pump is attached, no AIR step after it. */
     override fun otherFlows(screen: ScreenDriver, scenario: PumpScenario) {
         screen.openVia("Change reservoir", expect = "Will you also put on a new infusion set")
         screen.click("No, only reservoir or battery")
@@ -84,7 +84,11 @@ object EquilScreens : PumpScreens {
         screen.openVia("Next", expect = "Please prime the reservoir")                // ASSEMBLE → FILL
         screen.click("Prime/Fill")
         screen.waitForVisibleOrThrow("Next", COMMAND_TIMEOUT)
-        screen.openVia("Next", expect = "attach the pump to the base")               // FILL → ATTACH
+        screen.openVia("Next", expect = "Purge air")                                 // FILL → PURGE_AIR
+        // "Purge air" is the title of the screen too. The text of "Next" is hidden while the command runs.
+        screen.clickButton("Purge air")
+        screen.waitForExactOrThrow("Next", COMMAND_TIMEOUT)
+        screen.openVia("Next", expect = "attach the pump to the base")               // PURGE_AIR → ATTACH
         screen.openVia("Next", expect = "to your body")                              // ATTACH → CONFIRM, no AIR
         screen.openVia("Finish", expect = pairedMark, attempts = 4, exact = true)    // back to the paired overview
         assertThat(scenario.control.state().suspended).isFalse()

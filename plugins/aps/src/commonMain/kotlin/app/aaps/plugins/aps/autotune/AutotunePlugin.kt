@@ -29,6 +29,7 @@ import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.MidnightTime
 import app.aaps.core.keys.BooleanKey
@@ -100,7 +101,8 @@ class AutotunePlugin(
     private val loop: Loop,
     private val profileStoreProvider: () -> ProfileStore,
     private val atProfileProvider: () -> ATProfile,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val activeSceneSync: ActiveSceneSync
 ) : PluginBaseWithPreferences(
     pluginDescription = PluginDescription()
         .mainType(PluginType.GENERAL)
@@ -308,7 +310,13 @@ class AutotunePlugin(
                 // applies from now on, so "in force now" is the right value even though the tuning covers past days.
                 // Unattended auto-switch, so with nothing in force there is nobody to ask: skip rather than substitute.
                 val iCfg = profileFunction.getRunningOrRequestedICfg()
-                if (iCfg == null) {
+                val sceneRefusal = sceneRefusal()
+                if (sceneRefusal != null) {
+                    // Stored, not switched to: like the skipped switch below, the button stays and says why
+                    log("Profile Switch skipped: $sceneRefusal")
+                    result = sceneRefusal
+                    updateButtonVisibility = UPDATE_BUTTON_SHOWN
+                } else if (iCfg == null) {
                     // Skipping the switch means the tuned profile was never applied, so undo the GONE above and
                     // say why — otherwise the user is left with no switch, no button and no explanation.
                     log("Profile Switch skipped, no insulin in use")
@@ -429,6 +437,15 @@ class AutotunePlugin(
         }
         return OrgJsonText.render(jsonSettings, 4).replace("\\/", "/")
     }
+
+    /**
+     * Why the tuned profile cannot be switched to now, or null. A running scene owns the profile until it ends, as
+     * for every other profile switch (`MasterActionExecutorImpl.prepareBatch`). Autotune switches to the profile it
+     * built itself, not one the executor finds by name, so it asks here, with the same words.
+     */
+    fun sceneRefusal(): String? =
+        activeSceneSync.getActiveState()?.takeIf { it.isRunning(dateUtil.now()) }
+            ?.let { rh.gs(CoreUiStrings.scene_running_refuses_change, it.scene.name) }
 
     suspend fun updateProfile(newProfile: ATProfile?) {
         if (newProfile == null) return

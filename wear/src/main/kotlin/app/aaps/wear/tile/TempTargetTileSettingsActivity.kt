@@ -51,11 +51,14 @@ private fun TempTargetTileSettingsScreen(sp: SP, options: List<TileSettingOption
         stringResource(R.string.tile_tempt_3),
         stringResource(R.string.tile_tempt_4)
     )
+    val unavailableLabel = stringResource(R.string.tile_scene_unavailable)
     val rows = (0..3).map { i ->
+        val currentValue = slots[i].value
         TileSettingRow(
             label = labels[i],
-            currentValue = slots[i].value,
-            options = options,
+            currentValue = currentValue,
+            // A place can hold a preset that is deleted on the phone. Show "Unavailable", not the id.
+            options = if (options.any { it.value == currentValue }) options else options + TileSettingOption(currentValue, unavailableLabel),
             onSelect = { value ->
                 slots[i].value = value
                 sp.putString("tile_tempt_${i + 1}", value)

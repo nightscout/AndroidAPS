@@ -103,7 +103,7 @@ object IosStorage {
         val job = SupervisorJob()
         return try {
             openEncryptedStore(path, cipher, migrations, CoroutineScope(Dispatchers.IO + job)) {
-                log.error(LTag.CORE, "Settings could not be saved, the next change tries again: ${it.message}")
+                log.error(LTag.CORE, "Settings could not be saved, AAPS tries again: ${it.message}")
             }
         } catch (e: Exception) {
             // Shut the failed DataStore down completely before anything else happens: a second open of the

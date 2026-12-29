@@ -91,6 +91,21 @@ class PumpStatusProviderImplTest : TestBaseWithProfile() {
         assertThat(status().length()).isEqualTo(0)
     }
 
+    /**
+     * `clock` is the time of the last pump read, not the upload time. Nightscout and the AAPS client
+     * show its age and warn when it is old. With the upload time they always showed 0 min (#5795).
+     */
+    @Test
+    fun `clock is the time of the last pump read`() = runTest {
+        val lastRead = System.currentTimeMillis() - 20 * 60 * 1000L
+        testPumpPlugin.lastData = lastRead
+
+        val json = status()
+
+        assertThat(json.getString("clock")).isEqualTo(dateUtil.toISOString(lastRead))
+        assertThat(json.getJSONObject("status").getString("timestamp")).isEqualTo(dateUtil.toISOString(lastRead))
+    }
+
     @Test
     fun `no running profile yields an empty document`() = runTest {
         whenever(profileFunction.getProfile()).thenReturn(null)

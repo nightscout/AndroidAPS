@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AssistChip
@@ -30,18 +31,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.Scene
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.navigation.color
+import app.aaps.core.ui.compose.reorderActions
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.plugins.automation.actions.Action
 import app.aaps.plugins.automation.compose.actions.ActionEditor
+import sh.calvin.reorderable.ReorderableColumn
 
 /**
  * @see PreviewAutomationEditScreenNew
@@ -62,6 +69,7 @@ fun AutomationEditScreen(
     onEditTrigger: () -> Unit,
     onAddAction: () -> Unit,
     onRemoveAction: (index: Int) -> Unit,
+    onMoveAction: (from: Int, to: Int) -> Unit,
     onActionChanged: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -88,6 +96,7 @@ fun AutomationEditScreen(
                 sceneOptions = sceneOptions,
                 tick = tick,
                 onRemoveAction = onRemoveAction,
+                onMoveAction = onMoveAction,
                 onAddAction = onAddAction,
                 onActionChanged = onActionChanged
             )
@@ -232,6 +241,7 @@ private fun ActionsSection(
     sceneOptions: List<Scene>,
     tick: Int,
     onRemoveAction: (Int) -> Unit,
+    onMoveAction: (from: Int, to: Int) -> Unit,
     onAddAction: () -> Unit,
     onActionChanged: () -> Unit
 ) {
@@ -245,19 +255,32 @@ private fun ActionsSection(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
             )
         } else {
-            state.actions.forEachIndexed { index, actionUi ->
+            // The order is the order the rule runs its actions in. A handle moves an action by dragging, and
+            // gives a screen reader Move up / Move down, as in the rule list.
+            val canMove = !readOnly && state.actions.size > 1
+            ReorderableColumn(
+                list = state.actions,
+                onSettle = { from, to -> onMoveAction(from, to) },
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) { index, actionUi, isDragging ->
                 val action = liveActions.getOrNull(index)
-                if (action != null) {
-                    InlineActionCard(
-                        actionUi = actionUi,
-                        action = action,
-                        readOnly = readOnly,
-                        profileNames = profileNames,
-                        sceneOptions = sceneOptions,
-                        tick = tick,
-                        onRemove = { onRemoveAction(index) },
-                        onChange = onActionChanged
-                    )
+                // Keyed by the action, so what an editor remembers does not stay behind at the old place
+                if (action != null) key(action) {
+                    val moveActions = reorderActions(index, state.actions.lastIndex) { from, to -> onMoveAction(from, to) }
+                    ReorderableItem {
+                        InlineActionCard(
+                            actionUi = actionUi,
+                            action = action,
+                            readOnly = readOnly,
+                            profileNames = profileNames,
+                            sceneOptions = sceneOptions,
+                            tick = tick,
+                            isDragging = isDragging,
+                            dragModifier = if (canMove) Modifier.draggableHandle().semantics { customActions = moveActions } else null,
+                            onRemove = { onRemoveAction(index) },
+                            onChange = onActionChanged
+                        )
+                    }
                 }
             }
         }
@@ -282,6 +305,9 @@ private fun InlineActionCard(
     profileNames: List<String>,
     sceneOptions: List<Scene>,
     tick: Int,
+    isDragging: Boolean,
+    /** The drag handle's modifier, or null when the action cannot be moved */
+    dragModifier: Modifier?,
     onRemove: () -> Unit,
     onChange: () -> Unit
 ) {
@@ -291,6 +317,7 @@ private fun InlineActionCard(
     Surface(
         color = containerColor,
         shape = CardDefaults.elevatedShape,
+        shadowElevation = if (isDragging) AapsSpacing.medium else 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -317,6 +344,15 @@ private fun InlineActionCard(
                         Icon(
                             Icons.Default.Delete,
                             contentDescription = stringResource(CoreUiStrings.remove),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                if (dragModifier != null) {
+                    IconButton(onClick = {}, modifier = dragModifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.DragHandle,
+                            contentDescription = stringResource(CoreUiStrings.reorder),
                             modifier = Modifier.size(18.dp)
                         )
                     }

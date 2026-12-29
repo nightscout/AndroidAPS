@@ -36,7 +36,8 @@ class ProfileElementTest {
 
     private val basalRate = 0.75
     private val isfMgdl = 50.0
-    private val icRatio = 10.0
+    // Not a whole number: the upload must keep the decimal
+    private val icRatio = 7.5
     private val lowTargetMgdl = 100.0
     private val highTargetMgdl = 120.0
 
@@ -57,8 +58,6 @@ class ProfileElementTest {
             originalCustomizedName = "TestProfile",
             originalTimeshift = 0,
             originalPercentage = 100,
-            originalDuration = 0,
-            originalEnd = 0,
             iCfg = ICfg(insulinLabel = "Fake", insulinEndTime = 9 * 3600 * 1000, insulinPeakTime = 60 * 60 * 1000, concentration = 1.0)
         )
 
@@ -130,8 +129,8 @@ class ProfileElementTest {
         for (hour in 0..23) {
             val entry = normal[hour].asJsonObject
             assertThat(entry.get("start").asInt).isEqualTo(hour * 3600 * 1000)
-            // ProfileElement averages low with itself: (low + low) / 2 == low, echoed by stub, truncated to Int
-            assertThat(entry.get("target").asInt).isEqualTo(lowTargetMgdl.toInt())
+            // The middle of the target range, echoed by the stub
+            assertThat(entry.get("target").asInt).isEqualTo(110)
         }
     }
 
@@ -143,7 +142,7 @@ class ProfileElementTest {
         for (hour in 0..23) {
             val entry = normal[hour].asJsonObject
             assertThat(entry.get("start").asInt).isEqualTo(hour * 3600 * 1000)
-            assertThat(entry.get("amount").asInt).isEqualTo(icRatio.toInt())
+            assertThat(entry.get("amount").asDouble).isEqualTo(icRatio)
         }
     }
 
@@ -155,7 +154,7 @@ class ProfileElementTest {
         for (hour in 0..23) {
             val entry = normal[hour].asJsonObject
             assertThat(entry.get("start").asInt).isEqualTo(hour * 3600 * 1000)
-            assertThat(entry.get("amount").asInt).isEqualTo(isfMgdl.toInt())
+            assertThat(entry.get("amount").asDouble).isEqualTo(isfMgdl)
         }
     }
 

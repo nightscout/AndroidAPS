@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.aaps.core.keys.KeysStrings
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.nssdk.localmodel.clientcontrol.AuthorizedClient
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientState
@@ -78,7 +79,6 @@ fun AuthorizedClientsScreen(
     val dialogState by viewModel.dialogState.collectAsStateWithLifecycle()
     val pairingOffer by viewModel.pairingOffer.collectAsStateWithLifecycle()
     val featureEnabled by viewModel.clientControlEnabled.collectAsStateWithLifecycle()
-    val simpleMode by viewModel.simpleMode.collectAsStateWithLifecycle()
     val tokens by viewModel.tokens.collectAsStateWithLifecycle()
     val unpairedTokens by viewModel.unpairedTokens.collectAsStateWithLifecycle()
     val tokenKinds by viewModel.tokenKinds.collectAsStateWithLifecycle()
@@ -174,11 +174,7 @@ fun AuthorizedClientsScreen(
         ) {
             // The stop/allow-communication switch lives here (moved off the NSCv3 prefs screen). Off keeps the
             // paired clients listed but stops the master accepting anything (and blocks new pairing).
-            // Simple mode forces it on, so it is not offered there.
-            if (!simpleMode) ClientControlSwitchRow(enabled = featureEnabled, onToggle = viewModel::setClientControlEnabled)
-            // On the master, client control on is hardened mode on. Said here in every mode, because in simple
-            // mode the NSClient settings that would explain it are hidden.
-            if (featureEnabled) HardenedModeInfoRow(modifier = Modifier.padding(horizontal = AapsSpacing.large))
+            ClientControlSwitchRow(enabled = featureEnabled, onToggle = viewModel::setClientControlEnabled)
             if (clients.isEmpty() && unpairedTokens.isEmpty()) {
                 EmptyState(modifier = Modifier.fillMaxSize())
             } else {
@@ -333,12 +329,12 @@ private fun ClientControlSwitchRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(SyncStrings.authorized_clients_comm_switch_title),
+                text = stringResource(KeysStrings.pref_title_ns_allow_client_control),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = stringResource(SyncStrings.authorized_clients_comm_switch_summary),
+                text = stringResource(KeysStrings.pref_summary_ns_allow_client_control),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

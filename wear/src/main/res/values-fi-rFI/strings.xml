@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Tilannetta pyydetty</string>
     <string name="scene_end">Lopeta</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Ohita</string>
-    <string name="action_treatment_confirmation">Hoitoa pyydetty</string>
-    <string name="action_bolus_confirmation">Bolusta pyydetty</string>
-    <string name="action_wizard_confirmation">Laskentaa pyydetty</string>
-    <string name="action_fill_confirmation">Täyttöä pyydetty</string>
-    <string name="action_ecarb_confirmation">Hiilihydraatteja pyydetty</string>
-    <string name="action_profile_switch_confirmation">Profiilin vaihtoa pyydetty</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Tavoite [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Alempi [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Ylempi [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Aktiivisuus</string>
     <string name="temp_target_manual">Manuaalinen</string>
     <string name="temp_target_cancel">Peruuta</string>
+    <string name="temp_target_custom">Mukautettu tilapäinen tavoite</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Esiasetukset</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Tavoite: %1$s %2$s</string>
     <string name="tile_none">Ei mitään</string>
     <string name="tile_no_config">Asetuksia ei ole saatavilla</string>
     <string name="wear_control_not_enabled">Kellon ohjaus ei käytössä</string>
@@ -254,6 +252,16 @@
     <string name="complication_bg_graph">VS-kuvaaja</string>
     <string name="complication_cwf_image">Mukautettu kellotaulu</string>
     <string name="complication_cwf_ambient_bg">Mukautetun kellotaulun glukoosi (himmennetty tila)</string>
+    <string name="complication_glucose_circle">Glukoosiympyrä</string>
+    <string name="complication_glucose_circle_ambient">Glukoosiympyrän glukoosi (himmennetty tila)</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">%1$s sitten</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">Loop lisää insuliinia: %1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">Loop vähentää insuliinia: %1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">Ei muutosta insuliiniin: %1$s</string>
+    <string name="complication_insulin_now">Insuliini nyt</string>
     <string name="complication_cwf_ambient_status">Mukautetun kellotaulun tilatiedot (himmennetty tila)</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">Mukautetun kellotaulun tausta</string>
@@ -271,6 +279,8 @@
     <string name="complication_iob_icon">IOB-kuvake</string>
     <string name="complication_iob_detailed">IOB (yksityiskohtainen)</string>
     <string name="complication_uploader_phone_battery">Lähettävän laitteen/puhelimen akku</string>
+    <string name="complication_reservoir">Säiliö</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">Säiliö %1$s</string>
     <string name="running_mode_resume">Jatka loopia</string>
     <string name="running_mode_reconnect">Yhdistä pumppu uudelleen</string>
     <string name="label_running_mode_title">Käyttötila</string>
@@ -284,6 +294,7 @@
     <string name="title_activity_disconnect_pump">Irrota pumppu</string>
     <string name="title_activity_suspend_loop">Keskeytä loop</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s myöhemmin</string>
     <string name="wizard_carbs_type">Ateriatyyppi</string>
     <string name="wizard_carbs_type_bread">Leipä</string>
     <string name="wizard_carbs_type_cake">Kakku</string>
@@ -310,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Lähetetty</string>
     <string name="contacting_master">Yhdistetään masteriin…</string>
+    <string name="waiting_for_phone">Odotetaan puhelinta…</string>
     <string name="contacting_master_unknown">Tila tuntematon — tarkista puhelin</string>
+    <string name="phone_no_answer">Puhelin ei vastannut. Mitään ei tehty. Tarkista yhteys puhelimeen.</string>
+    <string name="phone_send_failed_request">Ei yhteyttä puhelimeen. Mitään ei tehty.</string>
+    <string name="phone_send_failed_confirm">Ei lähetetty puhelimeen. Tarkista puhelin ennen kuin yrität uudelleen.</string>
     <string name="tile_settings">Ruutujen asetukset</string>
     <string name="loop_status_error">Tilan lataus epäonnistui</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

@@ -48,6 +48,7 @@ import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.queue.SmbPause
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
@@ -107,7 +108,8 @@ class MasterActionExecutorImpl(
     private val appScope: CoroutineScope,
     private val masterRecordWriter: MasterRecordWriter,
     private val smbPause: SmbPause,
-    private val eatReminder: EatReminder
+    private val eatReminder: EatReminder,
+    private val activeSceneSync: ActiveSceneSync
 ) : MasterActionExecutor {
 
     /**
@@ -155,6 +157,8 @@ class MasterActionExecutorImpl(
         val removals: List<BatchAction.Remove> = emptyList(),
         val removeStartEvents: Boolean = false,
         val calibration: BatchAction.Calibration? = null,
+        // Foods to add or to change (food is shared, the master is its only writer); list-handled.
+        val foodSaves: List<BatchAction.FoodSave> = emptyList(),
         val recordOnly: Boolean = false,
         val iCfg: ICfg? = null,
         val bolusTimestamp: Long? = null,
@@ -447,8 +451,17 @@ class MasterActionExecutorImpl(
 
     override suspend fun prepareBatch(actions: List<BatchAction>, caller: RemoteCaller?): MasterActionExecutor.PrepareResult {
         val bolus = actions.filterIsInstance<BatchAction.Bolus>().firstOrNull()
-        val tt = actions.filterIsInstance<BatchAction.TempTarget>().firstOrNull() // ≤1 by construction
+        val requestedTt = actions.filterIsInstance<BatchAction.TempTarget>().firstOrNull() // ≤1 by construction
         val ps = actions.filterIsInstance<BatchAction.ProfileSwitch>().firstOrNull() // ≤1 by construction
+        // A running scene owns the temp target and the profile until it ends: they are changed in the scene. Only a
+        // Hypo temp target is allowed from everywhere, and so is ending one. A temp target that comes with other
+        // actions, the eating-soon target of a bolus for example, is left out with a line saying so: the bolus must
+        // not be refused for it. Alone, it is refused (at "nothing to do" below), and so is a profile switch.
+        val runningScene = activeSceneSync.getActiveState()?.takeIf { it.isRunning(dateUtil.now()) }
+        if (runningScene != null && ps != null)
+            return MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.scene_running_refuses_change, runningScene.scene.name))
+        val ttLeftOut = runningScene != null && requestedTt != null && !isHypoTempTarget(requestedTt)
+        val tt = requestedTt.takeUnless { ttLeftOut }
         val rm = actions.filterIsInstance<BatchAction.RunningMode>().firstOrNull() // ≤1 by construction
         val tb = actions.filterIsInstance<BatchAction.TempBasal>().firstOrNull() // ≤1 by construction
         val eb = actions.filterIsInstance<BatchAction.ExtendedBolus>().firstOrNull() // ≤1 by construction
@@ -460,6 +473,7 @@ class MasterActionExecutorImpl(
         val removals = actions.filterIsInstance<BatchAction.Remove>() // ≥0; one per record type
         val rse = actions.filterIsInstance<BatchAction.RemoveStartEvents>().firstOrNull() // ≤1 by construction
         val cal = actions.filterIsInstance<BatchAction.Calibration>().firstOrNull() // ≤1 by construction
+        val foodSaves = actions.filterIsInstance<BatchAction.FoodSave>() // ≥0
         val recordOnly = bolus?.recordOnly == true
         // Originating QuickWizard (INSULIN/CARBS mode), resolved on the MASTER's own store so confirm() can mark it used
         // (lastUsed cooldown) here — the master is SOT and republishes the pref; the client never writes it. Null for a
@@ -584,6 +598,9 @@ class MasterActionExecutorImpl(
         // A calibration is checked on the MASTER's sensor data (session, warm-up, BG changing too fast): that is the
         // BG the loop doses on. Refused here, before the user confirms; checked again when it is stored.
         if (cal != null) masterRecordWriter.calibrationRefusal()?.let { return MasterActionExecutor.PrepareResult.Error(it) }
+        // A change of a food that the master does not have is refused: it would bring back a removed food.
+        val foodPlan = if (foodSaves.isNotEmpty()) masterRecordWriter.planFoodSaves(foodSaves) else null
+        foodPlan?.refusal?.let { return MasterActionExecutor.PrepareResult.Error(it) }
         // Removals: the master finds its own copies by Nightscout id. With none of them here there is nothing to
         // confirm — refused with the reason, or a plain no-op when the master's own records were removed meanwhile.
         val removalPlan = if (removals.isNotEmpty()) masterRecordWriter.planRemovals(removals) else null
@@ -591,11 +608,13 @@ class MasterActionExecutorImpl(
             return if (removalPlan.notHave > 0) MasterActionExecutor.PrepareResult.Error(masterRecordWriter.notHaveText(removalPlan.notHave))
             else MasterActionExecutor.PrepareResult.NoAction
         if (insulin <= 0.0 && carbs == 0 && tt == null && ps == null && rm == null && tb == null && eb == null && ctb == null && ceb == null && ia == null && tes.isEmpty() && teEdits.isEmpty() &&
-            removals.isEmpty() && rse == null && cal == null
+            removals.isEmpty() && rse == null && cal == null && foodSaves.isEmpty()
         )
         // Nothing to do after caps/clamps (e.g. negative carbs with no COB to remove): a no-op, NOT a delivery
         // error — the caller renders the neutral "no action selected" message, never the bolus-error title.
-            return MasterActionExecutor.PrepareResult.NoAction
+        // Unless the temp target the scene left out was all there was to do: then the user is told why.
+            return if (ttLeftOut) MasterActionExecutor.PrepareResult.Error(rh.gs(CoreUiStrings.scene_running_refuses_change, runningScene?.scene?.name.orEmpty()))
+            else MasterActionExecutor.PrepareResult.NoAction
         // Only a dose the pump gives waits for SMBs. The amounts are fixed, not calculated, so the pause can start
         // here, after every check: a temp target or a record-only entry is never held up by an SMB.
         val pause = if (!recordOnly && insulin > 0.0) pauseSmb() ?: return smbBeingDelivered() else null
@@ -611,16 +630,17 @@ class MasterActionExecutorImpl(
                 tempTarget = tt, profileSwitch = ps, runningMode = rm, recordOnly = recordOnly, iCfg = bolus?.iCfg, bolusTimestamp = bolus?.timestamp?.takeIf { it > 0L },
                 tempBasal = cappedTb, extendedBolus = cappedEb, cancelTempBasal = ctb != null, cancelExtendedBolus = ceb != null,
                 insulinActivate = ia, therapyEvents = tes, therapyEventEdits = teEdits,
-                removals = removals, removeStartEvents = rse != null, calibration = cal,
+                removals = removals, removeStartEvents = rse != null, calibration = cal, foodSaves = foodSaves,
                 caller = caller, requiredRole = actions.requiredRole, smbPause = pause
             )
         )
         // The master is the SOLE author of the confirmation: build the MERGED lines for the whole batch here, so the
         // client renders the master's exact string and a master-local dialog renders the identical one (decision 1).
         val isTtOnly = bolus == null && ps == null && rm == null && cappedTb == null && cappedEb == null && ctb == null && ceb == null && ia == null && tes.isEmpty() && teEdits.isEmpty() &&
-            removals.isEmpty() && rse == null && cal == null
+            removals.isEmpty() && rse == null && cal == null && foodSaves.isEmpty()
         val lines = buildFixedLines(bolus, insulin, carbs, recordOnly) +
             (tt?.let { buildTtLine(it, isTtOnly) } ?: emptyList()) +
+            listOfNotNull(runningScene?.takeIf { ttLeftOut }?.let { ConfirmationLine(ConfirmationRole.WARNING, rh.gs(CoreUiStrings.scene_running_temp_target_not_set, it.scene.name)) }) +
             (ps?.let { buildPsLine(it) } ?: emptyList()) +
             (rm?.let { buildRmLine(it) } ?: emptyList()) +
             (cappedTb?.let { buildTempBasalLine(it, tb) } ?: emptyList()) +
@@ -631,7 +651,8 @@ class MasterActionExecutorImpl(
             tes.flatMap { buildTherapyEventLine(it) } +
             teEdits.flatMap { buildTherapyEventEditLine(it) } +
             (removalPlan?.lines ?: emptyList()) +
-            listOfNotNull(rse?.let { masterRecordWriter.removeStartEventsLine() }, cal?.let { masterRecordWriter.calibrationLine(it) })
+            listOfNotNull(rse?.let { masterRecordWriter.removeStartEventsLine() }, cal?.let { masterRecordWriter.calibrationLine(it) }) +
+            (foodPlan?.lines ?: emptyList())
         return MasterActionExecutor.PrepareResult.Preview(insulin, carbs, bolusId, lines = lines, advisorApplies = false, advisorLines = emptyList())
     }
 
@@ -745,6 +766,8 @@ class MasterActionExecutorImpl(
             if (p.removals.isNotEmpty()) masterRecordWriter.remove(p.removals, source)
             if (p.removeStartEvents) masterRecordWriter.removeStartEvents(source)
             p.calibration?.let { masterRecordWriter.addCalibration(it, source, onError) }
+            // Foods: the master stores them (sole writer), the upload shares them; a food removed meanwhile goes to onError.
+            if (p.foodSaves.isNotEmpty()) masterRecordWriter.saveFoods(p.foodSaves, source, onError)
             // A profile switch isn't gated on a dose (a PS-only batch funnels through here with a no-op deliver(0,0)).
             p.profileSwitch?.let { applyProfileSwitch(it, source, onError) }
             // A running-mode change is likewise independent of any dose (an RM-only batch no-ops the deliver(0,0)).
@@ -965,6 +988,14 @@ class MasterActionExecutorImpl(
         }
         return out
     }
+
+    /**
+     * A Hypo temp target, or the end of the Hypo temp target in force: the one change of the temp target a running
+     * scene allows, from everywhere. A hypo is no time to end the scene first.
+     */
+    private suspend fun isHypoTempTarget(tt: BatchAction.TempTarget): Boolean =
+        if (tt.durationMinutes == 0) persistenceLayer.getTemporaryTargetActiveAt(dateUtil.now())?.reason == TT.Reason.HYPOGLYCEMIA
+        else TT.Reason.fromString(tt.reason) == TT.Reason.HYPOGLYCEMIA
 
     /**
      * The TT line(s) for any batch (wear / client / phone) — range + duration + a localized reason, or a cancel

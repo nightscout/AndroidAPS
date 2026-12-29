@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -70,7 +71,7 @@ internal class SceneListViewModelTest {
         whenever(rxBus.toFlow(EventRefreshOverview::class)).thenReturn(emptyFlow())
         sut = SceneListViewModel(
             sceneRepository, activeSceneManager, persistenceLayer, profileRepository, rh, rxBus,
-            dateUtil, config, sceneActions, sceneChainTargetResolver, nsClient
+            dateUtil, config, sceneActions, sceneChainTargetResolver, nsClient, mock()
         )
     }
 

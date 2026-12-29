@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">已請求場景</string>
     <string name="scene_end">結束</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">跳過</string>
-    <string name="action_treatment_confirmation">已請求治療</string>
-    <string name="action_bolus_confirmation">已請求注射</string>
-    <string name="action_wizard_confirmation">已請求計算</string>
-    <string name="action_fill_confirmation">已請求填充</string>
-    <string name="action_ecarb_confirmation">已請求碳水化合物</string>
-    <string name="action_profile_switch_confirmation">已請求設定檔切換</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">目標 [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">低值 [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">高 [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">活動</string>
     <string name="temp_target_manual">手動操作</string>
     <string name="temp_target_cancel">取消</string>
+    <string name="temp_target_custom">自訂臨時目標</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">預設</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">目標：%1$s %2$s</string>
     <string name="tile_none">無</string>
     <string name="tile_no_config">無可用配置</string>
     <string name="wear_control_not_enabled">Wear控制已停用</string>
@@ -254,6 +252,16 @@
     <string name="complication_bg_graph">血糖圖表</string>
     <string name="complication_cwf_image">自訂錶面</string>
     <string name="complication_cwf_ambient_bg">自訂錶面環境模式血糖</string>
+    <string name="complication_glucose_circle">血糖圓圈</string>
+    <string name="complication_glucose_circle_ambient">血糖圓圈環境模式血糖</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">%1$s 前</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">循環增加胰島素：%1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">循環減少胰島素：%1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">胰島素量沒有變化：%1$s</string>
+    <string name="complication_insulin_now">目前胰島素量</string>
     <string name="complication_cwf_ambient_status">自訂錶面環境模式狀態</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">自訂錶面背景</string>
@@ -271,6 +279,8 @@
     <string name="complication_iob_icon">IoB圖示</string>
     <string name="complication_iob_detailed">IoB詳細</string>
     <string name="complication_uploader_phone_battery">Uploader/顯示手機電池</string>
+    <string name="complication_reservoir">儲液槽</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">儲液槽 %1$s</string>
     <string name="running_mode_resume">恢復循環</string>
     <string name="running_mode_reconnect">重新連線幫浦</string>
     <string name="label_running_mode_title">執行模式</string>
@@ -284,6 +294,7 @@
     <string name="title_activity_disconnect_pump">中斷幫浦連線</string>
     <string name="title_activity_suspend_loop">暫停循環</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d 克</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s 之後</string>
     <string name="wizard_carbs_type">餐點類型</string>
     <string name="wizard_carbs_type_bread">麵包</string>
     <string name="wizard_carbs_type_cake">蛋糕</string>
@@ -310,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">已送出</string>
     <string name="contacting_master">正在聯絡主控端…</string>
+    <string name="waiting_for_phone">正在等待手機…</string>
     <string name="contacting_master_unknown">狀態未知 — 請檢查智慧型手機</string>
+    <string name="phone_no_answer">手機沒有回應。未執行任何操作。請檢查與手機的連線。</string>
+    <string name="phone_send_failed_request">未連線到手機。未執行任何操作。</string>
+    <string name="phone_send_failed_confirm">未傳送到手機。重試之前請先檢查手機。</string>
     <string name="tile_settings">資訊方塊設定</string>
     <string name="loop_status_error">狀態載入失敗</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

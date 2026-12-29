@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scenarijai</string>
     <string name="action_run_scene">Paleisti scenarijų</string>
     <string name="action_run_scene_short">Paleisti scenarijų: %1$s</string>
+    <string name="action_stop_scene">Sustabdyti scenarijų</string>
+    <string name="action_stop_scene_short">Sustabdyti scenarijų: %1$s</string>
+    <string name="action_scene_not_running">Scenarijus neveikia</string>
+    <string name="precondition_scene_running_name">Scenarijus veikia</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scenarijus %1$s veikia</string>
     <string name="action_enable_scene">Įjungti scenarijų</string>
     <string name="action_enable_scene_short">Įjungti scenarijų: %1$s</string>
     <string name="action_disable_scene">Išjungti scenarijų</string>
@@ -126,6 +131,7 @@
     <string name="taskname">Užduoties pavadinimas</string>
     <string name="edit_short">Keisti</string>
     <string name="preconditions">Išankstinės sąlygos:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Sustabdyta, sąlyga dabar neįvykdyta: %1$s</string>
     <string name="user_action">Naudotojo veiksmas</string>
     <string name="system_automation">Sistemos automatizacija</string>
     <string name="run_automations">Paleisti automatizacijas</string>

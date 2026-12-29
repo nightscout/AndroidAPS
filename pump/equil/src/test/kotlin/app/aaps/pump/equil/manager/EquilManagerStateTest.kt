@@ -177,6 +177,68 @@ class EquilManagerStateTest {
         assertThat(sut.getActivationProgress()).isEqualTo(ActivationProgress.NONE)
     }
 
+    // --- reservoir level: null = not known, 0 = empty (#5768) ---
+
+    /** A stored state of a pump that is set up and had [insulin] U at the last read. */
+    private fun storedPodWith(insulin: Int) {
+        val earlier = newManager()
+        earlier.init()
+        earlier.setCurrentInsulin(insulin)
+        earlier.setActivationProgress(ActivationProgress.COMPLETED)
+    }
+
+    /** It was 0 until the state was loaded, so an automation "reservoir below 20 U" ran at each app start. */
+    @Test
+    fun `the reservoir level is not known before the state is loaded`() {
+        storedPodWith(insulin = 120)
+        val restarted = newManager()
+
+        assertThat(restarted.reservoirFlow.value).isNull()
+
+        restarted.init()
+        assertThat(restarted.reservoirFlow.value).isEqualTo(120.0)
+    }
+
+    @Test
+    fun `without a pump the reservoir level is not known`() {
+        sut.init()
+        assertThat(sut.reservoirFlow.value).isNull()
+
+        storedPodWith(insulin = 120)
+        val paired = newManager()
+        paired.init()
+        paired.clearPodState()
+        assertThat(paired.reservoirFlow.value).isNull()
+    }
+
+    @Test
+    fun `an empty reservoir is a level`() {
+        storedPodWith(insulin = 5)
+        val manager = newManager()
+        manager.init()
+
+        manager.setCurrentInsulin(0)
+
+        assertThat(manager.reservoirFlow.value).isEqualTo(0.0)
+    }
+
+    /** What the pump reports while its reservoir is out says nothing. The wizard reads the new level before it ends. */
+    @Test
+    fun `during a reservoir change the level is not known`() {
+        storedPodWith(insulin = 5)
+        val manager = newManager()
+        manager.init()
+
+        manager.setActivationProgress(ActivationProgress.CANNULA_CHANGE)
+        assertThat(manager.reservoirFlow.value).isNull()
+        manager.setCurrentInsulin(0)
+        assertThat(manager.reservoirFlow.value).isNull()
+
+        manager.setCurrentInsulin(180)
+        manager.setActivationProgress(ActivationProgress.COMPLETED)
+        assertThat(manager.reservoirFlow.value).isEqualTo(180.0)
+    }
+
     private companion object {
 
         const val TIMEOUT_SECONDS = 5L

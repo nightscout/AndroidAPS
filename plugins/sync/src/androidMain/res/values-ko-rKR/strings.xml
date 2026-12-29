@@ -7,13 +7,11 @@
     <string name="blocked_by_charging">충전 옵션에 의해 차단됨</string>
     <string name="blocked_by_connectivity">연결 옵션에 의해 차단됨</string>
     <string name="no_connectivity">연결 없음</string>
-    <string name="unsupported_ns_version">지원하지 않는 Nightscout 버전입니다</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s 버전은 지원되지 않습니다. Nightscout를 %2$s 이상으로 업데이트하십시오.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">허가된 클라이언트</string>
     <string name="authorized_clients_add">클라이언트 추가</string>
-    <string name="authorized_clients_comm_switch_title">클라이언트 제어 허용</string>
-    <string name="authorized_clients_comm_switch_summary">페어링된 클라이언트가 Nightscout를 통해 서명된 명령을 보낼 수 있게 합니다. 클라이언트를 삭제하지 않고 통신을 멈추려면 끄십시오.</string>
     <string name="authorized_clients_state_active">활성</string>
     <string name="authorized_clients_state_pending">대기 중</string>
     <string name="authorized_clients_last_seen">마지막 연결: %1$s</string>
@@ -51,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">이 휴대폰의 Nightscout 토큰은 관리자 토큰이 아니므로 클라이언트용 토큰을 만들 수 없습니다. 여기에서 관리자 토큰을 사용하거나 PIN으로 클라이언트를 추가하십시오.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout에 이 이름의 토큰이 이미 있으며 권한이 다릅니다. 다른 이름을 선택하십시오.</string>
     <string name="authorized_clients_token_problem_name_in_use">이 이름의 클라이언트가 이미 목록에 있습니다. 다른 이름을 선택하거나 먼저 그 클라이언트를 삭제하십시오.</string>
+    <string name="authorized_clients_secret_not_stored">이 휴대폰이 페어링 비밀 키를 저장하지 못해 클라이언트가 추가되지 않았습니다. 이 클라이언트용 PIN이나 QR 코드는 작동하지 않습니다. 자세한 내용은 AAPS 로그를 확인하십시오.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout 목록에 새 토큰이 없어서 토큰을 다시 삭제했습니다. 남은 것은 없습니다. 다시 시도하십시오.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout 목록에 새 토큰이 없고, 토큰을 다시 삭제할 수도 없었습니다. Nightscout에서 %1$s 토큰을 삭제한 다음 다시 시도하십시오.</string>
     <string name="authorized_clients_tokens_header">Nightscout 읽기만</string>
@@ -79,6 +78,7 @@
     <string name="pair_with_master_error_expired">이 페어링은 만료되었습니다. 마스터에서 새 PIN을 만드십시오.</string>
     <string name="pair_with_master_error_network">Nightscout에 연결할 수 없습니다. 연결을 확인하고 다시 시도하십시오.</string>
     <string name="pair_with_master_error_secret_store">페어링 비밀 키를 저장할 수 없어서 페어링이 취소되었습니다. 아무것도 바뀌지 않았습니다. 다시 시도하고, 계속 실패하면 앱을 다시 시작하십시오.</string>
+    <string name="pair_with_master_error_token">Nightscout이 이 휴대폰의 토큰을 받아들이지 않거나, 토큰에 읽기 권한만 있습니다. PIN으로는 해결할 수 없습니다. 마스터에서 QR 코드로 이 휴대폰을 추가하고 여기에서 스캔하거나, NSClient 설정에 정상적으로 작동하는 토큰을 입력하십시오.</string>
     <string name="pair_with_master_retry">다시 시도</string>
     <string name="pair_with_master_already_paired_title">이미 페어링됨</string>
     <string name="pair_with_master_already_paired_master">현재 마스터 %1$s와(과) 페어링되어 있습니다. 새 PIN을 입력하려면 먼저 페어링을 해제하십시오.</string>
@@ -106,7 +106,11 @@
     <string name="client_setup_done_paired">Nightscout가 설정되고 휴대폰이 페어링되었습니다. 휴대폰이 연결되면 마스터에 활성으로 표시됩니다.</string>
     <string name="client_setup_done_ns_only">Nightscout가 설정되었습니다. 이 휴대폰에서 마스터를 제어하려면 페어링도 하십시오.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">이제 AAPS가 Nightscout를 새로운 방식으로 사용합니다. 이 휴대폰은 Nightscout에 업로드만 합니다. Nightscout나 다른 앱에서 입력한 처치, 임시 목표, 프로파일 변경은 더 이상 받지 않습니다. 다른 휴대폰에서 변경하려면 클라이언트 제어로 AAPSClient를 사용하십시오(NSClient 설정 → 원격 제어 → 클라이언트 제어 허용). 전체 동기화는 AAPS가 기록한 데이터만 받습니다.</string>
+    <string name="nsclient_sync_changed_client">이제 AAPS가 Nightscout를 새로운 방식으로 사용합니다. 이 앱에서 한 변경은 클라이언트 제어를 통해서만 마스터에 전달됩니다. 이 휴대폰을 마스터와 페어링하고(관리 → 마스터와 페어링), 마스터에서 클라이언트 제어 허용을 켜십시오.</string>
     <string name="clientcontrol_orphan_notification">마스터 AAPS가 이 기기를 더 이상 인식하지 않습니다. 관리 시트 → 마스터와 페어링을 열어 다시 페어링하십시오.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout이 이 휴대폰의 토큰을 받아들이지 않거나, 토큰에 읽기 권한만 있습니다. 마스터에서 QR 코드로 이 휴대폰을 다시 추가하십시오. 이 휴대폰에서 관리 시트 → 마스터와 페어링을 열고, 아직 페어링되어 있으면 페어링을 해제한 다음 코드를 스캔하십시오. 또는 NSClient 설정에 정상적으로 작동하는 토큰을 입력하십시오.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -116,8 +120,8 @@
     <string name="clear_log">기록 지우기</string>
     <string name="full_sync">전체 동기화</string>
     <string name="full_sync_comment">전체 동기화를 진행하시겠습니까? 시간이 오래 걸릴 수 있으며, 완료될 때까지 NS에서 새 데이터를 볼 수 없습니다.</string>
-    <string name="ns_sync_options">동기화</string>
     <string name="ns_alarm_options">알람 옵션</string>
+    <string name="ns_alarms_need_websocket">클라이언트 제어가 켜져 있거나 혈당 출처가 Nightscout일 때만 작동합니다. 이때만 휴대폰이 Nightscout와의 웹소켓 연결을 유지합니다.</string>
     <string name="ns_remote_control_options">원격 제어</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">켜면 일반 서버 대신 테스트 서버로 업로드합니다</string>
@@ -170,12 +174,19 @@
     <string name="wear_action_tempt_min_bg_error">최소 혈당이 범위를 벗어났습니다!</string>
     <string name="wear_action_tempt_max_bg_error">최대 혈당이 범위를 벗어났습니다!</string>
     <string name="wear_action_tempt_range_error">잘못된 범위: 낮은 목표(%1$s)는 높은 목표(%2$s)보다 클 수 없습니다</string>
+    <string name="wear_action_tempt_preset_error">이 임시 목표 프리셋은 더 이상 휴대폰에 없습니다.</string>
     <string name="wear_wizard_settings_summary">마법사 결과에 포함되는 계산:</string>
     <string name="wear_general_settings">일반 설정</string>
     <string name="wear_custom_watchface_settings">사용자 지정 워치 페이스 설정</string>
     <string name="wear_custom_watchface">사용자 지정 워치 페이스: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">설치 중…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">워치에 컴플리케이션 워치 페이스가 표시되어 있습니다. 워치에서 %1$s을(를) 보려면 사용자 지정 워치 페이스를 선택하십시오.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">워치에 표시 중</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">이 워치 페이스를 사용하려면 워치의 AAPS를 업데이트하십시오</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">워치에서 사용</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">아래에서 불러오는 워치 페이스입니다. 커뮤니티의 디자인을 고르거나 직접 만드십시오. 워치에서는 변경할 수 없습니다.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">모든 데이터를 한눈에: 혈당 그래프, 혈당, IOB, COB, 기저 등을 AAPS 컴플리케이션 슬롯에 표시합니다.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">AAPS 개요 화면처럼 간단하고 읽기 쉽습니다: 혈당 원, IOB, COB, 그리고 루프가 인슐린으로 하는 일을 표시합니다.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">현재 워치에 표시된 것은 %1$s입니다. 워치에서 %2$s을(를) 보려면 사용자 지정 워치 페이스를 선택하십시오.</string>
     <string name="wear_pushed_watchface_confirm_title">워치의 워치 페이스를 바꾸시겠습니까?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">워치의 %2$s이(가) %1$s(으)로 바뀝니다.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">워치의 %2$s이(가) %1$s(으)로 바뀝니다. 워치 페이스 편집기에서 바꾼 컴플리케이션은 기본값으로 돌아갑니다.</string>

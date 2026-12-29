@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scener</string>
     <string name="action_run_scene">Kjør scene</string>
     <string name="action_run_scene_short">Kjør scene: %1$s</string>
+    <string name="action_stop_scene">Avslutt scene</string>
+    <string name="action_stop_scene_short">Avslutt scene: %1$s</string>
+    <string name="action_scene_not_running">Scenen kjører ikke</string>
+    <string name="precondition_scene_running_name">Scenen kjører</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scenen %1$s kjører</string>
     <string name="action_enable_scene">Aktiver scene</string>
     <string name="action_enable_scene_short">Aktiver scene: %1$s</string>
     <string name="action_disable_scene">Deaktiver scene</string>
@@ -126,6 +131,7 @@
     <string name="taskname">Oppgavenavn</string>
     <string name="edit_short">REDIGER</string>
     <string name="preconditions">Forutsetninger:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Stoppet, stemmer ikke nå: %1$s</string>
     <string name="user_action">Brukerhandling</string>
     <string name="system_automation">Systemautomasjon</string>
     <string name="run_automations">Kjør automasjoner</string>

@@ -74,13 +74,13 @@ class ActionSmoothingChangeTest : ActionsTestBase() {
     @Test fun preconditionTest() = runTest {
         // Selected plugin not active -> automation may run
         whenever(avgSmoothingPlugin.isEnabled(PluginType.SMOOTHING)).thenReturn(false)
-        assertThat(sut.precondition!!.shouldRun()).isTrue()
+        assertThat(sut.precondition(emptyList())!!.shouldRun()).isTrue()
         // Selected plugin already active -> whole automation is skipped
         whenever(avgSmoothingPlugin.isEnabled(PluginType.SMOOTHING)).thenReturn(true)
-        assertThat(sut.precondition!!.shouldRun()).isFalse()
+        assertThat(sut.precondition(emptyList())!!.shouldRun()).isFalse()
         // Unknown plugin -> skipped
         sut.smoothingPlugin.value = "RemovedPlugin"
-        assertThat(sut.precondition!!.shouldRun()).isFalse()
+        assertThat(sut.precondition(emptyList())!!.shouldRun()).isFalse()
     }
 
     @Test fun isValidTest() = runTest {

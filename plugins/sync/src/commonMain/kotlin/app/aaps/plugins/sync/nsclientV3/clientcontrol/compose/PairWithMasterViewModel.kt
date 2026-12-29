@@ -3,11 +3,11 @@ package app.aaps.plugins.sync.nsclientV3.clientcontrol.compose
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.interfaces.scenes.ClientControlSendResult
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.keys.interfaces.observeHardenedMode
 import app.aaps.core.nssdk.localmodel.clientcontrol.MasterPairing
 import app.aaps.core.nssdk.localmodel.clientcontrol.PairingPayload
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
@@ -20,10 +20,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
@@ -38,10 +36,6 @@ class PairWithMasterViewModel(
     private val preferences: Preferences,
     nsClient: NsClient
 ) : ViewModel() {
-
-    /** Hardened mode as this paired client follows it: the master's switch, read with the same rule as on the master. */
-    val hardenedMode: StateFlow<Boolean> = preferences.observeHardenedMode()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), preferences.hardenedMode)
 
     /** This phone's role on the master, shown on the paired screen. */
     val clientRole: StateFlow<ClientRole> = nsClient.clientRole
@@ -64,15 +58,15 @@ class PairWithMasterViewModel(
      * unwrap each with the typed PIN, and advances to [UiState.Confirming] on first success.
      *
      * Idempotent: ignored unless the screen is in [UiState.PinEntry] (re-tap on a slow network).
-     * Distinguishes WrongPin / OfferExpired / NetworkUnavailable so the UI can offer a useful
-     * retry path instead of a generic failure.
+     * Distinguishes WrongPin / OfferExpired / NetworkUnavailable / TokenNotUsable so the UI can offer
+     * a useful retry path instead of a generic failure.
      */
     fun onPinEntered(pin: String) {
         if (_state.value !is UiState.PinEntry) return
         _state.value = UiState.Fetching
         viewModelScope.launch {
             when (val result = fetcher.findOfferForPin(pin)) {
-                is PairingOfferFetcher.Result.Success   -> {
+                is PairingOfferFetcher.Result.Success     -> {
                     val payload = result.payload
                     if (payload.expiresAt > 0L && payload.expiresAt < dateUtil.now())
                         _state.value = UiState.Error(ErrorReason.OfferExpired)
@@ -80,11 +74,12 @@ class PairWithMasterViewModel(
                         _state.value = UiState.Confirming(payload)
                 }
 
-                PairingOfferFetcher.Result.NoMatch      -> _state.value = UiState.Error(ErrorReason.WrongPin)
+                PairingOfferFetcher.Result.NoMatch        -> _state.value = UiState.Error(ErrorReason.WrongPin)
                 // Multiple offers decrypted with the same PIN — refuse to pick one; the user must
                 // ask the master to regenerate. Pairing to the first one would be a silent attack.
-                PairingOfferFetcher.Result.Ambiguous    -> _state.value = UiState.Error(ErrorReason.AmbiguousPin)
-                PairingOfferFetcher.Result.NotAvailable -> _state.value = UiState.Error(ErrorReason.NetworkUnavailable)
+                PairingOfferFetcher.Result.Ambiguous      -> _state.value = UiState.Error(ErrorReason.AmbiguousPin)
+                PairingOfferFetcher.Result.NotAvailable   -> _state.value = UiState.Error(ErrorReason.NetworkUnavailable)
+                PairingOfferFetcher.Result.TokenNotUsable -> _state.value = UiState.Error(ErrorReason.TokenNotUsable)
             }
         }
     }
@@ -99,6 +94,9 @@ class PairWithMasterViewModel(
      * failed Hello is that the *master* stays in Pending until a future retry republishes
      * it. Surfacing a hard error here would block the user despite them holding a working
      * pairing, so we deliberately swallow the upload outcome and move on to Success.
+     *
+     * **Except when Nightscout refused the token:** then every retry fails too, and the master
+     * never hears from this phone. The pairing is taken back and the user learns the reason.
      */
     fun confirmPair() {
         val payload = (_state.value as? UiState.Confirming)?.payload ?: return
@@ -112,25 +110,32 @@ class PairWithMasterViewModel(
                 _state.value = UiState.Error(ErrorReason.SecretStoreFailed)
                 return@launch
             }
-            preferences.takeInstanceNameFromMaster(payload.name)
             _state.value = UiState.Sending
             // With a key exchange: the master answers with the secret that replaces the one from the PIN offer.
-            publisher.publishHello()
+            val hello = publisher.publishHello()
+            if (hello is ClientControlSendResult.PublishFailed && hello.tokenRefused) {
+                repository.unpair()
+                _state.value = UiState.Error(ErrorReason.TokenNotUsable)
+                return@launch
+            }
+            preferences.takeInstanceNameFromMaster(payload.name)
             _state.value = UiState.Success
         }
     }
 
     /**
-     * Shows the pairing made meanwhile somewhere else: from this screen the user can open the QR code scanner, which
-     * pairs the phone when the code carries a pairing.
+     * Shows the pairing made meanwhile somewhere else: from the PIN entry and from an error the user can open the QR
+     * code scanner, which pairs the phone when the code carries a pairing.
      */
     fun refreshPairing() {
-        if (_state.value != UiState.PinEntry) return
+        if (!scannerCanBeOpen()) return
         viewModelScope.launch {
             val pairing = repository.currentPairing() ?: return@launch
-            if (_state.value == UiState.PinEntry) _state.value = UiState.AlreadyPaired(pairing)
+            if (scannerCanBeOpen()) _state.value = UiState.AlreadyPaired(pairing)
         }
     }
+
+    private fun scannerCanBeOpen(): Boolean = _state.value.let { it == UiState.PinEntry || it is UiState.Error }
 
     /** User cancelled the confirmation dialog. */
     fun cancelConfirmation() {
@@ -160,5 +165,5 @@ class PairWithMasterViewModel(
         data class AlreadyPaired(val pairing: MasterPairing) : UiState()
     }
 
-    enum class ErrorReason { WrongPin, AmbiguousPin, OfferExpired, NetworkUnavailable, SecretStoreFailed }
+    enum class ErrorReason { WrongPin, AmbiguousPin, OfferExpired, NetworkUnavailable, SecretStoreFailed, TokenNotUsable }
 }

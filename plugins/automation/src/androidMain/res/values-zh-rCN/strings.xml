@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">情景</string>
     <string name="action_run_scene">运行情景</string>
     <string name="action_run_scene_short">运行情景：%1$s</string>
+    <string name="action_stop_scene">停止情景</string>
+    <string name="action_stop_scene_short">停止情景：%1$s</string>
+    <string name="action_scene_not_running">情景未在运行</string>
+    <string name="precondition_scene_running_name">情景运行中</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">情景 %1$s 正在运行</string>
     <string name="action_enable_scene">开启情景</string>
     <string name="action_enable_scene_short">开启情景：%1$s</string>
     <string name="action_disable_scene">禁用情景</string>
@@ -126,6 +131,7 @@
     <string name="taskname">任务名称</string>
     <string name="edit_short">编辑</string>
     <string name="preconditions">前置条件：</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">已停止，当前不为真：%1$s</string>
     <string name="user_action">用户操作</string>
     <string name="system_automation">系统自动化</string>
     <string name="run_automations">运行自动化</string>

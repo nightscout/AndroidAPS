@@ -45,7 +45,7 @@ class DesktopClientConfig(
         else -> "info.nightscout.aapsclient"
     }
 
-    override val SUPPORTED_NS_VERSION: Int = 150000
+    override val SUPPORTED_NS_VERSION: Int = 150009 // 15.0.9
 
     // No loop and no pump drivers on desktop: this is a follower.
     override val APS: Boolean = false
@@ -166,4 +166,11 @@ class DesktopClientConfig(
      */
     override fun isEnabled(option: ExternalOptions): Boolean =
         File(extraDir, option.filename).exists()
+
+    override fun useOnce(option: ExternalOptions): Boolean {
+        val file = File(extraDir, option.filename)
+        if (!file.exists()) return false
+        file.delete()
+        return true
+    }
 }

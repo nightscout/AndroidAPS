@@ -8,7 +8,6 @@ import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientSetupCode
@@ -83,8 +82,6 @@ class ScanMasterQrViewModel(
             // Kept for the address just written, before the connection to it reads the first settings doc.
             code.signingKey?.let { masterDocVerifier.keepKey(it) }
             preferences.put(StringKey.NsClientAccessToken, code.token)
-            // A client talks to its master over the websocket.
-            preferences.put(BooleanKey.NsClient3UseWs, true)
             preferences.takeInstanceNameFromMaster(code.name)
             // Switched on last, so it starts with the settings above. Switched on first, a fresh client made its
             // Nightscout client with no address at all and sent the hello to "https://api/...".

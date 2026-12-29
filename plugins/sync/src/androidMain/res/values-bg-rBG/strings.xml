@@ -7,13 +7,11 @@
     <string name="blocked_by_charging">Блокирано от настройките за зареждане</string>
     <string name="blocked_by_connectivity">Блокирано от настройките за връзка</string>
     <string name="no_connectivity">Няма връзка</string>
-    <string name="unsupported_ns_version">Несъвместима версия на Nightscout</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s не се поддържа. Обновете Nightscout до версия %2$s или по-нова.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Оторизирани клиенти</string>
     <string name="authorized_clients_add">Добави клиент</string>
-    <string name="authorized_clients_comm_switch_title">Позволи контрол от клиенти</string>
-    <string name="authorized_clients_comm_switch_summary">Позволи на свързаните клиенти да изпращат команди през Nightscout. Изключете за спиране на комуникацията без да ги изтривате.</string>
     <string name="authorized_clients_state_active">Активен</string>
     <string name="authorized_clients_state_pending">В изчакване</string>
     <string name="authorized_clients_last_seen">Последно видян %1$s</string>
@@ -51,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Токенът за Nightscout на този телефон не е админ токен, затова не може да създаде токен за клиента. Използвайте тук админ токен или добавете клиента с PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">В Nightscout има токен с това име и други права. Изберете друго име.</string>
     <string name="authorized_clients_token_problem_name_in_use">Клиент с това име вече е в списъка. Изберете друго име или първо премахнете този клиент.</string>
+    <string name="authorized_clients_secret_not_stored">Този телефон не можа да запази тайния ключ за свързване, затова клиентът не е добавен. PIN или QR код за него няма да работи. Подробностите са в лога на AAPS.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout не показа новия токен, затова той беше премахнат отново. Нищо не е останало. Опитайте отново.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout не показа новия токен и той не можа да бъде премахнат отново. Изтрийте токена %1$s в Nightscout и опитайте отново.</string>
     <string name="authorized_clients_tokens_header">Само четене от Nightscout</string>
@@ -79,6 +78,7 @@
     <string name="pair_with_master_error_expired">Този PIN е изтекъл. Генерирайте нов на главния телефон.</string>
     <string name="pair_with_master_error_network">Не мога да се свържа с Nightscout. Проверете връзката и опитайте отново.</string>
     <string name="pair_with_master_error_secret_store">Тайният ключ за свързване не можа да бъде запазен, затова свързването беше отказано. Нищо не е променено. Опитайте отново, а ако проблемът продължава, рестартирайте приложението.</string>
+    <string name="pair_with_master_error_token">Nightscout не приема токена на този телефон или токенът позволява само четене. PIN не може да поправи това. На главния телефон добавете този телефон с QR код и го сканирайте тук или въведете работещ токен в настройките на NSClient.</string>
     <string name="pair_with_master_retry">Опитайте отново</string>
     <string name="pair_with_master_already_paired_title">Вече е свързан</string>
     <string name="pair_with_master_already_paired_master">Вече сте свързани с %1$s. Първо се разкачете и въведете новия PIN.</string>
@@ -106,7 +106,11 @@
     <string name="client_setup_done_paired">Nightscout е настроен и телефонът е свързан. Главният телефон го показва като активен, когато се свърже.</string>
     <string name="client_setup_done_ns_only">Nightscout е настроен. За да управлявате главния телефон от този, свържете го също.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS вече използва Nightscout по нов начин. Този телефон само качва данни в Nightscout. Той вече не приема лечения, временни цели или смени на профил, въведени в Nightscout или от други приложения. За да правите промени от друг телефон, използвайте AAPSClient с контрол от клиентско приложение (настройки на NSClient → Отдалечен контрол → Позволи контрол от клиенти). Пълната синхронизация взема само данните, които AAPS е записал.</string>
+    <string name="nsclient_sync_changed_client">AAPS вече използва Nightscout по нов начин. Промените, направени в това приложение, стигат до главния телефон само чрез контрол от клиентско приложение. Свържете този телефон с главния (Управление → Свържи се с главния телефон) и включете „Позволи контрол от клиенти“ на главния телефон.</string>
     <string name="clientcontrol_orphan_notification">Главният телефон вече не разпознава това устройство. Отворете Управление → Свързване, за да се свържете отново.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout не приема токена на този телефон или токенът позволява само четене. На главния телефон добавете този телефон отново с QR код. Тук отворете Управление → Свързване, разкачете телефона, ако все още е свързан, и сканирайте кода. Или въведете работещ токен в настройките на NSClient.</string>
     <string name="ns_client">От Nightscout</string>
     <string name="ns_client_url">Nightscout адрес:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -116,8 +120,8 @@
     <string name="clear_log">Изчисти лога</string>
     <string name="full_sync">Пълна синхронизация</string>
     <string name="full_sync_comment">Пълна синхронизация? Може да отнеме много часове и докато не приключи, няма да виждате нови данни в NS.</string>
-    <string name="ns_sync_options">Синхронизация</string>
     <string name="ns_alarm_options">Опции за аларми</string>
+    <string name="ns_alarms_need_websocket">Работи само когато контролът от клиентско приложение е включен или Nightscout е източникът на КЗ. Само тогава телефонът поддържа WebSocket връзка с Nightscout.</string>
     <string name="ns_remote_control_options">Отдалечен контрол</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Ако е включено, данните ще се изпращат към тестови сървъри вместо към обичайните</string>
@@ -170,12 +174,19 @@
     <string name="wear_action_tempt_min_bg_error">Мин КЗ е извън обхват!</string>
     <string name="wear_action_tempt_max_bg_error">Макс КЗ е извън обхват!</string>
     <string name="wear_action_tempt_range_error">Грешен диапазон - (%1$s) не може да е по-голямо от (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Този шаблон за временна цел вече не е на телефона.</string>
     <string name="wear_wizard_settings_summary">Изчисления, включени в резултата на съветника:</string>
     <string name="wear_general_settings">Основни настройки</string>
     <string name="wear_custom_watchface_settings">Настройки на Watchface</string>
     <string name="wear_custom_watchface">Персонализиран Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Инсталиране…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Часовникът показва Watchface с компликации. Изберете „Персонализиран Watchface“, за да видите %1$s на часовника.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">На часовника</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Обновете AAPS на часовника, за да използвате този циферблат</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Използвай на часовника</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Циферблатът, който зареждате по-долу. Изберете дизайн от общността или направете свой. Не може да се променя на часовника.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Всички ваши данни с един поглед: графика на КЗ, кръвна захар, IOB, COB, базал и още в полетата за усложнения на AAPS.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Прост и лесен за четене, като главния екран на AAPS: кръгче с КЗ, IOB, COB и какво прави APS с инсулина.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Часовникът показва: %1$s. Изберете „Персонализиран Watchface“, за да видите %2$s на часовника.</string>
     <string name="wear_pushed_watchface_confirm_title">Да сменя ли Watchface на часовника?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s ще замени %2$s на часовника.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s ще замени %2$s на часовника. Компликациите, които сте променили в редактора на циферблата, ще се върнат към стандартните.</string>

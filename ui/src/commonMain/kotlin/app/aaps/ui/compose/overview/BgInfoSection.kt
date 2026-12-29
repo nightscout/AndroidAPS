@@ -8,13 +8,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -34,11 +35,22 @@ import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalAapsScale
 import app.aaps.ui.compose.components.bgSpokenDescription
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
+
+/**
+ * The part of the BG ring that is drawn, in degrees as `drawArc` takes them: 0° on the right, growing clockwise.
+ * The rest is left free for the running mode, see `bgRingArc` in RunningModeRing.
+ */
+@Immutable
+data class BgRingArc(val startAngle: Float, val sweepAngle: Float) {
+
+    companion object {
+
+        /** The whole ring. */
+        val FULL = BgRingArc(startAngle = 0f, sweepAngle = 360f)
+    }
+}
 
 /**
  * Displays current BG information in a circular design.
@@ -56,6 +68,8 @@ import kotlin.math.sqrt
  *   is being calculated. While it runs, a thin neutral ring inside the BG ring grows clockwise from the
  *   top: it tells when IOB, COB and the predictions catch up with this reading. Inside, not outside,
  *   where the trend triangles are; neutral, not in the BG colour, so it is not read as range or trend.
+ * @param ringArc the part of the BG ring to draw: the whole ring, or the ring without the place of the
+ *   running-mode arrow drawn in it (see `bgRingArc` in RunningModeRing).
  *
  * @see BgInfoSectionInRangePreview
  * @see BgInfoSectionHighPreview
@@ -69,7 +83,8 @@ fun BgInfoSection(
     modifier: Modifier = Modifier,
     size: Dp = AapsSpacing.bgCircleSize * LocalAapsScale.current,
     showTimeAgo: Boolean = true,
-    updateProgress: Float = 0f
+    updateProgress: Float = 0f,
+    ringArc: BgRingArc = BgRingArc.FULL
 ) {
     if (bgInfo == null) {
         // Show placeholder when no data
@@ -87,7 +102,6 @@ fun BgInfoSection(
     }
 
     val bgColor = bgInfo.bgRange.toColor()
-    val ringColor = bgColor.copy(alpha = 0.3f)
     val ringStrokeWidth = AapsSpacing.bgRingStrokeWidth * LocalAapsScale.current
     val progressStrokeWidth = UPDATE_RING_WIDTH * LocalAapsScale.current
     val progressGap = UPDATE_RING_GAP * LocalAapsScale.current
@@ -117,70 +131,7 @@ fun BgInfoSection(
         // Background ring + trend arc indicator
         Canvas(modifier = Modifier.size(size)) {
             val strokeWidth = ringStrokeWidth.toPx()
-            val arcSize = Size(size.toPx() - strokeWidth, size.toPx() - strokeWidth)
-            val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
-
-            // Background ring (full circle, semi-transparent)
-            drawArc(
-                color = ringColor,
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-
-            // Trend arc indicator (bright segment + outward triangles)
-            bgInfo.trendArrow?.let { trend ->
-                trend.toArcIndicator()?.let { indicator ->
-                    // Single bright arc segment
-                    val arcStart = indicator.centerAngle - indicator.sweepAngle / 2
-                    drawArc(
-                        color = bgColor,
-                        startAngle = arcStart,
-                        sweepAngle = indicator.sweepAngle,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                    )
-
-                    // Triangles pointing outward, each placed on the circle at its own angle
-                    val ringCenterX = topLeft.x + arcSize.width / 2
-                    val ringCenterY = topLeft.y + arcSize.height / 2
-                    val ringRadius = arcSize.width / 2
-                    val triHeight = strokeWidth * 1.2f
-                    val triHalfBase = strokeWidth * 1.6f
-                    val n = indicator.triangleCount
-                    val baseDist = ringRadius + strokeWidth * 0.2f
-                    // Same expressions the JDK's Math.toDegrees / Math.toRadians use, written out
-                    // so they work on every platform. Note the order: toRadians divides first.
-                    val angularSpacing = ((triHalfBase * 1.6 / ringRadius) * 180.0 / PI).toFloat()
-
-                    for (i in 0 until n) {
-                        val triAngle = indicator.centerAngle + (i - (n - 1) / 2f) * angularSpacing
-                        val triRad = triAngle.toDouble() / 180.0 * PI
-                        val dirX = cos(triRad).toFloat()
-                        val dirY = sin(triRad).toFloat()
-                        val perpX = -dirY
-                        val perpY = dirX
-                        val baseX = ringCenterX + baseDist * dirX
-                        val baseY = ringCenterY + baseDist * dirY
-                        val tipX = baseX + triHeight * dirX
-                        val tipY = baseY + triHeight * dirY
-                        drawPath(
-                            path = Path().apply {
-                                moveTo(tipX, tipY)
-                                lineTo(baseX + triHalfBase * perpX, baseY + triHalfBase * perpY)
-                                lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
-                                close()
-                            },
-                            color = bgColor
-                        )
-                    }
-                }
-            }
+            drawBgRing(ringArc = ringArc, color = bgColor, trend = bgInfo.trendArrow, stroke = strokeWidth)
 
             // Update progress: a thin ring inside the BG ring, growing clockwise from the top
             if (updateProgress > 0f) {
@@ -333,37 +284,73 @@ private fun BgRange.toColor(): Color = when (this) {
 }
 
 /**
- * Arc indicator describing position and triangle count. Internal: also used by the glucose circle widget.
+ * The BG ring and the trend's point, in this drawing, which is the BG circle's square. Also drawn by the
+ * glucose circle widget, on a bitmap.
+ *
+ * @param ringArc the part of the ring to draw: the whole ring, or without the running mode's place
+ * @param color the BG colour: the trend's point has it in full, the ring only faintly
+ * @param trend the trend, or null for none
+ * @param stroke the width of the ring in pixels
+ */
+internal fun DrawScope.drawBgRing(ringArc: BgRingArc, color: Color, trend: TrendArrow?, stroke: Float) {
+    val arcSize = Size(size.width - stroke, size.height - stroke)
+    val topLeft = Offset(stroke / 2, stroke / 2)
+    drawArc(
+        color = color.copy(alpha = RING_ALPHA),
+        startAngle = ringArc.startAngle,
+        sweepAngle = ringArc.sweepAngle,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = Stroke(width = stroke, cap = StrokeCap.Round)
+    )
+    // The trend: the ring rises to a point at the trend's angle, see drawTrendMark
+    trend?.toArcIndicator()?.let { indicator ->
+        drawTrendMark(
+            indicator = indicator,
+            color = color,
+            center = Offset(topLeft.x + arcSize.width / 2, topLeft.y + arcSize.height / 2),
+            radius = arcSize.width / 2,
+            stroke = stroke
+        )
+    }
+}
+
+/** How strong the BG ring is: faint, so the trend's point stands out of it. */
+private const val RING_ALPHA = 0.3f
+
+/**
+ * Where the trend is drawn on the BG ring and whether it is fast, see [drawTrendMark].
  * @param centerAngle center of the arc in degrees (0° = right/3 o'clock, -90° = top, 90° = bottom)
- * @param sweepAngle arc length in degrees
- * @param triangleCount number of outward-pointing triangles (1-3)
+ * @param sweepAngle arc length in degrees of the normal mark
+ * @param fast double or triple: the same place, drawn as two lines
  */
 internal data class ArcIndicator(
     val centerAngle: Float,
     val sweepAngle: Float,
-    val triangleCount: Int
+    val fast: Boolean = false
 )
 
 /**
- * Maps TrendArrow to arc indicator with 5 fixed positions and 1-3 triangles.
- * Returns null for NONE (no arc drawn).
+ * Maps TrendArrow to arc indicator with 5 fixed positions. Returns null for NONE (no arc drawn).
  *
  * Positions: Up (-90°), 45°-up (-45°), Flat (0°), 45°-down (45°), Down (90°)
- * Double/Triple use same position but show 2 or 3 triangles.
+ * Double and triple use the same place as single and are fast; triple is rare (some CGM sources only) and is
+ * drawn as double: three lines in the ring would melt together.
  */
 internal fun TrendArrow.toArcIndicator(): ArcIndicator? {
     val sweepAngle = 40f
     return when (this) {
         TrendArrow.NONE            -> null
-        TrendArrow.FLAT            -> ArcIndicator(centerAngle = 0f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.FORTY_FIVE_UP   -> ArcIndicator(centerAngle = -45f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.FORTY_FIVE_DOWN -> ArcIndicator(centerAngle = 45f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.SINGLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.SINGLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 1)
-        TrendArrow.DOUBLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 2)
-        TrendArrow.DOUBLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 2)
-        TrendArrow.TRIPLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 3)
-        TrendArrow.TRIPLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 3)
+        TrendArrow.FLAT            -> ArcIndicator(centerAngle = 0f, sweepAngle = sweepAngle)
+        TrendArrow.FORTY_FIVE_UP   -> ArcIndicator(centerAngle = -45f, sweepAngle = sweepAngle)
+        TrendArrow.FORTY_FIVE_DOWN -> ArcIndicator(centerAngle = 45f, sweepAngle = sweepAngle)
+        TrendArrow.SINGLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle)
+        TrendArrow.SINGLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle)
+        TrendArrow.DOUBLE_UP,
+        TrendArrow.TRIPLE_UP       -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, fast = true)
+        TrendArrow.DOUBLE_DOWN,
+        TrendArrow.TRIPLE_DOWN     -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, fast = true)
     }
 }
 

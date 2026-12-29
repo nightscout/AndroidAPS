@@ -47,10 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.configuration.Constants
@@ -63,7 +65,9 @@ import app.aaps.core.interfaces.overview.graph.SecondaryGraph
 import app.aaps.core.interfaces.overview.graph.SeriesType
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.LABEL_MAX_FONT_SCALE
 import app.aaps.core.ui.compose.LeftToRight
+import app.aaps.core.ui.compose.LimitFontScale
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.LocalDecimalFormatter
 import app.aaps.core.ui.compose.LocalProfileUtil
@@ -121,9 +125,6 @@ private const val ZOOM_SYNC_TOLERANCE = 1e-4f
 /** A graph below BG whose scroll differs from the scroll of BG by less than this is not scrolled again. */
 private const val SCROLL_SYNC_TOLERANCE_PX = 0.5f
 
-/** Moves the pill up over the treatment belt (48 dp, of which 16 dp overlap the BG graph). */
-private val INSPECT_PILL_OFFSET = (-32).dp
-
 /**
  * The space the time labels took under each graph below BG, before they were removed (measured: the plot
  * grew by 27 px at 420 dpi). These graphs are drawn this much shorter than their height setting, so the
@@ -133,6 +134,16 @@ private val REMOVED_TIME_LABELS_HEIGHT = 10.dp
 
 /** Size of the edit button (pencil) on a graph. The icon in it is 16 dp. */
 private val GRAPH_EDIT_BUTTON_SIZE = 28.dp
+
+/** Space between the edit button of the BG graph and the right and the top edge of the graph. */
+private val BG_EDIT_BUTTON_PADDING_END = 4.dp
+private val BG_EDIT_BUTTON_PADDING_TOP = 2.dp
+
+/** The top right corner of the BG graph that its edit button lies over. The graph puts no amount there. */
+private val BG_EDIT_BUTTON_COVER = DpSize(
+    width = GRAPH_EDIT_BUTTON_SIZE + BG_EDIT_BUTTON_PADDING_END,
+    height = GRAPH_EDIT_BUTTON_SIZE + BG_EDIT_BUTTON_PADDING_TOP
+)
 
 /**
  * Puts the name and the pencil of a graph below BG just above the bottom line of its plot, in the bottom right
@@ -465,14 +476,33 @@ fun GraphsSection(
 
     // Set by the BG graph, read by every graph
     val inspect = remember { GraphInspectState() }
+    // How much of the top of this section the scrolling parent cuts off. The pill goes this much lower,
+    // so it stays in view when the graphs are scrolled down (#5805).
+    var hiddenTopPx by remember { mutableIntStateOf(0) }
+    val bgReadings by graphViewModel.bgReadingsFlow.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .onGloballyPositioned { hiddenTopPx = it.hiddenTopPx() }
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .stopsBgFling(bgScrollForwarder)
             .closesInspectPillOnTouch(inspect)
     ) {
+        // First, so its place is the top of the belt. It takes no height and is drawn over every graph.
+        // Own composable, so a finger move does not recompose this section.
+        LeftToRight {
+            GraphInspectOverlay(
+                inspect = inspect,
+                graphViewModel = graphViewModel,
+                bgReadings = bgReadings,
+                minTimestamp = derivedTimeRange?.first,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .belowHiddenTop { hiddenTopPx }
+                    .padding(top = 2.dp, start = 36.dp, end = 36.dp)
+            )
+        }
         // Treatment Belt Graph - running mode background + therapy events. A hold or a tap shows the pill.
         LeftToRight {
             TreatmentBeltGraphCompose(
@@ -496,7 +526,6 @@ fun GraphsSection(
         // because the current value is what matters most and a listener may stop there, plus what
         // is on board. The description goes on the graph itself rather than the Box, so the edit
         // button beside it stays a separate control.
-        val bgReadings by graphViewModel.bgReadingsFlow.collectAsStateWithLifecycle()
         val profileUtil = LocalProfileUtil.current
         val decimalFormatter = LocalDecimalFormatter.current
         val recentValues = remember(bgReadings, profileUtil.units) {
@@ -563,52 +592,46 @@ fun GraphsSection(
                     .offset(y = (-16).dp)
                     .graphInspectTouch(inspect)
             ) {
-                BgGraphCompose(
-                    viewModel = graphViewModel,
-                    bgOverlays = graphConfig.bgOverlays,
-                    scrollState = bgScrollState,
-                    zoomState = bgZoomState,
-                    derivedTimeRange = derivedTimeRange,
-                    nowTimestamp = nowTimestamp,
-                    visibleTimeRange = bgVisibleTimeRange,
-                    inspect = inspect,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(graphConfig.bgHeight.dp)
-                        .onScrollOrZoomGesture(graphViewModel::onGraphInteraction)
-                        .then(
-                            // Merging, not a bare semantics block: a described node is reached by linear
-                            // screen-reader navigation only when it is a leaf or a merging parent. This one
-                            // has a child (the chart's own node, which carries no text), so unmerged it was
-                            // skipped in both directions and could be reached only as the first step from
-                            // the glucose circle or at the wrap point after the last tab - measured with
-                            // TalkBack on a phone. Merging absorbs that empty child, so the words do not
-                            // change and no action comes with it; the edit button is a clickable sibling and
-                            // stays its own stop.
-                            if (graphDescription != null) Modifier.semantics(mergeDescendants = true) { contentDescription = graphDescription }
-                            else Modifier
-                        )
-                )
+                // The axis labels grow with the font only so far: at the largest font the value axis kept
+                // only 0, 5 and 10, and the time labels took the height of the graph
+                LimitFontScale(LABEL_MAX_FONT_SCALE) {
+                    BgGraphCompose(
+                        viewModel = graphViewModel,
+                        bgOverlays = graphConfig.bgOverlays,
+                        scrollState = bgScrollState,
+                        zoomState = bgZoomState,
+                        derivedTimeRange = derivedTimeRange,
+                        nowTimestamp = nowTimestamp,
+                        visibleTimeRange = bgVisibleTimeRange,
+                        inspect = inspect,
+                        topEndCover = if (isSimpleMode) DpSize.Zero else BG_EDIT_BUTTON_COVER,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(graphConfig.bgHeight.dp)
+                            .onScrollOrZoomGesture(graphViewModel::onGraphInteraction)
+                            .then(
+                                // Merging, not a bare semantics block: a described node is reached by linear
+                                // screen-reader navigation only when it is a leaf or a merging parent. This one
+                                // has a child (the chart's own node, which carries no text), so unmerged it was
+                                // skipped in both directions and could be reached only as the first step from
+                                // the glucose circle or at the wrap point after the last tab - measured with
+                                // TalkBack on a phone. Merging absorbs that empty child, so the words do not
+                                // change and no action comes with it; the edit button is a clickable sibling and
+                                // stays its own stop.
+                                if (graphDescription != null) Modifier.semantics(mergeDescendants = true) { contentDescription = graphDescription }
+                                else Modifier
+                            )
+                    )
+                }
                 if (!isSimpleMode) {
                     GraphEditButton(
                         onClick = { editingBgOverlays = true },
                         graphName = stringResource(CoreUiStrings.glucose),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(end = 4.dp, top = 2.dp)
+                            .padding(end = BG_EDIT_BUTTON_PADDING_END, top = BG_EDIT_BUTTON_PADDING_TOP)
                     )
                 }
-                // Own composable, so a finger move does not recompose this section
-                GraphInspectOverlay(
-                    inspect = inspect,
-                    graphViewModel = graphViewModel,
-                    bgReadings = bgReadings,
-                    minTimestamp = derivedTimeRange?.first,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = INSPECT_PILL_OFFSET)
-                        .padding(top = 2.dp, start = 36.dp, end = 36.dp)
-                )
             }
         }
         // A node of its own rather than more text on the graph above, so a listener reaches the
@@ -651,18 +674,21 @@ fun GraphsSection(
                         .graphInspectTouch(inspect)
                         .scrollsBgGraph(bgScrollForwarder, inspect, graphViewModel::onGraphInteraction)
                 ) {
-                    SecondaryGraphCompose(
-                        viewModel = graphViewModel,
-                        inspect = inspect,
-                        seriesTypes = secondary.series,
-                        scrollState = secScrollStates[i],
-                        zoomState = secZoomStates[i],
-                        derivedTimeRange = derivedTimeRange,
-                        nowTimestamp = nowTimestamp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(secondary.height.dp - REMOVED_TIME_LABELS_HEIGHT)
-                    )
+                    // Axis labels as in the BG graph above
+                    LimitFontScale(LABEL_MAX_FONT_SCALE) {
+                        SecondaryGraphCompose(
+                            viewModel = graphViewModel,
+                            inspect = inspect,
+                            seriesTypes = secondary.series,
+                            scrollState = secScrollStates[i],
+                            zoomState = secZoomStates[i],
+                            derivedTimeRange = derivedTimeRange,
+                            nowTimestamp = nowTimestamp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(secondary.height.dp - REMOVED_TIME_LABELS_HEIGHT)
+                        )
+                    }
                     GraphNameRow(
                         name = seriesListLabel(secondary.series),
                         onEdit = if (isSimpleMode) null else ({ editingGraphIndex = i }),

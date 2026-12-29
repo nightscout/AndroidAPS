@@ -7,10 +7,13 @@ import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
+import app.aaps.core.data.model.RM
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.GlucoseStatus
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -31,6 +34,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
@@ -52,7 +56,10 @@ import app.aaps.implementation.utils.DecimalFormatterImpl
 import app.aaps.plugins.aps.openAPS.DeltaCalculator
 import app.aaps.plugins.aps.openAPSSMB.GlucoseStatusCalculatorSMB
 import app.aaps.shared.impl.utils.DateUtilImpl
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
@@ -99,6 +106,9 @@ open class TestBaseWithProfile : TestBase() {
     @Mock lateinit var profileRepository: ProfileRepository
     @Mock lateinit var ch: ConcentrationHelper
 
+    /** Only for [apsResultProvider]: it gives the running mode. Many tests have their own `persistenceLayer`. */
+    @Mock lateinit var apsResultPersistenceLayer: PersistenceLayer
+
     lateinit var dateUtil: DateUtil
     lateinit var profileUtil: ProfileUtil
     lateinit var decimalFormatter: DecimalFormatter
@@ -117,6 +127,12 @@ open class TestBaseWithProfile : TestBase() {
 
         override fun getGlucoseStatusData(allowOldData: Boolean): GlucoseStatus? = glucoseStatusCalculatorSMB.getGlucoseStatusData(allowOldData)
 
+    }
+
+    /** The SMB switch with no scene running: the "Enable SMB" checkbox, which tests stub on [preferences] */
+    val smbSwitch = object : SmbSwitch {
+        override fun inForce(): SmbSwitch.State = SmbSwitch.State(preferences.get(BooleanKey.ApsUseSmb), sceneName = null)
+        override fun observe(): Flow<SmbSwitch.State> = flowOf(inForce())
     }
 
     private val injectors = mutableListOf<(Any) -> Unit>()
@@ -177,7 +193,10 @@ open class TestBaseWithProfile : TestBase() {
         whenever(profileRepository.revision).thenReturn(MutableStateFlow(0L))
         whenever(profileRepository.profile).thenReturn(MutableStateFlow(getValidProfileStore()))
         deltaCalculator = DeltaCalculator(aapsLogger)
-        apsResultProvider = { DetermineBasalResult(aapsLogger, fabricPrivacy, constraintsChecker, preferences, activePlugin, processedTbrEbData, profileFunction, rh, decimalFormatter, dateUtil, { apsResultProvider() }, ch) }
+        apsResultProvider = { DetermineBasalResult(aapsLogger, fabricPrivacy, constraintsChecker, preferences, activePlugin, processedTbrEbData, profileFunction, rh, decimalFormatter, dateUtil, { apsResultProvider() }, ch, apsResultPersistenceLayer) }
+        runBlocking {
+            whenever(apsResultPersistenceLayer.getRunningModeActiveAt(any())).thenReturn(RM(timestamp = 0, mode = RM.Mode.CLOSED_LOOP, duration = 0))
+        }
         validProfile = ProfileSealed.Pure(pureProfileFromJson(validProfileJSON, dateUtil)!!, activePlugin)
         effectiveProfileSwitch = EPS(
             timestamp = dateUtil.now(),
@@ -190,8 +209,6 @@ open class TestBaseWithProfile : TestBase() {
             originalCustomizedName = "",
             originalTimeshift = 0,
             originalPercentage = 100,
-            originalDuration = 0,
-            originalEnd = 0,
             iCfg = someICfg
         )
         effectiveProfile = ProfileSealed.EPS(effectiveProfileSwitch, activePlugin)

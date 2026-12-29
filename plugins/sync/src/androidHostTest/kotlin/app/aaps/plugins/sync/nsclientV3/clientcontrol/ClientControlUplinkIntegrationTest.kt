@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.scenes.ClientControlSendResult
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongComposedKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
@@ -24,6 +25,7 @@ import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringNonPreferenceKey
+import app.aaps.core.nssdk.exceptions.InvalidAccessTokenException
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.authorization.NSAuthSubject
 import app.aaps.core.nssdk.localmodel.clientcontrol.PairingPayload
@@ -58,6 +60,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 /**
@@ -103,6 +106,7 @@ class ClientControlUplinkIntegrationTest {
     private val syncedLocalChanges = MutableSharedFlow<NonPreferenceKey>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private lateinit var clientPairingRepository: ClientPairingRepository
     private lateinit var clientControlPublisher: ClientControlPublisher
+    private val clientTokenNotice = mock<ClientTokenNotice>()
     private lateinit var preferencesClientPublisher: PreferencesClientPublisher
 
     // -- master side --
@@ -146,6 +150,9 @@ class ClientControlUplinkIntegrationTest {
     /** Uploads fail like a wrong address does, with no answer at all. */
     private var uploadsFail = false
 
+    /** Nightscout refuses the uploads: an answer with 403, or the exception for a token it does not accept. */
+    private var uploadsRefused: (() -> CreateUpdateResponse)? = null
+
     @BeforeEach
     fun setUp() = runBlocking {
         MockitoAnnotations.openMocks(this@ClientControlUplinkIntegrationTest)
@@ -166,8 +173,8 @@ class ClientControlUplinkIntegrationTest {
         // ---------- master Preferences fake ----------
         // Client control ON — the receiver now gates ALL client→master traffic (commands AND the preferences-update
         // settings sync) on this, matching the old WS-path drop. Off → the uplink is rejected (see ClientControlReceiverTest).
-        // On the master, client control on is hardened mode on.
-        whenever(masterPrefs.hardenedMode).thenReturn(true)
+        // The master allows client control.
+        whenever(masterPrefs.get(BooleanKey.AllowClientControl)).thenReturn(true)
         whenever(masterPrefs.get(StringNonKey.NsClientControlAuthorizedClients)).thenAnswer { masterAuthorizedClients }
         doAnswer { masterAuthorizedClients = it.getArgument(1); null }
             .whenever(masterPrefs).put(eq(StringNonKey.NsClientControlAuthorizedClients), any<String>())
@@ -185,6 +192,7 @@ class ClientControlUplinkIntegrationTest {
         whenever(nsClientV3Plugin.masterReachable).thenReturn(MutableStateFlow(true))
         whenever(nsAndroidClient.updateSettings(any<String>(), any<JsonObject>())).thenAnswer {
             if (uploadsFail) throw IllegalStateException("Unable to resolve host \"api\"")
+            uploadsRefused?.let { answer -> return@thenAnswer answer() }
             val id = it.getArgument<String>(0)
             // The master now writes two-step ACK docs through this same NS bridge; ignore them here so
             // the capture reflects only the client's command publish (the uplink under test).
@@ -197,7 +205,7 @@ class ClientControlUplinkIntegrationTest {
 
         // ---------- real components ----------
         clientPairingRepository = ClientPairingRepository(clientPrefs, secureEncrypt, aapsLogger)
-        clientControlPublisher = ClientControlPublisher(clientPairingRepository, { nsClientV3Plugin }, nsClientRepository, dateUtil, aapsLogger)
+        clientControlPublisher = ClientControlPublisher(clientPairingRepository, { nsClientV3Plugin }, nsClientRepository, dateUtil, aapsLogger, clientTokenNotice)
         whenever(notificationManager.notifications).thenReturn(MutableStateFlow(emptyList<AapsNotification>()))
         whenever(bolusProgressData.state).thenReturn(MutableStateFlow<BolusProgressState?>(null))
         clientScope = CoroutineScope(Dispatchers.Unconfined)
@@ -327,7 +335,9 @@ class ClientControlUplinkIntegrationTest {
             .thenReturn(ClientTokens.Result.Ok(NSAuthSubject(id = "s1", name = "aaps-phone", roles = listOf(ClientTokens.ROLE_NAME), accessToken = "aapsphone-0123456789abcdef")))
 
         uploadsFail = true
-        assertThat(clientControlPublisher.publishHello()).isInstanceOf(ClientControlSendResult.PublishFailed::class.java)
+        val failed = clientControlPublisher.publishHello()
+        assertThat((failed as ClientControlSendResult.PublishFailed).tokenRefused).isFalse()
+        verifyNoInteractions(clientTokenNotice)
         assertThat(clientPairingRepository.needsKeyExchange(now)).isTrue()
 
         uploadsFail = false
@@ -337,6 +347,29 @@ class ClientControlUplinkIntegrationTest {
         clientKeyExchange.onKeyDoc(bridgeDoc!!)
         // Both phones now hold the secret of the second exchange.
         assertThat(clientPairingRepository.verificationSecrets().first()).isEqualTo(masterAuthorizedRepository.secretLookup(clientId())!!.pendingSecretBytes)
+    }
+
+    /** The result says that it is the token, and the user gets the card. */
+    @Test
+    fun aHelloThatTheTokenMayNotWriteIsReportedAsRefused() = runTest {
+        uploadsRefused = { CreateUpdateResponse(response = 403, identifier = null, errorResponse = "Missing permission api:settings:create") }
+
+        assertThat(clientControlPublisher.publishHello()).isEqualTo(ClientControlSendResult.PublishFailed("HTTP 403", tokenRefused = true))
+        verify(clientTokenNotice).accepted(mayWrite = false)
+    }
+
+    @Test
+    fun aHelloWithADeletedTokenIsReportedAsRefused() = runTest {
+        uploadsRefused = { throw InvalidAccessTokenException("Invalid access token") }
+
+        assertThat(clientControlPublisher.publishHello()).isEqualTo(ClientControlSendResult.PublishFailed("Invalid access token", tokenRefused = true))
+        verify(clientTokenNotice).refused()
+    }
+
+    @Test
+    fun aHelloThatWasWrittenRemovesTheCard() = runTest {
+        assertThat(clientControlPublisher.publishHello()).isEqualTo(ClientControlSendResult.Success)
+        verify(clientTokenNotice).accepted(mayWrite = true)
     }
 
     private fun clientId(): String = clientStrings[StringNonKey.NsClientControlClientId.key] ?: error("not paired")

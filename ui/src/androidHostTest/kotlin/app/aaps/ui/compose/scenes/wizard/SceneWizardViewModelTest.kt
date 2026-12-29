@@ -1,8 +1,11 @@
 package app.aaps.ui.compose.scenes.wizard
 
 import androidx.lifecycle.SavedStateHandle
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.model.TT
+import app.aaps.core.data.model.TTPreset
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.scenes.SceneStore
@@ -122,9 +125,36 @@ internal class SceneWizardViewModelTest {
     }
 
     @Test
-    fun `updateTtAction ignores non-TempTarget actions`() {
-        sut.updateTtAction(SceneAction.SmbToggle(enabled = true))
-        assertThat(sut.state.value.ttAction).isNull()
+    fun `a template brings its own target`() {
+        sut.selectTemplate(SceneTemplate.EXERCISE)
+
+        assertThat(sut.state.value.ttAction).isEqualTo(SceneAction.TempTarget(targetMgdl = 140.0))
+    }
+
+    /** The copy is the preset's mg/dL, not the rounded mmol/L value the editor shows converted back */
+    @Test
+    fun `a copied preset target stays exact while the shown value is not changed`() {
+        whenever(profileUtil.units).thenReturn(GlucoseUnit.MMOL)
+        whenever(profileUtil.fromMgdlToUnits(140.0, GlucoseUnit.MMOL)).thenReturn(7.77)
+        val activity = TTPreset(id = "1", reason = TT.Reason.ACTIVITY, targetValue = 140.0, duration = 3600000, isDeletable = false)
+
+        sut.copyTtFromPreset(activity)
+        // The editor shows 7.8 and hands it back, as when it loses the focus
+        sut.setTtTargetInUnits(sut.ttTargetInUnits(sut.state.value.ttAction.targetMgdl))
+
+        assertThat(sut.ttTargetInUnits(140.0)).isEqualTo(7.8)
+        assertThat(sut.state.value.ttAction).isEqualTo(SceneAction.TempTarget(targetMgdl = 140.0))
+    }
+
+    @Test
+    fun `a target entered in mmol is stored in mg per dl`() {
+        whenever(profileUtil.units).thenReturn(GlucoseUnit.MMOL)
+        whenever(profileUtil.fromMgdlToUnits(SceneWizardViewModel.DEFAULT_TT_MGDL, GlucoseUnit.MMOL)).thenReturn(5.55)
+        whenever(profileUtil.convertToMgdl(8.0, GlucoseUnit.MMOL)).thenReturn(144.1)
+
+        sut.setTtTargetInUnits(8.0)
+
+        assertThat(sut.state.value.ttAction).isEqualTo(SceneAction.TempTarget(targetMgdl = 144.1))
     }
 
     @Test

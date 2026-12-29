@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Jelenetek</string>
     <string name="action_run_scene">Jelenet futtatása</string>
     <string name="action_run_scene_short">Jelenet futtatása: %1$s</string>
+    <string name="action_stop_scene">Jelenet leállítása</string>
+    <string name="action_stop_scene_short">Jelenet leállítása: %1$s</string>
+    <string name="action_scene_not_running">A jelenet nem fut</string>
+    <string name="precondition_scene_running_name">A jelenet fut</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">A(z) %1$s jelenet fut</string>
     <string name="action_enable_scene">Jelenet engedélyezése</string>
     <string name="action_enable_scene_short">Jelenet engedélyezése: %1$s</string>
     <string name="action_disable_scene">Jelenet letiltása</string>
@@ -126,6 +131,7 @@
     <string name="taskname">Feladat neve</string>
     <string name="edit_short">SZERK</string>
     <string name="preconditions">Előfeltételek:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Leállítva, most nem teljesül: %1$s</string>
     <string name="user_action">Felhasználói művelet</string>
     <string name="system_automation">Rendszerautomatizálás</string>
     <string name="run_automations">Automatizálások futtatása</string>

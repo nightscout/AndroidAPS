@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Tilanteet</string>
     <string name="action_run_scene">Suorita tilanne</string>
     <string name="action_run_scene_short">Suorita tilanne: %1$s</string>
+    <string name="action_stop_scene">Lopeta tilanne</string>
+    <string name="action_stop_scene_short">Lopeta tilanne: %1$s</string>
+    <string name="action_scene_not_running">Tilanne ei ole käynnissä</string>
+    <string name="precondition_scene_running_name">Tilanne käynnissä</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Tilanne %1$s on käynnissä</string>
     <string name="action_enable_scene">Ota tilanne käyttöön</string>
     <string name="action_enable_scene_short">Ota tilanne käyttöön: %1$s</string>
     <string name="action_disable_scene">Poista tilanne käytöstä</string>
@@ -126,6 +131,7 @@
     <string name="taskname">Säännön nimi</string>
     <string name="edit_short">MUOKKAA</string>
     <string name="preconditions">Esiehdot:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Pysäytetty, ehto ei täyty nyt: %1$s</string>
     <string name="user_action">Käyttäjän toiminto</string>
     <string name="system_automation">Järjestelmän automaatio</string>
     <string name="run_automations">Suorita automaatiot</string>

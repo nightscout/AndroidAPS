@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.height
 import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.compose.LocalDateUtil
@@ -103,7 +104,8 @@ class ProfileCarouselCardTest {
                         isActive = true,
                         hasErrors = false,
                         pumpIncompatible = false,
-                        activeProfileSwitch = switch(percentage = 110, timeshiftHours = 2, durationMinutes = 180),
+                        activeProfileSwitch = switch(percentage = 110, timeshiftHours = 2),
+                        temporarySwitch = temporary(durationMinutes = 180),
                         nextProfileName = null,
                         formatBasalSum = { "24.0 U" }
                     )
@@ -127,7 +129,8 @@ class ProfileCarouselCardTest {
                         isActive = true,
                         hasErrors = false,
                         pumpIncompatible = false,
-                        activeProfileSwitch = switch(percentage = 100, timeshiftHours = 0, durationMinutes = 180),
+                        activeProfileSwitch = switch(percentage = 100, timeshiftHours = 0),
+                        temporarySwitch = temporary(durationMinutes = 180),
                         nextProfileName = null,
                         formatBasalSum = { "24.0 U" }
                     )
@@ -210,7 +213,8 @@ class ProfileCarouselCardTest {
                             isActive = true,
                             hasErrors = false,
                             pumpIncompatible = false,
-                            activeProfileSwitch = switch(percentage = 110, timeshiftHours = 2, durationMinutes = 180),
+                            activeProfileSwitch = switch(percentage = 110, timeshiftHours = 2),
+                            temporarySwitch = temporary(durationMinutes = 180),
                             nextProfileName = null,
                             formatBasalSum = { "24.0 U" }
                         )
@@ -259,7 +263,7 @@ class ProfileCarouselCardTest {
         assertThat(nameLayout(LONG_NAME).lineCount).isEqualTo(2)
     }
 
-    private fun switch(percentage: Int, timeshiftHours: Int, durationMinutes: Int) = EPS(
+    private fun switch(percentage: Int, timeshiftHours: Int) = EPS(
         timestamp = NOW - T.mins(20).msecs(),
         basalBlocks = emptyList(),
         isfBlocks = emptyList(),
@@ -270,8 +274,21 @@ class ProfileCarouselCardTest {
         originalCustomizedName = "Weekday Profile",
         originalTimeshift = T.hours(timeshiftHours.toLong()).msecs(),
         originalPercentage = percentage,
-        originalDuration = T.mins(durationMinutes.toLong()).msecs(),
-        originalEnd = 0,
+        iCfg = ICfg("test", 0, 0)
+    )
+
+    /** The requested switch that holds the duration, started at the same moment: the EPS has none */
+    private fun temporary(durationMinutes: Int) = PS(
+        timestamp = NOW - T.mins(20).msecs(),
+        basalBlocks = emptyList(),
+        isfBlocks = emptyList(),
+        icBlocks = emptyList(),
+        targetBlocks = emptyList(),
+        glucoseUnit = GlucoseUnit.MMOL,
+        profileName = "Weekday Profile",
+        timeshift = 0,
+        percentage = 100,
+        duration = T.mins(durationMinutes.toLong()).msecs(),
         iCfg = ICfg("test", 0, 0)
     )
 

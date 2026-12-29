@@ -234,6 +234,13 @@ class AutomationStateHolder(
         }
     }
 
+    /** The rule runs its actions in this order, so the preconditions shown can change with it. */
+    fun moveAction(from: Int, to: Int) {
+        workingEvent.moveAction(from, to)
+        recomputeEventDirty()
+        refreshEditState()
+    }
+
     fun workingEvent(): AutomationEventObject = workingEvent
 
     fun save(): Boolean {

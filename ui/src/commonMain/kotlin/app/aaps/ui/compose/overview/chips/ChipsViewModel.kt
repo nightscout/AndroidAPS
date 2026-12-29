@@ -4,19 +4,14 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.InterfacesStrings
-import app.aaps.core.interfaces.aps.Loop
-import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.overview.SensitivityOverview
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
-import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.objects.extensions.round
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.extensions.displayText
+import app.aaps.ui.compose.overview.OverviewStates
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -33,13 +28,9 @@ import kotlinx.coroutines.launch
 @AssistedInject
 class ChipsViewModel(
     @Assisted cache: OverviewDataCache,
+    private val overviewStates: OverviewStates,
     private val iobCobCalculator: IobCobCalculator,
-    private val loop: Loop,
-    private val config: Config,
-    private val persistenceLayer: PersistenceLayer,
-    private val sensitivityOverview: SensitivityOverview,
     private val rh: TextResolver,
-    private val decimalFormatter: DecimalFormatter,
     private val rxBus: RxBus
 ) : ViewModel() {
 
@@ -57,13 +48,7 @@ class ChipsViewModel(
     }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
 
     val iobUiState: StateFlow<IobUiState> = iobCobTicker.combine(cache.iobGraphFlow) { _, _ ->
-        val bolusIob = iobCobCalculator.calculateIobFromBolus().round()
-        val basalIob = iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended().round()
-        val total = bolusIob.iob + basalIob.basaliob
-        IobUiState(
-            text = rh.gs(InterfacesStrings.format_insulin_units, total),
-            iobTotal = total
-        )
+        overviewStates.iob()
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -71,24 +56,7 @@ class ChipsViewModel(
     )
 
     val cobUiState: StateFlow<CobUiState> = iobCobTicker.combine(cache.cobGraphFlow) { _, _ ->
-        val cobInfo = iobCobCalculator.getCobInfo("ChipsViewModel COB")
-        var cobText = cobInfo.displayText(rh, decimalFormatter)
-            ?: rh.gs(CoreUiStrings.value_unavailable_short)
-        var carbsReq = 0
-
-        val constraintsProcessed = loop.lastRun?.constraintsProcessed
-        val lastRun = loop.lastRun
-        if (config.APS && constraintsProcessed != null && lastRun != null) {
-            if (constraintsProcessed.carbsReq > 0) {
-                val lastCarbsTime = persistenceLayer.getNewestCarbs()?.timestamp ?: 0L
-                if (lastCarbsTime < lastRun.lastAPSRun) {
-                    cobText = rh.gs(CoreUiStrings.value_with_unit, cobText, rh.gs(CoreUiStrings.value_with_unit, constraintsProcessed.carbsReq.toString(), rh.gs(CoreUiStrings.required)))
-                }
-                carbsReq = constraintsProcessed.carbsReq
-            }
-        }
-
-        CobUiState(text = cobText, carbsReq = carbsReq, cobValue = cobInfo.displayCob ?: 0.0)
+        overviewStates.cob()
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -100,27 +68,12 @@ class ChipsViewModel(
     // right after the loop ran on the master, and right after a device status came in on a
     // client, so they carry the fresh values on both sides.
     val sensitivityUiState: StateFlow<SensitivityUiState> = combine(iobCobTicker, cache.iobGraphFlow, cache.predictionsFlow) { _, _, _ ->
-        buildSensitivityUiState()
+        overviewStates.sensitivity()
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = SensitivityUiState()
     )
-
-    private suspend fun buildSensitivityUiState(): SensitivityUiState {
-        // Worked out in one place for the chip, its dialog and the watch - see SensitivityOverview
-        val data = sensitivityOverview.build()
-        return SensitivityUiState(
-            asText = data.asText,
-            isfFrom = data.isfFrom,
-            isfTo = data.isfTo,
-            isfStep = data.isfStep,
-            dialogText = data.lines.joinToString("\n"),
-            ratio = data.ratio,
-            isEnabled = data.isEnabled,
-            hasData = data.hasData
-        )
-    }
 
     fun showIobInfo() {
         viewModelScope.launch {

@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -289,6 +290,23 @@ class ClientControlRoundTrip(
     }
 
     /**
+     * Asks the master whether it still knows this phone: a ping, and any answer to it or to a later message of this
+     * pairing. A master does not answer a phone it does not know. False = no answer in [PING_TTL_MS]. Null = not known:
+     * not paired, the ping could not be sent, or the websocket, which brings the answer, was down.
+     */
+    suspend fun masterAnswers(): Boolean? {
+        val plugin = nsClientV3Plugin()
+        if (!plugin.wsConnectedFlow.value) return null
+        val clientId = pairingRepository.currentPairing()?.clientId ?: return null
+        // Before the ping, as in the probe: the master takes the counters in order.
+        sendHelloIfDue()
+        val counter = publisher.publishTracked(ClientControlMessage.Ping, dateUtil.now() + PING_TTL_MS, wantsAck = true).counter ?: return null
+        val answer = withTimeoutOrNull(PING_TTL_MS + PROPAGATION_MARGIN_MS) { ackEvents.first { it.clientId == clientId && it.commandCounter >= counter } }
+        val answered = answer != null || pollAck(counter) != null
+        return if (answered) true else if (plugin.wsConnectedFlow.value) false else null
+    }
+
+    /**
      * The hello with a key exchange, when this pairing's secret is still to be replaced and no exchange is waiting for
      * its answer: a new pairing (from a QR code too, which could not say hello before it reached Nightscout), or one
      * made before the key exchange existed. Answered by a key doc, no ACK. Null when none was due. Called on each
@@ -374,6 +392,8 @@ class ClientControlRoundTrip(
                 is ClientControlActionDispatcher.Command.ScenePrepare   -> ClientControlMessage.ScenePrepare(command.sceneId, command.durationMinutes)
                 is ClientControlActionDispatcher.Command.SceneCommit    -> ClientControlMessage.SceneCommit(command.bolusId)
                 is ClientControlActionDispatcher.Command.SceneStop      -> ClientControlMessage.SceneStop(command.triggerChain)
+                is ClientControlActionDispatcher.Command.SceneChangePrepare -> with(command.change) { ClientControlMessage.SceneChangePrepare(endsAt, profilePercentage, targetMgdl, smb) }
+                is ClientControlActionDispatcher.Command.SceneChangeCommit -> ClientControlMessage.SceneChangeCommit(command.bolusId)
                 is ClientControlActionDispatcher.Command.BolusPrepare   -> ClientControlMessage.BolusPrepare(command.guid)
                 is ClientControlActionDispatcher.Command.BolusCommit    -> ClientControlMessage.BolusCommit(command.bolusId, command.asAdvisor, command.correctionU)
                 is ClientControlActionDispatcher.Command.WizardPrepare  -> with(command.inputs) {

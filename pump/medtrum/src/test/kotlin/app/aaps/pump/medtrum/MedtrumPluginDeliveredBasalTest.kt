@@ -26,7 +26,7 @@ class MedtrumPluginDeliveredBasalTest : MedtrumTestBase() {
     fun preparePlugin() {
         plugin = MedtrumPlugin(
             aapsLogger, rh, preferences, commandQueue, rxBus, context, dateUtil, medtrumPump, temporaryBasalStorage,
-            pumpEnactResultProvider, protectionCheck, blePreCheck, notificationManager
+            pumpEnactResultProvider, protectionCheck, blePreCheck, notificationManager, ch
         )
     }
 

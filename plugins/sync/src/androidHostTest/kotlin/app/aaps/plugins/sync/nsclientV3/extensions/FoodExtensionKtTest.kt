@@ -33,4 +33,13 @@ internal class FoodExtensionKtTest {
         assertThat(food.contentEqualsTo(food2)).isTrue()
         assertThat(food.ids.contentEqualsTo(food2.ids)).isTrue()
     }
+
+    /** The Nightscout food editor, and a change from AAPS, write "" for no category. */
+    @Test
+    fun anEmptyCategoryIsNoCategory() {
+        val food = NSFood(date = 0L, identifier = "f1", isValid = true, name = "AAA", category = "", subCategory = " ", portion = 10.0, carbs = 5, unit = "g").toFood()
+
+        assertThat(food.category).isNull()
+        assertThat(food.subCategory).isNull()
+    }
 }

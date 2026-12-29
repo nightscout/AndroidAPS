@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.overview.graph.BgInfoData
 import app.aaps.core.interfaces.overview.graph.BgRange
@@ -85,5 +86,21 @@ class DialogStatusBarTest {
 
         compose.onNodeWithContentDescription("Glucose: 12.4, stable, delta +0.1, 1 min ago", useUnmergedTree = true)
             .assertIsDisplayed()
+    }
+
+    /** No place for the carbs for later apart here: they follow COB, with their unit (it was "12 g(50)"). */
+    @Test
+    fun cobShowsTheCarbsForLaterWithTheirUnit() {
+        compose.setContent {
+            MaterialTheme {
+                DialogStatusBar(
+                    bgInfo = BgInfoUiState(bgInfo = bg(isOutdated = false, range = BgRange.IN_RANGE), timeAgoText = "1 min ago"),
+                    iob = IobUiState(),
+                    cob = CobUiState(text = "12 g", futureCarbs = 50)
+                )
+            }
+        }
+
+        compose.onNodeWithText("12 g (50 g)", useUnmergedTree = true).assertIsDisplayed()
     }
 }

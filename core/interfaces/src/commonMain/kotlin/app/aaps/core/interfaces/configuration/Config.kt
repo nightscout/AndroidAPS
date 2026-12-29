@@ -82,11 +82,19 @@ enum class ExternalOptions(val filename: String) {
     // Advisory tier — resolves to the ALERT-severity cause of the same condition, a plain user-clearable alarm.
     EMULATE_CARELEVO_LOW_BATTERY_ALERT("emulate_carelevo_low_battery_alert"),
     EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
+    // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
+    // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
+    FULL_SYNC_ALL("full_sync_all"),
 }
 
 @Suppress("PropertyName")
 interface Config {
 
+    /**
+     * The oldest supported Nightscout, as `NsVersion.parse` gives it. An older one gets a notice, and the sync goes on.
+     * 15.0.9 is needed for food: before it, the food editor of Nightscout saved no `srvModified`, so a change made
+     * there did not reach AAPS, and the editor still showed foods that AAPS had removed (#5675).
+     */
     val SUPPORTED_NS_VERSION: Int
     val APS: Boolean
     val AAPSCLIENT: Boolean // aapsclient || aapsclient2 || aapsclient3
@@ -193,6 +201,15 @@ interface Config {
     fun isEngineeringModeOrRelease(): Boolean
     fun isEngineeringMode(): Boolean
     fun isEnabled(option: ExternalOptions): Boolean
+
+    /**
+     * Whether the marker file of [option] is in the extra folder now. The file is then deleted, so the option works
+     * for one use only. If it cannot be deleted it stays, and the next call finds it again.
+     *
+     * Unlike [isEnabled] it looks at the folder on every call, so a file put there while the app runs is found.
+     * On Android that is slow (the Storage Access Framework): do not call it on the main thread.
+     */
+    fun useOnce(option: ExternalOptions): Boolean
 }
 
 /**

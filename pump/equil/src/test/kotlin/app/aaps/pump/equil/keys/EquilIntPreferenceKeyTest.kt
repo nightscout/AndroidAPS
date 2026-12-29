@@ -18,14 +18,13 @@ class EquilIntPreferenceKeyTest : TestBase() {
     }
 
     @Test
-    fun `bolus speed defaults to the standard 1_5 U per min and offers only tested speeds`() {
+    fun `bolus speed defaults to the standard 1_5 U per min and offers nothing faster than 3 U per min (#5869)`() {
         val speed = EquilIntPreferenceKey.EquilBolusSpeed
         assertEquals("key_equil_bolus_speed", speed.key)
         // Seconds per unit. 40 = 1.5 U/min, the speed AAPS always used.
         assertEquals(40, speed.defaultValue)
-        assertEquals(setOf(40, 20, 10, 5), speed.entries.keys)
-        // 5 s/U = 12 U/min is the fastest tested on a real pump; 30 U/min was refused.
-        assertEquals(5, speed.min)
+        assertEquals(setOf(40, 20), speed.entries.keys)
+        assertEquals(20, speed.min)
         assertEquals(40, speed.max)
     }
 

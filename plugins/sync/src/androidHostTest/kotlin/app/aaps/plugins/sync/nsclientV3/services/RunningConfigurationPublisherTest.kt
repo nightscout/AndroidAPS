@@ -55,8 +55,8 @@ import org.mockito.kotlin.whenever
  * What the master writes into the cold running-config doc.
  *
  * The client-control switch used to be rewritten here (published as off while the WebSocket was
- * off). Hardened mode keeps the WebSocket on while the switch is on, so the switch now travels as it
- * is, like every other cold key, and the client applies the same rule to it as the master.
+ * off). The master keeps the WebSocket on while the switch is on, so the switch now travels as it
+ * is, like every other cold key.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunningConfigurationPublisherTest {
@@ -67,7 +67,7 @@ class RunningConfigurationPublisherTest {
     private val authorizedRepository = mock<AuthorizedClientsRepository>()
 
     private val syncedPrefs = buildJsonObject {
-        put(BooleanKey.HardenedMode.key, "true")
+        put(BooleanKey.AllowClientControl.key, "true")
         put(BooleanKey.GeneralSimpleMode.key, "false")
     }
 
@@ -102,8 +102,10 @@ class RunningConfigurationPublisherTest {
         return Json.parseToJsonElement(text).jsonObject[MasterDocVerifier.RUNNING_CONFIG]!!.jsonObject
     }
 
-    private fun publisher(): RunningConfigurationPublisher {
+    /** [websocketNeeded] false is the start-time publish path: there is no WebSocket connect to wait for. */
+    private fun publisher(websocketNeeded: Boolean = false): RunningConfigurationPublisher {
         val plugin = mock<NSClientV3Plugin>()
+        whenever(plugin.websocketNeeded).thenReturn(websocketNeeded)
         whenever(plugin.nsAndroidClient).thenReturn(nsAndroidClient)
         whenever(plugin.wsConnectedFlow).thenReturn(MutableStateFlow(false))
         val keys = mock<RunningConfigurationKeys>()
@@ -122,8 +124,7 @@ class RunningConfigurationPublisherTest {
 
     @Test
     fun `the switch travels as stored and the roster lists only active clients`() = runTest {
-        // WebSocket off: the start-time publish path, the one that used to rewrite the switch to off.
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(false)
+        // No WebSocket (the publisher default): the start-time publish path, the one that used to rewrite the switch to off.
         whenever(runningConfiguration.configuration()).thenReturn(buildJsonObject { put("syncedPrefs", syncedPrefs) })
         whenever(runningConfiguration.hotConfiguration()).thenReturn(JsonObject(emptyMap()))
         whenever(authorizedRepository.observe()).thenReturn(emptyFlow())
@@ -155,7 +156,6 @@ class RunningConfigurationPublisherTest {
      */
     @Test
     fun `both docs are signed and each one later than the one before`() = runTest {
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(false)
         whenever(runningConfiguration.configuration()).thenReturn(buildJsonObject { put("syncedPrefs", syncedPrefs) })
         val scene = buildJsonObject { put("sceneId", "scene-1") }
         whenever(runningConfiguration.hotConfiguration()).thenReturn(buildJsonObject { put("activeScene", scene) })
@@ -180,11 +180,26 @@ class RunningConfigurationPublisherTest {
     private fun response(code: Int) =
         CreateUpdateResponse(response = code, identifier = null, isDeduplication = false, deduplicatedIdentifier = null, lastModified = null, errorResponse = null)
 
-    /** WebSocket off, so start() publishes at once. */
+    /** Used with the default [publisher]: no WebSocket, so start() publishes at once. */
     private fun stubPollMode() {
-        whenever(preferences.get(BooleanKey.NsClient3UseWs)).thenReturn(false)
         whenever(runningConfiguration.hotConfiguration()).thenReturn(JsonObject(emptyMap()))
         whenever(authorizedRepository.observe()).thenReturn(emptyFlow())
+    }
+
+    /** With a WebSocket the connect owns the first publish, so nothing goes out at start while it is not connected. */
+    @Test
+    fun `with a websocket nothing is published at start before it connects`() = runTest {
+        stubPollMode()
+        whenever(authorizedRepository.current(any())).thenReturn(emptyList())
+        whenever(runningConfiguration.configuration()).thenReturn(buildJsonObject { put("syncedPrefs", syncedPrefs) })
+        whenever(nsAndroidClient.updateSettings(any(), any())).thenReturn(response(200))
+        val sut = publisher(websocketNeeded = true)
+
+        sut.start(backgroundScope)
+        runCurrent()
+        sut.stop()
+
+        verify(nsAndroidClient, never()).updateSettings(any(), any())
     }
 
     @Test

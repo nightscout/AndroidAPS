@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -69,13 +70,41 @@ class ExpandableRowHeaderTest {
         compose.onNodeWithText(changeLabel).assertDoesNotExist()
     }
 
+    /**
+     * When the label and the value do not fit beside the button on one line, the button moves under them.
+     * Squeezed beside it, a label broke before its colon and a value between its number and its unit.
+     */
+    @Test
+    fun withBigFontTheButtonMovesUnderTheTexts() {
+        setHeader(width = 300.dp)
+        val label = compose.onNodeWithText(percentageLabel).getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText(VALUE).getUnclippedBoundsInRoot()
+        val change = compose.onNodeWithText(changeLabel).getUnclippedBoundsInRoot()
+        // Label and value on one line, the button under them
+        assertThat(value.top).isLessThan(label.bottom)
+        assertThat(change.top).isAtLeast(label.bottom)
+        assertThat(compose.onNodeWithText(percentageLabel).textLineCount()).isEqualTo(1)
+        assertThat(compose.onNodeWithText(VALUE).textLineCount()).isEqualTo(1)
+        compose.onNodeWithText(changeLabel).assertIsDisplayed()
+    }
+
     /** In a plain Row the value was squeezed next to the label until it wrapped one letter per line. */
     @Test
     fun withBigFontValueMovesToTheNextLineInOnePiece() {
+        // So narrow that even the whole width cannot hold the label and the value on one line
+        setHeader(width = 160.dp)
+        val label = compose.onNodeWithText(percentageLabel).getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText(VALUE).getUnclippedBoundsInRoot()
+        assertThat(value.top).isAtLeast(label.bottom)
+        assertThat(compose.onNodeWithText(VALUE).textLineCount()).isEqualTo(1)
+        compose.onNodeWithText(changeLabel).assertIsDisplayed()
+    }
+
+    private fun setHeader(width: Dp) {
         compose.setContent {
             MaterialTheme {
                 WithFontScale(BIG_FONT_SCALE) {
-                    Box(Modifier.width(300.dp)) {
+                    Box(Modifier.width(width)) {
                         ExpandableRowHeader(label = LABEL, expanded = false, onExpand = {}) {
                             Text(VALUE)
                         }
@@ -83,11 +112,6 @@ class ExpandableRowHeaderTest {
                 }
             }
         }
-        val label = compose.onNodeWithText(percentageLabel).getUnclippedBoundsInRoot()
-        val value = compose.onNodeWithText(VALUE).getUnclippedBoundsInRoot()
-        assertThat(value.top).isAtLeast(label.bottom)
-        assertThat(compose.onNodeWithText(VALUE).textLineCount()).isEqualTo(1)
-        compose.onNodeWithText(changeLabel).assertIsDisplayed()
     }
 
     private companion object {

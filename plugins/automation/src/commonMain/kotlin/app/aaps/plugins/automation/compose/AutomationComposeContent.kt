@@ -447,6 +447,10 @@ class AutomationComposeContent(
                 holder.removeAction(index)
                 actionTick++
             },
+            onMoveAction = { from, to ->
+                holder.moveAction(from, to)
+                actionTick++
+            },
             onActionChanged = {
                 holder.onWorkingEventChanged()
                 actionTick++

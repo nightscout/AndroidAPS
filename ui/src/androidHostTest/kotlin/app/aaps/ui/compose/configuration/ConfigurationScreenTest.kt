@@ -6,13 +6,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTouchInput
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.ui.compose.ConfigPluginUiModel
 import app.aaps.core.ui.compose.navigation.NavigationRequest
@@ -32,12 +31,12 @@ import app.aaps.core.ui.R as CoreUiR
 import app.aaps.ui.R as UiR
 
 /**
- * The rows of [ConfigurationScreen]: the enabled plugins are chips that open the plugin, and the rest
- * of the row opens the category, where the plugins are switched.
+ * The categories of [ConfigurationScreen]: the line of an enabled plugin opens the plugin, and the ⇄
+ * button opens the category, where the plugins are switched.
  *
- * Each chip is matched together with its click action, so a chip that a screen reader could not reach
- * on its own - one merged into its row - fails here instead of passing on its text. Every label is read
- * from the real resources, so a change of wording cannot make a test lie.
+ * Each line and button is matched together with its click action, so a button that a screen reader
+ * could not reach on its own - one merged into its line - fails here instead of passing on its text.
+ * Every label is read from the real resources, so a change of wording cannot make a test lie.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -103,8 +102,12 @@ class ConfigurationScreenTest {
         it.config.getOrNull(SemanticsActions.OnClick)?.label == label
     }
 
+    /** The label of the ⇄ button of a category, e.g. "Change Pump". */
+    private fun changeButton(categoryName: Int) =
+        hasContentDescription(context.getString(UiR.string.configuration_change_plugins, context.getString(categoryName))) and hasClickAction()
+
     @Test
-    fun aPluginWithAScreenIsAChipThatOpensTheScreen() {
+    fun aPluginWithAScreenOpensTheScreen() {
         show(category(PluginType.PUMP, listOf(plugin("Omnipod Dash", screen = true, settings = true), plugin("Virtual pump", enabled = false, screen = true))))
 
         compose.onNode(hasText("Omnipod Dash") and hasClickAction())
@@ -112,12 +115,12 @@ class ConfigurationScreenTest {
             .performClick()
 
         assertThat(requests).containsExactly(NavigationRequest.Plugin("Omnipod DashPlugin"))
-        // Only enabled plugins are on the row.
+        // Only enabled plugins are listed.
         compose.onAllNodes(hasText("Virtual pump")).assertCountEquals(0)
     }
 
     @Test
-    fun aPluginWithOnlySettingsIsAChipThatOpensTheSettings() {
+    fun aPluginWithOnlySettingsOpensTheSettings() {
         show(category(PluginType.SENSITIVITY, listOf(plugin("Sensitivity Oref1", settings = true))))
 
         compose.onNode(hasText("Sensitivity Oref1") and hasClickAction())
@@ -128,49 +131,62 @@ class ConfigurationScreenTest {
     }
 
     /**
-     * The chip is not part of the row: the row is read as the category alone, and says that it
-     * changes the plugin.
-     *
-     * The row is not tapped in its middle, because the chip is there and would take the tap. It is
-     * activated the way a screen reader does it, and tapped beside the chip, at the left edge.
+     * The button is not part of the plugin's line: a screen reader reaches it on its own, and it names
+     * the category, so the buttons of the list do not all say the same.
      */
     @Test
-    fun theRowChangesThePluginAndDoesNotCarryTheChip() {
+    fun theButtonChangesThePluginsAndIsNotPartOfTheLine() {
         show(category(PluginType.PUMP, listOf(plugin("Omnipod Dash", screen = true))))
         val pump = context.getString(CoreUiR.string.configbuilder_pump)
-        val row = compose.onNode(hasText(pump) and hasClickAction())
 
-        row.assert(hasClickLabel(change)).assert(!hasText("Omnipod Dash"))
-        row.performSemanticsAction(SemanticsActions.OnClick)
-        row.performTouchInput { click(percentOffset(x = 0.05f, y = 0.5f)) }
-
-        assertThat(requests).containsExactly(
-            NavigationRequest.PluginCategory(PluginType.PUMP),
-            NavigationRequest.PluginCategory(PluginType.PUMP)
-        )
-    }
-
-    /** Nothing to open, so no chip: the name is plain text, and a tap on it changes the plugin like the rest of the row. */
-    @Test
-    fun aPluginWithNeitherIsPlainTextOnTheRow() {
-        show(category(PluginType.PUMP, listOf(plugin("MDI"))))
-
-        compose.onNode(hasText("MDI") and hasClickAction())
-            .assert(hasClickLabel(change))
+        // The line is read with its category.
+        compose.onNode(hasText("Omnipod Dash") and hasClickAction()).assert(hasText(pump))
+        compose.onNode(changeButton(CoreUiR.string.configbuilder_pump))
+            .assert(!hasText("Omnipod Dash"))
             .performClick()
 
         assertThat(requests).containsExactly(NavigationRequest.PluginCategory(PluginType.PUMP))
     }
 
+    /** Nothing to open: the line takes no tap, and the plugins can still be changed with the button. */
     @Test
-    fun threePluginsAreShownAndTheRestOpenTheCategory() {
+    fun aPluginWithNeitherTakesNoTap() {
+        show(category(PluginType.PUMP, listOf(plugin("MDI"))))
+
+        compose.onNode(hasText("MDI")).assert(hasNoClickAction())
+        compose.onNode(changeButton(CoreUiR.string.configbuilder_pump)).performClick()
+
+        assertThat(requests).containsExactly(NavigationRequest.PluginCategory(PluginType.PUMP))
+    }
+
+    /** With no plugin enabled, changing is the only thing to do, so the line does it too. */
+    @Test
+    fun anEmptyCategoryIsChangedFromItsLine() {
+        show(category(PluginType.GENERAL, listOf(plugin("Automation", enabled = false, screen = true))))
+
+        compose.onNode(hasText(context.getString(UiR.string.configuration_no_plugin)) and hasClickAction())
+            .assert(hasClickLabel(change))
+            .performClick()
+
+        assertThat(requests).containsExactly(NavigationRequest.PluginCategory(PluginType.GENERAL))
+    }
+
+    @Test
+    fun threePluginsAreListedAndTheRestOpenTheCategory() {
         show(category(PluginType.SYNC, listOf("NSClient", "Wear OS", "xDrip+", "Garmin", "Tidepool").map { plugin(it, screen = true) }))
 
         compose.onAllNodes(hasText("Garmin")).assertCountEquals(0)
         compose.onAllNodes(hasText("Tidepool")).assertCountEquals(0)
+        // A further plugin has its own line, which opens it.
+        compose.onNode(hasText("Wear OS") and hasClickAction()).performClick()
         compose.onNode(hasText(context.getString(UiR.string.configuration_more_plugins, 2)) and hasClickAction())
             .performClick()
+        // One button for the category, not one for each plugin.
+        compose.onAllNodes(changeButton(CoreUiR.string.configbuilder_sync)).assertCountEquals(1)
 
-        assertThat(requests).containsExactly(NavigationRequest.PluginCategory(PluginType.SYNC))
+        assertThat(requests).containsExactly(
+            NavigationRequest.Plugin("Wear OSPlugin"),
+            NavigationRequest.PluginCategory(PluginType.SYNC)
+        ).inOrder()
     }
 }

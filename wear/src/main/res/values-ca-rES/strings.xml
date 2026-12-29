@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Escena sol·licitada</string>
     <string name="scene_end">Finalitzar</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Ometre</string>
-    <string name="action_treatment_confirmation">Tractament sol·licitat</string>
-    <string name="action_bolus_confirmation">Bolus sol·licitat</string>
-    <string name="action_wizard_confirmation">Càlcul sol·licitat</string>
-    <string name="action_fill_confirmation">Encebament sol·licitat</string>
-    <string name="action_ecarb_confirmation">Carbohidrats sol·licitats</string>
-    <string name="action_profile_switch_confirmation">Canvi de perfil sol·licitat</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Objectiu [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Baix [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Alt [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Activitat (esport)</string>
     <string name="temp_target_manual">Manual</string>
     <string name="temp_target_cancel">Cancel·lar</string>
+    <string name="temp_target_custom">Objectiu temporal personalitzat</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Predefinits</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Objectiu: %1$s %2$s</string>
     <string name="tile_none">Cap</string>
     <string name="tile_no_config">Cap configuració disponible</string>
     <string name="wear_control_not_enabled">Controls des del rellotge desactivats</string>
@@ -254,6 +252,16 @@
     <string name="complication_bg_graph">Gràfic glucèmia</string>
     <string name="complication_cwf_image">Watchface personalitzat</string>
     <string name="complication_cwf_ambient_bg">Watchface personalitzat: glucèmia en mode ambient</string>
+    <string name="complication_glucose_circle">Cercle de glucèmia</string>
+    <string name="complication_glucose_circle_ambient">Cercle de glucèmia: glucèmia en mode ambient</string>
+    <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">fa %1$s</string>
+    <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
+    <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
+    <string name="insulin_now_mode_duration_left" comment="Read by a screen reader on the overview watchface, while the loop does not run: the mode and the time left. %1$s = the mode, for example Pump suspended, %2$s = the time left with its unit, for example 1 h 20 min. Example: Pump suspended 1 h 20 min">%1$s %2$s</string>
+    <string name="insulin_now_adds" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0% +0.40 U">El llaç afegeix insulina: %1$s</string>
+    <string name="insulin_now_removes" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 0%">El llaç treu insulina: %1$s</string>
+    <string name="insulin_now_no_change" comment="Read by a screen reader on the overview watchface. %1$s = the insulin-now line, for example 100%">Cap canvi en la insulina: %1$s</string>
+    <string name="complication_insulin_now">Insulina ara</string>
     <string name="complication_cwf_ambient_status">Watchface personalitzat: estat en mode ambient</string>
     <string name="complication_cwf_ambient_cob_iob" comment="%1$s=carbs on board, unit included, for example 12g. %2$s=insulin on board, unit included, for example 1.19U. Shown on one line in ambient mode.">%1$s   %2$s</string>
     <string name="complication_cwf_lower">Watchface personalitzat: fons</string>
@@ -271,6 +279,8 @@
     <string name="complication_iob_icon">Icona IoB</string>
     <string name="complication_iob_detailed">IoB detallat</string>
     <string name="complication_uploader_phone_battery">Bateria uploader/telèfon</string>
+    <string name="complication_reservoir">Reservori</string>
+    <string name="complication_reservoir_description" comment="%1$s=insulin left in the pump, with its unit. Example: 142U">Reservori %1$s</string>
     <string name="running_mode_resume">Reprendre llaç</string>
     <string name="running_mode_reconnect">Reconnectar bomba</string>
     <string name="label_running_mode_title">Mode de funcionament</string>
@@ -284,6 +294,7 @@
     <string name="title_activity_disconnect_pump">Desconnectar bomba</string>
     <string name="title_activity_suspend_loop">Suspendre el llaç</string>
     <string name="wizard_carbs_short" comment="%1$d=grams. Example: 30 g">%1$d g</string>
+    <string name="carbs_later_amount" comment="On the Overview watchface, in the place of the COB name: carbs entered for a later time, not counted in COB yet. %1$s=the amount with its unit. Example: 45 g later">%1$s més tard</string>
     <string name="wizard_carbs_type">Tipus d\'àpat</string>
     <string name="wizard_carbs_type_bread">Pa</string>
     <string name="wizard_carbs_type_cake">Pastís</string>
@@ -310,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Enviat</string>
     <string name="contacting_master">Contactant amb el telèfon principal…</string>
+    <string name="waiting_for_phone">Esperant el telèfon…</string>
     <string name="contacting_master_unknown">Estat desconegut — comproveu el telèfon</string>
+    <string name="phone_no_answer">El telèfon no ha respost. No s\'ha fet res. Comproveu la connexió amb el telèfon.</string>
+    <string name="phone_send_failed_request">Sense connexió amb el telèfon. No s\'ha fet res.</string>
+    <string name="phone_send_failed_confirm">No s\'ha enviat al telèfon. Comproveu el telèfon abans de tornar-ho a provar.</string>
     <string name="tile_settings">Configuració del mosaic</string>
     <string name="loop_status_error">No s\'ha pogut carregar l\'estat</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

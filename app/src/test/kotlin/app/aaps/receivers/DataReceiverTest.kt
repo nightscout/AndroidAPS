@@ -11,17 +11,18 @@ import androidx.work.WorkManager
 import app.aaps.core.interfaces.receivers.Intents
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.utils.receivers.DataInbox
+import app.aaps.core.utils.receivers.Inbox
 import app.aaps.plugins.source.AidexPlugin
 import app.aaps.plugins.source.DexcomInbox
 import app.aaps.plugins.source.GlimpPlugin
-import app.aaps.plugins.source.MM640gPlugin
-import app.aaps.plugins.source.PatchedSiAppPlugin
-import app.aaps.plugins.source.PatchedSinoAppPlugin
-import app.aaps.plugins.source.PoctechPlugin
-import app.aaps.plugins.source.SyaiPlugin
+import app.aaps.plugins.source.MM640gInbox
+import app.aaps.plugins.source.PatchedSiAppInbox
+import app.aaps.plugins.source.PatchedSinoAppInbox
+import app.aaps.plugins.source.PoctechInbox
+import app.aaps.plugins.source.SyaiInbox
 import app.aaps.plugins.source.TomatoPlugin
 import app.aaps.plugins.source.XdripInbox
-import app.aaps.plugins.source.instara.InstaraPlugin
+import app.aaps.plugins.source.instara.InstaraInbox
 import app.aaps.plugins.sync.smsCommunicator.SmsInbox
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -107,6 +108,15 @@ class DataReceiverTest : TestBase() {
         verify(dataInbox).putAndEnqueue(eq(DexcomInbox), eq(bundle))
     }
 
+    /** These apps send a JSON text of any length, and WorkManager refuses more than 10 KB of inline data. */
+    @ParameterizedTest(name = "{0} routes to an inbox")
+    @MethodSource("inboxRoutes")
+    fun `source with a JSON text routes to its inbox`(action: String, slot: Inbox<Bundle>) {
+        dataReceiver.processIntent(context, createIntent(action))
+        verify(dataInbox).putAndEnqueue(eq(slot), eq(bundle))
+        verify(workManager, never()).enqueueUniqueWork(any(), any(), any<OneTimeWorkRequest>())
+    }
+
     // ---- Inline-Data worker routing ----
 
     @ParameterizedTest(name = "{0} routes to {1}")
@@ -117,7 +127,7 @@ class DataReceiverTest : TestBase() {
 
     @Test
     fun `inline source action does not touch the inbox`() {
-        dataReceiver.processIntent(context, createIntent(Intents.POCTECH_BG))
+        dataReceiver.processIntent(context, createIntent(Intents.GLIMP_BG))
         verify(dataInbox, never()).putAndEnqueue(any(), any())
     }
 
@@ -147,17 +157,22 @@ class DataReceiverTest : TestBase() {
     companion object {
 
         @JvmStatic
+        fun inboxRoutes(): List<Arguments> = listOf(
+            Arguments.of(Intents.POCTECH_BG, PoctechInbox),
+            Arguments.of(Intents.NS_EMULATOR, MM640gInbox),
+            Arguments.of(Intents.OTTAI_APP, SyaiInbox),
+            Arguments.of(Intents.OTTAI_APP_CN, SyaiInbox),
+            Arguments.of(Intents.SYAI_APP, SyaiInbox),
+            Arguments.of(Intents.SI_APP, PatchedSiAppInbox),
+            Arguments.of(Intents.SIB_APP, PatchedSiAppInbox),
+            Arguments.of(Intents.SINO_APP, PatchedSinoAppInbox),
+            Arguments.of(Intents.INSTARA_APP, InstaraInbox),
+        )
+
+        @JvmStatic
         fun inlineRoutes(): List<Arguments> = listOf(
-            Arguments.of(Intents.POCTECH_BG, PoctechPlugin.PoctechWorker::class.java),
             Arguments.of(Intents.GLIMP_BG, GlimpPlugin.GlimpWorker::class.java),
             Arguments.of(Intents.TOMATO_BG, TomatoPlugin.TomatoWorker::class.java),
-            Arguments.of(Intents.NS_EMULATOR, MM640gPlugin.MM640gWorker::class.java),
-            Arguments.of(Intents.OTTAI_APP, SyaiPlugin.SyaiWorker::class.java),
-            Arguments.of(Intents.OTTAI_APP_CN, SyaiPlugin.SyaiWorker::class.java),
-            Arguments.of(Intents.SYAI_APP, SyaiPlugin.SyaiWorker::class.java),
-            Arguments.of(Intents.SI_APP, PatchedSiAppPlugin.PatchedSiAppWorker::class.java),
-            Arguments.of(Intents.SINO_APP, PatchedSinoAppPlugin.PatchedSinoAppWorker::class.java),
-            Arguments.of(Intents.INSTARA_APP, InstaraPlugin.InstaraWorker::class.java),
             Arguments.of(Intents.AIDEX_NEW_BG_ESTIMATE, AidexPlugin.AidexWorker::class.java),
         )
     }

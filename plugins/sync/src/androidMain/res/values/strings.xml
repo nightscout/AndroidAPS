@@ -7,15 +7,13 @@
     <string name="blocked_by_charging">Blocked by charging options</string>
     <string name="blocked_by_connectivity">Blocked by connectivity options</string>
     <string name="no_connectivity">No connectivity</string>
-    <string name="unsupported_ns_version">Unsupported version of Nightscout</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s is not supported. Update Nightscout to %2$s or newer.</string>
 
     <!-- AAPSClient -->
 
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Authorized clients</string>
     <string name="authorized_clients_add">Add client</string>
-    <string name="authorized_clients_comm_switch_title">Allow client control</string>
-    <string name="authorized_clients_comm_switch_summary">Let paired clients send signed commands over Nightscout. Turn off to stop communication without removing them.</string>
     <string name="authorized_clients_state_active">Active</string>
     <string name="authorized_clients_state_pending">Pending</string>
     <string name="authorized_clients_last_seen">Last seen %1$s</string>
@@ -83,6 +81,7 @@
     <string name="pair_with_master_error_expired">This pairing has expired. Generate a new PIN on the master.</string>
     <string name="pair_with_master_error_network">Cannot reach Nightscout. Check the connection and try again.</string>
     <string name="pair_with_master_error_secret_store">The pairing secret could not be stored, so pairing was cancelled. Nothing was changed. Try again, and if it keeps failing, restart the app.</string>
+    <string name="pair_with_master_error_token">Nightscout does not accept the token of this phone, or it may only read. A PIN cannot repair this. On the master, add this phone with a QR code and scan it here, or enter a working token in the NSClient settings.</string>
     <string name="pair_with_master_retry">Try again</string>
     <string name="pair_with_master_already_paired_title">Already paired</string>
     <string name="pair_with_master_already_paired_master">Currently paired with master %1$s. Unpair first to enter a new PIN.</string>
@@ -112,7 +111,11 @@
     <string name="client_setup_done_ns_only">Nightscout is set up. To control the master from this phone, pair it too.</string>
 
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS now uses Nightscout in a new way. This phone only uploads to Nightscout. It no longer takes treatments, temp targets or profile changes that were entered in Nightscout or by other apps. To make changes from another phone, use AAPSClient with client control (NSClient settings → Remote control → Allow client control). Full synchronization takes only the data that AAPS wrote.</string>
+    <string name="nsclient_sync_changed_client">AAPS now uses Nightscout in a new way. Changes made in this app reach the master only through client control. Pair this phone with the master (Manage → Pair with master), and switch on Allow client control on the master.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS no longer recognises this device. Open Manage sheet → Pair with master to re-pair.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout does not accept the token of this phone, or it may only read. On the master, add this phone again with a QR code. Here, open Manage sheet → Pair with master, unpair if the phone is still paired, and scan the code. Or enter a working token in the NSClient settings.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -122,8 +125,8 @@
     <string name="clear_log">Clear log</string>
     <string name="full_sync">Full synchronization</string>
     <string name="full_sync_comment">Full synchronization? It may take many hours and until it finishes you will not see new data in NS.</string>
-    <string name="ns_sync_options">Synchronization</string>
     <string name="ns_alarm_options">Alarm options</string>
+    <string name="ns_alarms_need_websocket">Works only when client control is on or Nightscout is the BG source. Only then does the phone keep a WebSocket connection to Nightscout.</string>
     <string name="ns_remote_control_options">Remote control</string>
 
     <!-- Tidepool -->
@@ -181,12 +184,19 @@
     <string name="wear_action_tempt_min_bg_error">Min-BG out of range!</string>
     <string name="wear_action_tempt_max_bg_error">Max-BG out of range!</string>
     <string name="wear_action_tempt_range_error">Invalid range: Low target (%1$s) cannot be greater than High target (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">This temp target preset is no longer on the phone.</string>
     <string name="wear_wizard_settings_summary">Calculations included in the Wizard result:</string>
     <string name="wear_general_settings">General Settings</string>
     <string name="wear_custom_watchface_settings">Custom Watchface Settings</string>
     <string name="wear_custom_watchface">Custom Watchface: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installing…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">The watch shows the Complications watchface. Select Custom watchface to see %1$s on the watch.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">On the watch</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Update AAPS on the watch to use this watchface</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Use on watch</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">The watchface you load below. Pick a design from the community or make your own. Not changeable on the watch.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">All your data at a glance: BG graph, glucose, IOB, COB, basal and more in AAPS complication slots.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Simple and easy to read, like the AAPS overview: the BG circle, IOB, COB and what the loop does with insulin.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">The watch shows the %1$s. Select Custom watchface to see %2$s on the watch.</string>
     <string name="wear_pushed_watchface_confirm_title">Change the watchface on the watch?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s will replace the %2$s on the watch.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s will replace the %2$s on the watch. Complications you changed in the watch face editor go back to the defaults.</string>

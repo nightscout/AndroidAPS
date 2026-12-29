@@ -354,6 +354,7 @@ fun ProfileManagementScreen(
                                     pumpIncompatible = pumpIncompatible,
                                     activeProfileSwitch = if (isActive) uiState.activeProfileSwitch else null,
                                     nextProfileName = if (isActive) uiState.nextProfileName else null,
+                                    temporarySwitch = if (isActive) uiState.temporarySwitch else null,
                                     formatBasalSum = viewModel::formatBasalSum,
                                     // While sorting, the card carries the move buttons instead: a tap
                                     // that re-centres and a long-press that re-enters the mode would

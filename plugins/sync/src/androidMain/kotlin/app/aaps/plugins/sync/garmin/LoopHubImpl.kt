@@ -91,8 +91,9 @@ class LoopHubImpl(
     /** Returns true if the current profile is set of a limited amount of time. */
     override val isTemporaryProfile: Boolean
         get() {
-            val ps = runBlocking { persistenceLayer.getEffectiveProfileSwitchActiveAt(clock.millis()) }
-            return ps != null && ps.originalDuration > 0
+            // The duration is the requested switch's: the effective one has none
+            val ps = runBlocking { persistenceLayer.getProfileSwitchActiveAt(clock.millis()) }
+            return ps != null && ps.duration > 0
         }
 
     /** Returns the factor by which the basal rate is currently raised (> 1) or lowered (< 1). */
@@ -160,14 +161,19 @@ class LoopHubImpl(
         }
     }
 
-    /** Stores hear rate readings that a taken and averaged of the given interval. */
+    /**
+     * Stores the average heart rate of the given interval.
+     *
+     * [HR.timestamp] is the end of the interval. The heart rate trigger only looks at rows that
+     * end in the last few minutes, so the start time here made it miss them. See issue #5731.
+     */
     override fun storeHeartRate(
         samplingStart: Instant, samplingEnd: Instant,
         avgHeartRate: Int,
         device: String?
     ) {
         val hr = HR(
-            timestamp = samplingStart.toEpochMilli(),
+            timestamp = samplingEnd.toEpochMilli(),
             duration = samplingEnd.toEpochMilli() - samplingStart.toEpochMilli(),
             dateCreated = clock.millis(),
             beatsPerMinute = avgHeartRate.toDouble(),

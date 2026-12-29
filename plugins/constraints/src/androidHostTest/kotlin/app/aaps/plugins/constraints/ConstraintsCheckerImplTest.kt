@@ -21,6 +21,7 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
+import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.implementation.pump.PumpWithConcentrationImpl
 import app.aaps.plugins.aps.openAPSAMA.DetermineBasalAMA
 import app.aaps.plugins.aps.openAPSAMA.OpenAPSAMAPlugin
@@ -124,7 +125,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
         // objectives only read it for display.
         val durationText = PlainDurationText()
         val objectives = listOf(
-            Objective0(preferences, text, durationText, dateUtil, activePlugin, virtualPumpPlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
+            Objective0(preferences, text, durationText, dateUtil, activePlugin, persistenceLayer, loop, iobCobCalculator, passwordCheck),
             Objective1(preferences, text, durationText, dateUtil),
             Objective2(preferences, text, durationText, dateUtil),
             Objective3(preferences, text, durationText, dateUtil),
@@ -142,7 +143,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
                 aapsLogger, rxBus, constraintChecker, text, profileFunction, profileUtil, config, activePlugin, iobCobCalculator,
                 hardLimits, preferences, dateUtil, processedTbrEbData, persistenceLayer, smbGlucoseStatusProvider, tddCalculator, bgQualityCheck,
                 notificationManager, determineBasalSMB, profiler, GlucoseStatusCalculatorSMB(aapsLogger, iobCobCalculator, dateUtil, decimalFormatter, deltaCalculator), { apsResultProvider() }, ch,
-                fabricPrivacy
+                fabricPrivacy, smbSwitch
             )
         openAPSAMAPlugin =
             OpenAPSAMAPlugin(
@@ -225,7 +226,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
         whenever(preferences.get(BooleanKey.ApsUseSmb)).thenReturn(false)
         whenever(loop.runningMode()).thenReturn(RM.Mode.OPEN_LOOP)
 //        whenever(constraintChecker.isClosedLoopAllowed()).thenReturn(ConstraintObject(true))
-        val c = constraintChecker.isSMBModeEnabled()
+        val c = constraintChecker.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
         assertThat(c.reasonList).hasSize(3) // 2x Safety & Objectives
         assertThat(c.mostLimitedReasonList).hasSize(3) // 2x Safety & Objectives
         assertThat(c.value()).isFalse()

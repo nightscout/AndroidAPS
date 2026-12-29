@@ -25,6 +25,11 @@
     <string name="automation_category_scenes">Scény</string>
     <string name="action_run_scene">Spustiť scénu</string>
     <string name="action_run_scene_short">Spustiť scénu: %1$s</string>
+    <string name="action_stop_scene">Zastaviť scénu</string>
+    <string name="action_stop_scene_short">Zastaviť scénu: %1$s</string>
+    <string name="action_scene_not_running">Scéna nie je spustená</string>
+    <string name="precondition_scene_running_name">Scéna je spustená</string>
+    <string name="precondition_scene_running" comment="%1$s=name of the scene. Shown as a precondition. Example: Scene Driving is running">Scéna %1$s je spustená</string>
     <string name="action_enable_scene">Povoliť scénu</string>
     <string name="action_enable_scene_short">Povoliť scénu: %1$s</string>
     <string name="action_disable_scene">Zakázať scénu</string>
@@ -126,6 +131,7 @@
     <string name="taskname">Názov úlohy</string>
     <string name="edit_short">UPRAVIŤ</string>
     <string name="preconditions">Predpoklady:</string>
+    <string name="precondition_not_true_now" comment="%1$s=a precondition of an automation action. Shown in the automation log when a rule stops before this action, because an earlier action did not do what was needed. Example: Stopped, not true now: Temp target does not exist">Zastavené, podmienka nie je splnená: %1$s</string>
     <string name="user_action">Akcia používateľa</string>
     <string name="system_automation">Automatizácia systému</string>
     <string name="run_automations">Spustiť automatizácie</string>

@@ -60,6 +60,18 @@ class NsSdkResponseContractTest {
         noise = null, filtered = null, unfiltered = null
     )
 
+    // ================================================================ masters for a Full sync
+
+    /** The subject of the one row found, read from a reply that holds only it; nothing found is null. */
+    @Test
+    fun `findPumpRecordSubject reads the subject of the row found`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"result":[{"subject":"master"}]}""").build())
+        server.enqueue(MockResponse.Builder().code(200).body("""{"result":[]}""").build())
+
+        assertThat(client.findPumpRecordSubject(emptyList())).isEqualTo("master")
+        assertThat(client.findPumpRecordSubject(listOf("master"))).isNull()
+    }
+
     // ================================================================ treatment pages
 
     private fun enqueuePage(rows: String, times: Int = 1) =

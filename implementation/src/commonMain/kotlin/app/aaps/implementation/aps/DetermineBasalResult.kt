@@ -1,6 +1,7 @@
 package app.aaps.implementation.aps
 
 import app.aaps.core.data.model.GV
+import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -17,6 +18,7 @@ import app.aaps.core.interfaces.aps.Predictions
 import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -58,7 +60,8 @@ class DetermineBasalResult(
     private val decimalFormatter: DecimalFormatter,
     private val dateUtil: DateUtil,
     private val apsResultProvider: () -> APSResult,
-    private val ch: ConcentrationHelper
+    private val ch: ConcentrationHelper,
+    private val persistenceLayer: PersistenceLayer
 ) : APSResult {
 
     override var date: Long = 0
@@ -300,8 +303,10 @@ class DetermineBasalResult(
 
     override suspend fun isChangeRequested(): Boolean {
         val closedLoopEnabled = constraintChecker.isClosedLoopAllowed()
+        // Closed loop can be allowed while the user has chosen open loop, so ask the running mode too (#5817)
+        val openLoop = persistenceLayer.getRunningModeActiveAt(dateUtil.now()).mode == RM.Mode.OPEN_LOOP
         // closed loop mode: handle change at driver level
-        if (closedLoopEnabled.value()) {
+        if (closedLoopEnabled.value() && !openLoop) {
             aapsLogger.debug(LTag.APS, "DEFAULT: Closed mode")
             return isTempBasalRequested || isBolusRequested
         }

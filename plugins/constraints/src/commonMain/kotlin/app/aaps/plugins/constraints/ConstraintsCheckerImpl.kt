@@ -78,8 +78,6 @@ class ConstraintsCheckerImpl(
         return value
     }
 
-    override suspend fun isSMBModeEnabled(): Constraint<Boolean> = isSMBModeEnabled(ConstraintObject(true, aapsLogger))
-
     override suspend fun isSMBModeEnabled(value: Constraint<Boolean>): Constraint<Boolean> {
         val constraintsPlugins = activePlugin.getSpecificPluginsListByInterface(PluginConstraints::class)
         for (p in constraintsPlugins) {

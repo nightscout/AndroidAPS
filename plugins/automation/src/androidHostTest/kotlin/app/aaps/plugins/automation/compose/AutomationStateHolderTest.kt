@@ -32,13 +32,39 @@ class AutomationStateHolderTest : TestBase() {
         TriggerDeps(aapsLogger, mock(), rh, profileFunction, mock(), preferences, mock(), mock(), mock(), mock(), mock(), dateUtil)
     }
 
-    private val eventFactory: AutomationEventFactory by lazy {
-        val actionFactory = ActionFactory(
+    private val actionFactory: ActionFactory by lazy {
+        ActionFactory(
             triggerDeps, aapsLogger, rh, pumpEnactResultProvider, mock(), dateUtil, mock(), mock(), mock(),
             profileFunction, mock(), mock(), mock(), mock(), mock(), preferences, mock(), mock(), mock(), mock(),
             mock(), mock(), mock()
         )
+    }
+
+    private val eventFactory: AutomationEventFactory by lazy {
         AutomationEventFactory(aapsLogger, dateUtil, actionFactory, TriggerFactory(triggerDeps, mock(), mock(), mock()), triggerDeps)
+    }
+
+    /**
+     * The rule runs its actions in the order of the list. Moving Stop scene above Run scene takes "no scene
+     * running" away from what the rule needs to start, and the editor shows that right away.
+     */
+    @Test
+    fun movingAnActionChangesThePreconditionsShown() {
+        val holder = AutomationStateHolder(plugin = mock(), rxBus = mock(), aapsLogger = aapsLogger, automationEventFactory = eventFactory)
+        holder.openNew()
+        val runScene = actionFactory.actionRunScene()
+        val stopScene = actionFactory.actionStopScene()
+        holder.addAction(runScene)
+        holder.addAction(stopScene)
+        val noScene = runScene.precondition(emptyList())!!.friendlyDescription()
+        val sceneRunning = stopScene.precondition(emptyList())!!.friendlyDescription()
+        assertThat(holder.editState.value.preconditionsDescription).contains(noScene)
+
+        holder.moveAction(1, 0)
+
+        assertThat(holder.workingEvent().actions).containsExactly(stopScene, runScene).inOrder()
+        assertThat(holder.editState.value.preconditionsDescription).contains(sceneRunning)
+        assertThat(holder.editState.value.preconditionsDescription).doesNotContain(noScene)
     }
 
     /** An action editor changes a field in place. The action's card used to keep its old title and icon. */

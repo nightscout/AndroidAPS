@@ -14,6 +14,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import app.aaps.core.data.model.HasIDs
 import app.aaps.core.data.model.data.Block
+import app.aaps.core.data.model.data.TargetBlock
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -186,6 +187,19 @@ class OpenHumansUploaderPlugin internal constructor(
             val jsonObject = JSONObject()
             jsonObject.put("duration", it.duration)
             jsonObject.put("amount", it.amount)
+            jsonArray.put(jsonObject)
+        }
+        return jsonArray
+    }
+
+    @JvmName("serializeTargets")
+    private fun List<TargetBlock>.serialize(): JSONArray {
+        val jsonArray = JSONArray()
+        forEach {
+            val jsonObject = JSONObject()
+            jsonObject.put("duration", it.duration)
+            jsonObject.put("lowTarget", it.lowTarget)
+            jsonObject.put("highTarget", it.highTarget)
             jsonArray.put(jsonObject)
         }
         return jsonArray
@@ -380,23 +394,12 @@ class OpenHumansUploaderPlugin internal constructor(
                 put("basalBlocks", it.basalBlocks.serialize())
                 put("isfBlocks", it.isfBlocks.serialize())
                 put("icBlocks", it.icBlocks.serialize())
-                put("icBlocks", it.icBlocks.serialize())
-                val targetBlocks = JSONArray()
-                it.targetBlocks.forEach { block ->
-                    val jsonObject = JSONObject()
-                    jsonObject.put("duration", block.duration)
-                    jsonObject.put("lowTarget", block.lowTarget)
-                    jsonObject.put("highTarget", block.highTarget)
-                    targetBlocks.put(jsonObject)
-                }
-                put("targetBlocks", it.targetBlocks)
+                put("targetBlocks", it.targetBlocks.serialize())
                 put("glucoseUnit", it.glucoseUnit.toString())
                 put("originalTimeshift", it.originalTimeshift)
                 put("originalPercentage", it.originalPercentage)
-                put("originalDuration", it.originalDuration)
-                put("originalEnd", it.originalEnd)
                 put("insulinEndTime", it.iCfg.insulinEndTime)
-                put("insulinEndTime", it.iCfg.insulinPeakTime)
+                put("peak", it.iCfg.insulinPeakTime)
             }
             tags.add("EffectiveProfileSwitches")
         }
@@ -465,17 +468,9 @@ class OpenHumansUploaderPlugin internal constructor(
                 put("timestamp", it.timestamp)
                 put("utcOffset", it.utcOffset)
                 put("basalBlocks", it.basalBlocks.serialize())
-                put("isfBlocks", it.basalBlocks.serialize())
+                put("isfBlocks", it.isfBlocks.serialize())
                 put("icBlocks", it.icBlocks.serialize())
-                put("basalBlocks", it.basalBlocks.serialize())
-                val targetBlocks = JSONArray()
-                it.targetBlocks.forEach { block ->
-                    val jsonObject = JSONObject()
-                    jsonObject.put("duration", block.duration)
-                    jsonObject.put("lowTarget", block.lowTarget)
-                    jsonObject.put("highTarget", block.highTarget)
-                    targetBlocks.put(jsonObject)
-                }
+                put("targetBlocks", it.targetBlocks.serialize())
                 put("glucoseUnit", it.glucoseUnit.toString())
                 put("timeshift", it.timeshift)
                 put("percentage", it.percentage)

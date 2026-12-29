@@ -184,10 +184,11 @@ class ConfigurationViewModel(
 
         // A category is also shown on a client when its selection syncs (clientSynced, SSOT-derived) — folded
         // into each existing gate (rather than appended) so client and master keep the same category order.
+        // The two devices first: the BG source, then the pump.
         if (!config.AAPSCLIENT) addCategory(PluginType.BGSOURCE)
+        if (!config.AAPSCLIENT) addCategory(PluginType.PUMP)
         if (!config.AAPSCLIENT || clientSynced(PluginType.SMOOTHING)) addCategory(PluginType.SMOOTHING)
         if (!config.AAPSCLIENT || clientSynced(PluginType.CALIBRATION)) addCategory(PluginType.CALIBRATION)
-        if (!config.AAPSCLIENT) addCategory(PluginType.PUMP)
         if (config.APS || config.PUMPCONTROL || config.isEngineeringMode() || clientSynced(PluginType.SENSITIVITY)) {
             addCategory(PluginType.SENSITIVITY)
         }

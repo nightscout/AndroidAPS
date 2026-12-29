@@ -165,6 +165,42 @@ class CmdDevicesOldGetTest : TestBaseWithProfile() {
         assertTrue(cmd.isSupport("0ABC12")) // 5.5 should be supported (>= 5.3)
     }
 
+    /** An A pump with firmware 2.x is supported (Microtech, December 2026). It was refused as lower than 5.3. */
+    @Test
+    fun `an A pump with firmware 2_1 can be paired, a D pump with it cannot`() {
+        val cmd = CmdDevicesOldGet("00:11:22:33:44:55", aapsLogger, preferences, equilManager)
+        val testData = ByteArray(20)
+        testData[18] = 2
+        testData[19] = 1
+
+        val thread = Thread {
+            cmd.decodeConfirmData(testData)
+        }
+        thread.start()
+        thread.join(1000)
+
+        assertTrue(cmd.isSupport("A12345"))
+        assertFalse(cmd.isSupport("D12345"))
+    }
+
+    @Test
+    fun `a pump with a serial Microtech does not list cannot be paired`() {
+        val cmd = CmdDevicesOldGet("00:11:22:33:44:55", aapsLogger, preferences, equilManager)
+        val testData = ByteArray(20)
+        testData[18] = 5
+        testData[19] = 5
+
+        val thread = Thread {
+            cmd.decodeConfirmData(testData)
+        }
+        thread.start()
+        thread.join(1000)
+
+        // It was accepted with any firmware before
+        assertFalse(cmd.isSupport("B12345"))
+        assertFalse(cmd.isSupport("512345"))
+    }
+
     @Test
     fun `should handle different address formats`() {
         val cmd1 = CmdDevicesOldGet("AA:BB:CC:DD:EE:FF", aapsLogger, preferences, equilManager)

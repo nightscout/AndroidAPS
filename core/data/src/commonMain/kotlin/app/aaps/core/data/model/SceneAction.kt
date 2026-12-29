@@ -7,12 +7,15 @@ package app.aaps.core.data.model
 sealed class SceneAction {
 
     /**
-     * Set a temporary target.
-     * @param reason TT reason category
+     * Set a temporary target. The scene keeps its own value, it does not follow a temp target preset: a preset only
+     * gives the editor a value to copy.
+     *
+     * A scene's temp target always has the reason [TT.Reason.CUSTOM]. A reason such as Hypo showed a hypo in Nightscout
+     * during a Driving scene, and the scene lock let anybody end a Hypo temp target while the scene ran.
+     *
      * @param targetMgdl Target value in mg/dL (converted at display time)
      */
     data class TempTarget(
-        val reason: TT.Reason,
         val targetMgdl: Double
     ) : SceneAction()
 

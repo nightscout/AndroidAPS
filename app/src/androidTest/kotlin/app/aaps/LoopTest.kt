@@ -18,6 +18,7 @@ import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
 import app.aaps.di.newRxHelper
 import app.aaps.di.testGraphs
 import app.aaps.helpers.RxHelper
+import app.aaps.helpers.loadTestProfileStore
 import app.aaps.implementation.profile.ProfileFunctionImpl
 import app.aaps.plugins.aps.events.EventOpenAPSUpdateGui
 import app.aaps.plugins.aps.events.EventResetOpenAPSGui
@@ -38,8 +39,6 @@ class LoopTest : AapsInstrumentedTest() {
 
     private val loop get() = testGraphs.loop
     private val profileFunction get() = testGraphs.profileFunction
-    private val nsIncomingDataProcessor get() = testGraphs.nsIncomingDataProcessor
-    private val profileRepository get() = testGraphs.profileRepository
     private val dateUtil get() = testGraphs.dateUtil
     private lateinit var rxHelper: RxHelper
     private val l get() = testGraphs.l
@@ -127,14 +126,14 @@ class LoopTest : AapsInstrumentedTest() {
         // saying so; kotlinx refuses trailing content, so the first one is now picked explicitly.
         // Same document as before - only the choice is written down now.
         val firstProfile = Json.parseToJsonElement("[$profileData]").jsonArray.first().jsonObject
-        nsIncomingDataProcessor.processProfile(firstProfile, true)
-        assertThat(profileRepository.profile.value).isNotNull()
+        val store = loadTestProfileStore(firstProfile)
+        val profileName = store.getDefaultProfileName() ?: error("No profile")
 
         // Create a profile switch
         assertThat(profileFunction.getProfile()).isNull()
         val result = profileFunction.createProfileSwitch(
-            profileStore = profileRepository.profile.value ?: error("No profile"),
-            profileName = profileRepository.profile.value?.getDefaultProfileName() ?: error("No profile"),
+            profileStore = store,
+            profileName = profileName,
             durationInMinutes = 0,
             percentage = 100,
             timeShiftInHours = 0,
@@ -143,7 +142,7 @@ class LoopTest : AapsInstrumentedTest() {
             source = Sources.ProfileSwitchDialog,
             note = "Test profile switch",
             listValues = listOf(
-                ValueWithUnit.SimpleString(profileRepository.profile.value?.getDefaultProfileName() ?: ""),
+                ValueWithUnit.SimpleString(profileName),
                 ValueWithUnit.Percent(100)
             ),
             iCfg = ICfg("Test", insulinEndTime = 5 * 3600 * 1000L, insulinPeakTime = 75 * 60 * 1000L)

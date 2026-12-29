@@ -19,7 +19,6 @@ import app.aaps.core.interfaces.rx.events.EventCustomActionsChanged
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.VisibilityContext
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +58,6 @@ internal class ManageViewModelTest {
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var rxBus: RxBus
     @Mock private lateinit var dateUtil: DateUtil
-    @Mock private lateinit var preferences: Preferences
     @Mock private lateinit var batchExecutor: BatchExecutor
     @Mock private lateinit var nsClient: NsClient
     @Mock private lateinit var visibilityContext: VisibilityContext
@@ -84,7 +82,7 @@ internal class ManageViewModelTest {
         whenever(activePlugin.activePumpInternal).thenReturn(pumpPlugin)
         sut = ManageViewModel(
             rh, activePlugin, profileFunction, loop, config, processedTbrEbData, persistenceLayer,
-            rxBus, dateUtil, preferences, batchExecutor, nsClient, visibilityContext,
+            rxBus, dateUtil, batchExecutor, nsClient, visibilityContext,
             CoroutineScope(UnconfinedTestDispatcher())
         )
     }

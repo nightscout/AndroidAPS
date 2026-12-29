@@ -523,14 +523,19 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
      */
     private fun startBolus(steps: Int, seconds: Int) = synchronized(state) {
         stopBolus()
-        // #5142: 30 U/min ended at once in "abnormal infusion stopped" (real records 1741-1743), 12 U/min worked.
-        // UNVERIFIED: where between the two the limit is. The driver promises never to go faster than 12 U/min.
+        // #5142: 30 U/min ended at once in "abnormal infusion stopped" (real records 1741-1743), 12 U/min did not.
+        // UNVERIFIED: where between the two the limit is.
         if (steps / BOLUS_STEPS_PER_UNIT / seconds.coerceAtLeast(1) * 60 > MAX_UNITS_PER_MINUTE + LIMIT_ROUNDING) {
             stopDelivery { log(TYPE_POWER_EVENT, LEVEL_ALARM, port = HistoryEvent.PORT_POWER) }
             return@synchronized
         }
-        state.runningBolus = RunningBolus(startedAt = System.currentTimeMillis(), steps = steps, durationMs = seconds * 1000L)
-        log(TYPE_STATUS, largeRate = bolusSpeed(steps, seconds))
+        // #5869, measured on a real pump (firmware 5.4, 2026-12-27) with 10 U each: the pump gives at most 3 U/min and ends when
+        // the time of the command is over. It gave 10 U in 200 s, 5 U in 100 s and 2.5 U in 50 s. The log has the speed asked for.
+        // UNVERIFIED: that every firmware does so.
+        val most = (GIVEN_UNITS_PER_MINUTE * BOLUS_STEPS_PER_UNIT / SECONDS_PER_MINUTE * seconds.coerceAtLeast(1)).roundToInt()
+        val speed = bolusSpeed(steps, seconds)
+        state.runningBolus = RunningBolus(startedAt = System.currentTimeMillis(), steps = steps.coerceAtMost(most), durationMs = seconds * 1000L, speed = speed)
+        log(TYPE_STATUS, largeRate = speed)
     }
 
     /** The bolus ends with what it gave until now. */
@@ -923,7 +928,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
     }
 
     /** UNVERIFIED: that a status entry during an extended bolus, for a basal change, has its speed too. */
-    private fun runningBolusSpeed(): Int = state.runningBolus?.let { bolusSpeed(it.steps, (it.durationMs / 1000).toInt()) }
+    private fun runningBolusSpeed(): Int = state.runningBolus?.speed
         ?: if (state.isExtendedBolusRunning) bolusSpeed(state.extendedBolusStep, state.extendedBolusDuration) else 0
 
     /**
@@ -954,8 +959,11 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
         private const val LEVEL_WARNING = 1
         private const val LEVEL_ALARM = 2
 
-        /** The fastest bolus that worked on a real pump (#5142). */
+        /** The fastest bolus that a real pump did not refuse (#5142). It gives it at [GIVEN_UNITS_PER_MINUTE]. */
         private const val MAX_UNITS_PER_MINUTE = 12.0
+
+        /** The fastest a real pump gives, whatever the command asks for (#5869). */
+        private const val GIVEN_UNITS_PER_MINUTE = 3.0
 
         /** A limit holds, also for a value that is on it but off by floating point. */
         private const val LIMIT_ROUNDING = 1e-9

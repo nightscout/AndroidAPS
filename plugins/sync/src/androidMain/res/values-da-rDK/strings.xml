@@ -7,13 +7,11 @@
     <string name="blocked_by_charging">Blokeret af opladningsmuligheder</string>
     <string name="blocked_by_connectivity">Blokeret af forbindelsesmuligheder</string>
     <string name="no_connectivity">Ingen forbindelse</string>
-    <string name="unsupported_ns_version">Ikke understøttet version af Nightscout</string>
+    <string name="unsupported_ns_version" comment="%1$s=version of the Nightscout server, %2$s=oldest supported version. Example: Nightscout 15.0.8 is not supported. Update Nightscout to 15.0.9 or newer.">Nightscout %1$s understøttes ikke. Opdater Nightscout til %2$s eller nyere.</string>
     <!-- AAPSClient -->
     <!-- Authorized clients (paired devices that can issue signed commands) -->
     <string name="authorized_clients_title">Godkendte klienter</string>
     <string name="authorized_clients_add">Tilføj klient</string>
-    <string name="authorized_clients_comm_switch_title">Tillad styring fra klienter</string>
-    <string name="authorized_clients_comm_switch_summary">Lad parrede klienter sende signerede kommandoer via Nightscout. Slå fra for at stoppe kommunikationen uden at fjerne dem.</string>
     <string name="authorized_clients_state_active">Aktiv</string>
     <string name="authorized_clients_state_pending">Afventer</string>
     <string name="authorized_clients_last_seen">Sidst set %1$s</string>
@@ -51,6 +49,7 @@
     <string name="authorized_clients_token_problem_not_allowed">Nightscout-tokenet på denne telefon er ikke et admin-token, så den kan ikke oprette et token til klienten. Brug et admin-token her, eller tilføj klienten med PIN.</string>
     <string name="authorized_clients_token_problem_name_taken">Nightscout har et token med dette navn og andre rettigheder. Vælg et andet navn.</string>
     <string name="authorized_clients_token_problem_name_in_use">En klient med dette navn er allerede på listen. Vælg et andet navn, eller fjern den klient først.</string>
+    <string name="authorized_clients_secret_not_stored">Denne telefon kunne ikke gemme parringsnøglen, så klienten blev ikke tilføjet. En PIN eller QR-kode til den ville ikke virke. Detaljerne står i AAPS-loggen.</string>
     <string name="authorized_clients_token_problem_failed">Nightscout listede ikke det nye token, så det blev fjernet igen. Intet blev efterladt. Prøv igen.</string>
     <string name="authorized_clients_token_problem_left_over" comment="%1$s=the name of the token in Nightscout. Example: Delete the token aaps-Tablet in Nightscout">Nightscout listede ikke det nye token og det kunne ikke fjernes igen. Slet token %1$s i Nightscout, og prøv igen.</string>
     <string name="authorized_clients_tokens_header">Læser kun Nightscout</string>
@@ -79,6 +78,7 @@
     <string name="pair_with_master_error_expired">Denne parring er udløbet. Lav en ny PIN på hovedenheden.</string>
     <string name="pair_with_master_error_network">Kan ikke nå Nightscout. Tjek forbindelsen, og prøv igen.</string>
     <string name="pair_with_master_error_secret_store">Parringsnøglen kunne ikke gemmes, så parringen blev annulleret. Intet blev ændret. Prøv igen, og hvis det bliver ved med at fejle, så genstart appen.</string>
+    <string name="pair_with_master_error_token">Nightscout accepterer ikke tokenet på denne telefon, eller det må kun læse. En PIN kan ikke løse det. Tilføj denne telefon på hovedenheden med en QR-kode, og scan den her, eller indtast et token, der virker, i NSClient-indstillingerne.</string>
     <string name="pair_with_master_retry">Prøv igen</string>
     <string name="pair_with_master_already_paired_title">Allerede parret</string>
     <string name="pair_with_master_already_paired_master">Parret med hovedenhed %1$s. Ophæv parringen først for at indtaste en ny PIN.</string>
@@ -106,7 +106,11 @@
     <string name="client_setup_done_paired">Nightscout er sat op, og telefonen er parret. Hovedenheden viser den som aktiv, når den har forbundet.</string>
     <string name="client_setup_done_ns_only">Nightscout er sat op. Par også telefonen for at styre hovedenheden fra denne telefon.</string>
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <string name="nsclient_sync_changed_master">AAPS bruger nu Nightscout på en ny måde. Denne telefon uploader kun til Nightscout. Den tager ikke længere imod behandlinger, midlertidige mål eller profilskift, der er indtastet i Nightscout eller af andre apps. Brug AAPSClient med klientstyring for at lave ændringer fra en anden telefon (NSClient-indstillinger → Fjernstyring → Tillad styring fra klienter). Fuld synkronisering tager kun de data, som AAPS har skrevet.</string>
+    <string name="nsclient_sync_changed_client">AAPS bruger nu Nightscout på en ny måde. Ændringer, der laves i denne app, når kun frem til hovedenheden via klientstyring. Par denne telefon med hovedenheden (Administrer → Par med hovedenhed), og slå Tillad styring fra klienter til på hovedenheden.</string>
     <string name="clientcontrol_orphan_notification">AAPS på hovedenheden genkender ikke længere denne enhed. Åbn Administrer → Par med hovedenhed for at parre igen.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout accepterer ikke tokenet på denne telefon, eller det må kun læse. Tilføj denne telefon igen på hovedenheden med en QR-kode. Åbn her Administrer → Par med hovedenhed, ophæv parringen, hvis telefonen stadig er parret, og scan koden. Eller indtast et token, der virker, i NSClient-indstillingerne.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -116,8 +120,8 @@
     <string name="clear_log">Ryd log</string>
     <string name="full_sync">Fuld synkronisering</string>
     <string name="full_sync_comment">Fuld synkronisering? Det kan tage mange timer, og indtil den er færdig, vil du ikke se nye data i NS.</string>
-    <string name="ns_sync_options">Synkronisering</string>
     <string name="ns_alarm_options">Indstillinger for alarm</string>
+    <string name="ns_alarms_need_websocket">Virker kun, når klientstyring er slået til, eller når Nightscout er BS-kilde. Kun da holder telefonen en WebSocket-forbindelse til Nightscout.</string>
     <string name="ns_remote_control_options">Fjernstyring</string>
     <!-- Tidepool -->
     <string name="summary_tidepool_dev_servers">Hvis aktiveret, går uploads til testservere i stedet for de normale</string>
@@ -170,12 +174,19 @@
     <string name="wear_action_tempt_min_bg_error">Min-BS udenfor området!</string>
     <string name="wear_action_tempt_max_bg_error">Max-BS udenfor området!</string>
     <string name="wear_action_tempt_range_error">Ugyldigt område: Nedre målværdi (%1$s) kan ikke være højere end øvre målværdi (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Dette forvalg for et midlertidigt mål findes ikke længere på telefonen.</string>
     <string name="wear_wizard_settings_summary">Beregninger inkluderet i guide resultatet:</string>
     <string name="wear_general_settings">Generelle indstillinger</string>
     <string name="wear_custom_watchface_settings">Indstillinger for brugerdefineret urskive</string>
     <string name="wear_custom_watchface">Brugerdefineret urskive: %1$s</string>
     <string name="wear_pushed_watchface_installing" comment="Short note after the selected watchface while the watch is still replacing its face">Installerer…</string>
-    <string name="wear_custom_watchface_not_shown" comment="Dialog after a custom watchface was sent while the complications watchface is selected. %1$s=name of the sent custom watchface">Uret viser Komplikations-urskiven. Vælg Brugerdefineret urskive for at se %1$s på uret.</string>
+    <string name="wear_pushed_watchface_active" comment="Short line on the card of the watchface that is on the watch now">På uret</string>
+    <string name="wear_pushed_watchface_update_watch" comment="On the card of a watchface that the AAPS app on the watch does not have yet, in the place of the Use on watch button">Opdater AAPS på uret for at bruge denne urskive</string>
+    <string name="wear_pushed_watchface_use" comment="Button on the card of a watchface that is not on the watch; pressing it installs that watchface">Brug på uret</string>
+    <string name="wear_pushed_watchface_cwf_summary" comment="One line under the Custom watchface card">Den urskive, du indlæser nedenfor. Vælg et design fra fællesskabet, eller lav dit eget. Kan ikke ændres på uret.</string>
+    <string name="wear_pushed_watchface_wfs_summary" comment="One line under the Complications watchface card">Alle dine data på ét sted: BS-graf, glukose, IOB, COB, basal og mere i AAPS-komplikationsfelter.</string>
+    <string name="wear_pushed_watchface_overview_summary" comment="One line under the Overview watchface card">Enkel og let at læse, ligesom oversigten i AAPS: BS-cirklen, IOB, COB og hvad loopet gør med insulin.</string>
+    <string name="wear_custom_watchface_not_shown_on" comment="Dialog after a custom watchface zip was sent while a built-in watchface is selected. %1$s=name of the watchface shown now, %2$s=name of the sent custom watchface. Example: The watch shows the Complications watchface. Select Custom watchface to see MyFace on the watch.">Uret viser nu: %1$s. Vælg Brugerdefineret urskive for at se %2$s på uret.</string>
     <string name="wear_pushed_watchface_confirm_title">Skift urskiven på uret?</string>
     <string name="wear_pushed_watchface_confirm_message" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Complications watchface will replace the Custom watchface on the watch.">%1$s erstatter %2$s på uret.</string>
     <string name="wear_pushed_watchface_confirm_message_from_complications" comment="%1$s=name of the watchface that will be installed, %2$s=name of the one installed now. Example: Custom watchface will replace the Complications watchface on the watch.">%1$s erstatter %2$s på uret. Komplikationer, som du har ændret i urskive-editoren, går tilbage til standard.</string>

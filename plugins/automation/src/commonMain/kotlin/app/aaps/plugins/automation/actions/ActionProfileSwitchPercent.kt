@@ -9,6 +9,7 @@ import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcProfile
@@ -30,14 +31,17 @@ class ActionProfileSwitchPercent(
     pumpEnactResultProvider: () -> PumpEnactResult,
     private val profileFunction: ProfileFunction,
     // Only to build the Trigger precondition below.
-    private val triggerDeps: TriggerDeps
+    private val triggerDeps: TriggerDeps,
+    private val sceneApi: SceneAutomationApi
 ) : Action(aapsLogger, rh, pumpEnactResultProvider) {
 
 
     var pct = InputPercent()
     var duration = InputDuration(30, InputDuration.TimeUnit.MINUTES)
 
-    override var precondition: Trigger? = TriggerProfilePercent(triggerDeps, 100.0, Comparator.Compare.IS_EQUAL)
+    // Also no scene running: a running scene owns the profile until it ends
+    override fun precondition(preceding: List<Action>): Trigger? =
+        allOf(triggerDeps, TriggerProfilePercent(triggerDeps, 100.0, Comparator.Compare.IS_EQUAL), noSceneRunning(preceding, triggerDeps, sceneApi))
 
     override fun friendlyName(): TextRef = AutomationStrings.profilepercentage
     override fun shortDescription(): String =

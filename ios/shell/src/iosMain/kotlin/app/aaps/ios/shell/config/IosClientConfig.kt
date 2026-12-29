@@ -44,7 +44,7 @@ class IosClientConfig(
     private val extraDir: String? = defaultExtraDir()
 ) : Config {
 
-    override val SUPPORTED_NS_VERSION: Int = 150000
+    override val SUPPORTED_NS_VERSION: Int = 150009 // 15.0.9
 
     // No loop and no pump drivers on iOS: this is a follower.
     override val APS: Boolean = false
@@ -187,6 +187,16 @@ class IosClientConfig(
     override fun isEnabled(option: ExternalOptions): Boolean {
         val directory = extraDir ?: return false
         return NSFileManager.defaultManager.fileExistsAtPath("$directory/${option.filename}")
+    }
+
+    // removeItemAtPath takes an NSError pointer, which is foreign API; null as here means "do not report".
+    @OptIn(ExperimentalForeignApi::class)
+    override fun useOnce(option: ExternalOptions): Boolean {
+        val directory = extraDir ?: return false
+        val path = "$directory/${option.filename}"
+        if (!NSFileManager.defaultManager.fileExistsAtPath(path)) return false
+        NSFileManager.defaultManager.removeItemAtPath(path, null)
+        return true
     }
 
     companion object {
