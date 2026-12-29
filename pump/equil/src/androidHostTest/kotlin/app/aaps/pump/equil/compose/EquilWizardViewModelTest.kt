@@ -291,6 +291,7 @@ internal class EquilWizardViewModelTest {
      */
     @Test
     fun `the pairing stores the address before it sends the settings`() {
+        openWizard(EquilWorkflow.PAIR)
         val events = mutableListOf<String>()
         doAnswer { events += "address=${it.getArgument<String>(0)}"; Unit }.whenever(equilManager).setAddress(any())
         doAnswer { events += "serial=${it.getArgument<String>(0)}"; Unit }.whenever(equilManager).setSerialNumber(any())
