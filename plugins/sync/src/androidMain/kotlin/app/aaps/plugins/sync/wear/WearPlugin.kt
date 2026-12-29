@@ -174,6 +174,8 @@ class WearPlugin(
             preferences.observe(StringNonKey.WearCwfFileName).drop(1).map {},
             // Which Watch Face Format face the watch installs; the watch swaps its slot on arrival
             preferences.observe(StringKey.WearPushedWatchface).drop(1).map {},
+            // The temp target presets of the watch's picker
+            preferences.observe(StringNonKey.TempTargetPresets).drop(1).map {},
         ).collectResilient(newScope, aapsLogger, LTag.WEAR) {
             dataHandlerMobile.resendData("PreferenceChange")
             checkCustomWatchfacePreferences()

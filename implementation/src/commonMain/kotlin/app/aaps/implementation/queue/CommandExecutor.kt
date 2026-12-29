@@ -6,12 +6,14 @@ import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
@@ -103,6 +105,9 @@ class CommandExecutor(
      */
     @Volatile var maxConnectionSeconds: Long = Constants.PUMP_MAX_CONNECTION_TIME_IN_SECONDS.toLong()
 
+    /** How long Bluetooth may be off before the queue fails, so that a restart of Bluetooth fails no command. Only tests lower it. */
+    @Volatile var maxBluetoothOffSeconds: Long = 10
+
     /** True while a drain is actively processing the queue (used by e2e idle detection). */
     fun isProcessing(): Boolean = draining
 
@@ -149,6 +154,8 @@ class CommandExecutor(
         var lastCommandTime = Clock.System.now().toEpochMilliseconds()
         // When the current hold started, so its duration can be given back to the timers above.
         var heldSince: Long? = null
+        // When this run first saw Bluetooth off
+        var bluetoothOffSince: Long? = null
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()    // cooperative cancel = app shutdown only
@@ -226,6 +233,30 @@ class CommandExecutor(
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
                     return
                 }
+                if (queue.size() > 0 && !pump.isConnected() && bluetoothIsMissing(pump)) {
+                    // As without the permission: no command can reach the pump, so fail them with the real reason. They
+                    // used to wait for the whole connection limit, and the reason was only in the log.
+                    val now = Clock.System.now().toEpochMilliseconds()
+                    val offSince = bluetoothOffSince ?: now
+                    bluetoothOffSince = offSince
+                    if (now - offSince < maxBluetoothOffSeconds * 1000) {
+                        aapsLogger.debug(LTag.PUMPQUEUE, "Bluetooth is off - waiting")
+                        rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTING, secondsElapsed.toInt()))
+                        delay(500)
+                        continue
+                    }
+                    aapsLogger.debug(LTag.PUMPQUEUE, "Bluetooth is off - failing the queue")
+                    if (pump.isConnecting()) pump.stopConnecting()
+                    if (notificationManager.notifications.value.none { it.id == NotificationId.BLUETOOTH_NOT_ENABLED })
+                        notificationManager.post(
+                            NotificationId.BLUETOOTH_NOT_ENABLED, CoreUiStrings.bluetooth_off_pump,
+                            validityCheck = { platform.isBluetoothOff() }
+                        )
+                    queue.clear(CoreUiStrings.bluetooth_off)
+                    rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
+                    return
+                }
+                bluetoothOffSince = null
                 if (queue.size() == 0 && queue.performing() == null &&
                     !pump.isConnected() && !pump.isConnecting() && !pump.isHandshakeInProgress()
                 ) {
@@ -375,6 +406,15 @@ class CommandExecutor(
             aapsLogger.debug(LTag.PUMPQUEUE, "drain end")
         }
     }
+
+    /**
+     * Whether [pump] needs the phone's Bluetooth, and it is off. Not when the Bluetooth watchdog can switch it on: the
+     * commands then wait for it, up to the connection limit.
+     */
+    private fun bluetoothIsMissing(pump: PumpWithConcentration): Boolean =
+        config.PUMPDRIVERS && pump.selectedActivePump() !is VirtualPump && platform.isBluetoothOff() &&
+            !(platform.canSwitchBluetoothOn && preferences.get(BooleanKey.PumpBtWatchdog)) &&
+            ExternalOptions.entries.none { it.isEmulator && config.isEnabled(it) }
 
     /** Test seam: run exactly one drain synchronously on the caller's dispatcher. */
     suspend fun drainQueueForTest() = drainOnce()

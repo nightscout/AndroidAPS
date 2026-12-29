@@ -126,8 +126,9 @@ not OK: the log of that day, by a private message.
 
 These are in `_docs/PUMP_DRIVER_ACCEPTANCE.md`. The testers do not need to do anything for them.
 
-- **iOS (K2, K3):** iOS registers both drivers, with the ports they need there. Neither driver has run with a real pod
-  on an iPhone.
+- **iOS (K2, K3, I1-I9):** iOS registers both drivers, with the ports they need there. Omnipod 5 runs with a real pod on
+  an iPhone since 2026-12-27. Which tests ran is in the acceptance file. Omnipod Dash has not run with a real pod on an
+  iPhone.
 - **Coverage (C3):** on Codecov at `715a9fba9c`, with the instrumented results: Omnipod Dash 82.4 %, Omnipod 5 82.8 %, the
   shared Omnipod code 83.8 %.
 - **Emulator (E2, E6):** the places marked `UNVERIFIED` in `PodEmulator` were not seen on a real pod. The pulse timing of

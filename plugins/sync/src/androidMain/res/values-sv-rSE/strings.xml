@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Ogiltigt minimum BG!</string>
     <string name="wear_action_tempt_max_bg_error">Ogiltigt maximum BG!</string>
     <string name="wear_action_tempt_range_error">Ogiltigt område: Lågt mål (%1$s) får inte vara större än Högt mål (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Den här förinställningen för tillfälligt målvärde finns inte längre på telefonen.</string>
     <string name="wear_wizard_settings_summary">Beräkningar som ingår i kalkylatorns resultat:</string>
     <string name="wear_general_settings">Generella inställningar</string>
     <string name="wear_custom_watchface_settings">Inställningar för anpassad urtavla</string>

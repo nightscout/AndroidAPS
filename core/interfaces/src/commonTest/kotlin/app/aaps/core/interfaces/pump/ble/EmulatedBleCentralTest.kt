@@ -87,6 +87,16 @@ class EmulatedBleCentralTest {
     }
 
     @Test
+    fun aConnectToAnIdFromAnotherPhoneFailsAtOnce() = runTest {
+        val central = EmulatedBleCentral(scope = backgroundScope)
+        central.isKnown = { false }
+
+        val result = central.connect(DeviceId("an id of another phone"))
+
+        assertEquals(BleFailure.Kind.UNKNOWN_DEVICE, assertIs<BleResult.Failed>(result).failure.kind)
+    }
+
+    @Test
     fun aDeviceOutOfRangeDoesNotAnswerTheConnect() = runTest {
         val central = central()
         central.add(Pump(DeviceId("PUMP"), "PUMP-1", service).apply { inRange = false })

@@ -9,7 +9,7 @@ import app.aaps.wear.interaction.actions.BackgroundActionActivity
 import app.aaps.wear.interaction.actions.BolusActivity
 import app.aaps.wear.interaction.actions.CarbActivity
 import app.aaps.wear.interaction.actions.ECarbActivity
-import app.aaps.wear.interaction.actions.TempTargetActivity
+import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.interaction.actions.TreatmentActivity
 import app.aaps.wear.interaction.actions.WizardActivity
 import app.aaps.wear.tile.source.StaticTileSource.StaticAction
@@ -107,7 +107,7 @@ internal class ActionSourceTest {
         assertThat(byName.getValue("ecarbs").activityClass).isEqualTo(ECarbActivity::class.java.name)
 
         assertThat(byName.getValue("temp_target").iconRes).isEqualTo(R.drawable.ic_temptarget_flat)
-        assertThat(byName.getValue("temp_target").activityClass).isEqualTo(TempTargetActivity::class.java.name)
+        assertThat(byName.getValue("temp_target").activityClass).isEqualTo(TempTargetPickerActivity::class.java.name)
 
         assertThat(byName.getValue("profile_switch").iconRes).isEqualTo(R.drawable.ic_profile_switch)
         assertThat(byName.getValue("profile_switch").activityClass).isEqualTo(BackgroundActionActivity::class.java.name)

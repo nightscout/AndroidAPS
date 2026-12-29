@@ -109,6 +109,9 @@ class EmulatedBleCentral(
     /** How often a device advertises while a scan runs. A test makes it short, the real speed makes it long. */
     var advertisingInterval: Duration = 20.milliseconds
 
+    /** Which device ids this phone can connect to. A test makes it refuse an id that came from another phone. */
+    var isKnown: (DeviceId) -> Boolean = { true }
+
     private val peripherals = MutableStateFlow<Map<DeviceId, EmulatedPeripheral>>(emptyMap())
     private val links = MutableStateFlow<Set<QueuedBleLink>>(emptySet())
 
@@ -152,6 +155,7 @@ class EmulatedBleCentral(
 
     override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> {
         unavailable()?.let { return BleResult.Failed(it) }
+        if (!isKnown(device)) return BleResult.Failed(BleFailure(BleFailure.Kind.UNKNOWN_DEVICE, message = "the phone does not know $device"))
         return withTimeoutOrNull(options.timeout) { untilSwitchedOff { open(device, options) } }
             ?: BleResult.Failed(BleFailure(BleFailure.Kind.TIMEOUT, message = "$device did not answer in ${options.timeout}"))
     }

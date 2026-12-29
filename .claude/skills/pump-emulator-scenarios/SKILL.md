@@ -49,7 +49,10 @@ emulator are `PumpEmulatorControl` in `:core:interfaces`. The app start, the app
 - An answer goes out before anything the pump sends after it. The Dana RS emulator answered a history read with its
   first event and sent the rest and the "done" from its own thread; under CI load the "done" came first, the driver
   ended the read with nothing, and a bolus had no record now and then (CircleCI 42425, 42438, 42448). Its pump side
-  (`DanaRsPumpSide`) now holds back what the pump sends by itself until the answers are out.
+  (`DanaRsPumpSide`) now holds back what the pump sends by itself until the answers are out. The DanaR emulator had the
+  same fault (`EmulatorRfcommTransportTest`), and its link now does the same. A DanaR v2 scenario failed in CircleCI
+  43254 and 43405 with a temp basal record missing, which fits this fault, but was not proven: the CI log left the
+  history packets out then. It keeps them now, so look at their order when a record is missing.
 - A record gets the time when the pump does the thing, never a time ahead. A thing the real pump does a moment later
   is a delayed action in the emulator (shorter at FAST speed), and the scenario waits for it. The Diaconn battery change
   wrote its temp basal stop at once with a time 13 s ahead, as a real G8 stops it 13 s after the reset. AAPS then had a
@@ -144,6 +147,9 @@ Only on a temporary emulator: the tests clear the app's settings. For example
 - Run: `adb -s <serial> shell am instrument -w -r -e class app.aaps.e2e.<Pump>ScenarioTest
   info.nightscout.androidaps.test/app.aaps.runners.AapsTestRunner`
 - At real speed: add `-e emulatorSpeed real`. Use it to look for timing faults.
+- On an emulator that has just booted, the Play Store updates Google Play services, and Android then kills the test
+  process: "Process crashed" after a second, with no test. Switch it off before the run:
+  `adb -s <serial> shell pm disable-user --user 0 com.android.vending`.
 
 ### App restart (`@AppRestart`: `appKilledDuringABolus`)
 
@@ -226,7 +232,8 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   gone, and a retry in them would not have been seen. Write the log to a file from the start instead: after
   `adb -s <serial> logcat -c`, run `adb -s <serial> logcat > logcat.txt` in the background until the run ends.
 - The queue drops a status read while another one waits or runs, and reports it as failed. A driver start queues one,
-  and during a bolus it waits for the bolus end. The `readStatus` step waits for that one first.
+  and during a bolus it waits for the bolus end. The `readStatus` step waits for that one first, and asks again when the
+  driver's own read still came in between (CircleCI 43396, after a driver reload).
 - A driver that keeps no pump state is ready (`isInitialized()`) only after its first status read, as at an app start.
   Right after a reload, check `isConfigured()`.
 - A driver that cannot tell at once whether a bolus start reached the pump may count the whole amount and decide later,

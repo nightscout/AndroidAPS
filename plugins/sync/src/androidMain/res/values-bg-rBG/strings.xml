@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Мин КЗ е извън обхват!</string>
     <string name="wear_action_tempt_max_bg_error">Макс КЗ е извън обхват!</string>
     <string name="wear_action_tempt_range_error">Грешен диапазон - (%1$s) не може да е по-голямо от (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Този шаблон за временна цел вече не е на телефона.</string>
     <string name="wear_wizard_settings_summary">Изчисления, включени в резултата на съветника:</string>
     <string name="wear_general_settings">Основни настройки</string>
     <string name="wear_custom_watchface_settings">Настройки на Watchface</string>

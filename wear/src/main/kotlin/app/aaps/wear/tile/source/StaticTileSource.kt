@@ -20,7 +20,9 @@ abstract class StaticTileSource(val context: Context, val sp: SP, val aapsLogger
         action: EventData? = null,
         message: String? = null,
         val settingLabel: String? = null,
-    ) : Action(buttonText, buttonTextSub, activityClass, iconRes, action, message)
+        enabled: Boolean = true,
+        iconTint: Int? = null,
+    ) : Action(buttonText, buttonTextSub, activityClass, iconRes, action, message, enabled, iconTint)
 
     abstract fun getActions(resources: Resources): List<StaticAction>
 

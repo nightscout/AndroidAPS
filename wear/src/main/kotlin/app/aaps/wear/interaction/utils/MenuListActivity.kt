@@ -124,8 +124,19 @@ abstract class MenuListActivity : WearMetroActivity() {
      *
      * [iconTint] (ARGB) overrides the drawable's own colors; null draws the icon as-is. It applies to
      * [actionIcon] only - a picture given through [actionImage] is drawn as it is.
+     *
+     * [secondaryLabel] is a smaller second line under the name, for example the target and the duration of a
+     * temp target preset. [key] is what [doAction] gets. It is the name by default. A menu whose rows can have
+     * the same name gives each row its own key.
      */
-    class MenuItem(val actionIcon: Int, val actionItem: String, val actionImage: Bitmap? = null, val iconTint: Int? = null)
+    class MenuItem(
+        val actionIcon: Int,
+        val actionItem: String,
+        val actionImage: Bitmap? = null,
+        val iconTint: Int? = null,
+        val secondaryLabel: String? = null,
+        val key: String = actionItem
+    )
 }
 
 private val MenuItemBg = Color.White.copy(alpha = 0.15f)
@@ -201,13 +212,14 @@ private fun MenuListScreen(
             }
             items(elements) { item ->
                 Button(
-                    onClick = { onAction(item.actionItem) },
+                    onClick = { onAction(item.key) },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MenuItemBg,
                         contentColor = Color.White
                     ),
                     label = { Text(item.actionItem) },
+                    secondaryLabel = item.secondaryLabel?.let { { Text(text = it, color = Color.White.copy(alpha = 0.6f)) } },
                     icon = {
                         MenuIcon(
                             iconRes = item.actionIcon,

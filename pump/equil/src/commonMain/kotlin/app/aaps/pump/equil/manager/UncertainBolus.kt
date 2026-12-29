@@ -22,7 +22,7 @@ import kotlin.math.abs
  */
 internal class UncertainBolus(
     val requested: Double,
-    /** The speed of the command. Not the largeRate of the log, which has 16 bits: 12 U/min does not fit in them. */
+    /** The speed of the command: the amount asked for over the time the pump was told. */
     val unitsPerSecond: Double,
     /** The newest log index the pump advertised before the command. The entries of this bolus come after it. */
     val indexBefore: Int,

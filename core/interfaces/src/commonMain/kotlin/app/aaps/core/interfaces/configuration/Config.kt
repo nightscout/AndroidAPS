@@ -94,7 +94,10 @@ enum class ExternalOptions(val filename: String) {
     RECORD_LIBRE2("record_libre2"),
     // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
     // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
-    FULL_SYNC_ALL("full_sync_all"),
+    FULL_SYNC_ALL("full_sync_all");
+
+    /** An emulated pump or sensor, which needs no Bluetooth of the phone. */
+    val isEmulator: Boolean get() = name.startsWith("EMULATE_")
 }
 
 @Suppress("PropertyName")

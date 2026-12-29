@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Minimální glykémie mimo rozsah!</string>
     <string name="wear_action_tempt_max_bg_error">Maximální glykémie mimo rozsah!</string>
     <string name="wear_action_tempt_range_error">Neplatný rozsah: Nízký cíl (%1$s) nemůže být větší než vysoký cíl (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Tato předvolba dočasného cíle už v telefonu není.</string>
     <string name="wear_wizard_settings_summary">Kalkulace použité ve výsledku wizardu:</string>
     <string name="wear_general_settings">Základní nastavení</string>
     <string name="wear_custom_watchface_settings">Nastavení vlastního ciferníku</string>

@@ -101,12 +101,41 @@
                     </Default>
                 </Condition>
                 </Group>
-                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading. -->
+                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading.
+                     A long age, as "15 min. siden", has a smaller font: the first rule that is true is used.
+                     The rules for the length are in a group of their own, with the usual size as their default.
+                     In one list with "hasAge" a Galaxy Watch5 showed no age at all after the face was loaded
+                     with a short age: it then took no rule. So a rule that is not ready gives the usual size. -->
                 <Condition>
                     <Expressions>
                         <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasAge">
+                <Group name="age" x="0" y="0" width="260" height="260">
+                <Condition>
+                    <Expressions>
+                        <Expression name="ageOver11"><![CDATA[textLength([COMPLICATION.TITLE]) > 11]]></Expression>
+                        <Expression name="ageOver9"><![CDATA[textLength([COMPLICATION.TITLE]) > 9]]></Expression>
+                    </Expressions>
+                    <Compare expression="ageOver11">
+                <PartText x="40" y="171" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="23" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Compare expression="ageOver9">
+                <PartText x="40" y="171" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Default>
                 <PartText x="40" y="171" width="180" height="34">
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="29" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
@@ -114,6 +143,9 @@
                         </Font>
                     </Text>
                 </PartText>
+                    </Default>
+                </Condition>
+                </Group>
                     </Compare>
                 </Condition>
             </Complication>
