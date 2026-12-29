@@ -12,13 +12,17 @@
 
     <Scene backgroundColor="#ff000000">
 
-        <!-- Time, also in ambient mode -->
-        <DigitalClock x="75" y="12" width="300" height="58">
-            <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
-                x="0" y="0" width="300" height="58">
-                <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
-            </TimeText>
-        </DigitalClock>
+        <!-- Time, also in ambient mode. A tap on it opens the scene picker of the wear app: the face has no free
+             complication slot for that, and a group can start an app without one. -->
+        <Group name="Time" x="75" y="12" width="300" height="58">
+            <Launch target="AAPS_WEAR_APP_ID/app.aaps.wear.interaction.actions.ScenePickerActivity" />
+            <DigitalClock x="0" y="0" width="300" height="58">
+                <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
+                    x="0" y="0" width="300" height="58">
+                    <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
+                </TimeText>
+            </DigitalClock>
+        </Group>
 
         <!-- The circle picture. Tapping it opens the BG graph. -->
         <ComplicationSlot

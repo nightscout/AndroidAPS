@@ -148,6 +148,9 @@ AOD_IOB_COB = ("aodIobCob", "aod_iob_cob", "TRUE")
 AOD_INSULIN_NOW = ("aodInsulinNow", "aod_insulin_now", "TRUE")
 
 PROVIDER = "AAPS_WEAR_APP_ID/app.aaps.wear.complications."
+# The screen that a tap on the time opens. The build puts the id of the wear app in the place of AAPS_WEAR_APP_ID,
+# as for the complications.
+SCENE_PICKER = "AAPS_WEAR_APP_ID/app.aaps.wear.interaction.actions.ScenePickerActivity"
 
 
 def text(x, y, w, h, size, color, expression, weight="NORMAL"):
@@ -412,13 +415,17 @@ def face():
 
     <Scene backgroundColor="#ff000000">
 
-        <!-- Time, also in ambient mode -->
-        <DigitalClock x="75" y="12" width="300" height="58">
-            <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
-                x="0" y="0" width="300" height="58">
-                <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
-            </TimeText>
-        </DigitalClock>
+        <!-- Time, also in ambient mode. A tap on it opens the scene picker of the wear app: the face has no free
+             complication slot for that, and a group can start an app without one. -->
+        <Group name="Time" x="75" y="12" width="300" height="58">
+            <Launch target="{SCENE_PICKER}" />
+            <DigitalClock x="0" y="0" width="300" height="58">
+                <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
+                    x="0" y="0" width="300" height="58">
+                    <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
+                </TimeText>
+            </DigitalClock>
+        </Group>
 
         <!-- The circle picture. Tapping it opens the BG graph. -->
         <ComplicationSlot

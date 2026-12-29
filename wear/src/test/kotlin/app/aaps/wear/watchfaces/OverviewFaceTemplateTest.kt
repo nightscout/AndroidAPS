@@ -34,6 +34,16 @@ class OverviewFaceTemplateTest {
     }
 
     @Test
+    fun `the screen that a tap on the time opens is an exported activity of the wear app`() {
+        // The face names the activity as text, and the face is another package than the wear app. An activity that
+        // is renamed, moved or not exported any more leaves a tap on the time that does nothing.
+        val target = elements(template, "Launch").single().getAttribute("target").substringAfter("/")
+        val activity = elements(manifest, "activity").single { it.getAttribute("android:name").let { name -> if (name.startsWith(".")) "app.aaps.wear$name" else name } == target }
+
+        assertThat(activity.getAttribute("android:exported")).isEqualTo("true")
+    }
+
+    @Test
     fun `the face is as wide as the wear app takes it to be`() {
         assertThat(template.documentElement.getAttribute("width").toFloat()).isEqualTo(OverviewFace.WIDTH)
     }
