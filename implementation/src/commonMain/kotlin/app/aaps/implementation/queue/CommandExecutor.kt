@@ -414,7 +414,7 @@ class CommandExecutor(
     private fun bluetoothIsMissing(pump: PumpWithConcentration): Boolean =
         config.PUMPDRIVERS && pump.selectedActivePump() !is VirtualPump && platform.isBluetoothOff() &&
             !(platform.canSwitchBluetoothOn && preferences.get(BooleanKey.PumpBtWatchdog)) &&
-            ExternalOptions.entries.none { it.isEmulator && config.isEnabled(it) }
+            ExternalOptions.entries.none { it.isPumpEmulator && config.isEnabled(it) }
 
     /** Test seam: run exactly one drain synchronously on the caller's dispatcher. */
     suspend fun drainQueueForTest() = drainOnce()
