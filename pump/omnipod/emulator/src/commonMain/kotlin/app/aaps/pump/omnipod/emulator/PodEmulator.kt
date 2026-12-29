@@ -526,10 +526,17 @@ class PodEmulator(
 
     // ---- Time ----------------------------------------------------------------------------------------------------
 
-    /** Brings the pod up to the present: the pulses of the bolus, of the basal and of the temp basal, and their ends. */
+    /**
+     * Brings the pod up to the present: the pulses of the bolus, of the basal and of the temp basal, and their ends.
+     *
+     * A running pod stops at 80 hours, in minute 4800, with the fault "pump expired": as a real Dash pod did (firmware
+     * 4.10.0, 2026-12-12). UNVERIFIED for an Omnipod 5 pod: the real pod that went past 80 hours had a fault before it. That
+     * pod kept its first fault, and its minutes went on.
+     */
     private fun settle() {
         val s = state
-        val nowMs = now()
+        val endOfLife = if (s.running && s.activatedAt != 0L) s.activatedAt + POD_LIFE_HOURS * MINUTES_PER_HOUR * MINUTE_MS else Long.MAX_VALUE
+        val nowMs = min(now(), endOfLife)
         s.bolus?.let { bolus ->
             val due = min(bolus.pulses.toLong(), (nowMs - bolus.startedAt) / bolus.pulseMs.coerceAtLeast(1)).toInt()
             val faultAt = bolus.faultAtPulses
@@ -556,6 +563,7 @@ class PodEmulator(
         }
         settleBasal(nowMs)
         settleRunningStatus()
+        if (nowMs == endOfLife) fault(ALARM_PUMP_EXPIRED, endOfLife)
         settleAlerts()
     }
 
@@ -637,7 +645,8 @@ class PodEmulator(
      * So the basal that AAPS counts and the basal the pod gives can differ by up to one pulse after a temp basal change.
      *
      * NOT AS A REAL POD: the clock of the real Dash pod ran about 6.5 s per hour slow against the phone (0.18 %): its
-     * minute count and its basal pulses moved later by that much. Here the pod keeps the phone's time.
+     * minute count and its basal pulses moved later by that much. A real Omnipod 5 pod was about 1.1 s per hour slow
+     * (2026-12-25 to 2026-12-28). Here the pod keeps the phone's time.
      * UNVERIFIED for an Omnipod 5 pod: the basal timer. Only the temp basal was seen there.
      */
     private fun settleBasal(until: Long) {
@@ -672,25 +681,25 @@ class PodEmulator(
     /**
      * Gives [pulses], or what the pod still has. Returns the pulses given.
      *
-     * A Dash pod goes on after it reports an empty reservoir, until [EmulatedPodState.pulsesAfterZero] are given too. Then
+     * The pod goes on after it reports an empty reservoir, until [EmulatedPodState.pulsesAfterZero] are given too. Then
      * it stops with the fault "empty reservoir": see [isEmpty]. That the fault comes with the last pulse, and not with
      * the first pulse it cannot give, is a choice: the pod reports only the minute of the fault.
-     * NOT MEASURED for an Omnipod 5 pod: here it gives nothing more after 0, and raises no fault by itself.
+     * Seen on a real Dash pod (2026-12-24) and on a real Omnipod 5 pod (2026-12-28).
      */
     private fun give(pulses: Int): Int {
         if (pulses <= 0) return 0
         val s = state
         val reported = min(pulses, s.reservoirPulses)
-        val afterZero = if (productId == PRODUCT_ID_DASH) min(pulses - reported, s.pulsesAfterZero) else 0
+        val afterZero = min(pulses - reported, s.pulsesAfterZero)
         s.reservoirPulses -= reported
         s.pulsesAfterZero -= afterZero
         s.totalPulses += reported + afterZero
         return reported + afterZero
     }
 
-    /** A Dash pod that runs and has no pulse left, also not after the 0 it reports. */
+    /** The pod runs and has no pulse left, also not after the 0 it reports. */
     private fun isEmpty(): Boolean =
-        productId == PRODUCT_ID_DASH && state.running && state.reservoirPulses == 0 && state.pulsesAfterZero == 0
+        state.running && state.reservoirPulses == 0 && state.pulsesAfterZero == 0
 
     private fun endBolus(bolus: RunningPodBolus) {
         val s = state
@@ -906,6 +915,7 @@ class PodEmulator(
         // `AlarmType`, `AlertType` and `NakErrorType` in the driver.
         private const val ALARM_OCCLUDED = 0x14
         private const val ALARM_EMPTY_RESERVOIR = 0x18
+        private const val ALARM_PUMP_EXPIRED = 0x1c
         private const val ALARM_ILLEGAL_PUMP_STATE = 0x31
         private const val ALERT_LOW_RESERVOIR = 0x10
         private const val ALERT_LOW_RESERVOIR_SLOT = 4
@@ -924,6 +934,7 @@ class PodEmulator(
         private const val PULSE_RATE: Byte = 0x10
         private const val PRIME_PULSE_RATE: Byte = 0x08
         private const val POD_LIFE_HOURS: Byte = 0x50
+        private const val MINUTES_PER_HOUR = 60
 
         /** A trigger of the low reservoir alert is in tenths of a unit. */
         private const val PULSES_PER_TENTH_UNIT = 2

@@ -40,7 +40,7 @@ class EmulatedPodState {
     /** Pulses left in the reservoir, as the pod reports them. */
     var reservoirPulses: Int = NEW_POD_PULSES
 
-    /** Pulses a Dash pod still gives after it reports an empty reservoir. See [PULSES_AFTER_ZERO]. */
+    /** Pulses the pod still gives after it reports an empty reservoir. See [PULSES_AFTER_ZERO]. */
     var pulsesAfterZero: Int = PULSES_AFTER_ZERO
 
     /** Pulses counted by the pod: priming, basal, temp basal and bolus. */
@@ -137,7 +137,9 @@ class EmulatedPodState {
 
         /**
          * A real Dash pod (firmware 4.10.0, 2026-12-24) that ran its basal gave 80 pulses (4.0 U) after it reported 0,
-         * and then stopped with the fault "empty reservoir". Measured on one pod.
+         * and then stopped with the fault "empty reservoir". The number is not the same for each pod: a real Omnipod 5 pod
+         * gave 51 (2026-12-28), and public fault reports of Dash pods show 7, 80 and about 335. The emulator uses one
+         * number for both kinds of pod.
          */
         const val PULSES_AFTER_ZERO = 80
 
