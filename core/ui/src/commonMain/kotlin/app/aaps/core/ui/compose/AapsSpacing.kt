@@ -74,4 +74,9 @@ object AapsSpacing {
 
     // A small icon beside a label, as beside the IOB and COB names over their big numbers
     val smallIconSize = 16.dp
+
+    // Barcode scan: the corners of the frame to aim with, and the line that moves in it
+    val scanFrameCornerLength = 24.dp
+    val scanFrameStroke = 3.dp
+    val scanLineStroke = 2.dp
 }

@@ -57,7 +57,11 @@ internal actual val barcodeScannerAvailable: Boolean = true
 @Composable
 internal actual fun BarcodeScanner(onScanned: (String) -> Unit, modifier: Modifier) {
     WithCameraPermission(refusedText = UiStrings.food_off_camera_refused, modifier = modifier) {
-        CameraPreview(onScanned = onScanned, modifier = modifier)
+        // The frame and the moving line are drawn over the camera, only when the camera runs.
+        Box(modifier = modifier) {
+            CameraPreview(onScanned = onScanned, modifier = Modifier.matchParentSize())
+            ScanOverlay(modifier = Modifier.matchParentSize())
+        }
     }
 }
 
