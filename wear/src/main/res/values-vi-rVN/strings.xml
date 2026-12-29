@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Đã yêu cầu ngữ cảnh</string>
     <string name="scene_end">Kết thúc</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Bỏ qua</string>
-    <string name="action_treatment_confirmation">Yêu cầu xử lý</string>
-    <string name="action_bolus_confirmation">Bolus được yêu cầu</string>
-    <string name="action_wizard_confirmation">Yêu cầu tính toán</string>
-    <string name="action_fill_confirmation">Yêu cầu nạp insulin</string>
-    <string name="action_ecarb_confirmation">Lượng carb cần nạp</string>
-    <string name="action_profile_switch_confirmation">Yêu cầu chuyển đổi Cấu hình</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Mục tiêu [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Thấp[%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Cao[%s]</string>
@@ -323,7 +317,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Gửi</string>
     <string name="contacting_master">Đang liên hệ với thiết bị chính…</string>
+    <string name="waiting_for_phone">Đang chờ điện thoại…</string>
     <string name="contacting_master_unknown">Trạng thái không xác định — hãy kiểm tra điện thoại</string>
+    <string name="phone_no_answer">Điện thoại không phản hồi. Chưa có gì được thực hiện. Hãy kiểm tra kết nối với điện thoại.</string>
+    <string name="phone_send_failed_request">Không có kết nối với điện thoại. Chưa có gì được thực hiện.</string>
+    <string name="phone_send_failed_confirm">Chưa gửi được đến điện thoại. Hãy kiểm tra điện thoại trước khi thử lại.</string>
     <string name="tile_settings">Cài đặt Tile</string>
     <string name="loop_status_error">Không tải được trạng thái</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>
