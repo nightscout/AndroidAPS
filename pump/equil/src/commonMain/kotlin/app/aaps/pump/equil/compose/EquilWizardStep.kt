@@ -18,14 +18,15 @@ enum class EquilWizardStep(val title: TextRef) {
     BLE_SCAN(CoreUiStrings.step_ble_scan),
     PASSWORD(EquilStrings.equil_title_serial),
     FILL(EquilStrings.equil_title_fill),
+    PURGE_AIR(EquilStrings.equil_air),
     ATTACH(EquilStrings.equil_title_attach),
     AIR(EquilStrings.equil_title_air),
     SELECT_INSULIN(CoreUiStrings.select_insulin),
     SITE_LOCATION(CoreUiStrings.site_rotation),
     CONFIRM(CoreUiStrings.confirm),
 
-    // CHANGE_INSULIN flow: ChangeInsulin → Assemble → [SelectInsulin] → Fill → [SiteLocation] → Attach → [Air] → Confirm
-    // SiteLocation and Air (prime cannula) only when a new infusion set was put on, see EquilWorkflow.steps.
+    // CHANGE_INSULIN flow: ChangeInsulin → Assemble → [SelectInsulin] → Fill → [SiteLocation] → [PurgeAir] → Attach → [Air] → Confirm
+    // SiteLocation and Air (prime cannula) only when a new infusion set was put on, PurgeAir only when not, see EquilWorkflow.steps.
     CHANGE_INSULIN(EquilStrings.equil_change),
 
     // UNPAIR flow: UnpairDetach → UnpairConfirm
@@ -43,7 +44,9 @@ enum class EquilWorkflow {
      * @param newInfusionSet CHANGE_INSULIN only: whether a new infusion set (base and cannula) was put on.
      * The Equil allows changing only the reservoir or battery and keeping the base. Then the cannula
      * is already full and in the body, so it must not be primed (that would push insulin into the
-     * body), and there is no new site to record. PAIR always means a new infusion set.
+     * body), and there is no new site to record. The needle of the pump is empty after the change, so
+     * its air is purged before the pump goes on the base: later that air would go into the body in
+     * place of insulin (#5854). PAIR always means a new infusion set.
      */
     fun steps(
         siteRotationEnabled: Boolean,
@@ -70,6 +73,7 @@ enum class EquilWorkflow {
             if (insulinSelectionEnabled) add(EquilWizardStep.SELECT_INSULIN)
             add(EquilWizardStep.FILL)
             if (siteRotationEnabled && newInfusionSet) add(EquilWizardStep.SITE_LOCATION)
+            if (!newInfusionSet) add(EquilWizardStep.PURGE_AIR)
             add(EquilWizardStep.ATTACH)
             if (newInfusionSet) add(EquilWizardStep.AIR)
             add(EquilWizardStep.CONFIRM)

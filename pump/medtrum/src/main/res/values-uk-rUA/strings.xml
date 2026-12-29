@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Зніміть запобіжник. Прикріпіть помпу до тіла. Натисніть кнопку голки.</string>
     <string name="activating_pump">Активація помпи та встановлення початкової базальної швидкості. Будь ласка, зачекайте.</string>
     <string name="activating_complete">Новий патч активовано. Залишилось %.2f Од.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Патч активний, але він зупинив подачу інсуліну: %1$s. Знайдіть причину, наприклад занадто низьке налаштування максимуму інсуліну. Потім натисніть «%2$s» на екрані Medtrum.</string>
     <string name="can_export_settings">Ви можете експортувати налаштування, щоб пізніше відновити цю сесію патча.</string>
     <string name="press_OK_to_return">Натисніть <b>OK</b>, щоб повернутися на головний екран.</string>
     <string name="deactivate_sure">Ви впевнені, що хочете деактивувати поточний патч?</string>

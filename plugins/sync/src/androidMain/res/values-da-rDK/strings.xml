@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-BS udenfor området!</string>
     <string name="wear_action_tempt_max_bg_error">Max-BS udenfor området!</string>
     <string name="wear_action_tempt_range_error">Ugyldigt område: Nedre målværdi (%1$s) kan ikke være højere end øvre målværdi (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Dette forvalg for et midlertidigt mål findes ikke længere på telefonen.</string>
     <string name="wear_wizard_settings_summary">Beregninger inkluderet i guide resultatet:</string>
     <string name="wear_general_settings">Generelle indstillinger</string>
     <string name="wear_custom_watchface_settings">Indstillinger for brugerdefineret urskive</string>

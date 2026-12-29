@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Fjern sikkerhedslåsen. Sæt pumpen på kroppen. Tryk på nåleknappen.</string>
     <string name="activating_pump">Aktiverer pumpen og indstiller den oprindelige basalrate. Vent venligst.</string>
     <string name="activating_complete">Ny patch aktiveret. %.2f Enheder tilbage.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Patchen er aktiv, men den har stoppet insulintilførslen: %1$s. Find årsagen, f.eks. en indstilling for maks. insulin, der er for lav. Tryk derefter på \"%2$s\" på Medtrum-skærmen.</string>
     <string name="can_export_settings">Du kan eksportere indstillingerne, så du senere kan gendanne denne patch-session.</string>
     <string name="press_OK_to_return">Tryk <b>OK</b> for at vende tilbage til hovedskærmen.</string>
     <string name="deactivate_sure">Er du sikker på, at du vil deaktivere den aktuelle Patch?</string>

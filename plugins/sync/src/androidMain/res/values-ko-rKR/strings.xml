@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">최소 혈당이 범위를 벗어났습니다!</string>
     <string name="wear_action_tempt_max_bg_error">최대 혈당이 범위를 벗어났습니다!</string>
     <string name="wear_action_tempt_range_error">잘못된 범위: 낮은 목표(%1$s)는 높은 목표(%2$s)보다 클 수 없습니다</string>
+    <string name="wear_action_tempt_preset_error">이 임시 목표 프리셋은 더 이상 휴대폰에 없습니다.</string>
     <string name="wear_wizard_settings_summary">마법사 결과에 포함되는 계산:</string>
     <string name="wear_general_settings">일반 설정</string>
     <string name="wear_custom_watchface_settings">사용자 지정 워치 페이스 설정</string>

@@ -44,6 +44,12 @@ READING_HALF = lambda size: round(size * 0.59)
 # CIRCLE / 150 px. The colour is the renderer's MUTED.
 AGE_Y, AGE_H, AGE_SIZE = 171, 34, 29
 AGE_COLOR = "#ffcac4d0"
+# A long age has a smaller font, so it stays clear of the ring. The system writes the count in the language of the
+# watch, and its length is not the same in each language: "15m ago" is 7 signs, the Norwegian "15 m siden" is 10 and
+# the Danish "15 min. siden" is 13. On a Galaxy Watch5, 9 signs at 29 px are 121 px wide, and the ring leaves about
+# 148 px at this line. Each pair is (more signs than, font size), the longest first: the face takes the first rule
+# that is true.
+AGE_SMALLER = ((11, 23), (9, 26))
 
 # The tap area over the running-mode arrow and the SMB mark, on the left of the ring (140° to 215° at 59 units)
 MODE_X, MODE_Y, MODE_W, MODE_H = 104, 122, 58, 152
@@ -147,6 +153,20 @@ def text(x, y, w, h, size, color, expression, weight="NORMAL"):
                         </Font>
                     </Text>
                 </PartText>'''
+
+
+def age_rules():
+    """One rule for each smaller font size of the age, see [AGE_SMALLER]."""
+    return "\n".join(
+        f'                        <Expression name="ageOver{signs}"><![CDATA[textLength([COMPLICATION.TITLE]) > {signs}]]></Expression>'
+        for signs, _ in AGE_SMALLER)
+
+
+def age_texts():
+    """The age in each smaller font size, see [AGE_SMALLER]."""
+    return "\n".join(f'''                    <Compare expression="ageOver{signs}">
+{text(40, AGE_Y, CIRCLE - 80, AGE_H, size, AGE_COLOR, "[COMPLICATION.TITLE]")}
+                    </Compare>''' for signs, size in AGE_SMALLER)
 
 
 def value_with_unit(unit, split):
@@ -466,13 +486,27 @@ def face():
                     </Default>
                 </Condition>
                 </Group>
-                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading. -->
+                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading.
+                     A long age, as "15 min. siden", has a smaller font: the first rule that is true is used.
+                     The rules for the length are in a group of their own, with the usual size as their default.
+                     In one list with "hasAge" a Galaxy Watch5 showed no age at all after the face was loaded
+                     with a short age: it then took no rule. So a rule that is not ready gives the usual size. -->
                 <Condition>
                     <Expressions>
                         <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasAge">
+                <Group name="age" x="0" y="0" width="{CIRCLE}" height="{CIRCLE}">
+                <Condition>
+                    <Expressions>
+{age_rules()}
+                    </Expressions>
+{age_texts()}
+                    <Default>
 {text(40, AGE_Y, CIRCLE - 80, AGE_H, AGE_SIZE, AGE_COLOR, "[COMPLICATION.TITLE]")}
+                    </Default>
+                </Condition>
+                </Group>
                     </Compare>
                 </Condition>
             </Complication>

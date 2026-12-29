@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Glicemia mínima fora do alvo!</string>
     <string name="wear_action_tempt_max_bg_error">Glicemia máxima fora do intervalo!</string>
     <string name="wear_action_tempt_range_error">Intervalo inválido: o alvo baixo (%1$s) não pode ser maior que o alvo alto (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Esta predefinição de alvo temporário não está mais no telefone.</string>
     <string name="wear_wizard_settings_summary">Resultado cálculos incluídos no Assistente:</string>
     <string name="wear_general_settings">Configurações gerais</string>
     <string name="wear_custom_watchface_settings">Configurações personalizadas de Watchface</string>

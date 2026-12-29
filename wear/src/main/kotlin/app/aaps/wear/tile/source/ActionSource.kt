@@ -10,7 +10,7 @@ import app.aaps.wear.interaction.actions.BackgroundActionActivity
 import app.aaps.wear.interaction.actions.BolusActivity
 import app.aaps.wear.interaction.actions.CarbActivity
 import app.aaps.wear.interaction.actions.ECarbActivity
-import app.aaps.wear.interaction.actions.TempTargetActivity
+import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.interaction.actions.TreatmentActivity
 import app.aaps.wear.interaction.actions.WizardActivity
 import dev.zacsweers.metro.AppScope
@@ -62,7 +62,7 @@ class ActionSource(context: Context, sp: SP, aapsLogger: AAPSLogger) : StaticTil
                 buttonText = resources.getString(R.string.menu_tempt),
                 settingLabel = resources.getString(R.string.menu_tempt_long),
                 iconRes = R.drawable.ic_temptarget_flat,
-                activityClass = TempTargetActivity::class.java.name,
+                activityClass = TempTargetPickerActivity::class.java.name,
             ),
             StaticAction(
                 settingName = "profile_switch",

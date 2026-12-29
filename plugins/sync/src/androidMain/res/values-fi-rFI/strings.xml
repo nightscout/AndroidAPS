@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Alin VS on sallitun alueen ulkopuolella!</string>
     <string name="wear_action_tempt_max_bg_error">Ylin VS on sallitun alueen ulkopuolella!</string>
     <string name="wear_action_tempt_range_error">Virheellinen alue: alempi tavoite (%1$s) ei voi olla suurempi kuin ylempi tavoite (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Tätä tilapäisen tavoitteen esiasetusta ei enää ole puhelimessa.</string>
     <string name="wear_wizard_settings_summary">Laskurin tulokseen sisältyvät laskelmat:</string>
     <string name="wear_general_settings">Yleiset asetukset</string>
     <string name="wear_custom_watchface_settings">Mukautetun kellotaulun asetukset</string>

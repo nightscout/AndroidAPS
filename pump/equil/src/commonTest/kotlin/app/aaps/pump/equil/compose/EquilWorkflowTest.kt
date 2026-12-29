@@ -4,6 +4,7 @@ import app.aaps.core.data.model.TE
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -22,12 +23,13 @@ internal class EquilWorkflowTest {
     }
 
     @Test
-    fun `reservoir change without a new infusion set skips the site and the cannula prime`() {
-        // Priming a cannula that is already in the body would push insulin into the body.
+    fun `reservoir change without a new infusion set purges the air before the pump is on the base`() {
+        // Priming a cannula that is already in the body would push insulin into the body, so no AIR step. The needle of
+        // the pump is empty after the change, so its air goes out while the pump is off the base (#5854).
         val steps = EquilWorkflow.CHANGE_INSULIN.steps(siteRotationEnabled = true, insulinSelectionEnabled = false, newInfusionSet = false)
 
         assertEquals(listOf(EquilWizardStep.CHANGE_INSULIN, EquilWizardStep.ASSEMBLE, EquilWizardStep.FILL,
-            EquilWizardStep.ATTACH, EquilWizardStep.CONFIRM), steps.toList())
+            EquilWizardStep.PURGE_AIR, EquilWizardStep.ATTACH, EquilWizardStep.CONFIRM), steps.toList())
     }
 
     @Test
@@ -36,6 +38,7 @@ internal class EquilWorkflowTest {
 
         assertContains(steps, EquilWizardStep.SITE_LOCATION)
         assertContains(steps, EquilWizardStep.AIR)
+        assertFalse(EquilWizardStep.PURGE_AIR in steps)
     }
 
     @Test

@@ -32,6 +32,7 @@ import app.aaps.core.keys.StringKey
 import app.aaps.core.objects.extensions.singleBlock
 import app.aaps.core.objects.extensions.singleTargetBlock
 import app.aaps.di.testGraphs
+import app.aaps.implementation.ImplementationStrings
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -307,8 +308,17 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
     /**
      * The queue drops a status read while another one waits or runs, and reports it as failed. A driver start sends one,
      * and during a bolus it waits for the bolus end. So wait for that one first: the step must read the pump itself.
+     * The driver can still add its own read right after that check, so a read the queue dropped is asked again. A read
+     * that failed on the pump is not: its result is what the step reports.
      */
     fun readStatus(): PumpEnactResult {
+        val dropped = testGraphs.resourceHelper.gs(ImplementationStrings.executing_right_now)
+        var result = readStatusOnce()
+        repeat(DROPPED_READ_RETRIES) { if (!result.success && result.comment == dropped) result = readStatusOnce() }
+        return result
+    }
+
+    private fun readStatusOnce(): PumpEnactResult {
         awaitTrue("the status read before this one is done", BOLUS_TIMEOUT) { !commandQueue.statusInQueue() }
         return queued { commandQueue.readStatus("scenario") }
     }
@@ -813,6 +823,9 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
 
         /** A 2 U bolus at the real speed of the slowest emulated pump, with room. */
         const val BOLUS_TIMEOUT = 120_000L
+
+        /** How often [readStatus] asks again when the queue dropped its read. The driver adds one read of its own, not a row of them. */
+        private const val DROPPED_READ_RETRIES = 2
 
         private const val CENTI = 100.0
         private const val RATE_TOLERANCE = 0.01

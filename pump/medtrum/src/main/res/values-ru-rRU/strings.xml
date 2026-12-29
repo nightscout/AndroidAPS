@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Снимите защиту. Прикрепите помпу к телу. Нажмите на кнопку иглы.</string>
     <string name="activating_pump">Активация помпы и установка базальной скорости. Пожалуйста, подождите.</string>
     <string name="activating_complete">Новый патч активирован. Заполнение %.2f единиц.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Патч активен, но он остановил подачу инсулина: %1$s. Найдите причину, например слишком низкое значение в настройке максимума инсулина. Затем нажмите «%2$s» на экране Medtrum.</string>
     <string name="can_export_settings">Можно экспортировать настройки, чтобы затем восстановить эту сессию патча.</string>
     <string name="press_OK_to_return">Нажмите <b>OK</b> для возврата к главному экрану.</string>
     <string name="deactivate_sure">Вы уверены, что хотите деактивировать текущий патч?</string>
