@@ -78,7 +78,7 @@
     <string name="pair_with_master_error_expired">Este emparejamiento ha caducado. Genera un PIN nuevo en el máster</string>
     <string name="pair_with_master_error_network">No se pudo conectar con Nightscout. Comprueba la conexión e inténtalo de nuevo</string>
     <string name="pair_with_master_error_secret_store">No se ha podido almacenar el secreto de emparejamiento, por lo que se ha cancelado el emparejamiento. No se ha modificado nada. Vuelve a intentarlo y, si el fallo persiste, reinicia la aplicación</string>
-    <string name="pair_with_master_error_token">Nightscout no acepta el token de este teléfono, o el token solo permite leer. Un PIN no puede solucionarlo. En el máster, añade este teléfono con un código QR y escanéalo aquí, o introduce un token que funcione en los ajustes de NSClient</string>
+    <string name="pair_with_master_error_token">Nightscout no acepta el token de este teléfono, o el token solo permite leer. Un PIN no puede solucionarlo. En el máster, añade este teléfono con un código QR y escanéalo aquí, o introduce un token que funcione en los ajustes de NSClient.</string>
     <string name="pair_with_master_retry">Inténtalo de nuevo</string>
     <string name="pair_with_master_already_paired_title">Ya está emparejado</string>
     <string name="pair_with_master_already_paired_master">Actualmente emparejado con el máster %1$s. Desempareja primero para introducir un nuevo PIN</string>
