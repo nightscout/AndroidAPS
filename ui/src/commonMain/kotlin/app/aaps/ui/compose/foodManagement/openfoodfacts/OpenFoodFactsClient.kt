@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.foodManagement.openfoodfacts
 
+import app.aaps.core.data.configuration.Constants
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -192,8 +193,11 @@ internal class OpenFoodFactsClient(
             fiberPer100 = nutriments?.number("fiber_100g"),
             fatPer100 = nutriments?.number("fat_100g"),
             proteinPer100 = nutriments?.number("proteins_100g"),
+            // Some products have only kcal, or only the generic `energy` (always in kJ in OFF). The food
+            // keeps kJ, so kcal is converted here.
             energyKjPer100 = nutriments?.number("energy-kj_100g")
-                ?: nutriments?.number("energy-kcal_100g")?.let { it * KJ_PER_KCAL },
+                ?: nutriments?.number("energy_100g")
+                ?: nutriments?.number("energy-kcal_100g")?.let { it * Constants.KJ_PER_KCAL },
             isLiquid = product.text("product_quantity_unit").equals("ml", ignoreCase = true),
             servingSize = product.text("serving_size"),
             servingQuantity = product.number("serving_quantity")?.takeIf { it > 0 && it.isFinite() },
@@ -238,7 +242,6 @@ internal class OpenFoodFactsClient(
         const val BASE_URL = "https://world.openfoodfacts.org"
         private const val PAGE_SIZE = 20
         private val RETRY_DELAYS_MS = listOf(1_000L, 3_000L)
-        private const val KJ_PER_KCAL = 4.184
 
         /** A 200 px photo is about 10 to 30 kB. Anything much bigger is not what was asked for. */
         private const val MAX_IMAGE_BYTES = 512 * 1024

@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.foodManagement
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -224,6 +228,7 @@ fun FoodManagementScreen(
                     )
                     RecipeList(
                         recipes = filteredRecipes,
+                        energyUnit = state.energyUnit,
                         kind = kind,
                         editing = editing,
                         selecting = selecting,
@@ -244,6 +249,7 @@ fun FoodManagementScreen(
                 FoodTab.HISTORY -> {
                     EatenMealList(
                         meals = state.confirmedMeals,
+                        energyUnit = state.energyUnit,
                         links = state.treatmentLinks,
                         timeText = viewModel::timeText,
                         onShowCalculation = { shownCalculation = it },
@@ -290,6 +296,7 @@ fun FoodManagementScreen(
                     items(filteredFoods, key = { it.id }) { food ->
                         FoodItem(
                             food = food,
+                            energyUnit = state.energyUnit,
                             image = state.foodImages[food.id],
                             editing = editing,
                             selecting = selecting,
@@ -327,6 +334,7 @@ fun FoodManagementScreen(
                     onFatChange = viewModel::updateEditorFat,
                     onProteinChange = viewModel::updateEditorProtein,
                     onEnergyChange = viewModel::updateEditorEnergy,
+                    onEnergyUnitToggle = viewModel::toggleEnergyUnit,
                     onNoteChange = viewModel::updateEditorNote,
                     onOffPerServingChange = viewModel::setOffPerServing,
                     onOpenPhotoCamera = { focusManager.clearFocus(); viewModel.openPhotoCamera() },
@@ -383,6 +391,7 @@ fun FoodManagementScreen(
                 if (recipe != null) {
                     RecipeEditContent(
                         recipe = recipe,
+                        energyUnit = state.energyUnit,
                         name = state.editName,
                         items = state.mealItems,
                         imageOf = state::imageOf,
@@ -411,6 +420,7 @@ fun FoodManagementScreen(
                 } else {
                     MealContent(
                         items = state.mealItems,
+                        energyUnit = state.energyUnit,
                         sourceName = state.mealSource?.name,
                         imageOf = state::imageOf,
                         onEditLine = viewModel::editLine,
@@ -455,6 +465,7 @@ fun FoodManagementScreen(
 @Composable
 private fun FoodItem(
     food: FD,
+    energyUnit: EnergyUnit,
     image: ByteArray?,
     editing: Boolean,
     selecting: Boolean,
@@ -475,7 +486,7 @@ private fun FoodItem(
         onLongClick = { if (selecting) onToggle() else if (!editing) onSelect() },
         actions = { if (!editing) CardActions(name = food.name, onEdit = onEdit, onCarbs = onCarbs, onCalculate = onCalculate) },
     ) {
-        val extras = nutritionText(Nutrition(food.carbs.toDouble(), food.fat?.toDouble(), food.protein?.toDouble(), food.energy?.toDouble()))
+        val extras = nutritionText(Nutrition(food.carbs.toDouble(), food.fat?.toDouble(), food.protein?.toDouble(), food.energy?.toDouble()), energyUnit)
         // Only foods imported from Open Food Facts have a photo. It tells close products apart.
         if (image != null) {
             FoodPhoto(bytes = image, size = AapsSpacing.foodThumbnailSize)
@@ -514,6 +525,7 @@ internal fun FoodEditorContent(
     onRemovePhoto: () -> Unit = {},
     onScaleModeChange: (Boolean) -> Unit = {},
     onNoteChange: (String) -> Unit = {},
+    onEnergyUnitToggle: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -635,13 +647,26 @@ internal fun FoodEditorContent(
                 enabled = valuesEditable,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
+            // One value, typed in kJ or in kcal: a tap on the unit after the value switches it. The
+            // food keeps kJ. The unit is shown once the field has a value or the focus.
+            val otherUnit = if (state.energyUnit == EnergyUnit.KJ) EnergyUnit.KCAL else EnergyUnit.KJ
+            val switchUnit = stringResource(UiStrings.food_energy_switch_unit, otherUnit.symbol)
             CompactTextField(
                 value = state.editorEnergy,
                 onValueChange = onEnergyChange,
-                label = stringResource(CoreUiStrings.label_energy_kj),
+                label = stringResource(UiStrings.food_energy),
                 modifier = Modifier.weight(1f),
                 enabled = valuesEditable,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                suffix = {
+                    Text(
+                        text = state.energyUnit.symbol,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable(enabled = valuesEditable, role = Role.Button, onClick = onEnergyUnitToggle)
+                            .semantics { contentDescription = switchUnit }
+                    )
+                }
             )
         }
 

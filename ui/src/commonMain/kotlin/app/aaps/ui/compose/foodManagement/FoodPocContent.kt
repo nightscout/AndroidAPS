@@ -376,6 +376,7 @@ internal fun MealBar(items: List<MealItem>, editingName: String?, onClick: () ->
 @Composable
 internal fun MealContent(
     items: List<MealItem>,
+    energyUnit: EnergyUnit,
     sourceName: String?,
     imageOf: (MealItem) -> ByteArray? = { null },
     onEditLine: (Long) -> Unit,
@@ -405,7 +406,7 @@ internal fun MealContent(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        NutritionLine(MealMath.total(items))
+        NutritionLine(MealMath.total(items), energyUnit)
         OffNotice(text = stringResource(UiStrings.food_meal_check))
         // Wraps to two lines on a narrow screen instead of squeezing the buttons.
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

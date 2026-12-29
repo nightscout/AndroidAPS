@@ -1161,6 +1161,82 @@ internal class FoodManagementViewModelTest {
         verify(preferences).put(BooleanNonKey.FoodSortByName, true)
     }
 
+    // region energy in kJ or kcal
+
+    @Test
+    fun `the energy is shown in kcal and switched back to kJ without changing the food`() {
+        val apple = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, energy = 1521)
+        loadFoods(apple)
+        sut.openEditor(apple)
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("1521")
+
+        sut.toggleEnergyUnit()
+        assertThat(sut.uiState.value.energyUnit).isEqualTo(EnergyUnit.KCAL)
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("364")
+        verify(preferences).put(BooleanNonKey.FoodEnergyInKcal, true)
+
+        sut.toggleEnergyUnit()
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("1521")
+    }
+
+    /** 1521 kJ shows as 364 kcal, and 364 kcal is 1523 kJ: a value not typed must not change. */
+    @Test
+    fun `a food saved in kcal keeps its exact kJ when the energy was not typed`() {
+        whenever(preferences.get(BooleanNonKey.FoodEnergyInKcal)).thenReturn(true)
+        val apple = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, energy = 1521)
+        sut = screenWith(FoodBookRepository(MemoryFoodBookStore(), aapsLogger), apple)
+        sut.openEditor(apple)
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("364")
+
+        sut.saveFood()
+        dispatcher.scheduler.runCurrent()
+
+        val saved = argumentCaptor<FD>()
+        runBlocking { verify(persistenceLayer).insertOrUpdateFood(saved.capture()) }
+        assertThat(saved.firstValue.energy).isEqualTo(1521)
+    }
+
+    @Test
+    fun `an energy typed in kcal is saved in kJ`() {
+        whenever(preferences.get(BooleanNonKey.FoodEnergyInKcal)).thenReturn(true)
+        sut = screenWith(FoodBookRepository(MemoryFoodBookStore(), aapsLogger))
+        sut.openEditor()
+        sut.updateEditorName("Biscuit")
+        sut.updateEditorCarbs("14")
+        sut.updateEditorEnergy("100")
+
+        sut.saveFood()
+        dispatcher.scheduler.runCurrent()
+
+        val saved = argumentCaptor<FD>()
+        runBlocking { verify(persistenceLayer).insertOrUpdateFood(saved.capture()) }
+        assertThat(saved.firstValue.energy).isEqualTo(418)
+    }
+
+    @Test
+    fun `the portion mode scales the energy in the unit shown`() {
+        whenever(preferences.get(BooleanNonKey.FoodEnergyInKcal)).thenReturn(true)
+        val apple = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, energy = 1000)
+        sut = screenWith(FoodBookRepository(MemoryFoodBookStore(), aapsLogger), apple)
+        sut.openEditor(apple)
+        sut.setScaleMode(true)
+
+        sut.updateEditorPortion("200")
+
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("478")
+        assertThat(sut.uiState.value.editorEnergyKj).isEqualTo(2000.0)
+    }
+
+    @Test
+    fun `energy unit converts both ways`() {
+        assertThat(EnergyUnit.KCAL.format(1521.0)).isEqualTo("364")
+        assertThat(EnergyUnit.KJ.format(1521.0)).isEqualTo("1521")
+        assertThat(EnergyUnit.KCAL.toKj(100.0)).isWithin(1e-9).of(418.4)
+        assertThat(EnergyUnit.KCAL.format(null)).isEmpty()
+    }
+
+    // endregion
+
     @Test
     fun `the sort chosen before is used when the screen opens`() {
         whenever(preferences.get(BooleanNonKey.FoodSortByName)).thenReturn(true)

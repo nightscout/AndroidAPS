@@ -124,6 +124,7 @@ internal fun FoodTabsRow(selected: FoodTab, onSelect: (FoodTab) -> Unit) {
 @Composable
 internal fun RecipeList(
     recipes: List<Recipe>,
+    energyUnit: EnergyUnit,
     kind: RecipeKind,
     editing: Boolean,
     selecting: Boolean,
@@ -172,7 +173,7 @@ internal fun RecipeList(
                         stringResource(UiStrings.food_book_item, item.name, amount)
                     }),
                     detailLines = 2,
-                    extra = nutrition?.let { nutritionText(it) }.orEmpty(),
+                    extra = nutrition?.let { nutritionText(it, energyUnit) }.orEmpty(),
                 )
                 CardValues(
                     portion = null,
@@ -252,19 +253,20 @@ internal fun RowScope.CardTexts(name: String, detail: String, detailLines: Int =
  * shown with ">": the real value is at least this one. A value not known, or 0, is not shown.
  */
 @Composable
-internal fun nutritionText(nutrition: Nutrition): String {
+internal fun nutritionText(nutrition: Nutrition, energyUnit: EnergyUnit): String {
     val grams = stringResource(CoreUiStrings.units_grams)
     val parts = buildList {
         Nutrient.entries.forEach { nutrient ->
             val value = nutrition.valueOf(nutrient)?.takeIf { it > 0 } ?: return@forEach
-            val number = if (nutrient == Nutrient.ENERGY) value.roundToInt().toString() else MealMath.formatAmount(value)
+            // Energy is kept in kJ and shown in the unit the user chose.
+            val number = if (nutrient == Nutrient.ENERGY) energyUnit.fromKj(value).roundToInt().toString() else MealMath.formatAmount(value)
             val shown = if (nutrient in nutrition.partial) stringResource(UiStrings.food_value_at_least, number) else number
             // F and P were never translated; only the separator and the unit are.
             add(
                 when (nutrient) {
                     Nutrient.FAT     -> stringResource(InterfacesStrings.confirmation_line, "F", stringResource(CoreUiStrings.value_with_unit, shown, grams))
                     Nutrient.PROTEIN -> stringResource(InterfacesStrings.confirmation_line, "P", stringResource(CoreUiStrings.value_with_unit, shown, grams))
-                    Nutrient.ENERGY  -> stringResource(CoreUiStrings.value_with_unit, shown, "kJ")
+                    Nutrient.ENERGY  -> stringResource(CoreUiStrings.value_with_unit, shown, energyUnit.symbol)
                 }
             )
         }
@@ -376,6 +378,7 @@ internal fun joinLines(lines: List<String>): String =
 @Composable
 internal fun EatenMealList(
     meals: List<EatenMeal>,
+    energyUnit: EnergyUnit,
     links: Map<String, TreatmentLink>,
     timeText: (Long) -> String,
     onShowCalculation: (BCR) -> Unit,
@@ -385,7 +388,7 @@ internal fun EatenMealList(
 ) {
     var detail by remember { mutableStateOf<EatenMeal?>(null) }
     detail?.let { meal ->
-        EatenMealDetail(meal, images, photos, timeText, onSave = { detail = null; onSaveMeal(meal) }, onDismiss = { detail = null })
+        EatenMealDetail(meal, images, photos, timeText, energyUnit, onSave = { detail = null; onSaveMeal(meal) }, onDismiss = { detail = null })
     }
     if (meals.isEmpty()) {
         EmptyText(stringResource(UiStrings.food_book_no_history))
@@ -514,7 +517,7 @@ private fun EatenMealCard(meal: EatenMeal, link: TreatmentLink?, photo: ByteArra
  * dish or a standard meal, to use it again without typing it again.
  */
 @Composable
-private fun EatenMealDetail(meal: EatenMeal, images: Map<Long, ByteArray>, photos: Map<String, ByteArray>, timeText: (Long) -> String, onSave: () -> Unit, onDismiss: () -> Unit) {
+private fun EatenMealDetail(meal: EatenMeal, images: Map<Long, ByteArray>, photos: Map<String, ByteArray>, timeText: (Long) -> String, energyUnit: EnergyUnit, onSave: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(meal.name ?: timeText(meal.timestamp)) },
@@ -549,7 +552,7 @@ private fun EatenMealDetail(meal: EatenMeal, images: Map<Long, ByteArray>, photo
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                NutritionLine(Nutrition.sum(meal.items.map { it.nutrition }))
+                NutritionLine(Nutrition.sum(meal.items.map { it.nutrition }), energyUnit)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(CoreUiStrings.close)) } },
@@ -559,8 +562,8 @@ private fun EatenMealDetail(meal: EatenMeal, images: Map<Long, ByteArray>, photo
 
 /** Fat, protein and energy under a total, when one of them is known. */
 @Composable
-internal fun NutritionLine(nutrition: Nutrition) {
-    val text = nutritionText(nutrition)
+internal fun NutritionLine(nutrition: Nutrition, energyUnit: EnergyUnit) {
+    val text = nutritionText(nutrition, energyUnit)
     if (text.isNotEmpty()) Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -632,6 +635,7 @@ internal fun MealLine(item: MealItem, image: ByteArray? = null, onEdit: () -> Un
 @Composable
 internal fun RecipeEditContent(
     recipe: Recipe,
+    energyUnit: EnergyUnit,
     name: String,
     items: List<MealItem>,
     imageOf: (MealItem) -> ByteArray? = { null },
@@ -723,7 +727,7 @@ internal fun RecipeEditContent(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        NutritionLine(MealMath.total(items))
+        NutritionLine(MealMath.total(items), energyUnit)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
             TextButton(onClick = onAddFood) { Text(stringResource(UiStrings.food_book_add_food)) }
             TextButton(onClick = onAddByHand) { Text(stringResource(UiStrings.food_meal_add_by_hand)) }

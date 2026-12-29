@@ -256,7 +256,10 @@ class FoodManagementViewModel(
     /** Gives every meal item its own key, so the same food can be in the meal twice. */
     private var nextMealKey = 1L
 
-    private val _uiState = MutableStateFlow(FoodManagementUiState(sortFoodsByName = preferences.get(BooleanNonKey.FoodSortByName)))
+    private val _uiState = MutableStateFlow(FoodManagementUiState(
+        sortFoodsByName = preferences.get(BooleanNonKey.FoodSortByName),
+        energyUnit = if (preferences.get(BooleanNonKey.FoodEnergyInKcal)) EnergyUnit.KCAL else EnergyUnit.KJ
+    ))
     val uiState: StateFlow<FoodManagementUiState> = _uiState.asStateFlow()
 
     /**
@@ -375,6 +378,18 @@ class FoodManagementViewModel(
         _uiState.update { it.copy(sortFoodsByName = byName) }
     }
 
+    /**
+     * Shows and types the energy in kJ or in kcal. Kept for the next time the screen is opened. The value
+     * in the editor is converted, and the exact kJ behind it is kept, so switching back and forth does
+     * not change the food.
+     */
+    fun toggleEnergyUnit() = _uiState.update { s ->
+        val unit = if (s.energyUnit == EnergyUnit.KJ) EnergyUnit.KCAL else EnergyUnit.KJ
+        preferences.put(BooleanNonKey.FoodEnergyInKcal, unit == EnergyUnit.KCAL)
+        val kj = s.editorEnergyKj ?: parseEnergy(s.editorEnergy)?.let { s.energyUnit.toKj(it) }
+        s.copy(energyUnit = unit, editorEnergy = if (kj == null) s.editorEnergy else unit.format(kj), editorEnergyKj = kj)
+    }
+
     // ---- Category filters of the dishes ----
 
     /** Derived: the dishes and meals, with the dishes that do not pass the filters of the dish tab left out. */
@@ -439,7 +454,8 @@ class FoodManagementViewModel(
                     editorCarbs = food.carbs.toString(),
                     editorFat = food.fat?.toString() ?: "",
                     editorProtein = food.protein?.toString() ?: "",
-                    editorEnergy = food.energy?.toString() ?: "",
+                    editorEnergy = it.energyUnit.format(food.energy?.toDouble()),
+                    editorEnergyKj = food.energy?.toDouble(),
                     editorBarcode = it.foodBarcodes[food.id],
                     editorNote = it.foodNotes[food.id].orEmpty(),
                     editorSaveAttempted = false,
@@ -467,6 +483,7 @@ class FoodManagementViewModel(
                     editorFat = "",
                     editorProtein = "",
                     editorEnergy = "",
+                    editorEnergyKj = null,
                     editorBarcode = null,
                     editorNote = "",
                     editorSaveAttempted = false,
@@ -644,7 +661,8 @@ class FoodManagementViewModel(
                 editorCarbs = values.carbs?.toString() ?: "",
                 editorFat = values.fat?.toString() ?: "",
                 editorProtein = values.protein?.toString() ?: "",
-                editorEnergy = values.energyKj?.toString() ?: "",
+                editorEnergy = it.energyUnit.format(values.energyKj?.toDouble()),
+                editorEnergyKj = values.energyKj?.toDouble(),
                 editorOffPerServing = perServing && MealMath.servingPortion(product) != null,
                 editorOffGramsPerUnit = values.gramsPerUnit,
                 editorOffComputedPortion = values.portion,
@@ -1168,12 +1186,15 @@ class FoodManagementViewModel(
             if (base == null || newPortion == null) return@update s.copy(editorPortion = v)
             val factor = newPortion / base.portion
             fun scaled(value: Double?) = value?.let { MealMath.formatAmount(it * factor) } ?: ""
+            // The base keeps the energy in kJ, so the unit shown does not matter here.
+            val energyKj = base.energy?.let { it * factor }
             return@update s.copy(
                 editorPortion = v,
                 editorCarbs = scaled(base.carbs),
                 editorFat = scaled(base.fat),
                 editorProtein = scaled(base.protein),
-                editorEnergy = scaled(base.energy),
+                editorEnergy = s.energyUnit.format(energyKj),
+                editorEnergyKj = energyKj,
             )
         }
         // Compared with the portion the values were last computed for, so clearing the field and
@@ -1182,12 +1203,15 @@ class FoodManagementViewModel(
         val old = MealMath.nutrientsFor(product, s.editorOffComputedPortion, s.editorOffGramsPerUnit)
         val new = MealMath.nutrientsFor(product, newPortion, s.editorOffGramsPerUnit)
         fun follow(current: String, oldValue: Int?, newValue: Int?) = if (current == (oldValue?.toString() ?: "")) newValue?.toString() ?: "" else current
+        // The energy is compared as it is shown, in the unit of the screen.
+        val energyFollows = s.editorEnergy == s.energyUnit.format(old.energyKj?.toDouble())
         s.copy(
             editorPortion = v,
             editorCarbs = follow(s.editorCarbs, old.carbs, new.carbs),
             editorFat = follow(s.editorFat, old.fat, new.fat),
             editorProtein = follow(s.editorProtein, old.protein, new.protein),
-            editorEnergy = follow(s.editorEnergy, old.energyKj, new.energyKj),
+            editorEnergy = if (energyFollows) s.energyUnit.format(new.energyKj?.toDouble()) else s.editorEnergy,
+            editorEnergyKj = if (energyFollows) new.energyKj?.toDouble() else s.editorEnergyKj,
             editorOffComputedPortion = newPortion,
         )
     }
@@ -1204,7 +1228,10 @@ class FoodManagementViewModel(
         fun value(text: String) = text.trim().replace(',', '.').toDoubleOrNull()
         s.copy(
             editorScaleMode = true,
-            editorScaleBase = portion?.let { ScaleBase(it, value(s.editorCarbs), value(s.editorFat), value(s.editorProtein), value(s.editorEnergy)) },
+            // The energy of the base is in kJ, whatever unit the screen shows.
+            editorScaleBase = portion?.let {
+                ScaleBase(it, value(s.editorCarbs), value(s.editorFat), value(s.editorProtein), s.editorEnergyKj ?: value(s.editorEnergy)?.let { e -> s.energyUnit.toKj(e) })
+            },
         )
     }
 
@@ -1213,7 +1240,11 @@ class FoodManagementViewModel(
     fun updateEditorCarbs(v: String) = _uiState.update { it.copy(editorCarbs = v) }
     fun updateEditorFat(v: String) = _uiState.update { it.copy(editorFat = v) }
     fun updateEditorProtein(v: String) = _uiState.update { it.copy(editorProtein = v) }
-    fun updateEditorEnergy(v: String) = _uiState.update { it.copy(editorEnergy = v) }
+    /** A value typed by the user, in the unit of the screen: the exact kJ is not known any more. */
+    fun updateEditorEnergy(v: String) = _uiState.update { it.copy(editorEnergy = v, editorEnergyKj = null) }
+
+    /** "1521" or "363,5": null when empty, negative or not a number. */
+    private fun parseEnergy(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() }
     fun updateEditorNote(v: String) = _uiState.update { it.copy(editorNote = v) }
 
     fun saveFood() {
@@ -1241,7 +1272,9 @@ class FoodManagementViewModel(
             carbs = MealMath.parseNutrient(state.editorCarbs) ?: 0,
             fat = MealMath.parseNutrient(state.editorFat),
             protein = MealMath.parseNutrient(state.editorProtein),
-            energy = MealMath.parseNutrient(state.editorEnergy),
+            // Foods keep kJ. When the value was not typed, the exact kJ behind it is kept, so a value
+            // shown in kcal does not change the food by a rounding.
+            energy = (state.editorEnergyKj ?: parseEnergy(state.editorEnergy)?.let { state.energyUnit.toKj(it) })?.roundToInt(),
             // Not editable here, but must survive an edit (a food from Nightscout can have one).
             gi = state.editorFood?.gi,
         )
@@ -1427,7 +1460,12 @@ data class FoodManagementUiState(
     val editorCarbs: String = "",
     val editorFat: String = "",
     val editorProtein: String = "",
+    /** The energy as typed, in [energyUnit]. */
     val editorEnergy: String = "",
+    /** The exact energy in kJ behind [editorEnergy], or null once the user typed a value. */
+    val editorEnergyKj: Double? = null,
+    /** The unit of the energy on the screen. Foods keep kJ. */
+    val energyUnit: EnergyUnit = EnergyUnit.KJ,
     val editorSaveAttempted: Boolean = false,
     /** Set when the editor was filled from Open Food Facts: the exact values are shown with a warning. */
     val editorOffProduct: OffProduct? = null,
