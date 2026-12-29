@@ -275,8 +275,8 @@ Known exceptions in drivers that are in the tree now:
   delivered, the reservoir of a removed pod still on the overview) and from a real Omnipod 5 pod (its state was not in
   a settings export, and a 0 U/h record stayed after an import). The other drivers are checked against them when they
   move next.
-- **Every driver but Carelevo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:** they
-  still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, Combo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:**
+  they still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo, Dana RS, Diaconn G8, Equil, Omnipod Dash, Omnipod 5 and the virtual pump, K1-K3:**
   Android only. Each moves when
   it is next reworked.
@@ -314,6 +314,14 @@ Known exceptions in drivers that are in the tree now:
   CRC, the Bluetooth encryption, the alert kinds, the alarm codes, the packet times, the insulin amounts, and in the
   Dana RS emulator its Bluetooth peripheral and its encryption. The packet
   tests use the Mockito test base with the test profile, and run on the JVM only.
+- **Combo, T2 and K1-K3:** it talks over classic Bluetooth (2.0), which an iPhone cannot reach, so it stays Android
+  only. `BleCentral` is for Bluetooth LE and has no use here: ComboCtl has its own interface to the phone's Bluetooth
+  (`BluetoothInterface`, `BluetoothDevice`).
+- **Combo, S1-S11 and E1-E6:** there is no emulator. The driver reads and presses the pump's screens, so an emulator would
+  have to draw each of them. The library's tests use screens and packets of a real pump.
+- **Combo, A4 and A5 for the pump's alarms:** the driver sees an alarm only while the pump shows it, at a connection.
+  An error is confirmed on the pump by the user, on purpose. So an alarm is an event the user's answer ends, with no
+  action. A wrong basal profile is a condition and keeps its time over a restart.
 - **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
   confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
   cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's

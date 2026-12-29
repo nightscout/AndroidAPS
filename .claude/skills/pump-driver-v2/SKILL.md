@@ -124,6 +124,11 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   is noise and keeps the step (`EquilAlerts.level`). A driver setting that turned such an alarm off goes: the kind is
   protected, and the user's choice is in the alert settings.
 
+- One alert per occurrence, but a key per alarm code where a kind has many codes (`ComboAlerts`): while the user has not
+  answered one error, another one must still ring. The cards that were posted under one id replaced each other.
+- A text resource is not resolved as an argument of another one (`TextRef.AndroidRes` passes its arguments as they are).
+  Give an alert its code as the argument, and the meaning of the code as its title.
+
 ## Step 2: emulator
 
 - Split the emulator into the pump side (state, answers, history, timing; `DanaRsPumpSide`) and its radio. While
@@ -476,6 +481,10 @@ The rest can run from the phone over adb:
   pump's record of the bolus end may come one link later.
 - Instrumented tests run only on a temporary emulator, never on the test phone: they clear the app's settings.
 
+- Stop at every moment of a bolus: before the link, just as the queue gives the bolus to the driver, and while it runs.
+  A driver that sends its packets in a `NonCancellable` context does not notice a cancel by itself: the Combo still
+  started a bolus that was stopped 1 s before (`Pump.deliverBolus`, #5812).
+
 ## Lessons
 
 - **The real pump finds what the emulator cannot.** The quick-reconnect stall, the late bond broadcast and the
@@ -501,7 +510,8 @@ Remove a line when its driver has moved.
   `PatchManagerExecutor`), not `BleTransport`, and RxJava throughout. It needs an emulator before anything moves.
 - **Medtronic and Omnipod Eros** talk to a RileyLink with Bluetooth code of their own (`:pump:rileylink`).
 - **Not Bluetooth LE**: DanaR, DanaR Korean, DanaR v2, Insight and Combo use classic Bluetooth, which an iPhone
-  cannot reach. They stay Android only.
+  cannot reach. They stay Android only, so only step 1 (the alarms) applies to them. The Combo has done it (December
+  2026).
 
 When the last driver has left `BleTransport`, delete `BleTransport.kt`, `BleTransportContract` in `:shared:tests` and
 the version 1 sentences of T2.
