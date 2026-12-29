@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.after
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -69,8 +70,10 @@ class OmnipodDashCommandConfirmationTest {
         podStateManager = mock()
         // A mock would give 0 for this and for the next number, so every command would read the status first.
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
+        whenever(podStateManager.deliveryStoppedAt).thenReturn(null)
         history = mock()
         pumpSync = mock()
+        whenever { pumpSync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any()) }.thenReturn(true)
         commandQueue = mock()
         rxBus = mock()
         notificationManager = mock()
@@ -228,6 +231,71 @@ class OmnipodDashCommandConfirmationTest {
         verifyBlocking(pumpSync, never()) { syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any()) }
     }
 
+    private suspend fun aapsTakesTheRecord(taken: Boolean) {
+        whenever(pumpSync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(taken)
+    }
+
+    /** AAPS found the fault later than it happened. The insulin after the fault was not given and must not count. */
+    @Test
+    fun `the pump suspend record of a pod with a fault starts when the pod stopped`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.deliveryStoppedAt).thenReturn(STOPPED_AT)
+        whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "test"))
+        aapsTakesTheRecord(true)
+
+        sut.checkPodKaput()
+
+        verifyBlocking(pumpSync) {
+            syncTemporaryBasalWithPumpId(
+                eq(STOPPED_AT), any(), any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(STOPPED_AT), eq(PumpType.OMNIPOD_DASH), any()
+            )
+        }
+        // Used once: a later record must not start in the past.
+        verify(podStateManager).deliveryStoppedAt = null
+    }
+
+    @Test
+    fun `the time the pod stopped is kept when AAPS does not take the record`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.deliveryStoppedAt).thenReturn(STOPPED_AT)
+        whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "test"))
+        aapsTakesTheRecord(false)
+
+        sut.checkPodKaput()
+
+        verify(podStateManager, never()).deliveryStoppedAt = null
+    }
+
+    /** The user had stopped the pod before the fault: that record is right, and the time of the fault is not needed. */
+    @Test
+    fun `a running pump suspend record makes the time the pod stopped needless`() = runBlocking<Unit> {
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.deliveryStoppedAt).thenReturn(STOPPED_AT)
+        whenever(pumpSync.expectedPumpState()).thenReturn(stateWithTempBasal(PumpSync.TemporaryBasalType.PUMP_SUSPEND))
+
+        sut.checkPodKaput()
+
+        verifyBlocking(pumpSync, never()) { syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any()) }
+        verify(podStateManager).deliveryStoppedAt = null
+    }
+
+    /** The reset clears the time, and the record is made after it. */
+    @Test
+    fun `a removed pod with a fault still records the time it stopped`() = runBlocking<Unit> {
+        var stoppedAt: Long? = STOPPED_AT
+        whenever(podStateManager.deliveryStoppedAt).thenAnswer { stoppedAt }
+        doAnswer { stoppedAt = null }.whenever(podStateManager).reset()
+        whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, "test"))
+
+        sut.removePod()
+
+        verifyBlocking(pumpSync, timeout(2_000)) {
+            syncTemporaryBasalWithPumpId(
+                eq(STOPPED_AT), any(), any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(STOPPED_AT), eq(PumpType.OMNIPOD_DASH), any()
+            )
+        }
+    }
+
     private fun stateWithTempBasal(type: PumpSync.TemporaryBasalType) = PumpSync.PumpState(
         PumpSync.PumpState.TemporaryBasal(CREATED_AT, 120 * 60_000L, 0.0, true, type, 1, 1), null, null, null, "test"
     )
@@ -257,5 +325,6 @@ class OmnipodDashCommandConfirmationTest {
 
         const val HISTORY_ID = 7L
         const val CREATED_AT = 1_000L
+        const val STOPPED_AT = 1_700_000_000_000L
     }
 }
