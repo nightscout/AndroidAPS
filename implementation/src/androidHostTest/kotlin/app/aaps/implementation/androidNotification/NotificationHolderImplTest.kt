@@ -44,9 +44,10 @@ class NotificationHolderImplTest {
 
     @Test
     fun openAppIntentIsTheLauncherIntent() {
-        val pendingIntent = shadowOf(checkNotNull(sut().openAppIntent()))
+        val openApp = checkNotNull(sut().openAppIntent())
+        val pendingIntent = shadowOf(openApp)
 
-        assertThat(pendingIntent.isActivityIntent).isTrue()
+        assertThat(openApp.isActivity).isTrue()
         // One intent, not a built back stack.
         assertThat(pendingIntent.savedIntents).hasLength(1)
         val intent = pendingIntent.savedIntent

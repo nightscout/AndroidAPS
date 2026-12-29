@@ -5,7 +5,8 @@ import app.aaps.pump.carelevo.domain.repository.CarelevoPatchInfoRepository
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 
-class CarelevoPumpStopUseCase @Inject constructor(
+@Inject
+class CarelevoPumpStopUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository,
     private val infusionInfoRepository: CarelevoInfusionInfoRepository
 ) {

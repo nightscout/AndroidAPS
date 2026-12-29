@@ -77,7 +77,7 @@ class CobExtendedCarbsTest : AapsInstrumentedTest() {
         // delays that write. The wait allows 40s; the pump round-trip behind it is bounded at
         // PROFILE_SET_TIMEOUT_MS, ten minutes. A queue that is merely busy therefore reads as a test
         // failure long before the code under test would consider anything wrong.
-        runCatching { commandQueue.clear() }
+        val _ = runCatching { commandQueue.clear() }
         runBlocking { persistenceLayer.clearDatabases() }
     }
 

@@ -90,8 +90,8 @@ class DanaRSPairWizardUiTest {
         EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_DANA_BLE5)
 
         instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_CONNECT)
-        runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, "android.permission.POST_NOTIFICATIONS") }
+        val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
+        val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, "android.permission.POST_NOTIFICATIONS") }
 
         seedConfiguredApp()
         // Deliberately NOT seeding RsName/MacAddress: an unconfigured pump is what makes the overview
@@ -115,14 +115,14 @@ class DanaRSPairWizardUiTest {
 
     @After
     fun tearDown() {
-        runCatching { emulator.updatePairingState(PairingState(step = PairingStep.IDLE)) }
+        val _ = runCatching { emulator.updatePairingState(PairingState(step = PairingStep.IDLE)) }
         // configBuilder.initialize() + the activity launch enable and bind DanaRSPlugin's service.
         // Without this cleanup it stays bound and its queue work runs into the next test, which then
         // fails to connect its own pump (seen as pumpCommands/danaPumpUi failing right after this).
-        runCatching { commandQueue.clear() }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
-        runCatching { danaRSPlugin.disconnect("test end") }
-        runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { commandQueue.clear() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { danaRSPlugin.disconnect("test end") }
+        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
         EmulatedOptions.enabled = emptySet()
         clearAllSharedPrefs()
     }
@@ -258,7 +258,7 @@ class DanaRSPairWizardUiTest {
         while (SystemClock.uptimeMillis() < end) {
             // Back, not a scrim tap: the tap goes to the scrim node centre, which is ON the sheet once it is
             // tall enough (see AbstractDanaEmulatorUiTest). The find guards it, so Back needs a sheet to be up.
-            runCatching { if (device.findObject(byDesc("Close sheet")) != null) device.pressBack() }
+            val _ = runCatching { if (device.findObject(byDesc("Close sheet")) != null) device.pressBack() }
             if (device.findObject(byDesc("Open navigation")) != null) return
             device.waitForIdle(IDLE_MS)
         }
@@ -278,7 +278,7 @@ class DanaRSPairWizardUiTest {
     }
 
     private fun logScreen(tag: String) {
-        runCatching {
+        val _ = runCatching {
             val items = device.findObjects(By.pkg(PKG)).mapNotNull { o ->
                 val txt = runCatching { o.text }.getOrNull()?.takeIf { it.isNotBlank() }
                 val desc = runCatching { o.contentDescription }.getOrNull()?.takeIf { it.isNotBlank() }

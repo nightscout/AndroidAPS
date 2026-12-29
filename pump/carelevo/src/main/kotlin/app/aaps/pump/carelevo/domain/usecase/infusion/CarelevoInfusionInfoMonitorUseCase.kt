@@ -8,7 +8,8 @@ import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import kotlin.jvm.optionals.getOrNull
 
-class CarelevoInfusionInfoMonitorUseCase @Inject constructor(
+@Inject
+class CarelevoInfusionInfoMonitorUseCase(
     private val infusionInfoRepository: CarelevoInfusionInfoRepository
 ) {
 

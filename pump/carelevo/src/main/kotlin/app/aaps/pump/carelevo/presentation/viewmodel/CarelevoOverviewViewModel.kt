@@ -88,7 +88,8 @@ import java.time.Instant as JavaInstant
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class CarelevoOverviewViewModel @Inject constructor(
+@Inject
+class CarelevoOverviewViewModel(
     private val rh: ResourceHelper,
     private val notificationManager: NotificationManager,
     private val dateUtil: DateUtil,

@@ -51,7 +51,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * alarm through it.
  */
 @SingleIn(AppScope::class)
-class CarelevoAlarmNotifier @Inject constructor(
+@Inject
+class CarelevoAlarmNotifier(
     private val context: Context,
     private val aapsLogger: AAPSLogger,
     private val aapsSchedulers: AapsSchedulers,

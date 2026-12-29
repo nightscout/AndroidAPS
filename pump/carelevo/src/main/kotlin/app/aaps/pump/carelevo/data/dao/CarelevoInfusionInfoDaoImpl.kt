@@ -25,7 +25,8 @@ import kotlin.jvm.optionals.getOrNull
  */
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class CarelevoInfusionInfoDaoImpl @Inject constructor(
+@Inject
+class CarelevoInfusionInfoDaoImpl(
     private val preferences: Preferences,
 ) : CarelevoInfusionInfoDao {
 

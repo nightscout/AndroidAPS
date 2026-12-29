@@ -193,13 +193,13 @@ class PumpScenario(private val pump: PumpUnderTest) {
     fun tearDown() {
         if (killed) return
         scope.cancel()
-        runCatching { commandQueue.clear() }
+        val _ = runCatching { commandQueue.clear() }
         // The clear leaves a running command running. Stopped under it, the driver connects again for it and writes its
         // pump into the settings of the next test, which then starts as paired: its driver reads status in the middle of
         // the pairing, and the pairing hung (seen with Equil).
-        runCatching { awaitQueueIdle(QUEUE_END_TIMEOUT) }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
-        runCatching { testGraphs.activePlugin.activePump.disconnect("test end") }
+        val _ = runCatching { awaitQueueIdle(QUEUE_END_TIMEOUT) }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { testGraphs.activePlugin.activePump.disconnect("test end") }
         if (appStarted) stopDriver()
         EmulatedOptions.enabled = emptySet()
         clearAppSettings(instrumentation.targetContext)
@@ -219,7 +219,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
         // anything to do. That read is the "No pump selected" assertion, and the loop reported it to
         // Crashlytics from every test run. The app is never in that state; the test must not be either.
         val virtual = testGraphs.activePlugin.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()
-        runCatching {
+        val _ = runCatching {
             runBlocking {
                 commandQueue.withHold("scenario: test end", RELOAD_HOLD) {
                     plugin.setPluginEnabledAwaiting(PluginType.PUMP, false)
@@ -721,9 +721,9 @@ class PumpScenario(private val pump: PumpUnderTest) {
     private fun grantPermissions() {
         val automation = instrumentation.uiAutomation
         val pkg = instrumentation.targetContext.packageName
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
     }
 
     private fun seedConfiguredApp() {

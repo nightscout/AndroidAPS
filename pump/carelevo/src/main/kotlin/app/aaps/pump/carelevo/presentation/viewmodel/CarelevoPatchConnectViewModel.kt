@@ -46,7 +46,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class CarelevoPatchConnectViewModel @Inject constructor(
+@Inject
+class CarelevoPatchConnectViewModel(
     private val aapsLogger: AAPSLogger,
     private val aapsSchedulers: AapsSchedulers,
     private val carelevoPatch: CarelevoPatch,

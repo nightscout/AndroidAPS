@@ -43,7 +43,6 @@ import app.aaps.pump.carelevo.domain.usecase.bolus.CarelevoStartImmeBolusInfusio
 import app.aaps.pump.carelevo.domain.usecase.bolus.model.StartImmeBolusInfusionResponseModel
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.SingleIn
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.kotlin.plusAssign
@@ -58,14 +57,15 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 @SingleIn(AppScope::class)
-class CarelevoBolusCoordinator @Inject constructor(
+@Inject
+class CarelevoBolusCoordinator(
     private val aapsLogger: AAPSLogger,
     private val rh: ResourceHelper,
     private val dateUtil: DateUtil,
     private val bolusProgressData: BolusProgressData,
     private val pumpSync: PumpSync,
     private val aapsSchedulers: AapsSchedulers,
-    private val pumpEnactResultProvider: Provider<PumpEnactResult>,
+    private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val carelevoPatch: CarelevoPatch,
     private val bleSession: CarelevoBleSession,
     private val startImmeBolusInfusionUseCase: CarelevoStartImmeBolusInfusionUseCase,

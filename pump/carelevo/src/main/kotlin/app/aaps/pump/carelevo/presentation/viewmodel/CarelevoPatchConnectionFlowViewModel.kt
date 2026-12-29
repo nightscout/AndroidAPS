@@ -53,7 +53,8 @@ import kotlin.jvm.optionals.getOrNull
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class CarelevoPatchConnectionFlowViewModel @Inject constructor(
+@Inject
+class CarelevoPatchConnectionFlowViewModel(
     private val aapsLogger: AAPSLogger,
     private val aapsSchedulers: AapsSchedulers,
     private val carelevoPatch: CarelevoPatch,

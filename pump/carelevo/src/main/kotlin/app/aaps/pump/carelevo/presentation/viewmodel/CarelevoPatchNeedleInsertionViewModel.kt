@@ -47,7 +47,8 @@ import kotlin.jvm.optionals.getOrNull
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class CarelevoPatchNeedleInsertionViewModel @Inject constructor(
+@Inject
+class CarelevoPatchNeedleInsertionViewModel(
     private val aapsLogger: AAPSLogger,
     private val pumpSync: PumpSync,
     private val persistenceLayer: PersistenceLayer,

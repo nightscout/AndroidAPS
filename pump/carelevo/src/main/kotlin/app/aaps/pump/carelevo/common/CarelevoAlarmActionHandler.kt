@@ -38,7 +38,8 @@ import kotlinx.coroutines.launch
  * resurrects on the next cold load or foreground refresh.
  */
 @SingleIn(AppScope::class)
-class CarelevoAlarmActionHandler @Inject constructor(
+@Inject
+class CarelevoAlarmActionHandler(
     private val aapsLogger: AAPSLogger,
     private val aapsSchedulers: AapsSchedulers,
     private val commandQueue: CommandQueue,

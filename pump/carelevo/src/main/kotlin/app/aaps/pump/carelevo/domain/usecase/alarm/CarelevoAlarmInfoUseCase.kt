@@ -15,7 +15,8 @@ import java.util.Optional
 // a view model injects to have one owner. It is a stateless view over the app-scoped DAOs, so one
 // instance is also the only sensible number.
 @SingleIn(AppScope::class)
-class CarelevoAlarmInfoUseCase @Inject constructor(
+@Inject
+class CarelevoAlarmInfoUseCase(
     private val repository: CarelevoAlarmInfoRepository
 ) {
 

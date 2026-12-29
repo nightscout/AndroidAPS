@@ -7,7 +7,8 @@ import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.core.Observable
 import kotlin.jvm.optionals.getOrNull
 
-class CarelevoPatchInfoMonitorUseCase @Inject constructor(
+@Inject
+class CarelevoPatchInfoMonitorUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository
 ) {
 

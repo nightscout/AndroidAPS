@@ -272,7 +272,7 @@ class BleClientImpl(
         } finally {
             // compareAndSet: never clobber a successor registered after a disconnect
             // already took-and-aborted this waiter.
-            waiterRef.compareAndSet(waiter, null)
+            val _ = waiterRef.compareAndSet(waiter, null)
             if (!consumed) abandonAndReroute(waiter)
         }
     }
@@ -292,7 +292,7 @@ class BleClientImpl(
                 consumed = true
                 cmd.decode(responses)
             } finally {
-                waiterRef.compareAndSet(waiter, null)
+                val _ = waiterRef.compareAndSet(waiter, null)
                 if (!consumed) abandonAndReroute(waiter)
             }
         }
@@ -312,7 +312,7 @@ class BleClientImpl(
                     emit(item)
                 }
             } finally {
-                waiterRef.compareAndSet(waiter, null)
+                val _ = waiterRef.compareAndSet(waiter, null)
                 // Always abandon: a no-op after normal completion (channel already
                 // closed), and after cancellation it flips late frames to unsolicited.
                 waiter.abandon()

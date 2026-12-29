@@ -75,7 +75,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * is responsible for ensuring no other link is active before invoking a session.
  */
 @SingleIn(AppScope::class)
-class CarelevoBleSession @Inject constructor(
+@Inject
+class CarelevoBleSession(
     private val transport: CarelevoBleTransport,
     @CarelevoRxCharacteristic private val writeUuid: UUID,
     @CarelevoTxCharacteristic private val notifyUuid: UUID,

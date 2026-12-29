@@ -68,7 +68,7 @@ class NsSdkUrlContractTest {
     /** Runs [call], ignores how it ends, and returns the request line the server saw. */
     private suspend fun pathOf(body: String = """{"result":[]}""", call: suspend () -> Unit): String {
         server.enqueue(MockResponse.Builder().code(200).body(body).build())
-        runCatching { call() }
+        val _ = runCatching { call() }
         return server.takeRequest().target
     }
 

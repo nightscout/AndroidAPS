@@ -11,7 +11,8 @@ import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
 
-class CarelevoCreateUserSettingInfoUseCase @Inject constructor(
+@Inject
+class CarelevoCreateUserSettingInfoUseCase(
     private val userSettingInfoRepository: CarelevoUserSettingInfoRepository
 ) {
 

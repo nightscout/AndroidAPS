@@ -20,9 +20,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.datetime.TimeZoneContext
 
 private val logger = Logger.get("PumpIO")
 
@@ -450,7 +450,7 @@ class PumpIO(
                 transportLayerIO.setManualInvariantPumpData(newPumpData)
 
                 val currentSystemDateTime = Clock.System.now()
-                val currentSystemTimeZone = TimeZone.currentSystemDefault()
+                val currentSystemTimeZone = TimeZoneContext.System.currentTimeZone()
                 val currentSystemUtcOffset = currentSystemTimeZone.offsetAt(currentSystemDateTime)
 
                 pumpStateStore.createPumpState(

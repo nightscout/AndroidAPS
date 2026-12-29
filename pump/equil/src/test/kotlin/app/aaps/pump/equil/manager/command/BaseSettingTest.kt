@@ -236,7 +236,7 @@ class BaseSettingTest : TestBaseWithProfile() {
         }
 
         // Last packet must have end bit set
-        val lastBytes = response.send.last.array()
+        val lastBytes = response.send.last().array()
         assertTrue(EquilPacketCodec.isEnd(lastBytes[4]), "Last packet should have end bit set")
     }
 

@@ -4,7 +4,8 @@ import app.aaps.pump.carelevo.domain.repository.CarelevoPatchInfoRepository
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 
-class CarelevoPatchSafetyCheckUseCase @Inject constructor(
+@Inject
+class CarelevoPatchSafetyCheckUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository
 ) {
 

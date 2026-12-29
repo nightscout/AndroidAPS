@@ -13,7 +13,8 @@ import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
 @ContributesBinding(AppScope::class)
-class CarelevoPatchInfoRepositoryImpl @Inject constructor(
+@Inject
+class CarelevoPatchInfoRepositoryImpl(
     private val patchInfoDataSource: CarelevoPatchInfoDataSource
 ) : CarelevoPatchInfoRepository {
 

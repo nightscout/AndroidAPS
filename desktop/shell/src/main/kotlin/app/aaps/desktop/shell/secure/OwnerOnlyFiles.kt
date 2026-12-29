@@ -22,7 +22,7 @@ internal object OwnerOnlyFiles {
     /** Makes [dir] and closes it to other accounts (700). Safe to call on every start. */
     fun restrictDir(dir: File) {
         dir.mkdirs()
-        runCatching { Files.setPosixFilePermissions(dir.toPath(), OWNER_DIR) }
+        val _ = runCatching { Files.setPosixFilePermissions(dir.toPath(), OWNER_DIR) }
     }
 
     /**

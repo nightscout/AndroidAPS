@@ -17,7 +17,8 @@ import java.util.Optional
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class CarelevoAlarmInfoDaoImpl @Inject constructor(
+@Inject
+class CarelevoAlarmInfoDaoImpl(
     private val preferences: Preferences
 ) : CarelevoAlarmInfoDao {
 

@@ -12,7 +12,8 @@ import app.aaps.pump.equil.manager.AESUtil
 import app.aaps.pump.equil.manager.EquilCmdModel
 import app.aaps.pump.equil.manager.Utils
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -603,7 +604,7 @@ class EquilPumpEmulator(state: EquilPumpState = EquilPumpState(), private val aa
             val minute = data[10].toInt() and 0xFF
             val second = data[11].toInt() and 0xFF
             val ldt = LocalDateTime(year, month, day, hour, minute, second)
-            state.pumpTimeMillis = ldt.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            state.pumpTimeMillis = ldt.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
             // From now on the pump logs its entries in the time it was given.
             synchronized(state) { state.clockOffsetMs = state.pumpTimeMillis - System.currentTimeMillis() }
         }

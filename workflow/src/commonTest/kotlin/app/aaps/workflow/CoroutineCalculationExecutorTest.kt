@@ -77,11 +77,13 @@ class CoroutineCalculationExecutorTest {
         val released = AtomicInt(0)
 
         override fun acquire(timeoutMs: Long): CalculationWakeLock.Held {
-            acquired.addAndFetch(1)
+            val _ = acquired.addAndFetch(1)
             val done = AtomicInt(0)
             return object : CalculationWakeLock.Held {
                 override fun release() {
-                    if (done.compareAndSet(0, 1)) released.addAndFetch(1)
+                    if (done.compareAndSet(0, 1)) {
+                        val _ = released.addAndFetch(1)
+                    }
                 }
             }
         }
@@ -367,7 +369,7 @@ class CoroutineCalculationExecutorTest {
         val first = checks[0]
 
         val reader = async(Dispatchers.Default) {
-            repeat(2_000) { first() }
+            repeat(2_000) { val _ = first() }
         }
         repeat(200) { i ->
             sut.start(MAIN_CALCULATION, generation = (i + 2).toLong(), runPost = false)

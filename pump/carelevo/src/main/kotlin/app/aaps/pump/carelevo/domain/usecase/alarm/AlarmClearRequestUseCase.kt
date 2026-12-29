@@ -5,7 +5,8 @@ import app.aaps.pump.carelevo.domain.type.AlarmCause
 import app.aaps.pump.carelevo.domain.type.AlarmType
 import dev.zacsweers.metro.Inject
 
-class AlarmClearRequestUseCase @Inject constructor(
+@Inject
+class AlarmClearRequestUseCase(
     private val alarmRepository: CarelevoAlarmInfoRepository
 ) {
 

@@ -331,7 +331,7 @@ class CarelevoPatchFlowScreenTest {
     private fun stubCustomCommand(success: Boolean) {
         val result = mock<PumpEnactResult>()
         whenever(result.success).thenReturn(success)
-        commandQueue.stub { onBlocking { customCommand(any()) } doReturn result }
+        commandQueue.stub { on { customCommand(any()) } doReturn result }
     }
 
     /**

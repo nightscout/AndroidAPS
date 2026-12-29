@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
  * coordinator now only owns the shutdown-time settings clear.
  */
 @SingleIn(AppScope::class)
-class CarelevoSettingsCoordinator @Inject constructor(
+@Inject
+class CarelevoSettingsCoordinator(
     private val aapsLogger: AAPSLogger,
     private val aapsSchedulers: AapsSchedulers,
     private val deleteUserSettingInfoUseCase: CarelevoDeleteUserSettingInfoUseCase

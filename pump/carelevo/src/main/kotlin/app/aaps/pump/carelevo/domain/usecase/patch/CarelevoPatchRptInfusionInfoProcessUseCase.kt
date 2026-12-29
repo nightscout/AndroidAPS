@@ -12,7 +12,8 @@ import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
 import kotlin.time.Clock
 
-class CarelevoPatchRptInfusionInfoProcessUseCase @Inject constructor(
+@Inject
+class CarelevoPatchRptInfusionInfoProcessUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository
 ) {
 

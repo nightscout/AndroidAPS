@@ -63,7 +63,8 @@ import kotlin.time.Clock
 
 @OptIn(ExperimentalAtomicApi::class)
 @SingleIn(AppScope::class)
-class CarelevoPatch @Inject constructor(
+@Inject
+class CarelevoPatch(
     private val transport: CarelevoBleTransport,
     private val aapsSchedulers: AapsSchedulers,
     private val rxBus: RxBus,

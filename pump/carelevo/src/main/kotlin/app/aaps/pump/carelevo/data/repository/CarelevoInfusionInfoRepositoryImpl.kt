@@ -20,7 +20,8 @@ import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 
 @ContributesBinding(AppScope::class)
-class CarelevoInfusionInfoRepositoryImpl @Inject constructor(
+@Inject
+class CarelevoInfusionInfoRepositoryImpl(
     private val infusionInfoDataSource: CarelevoInfusionInfoDataSource
 ) : CarelevoInfusionInfoRepository {
 

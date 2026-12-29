@@ -84,7 +84,6 @@ import app.aaps.pump.carelevo.ext.transformNotificationStringResources
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.reactivex.rxjava3.core.Completable
@@ -120,7 +119,8 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
 @PumpDriver
 @MetroIntKey(1190)
 @SingleIn(AppScope::class)
-class CarelevoPumpPlugin @Inject constructor(
+@Inject
+class CarelevoPumpPlugin(
     aapsLogger: AAPSLogger,
     override val rh: ResourceHelper,
     preferences: Preferences,
@@ -134,7 +134,7 @@ class CarelevoPumpPlugin @Inject constructor(
     private val iconsProvider: IconsProvider,
     private val config: Config,
     private val uiInteraction: UiInteraction,
-    private var pumpEnactResultProvider: Provider<PumpEnactResult>,
+    private var pumpEnactResultProvider: () -> PumpEnactResult,
     private val carelevoPatch: CarelevoPatch,
 
     private val carelevoAlarmNotifier: CarelevoAlarmNotifier,

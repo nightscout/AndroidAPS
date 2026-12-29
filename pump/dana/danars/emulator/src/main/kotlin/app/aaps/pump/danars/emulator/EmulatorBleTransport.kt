@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import java.util.concurrent.atomic.AtomicInteger
@@ -770,7 +770,7 @@ class EmulatorBleTransport(
 
     private fun getTimeBytes(): ByteArray {
         val now = Instant.fromEpochMilliseconds(pumpState.pumpTimeMillis)
-        val ldt = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val ldt = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         return byteArrayOf(
             (ldt.year - 2000).toByte(), ldt.month.number.toByte(), ldt.day.toByte(),
             ldt.hour.toByte(), ldt.minute.toByte(), ldt.second.toByte()
@@ -797,6 +797,7 @@ class EmulatorBleTransport(
      * under load the "done" could come first: the driver ended the read with nothing, and a bolus got no record
      * (CircleCI 42448, RSv1). What the pump sends by itself therefore waits until the answers are out.
      */
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") // wait and notifyAll exist only on the Java class
     private val answering = Object()
     private var answersPending = 0
 

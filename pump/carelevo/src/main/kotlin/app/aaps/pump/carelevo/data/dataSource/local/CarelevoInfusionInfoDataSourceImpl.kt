@@ -13,7 +13,8 @@ import io.reactivex.rxjava3.core.Observable
 import java.util.Optional
 
 @ContributesBinding(AppScope::class)
-class CarelevoInfusionInfoDataSourceImpl @Inject constructor(
+@Inject
+class CarelevoInfusionInfoDataSourceImpl(
     private val infusionInfoDao: CarelevoInfusionInfoDao
 ) : CarelevoInfusionInfoDataSource {
 

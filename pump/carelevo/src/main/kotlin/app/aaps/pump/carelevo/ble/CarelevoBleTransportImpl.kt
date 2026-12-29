@@ -55,7 +55,8 @@ import java.util.UUID
  */
 @SuppressLint("MissingPermission")
 @SingleIn(AppScope::class)
-class CarelevoBleTransportImpl @Inject constructor(
+@Inject
+class CarelevoBleTransportImpl(
     private val context: Context,
     private val aapsLogger: AAPSLogger
 ) : CarelevoBleTransport {

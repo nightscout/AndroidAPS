@@ -18,7 +18,8 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
  */
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class CarelevoAlarmViewModel @Inject constructor(
+@Inject
+class CarelevoAlarmViewModel(
     alarmActionHandler: CarelevoAlarmActionHandler
 ) : ViewModel() {
 

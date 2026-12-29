@@ -11,7 +11,8 @@ import app.aaps.pump.carelevo.domain.type.AlarmType
 import dev.zacsweers.metro.Inject
 import java.util.UUID
 
-class ActiveAlarmSnapshotAlarmMapper @Inject constructor() {
+@Inject
+class ActiveAlarmSnapshotAlarmMapper {
 
     fun map(
         snapshots: List<ActiveAlarmSnapshotResponse>,

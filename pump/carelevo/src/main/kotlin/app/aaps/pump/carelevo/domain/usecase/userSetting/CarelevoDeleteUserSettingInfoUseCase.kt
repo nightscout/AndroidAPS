@@ -8,7 +8,8 @@ import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
 
-class CarelevoDeleteUserSettingInfoUseCase @Inject constructor(
+@Inject
+class CarelevoDeleteUserSettingInfoUseCase(
     private val userSettingInfoRepository: CarelevoUserSettingInfoRepository
 ) {
 

@@ -49,7 +49,7 @@ class ScreenDriver(private val device: UiDevice) {
     /** One scroll step of the app's scrollable view: down to its end, then up to its start, and so on. */
     private fun scrollOn() {
         val scrollable = device.findObject(By.pkg(packageName).scrollable(true)) ?: return
-        runCatching {
+        val _ = runCatching {
             // scroll() says whether the view can still scroll that way.
             if (!scrollable.scroll(if (scrollDown) Direction.DOWN else Direction.UP, SCROLL_PERCENT)) scrollDown = !scrollDown
         }
@@ -137,7 +137,7 @@ class ScreenDriver(private val device: UiDevice) {
         while (SystemClock.uptimeMillis() < end) {
             // Back, not a scrim tap: the tap goes to the scrim node centre, which is ON the sheet once it is
             // tall enough (see AbstractDanaEmulatorUiTest). The find guards it, so Back needs a sheet to be up.
-            runCatching { if (device.findObject(byDesc("Close sheet")) != null) device.pressBack() }
+            val _ = runCatching { if (device.findObject(byDesc("Close sheet")) != null) device.pressBack() }
             if (device.findObject(byDesc("Open navigation")) != null) return
             device.waitForIdle(IDLE_MS)
         }

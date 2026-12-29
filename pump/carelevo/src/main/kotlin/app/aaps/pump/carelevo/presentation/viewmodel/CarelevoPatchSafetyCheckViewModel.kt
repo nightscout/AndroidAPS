@@ -44,7 +44,8 @@ import kotlin.jvm.optionals.getOrNull
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
-class CarelevoPatchSafetyCheckViewModel @Inject constructor(
+@Inject
+class CarelevoPatchSafetyCheckViewModel(
     private val aapsSchedulers: AapsSchedulers,
     private val aapsLogger: AAPSLogger,
     private val carelevoPatch: CarelevoPatch,

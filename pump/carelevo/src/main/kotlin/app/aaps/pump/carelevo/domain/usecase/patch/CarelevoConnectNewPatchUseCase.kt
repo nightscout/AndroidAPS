@@ -14,7 +14,8 @@ import java.time.format.DateTimeFormatter
 // a view model injects to have one owner. It is a stateless view over the app-scoped DAOs, so one
 // instance is also the only sensible number.
 @SingleIn(AppScope::class)
-class CarelevoConnectNewPatchUseCase @Inject constructor(
+@Inject
+class CarelevoConnectNewPatchUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository,
 ) {
 

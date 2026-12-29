@@ -32,7 +32,8 @@ import app.aaps.pump.carelevo.ble.commands.TempBasalCommand
 import app.aaps.pump.carelevo.ble.commands.ThresholdSetupCommand
 import com.google.common.truth.Truth.assertThat
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -1023,7 +1024,7 @@ class CarelevoPumpEmulatorTest {
         /** Above 127 on purpose — proves the key survives the Int→Byte→unsigned round-trip. */
         const val MAC_KEY = 0xC3
 
-        val DATE_TIME: Instant = LocalDateTime(2026, 7, 16, 14, 30, 45).toInstant(TimeZone.currentSystemDefault())
+        val DATE_TIME: Instant = LocalDateTime(2026, 7, 16, 14, 30, 45).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
 
         const val TOLERANCE = 1e-9
     }

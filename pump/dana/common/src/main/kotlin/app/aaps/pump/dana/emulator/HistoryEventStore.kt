@@ -1,6 +1,8 @@
 package app.aaps.pump.dana.emulator
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -78,10 +80,10 @@ class HistoryEventStore : Serializable {
         val minute = params[4].toInt() and 0xFF
         val second = if (params.size >= 6) params[5].toInt() and 0xFF else 0
         if (year == 2000 && month == 1 && day == 1 && hour == 0 && minute == 0 && second == 0) return 0L
-        val zone = if (usingUtc) TimeZone.UTC else TimeZone.currentSystemDefault()
+        val zone = if (usingUtc) TimeZone.UTC else TimeZoneContext.System.currentTimeZone()
         return try {
             kotlinx.datetime.LocalDateTime(year, month, day, hour, minute, second)
-                .toInstant(zone).toEpochMilliseconds()
+                .toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         } catch (_: Exception) {
             // Also the "load everything" path for review history: DanaRSService.loadHistory never
             // calls with(from), so every field arrives as 0 and LocalDateTime rejects month 0.
@@ -101,7 +103,7 @@ class HistoryEventStore : Serializable {
     fun buildEventData(event: HistoryEvent): ByteArray {
         val data = ByteArray(11)
         val ldt = Instant.fromEpochMilliseconds(event.timestamp)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         data[0] = event.code.toByte()
         data[1] = (ldt.year - 2000).toByte()
         data[2] = ldt.month.number.toByte()
@@ -151,7 +153,7 @@ class HistoryEventStore : Serializable {
     fun buildReviewRecordData(event: HistoryEvent): ByteArray {
         val data = ByteArray(10)
         val ldt = Instant.fromEpochMilliseconds(event.timestamp)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         data[0] = event.code.toByte()
         data[1] = (ldt.year - 2000).toByte()
         data[2] = ldt.month.number.toByte()

@@ -14,7 +14,8 @@ import io.reactivex.rxjava3.core.Single
 import java.util.Optional
 
 @ContributesBinding(AppScope::class)
-class CarelevoAlarmInfoLocalRepositoryImpl @Inject constructor(
+@Inject
+class CarelevoAlarmInfoLocalRepositoryImpl(
     private val dataSource: CarelevoAlarmInfoLocalDataSource
 ) : CarelevoAlarmInfoRepository {
 

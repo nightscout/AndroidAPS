@@ -13,7 +13,8 @@ import dev.zacsweers.metro.Inject
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 
-class CarelevoSetBasalProgramUseCase @Inject constructor(
+@Inject
+class CarelevoSetBasalProgramUseCase(
     private val patchInfoRepository: CarelevoPatchInfoRepository,
     private val infusionInfoRepository: CarelevoInfusionInfoRepository
 ) {

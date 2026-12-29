@@ -9,7 +9,8 @@ import io.reactivex.rxjava3.core.Observable
 import java.util.Optional
 
 @ContributesBinding(AppScope::class)
-class CarelevoUserSettingInfoDataSourceImpl @Inject constructor(
+@Inject
+class CarelevoUserSettingInfoDataSourceImpl(
     private val userSettingInfoDao: CarelevoUserSettingInfoDao
 ) : CarelevoUserSettingInfoDataSource {
 

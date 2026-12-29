@@ -34,6 +34,8 @@ import app.aaps.core.ui.compose.stringResource
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -104,7 +106,7 @@ fun InputDateTimeEditor(
     // The default time zone, so what the user sees is their own wall clock. Seconds and nanoseconds
     // are carried through every edit, because setting only the date or only the hour and minute must
     // not quietly zero the rest.
-    val zone = TimeZone.currentSystemDefault()
+    val zone = TimeZoneContext.System.currentTimeZone()
     val local = remember(timeMillis) { Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(zone) }
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -130,7 +132,7 @@ fun InputDateTimeEditor(
                     dpState.selectedDateMillis?.let { sel ->
                         // The day the user tapped, joined with the local time of day, which stays untouched.
                         val pickedDate = Instant.fromEpochMilliseconds(sel).toLocalDateTime(TimeZone.UTC).date
-                        onChange(LocalDateTime(pickedDate, local.time).toInstant(zone).toEpochMilliseconds())
+                        onChange(LocalDateTime(pickedDate, local.time).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds())
                     }
                     showDate = false
                 }) { Text(stringResource(CoreUiStrings.ok)) }
@@ -151,7 +153,7 @@ fun InputDateTimeEditor(
             onDismiss = { showTime = false },
             onConfirm = {
                 val pickedTime = LocalTime(tpState.hour, tpState.minute, local.second, local.nanosecond)
-                onChange(LocalDateTime(local.date, pickedTime).toInstant(zone).toEpochMilliseconds())
+                onChange(LocalDateTime(local.date, pickedTime).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds())
                 showTime = false
             }
         )
