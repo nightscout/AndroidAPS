@@ -38,12 +38,12 @@ internal class VerifiedFileFetcher(
         for (url in source.urls) {
             when (val outcome = tryAddress(source, url)) {
                 is Outcome.Usable   -> {
-                    aapsLogger.info(LTag.CORE, "$LOG_PREFIX ${source.id}: downloaded from $url, ${outcome.payload.size} bytes")
+                    aapsLogger.info(LTag.CORE, "$LOG_PREFIX: downloaded from $url, ${outcome.payload.size} bytes")
                     return VerifiedFileResult.Ready(outcome.payload)
                 }
 
                 is Outcome.Unusable -> {
-                    aapsLogger.warn(LTag.CORE, "$LOG_PREFIX ${source.id}: $url gave no usable file, ${outcome.failure}")
+                    aapsLogger.warn(LTag.CORE, "$LOG_PREFIX: $url gave no usable file, ${outcome.failure}")
                     attempts += VerifiedFileAttempt(url, outcome.failure)
                 }
             }

@@ -9,8 +9,6 @@ package app.aaps.core.interfaces.download
  * The caller owns its source: it puts its own addresses and hash in its own code, and it reads the
  * file itself. The downloader never looks inside the file.
  *
- * @property id a short name for this file in the log, for example `my_file`. Lower case letters, digits
- *   and `_` only.
  * @property urls the addresses to try, in this order. Each one must use `https`.
  * @property sha256 the SHA-256 of the file **after** it is unpacked, as 64 lower case hex digits.
  * @property compression how the file is packed on the server.
@@ -20,7 +18,6 @@ package app.aaps.core.interfaces.download
  *   is unpacked, so it does not limit the memory that the unpacking uses.
  */
 data class VerifiedFileSource(
-    val id: String,
     val urls: List<String>,
     val sha256: String,
     val compression: Compression,
@@ -29,11 +26,10 @@ data class VerifiedFileSource(
 ) {
 
     init {
-        require(ID_PATTERN.matches(id)) { "id '$id' may only hold a-z, 0-9 and _, 1 to 40 characters" }
-        require(urls.isNotEmpty()) { "source '$id' has no address" }
-        require(urls.all { it.startsWith("https://") }) { "every address of source '$id' must use https" }
-        require(SHA256_PATTERN.matches(sha256)) { "the hash of source '$id' must be 64 lower case hex digits" }
-        require(maxDownloadBytes > 0 && maxPayloadBytes > 0) { "the size limits of source '$id' must be above zero" }
+        require(urls.isNotEmpty()) { "a source needs at least one address" }
+        require(urls.all { it.startsWith("https://") }) { "every address must use https, but got $urls" }
+        require(SHA256_PATTERN.matches(sha256)) { "the hash must be 64 lower case hex digits, but got '$sha256'" }
+        require(maxDownloadBytes > 0 && maxPayloadBytes > 0) { "the size limits must be above zero, but got $maxDownloadBytes and $maxPayloadBytes" }
     }
 
     /** How a file is packed on the server. */
@@ -51,7 +47,6 @@ data class VerifiedFileSource(
         const val DEFAULT_MAX_DOWNLOAD_BYTES = 4 * 1024
         const val DEFAULT_MAX_PAYLOAD_BYTES = 16 * 1024
 
-        private val ID_PATTERN = Regex("[a-z0-9_]{1,40}")
         private val SHA256_PATTERN = Regex("[0-9a-f]{64}")
     }
 }

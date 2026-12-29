@@ -33,7 +33,6 @@ class VerifiedFileFetcherTest {
     private val first = "https://first.example/file"
     private val second = "https://second.example/file"
     private val source = VerifiedFileSource(
-        id = "test_file",
         urls = listOf(first, second),
         sha256 = PAYLOAD_SHA256,
         compression = VerifiedFileSource.Compression.XZ,
@@ -85,7 +84,7 @@ class VerifiedFileFetcherTest {
 
     @Test
     fun givesNothingWhenEveryAddressHasTheWrongFile() = runTest {
-        val other = VerifiedFileSource(source.id, source.urls, "0".repeat(64), VerifiedFileSource.Compression.XZ)
+        val other = VerifiedFileSource(source.urls, "0".repeat(64), VerifiedFileSource.Compression.XZ)
 
         val result = assertIs<VerifiedFileResult.Failed>(fetcher { file() }.download(other))
 

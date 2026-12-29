@@ -8,24 +8,15 @@ class VerifiedFileSourceTest {
     private val hash = "ab".repeat(32)
 
     private fun source(
-        id: String = "my_file",
         urls: List<String> = listOf("https://a.example/x"),
         sha256: String = hash,
         maxDownloadBytes: Int = 1024,
-    ) = VerifiedFileSource(id, urls, sha256, VerifiedFileSource.Compression.XZ, maxDownloadBytes = maxDownloadBytes)
+    ) = VerifiedFileSource(urls, sha256, VerifiedFileSource.Compression.XZ, maxDownloadBytes = maxDownloadBytes)
 
     @Test
     fun acceptsAValidSource() {
         source()
-        source(id = "file_2", urls = listOf("https://a.example/x", "https://b.example/x"))
-    }
-
-    @Test
-    fun refusesAnIdWithOtherCharacters() {
-        assertFailsWith<IllegalArgumentException> { source(id = "") }
-        assertFailsWith<IllegalArgumentException> { source(id = "My_file") }
-        assertFailsWith<IllegalArgumentException> { source(id = "my-file") }
-        assertFailsWith<IllegalArgumentException> { source(id = "a".repeat(41)) }
+        source(urls = listOf("https://a.example/x", "https://b.example/x"))
     }
 
     @Test
