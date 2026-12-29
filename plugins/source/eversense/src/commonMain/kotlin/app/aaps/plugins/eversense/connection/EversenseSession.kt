@@ -52,6 +52,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -135,23 +138,39 @@ internal class EversenseSession(
 
     /**
      * Runs [block] as a task of this link for a caller outside it (a calibration, a signal read). The work belongs to
-     * the link: when the link ends first, the caller gets an [EversenseWriteException].
+     * the link: when the link ends first, the caller gets an [EversenseWriteException]. [queueTimeout] limits only
+     * how long a task can wait to acquire the session lock.
      */
-    suspend fun <T> perform(block: suspend EversenseSession.() -> T): T {
+    @OptIn(ExperimentalAtomicApi::class)
+    suspend fun <T> perform(queueTimeout: Duration? = null, block: suspend EversenseSession.() -> T): T {
+        val claimed = AtomicBoolean(false)
+        val startedOrFinished = CompletableDeferred<Unit>()
         // A failure goes back to the caller as a value. As a failed child of the link's scope it would end the link,
         // and the driver's reconnect loop with it: a calibration the transmitter refuses is not a lost link.
         val work = scope.async {
             try {
-                Result.success(task(block))
+                Result.success(task {
+                    if (!claimed.compareAndSet(expectedValue = false, newValue = true)) throw CancellationException("Caller abandoned queued work")
+                    startedOrFinished.complete(Unit)
+                    block()
+                })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
         }
+        work.invokeOnCompletion { startedOrFinished.complete(Unit) }
         val outcome = try {
+            if (queueTimeout != null && withTimeoutOrNull(queueTimeout) { startedOrFinished.await() } == null &&
+                claimed.compareAndSet(expectedValue = false, newValue = true)
+            ) {
+                work.cancel()
+                throw EversenseWriteException("Bluetooth operation did not start within $queueTimeout")
+            }
             work.await()
         } catch (e: CancellationException) {
+            if (claimed.compareAndSet(expectedValue = false, newValue = true)) work.cancel()
             currentCoroutineContext().ensureActive()
             throw EversenseLinkUnavailableException("The link ended")
         }
