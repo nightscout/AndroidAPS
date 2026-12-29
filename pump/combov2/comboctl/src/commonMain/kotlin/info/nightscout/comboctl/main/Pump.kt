@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -1811,6 +1812,12 @@ class Pump(
         // Switch to COMMAND mode for the actual bolus delivery
         // and for tracking the bolus progress below.
         pumpIO.switchMode(PumpIO.Mode.COMMAND)
+
+        // Last chance to not start the bolus. The calls above do not notice a cancellation, because
+        // PumpIO keeps each request and its response together in a NonCancellable context. Without
+        // this check, a user who pressed Stop during these calls still got the start of the bolus,
+        // and it was cancelled only after that (#5812).
+        ensureActive()
 
         logger(LogLevel.DEBUG) { "Beginning bolus delivery of ${totalBolusAmount.toStringWithDecimal(1)} IU" }
         val didDeliver = try {

@@ -264,7 +264,8 @@ class ComboV2Plugin(
     // if the pump is not connected.
     private var lastActiveBasalProfileNumber: Int? = null
 
-    private var bolusJob: Job? = null
+    // Volatile: set by the bolus coroutine, read by stopBolusDelivering() on another thread.
+    @Volatile private var bolusJob: Job? = null
 
     /*** Public functions and base class & interface overrides ***/
 
@@ -1034,6 +1035,11 @@ class ComboV2Plugin(
         // Run the delivery in a sub-coroutine to be able
         // to cancel it via stopBolusDelivering().
         val newBolusJob = pumpCoroutineScope.async {
+            // Before the check of isStopPressed below, and from inside this coroutine. Stop first
+            // sets isStopPressed and then cancels bolusJob, so a stop is seen by one of the two.
+            // It was set after the start of this coroutine, and a stop in between was lost (#5812).
+            bolusJob = coroutineContext.job
+
             // NOTE: Above, we take a local reference to the acquired Pump instance,
             // with a check that throws an exception in case the "pump" member is
             // null. This local reference is particularly important inside this
@@ -1131,11 +1137,16 @@ class ComboV2Plugin(
             }
 
             try {
-                executeCommand {
-                    acquiredPump.deliverBolus(requestedBolusAmount, bolusReason)
-                }
+                if (bolusProgressData.isStopPressed) {
+                    aapsLogger.info(LTag.PUMP, "Bolus stopped by the user before the delivery started")
+                    reportFinishedBolus(R.string.combov2_bolus_cancelled, detailedBolusInfo.id, pumpEnactResult, succeeded = true)
+                } else {
+                    executeCommand {
+                        acquiredPump.deliverBolus(requestedBolusAmount, bolusReason)
+                    }
 
-                reportFinishedBolus(deliveredSuccessfully, detailedBolusInfo.id, pumpEnactResult, succeeded = true)
+                    reportFinishedBolus(deliveredSuccessfully, detailedBolusInfo.id, pumpEnactResult, succeeded = true)
+                }
             } catch (e: CancellationException) {
                 // Cancellation is not an error, but it also means
                 // that the profile update was not enacted.
@@ -1212,8 +1223,6 @@ class ComboV2Plugin(
                 bolusProgressJob.cancelAndJoin()
             }
         }
-
-        bolusJob = newBolusJob
 
         // AAPS expects deliverTreatment() calls to block and to be cancellable
         // (via stopBolusDelivering()), so we run a separate bolus coroutine and
