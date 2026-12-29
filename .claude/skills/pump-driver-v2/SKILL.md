@@ -493,6 +493,9 @@ The rest can run from the phone over adb:
 - **A move finds old bugs.** Dana's found a pairing that ended a running temp basal, a bolus time one hour off on one
   day a year, and a profile export whose screen button an earlier rewrite had lost. Check each against `master`, ask,
   and fix it in a commit of its own with its own test. Do not hide a fix in the move.
+- **A card or an alert for a fault that you cannot make:** build a temporary app in which a harmless fault counts (Combo:
+  each failed connection attempt counted as one that had waited for another app). Look at the card on the phone and see
+  it go. Copy the changed files first and put them back, install the real build again, and repeat the reads with it.
 - **A passing scenario may test nothing.** S9 passed for Dana only because it was `@Ignore`d; a fault hook that never
   fired passes too. Look in the log.
 - **A long instrumented run fails late.** Dana's screen tests failed near the end of a 50-minute run and passed 6 of
