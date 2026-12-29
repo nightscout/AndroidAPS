@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Scène aangevraagd</string>
     <string name="scene_end">Einde</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Overslaan</string>
-    <string name="action_treatment_confirmation">Behandeling aangevraagd</string>
-    <string name="action_bolus_confirmation">Bolus aangevraagd</string>
-    <string name="action_wizard_confirmation">Berekening aangevraagd</string>
-    <string name="action_fill_confirmation">Vullen aangevraagd</string>
-    <string name="action_ecarb_confirmation">Koolhydraten aangevraagd</string>
-    <string name="action_profile_switch_confirmation">Profielwissel aangevraagd</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Streefdoel [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Laag [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Hoog [%s]</string>
@@ -323,7 +317,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f E</string>
     <string name="wizard_confirmation_sent">Verzonden</string>
     <string name="contacting_master">Maakt verbinding met master…</string>
+    <string name="waiting_for_phone">Wacht op telefoon…</string>
     <string name="contacting_master_unknown">Status onbekend - controleer telefoon</string>
+    <string name="phone_no_answer">De telefoon heeft niet geantwoord. Er is niets uitgevoerd. Controleer de verbinding met de telefoon.</string>
+    <string name="phone_send_failed_request">Geen verbinding met de telefoon. Er is niets uitgevoerd.</string>
+    <string name="phone_send_failed_confirm">Niet naar de telefoon verzonden. Controleer de telefoon voordat je het opnieuw probeert.</string>
     <string name="tile_settings">Tegelinstellingen</string>
     <string name="loop_status_error">Status kon niet geladen worden</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

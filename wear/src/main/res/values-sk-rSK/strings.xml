@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Požadovaná scéna</string>
     <string name="scene_end">Koniec</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Preskočiť</string>
-    <string name="action_treatment_confirmation">Požadované ošetrenie</string>
-    <string name="action_bolus_confirmation">Požadovaný bolus</string>
-    <string name="action_wizard_confirmation">Požadovaný výpočet</string>
-    <string name="action_fill_confirmation">Požadované plnenie</string>
-    <string name="action_ecarb_confirmation">Požadované sacharidy</string>
-    <string name="action_profile_switch_confirmation">Požadované prepnutie profilu</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Cieľ [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Nízka [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Vysoká [%s]</string>
@@ -323,7 +317,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Odoslané</string>
     <string name="contacting_master">Spája sa s hlavným zariadením…</string>
+    <string name="waiting_for_phone">Čaká sa na telefón…</string>
     <string name="contacting_master_unknown">Neznámy stav – skontrolujte telefón</string>
+    <string name="phone_no_answer">Telefón neodpovedal. Nič sa nevykonalo. Skontrolujte spojenie s telefónom.</string>
+    <string name="phone_send_failed_request">Žiadne spojenie s telefónom. Nič sa nevykonalo.</string>
+    <string name="phone_send_failed_confirm">Neodoslané do telefónu. Skôr než to skúsite znova, skontrolujte telefón.</string>
     <string name="tile_settings">Nastavenie dlaždice</string>
     <string name="loop_status_error">Nepodarilo sa načítať stav</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

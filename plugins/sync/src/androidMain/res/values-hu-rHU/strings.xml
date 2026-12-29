@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Ez a párosítás lejárt. Hozzon létre új PIN-t a fő eszközön.</string>
     <string name="pair_with_master_error_network">A Nightscout nem érhető el. Ellenőrizze a kapcsolatot, és próbálja újra.</string>
     <string name="pair_with_master_error_secret_store">A párosítási titkos kulcsot nem sikerült tárolni, ezért a párosítás megszakadt. Semmi sem változott. Próbálja újra, és ha továbbra is sikertelen, indítsa újra az alkalmazást.</string>
+    <string name="pair_with_master_error_token">A Nightscout nem fogadja el ennek a telefonnak a tokenjét, vagy a token csak olvasást engedélyez. PIN-nel ez nem javítható. A fő eszközön adja hozzá ezt a telefont QR-kóddal, és olvassa be itt a kódot, vagy adjon meg egy működő tokent az NSClient beállításaiban.</string>
     <string name="pair_with_master_retry">Újra</string>
     <string name="pair_with_master_already_paired_title">Már párosítva</string>
     <string name="pair_with_master_already_paired_master">Jelenleg párosítva ezzel a fő eszközzel: %1$s. Új PIN megadása előtt törölje a párosítást.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">Az AAPS mostantól új módon használja a Nightscoutot. Ez a telefon csak feltölt a Nightscoutba. Már nem veszi át azokat a kezeléseket, átmeneti célértékeket és profilváltásokat, amelyeket a Nightscoutban vagy más alkalmazásokban adtak meg. Ha másik telefonról szeretne módosítani, használja az AAPSClient alkalmazást kliensvezérléssel (NSClient beállításai → Távvezérlés → Kliens általi vezérlés engedélyezése). A teljes szinkronizálás csak az AAPS által írt adatokat veszi át.</string>
     <string name="nsclient_sync_changed_client">Az AAPS mostantól új módon használja a Nightscoutot. Az ebben az alkalmazásban végzett módosítások csak a kliensvezérlésen keresztül jutnak el a fő eszközre. Párosítsa ezt a telefont a fő eszközzel (Kezelőpanel → Párosítás a fő eszközzel), és kapcsolja be a fő eszközön a Kliens általi vezérlés engedélyezése beállítást.</string>
     <string name="clientcontrol_orphan_notification">A fő AAPS már nem ismeri fel ezt az eszközt. Az újrapárosításhoz nyissa meg: Kezelőpanel → Párosítás a fő eszközzel.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">A Nightscout nem fogadja el ennek a telefonnak a tokenjét, vagy a token csak olvasást engedélyez. A fő eszközön adja hozzá újra ezt a telefont QR-kóddal. Itt nyissa meg: Kezelőpanel → Párosítás a fő eszközzel, törölje a párosítást, ha a telefon még párosítva van, és olvassa be a kódot. Vagy adjon meg egy működő tokent az NSClient beállításaiban.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
