@@ -171,6 +171,7 @@
     <string name="wear_action_tempt_min_bg_error">Gly mini hors limite!</string>
     <string name="wear_action_tempt_max_bg_error">Gly maxi hors limite!</string>
     <string name="wear_action_tempt_range_error">Limites invalides : la cible basse (%1$s) ne peut pas être supérieure à la cible haute (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Ce préréglage de la cible temporaire n\'est plus sur le téléphone.</string>
     <string name="wear_wizard_settings_summary">Calculs inclus dans le résultat de l’Assistant :</string>
     <string name="wear_general_settings">Paramètres généraux</string>
     <string name="wear_custom_watchface_settings">Paramètres du Cadran Personnalisé</string>
