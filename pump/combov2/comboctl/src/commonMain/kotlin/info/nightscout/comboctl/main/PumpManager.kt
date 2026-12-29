@@ -17,6 +17,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Instant
 
 private val logger = Logger.get("PumpManager")
 
@@ -51,11 +52,11 @@ class PumpManager(
     // List of Pump instances acquired by acquirePump() calls.
     private val acquiredPumps = mutableMapOf<BluetoothAddress, Pump>()
 
-    // Pump.newBolusSeen of the last released Pump instance of each pump. Every connection
+    // Pump.newBolusSeenAt of the last released Pump instance of each pump. Every connection
     // gets a new Pump, and the connection that found an unknown bolus can be dropped before
     // the bolus that waits in the queue is sent. Without this, that bolus was given, though it
     // was decided without the insulin found (#5377).
-    private val newBolusSeen = mutableMapOf<BluetoothAddress, Boolean>()
+    private val newBolusSeenAt = mutableMapOf<BluetoothAddress, Instant?>()
 
     /**
      * Stage for when discovery is aborted due to an error.
@@ -421,7 +422,7 @@ class PumpManager(
 
             val bluetoothDevice = bluetoothInterface.getDevice(pumpAddress)
 
-            val pump = Pump(bluetoothDevice, pumpStateStore, initialBasalProfile, newBolusSeen[pumpAddress] ?: false, onEvent)
+            val pump = Pump(bluetoothDevice, pumpStateStore, initialBasalProfile, newBolusSeenAt[pumpAddress], onEvent)
 
             acquiredPumps[pumpAddress] = pump
 
@@ -445,9 +446,9 @@ class PumpManager(
 
             // An unpaired pump starts again with nothing seen.
             if (pumpStateStore.hasPumpState(acquiredPumpAddress))
-                newBolusSeen[acquiredPumpAddress] = pump.newBolusSeen
+                newBolusSeenAt[acquiredPumpAddress] = pump.newBolusSeenAt
             else
-                newBolusSeen.remove(acquiredPumpAddress)
+                newBolusSeenAt.remove(acquiredPumpAddress)
         }
     }
 

@@ -114,6 +114,7 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import dev.zacsweers.metro.IntKey as MetroIntKey
 import info.nightscout.comboctl.base.BluetoothAddress as ComboCtlBluetoothAddress
 import info.nightscout.comboctl.base.LogLevel as ComboCtlLogLevel
@@ -1006,6 +1007,9 @@ class ComboV2Plugin(
             BS.Type.PRIMING -> ComboCtlPump.StandardBolusReason.PRIMING_INFUSION_SET
         }
 
+        // Never later than now: a time in the future would switch off the check for an unknown bolus
+        val requestedAt = Instant.fromEpochMilliseconds(minOf(detailedBolusInfo.timestamp, dateUtil.now()))
+
         val pumpEnactResult = pumpEnactResultProvider()
         pumpEnactResult.success = false
 
@@ -1155,7 +1159,7 @@ class ComboV2Plugin(
                     reportFinishedBolus(R.string.combov2_bolus_cancelled, detailedBolusInfo.id, pumpEnactResult, succeeded = true)
                 } else {
                     executeCommand {
-                        acquiredPump.deliverBolus(requestedBolusAmount, bolusReason)
+                        acquiredPump.deliverBolus(requestedBolusAmount, bolusReason, requestedAt)
                     }
 
                     reportFinishedBolus(deliveredSuccessfully, detailedBolusInfo.id, pumpEnactResult, succeeded = true)

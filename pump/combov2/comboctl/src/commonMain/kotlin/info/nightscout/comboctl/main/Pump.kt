@@ -54,6 +54,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.math.absoluteValue
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.DurationUnit
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -86,6 +87,21 @@ internal fun CMDHistoryEventDetail.isNewBolus() = when (this) {
 
 /** True if the history delta has an entry that means insulin was given or is being given. */
 internal fun List<ApplicationLayer.CMDHistoryEvent>.containsNewBolus() = any { it.detail.isNewBolus() }
+
+// How old the numbers can be that a bolus was calculated with. A bolus calculator can stay open for
+// some minutes, and it can still show the IOB from the time when it was opened.
+private val MAX_AGE_OF_BOLUS_CALCULATION = 5.minutes
+
+/**
+ * True if a bolus that was asked for at [requestedAt] can be decided without the insulin of a bolus
+ * that a history read found at [newBolusSeenAt].
+ *
+ * A bolus asked for later was decided with that insulin, because the found bolus was reported to the
+ * caller at once. Such a bolus was refused too, even hours later (#5632).
+ */
+@OptIn(ExperimentalTime::class)
+internal fun canBeDecidedWithoutNewBolus(newBolusSeenAt: Instant?, requestedAt: Instant) =
+    newBolusSeenAt != null && requestedAt < newBolusSeenAt + MAX_AGE_OF_BOLUS_CALCULATION
 
 object RTCommandProgressStage {
     /**
@@ -243,7 +259,7 @@ object RTCommandProgressStage {
  * @param pumpStateStore Pump state store to use.
  * @param initialBasalProfile Basal profile to use as the initial value
  *   of [currentBasalProfile].
- * @param newBolusSeenBefore Initial value of [newBolusSeen], from the
+ * @param newBolusSeenBefore Initial value of [newBolusSeenAt], from the
  *   connection before this one.
  * @param onEvent Callback to inform caller about events that happen
  *   during a connection, like when the battery is going low, or when
@@ -253,7 +269,7 @@ class Pump(
     private val bluetoothDevice: BluetoothDevice,
     private val pumpStateStore: PumpStateStore,
     initialBasalProfile: BasalProfile? = null,
-    newBolusSeenBefore: Boolean = false,
+    newBolusSeenBefore: Instant? = null,
     private val onEvent: (event: Event) -> Unit = { }
 ) {
 
@@ -288,16 +304,16 @@ class Pump(
     private var currentPumpUtcOffset: UtcOffset? = null
 
     /**
-     * True when a history read before a bolus showed a bolus that was not known before, and no
-     * bolus was tried since. A bolus that was asked for before that read was decided without
-     * that insulin, so [deliverBolus] does not give the next bolus (#5359).
+     * When a history read last showed a bolus that was not known before, or null if none did or if a
+     * bolus was tried since. A bolus that was asked for before that read, or shortly after it, can be
+     * decided without that insulin, so [deliverBolus] does not give it (#5359, #5632).
      *
      * Only [deliverBolus] clears it. A later connect attempt or a reconnect reads an empty
      * delta, and that must not clear what an earlier read found. Every connection gets a new
      * [Pump], so [PumpManager] hands this to the next one: the connection that found the bolus
      * can be dropped before the bolus that waits in the queue is sent (#5377).
      */
-    var newBolusSeen = newBolusSeenBefore
+    var newBolusSeenAt: Instant? = newBolusSeenBefore
         internal set
 
     /**
@@ -1592,12 +1608,15 @@ class Pump(
      *
      * @param bolusAmount Amount of insulin units the standard bolus shall deliver.
      * @param bolusReason Reason for this standard bolus.
+     * @param requestedAt When this bolus was asked for. It decides if an unknown bolus that was found
+     *   earlier is a reason to not deliver this one, see [newBolusSeenAt].
      * @param bolusStatusUpdateIntervalInMs Interval between status updates,
      *   in milliseconds. Must be at least 1
      */
     suspend fun deliverBolus(
         bolusAmount: Int,
         bolusReason: StandardBolusReason,
+        requestedAt: Instant,
         bolusStatusUpdateIntervalInMs: Long = 250
     ) = deliverBolus(
         totalBolusAmount = bolusAmount,
@@ -1605,6 +1624,7 @@ class Pump(
         durationInMinutes = 0,
         standardBolusReason = bolusReason,
         bolusType = CMDDeliverBolusType.STANDARD_BOLUS,
+        requestedAt = requestedAt,
         bolusStatusUpdateIntervalInMs = bolusStatusUpdateIntervalInMs
     )
 
@@ -1637,8 +1657,9 @@ class Pump(
      *
      * Also prior to the delivery, the history delta is read, and the boluses in it are
      * reported via [onEvent]. If it shows a bolus that was not known yet, or if an earlier
-     * history read did ([newBolusSeen]), this bolus is not delivered, since its amount was decided
-     * without that insulin. [UnknownBolusInHistoryException] is thrown then. A prime or fill
+     * history read did ([newBolusSeenAt]) and this bolus was asked for before that read or shortly
+     * after it, this bolus is not delivered, since its amount can be decided without that insulin.
+     * [UnknownBolusInHistoryException] is thrown then. A prime or fill
      * ([StandardBolusReason.PRIMING_INFUSION_SET]) is not calculated from IOB and is given; the
      * next bolus is checked instead.
      *
@@ -1680,6 +1701,8 @@ class Pump(
      * @param standardBolusReason Reason for the standard bolus. If [bolusType] is not
      *   [CMDDeliverBolusType.STANDARD_BOLUS], this value is ignored.
      * @param bolusType Type of the bolus.
+     * @param requestedAt When this bolus was asked for. It decides if an unknown bolus that was found
+     *   earlier is a reason to not deliver this one, see [newBolusSeenAt].
      * @param bolusStatusUpdateIntervalInMs Interval between status updates,
      *   in milliseconds. Must be at least 1.
      * @throws BolusNotDeliveredException if the pump did not deliver the bolus.
@@ -1710,6 +1733,7 @@ class Pump(
         durationInMinutes: Int,
         standardBolusReason: StandardBolusReason,
         bolusType: CMDDeliverBolusType,
+        requestedAt: Instant,
         bolusStatusUpdateIntervalInMs: Long = 250
     ) = executeCommand(
         // Instruct executeCommand() to not set the mode on its own.
@@ -1811,16 +1835,17 @@ class Pump(
         // If the read fails part-way, this bolus is not given either, and a bolus found in the
         // blocks read so far is kept for the next one (#5377).
         val historyDeltaBeforeBolus = fetchHistoryDelta { eventsReadSoFar ->
-            if (eventsReadSoFar.containsNewBolus()) newBolusSeen = true
+            if (eventsReadSoFar.containsNewBolus()) newBolusSeenAt = Clock.System.now()
         }
         scanHistoryDeltaForBolusToEmit(historyDeltaBeforeBolus)
-        val unknownBolusFound = newBolusSeen || historyDeltaBeforeBolus.containsNewBolus()
+        val foundJustNow = historyDeltaBeforeBolus.containsNewBolus()
+        val unknownBolusFound = foundJustNow || canBeDecidedWithoutNewBolus(newBolusSeenAt, requestedAt)
         if (bolusType == CMDDeliverBolusType.STANDARD_BOLUS && standardBolusReason == StandardBolusReason.PRIMING_INFUSION_SET) {
             // A prime or fill is not calculated from IOB, so an unknown bolus is no reason to refuse
-            // it. The flag stays, so the next real bolus is still checked (#5379).
-            newBolusSeen = unknownBolusFound
+            // it. The time stays, so the next real bolus is still checked (#5379).
+            if (foundJustNow) newBolusSeenAt = Clock.System.now()
         } else {
-            newBolusSeen = false
+            newBolusSeenAt = null
             if (unknownBolusFound) {
                 logger(LogLevel.ERROR) { "Pump history has a bolus that was not known yet; not delivering this bolus" }
                 throw UnknownBolusInHistoryException(totalBolusAmount)
@@ -2985,7 +3010,7 @@ class Pump(
         // Read history delta, quickinfo etc. as a preparation
         // for further evaluating the current pump state.
         val historyDelta = fetchHistoryDelta { eventsReadSoFar ->
-            if (eventsReadSoFar.containsNewBolus()) newBolusSeen = true
+            if (eventsReadSoFar.containsNewBolus()) newBolusSeenAt = Clock.System.now()
         }
 
         // Report all boluses in the delta right away. Reading the delta removes it from the
@@ -2995,7 +3020,7 @@ class Pump(
         // Set, never cleared here: if this connect attempt fails later, the next attempt reads an
         // empty delta, and the bolus that waits for this connection was still decided without
         // the insulin found here (#5377).
-        if (historyDelta.containsNewBolus()) newBolusSeen = true
+        if (historyDelta.containsNewBolus()) newBolusSeenAt = Clock.System.now()
 
         // This reads information from the main screen and quickinfo screen.
         // Don't switch states. The caller does that.

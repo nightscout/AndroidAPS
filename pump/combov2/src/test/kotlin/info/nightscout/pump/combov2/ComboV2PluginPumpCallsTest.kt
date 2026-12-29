@@ -3,7 +3,9 @@ package info.nightscout.pump.combov2
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
+import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
 import com.google.common.truth.Truth.assertThat
 import info.nightscout.comboctl.main.BasalProfile
@@ -21,17 +23,20 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
+import kotlin.time.Instant
 
-/** A stop that comes before the delivery starts (#5812), and the basal profile that the pump really runs (#5832). */
-class ComboV2PluginBolusStopAndProfileTest {
+/** What the driver asks of the library, and what it takes from it. */
+class ComboV2PluginPumpCallsTest {
 
     private val bolusProgressData: BolusProgressData = mock()
     private val result: PumpEnactResult = mock()
+    private val dateUtil: DateUtil = mock()
     private val pump: Pump = mock {
         on { bolusDeliveryProgressFlow } doReturn MutableStateFlow(mock())
         on { lastBolusFlow } doReturn MutableStateFlow(null)
@@ -55,7 +60,7 @@ class ComboV2PluginBolusStopAndProfileTest {
             rxBus = mock(),
             sp = mock(),
             pumpSync = mock(),
-            dateUtil = mock(),
+            dateUtil = dateUtil,
             notificationManager = mock(),
             config = mock(),
             pumpEnactResultProvider = { result },
@@ -75,7 +80,7 @@ class ComboV2PluginBolusStopAndProfileTest {
 
         withTimeout(10_000) { plugin.deliverTreatment(bolus()) }
 
-        verifyBlocking(pump, never()) { deliverBolus(any(), any(), any()) }
+        verifyBlocking(pump, never()) { deliverBolus(any(), any(), any(), any()) }
         verify(result).comment = CANCELLED
         verify(result).enacted = false
         verify(result).bolusDelivered = 0.0
@@ -84,7 +89,7 @@ class ComboV2PluginBolusStopAndProfileTest {
     @Test
     fun aStopDuringTheDeliveryCancelsIt() = runBlocking<Unit> {
         val started = CompletableDeferred<Unit>()
-        whenever(pump.deliverBolus(any(), any(), any())).doSuspendableAnswer {
+        whenever(pump.deliverBolus(any(), any(), any(), any())).doSuspendableAnswer {
             started.complete(Unit)
             awaitCancellation()
         }
@@ -97,6 +102,18 @@ class ComboV2PluginBolusStopAndProfileTest {
         }
 
         verify(result).comment = CANCELLED
+    }
+
+    /** The library needs it to know if the bolus was decided before an unknown bolus was found (#5632). */
+    @Test
+    fun thePumpIsToldWhenTheBolusWasAskedFor() = runBlocking<Unit> {
+        whenever(dateUtil.now()).thenReturn(1_000_000L)
+
+        withTimeout(10_000) { plugin.deliverTreatment(bolus().apply { timestamp = 940_000L }) }
+        verifyBlocking(pump) { deliverBolus(any(), any(), eq(Instant.fromEpochMilliseconds(940_000L)), any()) }
+
+        withTimeout(10_000) { plugin.deliverTreatment(bolus().apply { timestamp = 9_000_000L }) }
+        verifyBlocking(pump) { deliverBolus(any(), any(), eq(Instant.fromEpochMilliseconds(1_000_000L)), any()) }
     }
 
     /** The user changed the profile on the pump. AAPS kept the one it had written, and counted that one. */
@@ -121,6 +138,17 @@ class ComboV2PluginBolusStopAndProfileTest {
         plugin.takeBasalProfileFrom(pump)
 
         assertThat(plugin.activeBasalProfile).isEqualTo(known)
+    }
+
+    /** Max basal 2.00 U/h with a base rate of 0.85 U/h: 240 % would run 2.04 U/h (#5725). */
+    @Test
+    fun theAbsoluteRateOfTheLoopIsNeverExceededOnThePump() = runBlocking<Unit> {
+        plugin.activeBasalProfile = BasalProfile(List(24) { 850 })
+        whenever(pump.setTbr(any(), any(), any(), any())).thenReturn(Pump.SetTbrOutcome.SET_NORMAL_TBR)
+
+        withTimeout(10_000) { plugin.setTempBasalAbsolute(2.0, 30, enforceNew = true, tbrType = PumpSync.TemporaryBasalType.NORMAL) }
+
+        verifyBlocking(pump) { setTbr(eq(230), eq(30), any(), any()) }
     }
 
     private companion object {
