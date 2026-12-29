@@ -190,11 +190,6 @@ fun NavGraphBuilder.appNavGraph(
      */
     overview: (@Composable () -> Unit)? = null,
 ) {
-    // Walked once, here, rather than on every navigation: this builder runs once when the graph is
-    // assembled, which is where the Android implementation's `by lazy` field effectively put it.
-    val pluginScreenDefs = activePlugin.getPluginsList()
-        .mapNotNull { it.getPreferenceScreenContent() as? PreferenceSubScreenDef }
-
     overview?.let { content ->
         composable(AppRoute.Main.route) { content() }
     }
@@ -734,7 +729,12 @@ fun NavGraphBuilder.appNavGraph(
     composable(AppRoute.PreferenceScreen.route) { backStackEntry ->
         val screenKey = backStackEntry.stringArg("screenKey")
         val highlightKey = backStackEntry.stringArg("highlightKey")
-        val screenDef = screenKey?.let { key -> findPreferenceScreen(key, builtInSearchables, pluginScreenDefs) }
+        val screenDef = screenKey?.let { key ->
+            // Plugin preferences can gain or lose rows when the active plugin changes.
+            val pluginScreenDefs = activePlugin.getPluginsList().asSequence()
+                .mapNotNull { it.getPreferenceScreenContent() as? PreferenceSubScreenDef }
+            findPreferenceScreen(key, builtInSearchables, pluginScreenDefs.asIterable())
+        }
         if (screenDef != null) {
             PreferenceScreenView(
                 screenDef = screenDef,
@@ -1051,7 +1051,7 @@ private fun NavBackStackEntry.intArgOrNull(key: String): Int? =
 internal fun findPreferenceScreen(
     key: String,
     builtInSearchables: SearchableProvider,
-    pluginScreenDefs: List<PreferenceSubScreenDef>
+    pluginScreenDefs: Iterable<PreferenceSubScreenDef>
 ): PreferenceSubScreenDef? {
     builtInSearchables.getSearchableItems().forEach { item ->
         if (item is SearchableItem.Category) {
