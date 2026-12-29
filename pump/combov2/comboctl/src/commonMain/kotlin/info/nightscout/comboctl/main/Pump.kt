@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -864,14 +865,23 @@ class Pump(
         val tbrPercentage: Int,
         val reservoirState: ReservoirState,
         val batteryState: BatteryState
-    )
+    ) {
+
+        /** This status with the TBR that the main screen shows now. [percentage] is 100 if no TBR is ongoing. */
+        internal fun withTbr(percentage: Int, remainingDurationInMinutes: Int) = copy(
+            tbrOngoing = percentage != 100,
+            remainingTbrDurationInMinutes = remainingDurationInMinutes,
+            tbrPercentage = percentage
+        )
+    }
 
     private val _statusFlow = MutableStateFlow<Status?>(null)
 
     /**
      * [StateFlow] that notifies about the pump's current status.
      *
-     * This is updated by the [updateStatus] function. Initially,
+     * This is updated by the [updateStatus] function. [setTbr] updates only
+     * the TBR fields, after it checked the main screen. Initially,
      * it is set to null. It is set to null again after disconnecting.
      */
     val statusFlow = _statusFlow.asStateFlow()
@@ -907,7 +917,7 @@ class Pump(
      */
     val lastBolusFlow = _lastBolusFlow.asStateFlow()
 
-    private var _currentTbrFlow = MutableStateFlow<Tbr?>(null)
+    private val tbrRecord = TbrRecord(pumpStateStore, bluetoothDevice.address, onEvent = onEvent)
 
     /**
      * Informs about a currently active TBR.
@@ -917,7 +927,7 @@ class Pump(
      * and is mostly useful for UI updates. If no TBR is ongoing, the flow's
      * value is set to null.
      */
-    val currentTbrFlow = _currentTbrFlow.asStateFlow()
+    val currentTbrFlow = tbrRecord.currentTbrFlow
 
     /**
      * Unpairs the pump.
@@ -1421,7 +1431,7 @@ class Pump(
             if (currentStatus.tbrPercentage != 100) {
                 if (force100Percent) {
                     setCurrentTbr(100, 0)
-                    reportOngoingTbrAsStopped()
+                    tbrRecord.ended()
                     expectedTbrPercentage = 100
                     expectedTbrDuration = 0
                     result = SetTbrOutcome.SET_NORMAL_TBR
@@ -1447,7 +1457,7 @@ class Pump(
                         Tbr.Type.EMULATED_100_PERCENT
                     )
                     setCurrentTbr(percentage = newPercentage, durationInMinutes = 15)
-                    reportStartedTbr(tbr)
+                    tbrRecord.started(tbr)
                     expectedTbrPercentage = newPercentage
                     expectedTbrDuration = 15
                     result = SetTbrOutcome.SET_EMULATED_100_TBR
@@ -1470,7 +1480,7 @@ class Pump(
             )
             tbr.checkDurationForCombo()
             setCurrentTbr(percentage = percentage, durationInMinutes = durationInMinutes)
-            reportStartedTbr(tbr)
+            tbrRecord.started(tbr)
             expectedTbrPercentage = percentage
             expectedTbrDuration = durationInMinutes
             result = SetTbrOutcome.SET_NORMAL_TBR
@@ -1515,6 +1525,9 @@ class Pump(
                 "percentage / duration: $expectedTbrPercentage / $expectedTbrDuration"
         }
 
+        // The next setTbr() call in this connection decides by the status, so it must know this TBR (#5813).
+        _statusFlow.update { it?.withTbr(actualTbrPercentage, actualTbrDuration) }
+
         val tbrVisibleOnMainScreen = when (mainScreenContent) {
             is MainScreenContent.Tbr                      -> true
             is MainScreenContent.ExtendedOrMultiwaveBolus -> mainScreenContent.tbrIsActive
@@ -1548,6 +1561,11 @@ class Pump(
             }
 
         if (!tbrStateIsOk) {
+            // The TBR was reported as started (or ended) above, before this check. That is on purpose:
+            // if the connection is lost before the main screen is read, the pump runs that TBR. Here
+            // we know that it does not, so report what it runs (#5833).
+            tbrRecord.correctTo(actualTbrPercentage, actualTbrDuration)
+
             throw UnexpectedTbrStateException(
                 expectedTbrPercentage = expectedTbrPercentage,
                 expectedTbrDuration = expectedTbrDuration,
@@ -3019,7 +3037,8 @@ class Pump(
             //    event, then set currentTbrState to NoTbrOngoing.
             // 2. currentTbrState is TbrStarted, and TBR information is shown on the main screen.
             //    Check that the TBR information on screen matches the TBR information from the
-            //    TbrStarted state. If there is a mismatch, emit an UnknownTbrDetected event.
+            //    TbrStarted state. If there is a mismatch, end the TBR on the pump, announce the stored
+            //    TBR as ended, and emit an UnknownTbrDetected event.
             //    Otherwise, do nothing in that case other than a currentTbrFlow value update, since
             //    we know the TBR started earlier and is still ongoing.
             // 3. currentTbrState is NoTbrOngoing, and no TBR information is shown on the main screen.
@@ -3041,25 +3060,7 @@ class Pump(
                 is CurrentTbrState.TbrStarted   -> {
                     if (!tbrInfoShownOnMainScreen) {
                         // Handle case #1.
-
-                        val now = Clock.System.now()
-                        val currentTbr = currentTbrState.tbr
-                        val currentTbrDuration = currentTbr.durationInMinutes.toDuration(DurationUnit.MINUTES)
-                        val (endTbrTimestamp, newDurationInMinutes) = if ((now - currentTbr.timestamp) > currentTbrDuration)
-                            Pair(currentTbr.timestamp + currentTbrDuration, currentTbr.durationInMinutes)
-                        else
-                            Pair(now, (now - currentTbr.timestamp).inWholeMinutes.toInt())
-
-                        val newTbr = Tbr(
-                            timestamp = currentTbr.timestamp,
-                            percentage = currentTbr.percentage,
-                            durationInMinutes = newDurationInMinutes,
-                            currentTbr.type
-                        )
-                        logger(LogLevel.DEBUG) { "Previously started TBR ended; TBR: $newTbr" }
-                        pumpStateStore.setCurrentTbrState(bluetoothDevice.address, CurrentTbrState.NoTbrOngoing)
-                        onEvent(Event.TbrEnded(newTbr, endTbrTimestamp))
-                        _currentTbrFlow.value = null
+                        tbrRecord.ended()
                     } else {
                         // Handle case #2.
 
@@ -3085,6 +3086,10 @@ class Pump(
 
                             pumpIO.switchMode(PumpIO.Mode.REMOTE_TERMINAL)
                             setCurrentTbr(percentage = 100, durationInMinutes = 0)
+                            // No TBR runs now, so the stored one ended too. It used to stay in the store
+                            // and in the caller's records until its planned end (#5833).
+                            tbrRecord.ended()
+                            _statusFlow.update { it?.withTbr(percentage = 100, remainingDurationInMinutes = 0) }
 
                             onEvent(
                                 Event.UnknownTbrDetected(
@@ -3092,16 +3097,16 @@ class Pump(
                                     remainingTbrDurationInMinutes = status.remainingTbrDurationInMinutes
                                 )
                             )
+                        } else {
+                            tbrRecord.confirmStored()
                         }
-
-                        _currentTbrFlow.value = currentTbrState.tbr
                     }
                 }
 
                 is CurrentTbrState.NoTbrOngoing -> {
                     if (!tbrInfoShownOnMainScreen) {
                         // Handle case #3.
-                        _currentTbrFlow.value = null
+                        tbrRecord.confirmStored()
                     } else {
                         // Handle case #4.
 
@@ -3113,6 +3118,7 @@ class Pump(
 
                         pumpIO.switchMode(PumpIO.Mode.REMOTE_TERMINAL)
                         setCurrentTbr(percentage = 100, durationInMinutes = 0)
+                        _statusFlow.update { it?.withTbr(percentage = 100, remainingDurationInMinutes = 0) }
 
                         onEvent(
                             Event.UnknownTbrDetected(
@@ -3419,63 +3425,12 @@ class Pump(
         }
     }
 
-    // NOTE: The reportPumpSuspendedTbr() and reportStartedTbr() functions
-    // do NOT call setCurrentTbr() themselves. They just report TBR changes,
-    // and do nothing else.
-
     // If the pump is suspended, there is no insulin delivery. Model this
-    // as a 0% TBR that started just now and lasts for 60 minutes.
+    // as a 0% TBR that started just now and lasts for 60 minutes. This
+    // only reports the TBR, it does not call setCurrentTbr().
     @OptIn(ExperimentalTime::class)
     private fun reportPumpSuspendedTbr() =
-        reportStartedTbr(Tbr(timestamp = Clock.System.now(), percentage = 0, durationInMinutes = 60, Tbr.Type.COMBO_STOPPED))
-
-    private fun reportStartedTbr(tbr: Tbr) {
-        // If a TBR is already ongoing, it will be aborted. We have to
-        // take this into account here, and report the old TBR as ended.
-        reportOngoingTbrAsStopped()
-
-        pumpStateStore.setCurrentTbrState(bluetoothDevice.address, CurrentTbrState.TbrStarted(tbr))
-        onEvent(Event.TbrStarted(tbr))
-        _currentTbrFlow.value = tbr
-    }
-
-    @OptIn(ExperimentalTime::class)
-    private fun reportOngoingTbrAsStopped() {
-        val currentTbrState = pumpStateStore.getCurrentTbrState(bluetoothDevice.address)
-        if (currentTbrState is CurrentTbrState.TbrStarted) {
-            // In a TemporaryBasalRateEnded event, the timestamp indicates the
-            // time when a TBR ended. The ongoing TBR we know of may already have
-            // expired. If so, we have to be careful to use the correct timestamp.
-            // Compare the duration between the TBR start and now with the duration
-            // as indicated by the TBR's durationInMinutes field. If the duration
-            // between TBR start and now is longer than durationInMinutes, then
-            // the TBR ended a while ago, and the timestamp has to reflect that,
-            // meaning that using the current time as the timestamp would be wrong
-            // in this case. If however the duration between TBR start and now
-            // is _shorter_ than durationInMinutes, it means that we stopped TBR
-            // before its planned end, so using the current time as timestamp
-            // is the correct approach then.
-            val now = Clock.System.now()
-            val tbr = currentTbrState.tbr
-            val tbrDuration = tbr.durationInMinutes.toDuration(DurationUnit.MINUTES)
-            val (endTbrTimestamp, newDurationInMinutes) = if ((now - tbr.timestamp) > tbrDuration)
-                Pair(tbr.timestamp + tbrDuration, tbr.durationInMinutes)
-            else
-                Pair(now, (now - tbr.timestamp).inWholeMinutes.toInt())
-
-            onEvent(
-                Event.TbrEnded(
-                    Tbr(
-                        timestamp = tbr.timestamp,
-                        percentage = tbr.percentage,
-                        durationInMinutes = newDurationInMinutes,
-                        tbr.type
-                    ), endTbrTimestamp
-                )
-            )
-            _currentTbrFlow.value = null
-        }
-    }
+        tbrRecord.started(Tbr(timestamp = Clock.System.now(), percentage = 0, durationInMinutes = 60, Tbr.Type.COMBO_STOPPED))
 
     private suspend fun updatePumpDateTime(
         newPumpLocalDateTime: LocalDateTime
