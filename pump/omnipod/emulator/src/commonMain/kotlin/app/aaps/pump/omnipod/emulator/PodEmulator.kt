@@ -104,7 +104,10 @@ class PodEmulator(
         true
     }
 
-    /** UNVERIFIED: that a blockage during a bolus is reported as the fault "occluded", with the bolus cut at that pulse. */
+    /**
+     * A blockage during a bolus: the fault "occluded", with the pulses that were not given. As in a public fault report of a
+     * real Dash pod (firmware 4.10.0, LoopKit/Loop#1932): fault 0x14, 7 bolus pulses left. UNVERIFIED for an Omnipod 5 pod.
+     */
     fun stopNextBolusAt(units: Double): Boolean = lock.withLock {
         nextBolusFaultAtPulses = (units / PULSE_UNITS).roundToInt()
         true
@@ -618,7 +621,8 @@ class PodEmulator(
      * As real pods did: a Dash pod (2026-12-20 and 2026-12-21) and an Omnipod 5 pod (2026-12-26) raised it by themselves.
      * The Omnipod 5 pod got the alert again when less was left than its limit (2026-12-27). The answer to that command did
      * not have the alert, the next status had it, and its minute was that of the command. After a silence it did not come
-     * back until a new alert command. So here it goes through [EmulatedPodState.alertFiresAt], as the timers do.
+     * back until a new alert command. "At its limit" is exact: with a limit of 920 pulses, the Omnipod 5 pod had no alert at
+     * 921 pulses and had it at 920. So here it goes through [EmulatedPodState.alertFiresAt], as the timers do.
      */
     private fun fireLowReservoirAt(at: Long) {
         val s = state
@@ -695,7 +699,10 @@ class PodEmulator(
      * NOT AS A REAL POD: the clock of the real Dash pod ran about 6.5 s per hour slow against the phone (0.18 %): its
      * minute count and its basal pulses moved later by that much. A real Omnipod 5 pod was about 1.1 s per hour slow
      * (2026-12-25 to 2026-12-28). Here the pod keeps the phone's time.
-     * UNVERIFIED for an Omnipod 5 pod: the basal timer. Only the temp basal was seen there.
+     *
+     * The basal timer of a real Omnipod 5 pod works the same (firmware 9.0.2, 2026-12-25, 0.20 U/h). The first basal pulse
+     * came at the tenth tenth pulse after the basal program. After a temp basal was cancelled between two pulses, the next basal pulse came at
+     * the time of the basal timer.
      */
     private fun settleBasal(until: Long) {
         val s = state
@@ -756,8 +763,8 @@ class PodEmulator(
             // Not as a real pod: here all 52 pulses of the first priming step are counted in the total. A real pod
             // counted fewer, and the number does not follow the kind of pod: 46 on a Dash pod (firmware 4.10.0,
             // 2026-12-08, see `RealDashPodResponseTest`) and on an Omnipod 5 pod (9.0.4, 2026-12-12); 45 on a Dash
-            // pod (11.7.0, 2026-12-12) and on two Omnipod 5 pods (12.0.2, 2026-11-27, and 7.5.1, 2026-12-13). The 10
-            // pulses of the cannula step were all counted on each of them. UNVERIFIED: why.
+            // pod (11.7.0, 2026-12-12) and on three Omnipod 5 pods (12.0.2, 2026-11-27, 7.5.1, 2026-12-13, and 9.0.2,
+            // 2026-12-25). The 10 pulses of the cannula step were all counted on each of them. UNVERIFIED: why.
             if (bolus.givenPulses >= bolus.pulses) {
                 s.podStatus = if (s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE) EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED
                 else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME
@@ -898,8 +905,9 @@ class PodEmulator(
 
     /**
      * The answer with the pod id, the sequence number and length, and a CRC. The number is that of the command plus one,
-     * as seen on real pods (see `Session.validateSequenceNumber`). UNVERIFIED: the CRC. The CRC of a real Dash pod is
-     * not the one of the driver (see `Session.validateCrc`), and the Dash driver does not check it.
+     * as seen on real pods (see `Session.validateSequenceNumber`). The CRC is the one the driver uses, as on real Omnipod 5
+     * pods (see `Session.validateCrc`). NOT AS A REAL POD for Dash: the CRC of a real Dash pod is another one, which is not
+     * known, and the Dash driver does not check it.
      */
     private fun envelope(podId: Int, sequence: Int, answer: ByteArray): ByteArray {
         val body = BigEndianByteBuffer.allocate(HEADER_SIZE + answer.size)
