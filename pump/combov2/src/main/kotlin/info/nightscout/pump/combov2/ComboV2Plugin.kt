@@ -20,7 +20,6 @@ import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
@@ -49,7 +48,6 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
-import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginCombo
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import dev.zacsweers.metro.AppScope
@@ -74,6 +72,7 @@ import info.nightscout.comboctl.parser.AlertScreenContent
 import info.nightscout.comboctl.parser.AlertScreenException
 import info.nightscout.comboctl.parser.BatteryState
 import info.nightscout.comboctl.parser.ReservoirState
+import info.nightscout.pump.combov2.alerts.ComboAlerts
 import info.nightscout.pump.combov2.compose.ComboV2ComposeContent
 import info.nightscout.pump.combov2.keys.ComboBooleanKey
 import info.nightscout.pump.combov2.keys.ComboIntKey
@@ -163,7 +162,8 @@ class ComboV2Plugin(
     private val config: Config,
     private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val bolusProgressData: BolusProgressData,
-    private val concentrationHelper: ConcentrationHelper
+    private val concentrationHelper: ConcentrationHelper,
+    private val comboAlerts: ComboAlerts
 ) :
     PumpPluginBase(
         pluginDescription = PluginDescription()
@@ -441,6 +441,8 @@ class ComboV2Plugin(
 
         setDriverState(DriverState.NotInitialized)
 
+        comboAlerts.resolveAll()
+
         rxBus.send(EventInitializationChanged())
         initializationChangedEventSent = false
 
@@ -704,11 +706,7 @@ class ComboV2Plugin(
                             // isLoopInvocationAllowed() below).
                             val activeBasalProfileNumber = it.statusFlow.value?.activeBasalProfileNumber
                             aapsLogger.debug(LTag.PUMP, "Active basal profile number: $activeBasalProfileNumber")
-                            if ((activeBasalProfileNumber != null) && (activeBasalProfileNumber != 1)) {
-                                notificationManager.post(
-                                    NotificationId.COMBO_PUMP_ALARM,
-                                    TextRef.AndroidRes(R.string.combov2_incorrect_active_basal_profile, listOf(activeBasalProfileNumber)))
-                            }
+                            activeBasalProfileNumber?.let { number -> comboAlerts.activeBasalProfile(number) }
                             lastActiveBasalProfileNumber = activeBasalProfileNumber
                         }
 
@@ -738,7 +736,7 @@ class ComboV2Plugin(
                     forciblyDisconnectDueToError = true
                 } catch (e: Exception) {
                     notificationManager.post(
-                        NotificationId.COMBO_PUMP_ALARM,
+                        NotificationId.COMBO_CONNECTION_ERROR,
                         TextRef.AndroidRes(R.string.combov2_connection_error, listOf(e.message.toString())))
 
                     aapsLogger.error(LTag.PUMP, "Exception while connecting: ${e.stackTraceToString()}")
@@ -1082,9 +1080,7 @@ class ComboV2Plugin(
             // them are recorded now. Reporting it as failed made the user think no insulin
             // was given, and the carbs were not stored (#5359).
             fun reportOtherBolusesFound() {
-                // Not on COMBO_PUMP_ALARM: the low reservoir warning of the same bolus is posted there
-                // just before, and this one would replace it (#5379).
-                notificationManager.post(NotificationId.COMBO_UNKNOWN_BOLUS, TextRef.AndroidRes(R.string.combov2_bolus_given_other_boluses_found))
+                comboAlerts.otherBolusesFound()
                 reportFinishedBolus(R.string.combov2_bolus_given_other_boluses_found, detailedBolusInfo.id, pumpEnactResult, succeeded = true)
             }
 
@@ -1729,6 +1725,7 @@ class ComboV2Plugin(
         _bluetoothAddressUIFlow.value = ""
 
         clearPumpErrorObservedFlag()
+        comboAlerts.pumpRemoved()
 
         // The unpairing variable is set to false in
         // the PumpManager onPumpUnpaired callback.
@@ -1984,11 +1981,11 @@ class ComboV2Plugin(
 
         when (event) {
             is ComboCtlPump.Event.BatteryLow           -> {
-                notificationManager.post(NotificationId.COMBO_PUMP_ALARM, TextRef.AndroidRes(R.string.combov2_battery_low_warning), level = NotificationLevel.NORMAL)
+                comboAlerts.batteryLow()
             }
 
             is ComboCtlPump.Event.ReservoirLow         -> {
-                notificationManager.post(NotificationId.COMBO_PUMP_ALARM, TextRef.AndroidRes(R.string.combov2_reservoir_low_warning), level = NotificationLevel.NORMAL)
+                comboAlerts.reservoirLow()
             }
 
             is ComboCtlPump.Event.QuickBolusInfused    -> {
@@ -2131,10 +2128,7 @@ class ComboV2Plugin(
                     event.remainingTbrDurationInMinutes / 60,
                     event.remainingTbrDurationInMinutes % 60
                 )
-                notificationManager.post(
-                    NotificationId.COMBO_UNKNOWN_TBR,
-                    TextRef.AndroidRes(R.string.combov2_unknown_tbr_detected, listOf(event.tbrPercentage, remainingDurationString)),
-                    level = NotificationLevel.IMPORTANT)
+                comboAlerts.unknownTempBasal(event.tbrPercentage, remainingDurationString)
             }
 
             else                                       -> Unit
@@ -2367,58 +2361,15 @@ class ComboV2Plugin(
         _lastConnectionTimestampUIFlow.value = _lastConnectionTimestamp.value
     }
 
-    private fun getAlertDescription(alert: AlertScreenContent) =
-        when (alert) {
-            is AlertScreenContent.Warning -> {
-                val desc = when (alert.code) {
-                    4    -> rh.gs(R.string.combov2_warning_4)
-                    10   -> rh.gs(R.string.combov2_warning_10)
-                    else -> ""
-                }
-
-                alertText(rh.gs(R.string.combov2_warning), "W${alert.code}", desc)
-            }
-
-            is AlertScreenContent.Error   -> {
-                val desc = when (alert.code) {
-                    1    -> rh.gs(R.string.combov2_error_1)
-                    2    -> rh.gs(R.string.combov2_error_2)
-                    4    -> rh.gs(R.string.combov2_error_4)
-                    5    -> rh.gs(R.string.combov2_error_5)
-                    6    -> rh.gs(R.string.combov2_error_6)
-                    7    -> rh.gs(R.string.combov2_error_7)
-                    8    -> rh.gs(R.string.combov2_error_8)
-                    9    -> rh.gs(R.string.combov2_error_9)
-                    10   -> rh.gs(R.string.combov2_error_10)
-                    11   -> rh.gs(R.string.combov2_error_11)
-                    else -> ""
-                }
-
-                alertText(rh.gs(R.string.combov2_error), "E${alert.code}", desc)
-            }
-
-            else                          -> rh.gs(R.string.combov2_unrecognized_alert)
-        }
-
-    /** "Combo warning W10: Temp basal over", or "Combo warning W7" when the code has no description. */
-    private fun alertText(kind: String, code: String, description: String): String {
-        val name = rh.gs(CoreUiStrings.value_with_unit, kind, code)
-        return if (description.isEmpty()) name else rh.gs(InterfacesStrings.confirmation_line, name, description)
-    }
-
     @VisibleForTesting
     internal fun notifyAboutComboAlert(alert: AlertScreenContent) {
-        notificationManager.post(
-            NotificationId.COMBO_PUMP_ALARM,
-            text = rh.gs(InterfacesStrings.confirmation_line, rh.gs(R.string.combov2_combo_alert), getAlertDescription(alert)),
-            level = if (alert is AlertScreenContent.Warning) NotificationLevel.NORMAL else NotificationLevel.IMPORTANT
-        )
+        comboAlerts.pumpAlert(alert)
 
         if (alert is AlertScreenContent.Error) synchronized(pumpErrorLock) {
             aapsLogger.info(LTag.PUMP, "Error screen observed - setting pumpErrorObserved flag")
             pumpErrorObserved = true
             startPumpErrorTimeout()
-            // Once per error, on its own id, so the card above keeps naming the error. It goes away by
+            // Once per error, as a card of its own next to the alert that names the error. It goes away by
             // itself when the flag is cleared (Refresh or timeout).
             notificationManager.post(
                 NotificationId.COMBO_PUMP_ERROR_LOCKOUT,
