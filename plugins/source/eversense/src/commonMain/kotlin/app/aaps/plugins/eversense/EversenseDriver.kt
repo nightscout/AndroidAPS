@@ -482,7 +482,8 @@ class EversenseDriver internal constructor(
         highEnabled: Boolean,
         options365: AlarmOptions365? = original.options365
     ): GlucoseAlarmThresholds? = try {
-        withReadySession(ALARM_SETTINGS_TIMEOUT) {
+        // Once the task begins, wait for the packet deadlines and read-back.
+        withReadySession(ALARM_SETTINGS_TIMEOUT, queueTimeoutOnly = true) {
             if (deviceId != original.deviceId) return@withReadySession null
             val current = readGlucoseAlarmThresholds(is365)
             val currentOptions = current.options365
@@ -553,10 +554,15 @@ class EversenseDriver internal constructor(
     }
 
     /** Runs [block] on the ready link, in its turn with the link's other work. */
-    private suspend fun <T> withReadySession(timeout: Duration, block: suspend EversenseSession.() -> T): T {
+    private suspend fun <T> withReadySession(
+        timeout: Duration,
+        queueTimeoutOnly: Boolean = false,
+        block: suspend EversenseSession.() -> T
+    ): T {
         val ready = withContext(dispatcher) { session?.takeIf { isConnected() } } ?: throw EversenseLinkUnavailableException("Transmitter is not connected")
+        if (queueTimeoutOnly) return withContext(dispatcher) { ready.perform(queueTimeout = timeout, block = block) }
         return try {
-            withTimeout(timeout) { withContext(dispatcher) { ready.perform(block) } }
+            withTimeout(timeout) { withContext(dispatcher) { ready.perform(block = block) } }
         } catch (e: TimeoutCancellationException) {
             throw EversenseWriteException("No answer in $timeout")
         }
