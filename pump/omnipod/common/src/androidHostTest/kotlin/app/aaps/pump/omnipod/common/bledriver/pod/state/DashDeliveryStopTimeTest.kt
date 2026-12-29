@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.common.bledriver.pod.state
 
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.shared.tests.TestBase
@@ -36,6 +37,12 @@ class DashDeliveryStopTimeTest : TestBase() {
         return AlarmStatusResponse(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
     }
 
+    /** The same answer with no fault code and no minute of a fault. */
+    private fun noFault(): AlarmStatusResponse {
+        val hex = "021602080000000e079a000000000012c0040009000194c1"
+        return AlarmStatusResponse(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
+    }
+
     private fun stateReadMinutesAgo(minutes: Int) = newState().also {
         it.podState.lastUpdatedSystem = System.currentTimeMillis() - minutes * MINUTE_MS
     }
@@ -68,6 +75,24 @@ class DashDeliveryStopTimeTest : TestBase() {
         state.updateFromAlarmStatusResponse(fault(minute = 4830))
 
         assertThat(first).isNotNull()
+        assertThat(newState().deliveryStoppedAt).isEqualTo(first)
+    }
+
+    /** An alarm status can say that the pod has no fault. A real pod whose activation took too long did (2026-12-26). */
+    @Test
+    fun `an alarm status with no fault does not hide a later fault`() {
+        val state = stateReadMinutesAgo(54)
+        state.updateFromAlarmStatusResponse(noFault())
+        assertThat(state.alarmType).isEqualTo(AlarmType.NONE)
+        assertThat(state.deliveryStoppedAt).isNull()
+        state.podState.lastUpdatedSystem = System.currentTimeMillis() - 54 * MINUTE_MS
+
+        state.updateFromAlarmStatusResponse(fault())
+        val first = state.deliveryStoppedAt
+        state.updateFromAlarmStatusResponse(fault(minute = 4830))
+
+        assertThat(first).isNotNull()
+        assertThat(newState().alarmType).isEqualTo(AlarmType.ALARM_EMPTY_RESERVOIR)
         assertThat(newState().deliveryStoppedAt).isEqualTo(first)
     }
 

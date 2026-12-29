@@ -983,8 +983,9 @@ class OmnipodDashPodStateManagerImpl(
                 response.bolusPulsesRemaining
             )
             // A faulted pod answers every later command with this same fault response, so only latch the
-            // first one: its VV byte snapshot is the one a real PDM captures, later ones drift.
-            if (podState.alarmType == null) {
+            // first one: its VV byte snapshot is the one a real PDM captures, later ones drift. An alarm status with no
+            // fault in it does not count as the first one.
+            if (!podState.alarmType.isFault()) {
                 podState.alarmType = response.alarmType
                 podState.pdmRef = response.pdmRef
             }
