@@ -87,8 +87,13 @@ class AndroidBluetoothDevice(
                     }
                 }
 
-                // Give the GC the chance to collect an older BluetoothSocket instance
-                // while this thread sleep (see below).
+                // Close the socket of the failed attempt. Android keeps the resources of a socket
+                // that is not closed until the GC finds it.
+                try {
+                    systemBluetoothSocket?.close()
+                } catch (e: IOException) {
+                    logger(LogLevel.DEBUG) { "Closing the socket of the failed attempt failed: $e" }
+                }
                 systemBluetoothSocket = null
 
                 device = systemBluetoothAdapter.getRemoteDevice(androidBtAddressString)
