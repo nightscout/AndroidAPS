@@ -45,6 +45,7 @@ import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
@@ -130,6 +131,18 @@ internal const val PUMP_ERROR_TIMEOUT_INTERVAL_MSECS = 1000L * 60 * 5
  */
 internal fun capToMaxTempPercent(rate: Double, baseRate: Double, maxTempPercent: Int): Double =
     if (baseRate <= 0.0) rate else rate.coerceAtMost(baseRate * maxTempPercent / 100.0)
+
+/**
+ * The Combo temp basal percentage for [rate], given the pump's current [baseRate] (more than 0). The Combo takes steps
+ * of 10 %.
+ *
+ * Above 100 % it is rounded down, as `SafetyPlugin` does for pumps with absolute temp basals: [rate] may already be cut
+ * to the max basal, and rounding up would give more than that (#5725). At or below 100 % it is the nearest step.
+ */
+internal fun tempPercentFor(rate: Double, baseRate: Double): Int {
+    val percentage = rate / baseRate * 100.0
+    return (if (percentage > 100.0) Round.floorTo(percentage, 10.0) else Round.roundTo(percentage, 10.0)).roundToInt()
+}
 
 /**
  * Milliseconds from [now] until the next full hour, at least 1.
@@ -1269,7 +1282,7 @@ class ComboV2Plugin(
         // of 10, otherwise the Combo won't accept it.
 
         val percentage = absoluteRate / baseBasalRate.cU * 100
-        val roundedPercentage = ((absoluteRate / baseBasalRate.cU * 10).roundToInt() * 10)
+        val roundedPercentage = tempPercentFor(absoluteRate, baseBasalRate.cU)
         val limitedPercentage = min(roundedPercentage, _pumpDescription.maxTempPercent)
 
         aapsLogger.debug(LTag.PUMP, "Calculated percentage of $percentage% out of absolute rate $absoluteRate; rounded to: $roundedPercentage%; limited to: $limitedPercentage%")
