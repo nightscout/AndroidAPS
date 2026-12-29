@@ -2,10 +2,10 @@ package app.aaps.pump.tandem.common.driver.connector
 
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.pump.common.defs.BolusData
-import app.aaps.pump.common.defs.PumpConfigurationTypeInterface
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.common.driver.connector.commands.data.AdditionalResponseDataInterface
+import app.aaps.pump.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
 import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import app.aaps.pump.common.utils.PumpUtil
@@ -65,7 +65,7 @@ class TandemPumpConnectionManagerTest : TestBaseWithProfile() {
         tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
         PumpUtil.driverStatusInternal = PumpDriverState.Sleeping
 
-        manager = TandemPumpConnectionManager(pumpStatus, tandemPumpUtil, aapsLogger, rxBus, context, preferences, connector)
+        manager = TandemPumpConnectionManager(pumpStatus, tandemPumpUtil, aapsLogger, context, preferences, connector)
 
         savedWriter = tandemDataStore
         tandemDataStore = uiWriter

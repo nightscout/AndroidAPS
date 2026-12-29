@@ -22,6 +22,8 @@ import app.aaps.pump.common.driver.connector.commands.response.DataCommandRespon
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshType
 import app.aaps.pump.common.sync.PumpSyncStorage
 import app.aaps.pump.common.utils.PumpUtil
+import app.aaps.pump.common.utils.now
+import app.aaps.pump.common.utils.plusSeconds
 import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
@@ -46,6 +48,7 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsRespon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 import org.joda.time.DateTime
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -409,7 +412,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `a pump clock more than 60 s off is set at the first read`() {
         pumpStatus.tandemPumpFirmware = TandemPumpApiVersion.VERSION_3_8_MOBI
-        val now = DateTime.now()
+        val now = LocalDateTime.now()
         pumpStatus.pumpTime = PumpTimeDifferenceDto(now, now.plusSeconds(120)).also { it.calculateDifference() }
         whenever(connection.setTime()).thenReturn(answer(true))
 
@@ -421,7 +424,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `a pump clock close to the phone is not set`() {
         pumpStatus.tandemPumpFirmware = TandemPumpApiVersion.VERSION_3_8_MOBI
-        val now = DateTime.now()
+        val now = LocalDateTime.now()
         pumpStatus.pumpTime = PumpTimeDifferenceDto(now, now.plusSeconds(10)).also { it.calculateDifference() }
 
         firstStatusRead()

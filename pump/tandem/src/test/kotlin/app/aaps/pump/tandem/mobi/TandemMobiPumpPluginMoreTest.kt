@@ -20,16 +20,19 @@ import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.pump.common.PumpPluginAbstract
 import app.aaps.pump.common.data.PumpTimeDifferenceDto
 import app.aaps.pump.common.defs.BolusData
-import app.aaps.pump.common.defs.PumpConfigurationTypeInterface
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.common.driver.connector.commands.data.AdditionalResponseDataInterface
+import app.aaps.pump.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
 import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshType
 import app.aaps.pump.common.events.EventPumpConnectionParametersChanged
 import app.aaps.pump.common.events.EventPumpForceDisconnect
 import app.aaps.pump.common.sync.PumpSyncStorage
 import app.aaps.pump.common.utils.PumpUtil
+import app.aaps.pump.common.utils.minusSeconds
+import app.aaps.pump.common.utils.now
+import app.aaps.pump.common.utils.plusSeconds
 import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
@@ -69,6 +72,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 import org.joda.time.DateTime
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -674,7 +678,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
     @Test
     fun `a wrong clock on a pump that is not a Mobi is only reported`() {
         pumpStatus.tandemPumpFirmware = TandemPumpApiVersion.VERSION_3_2
-        val now = DateTime.now()
+        val now = LocalDateTime.now()
         pumpStatus.pumpTime = PumpTimeDifferenceDto(now, now.plusSeconds(120)).also { it.calculateDifference() }
 
         firstStatusRead()
@@ -685,7 +689,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
     @Test
     fun `a failed set of the clock is only logged`() {
         pumpStatus.tandemPumpFirmware = TandemPumpApiVersion.VERSION_3_8_MOBI
-        val now = DateTime.now()
+        val now = LocalDateTime.now()
         pumpStatus.pumpTime = PumpTimeDifferenceDto(now, now.minusSeconds(300)).also { it.calculateDifference() }
 
         firstStatusRead()

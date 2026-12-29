@@ -14,6 +14,7 @@ import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import app.aaps.pump.common.utils.PumpUtil
+import app.aaps.pump.common.utils.toEpochMilliseconds
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
@@ -517,7 +518,7 @@ class TandemPumpConnectorTest : TandemPumpConnectorTestBase() {
 
         assertThat(sent.single()).isInstanceOf(TimeSinceResetRequest::class.java)
         assertThat(response.isSuccess).isTrue()
-        assertThat(response.value!!.pumpTime.millis).isEqualTo(pumpTime.epochSecond * 1000)
+        assertThat(response.value!!.pumpTime.toEpochMilliseconds()).isEqualTo(pumpTime.epochSecond * 1000)
     }
 
     @Test

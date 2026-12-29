@@ -88,6 +88,7 @@ import app.aaps.pump.tandem.common.keys.TandemIntNonPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemIntPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemIntentPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemLongNonPreferenceKey
+import app.aaps.pump.tandem.common.keys.TandemStringNonPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
 import app.aaps.pump.tandem.common.service.TandemService
 import app.aaps.pump.tandem.mobi.ui.TandemUiController
@@ -198,11 +199,12 @@ class TandemMobiPumpPlugin(
     decimalFormatter = decimalFormatter,
     pumpEnactResultProvider = pumpEnactResultProvider,
     bolusProgressData = bolusProgressData,
-    ownPreferences =  TandemLongNonPreferenceKey.entries +
+    ownPreferences =
+        TandemLongNonPreferenceKey.entries +
         TandemStringPreferenceKey.entries +
         TandemIntPreferenceKey.entries  +
         TandemBooleanPreferenceKey.entries +
-        TandemIntentPreferenceKey.entries +
+        TandemStringNonPreferenceKey.entries +
         TandemIntNonPreferenceKey.entries,
     notificationManager = notificationManager
 ), Pump, PluginConstraints, PumpDataRefreshCapable {
@@ -219,7 +221,7 @@ class TandemMobiPumpPlugin(
         aapsLogger.debug(LTag.PUMP, model().model + " started (Tandem Mobi) - $version - dev version: ${versionInternal.devVersion}")
         // dbDataHandler.databaseStatistics() // this is just in case we want to debug database
 
-        PumpHistoryEntryGroup.doTranslation(resourceHelper)
+        //PumpHistoryEntryGroup.doTranslation(resourceHelper)
         PumpHistoryEntryGroup.filterByGroupConfig(PumpTypeGroupConfig.tMobi)
         PumpHistoryPeriod.doTranslation(resourceHelper)
         SiteReminderPreset.doTranslation(resourceHelper)
@@ -291,7 +293,7 @@ class TandemMobiPumpPlugin(
     override fun onStartScheduledPumpActions() {
 
         rxBus.toFlow(EventPumpConnectionParametersChanged::class)
-            .collectResilient(coroutineScope, aapsLogger, LTag.XDRIP, start = CoroutineStart.UNDISPATCHED)
+            .collectResilient(coroutineScope, aapsLogger, TAG, start = CoroutineStart.UNDISPATCHED)
             { reconnectAfterDataChange() }
 
         rxBus.toFlow(EventPumpForceDisconnect::class)

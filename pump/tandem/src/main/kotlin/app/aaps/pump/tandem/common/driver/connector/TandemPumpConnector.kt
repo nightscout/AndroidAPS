@@ -18,7 +18,6 @@ import app.aaps.pump.common.data.BasalProfileDto
 import app.aaps.pump.common.data.PumpTimeDifferenceDto
 import app.aaps.pump.common.defs.BolusData
 import app.aaps.pump.common.defs.BolusType
-import app.aaps.pump.common.defs.PumpConfigurationTypeInterface
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
@@ -27,8 +26,11 @@ import app.aaps.pump.common.driver.connector.commands.data.AdditionalResponseDat
 import app.aaps.pump.common.driver.connector.commands.data.CustomCommandTypeInterface
 import app.aaps.pump.common.driver.connector.commands.data.FirmwareVersionInterface
 import app.aaps.pump.common.driver.connector.commands.parameters.PumpHistoryFilterInterface
+import app.aaps.pump.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
 import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
+import app.aaps.pump.common.utils.fromEpochMilliseconds
+import app.aaps.pump.common.utils.now
 import app.aaps.pump.common.R as Rpc
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
@@ -122,6 +124,7 @@ import org.joda.time.DateTime
 import java.time.Instant
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.datetime.LocalDateTime
 import kotlin.math.roundToLong
 
 /**
@@ -946,9 +949,9 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
             return DataCommandResponse(PumpCommandType.GetTime, false, responseText, null)
         }
 
-        val dtPump = DateTime(responseMessage!!.currentTimeInstant.toEpochMilli())
+        val dtPump = LocalDateTime.fromEpochMilliseconds(responseMessage!!.currentTimeInstant.toEpochMilli())
 
-        val pumpTimeDifference = PumpTimeDifferenceDto(DateTime.now(), dtPump)
+        val pumpTimeDifference = PumpTimeDifferenceDto(LocalDateTime.now(), dtPump)
 
         return DataCommandResponse(PumpCommandType.GetTime, true,
                                    null,
