@@ -147,6 +147,23 @@ class AAPSPumpStateStore(
 
     private var spStates = SPStates(sp)
 
+    // The nonce of the last packet, or null if none was sent since the app started. The stored
+    // nonce is ahead of it by up to NONCES_PER_SAVE, see setCurrentTxNonce(). The functions that
+    // use these two are synchronized: an import or an unpair can run while a packet is sent.
+    private var lastTxNonce: Nonce? = null
+    private var noncesLeft = 0
+
+    // The stored nonce now belongs to another pairing.
+    private fun forgetTxNonce() {
+        lastTxNonce = null
+        noncesLeft = 0
+    }
+
+    private fun saveAheadOf(nonce: Nonce) {
+        spStates.nonceString = nonce.getIncrementedNonce(NONCES_PER_SAVE).toString()
+        noncesLeft = NONCES_PER_SAVE
+    }
+
     /**
      * Checks if there is a pump state present.
      *
@@ -175,17 +192,22 @@ class AAPSPumpStateStore(
      *
      * This is needed for when AAPS imports a configuration. See the class documentation above for details.
      */
+    @Synchronized
     fun applyBackup(backup: StatesBackup) {
         spStates.copyFrom(backup)
+        // The backup is of the same pairing, but packets may have gone out since it was made.
+        lastTxNonce?.let { saveAheadOf(it) }
     }
 
     @OptIn(ExperimentalTime::class)
+    @Synchronized
     override fun createPumpState(
         pumpAddress: BluetoothAddress,
         invariantPumpData: InvariantPumpData,
         utcOffset: UtcOffset,
         tbrState: CurrentTbrState
     ) {
+        forgetTxNonce()
         sp.edit(commit = true) {
             putString(PreferenceKeys.BT_ADDRESS_KEY.str, pumpAddress.toString().uppercase())
             putString(PreferenceKeys.CP_CIPHER_KEY.str, invariantPumpData.clientPumpCipher.toString())
@@ -200,8 +222,10 @@ class AAPSPumpStateStore(
         }
     }
 
+    @Synchronized
     override fun deletePumpState(pumpAddress: BluetoothAddress): Boolean {
         val hasState = sp.contains(PreferenceKeys.NONCE_KEY.str)
+        forgetTxNonce()
 
         sp.edit(commit = true) {
             for (keys in PreferenceKeys.entries)
@@ -224,10 +248,25 @@ class AAPSPumpStateStore(
         pumpID = spStates.pumpID
     )
 
-    override fun getCurrentTxNonce(pumpAddress: BluetoothAddress) = spStates.nonceString.toNonce()
+    @Synchronized
+    override fun getCurrentTxNonce(pumpAddress: BluetoothAddress) = lastTxNonce ?: spStates.nonceString.toNonce()
 
+    /**
+     * Each packet to the pump calls this, also each acknowledgement. The save writes the whole encrypted settings
+     * file, and the packet waits for it: over 100 ms per packet were measured (#5521).
+     *
+     * So a save stores a nonce that is [NONCES_PER_SAVE] ahead, and the packets up to it need no save. No nonce is
+     * ever used twice: a nonce is used only after a nonce that is not lower has been saved, and after a restart the
+     * driver goes on from the saved one. The nonces between are skipped. The Combo accepts that, it only refuses a
+     * nonce that is too low.
+     */
+    @Synchronized
     override fun setCurrentTxNonce(pumpAddress: BluetoothAddress, currentTxNonce: Nonce) {
-        spStates.nonceString = currentTxNonce.toString()
+        if (noncesLeft > 0 && currentTxNonce == lastTxNonce?.getIncrementedNonce())
+            noncesLeft--
+        else
+            saveAheadOf(currentTxNonce)
+        lastTxNonce = currentTxNonce
     }
 
     override fun getCurrentUtcOffset(pumpAddress: BluetoothAddress) =
@@ -290,5 +329,11 @@ class AAPSPumpStateStore(
         UTC_OFFSET_KEY("combov2-utc-offset", Int::class);
 
         override fun toString(): String = str
+    }
+
+    private companion object {
+
+        /** As many as ComboCtl's `PumpIO` skips when the pump does not accept a connection request. */
+        const val NONCES_PER_SAVE = 500
     }
 }
