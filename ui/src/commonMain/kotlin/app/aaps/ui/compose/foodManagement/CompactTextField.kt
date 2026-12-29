@@ -45,6 +45,7 @@ internal fun CompactTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     singleLine: Boolean = true,
     trailingIcon: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -84,6 +85,7 @@ internal fun CompactTextField(
                     isError = isError,
                     label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = trailingIcon,
+                    suffix = suffix,
                     colors = colors,
                     contentPadding = PaddingValues(horizontal = AapsSpacing.large, vertical = AapsSpacing.medium),
                 )

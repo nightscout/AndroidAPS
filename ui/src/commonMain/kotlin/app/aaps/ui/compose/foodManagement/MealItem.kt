@@ -59,7 +59,7 @@ enum class LineProblem {
 
 /**
  * The values of a food when the editor started to follow the portion: a new portion changes every
- * value in proportion.
+ * value in proportion. [energy] is in kJ, whatever unit the screen shows.
  */
 data class ScaleBase(val portion: Double, val carbs: Double?, val fat: Double?, val protein: Double?, val energy: Double?)
 
