@@ -1,6 +1,11 @@
 package app.aaps.shared.impl.sharedPreferences
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -8,8 +13,11 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EncryptedKeyValueStoreTest {
@@ -19,14 +27,19 @@ class EncryptedKeyValueStoreTest {
 
         var writes = 0
         var failNext = 0
+        var failure: () -> Exception = { IllegalStateException("file is locked") }
+
+        /** A write that starts now never comes back. */
+        var hang = false
 
         override suspend fun read(): Map<String, Any> = saved
 
         override suspend fun write(values: Map<String, Any>) {
             writes++
+            if (hang) awaitCancellation()
             if (failNext > 0) {
                 failNext--
-                throw IllegalStateException("file is locked")
+                throw failure()
             }
             saved = values
         }
@@ -34,7 +47,8 @@ class EncryptedKeyValueStoreTest {
 
     private val failures = mutableListOf<Throwable>()
 
-    private fun TestScope.store(backend: MemoryBackend) = EncryptedKeyValueStore.open(backend, backgroundScope) { failures += it }
+    private fun TestScope.store(backend: MemoryBackend) =
+        EncryptedKeyValueStore.open(backend, backgroundScope, testScheduler.timeSource) { failures += it }
 
     /**
      * Lets the background saver run, retries included. Not `advanceUntilIdle`: that one ignores work
@@ -214,5 +228,102 @@ class EncryptedKeyValueStoreTest {
         store.putInt("dia", 5)
         settle()
         assertEquals(mapOf<String, Any>("units" to "mmol", "dia" to 5), backend.saved)
+    }
+
+    /**
+     * Issue #5828: a cancelled write ended the only saver, and nothing was reported. Every later change stayed in
+     * memory, and the next start of the app read the old values.
+     */
+    @Test
+    fun `a cancelled write does not stop the saves after it`() = runTest {
+        val backend = MemoryBackend(mapOf("patch" to "old")).apply { failNext = 1; failure = { CancellationException("not from the owner") } }
+        val store = store(backend)
+
+        store.putString("patch", "new")
+        settle()
+        store.putInt("sequence", 12)
+        settle()
+
+        assertEquals(mapOf<String, Any>("patch" to "new", "sequence" to 12), backend.saved)
+        assertTrue(failures.isEmpty())
+    }
+
+    /** Before, the change stayed in memory only, until something else changed. */
+    @Test
+    fun `a save that failed is tried again without another change`() = runTest {
+        val backend = MemoryBackend().apply { failNext = EncryptedKeyValueStore.SAVE_ATTEMPTS }
+        val store = store(backend)
+
+        store.putString("units", "mmol")
+        settle()
+        assertEquals(emptyMap(), backend.saved)
+
+        advanceTimeBy(60_000)
+        settle()
+        assertEquals(mapOf<String, Any>("units" to "mmol"), backend.saved)
+        assertEquals(1, failures.size)
+    }
+
+    /** A write that never comes back held the lock of the saver for ever, and nothing was reported (issue #5828). */
+    @Test
+    fun `a write that hangs is reported and the saves go on when writes work again`() = runTest {
+        val backend = MemoryBackend(mapOf("patch" to "old")).apply { hang = true }
+        val store = store(backend)
+
+        store.putString("patch", "new")
+        settle()
+        assertTrue(failures.isEmpty())
+
+        advanceTimeBy(EncryptedKeyValueStore.WRITE_LIMIT)
+        settle()
+        assertEquals(1, failures.size)
+        assertEquals(mapOf<String, Any>("patch" to "old"), backend.saved)
+
+        backend.hang = false
+        store.putInt("sequence", 12)
+        settle()
+        assertEquals(mapOf<String, Any>("patch" to "new", "sequence" to 12), backend.saved)
+    }
+
+    @Test
+    fun `the store tells since when nothing was saved`() = runTest {
+        val backend = MemoryBackend().apply { failNext = Int.MAX_VALUE }
+        val store = store(backend)
+        assertNull(store.saveFailingSince)
+
+        store.putString("units", "mmol")
+        settle()
+        val since = store.saveFailingSince
+        assertNotNull(since)
+
+        // Later failures do not move it
+        advanceTimeBy(5.minutes)
+        store.putInt("dia", 5)
+        settle()
+        assertSame(since, store.saveFailingSince)
+        assertTrue(since.elapsedNow() >= 5.minutes)
+
+        backend.failNext = 0
+        store.putInt("dia", 6)
+        settle()
+        assertNull(store.saveFailingSince)
+    }
+
+    /** The owner closes the store before it opens the same file again. The saver must not keep it alive. */
+    @Test
+    fun `a store whose owner cancels it saves no more`() = runTest {
+        val backend = MemoryBackend().apply { failNext = Int.MAX_VALUE }
+        val owner = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+        val store = EncryptedKeyValueStore.open(backend, owner, testScheduler.timeSource) { failures += it }
+        store.putString("units", "mmol")
+        settle()
+
+        owner.coroutineContext[Job]!!.cancelAndJoin()
+        val writes = backend.writes
+        store.putString("units", "mgdl")
+        advanceTimeBy(5.minutes)
+        settle()
+
+        assertEquals(writes, backend.writes)
     }
 }

@@ -56,6 +56,7 @@ import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.implementation.receivers.NetworkChangeReceiver
 import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
 import app.aaps.settingsstore.AndroidStorage
+import app.aaps.settingsstore.SaveFailureWarning
 import app.aaps.settingsstore.IdleWorkerFactory
 import app.aaps.settingsstore.SettingsUnreadableNotification
 import app.aaps.utils.configureLeakCanary
@@ -237,7 +238,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // Here should be everything injected
         aapsLogger.debug("onCreate")
         storage.notes.forEach { aapsLogger.info(LTag.CORE, it) }
-        AndroidStorage.onSaveFailure = { aapsLogger.error(LTag.CORE, "Settings could not be saved, the next change tries again: ${it.message}") }
+        AndroidStorage.onSaveFailure = SaveFailureWarning(aapsLogger, notificationManager) { AndroidStorage.saveFailingSince }::onSaveFailure
         // Left by an earlier start whose settings could not be opened.
         SettingsUnreadableNotification.cancel(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleListener)
