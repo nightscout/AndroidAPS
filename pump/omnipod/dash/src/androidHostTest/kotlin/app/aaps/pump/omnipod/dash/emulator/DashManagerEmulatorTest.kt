@@ -8,6 +8,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleDeviceManag
 import app.aaps.pump.omnipod.common.bledriver.comm.central.DashCentralConnectionFactory
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
@@ -28,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
@@ -196,6 +198,29 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
         assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
     }
+
+    /**
+     * The pod refuses the alert settings and the priming with an alarm status that has no fault code, as a real pod did
+     * (see `PodEmulator.exceedActivationTime`). The user must get the pod status, and not a pod that looks primed.
+     */
+    @Test
+    fun `the activation of a pod that waited too long fails with its status, and the pod is deactivated`() {
+        assertThat(emulator.waitTooLongWithActivation()).isTrue()
+
+        assertThrows<IllegalStateException> {
+            manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
+        }
+
+        assertThat(podState.podStatus).isEqualTo(PodStatus.LUMP_OF_COAL)
+        assertThat(podState.alarmType).isEqualTo(AlarmType.NONE)
+        assertThat(podState.activationProgress.isBefore(ActivationProgress.PRIME_COMPLETED)).isTrue()
+        assertThat(emulator.state.totalPulses).isEqualTo(0)
+
+        manager.deactivatePod().runToEnd()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
+    }
+
     private companion object {
 
         /** How far the test clock moves in each step, and how long a step takes: about 500 times faster than real. */
