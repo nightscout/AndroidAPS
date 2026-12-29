@@ -1090,6 +1090,11 @@
             android:label="@string/menu_treatments"
             android:theme="@style/WearAppCompatDark" />
         <activity
+            android:name=".interaction.menus.ManageMenuActivity"
+            android:exported="false"
+            android:label="@string/menu_manage"
+            android:theme="@style/WearAppCompatDark" />
+        <activity
             android:name=".interaction.menus.StatusMenuActivity"
             android:exported="true"
             android:label="@string/menu_status"
@@ -1186,7 +1191,7 @@
             android:taskAffinity=""
             android:theme="@style/WearAppCompatDark" />
 
-        <!-- Opened by a tap on a temp target complication, from the main menu and from the tiles.
+        <!-- Opened by a tap on a temp target complication, from the menu and from the tiles.
              The system opens the activity of a tile button, so it is exported. -->
         <activity
             android:name=".interaction.actions.TempTargetPickerActivity"

@@ -78,6 +78,7 @@
     <string name="menu_wizard_short">Calc</string>
     <string name="menu_treatments" comment="Entry of the main menu that opens a list with the calculator, eCarbs and the treatment dialog.">Treatments</string>
     <string name="menu_scenes">Scenes</string>
+    <string name="menu_manage" comment="Entry of the main menu that opens a list with temp target, profile switch, running mode and prime/fill. The phone has a Manage button with the same name.">Manage</string>
     <string name="menu_treatment">Treatment</string>
     <string name="menu_treatment_short">Treat</string>
     <string name="menu_bolus">Bolus</string>

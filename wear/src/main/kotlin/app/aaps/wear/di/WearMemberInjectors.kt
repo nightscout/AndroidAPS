@@ -63,6 +63,7 @@ import app.aaps.wear.interaction.activities.CwfRenderPreviewActivity
 import app.aaps.wear.interaction.activities.LoopStatusActivity
 import app.aaps.wear.interaction.menus.FillMenuActivity
 import app.aaps.wear.interaction.menus.MainMenuActivity
+import app.aaps.wear.interaction.menus.ManageMenuActivity
 import app.aaps.wear.interaction.menus.PreferenceMenuActivity
 import app.aaps.wear.interaction.menus.TreatmentMenuActivity
 import app.aaps.wear.interaction.menus.StatusMenuActivity
@@ -449,6 +450,12 @@ object WearMemberInjectors {
     @IntoMap
     @ClassKey(TreatmentMenuActivity::class)
     fun bindTreatmentMenuActivity(injector: MembersInjector<TreatmentMenuActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(ManageMenuActivity::class)
+    fun bindManageMenuActivity(injector: MembersInjector<ManageMenuActivity>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

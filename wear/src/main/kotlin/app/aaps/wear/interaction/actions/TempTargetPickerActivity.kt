@@ -91,8 +91,8 @@ internal fun TempTargetChoice.toCommand(): ActionTempTargetPreCheck? = when (thi
 
 /**
  * Picker with the temp targets the wearer can start. A tap on a temp target complication opens it (see
- * `ComplicationAction.TEMP_TARGET`), and so do "Temp Target" in the main menu, "Temp Target" on the actions tile
- * and the "Presets" button of the temp target tile.
+ * `ComplicationAction.TEMP_TARGET`), and so do "Temp Target" in the Manage list of the menu,
+ * "Temp Target" on the actions tile and the "Presets" button of the temp target tile.
  *
  * The header shows the target in use now. The rows are the phone's presets in the phone's order, a custom temp
  * target ([TempTargetActivity]) and, while a temp target runs, Cancel. A row sends its command through

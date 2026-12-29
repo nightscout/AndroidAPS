@@ -8,15 +8,11 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.aaps.core.interfaces.rx.events.EventWearToMobile
-import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.ActionResendData
 import app.aaps.core.keys.BooleanKey
 import app.aaps.wear.BuildConfig
 import app.aaps.wear.R
-import app.aaps.wear.interaction.actions.RunningModePickerActivity
 import app.aaps.wear.interaction.actions.ScenePickerActivity
-import app.aaps.wear.interaction.actions.TempTargetPickerActivity
-import app.aaps.wear.interaction.actions.sceneRuns
 import app.aaps.wear.interaction.activities.BgGraphActivity
 import app.aaps.wear.interaction.activities.LoopStatusActivity
 import app.aaps.wear.interaction.utils.MenuListActivity
@@ -59,20 +55,18 @@ class MainMenuActivity : MenuListActivity() {
                 add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
                 add(MenuItem(R.drawable.ic_sync, getString(R.string.menu_resync)))
             } else {
-                // What the wearer does comes first, then what the wearer reads, and the settings last.
+                // What the wearer does comes first, in the three groups of the phone's bottom bar: Treatments,
+                // Scenes and Manage. Then what the wearer reads, and the settings last.
                 // The calculator, eCarbs and the treatment dialog are in one list, see TreatmentMenuActivity.
                 add(MenuItem(R.drawable.ic_treatments, getString(R.string.menu_treatments)))
                 add(MenuItem(R.drawable.ic_scene_purple, getString(R.string.menu_scenes)))
-                add(MenuItem(R.drawable.ic_temptarget_flat, getString(R.string.loop_status_temp_target)))
-                // Running mode + BG graph: only path to these for watchfaces without tiles/complications
-                add(MenuItem(R.drawable.ic_loop_closed_white, getString(R.string.label_running_mode_title)))
-                add(MenuItem(R.drawable.ic_profile_switch, getString(R.string.status_profile_switch)))
+                // Temp target, profile switch, running mode and prime/fill are in one list, see ManageMenuActivity
+                add(MenuItem(R.drawable.ic_manage, getString(R.string.menu_manage)))
                 add(MenuItem(R.drawable.ic_loop_closed, getString(R.string.loop_status)))
+                // Only path to the BG graph for watchfaces without tiles/complications
                 add(MenuItem(R.drawable.ic_bg_graph, getString(R.string.menu_bg_graph)))
                 add(MenuItem(R.drawable.ic_status, getString(R.string.menu_status)))
                 add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
-                if (sp.getBoolean(R.string.key_prime_fill, false))
-                    add(MenuItem(R.drawable.ic_canula, getString(R.string.menu_prime_fill)))
             }
             // Bottom of the menu: only present on Wear OS 6+ (where CWF and the other code-based
             // faces cannot run) and only while the pushed face is not installed. Since each app
@@ -93,22 +87,15 @@ class MainMenuActivity : MenuListActivity() {
 
     override fun doAction(position: String) {
         when (position) {
-            getString(R.string.loop_status)             -> startActivity(Intent(this, LoopStatusActivity::class.java))
-            getString(R.string.label_running_mode_title) -> startActivity(Intent(this, RunningModePickerActivity::class.java))
-            getString(R.string.menu_bg_graph)           -> startActivity(Intent(this, BgGraphActivity::class.java))
-            getString(R.string.menu_treatments)         -> startActivity(Intent(this, TreatmentMenuActivity::class.java))
-            getString(R.string.menu_scenes)             -> startActivity(Intent(this, ScenePickerActivity::class.java))
-            getString(R.string.loop_status_temp_target) -> startActivity(Intent(this, TempTargetPickerActivity::class.java))
-            // The running scene owns the profile, and the phone would refuse a profile switch. The wearer goes to
-            // the scene picker, where the profile percentage of the scene is changed, as on the phone.
-            getString(R.string.status_profile_switch)   ->
-                if (sceneRuns(sp)) startActivity(Intent(this, ScenePickerActivity::class.java))
-                else rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis())))
-            getString(R.string.menu_settings)           -> startActivity(Intent(this, PreferenceMenuActivity::class.java))
-            getString(R.string.menu_status)             -> startActivity(Intent(this, StatusMenuActivity::class.java))
-            getString(R.string.menu_prime_fill)         -> startActivity(Intent(this, FillMenuActivity::class.java))
-            getString(R.string.menu_resync)             -> rxBus.send(EventWearToMobile(ActionResendData("Re-Sync")))
-            getString(R.string.menu_install_watchface)  -> installWatchFace()
+            getString(R.string.loop_status)            -> startActivity(Intent(this, LoopStatusActivity::class.java))
+            getString(R.string.menu_bg_graph)          -> startActivity(Intent(this, BgGraphActivity::class.java))
+            getString(R.string.menu_treatments)        -> startActivity(Intent(this, TreatmentMenuActivity::class.java))
+            getString(R.string.menu_scenes)            -> startActivity(Intent(this, ScenePickerActivity::class.java))
+            getString(R.string.menu_manage)            -> startActivity(Intent(this, ManageMenuActivity::class.java))
+            getString(R.string.menu_settings)          -> startActivity(Intent(this, PreferenceMenuActivity::class.java))
+            getString(R.string.menu_status)            -> startActivity(Intent(this, StatusMenuActivity::class.java))
+            getString(R.string.menu_resync)            -> rxBus.send(EventWearToMobile(ActionResendData("Re-Sync")))
+            getString(R.string.menu_install_watchface) -> installWatchFace()
         }
     }
 
