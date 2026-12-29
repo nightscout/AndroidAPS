@@ -105,6 +105,9 @@ internal fun TempTargetChoice.toCommand(): ActionTempTargetPreCheck? = when (thi
  *
  * On open it shows what the watch has stored. It also asks the phone for the presets and the status, and shows
  * them when the answer comes.
+ *
+ * After a choice the picker closes when a complication or a tile opened it, and stays when the menu opened it
+ * (see `finishAfterChoice`).
  */
 class TempTargetPickerActivity : MenuListActivity() {
 
@@ -220,7 +223,12 @@ class TempTargetPickerActivity : MenuListActivity() {
                 putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, getString(R.string.action_tempt_confirmation))
             }
         startActivity(intent)
-        finish()
+        finishAfterChoice()
+    }
+
+    /** Back on the picker after a choice: the presets and the target in use as they are now. */
+    override fun onShownAgain() {
+        rxBus.send(EventWearToMobile(EventData.TempTargetPresetRequest(System.currentTimeMillis())))
     }
 
     private companion object {

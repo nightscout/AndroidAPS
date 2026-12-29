@@ -35,14 +35,14 @@ class ManageMenuActivity : MenuListActivity() {
 
     override fun doAction(position: String) {
         when (position) {
-            getString(R.string.loop_status_temp_target)  -> startActivity(Intent(this, TempTargetPickerActivity::class.java))
+            getString(R.string.loop_status_temp_target)  -> openPicker(TempTargetPickerActivity::class.java)
             // The running scene owns the profile, and the phone would refuse a profile switch. The wearer goes to
             // the scene picker, where the profile percentage of the scene is changed, as on the phone.
             getString(R.string.status_profile_switch)    ->
-                if (sceneRuns(sp)) startActivity(Intent(this, ScenePickerActivity::class.java))
+                if (sceneRuns(sp)) openPicker(ScenePickerActivity::class.java)
                 else rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis())))
 
-            getString(R.string.label_running_mode_title) -> startActivity(Intent(this, RunningModePickerActivity::class.java))
+            getString(R.string.label_running_mode_title) -> openPicker(RunningModePickerActivity::class.java)
             getString(R.string.menu_prime_fill)          -> startActivity(Intent(this, FillMenuActivity::class.java))
         }
     }

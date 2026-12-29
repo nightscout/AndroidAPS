@@ -108,6 +108,9 @@ internal fun SceneChoice.toCommand(): EventData? = when (this) {
  *
  * On open it shows what the watch has stored. It also asks the phone for the scenes and the state, and shows them
  * when the answer comes.
+ *
+ * After a choice the picker stays when the menu opened it, so the wearer sees what the choice did. It closes when
+ * a tile button opened it or when it came in place of a temp target or a profile switch (see `finishAfterChoice`).
  */
 class ScenePickerActivity : MenuListActivity() {
 
@@ -194,7 +197,14 @@ class ScenePickerActivity : MenuListActivity() {
                 putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, getString(R.string.action_scene_confirmation))
             }
         startActivity(intent)
-        finish()
+        finishAfterChoice()
+    }
+
+    /** Back on the picker after a choice: the scene state as it is now, and the time left counted again. */
+    override fun onShownAgain() {
+        rxBus.send(EventWearToMobile(EventData.SceneStateRequest(System.currentTimeMillis())))
+        refreshElements()
+        showHeader()
     }
 
     private companion object {

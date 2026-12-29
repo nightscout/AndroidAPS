@@ -90,7 +90,7 @@ class MainMenuActivity : MenuListActivity() {
             getString(R.string.loop_status)            -> startActivity(Intent(this, LoopStatusActivity::class.java))
             getString(R.string.menu_bg_graph)          -> startActivity(Intent(this, BgGraphActivity::class.java))
             getString(R.string.menu_treatments)        -> startActivity(Intent(this, TreatmentMenuActivity::class.java))
-            getString(R.string.menu_scenes)            -> startActivity(Intent(this, ScenePickerActivity::class.java))
+            getString(R.string.menu_scenes)            -> openPicker(ScenePickerActivity::class.java)
             getString(R.string.menu_manage)            -> startActivity(Intent(this, ManageMenuActivity::class.java))
             getString(R.string.menu_settings)          -> startActivity(Intent(this, PreferenceMenuActivity::class.java))
             getString(R.string.menu_status)            -> startActivity(Intent(this, StatusMenuActivity::class.java))
