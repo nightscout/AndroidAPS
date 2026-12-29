@@ -33,6 +33,9 @@ class SceneSource(private val context: Context, private val sp: SP, private val 
             // start, with the follow-up's name under it - the two choices the phone's own End
             // dialog offers. A phone from before the follow-up fields sends neither name, and the
             // tile then looks as it did.
+            // Both show "to the phone" after the tap, as the start of a scene does: the answer of the phone
+            // takes a moment, and without the animation the tile showed again in that time.
+            val message = context.resources.getString(R.string.action_scene_confirmation)
             return buildList {
                 add(
                     Action(
@@ -41,6 +44,7 @@ class SceneSource(private val context: Context, private val sp: SP, private val 
                         iconRes = R.drawable.ic_scene_end,
                         activityClass = BackgroundActionActivity::class.java.name,
                         action = EventData.ActionSceneStopPreCheck(),
+                        message = message,
                     )
                 )
                 state.chainTargetName?.let { target ->
@@ -51,6 +55,7 @@ class SceneSource(private val context: Context, private val sp: SP, private val 
                             iconRes = R.drawable.ic_scene_skip,
                             activityClass = BackgroundActionActivity::class.java.name,
                             action = EventData.ActionSceneStopPreCheck(triggerChain = true),
+                            message = message,
                         )
                     )
                 }

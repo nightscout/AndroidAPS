@@ -189,9 +189,9 @@ class ScenePickerActivity : MenuListActivity() {
             if (command == null) Intent(this, SceneChangeActivity::class.java)
             else Intent(this, BackgroundActionActivity::class.java).apply {
                 putExtra(DataLayerListenerServiceWear.KEY_ACTION, command.serialize())
-                // As on the scene tile: only the start of a scene shows "to the phone". The phone answers an end
-                // at once, with no question to a master.
-                if (choice is SceneChoice.Start) putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, getString(R.string.action_scene_confirmation))
+                // "To the phone" for each row, also End and Skip: the answer of the phone takes a moment, and
+                // without the animation the screen under the picker showed in that time.
+                putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, getString(R.string.action_scene_confirmation))
             }
         startActivity(intent)
         finish()

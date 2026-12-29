@@ -110,7 +110,8 @@ class SceneSourceTest {
         assertThat(end.iconRes).isEqualTo(R.drawable.ic_scene_end)
         assertThat(end.activityClass).isEqualTo(BackgroundActionActivity::class.java.name)
         assertThat(end.action).isEqualTo(EventData.ActionSceneStopPreCheck(triggerChain = false))
-        assertThat(end.message).isNull()
+        // "To the phone" after the tap, so the tile does not show again while the phone answers
+        assertThat(end.message).isEqualTo(confirmationText)
     }
 
     @Test
@@ -138,7 +139,7 @@ class SceneSourceTest {
         assertThat(skip.iconRes).isEqualTo(R.drawable.ic_scene_skip)
         assertThat(skip.activityClass).isEqualTo(BackgroundActionActivity::class.java.name)
         assertThat(skip.action).isEqualTo(EventData.ActionSceneStopPreCheck(triggerChain = true))
-        assertThat(skip.message).isNull()
+        assertThat(skip.message).isEqualTo(confirmationText)
     }
 
     @Test
