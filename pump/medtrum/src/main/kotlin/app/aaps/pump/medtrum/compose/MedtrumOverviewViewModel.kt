@@ -114,7 +114,7 @@ class MedtrumOverviewViewModel(
         val pumpState = values[1] as MedtrumPumpState
         val basalType = values[2] as BasalType
         val tempBasalRate = values[3] as Double
-        val reservoir = values[4] as Double
+        val reservoir = values[4] as Double?
         val batteryVoltage = values[5] as Double
         val bolusDelivered = values[6] as Double
         val lastBolusTime = values[7] as Long?
@@ -200,7 +200,7 @@ class MedtrumOverviewViewModel(
         tempBasalRate: Double?,
         tempBasalStartTime: Long,
         tempBasalDuration: Int,
-        reservoir: Double,
+        reservoir: Double?,
         batteryVoltage: Double,
         bolusDelivered: Double,
         lastBolusTime: Long?,
@@ -243,7 +243,7 @@ class MedtrumOverviewViewModel(
         val batteryText = if (batteryVoltage > 0.0) String.format(Locale.getDefault(), "%.2f V", batteryVoltage) else null
 
         // Reservoir
-        val reservoirText = if (reservoir > 0.0) ch.insulinAmountString(PumpInsulin(reservoir)) else null
+        val reservoirText = if (reservoir != null && reservoir > 0.0) ch.insulinAmountString(PumpInsulin(reservoir)) else null
 
         // Common rows from builder
         val commonRows = stateBuilder.buildCommonRows(

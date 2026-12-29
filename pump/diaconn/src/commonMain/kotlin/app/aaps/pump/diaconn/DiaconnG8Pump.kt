@@ -357,9 +357,10 @@ class DiaconnG8Pump(
     var result: Int = 0 // result of the inquiry
 
     // 1. pump setting info
-    private val _systemRemainInsulinFlow = MutableStateFlow(0.0)
-    val systemRemainInsulinFlow: StateFlow<Double> = _systemRemainInsulinFlow.asStateFlow()
-    var systemRemainInsulin: Double // insulin left in the reservoir
+    // Null until the pump was read, as after an app start: that is no empty reservoir (#5768)
+    private val _systemRemainInsulinFlow = MutableStateFlow<Double?>(null)
+    val systemRemainInsulinFlow: StateFlow<Double?> = _systemRemainInsulinFlow.asStateFlow()
+    var systemRemainInsulin: Double? // insulin left in the reservoir
         get() = systemRemainInsulinFlow.value
         set(value) {
             _systemRemainInsulinFlow.value = value

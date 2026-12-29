@@ -119,7 +119,7 @@ class DanaRSPlugin(
     override val batteryLevel: StateFlow<Int?> = danaPump.batteryRemainingFlow
 
     override val lastBolusAmount: StateFlow<PumpInsulin?> = danaPump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
-    override val reservoirLevel: StateFlow<PumpInsulin> = danaPump.reservoirRemainingUnitsFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = danaPump.reservoirRemainingUnitsFlow.mapState { it?.let(::PumpInsulin) }
 
     private var scope: CoroutineScope? = null
 

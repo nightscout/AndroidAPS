@@ -923,4 +923,15 @@ class MedtrumPumpTest : MedtrumTestBase() {
             medtrumPump.pumpSN.toString(radix = 16)
         )
     }
+
+    /** After an app start the automation "reservoir below 8 U" ran with 90 U in the patch (#5768). */
+    @Test fun aReservoirThatWasNotReadIsNotKnown() {
+        assertThat(medtrumPump.reservoir).isNull()
+
+        medtrumPump.reservoir = 0.0
+        assertThat(medtrumPump.reservoirFlow.value).isEqualTo(0.0)
+
+        medtrumPump.resetPatchParameters()
+        assertThat(medtrumPump.reservoir).isNull()
+    }
 }

@@ -144,9 +144,12 @@ internal class PumpPluginAbstractTest {
     @Test fun `the reservoir flow carries the status value as insulin`() {
         val sut = pump()
 
+        // Not read yet is not an empty reservoir (#5768)
+        assertThat(sut.reservoirLevel.value).isNull()
+
         status.reservoirRemainingUnits = 123.5
 
-        assertThat(sut.reservoirLevel.value.cU).isEqualTo(123.5)
+        assertThat(sut.reservoirLevel.value?.cU).isEqualTo(123.5)
     }
 
     @Test fun `the battery flow passes the status value straight through`() {

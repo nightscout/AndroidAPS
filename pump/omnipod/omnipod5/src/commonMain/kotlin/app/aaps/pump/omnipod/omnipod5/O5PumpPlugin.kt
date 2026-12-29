@@ -1324,8 +1324,9 @@ class O5PumpPlugin(
             return PumpRate(rate)
         }
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    // Null until the stored pod state was read: that is no empty reservoir (#5768)
+    private val _reservoirLevel = MutableStateFlow<PumpInsulin?>(null)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = _reservoirLevel
 
     override val batteryLevel: StateFlow<Int?> = MutableStateFlow(null)
 
@@ -1433,7 +1434,7 @@ class O5PumpPlugin(
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
                     .comment(rh.gs(Omnipod5Strings.omnipod_5_error_bolus_too_small))
             }
-            if (requestedUnits > reservoirLevel.value.cU) {
+            if (requestedUnits > (reservoirLevel.value?.cU ?: 0.0)) {
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
                     .comment(rh.gs(Omnipod5Strings.omnipod_5_error_not_enough_insulin))
             }
@@ -2483,7 +2484,7 @@ class O5PumpPlugin(
 
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
         syncPumpFlows()
-        if (requestedInsulinAmount > reservoirLevel.value.cU) {
+        if (requestedInsulinAmount > (reservoirLevel.value?.cU ?: 0.0)) {
             aapsLogger.info(LTag.PUMP, "O5 basal correction skipped: not enough insulin in reservoir")
             return pumpEnactResultProvider.get().success(false).enacted(false)
         }

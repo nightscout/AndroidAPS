@@ -117,7 +117,7 @@ class DiaconnOverviewViewModel(
 
     private data class PumpSnapshot(
         val lastConnectionTime: Long,
-        val reservoir: Double,
+        val reservoir: Double?,
         val battery: Int?,
         val lastBolusTime: Long?,
         val lastBolusAmount: Double?
@@ -211,7 +211,7 @@ class DiaconnOverviewViewModel(
 
     private fun buildUiState(
         lastConnectionTime: Long,
-        reservoir: Double,
+        reservoir: Double?,
         battery: Int?,
         lastBolusTime: Long?,
         lastBolusAmount: Double?
@@ -248,7 +248,7 @@ class DiaconnOverviewViewModel(
         val batteryText = battery?.let { rh.gs(CoreUiStrings.units_format_percent, it) }
 
         // Reservoir
-        val reservoirText = ch.insulinAmountString(PumpInsulin(pump.systemRemainInsulin)) // "/ 307 U" removed
+        val reservoirText = reservoir?.let { ch.insulinAmountString(PumpInsulin(it)) } // "/ 307 U" removed
 
         // Warn levels
         val lastConnectionLevel = if (lastConnectionTime != 0L) {
@@ -268,9 +268,10 @@ class DiaconnOverviewViewModel(
         }
 
         val reservoirLevel = when {
-            ch.fromPump(PumpInsulin(pump.systemRemainInsulin)) <= 20.0 -> StatusLevel.CRITICAL
-            ch.fromPump(PumpInsulin(pump.systemRemainInsulin)) <= 50.0 -> StatusLevel.WARNING
-            else                                                       -> StatusLevel.NORMAL
+            reservoir == null                           -> StatusLevel.UNSPECIFIED
+            ch.fromPump(PumpInsulin(reservoir)) <= 20.0 -> StatusLevel.CRITICAL
+            ch.fromPump(PumpInsulin(reservoir)) <= 50.0 -> StatusLevel.WARNING
+            else                                        -> StatusLevel.NORMAL
         }
 
         val isConfigured = activePump.isConfigured()
@@ -313,7 +314,7 @@ class DiaconnOverviewViewModel(
             add(PumpInfoRow(label = rh.gs(CoreUiStrings.base_basal_rate_label), value = baseBasalRate))
             add(PumpInfoRow(label = rh.gs(CoreUiStrings.tempbasal_label), value = tempBasalText, visible = tempBasalText.isNotEmpty()))
             add(PumpInfoRow(label = rh.gs(CoreUiStrings.extended_bolus_label), value = extendedBolusText, visible = extendedBolusText.isNotEmpty()))
-            add(PumpInfoRow(label = rh.gs(CoreUiStrings.reservoir_label), value = reservoirText, level = reservoirLevel))
+            reservoirText?.let { add(PumpInfoRow(label = rh.gs(CoreUiStrings.reservoir_label), value = it, level = reservoirLevel)) }
             add(
                 PumpInfoRow(
                     label = rh.gs(InterfacesStrings.values_with_slash, rh.gs(DiaconnStrings.basal_step), rh.gs(DiaconnStrings.bolus_step)),

@@ -401,7 +401,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.lastBolusRequestedUnits).thenAnswer { if (podGone) null else 2.0 }
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
         plugin.getPumpStatus("KeepAlive")
-        assertThat(plugin.reservoirLevel.value.cU).isWithin(0.001).of(4.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isWithin(0.001).of(4.0)
         assertThat(plugin.lastBolusTime.value).isEqualTo(1_000L)
     }
 
@@ -411,7 +411,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.removeDiscardedPod()
 
-        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isEqualTo(0.0)
         assertThat(plugin.lastBolusTime.value).isNull()
         assertThat(plugin.lastBolusAmount.value).isNull()
     }
@@ -423,7 +423,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
         assertThat(result.success).isTrue()
-        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isEqualTo(0.0)
         assertThat(plugin.lastBolusTime.value).isNull()
     }
 
@@ -437,7 +437,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.getPumpStatus("KeepAlive")
 
-        assertThat(plugin.reservoirLevel.value.cU).isGreaterThan(50.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isGreaterThan(50.0)
     }
 
     @Test
