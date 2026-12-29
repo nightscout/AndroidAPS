@@ -174,6 +174,32 @@ sealed class EventData : Event() {
     data class ActionSceneStopConfirmed(val triggerChain: Boolean = false) : EventData()
 
     /**
+     * The watch asks for the confirmation of a change of the running scene. With no scene running the change starts
+     * the Ongoing scene, and then [endsAt] must be set. Only what changes is set, as in `SceneChange` of the phone.
+     *
+     * @param endsAt the new end, epoch ms
+     * @param targetMgdl the new temp target in mg/dL
+     */
+    @Serializable
+    data class ActionSceneChangePreCheck(
+        val endsAt: Long? = null,
+        val profilePercentage: Int? = null,
+        val targetMgdl: Double? = null,
+        val smb: Boolean? = null
+    ) : EventData()
+
+    /** The wearer confirmed the change that the phone keeps under [id]. */
+    @Serializable
+    data class ActionSceneChangeConfirmed(val id: Long) : EventData()
+
+    /**
+     * A scene screen of the watch opened. The phone answers with [SceneList] and [ActiveSceneState], so the screen
+     * shows the scenes and the values as they are now.
+     */
+    @Serializable
+    data class SceneStateRequest(val timeStamp: Long) : EventData()
+
+    /**
      * What the phone knows about the active scene, for the scene tile and Loop Status.
      *
      * Everything after [active] is defaulted: a phone from before these fields sends only the
@@ -184,14 +210,41 @@ sealed class EventData : Event() {
      * @param endTime when the scene ends, epoch ms; null for an indefinite scene
      * @param chainTargetName the follow-up scene that would start on "Skip to", resolved on the
      *   phone with the master's runtime checks or the client's catalog; null when there is none
+     * @param card the values a change starts from; null from a phone that cannot change a scene from the watch, and
+     *   then the watch offers no change and no Ongoing scene
      */
     @Serializable
     data class ActiveSceneState(
         val active: Boolean,
         val sceneName: String? = null,
         val endTime: Long? = null,
-        val chainTargetName: String? = null
-    ) : EventData()
+        val chainTargetName: String? = null,
+        val card: SceneCard? = null
+    ) : EventData() {
+
+        /**
+         * The scene card of the phone: the values of the running scene, or with no scene running what the phone has
+         * now, which is where the Ongoing scene starts ([ongoing]).
+         *
+         * [ongoing] is false only while a scene really runs. [active] is wider: it is still true for a scene that
+         * ended and whose banner is not closed yet.
+         *
+         * @param endsAt when the running scene ends, epoch ms; null for a scene with no end and for [ongoing]
+         * @param percentage the profile percentage in use
+         * @param targetMgdl the temp target in mg/dL, or null when there is none
+         * @param smb whether SMB is on
+         * @param startTargetMgdl the target of the profile in mg/dL: the first step starts here when [targetMgdl] is null
+         */
+        @Serializable
+        data class SceneCard(
+            val ongoing: Boolean,
+            val endsAt: Long? = null,
+            val percentage: Int,
+            val targetMgdl: Double? = null,
+            val smb: Boolean,
+            val startTargetMgdl: Double
+        )
+    }
 
     @Serializable
     data class RunningModeRequest(val timeStamp: Long) : EventData()

@@ -1,14 +1,18 @@
 package app.aaps.plugins.sync.wear.wearintegration
 
 import app.aaps.core.data.model.ActiveSceneState
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneLifecycle
+import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.bolus.WizardExecutor
+import app.aaps.core.interfaces.clientcontrol.ActionProgress
+import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
@@ -20,7 +24,11 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.scenes.SceneActions
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
+import app.aaps.core.interfaces.scenes.SceneCardSource
+import app.aaps.core.interfaces.scenes.SceneCardState
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.scenes.SceneChange
+import app.aaps.core.interfaces.scenes.SceneValues
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.objects.runningMode.RunningModeGuard
@@ -73,6 +81,7 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
     @Mock private lateinit var automation: Automation
     @Mock private lateinit var scenes: SceneAutomationApi
     @Mock private lateinit var sceneActions: SceneActions
+    @Mock private lateinit var sceneCardSource: SceneCardSource
     @Mock private lateinit var activeSceneSync: ActiveSceneSync
     @Mock private lateinit var sceneChainResolver: SceneChainResolver
 
@@ -92,7 +101,7 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
             constraintsChecker, activePlugin, commandQueue, fabricPrivacy, uiInteraction,
             persistenceLayer, importExportPrefs, decimalFormatter, pumpStatusProvider,
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
-            automation = automation, scenes = scenes, sceneActions = sceneActions, activeSceneSync = activeSceneSync,
+            automation = automation, scenes = scenes, sceneActions = sceneActions, sceneCardSource = sceneCardSource, activeSceneSync = activeSceneSync,
             sceneChainResolver = sceneChainResolver, sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
             insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
         )
@@ -115,6 +124,14 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
         block()
         job.cancel()
         return captured!!
+    }
+
+    private inline fun capturedAll(block: () -> Unit): List<EventData> {
+        val captured = mutableListOf<EventData>()
+        val job = collectMobileToWear { captured += it }
+        block()
+        job.cancel()
+        return captured
     }
 
     private fun EventData.ConfirmAction.roles() = lines.map { it.role }
@@ -200,5 +217,74 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
         val sent = captured { sut.sendActiveSceneState(active = false) }
         assertThat(sent).isEqualTo(EventData.ActiveSceneState(active = false))
         verify(activeSceneSync, never()).getActiveState()
+    }
+
+    private fun card(ongoing: Boolean, endsAt: Long?) = SceneCardState(
+        ongoing = ongoing,
+        name = "Sleep",
+        iconKey = "icon",
+        base = SceneValues(endsAt = endsAt, percentage = 80, targetMgdl = 140.0, smb = false),
+        units = GlucoseUnit.MGDL,
+        startTargetMgdl = 100.0
+    )
+
+    @Test
+    fun `active scene state carries the card of the running scene`() = runTest {
+        activeScene()
+        whenever(sceneCardSource.card()).thenReturn(card(ongoing = false, endsAt = 3_601_000L))
+        val sent = captured { sut.sendActiveSceneState(active = true) } as EventData.ActiveSceneState
+        assertThat(sent.card).isEqualTo(
+            EventData.ActiveSceneState.SceneCard(ongoing = false, endsAt = 3_601_000L, percentage = 80, targetMgdl = 140.0, smb = false, startTargetMgdl = 100.0)
+        )
+    }
+
+    @Test
+    fun `with no active scene the state carries the card of the ongoing scene`() = runTest {
+        whenever(sceneCardSource.card()).thenReturn(card(ongoing = true, endsAt = null))
+        val sent = captured { sut.sendActiveSceneState(active = false) } as EventData.ActiveSceneState
+        assertThat(sent.active).isFalse()
+        assertThat(sent.card).isEqualTo(
+            EventData.ActiveSceneState.SceneCard(ongoing = true, endsAt = null, percentage = 80, targetMgdl = 140.0, smb = false, startTargetMgdl = 100.0)
+        )
+    }
+
+    @Test
+    fun `a change from the watch gets the confirmation of the master`() = runTest {
+        whenever(sceneActions.prepareChange(any())).thenReturn(
+            ActionProgress.Prepared(id = 42L, lines = listOf(ConfirmationLine(ConfirmationRole.SCENE, "Sleep"), ConfirmationLine(ConfirmationRole.NORMAL, "Profile: 90%")))
+        )
+        val sent = captured {
+            sut.handleSceneChangePreCheck(EventData.ActionSceneChangePreCheck(endsAt = 5_000_000L, profilePercentage = 90))
+        } as EventData.ConfirmAction
+        assertThat(sent.texts()).containsExactly("Sleep", "Profile: 90%").inOrder()
+        assertThat(sent.returnCommand).isEqualTo(EventData.ActionSceneChangeConfirmed(42L))
+        assertThat(sent.deferConfirm).isTrue()
+        // Only what the watch set goes into the change
+        verifyBlocking(sceneActions) { prepareChange(SceneChange(endsAt = 5_000_000L, profilePercentage = 90, targetMgdl = null, smb = null)) }
+    }
+
+    @Test
+    fun `a change the master refuses becomes an error to the watch`() = runTest {
+        whenever(sceneActions.prepareChange(any())).thenReturn(ActionProgress.Rejected(FailureReason.ExecutionFailed, "Scene has no end"))
+        val sent = captured { sut.handleSceneChangePreCheck(EventData.ActionSceneChangePreCheck(endsAt = 5_000_000L)) } as EventData.ConfirmAction
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+        assertThat(sent.message).isEqualTo("Scene has no end")
+    }
+
+    @Test
+    fun `a confirmed change is applied and the watch gets the new state`() = runTest {
+        activeScene()
+        whenever(sceneActions.commitChange(42L)).thenReturn(ActionProgress.Applied)
+        val sent = capturedAll { sut.handleSceneChangeConfirmed(EventData.ActionSceneChangeConfirmed(42L)) }
+        assertThat(sent.first()).isEqualTo(EventData.RemoteDelivered)
+        assertThat(sent.last()).isInstanceOf(EventData.ActiveSceneState::class.java)
+    }
+
+    @Test
+    fun `a change that failed is an error and sends no state`() = runTest {
+        whenever(sceneActions.commitChange(42L)).thenReturn(ActionProgress.Rejected(FailureReason.ExecutionFailed, "No active scene"))
+        val sent = capturedAll { sut.handleSceneChangeConfirmed(EventData.ActionSceneChangeConfirmed(42L)) }
+        assertThat(sent).hasSize(1)
+        assertThat((sent.single() as EventData.ConfirmAction).returnCommand).isInstanceOf(EventData.Error::class.java)
     }
 }

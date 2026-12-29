@@ -1085,6 +1085,11 @@
             android:label="@string/menu_prime_fill"
             android:theme="@style/WearAppCompatDark" />
         <activity
+            android:name=".interaction.menus.TreatmentMenuActivity"
+            android:exported="false"
+            android:label="@string/menu_treatments"
+            android:theme="@style/WearAppCompatDark" />
+        <activity
             android:name=".interaction.menus.StatusMenuActivity"
             android:exported="true"
             android:label="@string/menu_status"
@@ -1186,6 +1191,24 @@
         <activity
             android:name=".interaction.actions.TempTargetPickerActivity"
             android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/WearAppCompatDark" />
+
+        <!-- Opened from the main menu and from the scene tile, and in place of a temp target or a profile
+             switch while a scene runs. The system opens the activity of a tile button, so it is exported.
+             It only shows a list: each row asks the phone, and the phone asks the wearer to confirm. -->
+        <activity
+            android:name=".interaction.actions.ScenePickerActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/WearAppCompatDark" />
+
+        <!-- Opened from the scene picker and from the scene tile, so it is exported, as the other
+             dialogs that a tile opens. It takes nothing from the intent. -->
+        <activity
+            android:name=".interaction.actions.SceneChangeActivity"
+            android:exported="true"
+            android:label="@string/menu_scenes"
             android:taskAffinity=""
             android:theme="@style/WearAppCompatDark" />
 

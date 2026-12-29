@@ -29,6 +29,13 @@ class BackgroundActionActivity : WearMetroActivity() {
                 aapsLogger.error(LTag.WEAR, "BackgroundActionActivity.onCreate: refused action=$action")
                 return@let
             }
+            // The running scene owns the temp target and the profile, and the phone would refuse this request.
+            // The wearer goes to the scene picker, where they are changed, as on the phone.
+            if (sceneRuns(sp) && event.isOwnedByRunningScene(storedTempTargetPresets(sp), sp.getBoolean(R.string.key_temp_target_from_scene, false))) {
+                aapsLogger.info(LTag.WEAR, "BackgroundActionActivity.onCreate: a scene runs, opening the scene picker for action=$action")
+                startActivity(Intent(this, ScenePickerActivity::class.java))
+                return@let
+            }
             val fixedEvent = if (event is EventData.RunningModeSelected) {
                 // Re-read the latest timestamp from SP so a stale tile-cached action does not get
                 // rejected by the phone when a new RunningModeList has been issued since the tile rendered.

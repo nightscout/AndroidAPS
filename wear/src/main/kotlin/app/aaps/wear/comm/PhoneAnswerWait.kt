@@ -57,6 +57,7 @@ internal fun EventData.needsAnswerOfPhone(): Boolean = when (this) {
     is EventData.ActionUserActionPreCheck,
     is EventData.ActionScenePreCheck,
     is EventData.ActionSceneStopPreCheck,
+    is EventData.ActionSceneChangePreCheck,
     is EventData.ActionTempTargetPreCheck,
     is EventData.RunningModeSelected -> true
 
@@ -74,6 +75,7 @@ internal fun EventData.isConfirmOfWearer(): Boolean = when (this) {
     is EventData.ActionUserActionConfirmed,
     is EventData.ActionSceneConfirmed,
     is EventData.ActionSceneStopConfirmed,
+    is EventData.ActionSceneChangeConfirmed,
     is EventData.RunningModeConfirmed,
     is EventData.OpenLoopRequestConfirmed -> true
 

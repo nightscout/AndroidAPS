@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,10 +113,18 @@ internal fun PlusMinusInputScreen(
     title: String? = null,
     /** Drawn under the label, for a small control that belongs to the value, such as a switch. */
     footer: (@Composable () -> Unit)? = null,
+    /**
+     * For a value that the caller steps by its own rule. When it is set, a step does not change [value] by a step
+     * value: the page calls this with the direction, 1 or -1, and shows [displayText]. It returns false when the
+     * value did not move.
+     */
+    onStepDirection: ((direction: Int) -> Boolean)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
     var accumulatedScroll by remember { mutableFloatStateOf(0f) }
+    // A button keeps the step function of an earlier composition, so it must find the newest callback
+    val currentOnStepDirection = rememberUpdatedState(onStepDirection)
 
     // Internal mutable state — updated immediately on every step so that
     // the captured step() function always sees the current value regardless
@@ -134,6 +143,10 @@ internal fun PlusMinusInputScreen(
     }
 
     fun step(delta: Double) {
+        currentOnStepDirection.value?.let { stepByCaller ->
+            if (stepByCaller(if (delta > 0) 1 else -1)) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            return
+        }
         val v = currentValue.value
         val newValue = (round((v + delta) * roundingFactor) / roundingFactor).coerceIn(valueRange)
         if (newValue != v) {

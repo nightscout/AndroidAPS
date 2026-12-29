@@ -13,11 +13,10 @@ import app.aaps.core.interfaces.rx.weardata.EventData.ActionResendData
 import app.aaps.core.keys.BooleanKey
 import app.aaps.wear.BuildConfig
 import app.aaps.wear.R
-import app.aaps.wear.interaction.actions.ECarbActivity
 import app.aaps.wear.interaction.actions.RunningModePickerActivity
+import app.aaps.wear.interaction.actions.ScenePickerActivity
 import app.aaps.wear.interaction.actions.TempTargetPickerActivity
-import app.aaps.wear.interaction.actions.TreatmentActivity
-import app.aaps.wear.interaction.actions.WizardActivity
+import app.aaps.wear.interaction.actions.sceneRuns
 import app.aaps.wear.interaction.activities.BgGraphActivity
 import app.aaps.wear.interaction.activities.LoopStatusActivity
 import app.aaps.wear.interaction.utils.MenuListActivity
@@ -60,18 +59,18 @@ class MainMenuActivity : MenuListActivity() {
                 add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
                 add(MenuItem(R.drawable.ic_sync, getString(R.string.menu_resync)))
             } else {
-                add(MenuItem(R.drawable.ic_loop_closed, getString(R.string.loop_status)))
-                if (sp.getBoolean(R.string.key_show_wizard, true))
-                    add(MenuItem(R.drawable.ic_calculator, getString(R.string.menu_wizard)))
-                add(MenuItem(R.drawable.ic_carbs_orange, getString(R.string.menu_ecarb)))
-                add(MenuItem(R.drawable.ic_bolus_carbs, getString(R.string.menu_treatment)))
+                // What the wearer does comes first, then what the wearer reads, and the settings last.
+                // The calculator, eCarbs and the treatment dialog are in one list, see TreatmentMenuActivity.
+                add(MenuItem(R.drawable.ic_treatments, getString(R.string.menu_treatments)))
+                add(MenuItem(R.drawable.ic_scene_purple, getString(R.string.menu_scenes)))
                 add(MenuItem(R.drawable.ic_temptarget_flat, getString(R.string.loop_status_temp_target)))
-                add(MenuItem(R.drawable.ic_profile_switch, getString(R.string.status_profile_switch)))
                 // Running mode + BG graph: only path to these for watchfaces without tiles/complications
                 add(MenuItem(R.drawable.ic_loop_closed_white, getString(R.string.label_running_mode_title)))
+                add(MenuItem(R.drawable.ic_profile_switch, getString(R.string.status_profile_switch)))
+                add(MenuItem(R.drawable.ic_loop_closed, getString(R.string.loop_status)))
                 add(MenuItem(R.drawable.ic_bg_graph, getString(R.string.menu_bg_graph)))
-                add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
                 add(MenuItem(R.drawable.ic_status, getString(R.string.menu_status)))
+                add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
                 if (sp.getBoolean(R.string.key_prime_fill, false))
                     add(MenuItem(R.drawable.ic_canula, getString(R.string.menu_prime_fill)))
             }
@@ -97,11 +96,14 @@ class MainMenuActivity : MenuListActivity() {
             getString(R.string.loop_status)             -> startActivity(Intent(this, LoopStatusActivity::class.java))
             getString(R.string.label_running_mode_title) -> startActivity(Intent(this, RunningModePickerActivity::class.java))
             getString(R.string.menu_bg_graph)           -> startActivity(Intent(this, BgGraphActivity::class.java))
-            getString(R.string.menu_wizard)             -> startActivity(Intent(this, WizardActivity::class.java))
-            getString(R.string.menu_ecarb)              -> startActivity(Intent(this, ECarbActivity::class.java))
-            getString(R.string.menu_treatment)          -> startActivity(Intent(this, TreatmentActivity::class.java))
+            getString(R.string.menu_treatments)         -> startActivity(Intent(this, TreatmentMenuActivity::class.java))
+            getString(R.string.menu_scenes)             -> startActivity(Intent(this, ScenePickerActivity::class.java))
             getString(R.string.loop_status_temp_target) -> startActivity(Intent(this, TempTargetPickerActivity::class.java))
-            getString(R.string.status_profile_switch)   -> rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis())))
+            // The running scene owns the profile, and the phone would refuse a profile switch. The wearer goes to
+            // the scene picker, where the profile percentage of the scene is changed, as on the phone.
+            getString(R.string.status_profile_switch)   ->
+                if (sceneRuns(sp)) startActivity(Intent(this, ScenePickerActivity::class.java))
+                else rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis())))
             getString(R.string.menu_settings)           -> startActivity(Intent(this, PreferenceMenuActivity::class.java))
             getString(R.string.menu_status)             -> startActivity(Intent(this, StatusMenuActivity::class.java))
             getString(R.string.menu_prime_fill)         -> startActivity(Intent(this, FillMenuActivity::class.java))

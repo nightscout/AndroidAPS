@@ -176,6 +176,7 @@ internal class PhoneAnswerWaitTest {
             EventData.ActionUserActionPreCheck(id = "id", title = "title"),
             EventData.ActionScenePreCheck(id = "id", title = "title"),
             EventData.ActionSceneStopPreCheck(),
+            EventData.ActionSceneChangePreCheck(profilePercentage = 90),
             EventData.ActionTempTargetPreCheck(TempTargetCommand.CANCEL),
             EventData.RunningModeSelected(timeStamp = 1L, index = 0)
         )
@@ -192,6 +193,7 @@ internal class PhoneAnswerWaitTest {
             EventData.ActionResendData(from = "test"),
             EventData.ActionPong(timeStamp = 1L, apiLevel = 34),
             EventData.TempTargetPresetRequest(timeStamp = 1L),
+            EventData.SceneStateRequest(timeStamp = 1L),
             EventData.CancelBolus(timeStamp = 1L)
         )
 
@@ -342,6 +344,7 @@ internal class PhoneAnswerWaitTest {
             EventData.ActionUserActionConfirmed(id = "id", title = "title"),
             EventData.ActionSceneConfirmed(id = "id", title = "title"),
             EventData.ActionSceneStopConfirmed(),
+            EventData.ActionSceneChangeConfirmed(id = 1L),
             EventData.RunningModeConfirmed(bolusId = 1L),
             EventData.OpenLoopRequestConfirmed(timeStamp = 1L)
         )

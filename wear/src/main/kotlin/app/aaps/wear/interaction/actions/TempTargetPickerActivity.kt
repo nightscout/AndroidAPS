@@ -99,6 +99,10 @@ internal fun TempTargetChoice.toCommand(): ActionTempTargetPreCheck? = when (thi
  * [BackgroundActionActivity], as the temp target tile does. The phone asks the wearer to confirm on the watch,
  * so the picker has no confirm step.
  *
+ * While a scene runs, the scene owns the temp target. The picker still opens, because a Hypo temp target is allowed
+ * then. Each other row opens the scene picker and sends nothing: [BackgroundActionActivity] and
+ * [TempTargetActivity] decide that, see `isOwnedByRunningScene`.
+ *
  * On open it shows what the watch has stored. It also asks the phone for the presets and the status, and shows
  * them when the answer comes.
  */
