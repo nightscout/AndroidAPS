@@ -108,6 +108,7 @@
     <string name="nsclient_sync_changed_master">AAPS现在以新的方式使用Nightscout。此手机仅向Nightscout上传数据，不再接受在Nightscout中或由其他应用输入的治疗、临时目标或配置文件更改。要从另一部手机进行更改，请使用带有客户端控制的AAPSClient（NSClient设置 → 远程控制 → 允许客户端控制）。完全同步仅采用由AAPS写入的数据。</string>
     <string name="nsclient_sync_changed_client">AAPS现在以新的方式使用Nightscout。在此应用中进行的更改仅通过客户端控制传达至主机。请将此手机与主机配对（管理 → 与主机配对），并在主机上开启“允许客户端控制”。</string>
     <string name="clientcontrol_orphan_notification">主机 AAPS 不再识别此设备。请打开“管理界面” → “与主机配对”以重新配对。</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL网址：</string>
     <string name="ns_client_v3_title">NSClientV3</string>
