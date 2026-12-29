@@ -79,14 +79,8 @@ class PodEmulator(
      * fault from then on. A low reservoir is only an alert bit in the status. A pod reports no battery, and it cannot be
      * "stopped too long" without the controller.
      *
-     * The fault answer was compared with that of a real Dash pod which stopped at its 80 hours (firmware 4.10.0,
-     * 2026-12-12, in `RealDashPodResponseTest`): for the same state, the first 21 bytes are the same. NOT AS A REAL POD,
-     * the last three bytes: the real pod had 00 in byte 21 and 09 22 in bytes 22 and 23; here byte 21 repeats the pod
-     * status at the alarm and the last two are 0. The same holds for the fault answer of a real Dash pod with an empty
-     * reservoir (firmware 4.10.0, 2026-12-24, in the same test); there the last two bytes changed from one answer to
-     * the next. UNVERIFIED: the bytes of a blockage, and every fault answer of an Omnipod 5 pod.
-     *
-     * A Dash pod also raises the empty reservoir by itself: see [give].
+     * See [alarmStatus] for the bytes of the fault answer. The pod also raises the low reservoir and the empty reservoir by
+     * itself: see [fireLowReservoirAt] and [give].
      */
     fun raise(alarm: EmulatedAlarm): Boolean = lock.withLock {
         settle()
@@ -723,6 +717,7 @@ class PodEmulator(
     private fun fault(alarmType: Int, at: Long) {
         val s = state
         if (s.faulted) return
+        s.bolusAtAlarm = s.bolus?.priming == false
         s.bolus?.let { endBolus(it) }
         s.tempBasal = null
         settleRunningStatus()
@@ -774,9 +769,24 @@ class PodEmulator(
             .array()
     }
 
-    /** The 24 byte status with the fault, as `AlarmStatusResponse` reads it. */
+    /**
+     * The 24 byte status with the fault, as `AlarmStatusResponse` reads it.
+     *
+     * Compared with the answers of real pods: Dash pods that stopped at 80 hours and empty (firmware 4.10.0, 2026-12-12 and
+     * 2026-12-24, `RealDashPodResponseTest`), and an empty Omnipod 5 pod (2026-12-28). For the same state the bytes are the
+     * same, but not these three:
+     * - Byte 21 is 0 here, as on those Dash pods and on an Omnipod 5 pod with fault 0x31 (firmware 7.5.1). The empty
+     *   Omnipod 5 pod had 1.
+     * - The last two bytes have a value that differs for each pod. The drivers do not use it. Here it is that of the empty
+     *   Dash pod. The two bytes change places at each answer, as on all pods that answered more than once.
+     *
+     * Byte 18 is 0 also for a blockage, and bit 0x10 of byte 19 says that a bolus ran when the fault came. Both come from
+     * public fault reports of Dash pods. UNVERIFIED for an Omnipod 5 pod: a fault during a bolus, and a blockage.
+     */
     private fun alarmStatus(): ByteArray {
         val s = state
+        val last = if (s.alarmStatusSwapped) ALARM_STATUS_END_SWAPPED else ALARM_STATUS_END
+        s.alarmStatusSwapped = !s.alarmStatusSwapped
         return BigEndianByteBuffer.allocate(ALARM_STATUS_SIZE)
             .put(0x02.toByte()).put((ALARM_STATUS_SIZE - 2).toByte()).put(STATUS_PAGE_ALARM.toByte())
             .put(s.podStatus.toByte())
@@ -789,11 +799,11 @@ class PodEmulator(
             .putShort(reportedReservoir().toShort())
             .putShort(minutesSince(now()).toShort())
             .put(s.activeAlerts.toByte())
-            .put((if (s.alarmType == ALARM_OCCLUDED) 1 else 0).toByte())
-            .put(s.podStatusAtAlarm.toByte())
+            .put(0.toByte())
+            .put((s.podStatusAtAlarm or (if (s.bolusAtAlarm) BOLUS_AT_ALARM else 0)).toByte())
             .put(0.toByte()) // rssi and gain
-            .put(s.podStatusAtAlarm.toByte())
-            .putShort(0.toShort())
+            .put(0.toByte())
+            .putShort(last.toShort())
             .array()
     }
 
@@ -953,6 +963,11 @@ class PodEmulator(
         private const val ACTIVATION_TIME_SIZE = 19
         private const val RESERVOIR_ABOVE_50 = 0x3ff
         private const val MAX_MINUTES = 0x1fff
+
+        // See [alarmStatus].
+        private const val BOLUS_AT_ALARM = 0x10
+        private const val ALARM_STATUS_END = 0xcb07
+        private const val ALARM_STATUS_END_SWAPPED = 0x07cb
 
         /** In the body of a 0x1a block: after the nonce (4), the delivery type (1) and the checksum (2). */
         private const val SLOT_COUNT_OFFSET = 7

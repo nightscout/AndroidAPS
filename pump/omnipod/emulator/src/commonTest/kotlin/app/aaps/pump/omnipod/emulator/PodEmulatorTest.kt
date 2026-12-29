@@ -512,7 +512,8 @@ class PodEmulatorTest {
         assertEquals(PodStatus.ALARM, fault.podStatus)
         assertEquals(AlarmType.ALARM_OCCLUDED, fault.alarmType)
         assertEquals(DeliveryStatus.SUSPENDED, fault.deliveryStatus)
-        assertTrue(fault.occlusionAlarm)
+        assertFalse(fault.occlusionAlarm)
+        assertFalse(fault.immediateBolusWhenAlarmOccurred)
         assertNull(emulator.snapshot(linkUp = false).tempBasal)
         // A pod with a fault takes no bolus.
         assertTrue(send(bolus(0.5)) is AlarmStatusResponse)
@@ -528,6 +529,8 @@ class PodEmulatorTest {
 
         val fault = send(statusCommand()) as AlarmStatusResponse
         assertEquals(AlarmType.ALARM_OCCLUDED, fault.alarmType)
+        assertTrue(fault.immediateBolusWhenAlarmOccurred)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, fault.podStatusWhenAlarmOccurred)
         assertEquals(30, fault.bolusPulsesRemaining.toInt())
         assertEquals(0.5, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
     }
@@ -586,7 +589,7 @@ class PodEmulatorTest {
     @Test
     fun `an empty Dash pod answers a bolus and the deactivation as a real one`() {
         // The answers of the real pod of 2026-12-24 (firmware 4.10.0, `RealDashPodResponseTest`). AAPS did not know of the
-        // fault when it sent the bolus. The last 3 bytes are not as on a real pod: see `PodEmulator.raise`.
+        // fault when it sent the bolus.
         activate()
         val state = emulator.state
         state.totalPulses = 2212
@@ -597,18 +600,38 @@ class PodEmulatorTest {
 
         clock += 12 * MINUTE
         val toBolus = send(bolus(0.5)) as AlarmStatusResponse
-        assertEquals("0216020d0000000008a41812a4000012b004000900", toBolus.encoded.copyOf(21).toHexString())
+        assertEquals("0216020d0000000008a41812a4000012b00400090000cb07", toBolus.encoded.toHexString())
         assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
 
         clock += 4 * MINUTE
         sequence = 14
         val toDeactivation = send(deactivate()) as AlarmStatusResponse
-        assertEquals("0216020f0000000e08a41812a4000012b404000900", toDeactivation.encoded.copyOf(21).toHexString())
+        assertEquals("0216020f0000000e08a41812a4000012b4040009000007cb", toDeactivation.encoded.toHexString())
+    }
+
+    @Test
+    fun `an empty Omnipod 5 pod answers as a real one`() {
+        // The answer of the real pod of 2026-12-28 to a temp basal cancel. The last 3 bytes are not as on that pod: see
+        // `PodEmulator.alarmStatus`.
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        val state = emulator.state
+        state.totalPulses = 1946
+        state.activeAlerts = AlertType.EXPIRATION_IMMINENT.value.toInt()
+        state.lastProgrammingSequence = 14
+        state.activatedAt = clock - 4756 * MINUTE
+        assertTrue(emulator.raise(EmulatedAlarm.EMPTY_RESERVOIR))
+
+        clock += 44 * MINUTE
+        val answer = send(stop(StopDeliveryCommand.DeliveryType.TEMP_BASAL)) as AlarmStatusResponse
+
+        // It is minute 4800 now, and the pod keeps its first fault.
+        assertEquals("0216020d0000000e079a181294000012c004000900", answer.encoded.copyOf(21).toHexString())
     }
 
     @Test
     fun `a pod stops at 80 hours with the answer of a real Dash pod`() {
-        // The real pod of 2026-12-12 (firmware 4.10.0, `RealDashPodResponseTest`), without the last 3 bytes.
+        // The real pod of 2026-12-12 (firmware 4.10.0, `RealDashPodResponseTest`). The last 2 bytes differ for each pod.
         for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
             emulator = PodEmulator(now = { clock }, productId = productId)
             activate()
@@ -626,7 +649,7 @@ class PodEmulatorTest {
             val fault = send(stop(StopDeliveryCommand.DeliveryType.TEMP_BASAL)) as AlarmStatusResponse
 
             assertEquals(AlarmType.ALARM_PUMP_EXPIRED, fault.alarmType)
-            assertEquals("0216020d0000000e0dc21c12c0007412c384000900", fault.encoded.copyOf(21).toHexString())
+            assertEquals("0216020d0000000e0dc21c12c0007412c38400090000", fault.encoded.copyOf(22).toHexString())
         }
     }
 
@@ -645,6 +668,7 @@ class PodEmulatorTest {
 
         assertEquals(4800, fault.alarmTime.toInt())
         assertEquals(35, fault.bolusPulsesRemaining.toInt())
+        assertTrue(fault.immediateBolusWhenAlarmOccurred)
         assertTrue(fault.totalPulsesDelivered - before in 5..6) // with the basal pulse that can come in these 10 s
     }
 

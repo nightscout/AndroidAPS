@@ -107,6 +107,12 @@ class EmulatedPodState {
     var alarmMinutes: Int = 0
     var podStatusAtAlarm: Int = 0
 
+    /** A bolus for the user ran when the fault came. */
+    var bolusAtAlarm: Boolean = false
+
+    /** The next alarm status has its last two bytes in the other order. See `PodEmulator.alarmStatus`. */
+    var alarmStatusSwapped: Boolean = false
+
     /** Every bolus the pod gave for the user, oldest first, in units. Not the priming. */
     val deliveredBoluses: MutableList<Double> = mutableListOf()
 
