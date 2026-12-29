@@ -262,7 +262,6 @@ class EquilWizardViewModel(
         _currentStepIndex.value = 0
 
         _workflow.value = workflow
-        loadInsulins()
         siteRotationEnabled = preferences.get(BooleanKey.SiteRotationManagePump)
         _newInfusionSet.value = if (workflow == EquilWorkflow.PAIR) true else null
         _errorMessage.value = null
@@ -273,6 +272,9 @@ class EquilWizardViewModel(
         _scanError.value = null
         _airRemovalDone.value = false
         _unpairResultMessage.value = null
+        // This view model lives as long as the pump page, so a site from an earlier wizard is still here.
+        _siteLocation.value = TE.Location.NONE
+        _siteArrow.value = TE.Arrow.NONE
         _serialNumberDisplay.value = equilManager.equilState?.serialNumber ?: ""
         fillStepCount = 0
         autoFillActive = false
@@ -287,6 +289,8 @@ class EquilWizardViewModel(
             // is included only when needed and only on the PAIR workflow.
             needsProfileGate = workflow == EquilWorkflow.PAIR && profileFunction.getRequestedProfile() == null
             if (needsProfileGate) loadAvailableProfiles()
+            // Before the steps are built: the insulin step is one of them only with more than one insulin.
+            loadInsulins()
             workflowSteps = buildSteps()
             _totalSteps.value = workflowSteps.size
             moveStep(workflowSteps.first())
@@ -548,7 +552,7 @@ class EquilWizardViewModel(
             equilManager.setActivationProgress(ActivationProgress.CANNULA_CHANGE)
             _scanning.value = false
             _scanError.value = null
-            moveStep(EquilWizardStep.FILL)
+            moveToNextStep(EquilWizardStep.PASSWORD)
         } else {
             _scanning.value = false
             _scanError.value = rh.gs(EquilStrings.equil_pair_error)
@@ -629,7 +633,7 @@ class EquilWizardViewModel(
         viewModelScope.launch {
             equilHistoryRecordDao.insert(record)
         }
-        moveStep(if (EquilWizardStep.PURGE_AIR in workflowSteps) EquilWizardStep.PURGE_AIR else EquilWizardStep.ATTACH)
+        moveToNextStep(EquilWizardStep.FILL)
     }
 
     private suspend fun fillLoop() {
@@ -908,16 +912,14 @@ class EquilWizardViewModel(
 
     // region Insulin selection
 
-    private fun loadInsulins() {
-        if (_availableInsulins.value.isNotEmpty()) return
-        viewModelScope.launch {
-            val insulins = insulinManager.insulins.map { it.deepClone() }
-            val activeLabel = insulins.labelOfInsulin(profileFunction.getProfile()?.iCfg)
-            val current = insulins.find { it.insulinLabel == activeLabel } ?: insulins.firstOrNull()
-            _availableInsulins.value = insulins
-            _selectedInsulin.value = current
-            _activeInsulinLabel.value = activeLabel
-        }
+    /** Read again for each wizard: the one before it can have switched the insulin. */
+    private suspend fun loadInsulins() {
+        val insulins = insulinManager.insulins.map { it.deepClone() }
+        val activeLabel = insulins.labelOfInsulin(profileFunction.getProfile()?.iCfg)
+        val current = insulins.find { it.insulinLabel == activeLabel } ?: insulins.firstOrNull()
+        _availableInsulins.value = insulins
+        _selectedInsulin.value = current
+        _activeInsulinLabel.value = activeLabel
     }
 
     fun selectInsulin(iCfg: ICfg) {

@@ -391,6 +391,11 @@ Built 2026-11-24 (step 4), as in the table, with these differences:
   Nightscout, but no follower rings for it. An occurrence that a restart raises again is not written a second time,
   also when the setting changed in between (`AlertsImpl.announce`).
 - The alert's text where the old card had text that only repeated the title: none (pump unreachable).
+- **Pump unreachable on iOS is also booked in advance** (`PumpUnreachableBooking`, 2026-12-28), at the last contact with
+  the pump plus the threshold, and booked again at every contact. The check needs AAPS to run, and with Bluetooth off
+  and the phone locked nothing wakes it. The phone shows the booking by itself: one notification with one sound, also
+  when the user has closed AAPS. A contact ends it. Nothing is booked while the alarm is off, the pump is disconnected
+  by the user, there is no pod, or the pump is the virtual one. Android does not start it: its check runs on time.
 
 **Become BG alarms** (source `"bg"`): `BG_READINGS_MISSED` becomes the stale-data rule. Urgent low, the level rules,
 persistent high, the rate rules and predictive low are new.
@@ -412,7 +417,7 @@ BG alarms: `NS_ALARM`, `NS_URGENT_ALARM`. All three done 2026-11-23 (step 3).
 | Level | Ids |
 |---|---|
 | IMPORTANT | `INVALID_PROFILE_NOT_ACCEPTED` (from NORMAL: the user has to fix the profile), `INVALID_PHONE_NUMBER`, `DST_LOOP_DISABLED`, `DISK_FULL`, `INVALID_VERSION`, `VERSION_EXPIRE`, `INSULIN_MIGRATION_DEFAULT_USED`, `IMPORTED_INSULIN_ADDED`, `MASTER_PASSWORD_NOT_SET`, `AAPS_DIR_ACCESS_LOST`, `GOOGLE_DRIVE_ERROR`, `SECRETS_NOT_PROTECTED`, `BLUETOOTH_PERMISSION_MISSING`, `SCENE_PROFILE_NOT_RESTORED`, `SCENE_CHAIN_ERROR`, `AUTOMATION_MESSAGE`; and the dev-branch "closed loop disabled" of `SafetyPlugin`, which gets its own id instead of `TOAST_ALARM` |
-| NORMAL | `WRONG_DRIVER`, `MINIMAL_BASAL_VALUE_REPLACED`, `MAXIMUM_BASAL_VALUE_REPLACED`, `BASAL_PROFILE_NOT_ALIGNED_TO_HOURS`, `BASAL_VALUE_BELOW_MINIMUM`, `WRONG_PUMP_DATA`, `SMB_FALLBACK`, `DYN_ISF_FALLBACK`, `NSCLIENT_VERSION_DOES_NOT_MATCH`, `NSCLIENT_PAIRING_ORPHAN`, `OPEN_HUMANS_SIGNED_OUT`, `INVALID_MESSAGE_BODY`, `GARMIN_NOT_ON_CLIENT`, `IDENTIFICATION_NOT_SET`, `AAPS_DIR_NOT_SELECTED`, `NEW_VERSION_DETECTED`, `SNACKBAR_FALLBACK`, `DST_IN_24H` (from LOW) |
+| NORMAL | `WRONG_DRIVER`, `MINIMAL_BASAL_VALUE_REPLACED`, `MAXIMUM_BASAL_VALUE_REPLACED`, `BASAL_PROFILE_NOT_ALIGNED_TO_HOURS`, `BASAL_VALUE_BELOW_MINIMUM`, `WRONG_PUMP_DATA`, `SMB_FALLBACK`, `DYN_ISF_FALLBACK`, `NSCLIENT_VERSION_DOES_NOT_MATCH`, `NSCLIENT_NO_WRITE_PERMISSION`, `NSCLIENT_PAIRING_ORPHAN`, `OPEN_HUMANS_SIGNED_OUT`, `INVALID_MESSAGE_BODY`, `GARMIN_NOT_ON_CLIENT`, `IDENTIFICATION_NOT_SET`, `AAPS_DIR_NOT_SELECTED`, `NEW_VERSION_DETECTED`, `SNACKBAR_FALLBACK`, `DST_IN_24H` (from LOW) |
 | INFO | `PROFILE_SET_OK`, `SENSOR_CHANGE_DETECTED` (from NORMAL), `SETTINGS_EXPORT_RESULT`, `SCENE_CHAINED`, `EVERSENSE_FIRMWARE` |
 
 `ALERT` stays: it is the card of every alert (renamed with the core).
@@ -424,7 +429,8 @@ client v1 removed, the scenes' banner, the insulin concentration work, Carelevo 
 only the Android number of its card while the app runs: nothing stores it, and the card registry lives in memory. A
 deleted entry renumbers the ids after it, and the only effect is once, after the update, on a card left in the tray
 from before: a new card with the same number replaces it, or swiping the old one away removes the new card. Nothing
-rings because of it (decided 2026-11-21: acceptable).
+rings because of it (decided 2026-11-21: acceptable). `NSCLIENT_NO_WRITE_PERMISSION` is back since 2026-12-29 with a user
+of its own: `ClientTokenNotice`, when the Nightscout token of a client does not work.
 
 **Found on the way:**
 

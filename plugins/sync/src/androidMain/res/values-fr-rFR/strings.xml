@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Cet appairage a expiré. Générer un nouveau code PIN sur le maître.</string>
     <string name="pair_with_master_error_network">Impossible d\'accéder à Nightscout. Vérifiez la connexion et réessayez.</string>
     <string name="pair_with_master_error_secret_store">Le secret d\'appairage n\'a pas pu être enregistré, l\'appairage a donc été annulé. Rien n\'a été modifié. Réessayez et, si cela échoue encore, redémarrez l\'application.</string>
+    <string name="pair_with_master_error_token">Nightscout n\'accepte pas le jeton de ce téléphone, ou ce jeton ne permet que la lecture. Un code PIN ne peut pas résoudre ce problème. Sur le maître, ajoutez ce téléphone avec un QR code et scannez-le ici, ou saisissez un jeton valide dans les paramètres de NSClient.</string>
     <string name="pair_with_master_retry">Essayer à nouveau</string>
     <string name="pair_with_master_already_paired_title">Déjà appairé</string>
     <string name="pair_with_master_already_paired_master">Actuellement appairé avec le maître %1$s. Dissocier d\'abord pour entrer un nouveau PIN.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS utilise maintenant Nightscout d\'une nouvelle façon. Ce téléphone envoie seulement des données vers Nightscout. Il ne prend plus en compte les traitements, les cibles temporaires ni les changements de profil saisis dans Nightscout ou par d\'autres applications. Pour faire des modifications depuis un autre téléphone, utilisez AAPSClient avec le contrôle par le client (Paramètres NSClient → Contrôle à distance → Autoriser le contrôle client). La synchronisation complète prend uniquement les données écrites par AAPS.</string>
     <string name="nsclient_sync_changed_client">AAPS utilise maintenant Nightscout d\'une nouvelle façon. Les modifications faites dans cette application arrivent au maître uniquement par le contrôle par le client. Associez ce téléphone au maître (Gestion → Associer au maître), et activez Autoriser le contrôle client sur le maître.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS ne reconnaît plus ce périphérique. Ouvrez le menu Gestion → Associer avec le maître pour ré-associer.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout n\'accepte pas le jeton de ce téléphone, ou ce jeton ne permet que la lecture. Sur le maître, ajoutez à nouveau ce téléphone avec un QR code. Ici, ouvrez le menu Gestion → Associer avec le maître, dissociez le téléphone s\'il est encore associé, puis scannez le code. Ou saisissez un jeton valide dans les paramètres de NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL :</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Gly mini hors limite!</string>
     <string name="wear_action_tempt_max_bg_error">Gly maxi hors limite!</string>
     <string name="wear_action_tempt_range_error">Limites invalides : la cible basse (%1$s) ne peut pas être supérieure à la cible haute (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Ce préréglage de la cible temporaire n\'est plus sur le téléphone.</string>
     <string name="wear_wizard_settings_summary">Calculs inclus dans le résultat de l’Assistant :</string>
     <string name="wear_general_settings">Paramètres généraux</string>
     <string name="wear_custom_watchface_settings">Paramètres du Cadran Personnalisé</string>

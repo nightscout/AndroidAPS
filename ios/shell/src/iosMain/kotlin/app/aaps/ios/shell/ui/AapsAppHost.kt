@@ -384,6 +384,10 @@ private fun startApp(nsSocketFactory: NsSocketFactory, crashReporter: CrashRepor
         }
     ).start()
 
+    // iOS does not run the app at a time, so the phone itself has to ring when the pump is out of reach for too long.
+    // It waits for the end of the start sequence below.
+    graph.pumpUnreachableBooking.start()
+
     // The shared start sequence, the same one Android and the desktop run: the preference migrations,
     // the profile reload, the monthly database vacuum, the plugins and the wait for them, the running
     // mode reconciler and expiry scheduler, the profile switch scheduler, automation, the eat

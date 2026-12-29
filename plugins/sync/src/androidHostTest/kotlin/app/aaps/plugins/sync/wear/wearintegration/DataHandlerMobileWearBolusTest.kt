@@ -63,6 +63,7 @@ import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Tests for the unified wear **manual-bolus** ([DataHandlerMobile.handleBolusPreCheck]) and
@@ -76,8 +77,9 @@ import org.mockito.kotlin.whenever
  * - the confirm round-trip carries **only the parked `bolusId`** (consume-once), never an echoed
  *   amount that a stale watch could resend,
  * - a `Prepared` is forwarded as a `ConfirmAction`; a `Rejected`/`Unconfirmed` becomes a `sendError`,
- * - on a client ([Config.AAPSCLIENT]) the handler emits a `ContactingMaster` spinner first and defers
- *   the confirm (no false local success); on a master it does neither.
+ * - the confirm is always deferred (no false local success): the watch waits for `RemoteDelivered`,
+ * - on a client ([Config.AAPSCLIENT]) the handler emits a `ContactingMaster` spinner first; on a master
+ *   it does not, because the prepare is local.
  *
  * The handlers are `internal` (not private) so they can be driven directly here, without scaffolding
  * the full RxBus wiring around DataHandlerMobile's 30+ constructor deps. The emitted [EventMobileToWear]
@@ -208,16 +210,41 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         assertThat(events.any { it is EventData.ContactingMaster }).isTrue()
         assertThat(events.filterIsInstance<EventData.ConfirmAction>().single().deferConfirm).isTrue()
     }
-    @Test fun `bolus precheck on a master neither contacts nor defers`() = runTest {
-        // config.AAPSCLIENT defaults to false → local instant prepare, success shown locally on the watch.
+    @Test fun `bolus precheck on a master does not contact but defers the confirm`() = runTest {
+        // config.AAPSCLIENT defaults to false → local instant prepare, so no spinner before the confirm. The confirm
+        // is deferred all the same: the watch shows the success only when the phone says that it took the command.
         stubBatchPrepared(1L, lines = listOf(ConfirmationLine(ConfirmationRole.BOLUS, "Bolus: 1.0 U")))
         val events = captureAll { sut.handleBolusPreCheck(EventData.ActionBolusPreCheck(insulin = 1.0, carbs = 0)) }
         assertThat(events.none { it is EventData.ContactingMaster }).isTrue()
-        assertThat(events.filterIsInstance<EventData.ConfirmAction>().single().deferConfirm).isFalse()
+        assertThat(events.filterIsInstance<EventData.ConfirmAction>().single().deferConfirm).isTrue()
+    }
+    @Test fun `a confirm that the master applied tells the watch so`() {
+        // config.AAPSCLIENT defaults to false. eCarbs has no extra step after the commit, so only the answer is sent.
+        runBlocking { whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Applied) }
+        val delivered = CompletableDeferred<Unit>()
+        val job = collectMobileToWear { if (it is EventData.RemoteDelivered) delivered.complete(Unit) }
+        rxBus.send(EventData.ActionECarbsConfirmed(5L))
+        runBlocking { withTimeout(2000) { delivered.await() } }
+        job.cancel()
+    }
+    @Test fun `a confirm that the master refused shows an error and no success on the watch`() {
+        runBlocking { whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Rejected(FailureReason.NoPendingBolus, "gone")) }
+        val error = CompletableDeferred<EventData.ConfirmAction>()
+        // The collector runs on the thread that sends, the assert on the test thread
+        val delivered = AtomicBoolean(false)
+        val job = collectMobileToWear {
+            if (it is EventData.RemoteDelivered) delivered.set(true)
+            if (it is EventData.ConfirmAction) error.complete(it)
+        }
+        rxBus.send(EventData.ActionECarbsConfirmed(5L))
+        val sent = runBlocking { withTimeout(2000) { error.await() } }
+        job.cancel()
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+        assertThat(sent.message).isEqualTo("gone")
+        assertThat(delivered.get()).isFalse()
     }
     @Test fun `bolus confirm relays the parked id through BatchExecutor commit`() {
         // The confirm runs through the async onEvent chain → timeout-verify (mirrors the other wiring tests).
-        // (Applied → RemoteDelivered to the watch is onCommitResult logic, gated on AAPSCLIENT; not captured here.)
         runBlocking { whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Applied) }
         rxBus.send(EventData.ActionBolusConfirmed(5L))
         verifyBlocking(batchExecutor, timeout(2000)) { commit(eq(5L), any(), any(), any()) }

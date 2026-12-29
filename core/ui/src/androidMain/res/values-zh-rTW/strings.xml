@@ -604,7 +604,7 @@
     <string name="absolute">絕對值</string>
     <string name="waitingforpumpresult">等待結果</string>
     <string name="smb_shortname">SMB</string>
-    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on in the preferences, but a constraint (objectives, open loop, pump) does not allow it now">目前不允許微量注射</string>
+    <string name="smb_not_allowed_now" comment="Read by a screen reader at the BG circle: SMB is on, but the last loop run did not allow it, for example for a high temp target or a low predicted glucose">目前不允許微量注射</string>
     <!--    CarbsReq-->
     <string name="carbsreq">%1$d g 額外碳水化合物需要在 %2$d 分鐘內</string>
     <string name="basalrate">基礎率</string>

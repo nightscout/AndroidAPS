@@ -1,5 +1,6 @@
 package app.aaps.plugins.sync.nsclientV3.clientcontrol.compose
 
+import app.aaps.core.interfaces.scenes.ClientControlSendResult
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.StringKey
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -175,6 +177,72 @@ internal class PairWithMasterViewModelTest {
         // The hello with a key exchange: the PIN-offer secret is replaced right after pairing.
         verify(publisher).publishHello()
         assertThat(sut.state.value).isEqualTo(PairWithMasterViewModel.UiState.Success)
+    }
+
+    /** Nightscout refused the hello, so the master will never hear from this phone: that is no Success. */
+    @Test
+    fun `confirmPair reports no Success when Nightscout refused the hello`() = runTest {
+        offerIsWaiting()
+        whenever(repository.pair(any(), any())).thenReturn(true)
+        whenever(publisher.publishHello()).thenReturn(ClientControlSendResult.PublishFailed("HTTP 403", tokenRefused = true))
+        val sut = createViewModel()
+        sut.onPinEntered("1234")
+        advanceUntilIdle()
+
+        sut.confirmPair()
+        advanceUntilIdle()
+
+        verify(repository).unpair()
+        verify(preferences, never()).put(eq(StringKey.GeneralInstanceName), any<String>())
+        assertThat(sut.state.value).isEqualTo(PairWithMasterViewModel.UiState.Error(PairWithMasterViewModel.ErrorReason.TokenNotUsable))
+    }
+
+    /** Only the network failed: the pairing is good, and the hello goes out again with the next connect. */
+    @Test
+    fun `confirmPair keeps the pairing when the hello failed for another reason`() = runTest {
+        offerIsWaiting()
+        whenever(repository.pair(any(), any())).thenReturn(true)
+        whenever(publisher.publishHello()).thenReturn(ClientControlSendResult.PublishFailed("timeout"))
+        val sut = createViewModel()
+        sut.onPinEntered("1234")
+        advanceUntilIdle()
+
+        sut.confirmPair()
+        advanceUntilIdle()
+
+        verify(repository, never()).unpair()
+        assertThat(sut.state.value).isEqualTo(PairWithMasterViewModel.UiState.Success)
+    }
+
+    @Test
+    fun `a token that cannot be used is the reason shown`() = runTest {
+        whenever(fetcher.findOfferForPin(any())).thenReturn(PairingOfferFetcher.Result.TokenNotUsable)
+        val sut = createViewModel()
+
+        sut.onPinEntered("1234")
+        advanceUntilIdle()
+
+        assertThat(sut.state.value).isEqualTo(PairWithMasterViewModel.UiState.Error(PairWithMasterViewModel.ErrorReason.TokenNotUsable))
+    }
+
+    /** From the error the user opens the QR code scanner. Back from it the phone is paired, and the error is gone. */
+    @Test
+    fun `a pairing made with the scanner replaces the error`() = runTest {
+        whenever(fetcher.findOfferForPin(any())).thenReturn(PairingOfferFetcher.Result.TokenNotUsable)
+        val sut = createViewModel()
+        sut.onPinEntered("1234")
+        advanceUntilIdle()
+
+        // Back without a pairing: the error stays.
+        sut.refreshPairing()
+        advanceUntilIdle()
+        assertThat(sut.state.value).isInstanceOf(PairWithMasterViewModel.UiState.Error::class.java)
+
+        val pairing = MasterPairing(masterInstallId = "m1", clientId = "c1", masterSecretEnc = "enc")
+        whenever(repository.currentPairing()).thenReturn(pairing)
+        sut.refreshPairing()
+        advanceUntilIdle()
+        assertThat(sut.state.value).isEqualTo(PairWithMasterViewModel.UiState.AlreadyPaired(pairing))
     }
 
     /** The name the phone was added with on the master travels in the PIN offer and becomes the instance name. */

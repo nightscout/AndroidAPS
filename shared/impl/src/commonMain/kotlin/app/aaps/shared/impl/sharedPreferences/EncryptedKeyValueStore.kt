@@ -3,20 +3,26 @@ package app.aaps.shared.impl.sharedPreferences
 import androidx.datastore.core.DataStore
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.utils.SafeParse
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Where [EncryptedKeyValueStore] keeps its values on disk: [DataStoreBackend] in the app.
@@ -57,8 +63,14 @@ internal class DataStoreBackend(private val dataStore: DataStore<Map<String, Any
  *
  * It is tried again, three times with a short wait. On Windows the virus scanner or the search indexer
  * often holds a file that was just written, and the move that replaces it fails for a few milliseconds
- * (`DesktopSp` hit this on 2026-10-14). A save that still fails is reported through [onSaveFailure].
- * The memory is right either way, and the next save writes everything again.
+ * (`DesktopSp` hit this on 2026-10-14). A save that still fails is reported through [onSaveFailure] and
+ * tried again with the next change, or after [RETRY_LATER]. The memory is right either way, and each save
+ * writes everything.
+ *
+ * Nothing may stop the saves without a word: a store that only works in memory looks healthy until the next
+ * start, which then reads old settings and an old pump state (issue #5828). So a write that ends with a
+ * cancellation, while the owner of the store did not cancel it, counts as a failure like any other, and so
+ * does a write that takes longer than [WRITE_LIMIT]. [saveFailingSince] tells since when nothing was saved.
  *
  * ## A file that cannot be read
  *
@@ -70,36 +82,53 @@ class EncryptedKeyValueStore internal constructor(
     private val backend: StoreBackend,
     initial: Map<String, Any>,
     scope: CoroutineScope,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
     private val onSaveFailure: (Throwable) -> Unit
 ) : KeyValueStore {
 
     private val values = AtomicReference(initial)
     private val saveRequests = Channel<Unit>(Channel.CONFLATED)
     private val saveMutex = Mutex()
+    private val failingSince = AtomicReference<TimeMark?>(null)
+
+    /** When the first save began that failed after the last good one. Null while the saves work. */
+    val saveFailingSince: TimeMark? get() = failingSince.load()
 
     init {
-        scope.launch { saveRequests.consumeEach { save() } }
+        scope.launch {
+            for (request in saveRequests) while (!save()) withTimeoutOrNull(RETRY_LATER) { saveRequests.receive() }
+        }
     }
 
     /** Writes what is in memory now and returns when it is on the disk, or the save has failed. */
-    fun flush() = runBlocking { save() }
+    fun flush() {
+        runBlocking { save() }
+    }
 
-    private suspend fun save() = saveMutex.withLock {
+    /** Returns whether what was in memory is on the disk. Throws only when the caller is cancelled. */
+    private suspend fun save(): Boolean = saveMutex.withLock { writeAll() }
+
+    private suspend fun writeAll(): Boolean {
+        val started = timeSource.markNow()
         var attempt = 0
         while (true) {
-            try {
-                backend.write(values.load())
-                return@withLock
-            } catch (e: CancellationException) {
-                throw e
+            val failure = try {
+                withTimeout(WRITE_LIMIT) { backend.write(values.load()) }
+                failingSince.store(null)
+                return true
             } catch (e: Exception) {
-                if (++attempt >= SAVE_ATTEMPTS) {
-                    onSaveFailure(e)
-                    return@withLock
-                }
-                // Doubling, and only between attempts, so the worst case stays about 60 ms.
-                delay(RETRY_DELAY_MS shl (attempt - 1))
+                // Also a CancellationException: only a cancelled caller ends the save, see the class description.
+                currentCoroutineContext().ensureActive()
+                e
             }
+            // After a write that hangs, more attempts at once would only wait behind it.
+            if (++attempt >= SAVE_ATTEMPTS || failure is TimeoutCancellationException) {
+                if (failingSince.load() == null) failingSince.store(started)
+                onSaveFailure(failure)
+                return false
+            }
+            // Doubling, and only between attempts, so the worst case stays about 60 ms.
+            delay(RETRY_DELAY_MS shl (attempt - 1))
         }
     }
 
@@ -208,6 +237,15 @@ class EncryptedKeyValueStore internal constructor(
         /** The wait before the second attempt, doubled for each one after it. */
         const val RETRY_DELAY_MS = 20L
 
+        /** After this time a failed save is tried again, when no change asks for it earlier. */
+        val RETRY_LATER = 1.minutes
+
+        /**
+         * A write that takes longer counts as failed. Far above a slow phone, and above the time that
+         * `KeystoreStoreCipher` gives the Keystore for its attempts.
+         */
+        val WRITE_LIMIT = 1.minutes
+
         /**
          * Reads [dataStore] once and returns the store over it.
          *
@@ -215,10 +253,14 @@ class EncryptedKeyValueStore internal constructor(
          * device's key (see [StoreCodec.decode]), anything else when the key could not be reached.
          */
         fun open(dataStore: DataStore<Map<String, Any>>, scope: CoroutineScope, onSaveFailure: (Throwable) -> Unit): EncryptedKeyValueStore =
-            open(DataStoreBackend(dataStore), scope, onSaveFailure)
+            open(DataStoreBackend(dataStore), scope, onSaveFailure = onSaveFailure)
 
-        internal fun open(backend: StoreBackend, scope: CoroutineScope, onSaveFailure: (Throwable) -> Unit): EncryptedKeyValueStore =
-            EncryptedKeyValueStore(backend, runBlocking { backend.read() }, scope, onSaveFailure)
+        internal fun open(
+            backend: StoreBackend,
+            scope: CoroutineScope,
+            timeSource: TimeSource = TimeSource.Monotonic,
+            onSaveFailure: (Throwable) -> Unit
+        ): EncryptedKeyValueStore = EncryptedKeyValueStore(backend, runBlocking { backend.read() }, scope, timeSource, onSaveFailure)
 
         /**
          * An empty store that keeps its values in memory only and never writes a file.
