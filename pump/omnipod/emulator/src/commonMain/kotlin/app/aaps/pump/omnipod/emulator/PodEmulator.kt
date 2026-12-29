@@ -126,6 +126,18 @@ class PodEmulator(
         true
     }
 
+    /**
+     * Makes the activation of this pod too late, as if it woke up [minutes] minutes ago and was not used. See
+     * [exceedActivationTime]. Returns false for a pod that runs, has a fault or is deactivated.
+     */
+    fun waitTooLongWithActivation(minutes: Int = ACTIVATION_LIMIT_MINUTES): Boolean = lock.withLock {
+        settle()
+        if (!activating()) return@withLock false
+        state.activatedAt = now() - minutes * MINUTE_MS
+        exceedActivationTime()
+        true
+    }
+
     /** A new pod out of its box: a new address and serial, not paired, nothing running. */
     fun replaceWithNewPod() = lock.withLock {
         state = newPod()
@@ -221,9 +233,14 @@ class PodEmulator(
         // An Omnipod 5 (firmware 12.0.2) returned this NAK on an alarm status read after deactivation on 2026-11-27.
         if (s.podStatus == EmulatedPodState.STATUS_DEACTIVATED) return nak(NAK_ILLEGAL_COMMAND_STATE)
         if (s.faulted && first.type != CMD_DEACTIVATE) return alarmStatus()
+        if (s.podStatus == EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED && first.type !in TAKEN_AFTER_ACTIVATION_TIME) return alarmStatus()
         when (first.type) {
             CMD_GET_VERSION    -> return versionAnswer(first.body)
-            CMD_SET_UNIQUE_ID  -> return setUniqueId(first.body)
+            CMD_SET_UNIQUE_ID  -> {
+                // The next status of a real Dash pod had the number of this command (2026-12-26).
+                s.lastProgrammingSequence = sequence
+                return setUniqueId(first.body)
+            }
             CMD_GET_STATUS     -> return when (first.body.firstOrNull()?.toInt()) {
                 STATUS_PAGE_DEFAULT -> defaultStatus()
                 STATUS_PAGE_ALARM   -> alarmStatus()
@@ -271,8 +288,10 @@ class PodEmulator(
             CMD_PROGRAM_ALERTS -> programAlerts(first.body)
             CMD_PROGRAM_BEEPS  -> s.beepCommands++
             CMD_DEACTIVATE     -> {
+                // UNVERIFIED: the answer of a pod whose activation took too long.
+                val withAlarmStatus = s.faulted || s.podStatus == EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED
                 deactivate()
-                if (s.faulted) {
+                if (withAlarmStatus) {
                     s.lastProgrammingSequence = sequence
                     return alarmStatus()
                 }
@@ -347,8 +366,11 @@ class PodEmulator(
     private fun setUniqueId(body: ByteArray): ByteArray {
         val s = state
         if (body.size >= 4) s.uniqueId = BigEndianByteBuffer.wrap(body, 0, 4).getInt()
-        s.activatedAt = now()
-        s.podStatus = EmulatedPodState.STATUS_UID_SET
+        // A pod that waited too long takes its id, but keeps its status and its minutes: see [exceedActivationTime].
+        if (s.podStatus != EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED) {
+            s.activatedAt = now()
+            s.podStatus = EmulatedPodState.STATUS_UID_SET
+        }
         // 011B 1388 10 08 34 0A 50 040A00 010300 04 03 <lot> <sequence> <id>, as in SetUniqueIdResponseTest.
         return BigEndianByteBuffer.allocate(SET_UNIQUE_ID_ANSWER_SIZE)
             .put(0x01.toByte()).put(0x1b.toByte())
@@ -561,6 +583,34 @@ class PodEmulator(
         settleAlerts()
     }
 
+    /** The pod is on its way from its box to its first basal: it does not run yet, and nothing stopped it. */
+    private fun activating(): Boolean =
+        !state.running && !state.faulted &&
+            state.podStatus != EmulatedPodState.STATUS_DEACTIVATED && state.podStatus != EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED
+
+    /**
+     * The activation took too long, and the pod cannot be used any more.
+     *
+     * As a real Dash pod that woke up 9 hours before its activation (firmware 11.7.0, Bluetooth firmware 1.6.0, 2026-12-26,
+     * log from olorinmaia): it answers the version command, the unique id command and a status read as before, with this pod
+     * status. It takes no alert setting and no bolus. It answers them
+     * with the alarm status, which has no fault code. The alert of slot 7 is active, also when the driver did not program it.
+     *
+     * UNVERIFIED: when it starts. Here it starts when the timer of slot 7 ends before the pod runs (the driver sets it to
+     * 5 minutes and then 55), and with [waitTooLongWithActivation]. A real pod also has a limit before it is paired.
+     * UNVERIFIED too: the deactivation of such a pod, and everything of it for an Omnipod 5 pod.
+     */
+    private fun exceedActivationTime() {
+        val s = state
+        s.podStatus = EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED
+        s.activeAlerts = s.activeAlerts or (1 shl EXPIRATION_SLOT)
+        s.bolus = null
+        s.basalTimer = null
+        s.alertFiresAt.fill(0)
+        s.alertEndsAt.fill(0)
+        s.lowReservoirPulses = null
+    }
+
     /**
      * Lets the low reservoir alert fire when the reservoir is at its limit. [at] is the phone time of the pulse or of the
      * alert command.
@@ -615,6 +665,10 @@ class PodEmulator(
             if (ends != 0L && until >= ends) {
                 s.activeAlerts = s.activeAlerts and (1 shl slot).inv()
                 s.alertEndsAt[slot] = 0
+                if (slot == EXPIRATION_SLOT && activating()) {
+                    exceedActivationTime()
+                    return
+                }
             }
         }
     }
@@ -738,7 +792,8 @@ class PodEmulator(
         val s = state
         val bolus = s.bolus
         return when {
-            s.faulted || s.podStatus == EmulatedPodState.STATUS_DEACTIVATED -> DELIVERY_SUSPENDED
+            s.faulted || s.podStatus == EmulatedPodState.STATUS_DEACTIVATED ||
+                s.podStatus == EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED -> DELIVERY_SUSPENDED
             bolus != null && bolus.priming && s.podStatus != EmulatedPodState.STATUS_PRIMING -> DELIVERY_PRIMING
             bolus != null && s.tempBasal != null                             -> DELIVERY_BOLUS_AND_TEMP_BASAL
             bolus != null                                                    -> DELIVERY_BOLUS_AND_BASAL
@@ -929,8 +984,14 @@ class PodEmulator(
         private const val ALARM_ILLEGAL_PUMP_STATE = 0x31
         private const val ALERT_LOW_RESERVOIR = 0x10
         private const val ALERT_LOW_RESERVOIR_SLOT = 4
+        private const val EXPIRATION_SLOT = 7
+
         /** The slots of the expiry alerts: EXPIRATION_IMMINENT, USER_SET_EXPIRATION and EXPIRATION. */
-        private val TIMER_SLOTS = intArrayOf(2, 3, 7)
+        private val TIMER_SLOTS = intArrayOf(2, 3, EXPIRATION_SLOT)
+
+        /** The commands a pod still takes when its activation took too long. */
+        private val TAKEN_AFTER_ACTIVATION_TIME = setOf(CMD_GET_VERSION, CMD_SET_UNIQUE_ID, CMD_GET_STATUS, CMD_DEACTIVATE)
+        private const val ACTIVATION_LIMIT_MINUTES = 120
         private const val NAK_ILLEGAL_PARAM = 0x07
         private const val NAK_ILLEGAL_COMMAND_STATE = 0x13
 

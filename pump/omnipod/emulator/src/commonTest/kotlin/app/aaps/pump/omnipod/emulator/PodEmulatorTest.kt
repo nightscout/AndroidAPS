@@ -734,6 +734,54 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `a pod that waited too long answers as a real one`() {
+        // The answers of a real Dash pod that woke up about 9 hours before (2026-12-26). It got its id in command 2. The last
+        // 2 bytes of the alarm status differ for each pod.
+        assertTrue(emulator.waitTooLongWithActivation(minutes = 539))
+        val version = send(GetVersionCommand.Builder().setSequenceNumber(next()).setUniqueId(GetVersionCommand.DEFAULT_UNIQUE_ID).build()) as VersionResponse
+        assertEquals(PodStatus.LUMP_OF_COAL, version.podStatus)
+        sequence = 2
+        assertEquals(PodStatus.LUMP_OF_COAL, (send(setUniqueId()) as SetUniqueIdResponse).podStatus)
+        assertFalse(emulator.waitTooLongWithActivation())
+
+        val toAlerts = send(expirationAlert(enabled = true, minutes = 5)) as AlarmStatusResponse
+        assertEquals("0216020e00000002000000000003ff021b8000000000", toAlerts.encoded.copyOf(22).toHexString())
+        val toPriming = send(bolus(52 * 0.05, PRIME_RATE)) as AlarmStatusResponse
+        assertEquals("0216020e00000002000000000003ff021b8000000000", toPriming.encoded.copyOf(22).toHexString())
+
+        clock += 46 * MINUTE
+        assertEquals("1d0e00001000400927ff", status().encoded.toHexString())
+    }
+
+    @Test
+    fun `the activation takes too long when its timer ends before the pod runs`() {
+        send(setUniqueId())
+        send(expirationAlert(enabled = true, minutes = 5)) // and a duration of 55 minutes
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 60 * MINUTE - 1
+        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status().podStatus)
+        clock += 1
+        val late = status()
+        assertEquals(PodStatus.LUMP_OF_COAL, late.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, late.deliveryStatus)
+        assertEquals(setOf(AlertType.EXPIRATION), late.activeAlerts)
+        assertTrue(send(basal(50)) is AlarmStatusResponse)
+
+        val answer = send(deactivate()) as AlarmStatusResponse
+        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+        assertEquals(AlarmType.NONE, answer.alarmType)
+    }
+
+    @Test
+    fun `a running pod does not wait for its activation`() {
+        activate()
+        assertFalse(emulator.waitTooLongWithActivation())
+        send(expiryAlerts(reminder = 10, expiration = 20, expirationDuration = 30, imminent = 60))
+        clock += 55 * MINUTE
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, status().podStatus)
+    }
+
+    @Test
     fun `a pod reports no battery and no alarm before it runs`() {
         assertFalse(emulator.raise(EmulatedAlarm.OCCLUSION))
         activate()

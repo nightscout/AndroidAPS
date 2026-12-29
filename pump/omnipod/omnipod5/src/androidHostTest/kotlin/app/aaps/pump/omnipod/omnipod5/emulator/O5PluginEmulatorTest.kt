@@ -208,6 +208,26 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
     }
 
     /**
+     * The driver stops at the first answer with this status, that of the version command. The pod has no id yet then.
+     * UNVERIFIED: that a real Omnipod 5 pod reports this status, and that it takes a deactivation before it has its id.
+     */
+    @Test
+    fun `the activation of a pod that waited too long stops at once, and the pod is deactivated`() = runBlocking<Unit> {
+        assertThat(emulator.waitTooLongWithActivation()).isTrue()
+
+        assertThat(plugin.executeCustomCommand(CommandInitializePod()).success).isFalse()
+
+        assertThat(podState.podStatus).isEqualTo(PodStatus.LUMP_OF_COAL)
+        assertThat(podState.activationProgress.isBefore(ActivationProgress.GOT_POD_VERSION)).isTrue()
+        assertThat(emulator.state.uniqueId).isNull()
+        assertThat(emulator.state.totalPulses).isEqualTo(0)
+
+        assertThat(plugin.executeCustomCommand(CommandDeactivatePod()).success).isTrue()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.NOT_STARTED)
+    }
+
+    /**
      * The pod gives only 4 bits of the sequence number of the last programming command it took, and each message moves
      * the number by one. After some status reads the next command has the number of the last one the pod took. If the
      * pod then does not get that command, its status still gives the number, and the lost command looked taken.

@@ -136,6 +136,9 @@ class EmulatedPodState {
         const val STATUS_RUNNING_ABOVE_MIN_VOLUME = 0x08
         const val STATUS_RUNNING_BELOW_MIN_VOLUME = 0x09
         const val STATUS_ALARM = 0x0d
+
+        /** The activation took too long. `LUMP_OF_COAL` in the driver. */
+        const val STATUS_ACTIVATION_TIME_EXCEEDED = 0x0e
         const val STATUS_DEACTIVATED = 0x0f
 
         /** The pod says how much is left only from 50 U down. Above it says "more than 50 U". */
