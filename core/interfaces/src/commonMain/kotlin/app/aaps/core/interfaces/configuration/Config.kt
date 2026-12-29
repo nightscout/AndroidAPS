@@ -96,8 +96,12 @@ enum class ExternalOptions(val filename: String) {
     // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
     FULL_SYNC_ALL("full_sync_all");
 
-    /** An emulated pump or sensor, which needs no Bluetooth of the phone. */
-    val isEmulator: Boolean get() = name.startsWith("EMULATE_")
+    /** An emulated pump, which needs no Bluetooth of the phone. Not an emulated sensor: the pump beside it can be a real one. */
+    val isPumpEmulator: Boolean
+        get() = when (this) {
+            EMULATE_EVERSENSE, EMULATE_DEXCOM_G7, EMULATE_LIBRE2 -> false
+            else                                                -> name.startsWith("EMULATE_")
+        }
 }
 
 @Suppress("PropertyName")
