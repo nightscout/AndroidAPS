@@ -84,6 +84,9 @@ private val ButtonBg = Color.White.copy(alpha = 0.15f)
 /** The smallest size of a label between the − and + buttons, for a line that is too wide at its usual size. */
 private val MIN_LABEL_FONT_SIZE = 10.sp
 
+/** The smallest size of the value between the − and + buttons, for a value that is too wide at its usual size. */
+private val MIN_VALUE_FONT_SIZE = 14.sp
+
 /** The room between the edge of the screen and the − and + button of a page with two buttons. */
 private val SIMPLE_BUTTON_INSET = 2.dp
 
@@ -224,12 +227,15 @@ internal fun PlusMinusInputScreen(
             ) {
                 StepButton(step = stepValues[0], isIncrement = false, onStep = ::step, enabled = enabled)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                    Text(
+                    // One line that gets smaller when it is too wide for the room between the buttons. A value
+                    // can be a translated word ("None" is "Ei mitään" in Finnish): with a line break only its
+                    // first part showed.
+                    BasicText(
                         text = displayValue,
-                        color = valueColor,
-                        fontSize = valueFontSize,
-                        fontWeight = FontWeight.Bold,
+                        style = LocalTextStyle.current.merge(TextStyle(color = valueColor, fontSize = valueFontSize, fontWeight = FontWeight.Bold)),
+                        softWrap = false,
                         maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = MIN_VALUE_FONT_SIZE, maxFontSize = valueFontSize, stepSize = 1.sp),
                     )
                     // The label keeps its own lines (`\n` in the string) and gets smaller when a line is too
                     // wide for the room between the buttons. It must not wrap: one long word would break.
