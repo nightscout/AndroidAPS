@@ -1,12 +1,15 @@
 package app.aaps.shared.impl.sharedPreferences
 
 import androidx.datastore.core.CorruptionException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okio.FileSystem
 import okio.Path
 import kotlin.concurrent.atomics.AtomicInt
@@ -168,5 +171,24 @@ class EncryptedStoreFileTest {
         store.putInt("dia", 5)
         store.flush()
         assertEquals(mapOf("units" to "mgdl", "dia" to 5), open(cipher).getAll())
+    }
+
+    /** As in issue #5828, but on a real file: only the background save runs here, nobody calls flush. */
+    @Test fun `the background save goes on after a write that was cancelled`() {
+        val cipher = FakeStoreCipher()
+        val store = open(cipher)
+        store.putString("patch", "old")
+        store.flush()
+        // The background save of that change may still wait for its turn
+        runBlocking { delay(200) }
+        val before = bytes()
+
+        cipher.failNextWrite = CancellationException("not from the owner")
+        store.putString("patch", "new")
+
+        runBlocking {
+            withTimeout(10_000) { while (runCatching { bytes().contentEquals(before) }.getOrDefault(true)) delay(50) }
+        }
+        assertEquals(mapOf<String, Any>("patch" to "new"), open(cipher).getAll())
     }
 }

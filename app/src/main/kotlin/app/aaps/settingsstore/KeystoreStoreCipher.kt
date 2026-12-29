@@ -10,11 +10,17 @@ import app.aaps.core.interfaces.sharedPreferences.StoreCipher
 import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.UnrecoverableKeyException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlin.concurrent.thread
 
 /**
  * AES-256-GCM for the settings store, with the key in the Android Keystore ([AndroidKeystoreKeys]).
@@ -30,13 +36,15 @@ import javax.crypto.spec.GCMParameterSpec
  *   instead: making a key there would replace one that may only be missing for now.
  * - The Keystore failing is not "no key". It can fail for a moment around boot, so a failure is tried
  *   again a few times before it is passed on.
+ * - A write does not wait for ever. The Keystore is another process, and a call that never came back would stop
+ *   every later save (issue #5828). After [limitMs] the call counts as a failure and a new one is made.
  *
  * ```
  * sealed = iv (12 bytes) | ciphertext | GCM tag (16 bytes)
  * ```
  * The Keystore chooses the IV itself; it does not accept one from the app.
  */
-class KeystoreStoreCipher(private val keys: Keys) : StoreCipher {
+class KeystoreStoreCipher(private val keys: Keys, private val limitMs: Long = LIMIT_MS) : StoreCipher {
 
     /** Where the key lives: the Android Keystore in the app, memory in a test. */
     interface Keys {
@@ -55,12 +63,17 @@ class KeystoreStoreCipher(private val keys: Keys) : StoreCipher {
 
     @Volatile private var key: SecretKey? = null
 
+    /** The writes that wait for the Keystore now, also those nobody waits for any more. */
+    private val waiting = AtomicInteger()
+
     override fun encrypt(plain: ByteArray): ByteArray = withRetry {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, keyForWrite())
-        val iv = cipher.iv
-        check(iv.size == IV_BYTES) { "The Keystore chose an IV of ${iv.size} bytes" }
-        iv + cipher.doFinal(plain)
+        withTimeLimit {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, keyForWrite())
+            val iv = cipher.iv
+            check(iv.size == IV_BYTES) { "The Keystore chose an IV of ${iv.size} bytes" }
+            iv + cipher.doFinal(plain)
+        }
     }
 
     override fun decrypt(sealed: ByteArray): ByteArray {
@@ -87,6 +100,31 @@ class KeystoreStoreCipher(private val keys: Keys) : StoreCipher {
     @Synchronized
     private fun keyForWrite(): SecretKey = key ?: (keys.load() ?: keys.create()).also { key = it }
 
+    /**
+     * Runs [block] on a thread of its own and waits [limitMs] for it. A call to the Keystore cannot be stopped, so
+     * the thread of one that hangs is left behind. No more than [MAX_WAITING] of them: then a write fails at once,
+     * until one comes back.
+     */
+    private fun <T> withTimeLimit(block: () -> T): T {
+        check(waiting.get() < MAX_WAITING) { "The Keystore does not answer" }
+        val task = FutureTask(block)
+        waiting.incrementAndGet()
+        thread(isDaemon = true, name = "SettingsKeystore") {
+            try {
+                task.run()
+            } finally {
+                waiting.decrementAndGet()
+            }
+        }
+        return try {
+            task.get(limitMs, TimeUnit.MILLISECONDS)
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        } catch (e: TimeoutException) {
+            throw IllegalStateException("The Keystore did not answer within $limitMs ms", e)
+        }
+    }
+
     private fun <T> withRetry(block: () -> T): T {
         var attempt = 0
         while (true) {
@@ -108,6 +146,10 @@ class KeystoreStoreCipher(private val keys: Keys) : StoreCipher {
         const val TAG_BYTES = 16
         const val ATTEMPTS = 3
         const val RETRY_DELAY_MS = 100L
+
+        /** Far above a slow phone. All attempts together stay below `EncryptedKeyValueStore.WRITE_LIMIT`. */
+        const val LIMIT_MS = 10_000L
+        const val MAX_WAITING = 5
     }
 }
 
