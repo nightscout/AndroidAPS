@@ -11,6 +11,8 @@ import app.aaps.core.interfaces.sync.NsVersion
 import app.aaps.core.objects.workflow.WorkOutcome
 import app.aaps.plugins.sync.SyncStrings
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
+import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientTokenNotice
+import app.aaps.plugins.sync.nsclientV3.clientcontrol.isTokenRefused
 import dev.zacsweers.metro.Inject
 
 /**
@@ -19,6 +21,7 @@ import dev.zacsweers.metro.Inject
  *
  * It also checks the version: a Nightscout older than `Config.SUPPORTED_NS_VERSION` gets a notice, which goes
  * away when a newer one answers. The sync goes on: most of it still works, and the user can update Nightscout.
+ * On a client it tells [ClientTokenNotice] what the token may do.
  */
 @Inject
 class LoadStatusRunner(
@@ -28,7 +31,8 @@ class LoadStatusRunner(
     private val rh: TextResolver,
     private val notificationManager: NotificationManager,
     private val nsClientV3Plugin: NSClientV3Plugin,
-    private val nsClientRepository: NSClientRepository
+    private val nsClientRepository: NSClientRepository,
+    private val clientTokenNotice: ClientTokenNotice
 ) {
 
     suspend fun run(): WorkOutcome {
@@ -38,8 +42,10 @@ class LoadStatusRunner(
             val status = nsAndroidClient.getStatus()
             aapsLogger.debug(LTag.NSCLIENT, "STATUS: $status")
             checkVersion(status.version)
+            clientTokenNotice.accepted(mayWrite = status.apiPermissions.mayWriteSettings())
         } catch (error: Exception) {
             aapsLogger.error("Error: ", error)
+            if (error.isTokenRefused()) clientTokenNotice.refused()
             nsClientRepository.addLog("◄ ERROR", error.message)
             nsClientV3Plugin.lastOperationError = error.message
             nsClientRepository.updateStatus(nsClientV3Plugin.status)

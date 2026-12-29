@@ -26,6 +26,7 @@ import org.junit.jupiter.api.assertThrows
  * | path | 4xx behaviour | requests |
  * | --- | --- | --- |
  * | read (`getSgvs`, `searchSettings`) | throws `InvalidParameterNightscoutException` | **4** |
+ * | `searchSettings` 401 and 403 after a good login | throws `NotAllowedNightscoutException` | **1** |
  * | write (`createSettings`) | returns `CreateUpdateResponse(response = 4xx)` | **1** |
  * | `getSettings` 404 | returns `ReadResponse(404, values = null)` | **1** |
  * | `deleteSettings` 404 | treated as an already-done delete | **1** |

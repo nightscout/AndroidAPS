@@ -33,6 +33,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -84,6 +86,7 @@ internal class ClientControlRoundTripTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     private lateinit var reachable: MutableStateFlow<Boolean>
+    private val wsConnected = MutableStateFlow(true)
     private val notifications = MutableStateFlow<List<AapsNotification>>(emptyList())
     private lateinit var sut: ClientControlRoundTrip
 
@@ -107,6 +110,7 @@ internal class ClientControlRoundTripTest {
         runBlocking { whenever(pairingRepository.currentPairing()).thenReturn(MasterPairing(masterInstallId = "m", clientId = clientId, masterSecretEnc = "enc")) }
         runBlocking { whenever(pairingRepository.verificationSecrets()).thenReturn(listOf(secret)) }
         whenever(nsClientV3Plugin.masterReachable).thenReturn(reachable)
+        whenever(nsClientV3Plugin.wsConnectedFlow).thenReturn(wsConnected)
         whenever(nsClientV3Plugin.nsAndroidClient).thenReturn(nsAndroidClient)
         whenever(config.AAPSCLIENT).thenReturn(true)
         whenever(notificationManager.notifications).thenReturn(notifications)
@@ -151,6 +155,89 @@ internal class ClientControlRoundTripTest {
         sut.onAckDoc(ackDoc(AckPhase.Done, AckStatus.Ok, payload = "not json"))
 
         verify(masterDocVerifier, never()).keepKey(any())
+    }
+
+    // -- does the master still know this phone? ----------------------------------------------
+
+    private suspend fun pingIsSent(ctr: Long? = counter) {
+        whenever(publisher.publishTracked(eq(ClientControlMessage.Ping), any(), any()))
+            .thenReturn(ClientControlPublisher.TrackedPublish(if (ctr == null) ClientControlSendResult.PublishFailed("HTTP 403", tokenRefused = true) else ClientControlSendResult.Success, ctr))
+    }
+
+    @Test
+    fun masterAnswers_pongMeansYes() = runTest {
+        pingIsSent()
+        val answer = async { sut.masterAnswers() }
+        runCurrent()
+        sut.onAckDoc(ackDoc(AckPhase.Done, AckStatus.Ok))
+
+        assertThat(answer.await()).isTrue()
+    }
+
+    /** The probe pinged too, and the master answered only that later ping. It knows this phone all the same. */
+    @Test
+    fun masterAnswers_theAnswerToALaterMessageMeansYes() = runTest {
+        pingIsSent()
+        val answer = async { sut.masterAnswers() }
+        runCurrent()
+        sut.onAckDoc(ackDoc(AckPhase.Done, AckStatus.Ok, ctr = counter + 1))
+
+        assertThat(answer.await()).isTrue()
+    }
+
+    /** A master that does not know this phone does not answer at all. An answer from before the ping proves nothing. */
+    @Test
+    fun masterAnswers_silenceMeansNo() = runTest {
+        pingIsSent()
+        sut.onAckDoc(ackDoc(AckPhase.Done, AckStatus.Ok, ctr = counter - 1))
+
+        assertThat(sut.masterAnswers()).isFalse()
+    }
+
+    /** The websocket lost the answer: it is still in Nightscout. */
+    @Test
+    fun masterAnswers_readsAnAnswerTheWebsocketLost() = runTest {
+        pingIsSent()
+        whenever(nsAndroidClient.getSettings(ClientControlPublisher.IDENTIFIER_ACK_PREFIX + clientId))
+            .thenReturn(NSAndroidClient.ReadResponse(code = 200, lastServerModified = null, values = ackDoc(AckPhase.Done, AckStatus.Ok)))
+
+        assertThat(sut.masterAnswers()).isTrue()
+    }
+
+    @Test
+    fun masterAnswers_isNotKnownWhenThePingWasNotSent() = runTest {
+        pingIsSent(ctr = null)
+
+        assertThat(sut.masterAnswers()).isNull()
+    }
+
+    @Test
+    fun masterAnswers_isNotKnownWithoutTheWebsocket() = runTest {
+        wsConnected.value = false
+        assertThat(sut.masterAnswers()).isNull()
+        verify(publisher, never()).publishTracked(any(), any(), any())
+
+        // Lost while waiting.
+        wsConnected.value = true
+        pingIsSent()
+        val answer = async { sut.masterAnswers() }
+        runCurrent()
+        wsConnected.value = false
+        assertThat(answer.await()).isNull()
+    }
+
+    /** The master takes the counters in order, so a hello that is due must be signed and sent before the ping. */
+    @Test
+    fun masterAnswers_sendsADueHelloFirst() = runTest {
+        whenever(pairingRepository.needsKeyExchange(any())).thenReturn(true)
+        whenever(publisher.publishHello()).thenReturn(ClientControlSendResult.Success)
+        pingIsSent()
+
+        sut.masterAnswers()
+
+        val order = inOrder(publisher)
+        order.verify(publisher).publishHello()
+        order.verify(publisher).publishTracked(eq(ClientControlMessage.Ping), any(), any())
     }
 
     @Test
