@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
@@ -104,6 +105,7 @@ fun MainScreen(
     loopActionViewModel: app.aaps.ui.compose.loopSheet.LoopActionViewModel,
     // Search
     searchUiState: SearchUiState,
+    searchField: TextFieldState,
     onSearchQueryChange: (String) -> Unit,
     onSearchClear: () -> Unit,
     onSearchActiveChange: (Boolean) -> Unit,
@@ -505,6 +507,7 @@ fun MainScreen(
                     ) {
                         MainTopBar(
                             searchUiState = searchUiState,
+                            searchField = searchField,
                             onMenuClick = {
                                 scope.launch {
                                     drawerState.open()

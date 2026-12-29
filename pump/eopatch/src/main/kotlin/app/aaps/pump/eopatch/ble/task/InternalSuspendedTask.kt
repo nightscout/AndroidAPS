@@ -31,10 +31,10 @@ class InternalSuspendedTask(
     private val commandQueue: CommandQueue,
     private val pumpSync: PumpSync,
     private val uel: UserEntryLogger,
-    @ApplicationScope private val appScope: CoroutineScope
+    @ApplicationScope private val appScope: CoroutineScope,
+    private val internalSuspendTimeGet: GetInternalSuspendTime
 ) : BolusTask(TaskFunc.INTERNAL_SUSPEND) {
 
-    @Inject lateinit var internalSuspendTimeGet: GetInternalSuspendTime
     private val bolusCheckSubject = BehaviorSubject.create<Boolean>()
     private val extendedBolusCheckSubject = BehaviorSubject.create<Boolean>()
     private val basalCheckSubject = BehaviorSubject.create<Boolean>()

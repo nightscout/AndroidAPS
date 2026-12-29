@@ -260,9 +260,9 @@ abstract class CarelevoPumpPluginTestBase {
             connectionCoordinator = connectionCoordinator,
             settingsCoordinator = settingsCoordinator,
             activationExecutor = activationExecutor,
-            notificationManager = mock()
+            notificationManager = mock(),
+            bleSession = bleSession
         )
-        plugin.bleSession = bleSession
         whenever { bleSession.readInfusionInfo(any()) }.thenReturn(
             InfusionInfoResponse(
                 subId = 0,

@@ -19,10 +19,10 @@ import kotlin.time.Duration.Companion.milliseconds
 @Suppress("unused", "PrivatePropertyName")
 @SingleIn(AppScope::class)
 @Inject
-class SetGlobalTimeTask() : TaskBase(TaskFunc.SET_GLOBAL_TIME) {
-
-    @Inject lateinit var setGlobalTime: SetGlobalTime
-    @Inject lateinit var getGlobalTime: GetGlobalTime
+class SetGlobalTimeTask(
+    private val setGlobalTime: SetGlobalTime,
+    private val getGlobalTime: GetGlobalTime
+) : TaskBase(TaskFunc.SET_GLOBAL_TIME) {
 
     fun set(): Single<PatchBooleanResponse> {
         return isReady()

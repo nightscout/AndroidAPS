@@ -251,7 +251,6 @@ class CarelevoPumpPluginLifecycleTest {
         whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(7.5)
 
         plugin = buildPlugin()
-        plugin.bleSession = bleSession
     }
 
     @After
@@ -339,7 +338,8 @@ class CarelevoPumpPluginLifecycleTest {
                 deleteUserSettingInfoUseCase = deleteUserSettingInfoUseCase
             ),
             activationExecutor = activationExecutor,
-            notificationManager = mock()
+            notificationManager = mock(),
+            bleSession = bleSession
         )
     }
 

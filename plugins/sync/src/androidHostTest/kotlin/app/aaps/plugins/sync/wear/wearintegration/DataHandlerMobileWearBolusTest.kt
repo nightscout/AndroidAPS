@@ -110,9 +110,11 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
             loop, processedDeviceStatusData, receiverStatusStore, quickWizard, trendCalculator, dateUtil,
             constraintsChecker, activePlugin, commandQueue, fabricPrivacy, uiInteraction,
             persistenceLayer, importExportPrefs, decimalFormatter, pumpStatusProvider,
-            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor
+            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
+            automation = automation, scenes = mock(), sceneActions = mock(), activeSceneSync = mock(),
+            sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
         )
-        sut.automation = automation
         // Confirm-title + error-title + client-reject string all go through the single-arg gs().
         doAnswer { "CONFIRM" }.whenever(rh).gs(any<TextRef>())
         whenever(rh.gs(any<TextRef>())).thenReturn("CONFIRM")

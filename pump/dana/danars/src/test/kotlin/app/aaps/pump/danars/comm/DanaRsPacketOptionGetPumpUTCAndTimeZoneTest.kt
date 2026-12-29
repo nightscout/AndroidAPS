@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 /** A pump that keeps UTC (Dana-i): its clock is UTC, whatever the time zone of the phone is */
 class DanaRsPacketOptionGetPumpUTCAndTimeZoneTest : DanaRSTestBase() {
 
-    private fun packet() = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil).also { it.danaPump = danaPump }
+    private fun packet() = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil, danaPump)
 
     /** UTC Y M D h m s and the zone offset in hours, as the pump sends them */
     private fun reply(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int, zoneOffset: Int): ByteArray {

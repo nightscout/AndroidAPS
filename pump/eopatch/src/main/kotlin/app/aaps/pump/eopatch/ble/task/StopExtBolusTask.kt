@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class StopExtBolusTask() : BolusTask(TaskFunc.STOP_EXT_BOLUS) {
-
-    @Inject lateinit var bolusStop: BolusStop
+class StopExtBolusTask(
+    private val bolusStop: BolusStop
+) : BolusTask(TaskFunc.STOP_EXT_BOLUS) {
 
     fun stop(): Single<BolusStopResponse> {
         return isReady().concatMapSingle<BolusStopResponse>(Function { stopJob() }).firstOrError()

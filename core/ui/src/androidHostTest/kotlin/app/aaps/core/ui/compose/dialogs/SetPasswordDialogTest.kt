@@ -2,10 +2,12 @@ package app.aaps.core.ui.compose.dialogs
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import app.aaps.core.ui.R
 import com.google.common.truth.Truth.assertThat
@@ -62,6 +64,23 @@ class SetPasswordDialogTest {
 
         assertThat(first).isEqualTo("alpha")
         assertThat(second).isEqualTo("beta")
+    }
+
+    @Test
+    fun keyboardKeys_goToTheSecondFieldAndThenConfirm() {
+        var confirmed: Pair<String, String>? = null
+        show(onConfirm = { a, b -> confirmed = a to b })
+        val fields = compose.onAllNodes(hasSetTextAction())
+
+        fields[0].assertIsFocused()
+        fields[0].performTextInput("alpha")
+        fields[0].performImeAction()
+        fields[1].assertIsFocused()
+        assertThat(confirmed).isNull()
+
+        fields[1].performTextInput("beta")
+        fields[1].performImeAction()
+        assertThat(confirmed).isEqualTo("alpha" to "beta")
     }
 
     @Test

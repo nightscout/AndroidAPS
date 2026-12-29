@@ -22,7 +22,6 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.data.model.Scene
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
+import app.aaps.core.ui.compose.AapsListItem
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.navigation.color
 import app.aaps.core.ui.compose.reorderActions
@@ -141,7 +141,7 @@ private fun BasicsSection(
             modifier = Modifier.fillMaxWidth()
         )
         AapsCard(modifier = Modifier.fillMaxWidth()) {
-            ListItem(
+            AapsListItem(
                 headlineContent = { Text(stringResource(AutomationStrings.user_action)) },
                 trailingContent = {
                     Switch(
@@ -152,7 +152,7 @@ private fun BasicsSection(
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             )
-            ListItem(
+            AapsListItem(
                 headlineContent = { Text(stringResource(AutomationStrings.automation_enabled)) },
                 trailingContent = {
                     Switch(

@@ -144,7 +144,8 @@ class CarelevoPumpPlugin(
     private val connectionCoordinator: CarelevoConnectionCoordinator,
     private val settingsCoordinator: CarelevoSettingsCoordinator,
     private val activationExecutor: CarelevoActivationExecutor,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val bleSession: CarelevoBleSession
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -186,10 +187,6 @@ class CarelevoPumpPlugin(
     // elapsed plus this margin (so the patch has actually auto-resumed before AAPS clears its suspend).
     private val autoResumePollMs = 30_000L
     private val autoResumeMarginMs = 30_000L
-
-    // The coroutine BLE session every pump op runs over. Field-injected — its @Inject constructor
-    // holds no eager BLE state.
-    @Inject lateinit var bleSession: CarelevoBleSession
 
     override suspend fun onStart() {
         super.onStart()

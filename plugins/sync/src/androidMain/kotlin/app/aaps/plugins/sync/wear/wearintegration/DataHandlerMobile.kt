@@ -181,19 +181,18 @@ class DataHandlerMobile(
     // masterActionExecutor stays on the wear path for Fill ONLY (no relay command for Fill).
     private val batchExecutor: BatchExecutor,
     private val wizardExecutor: WizardExecutor,
+    private val automation: Automation,
+    private val scenes: SceneAutomationApi,
+    private val sceneActions: SceneActions,
+    private val activeSceneSync: ActiveSceneSync,
+    private val sceneChainResolver: SceneChainResolver,
+    private val sensitivityOverview: SensitivityOverview,
+    private val eatReminder: EatReminder,
+    private val clientControlDispatcher: ClientControlActionDispatcher,
+    private val insulinNowProvider: InsulinNowProvider,
+    private val overviewDataCache: OverviewDataCache,
+    private val smbSwitch: SmbSwitch
 ) {
-
-    @Inject lateinit var automation: Automation
-    @Inject lateinit var scenes: SceneAutomationApi
-    @Inject lateinit var sceneActions: SceneActions
-    @Inject lateinit var activeSceneSync: ActiveSceneSync
-    @Inject lateinit var sceneChainResolver: SceneChainResolver
-    @Inject lateinit var sensitivityOverview: SensitivityOverview
-    @Inject lateinit var eatReminder: EatReminder
-    @Inject lateinit var clientControlDispatcher: ClientControlActionDispatcher
-    @Inject lateinit var insulinNowProvider: InsulinNowProvider
-    @Inject lateinit var overviewDataCache: OverviewDataCache
-    @Inject lateinit var smbSwitch: SmbSwitch
 
     // App lifetime: this is a @Singleton that subscribes in init and
     // never tears down. Dispatchers.IO because that is what the io scheduler gave these handlers, and

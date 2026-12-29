@@ -12,10 +12,9 @@ import org.joda.time.DateTimeZone
 @Inject
 class DanaRSPacketOptionGetPumpUTCAndTimeZone(
     private val aapsLogger: AAPSLogger,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    private val danaPump: DanaPump
 ) : DanaRSPacket() {
-
-    @Inject lateinit var danaPump: DanaPump
 
     init {
         opCode = BleEncryption.DANAR_PACKET__OPCODE_OPTION__GET_PUMP_UTC_AND_TIME_ZONE

@@ -230,17 +230,13 @@ class DanaRSServiceIntegrationTest : TestBase() {
         danaRSService.danaRSPacketBolusGetBolusOption = { DanaRSPacketBolusGetBolusOption(aapsLogger, notificationManager, danaPump) }
         danaRSService.danaRSPacketBasalGetBasalRate = { DanaRSPacketBasalGetBasalRate(aapsLogger, notificationManager, danaPump) }
         danaRSService.danaRSPacketBolusGetCalculationInformation = { DanaRSPacketBolusGetCalculationInformation(aapsLogger, danaPump) }
-        danaRSService.danaRSPacketBolusGet24CIRCFArray = {
-            DanaRSPacketBolusGet24CIRCFArray(aapsLogger).also { it.danaPump = danaPump }
-        }
+        danaRSService.danaRSPacketBolusGet24CIRCFArray = { DanaRSPacketBolusGet24CIRCFArray(aapsLogger, danaPump) }
         danaRSService.danaRSPacketBolusGetCIRCFArray = { DanaRSPacketBolusGetCIRCFArray(aapsLogger, danaPump) }
         danaRSService.danaRSPacketOptionGetUserOption = { DanaRSPacketOptionGetUserOption(aapsLogger, danaPump) }
         danaRSService.danaRSPacketGeneralInitialScreenInformation = { DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, notificationManager) }
         danaRSService.danaRSPacketBolusGetStepBolusInformation = { DanaRSPacketBolusGetStepBolusInformation(aapsLogger, dateUtil, danaPump) }
         danaRSService.danaRSPacketOptionGetPumpTime = { DanaRSPacketOptionGetPumpTime(aapsLogger, dateUtil, danaPump) }
-        danaRSService.danaRSPacketOptionGetPumpUTCAndTimeZone = {
-            DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil).also { it.danaPump = danaPump }
-        }
+        danaRSService.danaRSPacketOptionGetPumpUTCAndTimeZone = { DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil, danaPump) }
         danaRSService.danaRSPacketOptionSetPumpTime = { DanaRSPacketOptionSetPumpTime(aapsLogger, dateUtil) }
         danaRSService.danaRSPacketOptionSetPumpUTCAndTimeZone = { DanaRSPacketOptionSetPumpUTCAndTimeZone(aapsLogger, dateUtil) }
         danaRSService.danaRSPacketOptionSetUserOption = { DanaRSPacketOptionSetUserOption(aapsLogger, danaPump) }

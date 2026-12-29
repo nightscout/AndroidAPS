@@ -182,6 +182,7 @@ fun OverviewScreen(
         loopActionViewModel = loopActionViewModel,
         // Search
         searchUiState = searchState,
+        searchField = searchViewModel.queryField,
         onSearchQueryChange = { searchViewModel.onQueryChanged(it) },
         onSearchClear = { searchViewModel.clearQuery() },
         onSearchActiveChange = { active ->
@@ -193,7 +194,7 @@ fun OverviewScreen(
             searchViewModel.recordCurrentQuery()
             onSearchResultClick(entry)
         },
-        onSearchHistoryClick = { searchViewModel.onQueryChanged(it) },
+        onSearchHistoryClick = { searchViewModel.onHistorySelected(it) },
         onSearchHistoryRemove = { searchViewModel.removeFromHistory(it) },
         onSearchPluginToggle = { plugin -> searchViewModel.togglePlugin(plugin) },
         onConfirmSearchPluginSwitch = { searchViewModel.confirmPluginSwitch() },

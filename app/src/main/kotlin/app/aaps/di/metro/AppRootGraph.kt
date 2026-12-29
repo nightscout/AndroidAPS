@@ -544,8 +544,10 @@ interface AppRootGraph : MetroViewModelMultibindings {
 
             /**
              * The Application, handed back to the graph as the injector for anything Android builds
-             * itself - a service or a receiver filling its own fields.
+             * itself - a service or a receiver filling its own fields. The aapsclient build has nothing that asks
+             * for it, so there Metro calls it unused.
              */
+            @Suppress("UNUSED_GRAPH_INPUT_WARNING")
             @Provides memberInjector: MetroMemberInjector,
 
             /** Which database to open. `DatabaseConfig.IN_MEMORY` is what the instrumented tests pass. */
@@ -556,8 +558,10 @@ interface AppRootGraph : MetroViewModelMultibindings {
 
             /**
              * The emulated pumps. Production passes a new one. A test that restarts the app passes the one of the
-             * graph before, so the emulated pump runs on, as a real one would.
+             * graph before, so the emulated pump runs on, as a real one would. The aapsclient build has no pump
+             * drivers, so there Metro calls it unused.
              */
+            @Suppress("UNUSED_GRAPH_INPUT_WARNING")
             @Provides pumpEmulators: PumpEmulators
         ): AppRootGraph
     }

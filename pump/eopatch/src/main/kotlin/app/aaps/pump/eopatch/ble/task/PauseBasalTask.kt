@@ -31,10 +31,9 @@ class PauseBasalTask(
     private val commandQueue: CommandQueue,
     private val pumpSync: PumpSync,
     private val uel: UserEntryLogger,
-    @ApplicationScope private val appScope: CoroutineScope
+    @ApplicationScope private val appScope: CoroutineScope,
+    private val basalPause: BasalPause
 ) : BolusTask(TaskFunc.PAUSE_BASAL) {
-
-    @Inject lateinit var basalPause: BasalPause
 
     /**
      * Stops what delivers insulin, then pauses the basal. Built when subscribed, so nothing runs on the caller's thread.

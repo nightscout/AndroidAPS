@@ -644,8 +644,7 @@ class BLECommIntegrationTest : TestBase() {
             state.cf24Values[i] = 30 + i * 2
         }
 
-        val packet = DanaRSPacketBolusGet24CIRCFArray(aapsLogger)
-        packet.danaPump = danaPump  // field injection
+        val packet = DanaRSPacketBolusGet24CIRCFArray(aapsLogger, danaPump)
         bleComm.sendMessage(packet)
 
         assertThat(packet.isReceived).isTrue()
@@ -713,8 +712,7 @@ class BLECommIntegrationTest : TestBase() {
         assertThat(danaPump.hwModel).isEqualTo(7)
         assertThat(danaPump.usingUTC).isTrue()
 
-        val packet = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil)
-        packet.danaPump = danaPump  // field injection
+        val packet = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil, danaPump)
         bleComm.sendMessage(packet)
 
         assertThat(packet.isReceived).isTrue()
