@@ -1951,6 +1951,34 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `a suspend that a pod with a fault refuses is reported as failed`() = runBlocking<Unit> {
+        podStoppedWithAFault()
+
+        val result = plugin.executeCustomCommand(CommandSuspendDelivery())
+
+        // A pod with a fault always reports "stopped", so that is no proof that it took the suspend.
+        assertThat(result.success).isFalse()
+        verifyBlocking(history) { markFailure(7L) }
+        verifyBlocking(history, never()) { markSuccess(any()) }
+        assertThat(state.deliverySuspended).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        assertThat(alerts.raised.map { it.kind }).doesNotContain(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
+        assertThat(alerts.activeKinds()).contains(OmnipodAlertKind.EMPTY_RESERVOIR)
+    }
+
+    @Test
+    fun `a suspend the pod took before its fault is recorded as done`() = runBlocking<Unit> {
+        podStoppedWithAFault(lastSequence = 4)
+
+        plugin.executeCustomCommand(CommandSuspendDelivery())
+
+        verifyBlocking(history) { markSuccess(7L) }
+        verifyBlocking(history, never()) { markFailure(any()) }
+        assertThat(state.deliverySuspended).isTrue()
+        assertThat(state.pendingDoseCommand).isNull()
+    }
+
+    @Test
     fun `a new temp basal does not ring when the cancel of the old one lost its answer and the pod took it`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
         loseAnswer(StopDeliveryCommand::class.java, podTakes = true, DeliveryStatus.TEMP_BASAL_ACTIVE, DeliveryStatus.BASAL_ACTIVE)

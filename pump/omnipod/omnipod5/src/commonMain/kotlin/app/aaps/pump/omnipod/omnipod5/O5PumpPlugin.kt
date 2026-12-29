@@ -898,9 +898,14 @@ class O5PumpPlugin(
      * Settles a suspend whose answer was lost. The delivery status alone decides it: the pod is stopped or it is not.
      * Nothing else stops or starts the pod while this record waits, because a waiting record blocks every dose
      * command. The sequence number could not say more: it comes in the same answer as the status.
+     *
+     * A pod with a fault is the exception. It stopped by itself and refuses the suspend, but it also reports "stopped". For
+     * such a pod only the sequence number counts, as for a cancel in [confirmedByDeliveryStatus].
      */
-    private suspend fun settlePendingSuspend(pending: O5PodStateManager.PendingDoseCommand, status: DeliveryStatus): DoseOutcome =
-        if (status.suspended()) {
+    private suspend fun settlePendingSuspend(pending: O5PodStateManager.PendingDoseCommand, status: DeliveryStatus): DoseOutcome {
+        val taken = status.suspended() &&
+            (!podStateManager.isPodKaput || pending.isLastOnPod(podStateManager.sequenceNumberOfLastProgrammingCommand))
+        return if (taken) {
             aapsLogger.info(LTag.PUMP, "O5 pending suspend was received by the pod - recording the stopped delivery")
             onSuspendConfirmed(pending)
             DoseOutcome.TAKEN
@@ -913,6 +918,7 @@ class O5PumpPlugin(
             podStateManager.pendingDoseCommand = null
             DoseOutcome.NOT_TAKEN
         }
+    }
 
     /**
      * The pod confirmed that all delivery is stopped: in its answer to the suspend, or in a later status read. The
