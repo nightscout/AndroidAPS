@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">انتهت صلاحية هذا الاقتران. أنشئ رمز PIN جديدا على الجهاز الرئيسي.</string>
     <string name="pair_with_master_error_network">تعذر الوصول إلى Nightscout. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="pair_with_master_error_secret_store">تعذر تخزين سر الاقتران، لذلك تم إلغاء الاقتران. لم يتم تغيير شيء. حاول مرة أخرى، وإذا استمر الفشل، أعد تشغيل التطبيق.</string>
+    <string name="pair_with_master_error_token">لا يقبل Nightscout الرمز المميز لهذا الهاتف، أو أن الرمز يسمح بالقراءة فقط. لا يمكن لرمز PIN إصلاح ذلك. على الجهاز الرئيسي، أضف هذا الهاتف باستخدام رمز QR وامسحه هنا، أو أدخل رمزا مميزا صالحا في إعدادات NSClient.</string>
     <string name="pair_with_master_retry">إعادة المحاولة</string>
     <string name="pair_with_master_already_paired_title">مقترن بالفعل</string>
     <string name="pair_with_master_already_paired_master">مقترن حاليا مع الجهاز الرئيسي %1$s. قم بإلغاء الاقتران أولا لإدخال رمز PIN جديد.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">يستخدم AAPS الآن Nightscout بطريقة جديدة. هذا الهاتف يرفع البيانات إلى Nightscout فقط، ولم يعد يأخذ العلاجات أو الأهداف المؤقتة أو تغييرات الملف الشخصي المدخلة في Nightscout أو بواسطة تطبيقات أخرى. لإجراء تغييرات من هاتف آخر، استخدم AAPSClient مع التحكم من العميل (إعدادات NSClient ← التحكم عن بعد ← السماح بالتحكم من العميل). لا تأخذ المزامنة الكاملة إلا البيانات التي كتبها AAPS.</string>
     <string name="nsclient_sync_changed_client">يستخدم AAPS الآن Nightscout بطريقة جديدة. التغييرات التي تتم في هذا التطبيق لا تصل إلى الجهاز الرئيسي إلا عبر التحكم من العميل. قم بإقران هذا الهاتف بالجهاز الرئيسي (إدارة ← الاقتران بالجهاز الرئيسي)، وفعّل \"السماح بالتحكم من العميل\" على الجهاز الرئيسي.</string>
     <string name="clientcontrol_orphan_notification">لم يعد AAPS على الجهاز الرئيسي يتعرف على هذا الجهاز. افتح شاشة الإدارة ← \"الاقتران مع الجهاز الرئيسي\" لإعادة الاقتران.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">لا يقبل Nightscout الرمز المميز لهذا الهاتف، أو أن الرمز يسمح بالقراءة فقط. على الجهاز الرئيسي، أضف هذا الهاتف مرة أخرى باستخدام رمز QR. هنا، افتح شاشة الإدارة ← \"الاقتران مع الجهاز الرئيسي\"، وألغ الاقتران إذا كان الهاتف لا يزال مقترنا، ثم امسح الرمز. أو أدخل رمزا مميزا صالحا في إعدادات NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">الرابط (URL):</string>
     <string name="ns_client_v3_title">NSClientV3</string>
