@@ -3,6 +3,8 @@ package app.aaps.core.nssdk.mapper
 import app.aaps.core.nssdk.localmodel.food.NSFood
 import app.aaps.core.nssdk.nsSdkJson
 import app.aaps.core.nssdk.remotemodel.RemoteFood
+import app.aaps.core.nssdk.remotemodel.nsDecimal
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -40,7 +42,11 @@ internal fun RemoteFood.toNSFood(): NSFood? {
                 fat = fat,
                 protein = protein,
                 energy = energy,
-                gi = gi
+                gi = gi,
+                fiber = fiber,
+                barcode = barcode,
+                note = note,
+                image = image
             )
 
         else   -> return null
@@ -58,11 +64,16 @@ internal fun NSFood.toFoodChanges(): JsonObject = buildJsonObject {
     put("subcategory", subCategory.orEmpty())
     put("unit", unit)
     put("portion", portion)
-    put("carbs", carbs)
-    put("fat", fat)
-    put("protein", protein)
-    put("energy", energy)
+    // Same form as a new food: a whole value stays a whole number, so older AAPS versions can read it.
+    put("carbs", nsDecimal(carbs))
+    put("fat", fat?.let { nsDecimal(it) } ?: JsonNull)
+    put("protein", protein?.let { nsDecimal(it) } ?: JsonNull)
+    put("energy", energy?.let { nsDecimal(it) } ?: JsonNull)
     put("gi", gi)
+    put("fiber", fiber?.let { nsDecimal(it) } ?: JsonNull)
+    put("barcode", barcode)
+    put("note", note)
+    put("image", image)
 }
 
 internal fun NSFood.toRemoteFood(): RemoteFood =
@@ -85,5 +96,9 @@ internal fun NSFood.toRemoteFood(): RemoteFood =
         fat = fat,
         protein = protein,
         energy = energy,
-        gi = gi
+        gi = gi,
+        fiber = fiber,
+        barcode = barcode,
+        note = note,
+        image = image
     )

@@ -60,7 +60,7 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
 
     val tt = TT(timestamp = now, reason = TT.Reason.ACTIVITY, highTarget = 120.0, lowTarget = 100.0, duration = T.mins(30).msecs())
     val gv = GV(raw = 0.0, noise = 0.0, value = 100.0, timestamp = now, sourceSensor = SourceSensor.IOB_PREDICTION, trendArrow = TrendArrow.NONE)
-    val fd = FD(name = "Apple", carbs = 24, portion = 1.0)
+    val fd = FD(name = "Apple", carbs = 24.0, portion = 1.0)
     val bs = BS(timestamp = now - 1, amount = 1.0, type = BS.Type.NORMAL, iCfg = someICfg)
     val ca = CA(timestamp = now, amount = 12.0, duration = 0)
     val tb = TB(timestamp = now, type = TB.Type.NORMAL, isAbsolute = true, rate = 0.7, duration = T.mins(30).msecs())
@@ -204,8 +204,8 @@ class StoreDataForDbImplTest : TestBaseWithProfile() {
     @Test
     fun `updateDeletedFoodsInDb invalidates the food with that Nightscout id, on a master too`() = runTest {
         whenever(config.AAPSCLIENT).thenReturn(false)
-        val apple = FD(id = 7, name = "Apple", carbs = 24, portion = 1.0, ids = IDs(nightscoutId = "f1"))
-        val pear = FD(id = 8, name = "Pear", carbs = 10, portion = 1.0, ids = IDs(nightscoutId = "f2"))
+        val apple = FD(id = 7, name = "Apple", carbs = 24.0, portion = 1.0, ids = IDs(nightscoutId = "f1"))
+        val pear = FD(id = 8, name = "Pear", carbs = 10.0, portion = 1.0, ids = IDs(nightscoutId = "f2"))
         whenever(persistenceLayer.getFoods()).thenReturn(listOf(apple, pear))
         whenever(persistenceLayer.invalidateFood(any(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
         storeDataForDb.addToDeleteFood("f1")

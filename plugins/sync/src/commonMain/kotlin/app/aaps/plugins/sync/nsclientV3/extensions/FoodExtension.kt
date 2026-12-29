@@ -19,6 +19,10 @@ fun NSFood.toFood(): FD =
         energy = energy,
         unit = unit,
         gi = gi,
+        barcode = barcode?.ifBlank { null },
+        image = image?.ifBlank { null },
+        note = note?.ifBlank { null },
+        fiber = fiber,
         ids = IDs(nightscoutId = identifier)
     )
 
@@ -36,5 +40,9 @@ fun FD.toNSFood(): NSFood =
         energy = energy,
         unit = unit,
         gi = gi,
+        barcode = barcode,
+        image = image,
+        note = note,
+        fiber = fiber,
         identifier = ids.nightscoutId,
     )

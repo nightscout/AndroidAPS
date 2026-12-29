@@ -51,6 +51,7 @@ import app.aaps.implementation.ImplementationStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.math.floor
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -412,7 +413,10 @@ class MasterRecordWriter(
                 fat = save.fat,
                 protein = save.protein,
                 energy = save.energy
-            )
+            ).let { values ->
+                if (!save.newFieldsKnown) values
+                else values.copy(barcode = save.barcode, note = save.note, fiber = save.fiber, image = save.image)
+            }
             persistenceLayer.insertOrUpdateFood(food)
             uel.log(action = Action.FOOD, source = source, note = save.name)
         }
@@ -421,9 +425,17 @@ class MasterRecordWriter(
     private fun notHaveFoodText(save: BatchAction.FoodSave): String = rh.gs(CoreUiStrings.food_not_on_master, save.name)
 
     /** "Food: name" and "Carbs: amount" for one food. */
-    private fun foodLines(name: String, carbs: Int): List<ConfirmationLine> = listOf(
+    // A food keeps its decimals (14.8 g), so the confirmation shows them too.
+    private fun foodLines(name: String, carbs: Double): List<ConfirmationLine> = listOf(
         ConfirmationLine(ConfirmationRole.PRIMARY, line(CoreUiStrings.food_management, name)),
-        ConfirmationLine(ConfirmationRole.NORMAL, line(InterfacesStrings.carbs, rh.gs(InterfacesStrings.format_carbs, carbs)))
+        ConfirmationLine(
+            ConfirmationRole.NORMAL,
+            line(
+                InterfacesStrings.carbs,
+                if (carbs == floor(carbs)) rh.gs(InterfacesStrings.format_carbs, carbs.toInt())
+                else rh.gs(InterfacesStrings.format_carbs_decimal, decimalFormatter.to1Decimal(carbs))
+            )
+        )
     )
 
     // ----- Calibration -----

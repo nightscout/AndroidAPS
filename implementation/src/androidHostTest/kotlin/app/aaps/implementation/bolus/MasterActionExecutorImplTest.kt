@@ -2130,7 +2130,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
 
     private val foodSave = BatchAction.FoodSave(
         food = BatchAction.Remove.Ref(nsId = "f1"), name = "Apple", category = null, subCategory = null, portion = 100.0, unit = "g",
-        carbs = 14, fat = null, protein = null, energy = null
+        carbs = 14.0, fat = null, protein = null, energy = null
     )
 
     @Test
