@@ -4,12 +4,12 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -83,6 +83,9 @@ private val ButtonBg = Color.White.copy(alpha = 0.15f)
 
 /** The smallest size of a label between the − and + buttons, for a line that is too wide at its usual size. */
 private val MIN_LABEL_FONT_SIZE = 10.sp
+
+/** The room between the edge of the screen and the − and + button of a page with two buttons. */
+private val SIMPLE_BUTTON_INSET = 2.dp
 
 // Button offsets derived from constraint circle: 70dp radius at 35° from vertical
 // x = 70 * sin(35°) ≈ 40dp,  y = 70 * cos(35°) ≈ 57dp
@@ -165,11 +168,14 @@ internal fun PlusMinusInputScreen(
 
     val displayValue = displayText ?: if (currentValue.value == 0.0 && !allowZero) "" else format.format(currentValue.value)
     val valueFontSize = if (displayText != null) 32.sp else 40.sp
+    // Between the − and + buttons the label is two short lines, and its longest line sets the size. By its full
+    // length the size changed with the value: "49 min / remaining" was large and "1 h 4 min / remaining" small.
+    val labelLength = if (simpleMode) label.lines().maxOf { it.length } else label.length
     val labelFontSize = when {
-        label.length <= 16 -> 20.sp
-        label.length <= 22 -> 16.sp
-        label.length <= 28 -> 13.sp
-        else               -> 11.sp
+        labelLength <= 16 -> 20.sp
+        labelLength <= 22 -> 16.sp
+        labelLength <= 28 -> 13.sp
+        else              -> 11.sp
     }
 
     Box(
@@ -207,15 +213,17 @@ internal fun PlusMinusInputScreen(
             }
         }
         if (simpleMode) {
+            // The two buttons have a fixed place at the two sides, and the text has all the room between them.
+            // Before, the free room was divided around the three: a wide text pushed the + button off the screen,
+            // and the buttons moved each time the text changed its width.
             Row(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = SIMPLE_BUTTON_INSET),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 StepButton(step = stepValues[0], isIncrement = false, onStep = ::step, enabled = enabled)
-                // The two buttons get their room first, and the text gets what is left between them. Without
-                // the weight a wide text took its full width, and the + button was pushed off the screen.
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = false)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                     Text(
                         text = displayValue,
                         color = valueColor,
