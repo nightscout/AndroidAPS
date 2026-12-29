@@ -1747,6 +1747,7 @@ class ComboV2Plugin(
         _reportedReservoirLevel.value = null
         _reportedBatteryLevel.value = null
         _lastBolusUIFlow.value = null
+        _currentTbrUIFlow.value = null
         _baseBasalRateUIFlow.value = null
         _serialNumberUIFlow.value = ""
         _bluetoothAddressUIFlow.value = ""

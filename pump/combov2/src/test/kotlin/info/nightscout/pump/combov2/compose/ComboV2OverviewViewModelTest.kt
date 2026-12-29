@@ -30,8 +30,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.anyVararg
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import app.aaps.core.ui.R as CoreUiR
 import info.nightscout.comboctl.base.Tbr as ComboCtlTbr
 import info.nightscout.comboctl.main.Pump as ComboCtlPump
@@ -45,7 +49,7 @@ import info.nightscout.comboctl.main.Pump as ComboCtlPump
  * ComboV2OverviewUiState() default, so uiState.value only exercises buildState() once the flow is
  * collected. The [computeState] helper subscribes (UnconfinedTestDispatcher) to drive buildState().
  */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTime::class)
 internal class ComboV2OverviewViewModelTest {
 
     @Mock private lateinit var aapsLogger: AAPSLogger
@@ -167,5 +171,35 @@ internal class ComboV2OverviewViewModelTest {
         // Paired -> management offers Unpair, not Pair.
         assertThat(state.overview.managementActions.map { it.label }).containsExactly("Unpair")
         assertThat(state.currentActivityText).isEqualTo("")
+    }
+
+    private fun tbrRows(minutesAgo: Int): List<PumpInfoRow> {
+        val tbr = ComboCtlTbr(
+            timestamp = Instant.fromEpochMilliseconds(System.currentTimeMillis() - minutesAgo * 60_000L),
+            percentage = 150, durationInMinutes = 30, type = ComboCtlTbr.Type.NORMAL
+        )
+        whenever(combov2Plugin.pairedStateUIFlow).thenReturn(MutableStateFlow(true))
+        whenever(combov2Plugin.driverStateUIFlow)
+            .thenReturn(MutableStateFlow<ComboV2Plugin.DriverState>(ComboV2Plugin.DriverState.Disconnected))
+        whenever(combov2Plugin.currentTbrUIFlow).thenReturn(MutableStateFlow<ComboCtlTbr?>(tbr))
+        whenever(rh.gs(CoreUiR.string.tempbasal_label)).thenReturn("Temp basal")
+        whenever(rh.gs(eq(R.string.combov2_current_tbr), anyVararg())).thenReturn("running")
+        whenever(rh.gs(eq(R.string.combov2_current_tbr_less_than_1min), anyVararg())).thenReturn("less than 1 min")
+
+        val rows = computeState(createViewModel()).overview.infoRows.filterIsInstance<PumpInfoRow>()
+        // The state was built, so a missing row is a row that was left out
+        assertThat(rows.map { it.label }).contains("Driver state")
+        return rows.filter { it.label == "Temp basal" }
+    }
+
+    @Test
+    fun aRunningTempBasalHasItsRow() {
+        assertThat(tbrRows(minutesAgo = 10).map { it.value }).containsExactly("running")
+    }
+
+    /** The flow keeps a TBR that ended by itself until the next connection. It was shown as "less than 1 min" (#5798). */
+    @Test
+    fun anExpiredTempBasalHasNoRow() {
+        assertThat(tbrRows(minutesAgo = 31)).isEmpty()
     }
 }

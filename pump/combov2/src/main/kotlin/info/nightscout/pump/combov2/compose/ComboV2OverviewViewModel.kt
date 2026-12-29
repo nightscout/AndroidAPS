@@ -44,7 +44,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.max
 import kotlin.time.ExperimentalTime
 import app.aaps.core.ui.R as CoreUiR
 import info.nightscout.comboctl.base.Tbr as ComboCtlTbr
@@ -371,10 +370,9 @@ class ComboV2OverviewViewModel(
     @OptIn(ExperimentalTime::class)
     private fun currentTbrRow(currentTbr: ComboCtlTbr?): PumpInfoRow? {
         if (currentTbr == null) return null
-        val remainingSeconds = max(
-            currentTbr.durationInMinutes * 60 - (System.currentTimeMillis() - currentTbr.timestamp.toEpochMilliseconds()) / 1000,
-            0
-        )
+        val remainingSeconds = currentTbr.durationInMinutes * 60L - (System.currentTimeMillis() - currentTbr.timestamp.toEpochMilliseconds()) / 1000
+        // The flow keeps a TBR that ended by itself until the next connection. It does not run any more (#5798).
+        if (remainingSeconds <= 0) return null
         val text = if (remainingSeconds >= 60)
             rh.gs(R.string.combov2_current_tbr, currentTbr.percentage, remainingSeconds / 60)
         else
