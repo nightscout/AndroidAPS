@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -286,6 +287,23 @@ class ClientControlRoundTrip(
      */
     suspend fun sendPing() {
         publisher.publishTracked(ClientControlMessage.Ping, dateUtil.now() + PING_TTL_MS, wantsAck = true)
+    }
+
+    /**
+     * Asks the master whether it still knows this phone: a ping, and any answer to it or to a later message of this
+     * pairing. A master does not answer a phone it does not know. False = no answer in [PING_TTL_MS]. Null = not known:
+     * not paired, the ping could not be sent, or the websocket, which brings the answer, was down.
+     */
+    suspend fun masterAnswers(): Boolean? {
+        val plugin = nsClientV3Plugin()
+        if (!plugin.wsConnectedFlow.value) return null
+        val clientId = pairingRepository.currentPairing()?.clientId ?: return null
+        // Before the ping, as in the probe: the master takes the counters in order.
+        sendHelloIfDue()
+        val counter = publisher.publishTracked(ClientControlMessage.Ping, dateUtil.now() + PING_TTL_MS, wantsAck = true).counter ?: return null
+        val answer = withTimeoutOrNull(PING_TTL_MS + PROPAGATION_MARGIN_MS) { ackEvents.first { it.clientId == clientId && it.commandCounter >= counter } }
+        val answered = answer != null || pollAck(counter) != null
+        return if (answered) true else if (plugin.wsConnectedFlow.value) false else null
     }
 
     /**

@@ -41,7 +41,8 @@ class ClientControlPublisher(
     private val nsClientV3Plugin: () -> NSClientV3Plugin,
     private val nsClientRepository: NSClientRepository,
     private val dateUtil: DateUtil,
-    private val aapsLogger: AAPSLogger
+    private val aapsLogger: AAPSLogger,
+    private val clientTokenNotice: ClientTokenNotice
 ) {
 
     companion object {
@@ -188,16 +189,22 @@ class ClientControlPublisher(
                 onSuccess = { resp ->
                     if (resp.response in 200..299) {
                         nsClientRepository.addLog("► CLIENTCTL", "$identifier counter=${envelope.counter}")
+                        clientTokenNotice.accepted(mayWrite = true)
                         ClientControlSendResult.Success
                     } else {
                         aapsLogger.error(LTag.NSCLIENT, "ClientControl publish HTTP ${resp.response}: ${resp.errorResponse}")
                         nsClientRepository.addLog("✕ CLIENTCTL", "$identifier HTTP ${resp.response}")
-                        ClientControlSendResult.PublishFailed("HTTP ${resp.response}")
+                        // Still refused after a new login: the token is good, but it may not write.
+                        val refused = resp.response == 401 || resp.response == 403
+                        if (refused) clientTokenNotice.accepted(mayWrite = false)
+                        ClientControlSendResult.PublishFailed("HTTP ${resp.response}", tokenRefused = refused)
                     }
                 },
                 onFailure = { t ->
                     aapsLogger.error(LTag.NSCLIENT, "ClientControl publish exception: ${t.message}", t)
-                    ClientControlSendResult.PublishFailed(t.message)
+                    val refused = t.isTokenRefused()
+                    if (refused) clientTokenNotice.refused()
+                    ClientControlSendResult.PublishFailed(t.message, tokenRefused = refused)
                 }
             )
     }
