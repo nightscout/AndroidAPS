@@ -7,6 +7,7 @@ import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.automation.Automation
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
@@ -31,6 +32,7 @@ import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneValues
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
+import app.aaps.core.keys.BooleanKey
 import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.objects.wizard.QuickWizard
 import app.aaps.plugins.sync.SyncStringsValues
@@ -82,6 +84,8 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
     @Mock private lateinit var scenes: SceneAutomationApi
     @Mock private lateinit var sceneActions: SceneActions
     @Mock private lateinit var sceneCardSource: SceneCardSource
+    // Not the `smbSwitch` of the test base: that one never has a scene that sets SMB
+    @Mock private lateinit var sceneSmbSwitch: SmbSwitch
     @Mock private lateinit var activeSceneSync: ActiveSceneSync
     @Mock private lateinit var sceneChainResolver: SceneChainResolver
 
@@ -103,7 +107,7 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
             automation = automation, scenes = scenes, sceneActions = sceneActions, sceneCardSource = sceneCardSource, activeSceneSync = activeSceneSync,
             sceneChainResolver = sceneChainResolver, sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
-            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = sceneSmbSwitch
         )
         whenever(scenes.hasSceneToStop()).thenReturn(true)
     }
@@ -246,6 +250,40 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
         assertThat(sent.card).isEqualTo(
             EventData.ActiveSceneState.SceneCard(ongoing = true, endsAt = null, percentage = 80, targetMgdl = 140.0, smb = false, startTargetMgdl = 100.0)
         )
+    }
+
+    /** Loop Status on the watch says that the scene switched SMB off, so the wearer knows why no SMB comes */
+    @Test
+    fun `the scene that switches smb off while the setting is on is told to loop status`() {
+        whenever(preferences.get(BooleanKey.ApsUseSmb)).thenReturn(true)
+        whenever(sceneSmbSwitch.inForce()).thenReturn(SmbSwitch.State(isOn = false, sceneName = "Sleep"))
+
+        assertThat(sut.sceneSmbChange()).isFalse()
+    }
+
+    @Test
+    fun `the scene that switches smb on while the setting is off is told to loop status`() {
+        whenever(preferences.get(BooleanKey.ApsUseSmb)).thenReturn(false)
+        whenever(sceneSmbSwitch.inForce()).thenReturn(SmbSwitch.State(isOn = true, sceneName = "Sleep"))
+
+        assertThat(sut.sceneSmbChange()).isTrue()
+    }
+
+    @Test
+    fun `a scene that sets smb as the setting already says changes nothing`() {
+        whenever(preferences.get(BooleanKey.ApsUseSmb)).thenReturn(true)
+        whenever(sceneSmbSwitch.inForce()).thenReturn(SmbSwitch.State(isOn = true, sceneName = "Sleep"))
+
+        assertThat(sut.sceneSmbChange()).isNull()
+    }
+
+    /** No scene decides: the switch in force is the setting itself */
+    @Test
+    fun `smb off by the setting and not by a scene is no change of a scene`() {
+        whenever(preferences.get(BooleanKey.ApsUseSmb)).thenReturn(false)
+        whenever(sceneSmbSwitch.inForce()).thenReturn(SmbSwitch.State(isOn = false, sceneName = null))
+
+        assertThat(sut.sceneSmbChange()).isNull()
     }
 
     @Test

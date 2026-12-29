@@ -1504,8 +1504,17 @@ class DataHandlerMobile(
     /** The active scene for Loop Status, or null; same source and same follow-up rule as [sendActiveSceneState] */
     private suspend fun activeSceneInfo(): ActiveSceneInfo? =
         activeSceneSync.getActiveState()?.takeIf { scenes.hasSceneToStop() }?.let { state ->
-            ActiveSceneInfo(name = state.scene.name, endTime = state.endsAt, chainTargetName = chainTargetOf(state)?.name)
+            ActiveSceneInfo(name = state.scene.name, endTime = state.endsAt, chainTargetName = chainTargetOf(state)?.name, smb = sceneSmbChange())
         }
+
+    /**
+     * SMB as the running scene sets it, when that is not what the user's own SMB setting says. Null when no scene
+     * runs, when the scene does not set SMB, and when it sets what the setting already says: Loop Status on the
+     * watch then has no SMB row. The scene's word comes from [SmbSwitch], the one answer to "is SMB switched on".
+     */
+    // internal (not private) so DataHandlerMobileSceneTest can drive it without the rest of the loop status.
+    internal fun sceneSmbChange(): Boolean? =
+        smbSwitch.inForce().takeIf { it.sceneName != null && it.isOn != preferences.get(BooleanKey.ApsUseSmb) }?.isOn
 
     private suspend fun sendTreatments() {
         val now = System.currentTimeMillis()
