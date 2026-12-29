@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Ζητήθηκε σενάριο</string>
     <string name="scene_end">Τέλος</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Παράλειψη</string>
-    <string name="action_treatment_confirmation">Ζητήθηκε Θεραπεία</string>
-    <string name="action_bolus_confirmation">Ζητήθηκε Bolus</string>
-    <string name="action_wizard_confirmation">Ζητήθηκε Υπολογισμός</string>
-    <string name="action_fill_confirmation">Ζητήθηκε Συμπλήρωση</string>
-    <string name="action_ecarb_confirmation">Αιτούνται Υδατάνθρακες</string>
-    <string name="action_profile_switch_confirmation">Ζητήθηκε Αλλαγή Προφίλ</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Στόχος [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Χαμηλό [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Υψηλό [%s]</string>
@@ -323,7 +317,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Στάλθηκε</string>
     <string name="contacting_master">Επικοινωνία με την κύρια συσκευή…</string>
+    <string name="waiting_for_phone">Αναμονή για το τηλέφωνο…</string>
     <string name="contacting_master_unknown">Άγνωστη κατάσταση — ελέγξτε το τηλέφωνο</string>
+    <string name="phone_no_answer">Το τηλέφωνο δεν απάντησε. Δεν έγινε τίποτα. Ελέγξτε τη σύνδεση με το τηλέφωνο.</string>
+    <string name="phone_send_failed_request">Δεν υπάρχει σύνδεση με το τηλέφωνο. Δεν έγινε τίποτα.</string>
+    <string name="phone_send_failed_confirm">Δεν στάλθηκε στο τηλέφωνο. Ελέγξτε το τηλέφωνο πριν προσπαθήσετε ξανά.</string>
     <string name="tile_settings">Ρυθμίσεις πλακιδίου</string>
     <string name="loop_status_error">Αποτυχία φόρτωσης κατάστασης</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

@@ -13,6 +13,7 @@
     <string name="migrating_boluses">볼러스 이전 중…</string>
     <string name="insulin_migration_default_used" comment="Shown once after the database migration when no profile was active, so the insulin actually used could not be determined. %1$s is the substituted insulin name, e.g. Ultra-Rapid-Oref. The already migrated records are NOT corrected later.">이전 기록에는 인슐린 구성이 없고 활성 프로파일도 없어서 %1$s을(를) 사용했습니다. 인슐린 설정을 확인하십시오. 이미 이전된 기록은 나중에 수정되지 않습니다.</string>
     <string name="insulin_migration_default_dia_used" comment="Shown once after the database migration when the insulin was known but its duration (DIA) was not. %1$.1f is the duration in hours, e.g. 9.0, %2$s is the insulin name, e.g. Lyumjev. The already migrated records are NOT corrected later.">이전 기록에는 인슐린 작용 시간이 없어서 %2$s에 %1$.1f시간을 사용했습니다. 인슐린 설정을 확인하십시오. 이미 이전된 기록은 나중에 수정되지 않습니다.</string>
+    <string name="settings_not_saved">AAPS가 설정과 펌프 데이터를 저장할 수 없습니다. 지금 AAPS나 휴대폰이 다시 시작되면 새 패치와 같은 마지막 변경 사항이 사라집니다. 휴대폰의 남은 저장 공간을 확인하십시오. 저장이 다시 작동하면 이 메시지는 사라집니다.</string>
     <string name="settings_unreadable_title">AAPS 설정을 읽을 수 없습니다</string>
     <string name="settings_unreadable_key_explanation">이 휴대폰의 설정은 Android가 AAPS를 위해 보관하는 키로 암호화되어 있는데, 이 키로 더 이상 설정을 열 수 없습니다. 휴대폰의 키 저장소가 초기화된 후에 이런 일이 생길 수 있습니다.</string>
     <string name="settings_unreadable_keystore_explanation">휴대폰의 키 저장소가 응답하지 않아서 AAPS가 설정을 열 수 없었습니다.</string>

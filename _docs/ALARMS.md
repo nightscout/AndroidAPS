@@ -417,7 +417,7 @@ BG alarms: `NS_ALARM`, `NS_URGENT_ALARM`. All three done 2026-11-23 (step 3).
 | Level | Ids |
 |---|---|
 | IMPORTANT | `INVALID_PROFILE_NOT_ACCEPTED` (from NORMAL: the user has to fix the profile), `INVALID_PHONE_NUMBER`, `DST_LOOP_DISABLED`, `DISK_FULL`, `INVALID_VERSION`, `VERSION_EXPIRE`, `INSULIN_MIGRATION_DEFAULT_USED`, `IMPORTED_INSULIN_ADDED`, `MASTER_PASSWORD_NOT_SET`, `AAPS_DIR_ACCESS_LOST`, `GOOGLE_DRIVE_ERROR`, `SECRETS_NOT_PROTECTED`, `BLUETOOTH_PERMISSION_MISSING`, `SCENE_PROFILE_NOT_RESTORED`, `SCENE_CHAIN_ERROR`, `AUTOMATION_MESSAGE`; and the dev-branch "closed loop disabled" of `SafetyPlugin`, which gets its own id instead of `TOAST_ALARM` |
-| NORMAL | `WRONG_DRIVER`, `MINIMAL_BASAL_VALUE_REPLACED`, `MAXIMUM_BASAL_VALUE_REPLACED`, `BASAL_PROFILE_NOT_ALIGNED_TO_HOURS`, `BASAL_VALUE_BELOW_MINIMUM`, `WRONG_PUMP_DATA`, `SMB_FALLBACK`, `DYN_ISF_FALLBACK`, `NSCLIENT_VERSION_DOES_NOT_MATCH`, `NSCLIENT_PAIRING_ORPHAN`, `OPEN_HUMANS_SIGNED_OUT`, `INVALID_MESSAGE_BODY`, `GARMIN_NOT_ON_CLIENT`, `IDENTIFICATION_NOT_SET`, `AAPS_DIR_NOT_SELECTED`, `NEW_VERSION_DETECTED`, `SNACKBAR_FALLBACK`, `DST_IN_24H` (from LOW) |
+| NORMAL | `WRONG_DRIVER`, `MINIMAL_BASAL_VALUE_REPLACED`, `MAXIMUM_BASAL_VALUE_REPLACED`, `BASAL_PROFILE_NOT_ALIGNED_TO_HOURS`, `BASAL_VALUE_BELOW_MINIMUM`, `WRONG_PUMP_DATA`, `SMB_FALLBACK`, `DYN_ISF_FALLBACK`, `NSCLIENT_VERSION_DOES_NOT_MATCH`, `NSCLIENT_NO_WRITE_PERMISSION`, `NSCLIENT_PAIRING_ORPHAN`, `OPEN_HUMANS_SIGNED_OUT`, `INVALID_MESSAGE_BODY`, `GARMIN_NOT_ON_CLIENT`, `IDENTIFICATION_NOT_SET`, `AAPS_DIR_NOT_SELECTED`, `NEW_VERSION_DETECTED`, `SNACKBAR_FALLBACK`, `DST_IN_24H` (from LOW) |
 | INFO | `PROFILE_SET_OK`, `SENSOR_CHANGE_DETECTED` (from NORMAL), `SETTINGS_EXPORT_RESULT`, `SCENE_CHAINED`, `EVERSENSE_FIRMWARE` |
 
 `ALERT` stays: it is the card of every alert (renamed with the core).
@@ -429,7 +429,8 @@ client v1 removed, the scenes' banner, the insulin concentration work, Carelevo 
 only the Android number of its card while the app runs: nothing stores it, and the card registry lives in memory. A
 deleted entry renumbers the ids after it, and the only effect is once, after the update, on a card left in the tray
 from before: a new card with the same number replaces it, or swiping the old one away removes the new card. Nothing
-rings because of it (decided 2026-11-21: acceptable).
+rings because of it (decided 2026-11-21: acceptable). `NSCLIENT_NO_WRITE_PERMISSION` is back since 2026-12-29 with a user
+of its own: `ClientTokenNotice`, when the Nightscout token of a client does not work.
 
 **Found on the way:**
 

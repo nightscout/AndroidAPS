@@ -13,6 +13,7 @@
     <string name="migrating_boluses">正在迁移大剂量…</string>
     <string name="insulin_migration_default_used" comment="Shown once after the database migration when no profile was active, so the insulin actually used could not be determined. %1$s is the substituted insulin name, e.g. Ultra-Rapid-Oref. The already migrated records are NOT corrected later.">较旧记录没有胰岛素配置，且当时无活跃配置文件，因此对其使用了 %1$s。请检查您的胰岛素设置——已迁移的记录之后不会更新。</string>
     <string name="insulin_migration_default_dia_used" comment="Shown once after the database migration when the insulin was known but its duration (DIA) was not. %1$.1f is the duration in hours, e.g. 9.0, %2$s is the insulin name, e.g. Lyumjev. The already migrated records are NOT corrected later.">较旧记录没有胰岛素持续时间，因此对 %2$s 使用了 %1$.1f 小时。请检查您的胰岛素设置——已迁移的记录之后不会更新。</string>
+    <string name="settings_not_saved">AAPS 无法保存其设置和泵数据。如果 AAPS 或手机现在重启，最近的更改将会丢失，例如新的贴片。请检查手机的可用存储空间。保存恢复正常后，此消息会消失。</string>
     <string name="settings_unreadable_title">无法读取 AAPS 设置</string>
     <string name="settings_unreadable_key_explanation">您此手机上的设置使用 Android 为 AAPS 保存的密钥进行加密，而该密钥已无法再打开这些设置。这种情况可能在手机的密钥库被重置后发生。</string>
     <string name="settings_unreadable_keystore_explanation">手机的密钥库无响应，因此 AAPS 无法打开其设置。</string>

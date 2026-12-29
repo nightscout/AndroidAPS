@@ -41,7 +41,12 @@ class BackgroundActionActivity : WearMetroActivity() {
             intent.extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE)?.let { message ->
                 startActivity(
                     Intent(this, ConfirmationActivity::class.java).apply {
-                        putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
+                        // "To the phone", not the green check mark: the phone did not answer yet, and nothing is
+                        // done before the wearer confirms on the next screen.
+                        putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.OPEN_ON_PHONE_ANIMATION)
+                        // Longer than PHONE_ANSWER_SLOW: the spinner of a slow answer then comes on top of the
+                        // animation. With the usual one second, the tile showed again between the two.
+                        putExtra(ConfirmationActivity.EXTRA_ANIMATION_DURATION_MILLIS, REQUESTED_ANIMATION_MS)
                         putExtra(ConfirmationActivity.EXTRA_MESSAGE, message)
                     }
                 )
@@ -52,10 +57,15 @@ class BackgroundActionActivity : WearMetroActivity() {
 
     companion object {
 
+        private const val REQUESTED_ANIMATION_MS = 2000
+
         /**
          * This activity must be exported because tiles start it, so any app on the watch can start
          * it too. Forward only the actions that the tiles and the two pickers (running mode, temp target) send. For each
          * of them the phone asks the user to confirm before anything is done.
+         *
+         * An action that is added here must be added to `needsAnswerOfPhone` too. The watch drops a confirmation
+         * that it does not wait for.
          */
         internal fun isAllowed(event: EventData): Boolean = when (event) {
             is EventData.ActionQuickWizardPreCheck,
