@@ -84,6 +84,26 @@ class OverviewFaceTemplateTest {
     }
 
     @Test
+    fun `the tap area of a side bar is a box beside the circle slot`() {
+        // A side slot covers the whole face, so only its tap area keeps the taps on the BG circle and on the
+        // running mode with their own slots. The box is as wide as the free room beside the circle, and no wider.
+        val circle = slot("GlucoseCircle")
+        val circleLeft = circle.getAttribute("x").toFloat()
+        val circleRight = circleLeft + circle.getAttribute("width").toFloat()
+        val left = elements(slot("SideLeft"), "BoundingRoundBox").single()
+        val right = elements(slot("SideRight"), "BoundingRoundBox").single()
+        val width = left.getAttribute("width").toFloat()
+
+        assertThat(left.getAttribute("x").toFloat()).isEqualTo(0f)
+        assertThat(width).isLessThan(circleLeft)
+        // The same box on the other side
+        assertThat(right.getAttribute("width").toFloat()).isEqualTo(width)
+        assertThat(right.getAttribute("x").toFloat()).isGreaterThan(circleRight)
+        assertThat(right.getAttribute("x").toFloat() + width).isEqualTo(OverviewFace.WIDTH)
+        listOf("y", "height", "cornerRadius").forEach { assertThat(right.getAttribute(it)).isEqualTo(left.getAttribute(it)) }
+    }
+
+    @Test
     fun `the face writes the age of the reading in both modes`() {
         // The age is the title of the ambient complication, counted by the watch. The ring and the reading of
         // that slot are only for ambient mode, in a group that is hidden while awake. The age must not be in it:
