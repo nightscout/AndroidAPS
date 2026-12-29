@@ -391,6 +391,11 @@ Built 2026-11-24 (step 4), as in the table, with these differences:
   Nightscout, but no follower rings for it. An occurrence that a restart raises again is not written a second time,
   also when the setting changed in between (`AlertsImpl.announce`).
 - The alert's text where the old card had text that only repeated the title: none (pump unreachable).
+- **Pump unreachable on iOS is also booked in advance** (`PumpUnreachableBooking`, 2026-12-28), at the last contact with
+  the pump plus the threshold, and booked again at every contact. The check needs AAPS to run, and with Bluetooth off
+  and the phone locked nothing wakes it. The phone shows the booking by itself: one notification with one sound, also
+  when the user has closed AAPS. A contact ends it. Nothing is booked while the alarm is off, the pump is disconnected
+  by the user, there is no pod, or the pump is the virtual one. Android does not start it: its check runs on time.
 
 **Become BG alarms** (source `"bg"`): `BG_READINGS_MISSED` becomes the stale-data rule. Urgent low, the level rules,
 persistent high, the rate rules and predictive low are new.

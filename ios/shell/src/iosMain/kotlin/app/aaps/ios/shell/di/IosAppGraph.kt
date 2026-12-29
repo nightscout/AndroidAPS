@@ -51,6 +51,7 @@ import app.aaps.implementation.maintenance.KeepAliveRunner
 import app.aaps.implementation.maintenance.cloud.AuthBrowser
 import app.aaps.implementation.plugin.IosPermissionStatus
 import app.aaps.implementation.alerts.IosAlertPlatform
+import app.aaps.implementation.alerts.PumpUnreachableBooking
 import app.aaps.implementation.receivers.IosReceiverStatusStore
 import app.aaps.plugins.automation.AutomationRuntime
 import app.aaps.plugins.configuration.setupwizard.SWDefinition
@@ -221,6 +222,9 @@ interface IosAppGraph : MetroViewModelMultibindings {
      * round can land before the database is judged out of date.
      */
     val localAlertUtils: LocalAlertUtils
+
+    /** The pump unreachable alarm for the time when AAPS does not run. Only iOS starts it. */
+    val pumpUnreachableBooking: PumpUnreachableBooking
 
     /**
      * The Nightscout websocket, so that coming back from a suspension can replace it. iOS freezes
