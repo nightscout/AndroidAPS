@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -33,6 +35,7 @@ import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.AnchorType
 import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.curvedText
 import app.aaps.core.data.format.NumberFormat
@@ -76,6 +80,9 @@ internal val LoopUnknownColor       = Color(0xFF9E9E9E)
 internal val ScenePurple            = Color(0xFFCE93D8)
 
 private val ButtonBg = Color.White.copy(alpha = 0.15f)
+
+/** The smallest size of a label between the − and + buttons, for a line that is too wide at its usual size. */
+private val MIN_LABEL_FONT_SIZE = 10.sp
 
 // Button offsets derived from constraint circle: 70dp radius at 35° from vertical
 // x = 70 * sin(35°) ≈ 40dp,  y = 70 * cos(35°) ≈ 57dp
@@ -206,7 +213,9 @@ internal fun PlusMinusInputScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 StepButton(step = stepValues[0], isIncrement = false, onStep = ::step, enabled = enabled)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // The two buttons get their room first, and the text gets what is left between them. Without
+                // the weight a wide text took its full width, and the + button was pushed off the screen.
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = false)) {
                     Text(
                         text = displayValue,
                         color = valueColor,
@@ -214,11 +223,13 @@ internal fun PlusMinusInputScreen(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
-                    Text(
+                    // The label keeps its own lines (`\n` in the string) and gets smaller when a line is too
+                    // wide for the room between the buttons. It must not wrap: one long word would break.
+                    BasicText(
                         text = label,
-                        color = WearSecondaryText,
-                        fontSize = labelFontSize,
-                        textAlign = TextAlign.Center,
+                        style = LocalTextStyle.current.merge(TextStyle(color = WearSecondaryText, fontSize = labelFontSize, textAlign = TextAlign.Center)),
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(minFontSize = MIN_LABEL_FONT_SIZE, maxFontSize = labelFontSize, stepSize = 1.sp),
                     )
                     if (hint != null) {
                         Text(

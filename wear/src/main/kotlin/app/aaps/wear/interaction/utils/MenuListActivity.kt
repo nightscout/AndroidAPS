@@ -4,12 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +52,7 @@ import app.aaps.core.interfaces.rx.events.EventUpdateSelectedWatchface
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.wear.di.WearMetroActivity
+import app.aaps.wear.interaction.actions.WearDivider
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineStart
@@ -128,6 +131,9 @@ abstract class MenuListActivity : WearMetroActivity() {
      * [secondaryLabel] is a smaller second line under the name, for example the target and the duration of a
      * temp target preset. [key] is what [doAction] gets. It is the name by default. A menu whose rows can have
      * the same name gives each row its own key.
+     *
+     * [dividerAbove] draws a thin line above the row: the row is the first of a new group, for example the scenes
+     * that can start, under the rows for the scene that runs.
      */
     class MenuItem(
         val actionIcon: Int,
@@ -135,7 +141,8 @@ abstract class MenuListActivity : WearMetroActivity() {
         val actionImage: Bitmap? = null,
         val iconTint: Int? = null,
         val secondaryLabel: String? = null,
-        val key: String = actionItem
+        val key: String = actionItem,
+        val dividerAbove: Boolean = false
     )
 }
 
@@ -211,24 +218,19 @@ private fun MenuListScreen(
                 }
             }
             items(elements) { item ->
-                Button(
-                    onClick = { onAction(item.key) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MenuItemBg,
-                        contentColor = Color.White
-                    ),
-                    label = { Text(item.actionItem) },
-                    secondaryLabel = item.secondaryLabel?.let { { Text(text = it, color = Color.White.copy(alpha = 0.6f)) } },
-                    icon = {
-                        MenuIcon(
-                            iconRes = item.actionIcon,
-                            image = item.actionImage,
-                            contentDescription = item.actionItem,
-                            tintArgb = item.iconTint
+                if (item.dividerAbove) {
+                    // One list item for the line and the row, so the line scales and scrolls with its row
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp, bottom = 8.dp)
+                                .fillMaxWidth(0.6f)
+                                .height(1.dp)
+                                .background(WearDivider)
                         )
+                        MenuRow(item, onAction)
                     }
-                )
+                } else MenuRow(item, onAction)
             }
         }
         // Only show the indicator when there is something to scroll (short lists fit the screen)
@@ -239,6 +241,29 @@ private fun MenuListScreen(
             )
         }
     }
+}
+
+/** One row of the menu: the button with its icon, its name and, when it has one, the smaller second line. */
+@Composable
+private fun MenuRow(item: MenuListActivity.MenuItem, onAction: (String) -> Unit) {
+    Button(
+        onClick = { onAction(item.key) },
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MenuItemBg,
+            contentColor = Color.White
+        ),
+        label = { Text(item.actionItem) },
+        secondaryLabel = item.secondaryLabel?.let { { Text(text = it, color = Color.White.copy(alpha = 0.6f)) } },
+        icon = {
+            MenuIcon(
+                iconRes = item.actionIcon,
+                image = item.actionImage,
+                contentDescription = item.actionItem,
+                tintArgb = item.iconTint
+            )
+        }
+    )
 }
 
 /**

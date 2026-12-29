@@ -94,6 +94,40 @@ class SceneChoiceTest {
     }
 
     @Test
+    fun `the line is above the first scene that can start, under the rows of the running scene`() {
+        val state = EventData.ActiveSceneState(active = true, sceneName = "Sport", chainTargetName = "Sleep", card = runningCard())
+        val choices = sceneChoices(state, listOf(sleep, sport), now)
+
+        // Change, End, Skip, then the scenes
+        assertThat(firstStartRowAfterActiveScene(choices)).isEqualTo(3)
+        assertThat(choices[3]).isEqualTo(SceneChoice.Start(sleep))
+    }
+
+    /** The scene ended and its banner is open: End, then the Ongoing scene, which starts a scene too */
+    @Test
+    fun `the line is above the ongoing scene when it comes after end`() {
+        val state = EventData.ActiveSceneState(active = true, sceneName = "Sport", endTime = now - 60_000L, card = ongoingCard)
+        val choices = sceneChoices(state, listOf(sleep), now)
+
+        assertThat(firstStartRowAfterActiveScene(choices)).isEqualTo(1)
+        assertThat(choices[1]).isEqualTo(SceneChoice.Ongoing)
+    }
+
+    @Test
+    fun `no line when no scene is active`() {
+        val state = EventData.ActiveSceneState(active = false, card = ongoingCard)
+
+        assertThat(firstStartRowAfterActiveScene(sceneChoices(state, listOf(sleep, sport), now))).isNull()
+    }
+
+    @Test
+    fun `no line when a scene runs and the phone has no scene to start`() {
+        val state = EventData.ActiveSceneState(active = true, sceneName = "Sport", card = runningCard())
+
+        assertThat(firstStartRowAfterActiveScene(sceneChoices(state, emptyList(), now))).isNull()
+    }
+
+    @Test
     fun `end, skip and a scene send their command, change and ongoing open the dialog`() {
         assertThat(SceneChoice.End.toCommand()).isEqualTo(EventData.ActionSceneStopPreCheck(triggerChain = false))
         assertThat(SceneChoice.Skip("Sleep").toCommand()).isEqualTo(EventData.ActionSceneStopPreCheck(triggerChain = true))

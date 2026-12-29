@@ -2,6 +2,7 @@ package app.aaps.wear.tile.source
 
 import android.content.Context
 import android.content.res.Resources
+import androidx.compose.ui.graphics.toArgb
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.weardata.EventData
@@ -10,6 +11,7 @@ import app.aaps.wear.R
 import app.aaps.wear.interaction.actions.BackgroundActionActivity
 import app.aaps.wear.interaction.actions.SceneChangeActivity
 import app.aaps.wear.interaction.actions.ScenePickerActivity
+import app.aaps.wear.interaction.actions.ScenePurple
 import app.aaps.wear.interaction.actions.sceneRuns
 import app.aaps.wear.interaction.actions.storedActiveSceneState
 import app.aaps.wear.interaction.actions.storedScenes
@@ -95,12 +97,13 @@ class SceneSource(private val context: Context, private val sp: SP, private val 
             message = context.resources.getString(R.string.action_scene_confirmation),
         ).also { aapsLogger.info(LTag.WEAR, """getSelectedActions: scene ${entry.title} id=${entry.id}""") }
 
-    /** Opens the dialog that starts the Ongoing scene. */
+    /** Opens the dialog that starts the Ongoing scene. Its icon is in the scene colour, as on the phone. */
     private fun ongoingAction(): Action =
         Action(
             buttonText = context.resources.getString(R.string.scene_ongoing),
             iconRes = R.drawable.ic_target_manual,
             activityClass = SceneChangeActivity::class.java.name,
+            iconTint = ScenePurple.toArgb(),
         )
 
     /** Opens the picker with all scenes of the phone: the tile has only four places. */

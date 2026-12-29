@@ -2,6 +2,7 @@ package app.aaps.wear.tile.source
 
 import android.content.Context
 import android.content.res.Resources
+import androidx.compose.ui.graphics.toArgb
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.AAPSLoggerTest
@@ -9,6 +10,7 @@ import app.aaps.wear.R
 import app.aaps.wear.interaction.actions.BackgroundActionActivity
 import app.aaps.wear.interaction.actions.SceneChangeActivity
 import app.aaps.wear.interaction.actions.ScenePickerActivity
+import app.aaps.wear.interaction.actions.ScenePurple
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -330,6 +332,8 @@ class SceneSourceTest {
         assertThat(actions.map { it.buttonText }).containsExactly(ongoingText, "One").inOrder()
         val ongoing = actions.first()
         assertThat(ongoing.iconRes).isEqualTo(R.drawable.ic_target_manual)
+        // In the scene colour, as on the phone
+        assertThat(ongoing.iconTint).isEqualTo(ScenePurple.toArgb())
         assertThat(ongoing.activityClass).isEqualTo(SceneChangeActivity::class.java.name)
         assertThat(ongoing.action).isNull()
     }

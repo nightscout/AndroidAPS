@@ -219,13 +219,14 @@ private fun SceneChangeScreen(
                     valueRange = Constants.TT_RANGE_MGDL,
                     stepValues = NO_STEP_VALUES,
                     format = NumberFormat.INTEGER,
-                    // A scene that sets no target shows none. The first step then starts at the target of the profile.
-                    displayText = values.targetMgdl?.let { formatSceneTarget(it, isMgdl) } ?: NO_TARGET,
-                    label = stringResource(R.string.action_target_unit, glucoseUnitLabel(isMgdl)),
+                    // A scene that sets no target shows "None" in gray, the word of the phone's card. The first
+                    // step then starts at the target of the profile.
+                    displayText = values.targetMgdl?.let { formatSceneTarget(it, isMgdl) } ?: stringResource(R.string.scene_change_target_none),
+                    label = stringResource(R.string.scene_change_target, glucoseUnitLabel(isMgdl)),
                     isActive = isActive,
                     simpleMode = true,
                     enabled = enabled,
-                    valueColor = TempTargetYellow,
+                    valueColor = if (values.targetMgdl != null) TempTargetYellow else WearSecondaryText,
                     title = title,
                     onStepDirection = onStepTarget,
                 )
@@ -242,7 +243,7 @@ private fun SceneChangeScreen(
                         stepValues = NO_STEP_VALUES,
                         format = NumberFormat.INTEGER,
                         displayText = DateFormat.getTimeFormat(context).format(Date(end)),
-                        label = stringResource(R.string.loop_status_duration_remaining, formatDurationMinutes(minutesLeft)),
+                        label = stringResource(R.string.scene_change_time_left, formatDurationMinutes(minutesLeft)),
                         isActive = isActive,
                         simpleMode = true,
                         enabled = enabled,
@@ -380,8 +381,5 @@ private fun SceneChangeRequestScreen(lines: List<String>, onConfirm: () -> Unit)
 }
 
 private val SmbValueBackground = Color.White.copy(alpha = 0.15f)
-
-/** Shown for the target of a scene that sets none. */
-private const val NO_TARGET = "\u2014"
 
 private const val MS_PER_MINUTE = 60_000L

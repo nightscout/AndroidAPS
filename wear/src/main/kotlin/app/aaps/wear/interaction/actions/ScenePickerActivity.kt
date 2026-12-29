@@ -2,6 +2,7 @@ package app.aaps.wear.interaction.actions
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.lifecycleScope
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.collectResilient
@@ -72,6 +73,17 @@ internal fun sceneChoices(state: EventData.ActiveSceneState?, scenes: List<Scene
     scenes.forEach { add(SceneChoice.Start(it)) }
 }
 
+/** True for a row that does something with the active scene: Change, End and Skip. The other rows start a scene. */
+internal val SceneChoice.isForActiveScene: Boolean
+    get() = this is SceneChoice.Change || this is SceneChoice.End || this is SceneChoice.Skip
+
+/**
+ * The place of the row that gets a line above it: the first row that starts a scene, when rows for the active scene
+ * are above it. Null when the list has only one of the two groups, so there is nothing to divide.
+ */
+internal fun firstStartRowAfterActiveScene(choices: List<SceneChoice>): Int? =
+    choices.indexOfFirst { !it.isForActiveScene }.takeIf { it > 0 }
+
 /** What the watch sends to the phone for this row, or null for a row that opens the dialog. */
 internal fun SceneChoice.toCommand(): EventData? = when (this) {
     SceneChoice.End      -> EventData.ActionSceneStopPreCheck()
@@ -89,7 +101,8 @@ internal fun SceneChoice.toCommand(): EventData? = when (this) {
  * It also opens when the wearer asks for a temp target or a profile switch while a scene runs. The running scene
  * owns them, so they are changed here (see `isOwnedByRunningScene`). The phone opens its scenes sheet the same way.
  *
- * The header shows the active scene and the time it has left. A row sends its command through
+ * The header shows the active scene and the time it has left. A thin line divides the rows for the active scene
+ * from the scenes that can start. A row sends its command through
  * [BackgroundActionActivity], as the scene tile does. The phone asks the wearer to confirm on the watch, so the
  * picker has no confirm step.
  *
@@ -152,15 +165,21 @@ class ScenePickerActivity : MenuListActivity() {
             stateRead = true
         }
         choices = sceneChoices(state, list, System.currentTimeMillis())
-        return choices.map { it.toMenuItem() }
+        // A line divides the rows for the active scene from the scenes that can start
+        val firstStartRow = firstStartRowAfterActiveScene(choices)
+        return choices.mapIndexed { index, choice -> choice.toMenuItem(dividerAbove = index == firstStartRow) }
     }
 
-    private fun SceneChoice.toMenuItem(): MenuItem = when (this) {
+    private fun SceneChoice.toMenuItem(dividerAbove: Boolean): MenuItem = when (this) {
         SceneChoice.Change   -> MenuItem(R.drawable.ic_scene_change, getString(R.string.scene_change), key = key)
         SceneChoice.End      -> MenuItem(R.drawable.ic_scene_end, getString(R.string.scene_end), key = key)
         is SceneChoice.Skip  -> MenuItem(R.drawable.ic_scene_skip, getString(R.string.scene_skip), secondaryLabel = target, key = key)
-        SceneChoice.Ongoing  -> MenuItem(R.drawable.ic_target_manual, getString(R.string.scene_ongoing), key = key)
-        is SceneChoice.Start -> MenuItem(R.drawable.ic_scene_purple, entry.title, key = key)
+
+        // In the scene colour, as the phone draws the icon of the Ongoing scene
+        SceneChoice.Ongoing  ->
+            MenuItem(R.drawable.ic_target_manual, getString(R.string.scene_ongoing), iconTint = ScenePurple.toArgb(), key = key, dividerAbove = dividerAbove)
+
+        is SceneChoice.Start -> MenuItem(R.drawable.ic_scene_purple, entry.title, key = key, dividerAbove = dividerAbove)
     }
 
     override fun doAction(position: String) {
