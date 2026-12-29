@@ -58,6 +58,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import info.nightscout.comboctl.android.AndroidBluetoothInterface
 import info.nightscout.comboctl.base.BasicProgressStage
+import info.nightscout.comboctl.base.BluetoothBusyException
 import info.nightscout.comboctl.base.BluetoothException
 import info.nightscout.comboctl.base.BluetoothNotAvailableException
 import info.nightscout.comboctl.base.BluetoothNotEnabledException
@@ -456,6 +457,7 @@ class ComboV2Plugin(
         setDriverState(DriverState.NotInitialized)
 
         comboAlerts.resolveAll()
+        notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
 
         rxBus.send(EventInitializationChanged())
         initializationChangedEventSent = false
@@ -698,6 +700,7 @@ class ComboV2Plugin(
                         // connection timeout expires, so the Pump class' own connection attempt limiter is redundant.
                         pump?.connect(maxNumAttempts = null)
                     }
+                    notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
 
                     // No need to set the driver state here, since the pump's stateFlow will announce that.
 
@@ -1661,6 +1664,9 @@ class ComboV2Plugin(
                         // alert the user by showing the notification via the toaster.
                         rxBus.send(EventShowSnackbar(rh.gs(app.aaps.core.ui.R.string.ble_not_enabled), EventShowSnackbar.Type.Error))
                         ComboCtlPumpManager.PairingResult.ExceptionDuringPairing(e)
+                    } catch (e: BluetoothBusyException) {
+                        notifyAboutBusyBluetooth()
+                        ComboCtlPumpManager.PairingResult.ExceptionDuringPairing(e)
                     }
                 }
 
@@ -1758,6 +1764,7 @@ class ComboV2Plugin(
 
         clearPumpErrorObservedFlag()
         comboAlerts.pumpRemoved()
+        notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
 
         // The unpairing variable is set to false in
         // the PumpManager onPumpUnpaired callback.
@@ -2006,6 +2013,10 @@ class ComboV2Plugin(
         _baseBasalRateUIFlow.value = activeBasalProfile?.get(currentHour)?.cctlBasalToIU()
     }
 
+    // The card goes away with the next connection.
+    private fun notifyAboutBusyBluetooth() =
+        notificationManager.post(NotificationId.COMBO_BLUETOOTH_BUSY, TextRef.AndroidRes(R.string.combov2_bluetooth_busy))
+
     @OptIn(ExperimentalTime::class)
     @VisibleForTesting
     internal fun handlePumpEvent(event: ComboCtlPump.Event) {
@@ -2019,6 +2030,8 @@ class ComboV2Plugin(
             is ComboCtlPump.Event.ReservoirLow         -> {
                 comboAlerts.reservoirLow()
             }
+
+            is ComboCtlPump.Event.BluetoothBusy        -> notifyAboutBusyBluetooth()
 
             is ComboCtlPump.Event.QuickBolusInfused    -> {
                 runBlocking {

@@ -5,6 +5,7 @@ import info.nightscout.comboctl.base.ApplicationLayer.CMDDeliverBolusType
 import info.nightscout.comboctl.base.ApplicationLayer.CMDHistoryEventDetail
 import info.nightscout.comboctl.base.BasicProgressStage
 import info.nightscout.comboctl.base.BluetoothAddress
+import info.nightscout.comboctl.base.BluetoothBusyException
 import info.nightscout.comboctl.base.BluetoothDevice
 import info.nightscout.comboctl.base.BluetoothException
 import info.nightscout.comboctl.base.ComboException
@@ -665,6 +666,10 @@ class Pump(
 
         object BatteryLow : Event()
         object ReservoirLow : Event()
+
+        /** The pump could not be reached, and another app may keep the phone's Bluetooth busy. More attempts follow. */
+        object BluetoothBusy : Event()
+
         data class QuickBolusRequested @OptIn(ExperimentalTime::class) constructor(
             val bolusId: Long,
             val timestamp: Instant,
@@ -2816,7 +2821,12 @@ class Pump(
             // Set the command mode as the initial mode to be able
             // to directly check for warnings / errors through the
             // CMD_READ_PUMP_STATUS command.
-            pumpIO.connect(initialMode = PumpIO.Mode.COMMAND, runHeartbeat = true, connectProgressReporter = connectProgressReporter)
+            try {
+                pumpIO.connect(initialMode = PumpIO.Mode.COMMAND, runHeartbeat = true, connectProgressReporter = connectProgressReporter)
+            } catch (e: BluetoothBusyException) {
+                onEvent(Event.BluetoothBusy)
+                throw e
+            }
             connectProgressReporter.setCurrentProgressStage(BasicProgressStage.Finished)
 
             setState(State.CheckingPump)

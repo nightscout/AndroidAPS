@@ -69,6 +69,10 @@ enum class NotificationId(
     // Pump — Combo
     COMBO_CONNECTION_ERROR(URGENT, PUMP),
 
+    // The Combo cannot be reached, and another app may keep the phone's Bluetooth busy (#5767). Only a hint:
+    // the alarm for a pump that cannot be reached is a separate one.
+    COMBO_BLUETOOTH_BUSY(NORMAL, PUMP),
+
     // Pump — Medtronic
     MEDTRONIC_PUMP_ALARM(URGENT, PUMP),
     RILEYLINK_CONNECTION(NORMAL, PUMP),

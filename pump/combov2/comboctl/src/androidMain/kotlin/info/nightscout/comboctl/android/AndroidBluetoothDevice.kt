@@ -2,18 +2,22 @@ package info.nightscout.comboctl.android
 
 import android.content.Context
 import info.nightscout.comboctl.base.BluetoothAddress
+import info.nightscout.comboctl.base.BluetoothBusyException
 import info.nightscout.comboctl.base.BluetoothDevice
 import info.nightscout.comboctl.base.BluetoothException
 import info.nightscout.comboctl.base.BluetoothInterface
 import info.nightscout.comboctl.base.ComboIOException
 import info.nightscout.comboctl.base.LogLevel
 import info.nightscout.comboctl.base.Logger
+import info.nightscout.comboctl.base.waitedForOtherConnections
 import info.nightscout.comboctl.utils.retryBlocking
 import kotlinx.coroutines.Dispatchers
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 import android.bluetooth.BluetoothAdapter as SystemBluetoothAdapter
 import android.bluetooth.BluetoothDevice as SystemBluetoothDevice
 import android.bluetooth.BluetoothSocket as SystemBluetoothSocket
@@ -56,6 +60,7 @@ class AndroidBluetoothDevice(
         abortConnectAttempt = false
 
         lateinit var device: SystemBluetoothDevice
+        val failedAttempts = mutableListOf<Duration>()
 
         try {
             // Establishing the RFCOMM connection does not always work right away.
@@ -124,11 +129,21 @@ class AndroidBluetoothDevice(
                     // if the connection wasn't established. See also:
                     // https://stackoverflow.com/questions/24267671/inputstream-read-causes-nullpointerexception-after-having-checked-inputstream#comment37491136_24267671
                     // and: https://stackoverflow.com/a/24269255/560774
-                    systemBluetoothSocket!!.connect()
+                    val start = TimeSource.Monotonic.markNow()
+                    try {
+                        systemBluetoothSocket!!.connect()
+                    } catch (e: IOException) {
+                        failedAttempts.add(start.elapsedNow())
+                        throw e
+                    }
                 }
             }
         } catch (t: Throwable) {
             disconnectImpl() // Clean up any partial connection states that may exist.
+            if (waitedForOtherConnections(failedAttempts)) {
+                logger(LogLevel.WARN) { "Connection attempts took $failedAttempts; another app may use the phone's Bluetooth" }
+                throw BluetoothBusyException("Could not connect to device with address $address, another app may use the phone's Bluetooth", t)
+            }
             throw BluetoothException("Could not establish an RFCOMM client connection to device with address $address", t)
         }
 

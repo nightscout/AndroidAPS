@@ -1,5 +1,7 @@
 package info.nightscout.pump.combov2
 
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -20,6 +22,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -37,6 +40,7 @@ class ComboV2PluginPumpCallsTest {
     private val bolusProgressData: BolusProgressData = mock()
     private val result: PumpEnactResult = mock()
     private val dateUtil: DateUtil = mock()
+    private val notificationManager: NotificationManager = mock()
     private val pump: Pump = mock {
         on { bolusDeliveryProgressFlow } doReturn MutableStateFlow(mock())
         on { lastBolusFlow } doReturn MutableStateFlow(null)
@@ -61,7 +65,7 @@ class ComboV2PluginPumpCallsTest {
             sp = mock(),
             pumpSync = mock(),
             dateUtil = dateUtil,
-            notificationManager = mock(),
+            notificationManager = notificationManager,
             config = mock(),
             pumpEnactResultProvider = { result },
             bolusProgressData = bolusProgressData,
@@ -149,6 +153,13 @@ class ComboV2PluginPumpCallsTest {
         withTimeout(10_000) { plugin.setTempBasalAbsolute(2.0, 30, enforceNew = true, tbrType = PumpSync.TemporaryBasalType.NORMAL) }
 
         verifyBlocking(pump) { setTbr(eq(230), eq(30), any(), any()) }
+    }
+
+    @Test
+    fun aBusyBluetoothGivesAHint() {
+        plugin.handlePumpEvent(Pump.Event.BluetoothBusy)
+
+        verify(notificationManager).post(eq(NotificationId.COMBO_BLUETOOTH_BUSY), eq(TextRef.AndroidRes(R.string.combov2_bluetooth_busy)), any(), any(), any(), any(), anyOrNull(), any(), anyOrNull())
     }
 
     private companion object {

@@ -112,6 +112,7 @@ If no connection is established after more than ~5 minutes:\n\n
     <string name="combov2_unpair_pump_summary">Unpair AAPS and Android from the currently paired Accu-Chek Combo pump</string>
     <string name="combov2_unknown_tbr_detected">Unknown TBR was detected and stopped; percentage: %1$d%%; remaining duration: %2$s</string>
     <string name="combov2_connection_error">Connection error: %1$s</string>
+    <string name="combov2_bluetooth_busy">AAPS cannot connect to the pump, because the Bluetooth of the phone seems to be busy. Another app may be using it, for example an app for headphones or for a watch. Close or uninstall such an app, or restart the phone.</string>
     <string name="combov2_short_status_alert">Alert: %s</string>
 
     <string name="combov2_automatic_reservoir_entry">Autodetect and automatically enter insulin reservoir change</string>
