@@ -616,6 +616,67 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `the low reservoir alert comes with the pulse that reaches its limit`() {
+        activate()
+        send(lowReservoirAlert(units = 46)) // 920 pulses
+        emulator.state.basalTimer = null
+        emulator.state.reservoirPulses = 930
+        val start = clock
+        send(bolus(2.0)) // a pulse each 2 s
+        clock = start + 19_999
+        assertEquals(emptySet(), status().activeAlerts)
+        clock = start + 20_000
+        assertEquals(setOf(AlertType.LOW_RESERVOIR), status().activeAlerts)
+        assertEquals(920, emulator.state.reservoirPulses)
+        val slot = AlertType.LOW_RESERVOIR.index.toInt()
+        assertEquals(((start + 20_000 - emulator.state.activatedAt) / MINUTE).toInt(), emulator.state.alertMinutes[slot])
+
+        // A silence ends it and clears its minute, and it does not come back with less insulin.
+        send(silence(AlertType.LOW_RESERVOIR))
+        clock += 10 * MINUTE
+        assertEquals(emptySet(), status().activeAlerts)
+        assertEquals(0, emulator.state.alertMinutes[slot])
+    }
+
+    @Test
+    fun `a low reservoir alert set under its limit comes in the status after its command`() {
+        // As the real Omnipod 5 pod of 2026-12-27: 836 pulses left, limit 920.
+        activate()
+        emulator.state.reservoirPulses = 836
+        val minute = ((clock - emulator.state.activatedAt) / MINUTE).toInt()
+
+        assertEquals(emptySet(), (send(lowReservoirAlert(units = 46)) as DefaultStatusResponse).activeAlerts)
+        clock += MINUTE
+        assertEquals(setOf(AlertType.LOW_RESERVOIR), status().activeAlerts)
+        assertEquals(minute, emulator.state.alertMinutes[AlertType.LOW_RESERVOIR.index.toInt()])
+
+        send(silence(AlertType.LOW_RESERVOIR))
+        assertEquals(emptySet(), status().activeAlerts)
+        send(lowReservoirAlert(units = 46))
+        assertEquals(setOf(AlertType.LOW_RESERVOIR), status().activeAlerts)
+        send(lowReservoirAlert(units = 46, enabled = false))
+        assertEquals(emptySet(), status().activeAlerts)
+    }
+
+    @Test
+    fun `an alert that ends by itself keeps its minute and a silenced one does not`() {
+        // As the real Omnipod 5 pod of 2026-12-27 and 2026-12-28, in status page 1.
+        activate()
+        val from = ((clock - emulator.state.activatedAt) / MINUTE).toInt()
+        send(expiryAlerts(reminder = 10, expiration = 20, expirationDuration = 30, imminent = 60))
+        clock += 11 * MINUTE
+        assertEquals(from + 10, emulator.state.also { status() }.alertMinutes[AlertType.USER_SET_EXPIRATION.index.toInt()])
+        send(silence(AlertType.USER_SET_EXPIRATION))
+        clock += 50 * MINUTE
+
+        assertEquals(setOf(AlertType.EXPIRATION_IMMINENT), status().activeAlerts)
+        val minutes = emulator.state.alertMinutes
+        assertEquals(0, minutes[AlertType.USER_SET_EXPIRATION.index.toInt()])
+        assertEquals(from + 20, minutes[AlertType.EXPIRATION.index.toInt()])
+        assertEquals(from + 60, minutes[AlertType.EXPIRATION_IMMINENT.index.toInt()])
+    }
+
+    @Test
     fun `a pod reports no battery and no alarm before it runs`() {
         assertFalse(emulator.raise(EmulatedAlarm.OCCLUSION))
         activate()
@@ -800,6 +861,17 @@ class PodEmulatorTest {
                 AlertConfiguration(
                     AlertType.EXPIRATION, enabled = enabled, durationInMinutes = 55, autoOff = false,
                     AlertTrigger.TimerTrigger(minutes), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX5
+                )
+            )
+        ).build()
+
+    private fun lowReservoirAlert(units: Int, enabled: Boolean = true) = ProgramAlertsCommand.Builder()
+        .setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
+        .setAlertConfigurations(
+            listOf(
+                AlertConfiguration(
+                    AlertType.LOW_RESERVOIR, enabled = enabled, durationInMinutes = 0, autoOff = false,
+                    AlertTrigger.ReservoirVolumeTrigger((units * 10).toShort()), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX
                 )
             )
         ).build()

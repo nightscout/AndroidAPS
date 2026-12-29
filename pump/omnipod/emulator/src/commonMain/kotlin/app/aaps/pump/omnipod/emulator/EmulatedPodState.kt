@@ -52,7 +52,7 @@ class EmulatedPodState {
     /** The alert bits that are active now, see `AlertType` in the driver. */
     var activeAlerts: Int = 0
 
-    /** For each of the 8 alert slots, the pod minute at which it fired, or 0. */
+    /** For each of the 8 alert slots, the pod minute at which it fired, or 0. A silence sets it back to 0. */
     val alertMinutes: IntArray = IntArray(8)
 
     /**
@@ -68,6 +68,12 @@ class EmulatedPodState {
      */
     val alertFiresAt: LongArray = LongArray(8)
     val alertEndsAt: LongArray = LongArray(8)
+
+    /**
+     * The low reservoir alert fires when no more than this number of pulses is left, or null when it does not wait: it is
+     * off, or it fired already. See `PodEmulator.fireLowReservoirAt`.
+     */
+    var lowReservoirPulses: Int? = null
 
     /** How many beep commands the pod took, as the test beep of the screens. */
     var beepCommands: Int = 0

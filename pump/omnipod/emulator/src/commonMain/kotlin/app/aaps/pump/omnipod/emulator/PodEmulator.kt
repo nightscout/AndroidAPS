@@ -102,6 +102,8 @@ class PodEmulator(
             EmulatedAlarm.LOW_RESERVOIR   -> {
                 state.activeAlerts = state.activeAlerts or ALERT_LOW_RESERVOIR
                 state.alertMinutes[ALERT_LOW_RESERVOIR_SLOT] = minutesSince(now())
+                // The same alert does not come a second time from the reservoir.
+                state.lowReservoirPulses = null
             }
             else                          -> return@withLock false
         }
@@ -267,6 +269,9 @@ class PodEmulator(
                 // for and kept the other (firmware 4.10.0, 2026-12-11, RealDashPodResponseTest).
                 val mask = first.body.getOrNull(NONCE_SIZE)?.toInt() ?: 0
                 s.activeAlerts = s.activeAlerts and mask.inv() and 0xff
+                // A real Omnipod 5 pod set the minute of a silenced slot back to 0 (2026-12-27, seen two times). An alert that
+                // ended by itself kept its minute (2026-12-28). UNVERIFIED for a Dash pod: its driver does not ask for them.
+                for (slot in s.alertMinutes.indices) if (mask and (1 shl slot) != 0) s.alertMinutes[slot] = 0
             }
 
             CMD_PROGRAM_ALERTS -> programAlerts(first.body)
@@ -294,7 +299,8 @@ class PodEmulator(
      * Keeps what the controller programs for each alert slot. After the nonce come 6 bytes for each alert, as
      * `AlertConfiguration` in the driver writes them: the slot in the high 4 bits of the first byte, bit 3 for "on",
      * bit 2 for a trigger on the reservoir, bit 0 and the second byte for the duration in minutes, and the trigger in
-     * bytes 2 and 3. Only the timers of [TIMER_SLOTS] fire by themselves: see [settleAlerts].
+     * bytes 2 and 3. The timers of [TIMER_SLOTS] and the low reservoir alert fire by themselves: see [settleAlerts] and
+     * [fireLowReservoirAt].
      */
     private fun programAlerts(body: ByteArray) {
         var at = NONCE_SIZE
@@ -310,6 +316,12 @@ class PodEmulator(
                     val fires = if (state.alertEnabled[slot] && first and 0x04 == 0) now() + state.alertTrigger[slot] * MINUTE_MS else 0
                     state.alertFiresAt[slot] = fires
                     state.alertEndsAt[slot] = if (fires != 0L && duration != 0) fires + duration * MINUTE_MS else 0
+                } else if (slot == ALERT_LOW_RESERVOIR_SLOT) {
+                    state.activeAlerts = state.activeAlerts and ALERT_LOW_RESERVOIR.inv()
+                    state.alertFiresAt[slot] = 0
+                    state.lowReservoirPulses =
+                        if (state.alertEnabled[slot] && first and 0x04 != 0) state.alertTrigger[slot] * PULSES_PER_TENTH_UNIT else null
+                    fireLowReservoirAt(now())
                 }
             }
             at += ALERT_SIZE
@@ -509,6 +521,7 @@ class PodEmulator(
         s.podStatus = EmulatedPodState.STATUS_DEACTIVATED
         s.alertFiresAt.fill(0)
         s.alertEndsAt.fill(0)
+        s.lowReservoirPulses = null
     }
 
     // ---- Time ----------------------------------------------------------------------------------------------------
@@ -529,7 +542,11 @@ class PodEmulator(
             } else {
                 // NOT AS A REAL POD: real pods counted 45 or 46 pulses after the first priming step and 55 or 56 after
                 // the cannula step, not 52 and 62 as here. See `endBolus`.
+                val before = s.reservoirPulses
                 val given = give(due - bolus.givenPulses)
+                s.lowReservoirPulses?.let { limit ->
+                    fireLowReservoirAt(bolus.startedAt + (bolus.givenPulses + (before - limit).coerceAtLeast(0)) * bolus.pulseMs)
+                }
                 if (isEmpty()) {
                     bolus.givenPulses += given
                     fault(ALARM_EMPTY_RESERVOIR, bolus.startedAt + bolus.givenPulses * bolus.pulseMs)
@@ -540,6 +557,23 @@ class PodEmulator(
         settleBasal(nowMs)
         settleRunningStatus()
         settleAlerts()
+    }
+
+    /**
+     * Lets the low reservoir alert fire when the reservoir is at its limit. [at] is the phone time of the pulse or of the
+     * alert command.
+     *
+     * As real pods did: a Dash pod (2026-12-20 and 2026-12-21) and an Omnipod 5 pod (2026-12-26) raised it by themselves.
+     * The Omnipod 5 pod got the alert again when less was left than its limit (2026-12-27). The answer to that command did
+     * not have the alert, the next status had it, and its minute was that of the command. After a silence it did not come
+     * back until a new alert command. So here it goes through [EmulatedPodState.alertFiresAt], as the timers do.
+     */
+    private fun fireLowReservoirAt(at: Long) {
+        val s = state
+        val limit = s.lowReservoirPulses ?: return
+        if (s.reservoirPulses > limit) return
+        s.lowReservoirPulses = null
+        s.alertFiresAt[ALERT_LOW_RESERVOIR_SLOT] = at
     }
 
     private fun settleRunningStatus() {
@@ -560,13 +594,15 @@ class PodEmulator(
      * - The expiration alert had a duration of 420 minutes. It was active in minute 4738 and not in minute 4739. The
      *   alerts with duration 0 stay until they are silenced.
      *
-     * A pod with a fault fires no new alert here. UNVERIFIED for an Omnipod 5 pod: the exact minute. That these alerts
-     * come was seen there on 2026-12-22 and 2026-12-23 (firmware 9.0.4).
+     * An Omnipod 5 pod did the same (2026-12-27 and 2026-12-28). It got the triggers 1420 (duration 420) and 1840 in pod
+     * minute 2900. The first alert came in minute 4320. In minute 4740 it ended and the second one came.
+     *
+     * A pod with a fault fires no new alert here.
      */
     private fun settleAlerts() {
         val s = state
         val until = if (s.faulted) s.activatedAt + s.alarmMinutes * MINUTE_MS else now()
-        for (slot in TIMER_SLOTS) {
+        for (slot in s.alertFiresAt.indices) {
             val fires = s.alertFiresAt[slot]
             if (fires != 0L && until >= fires) {
                 s.activeAlerts = s.activeAlerts or (1 shl slot)
@@ -625,6 +661,7 @@ class PodEmulator(
                 temp != null && tempEndAt == at -> s.tempBasal = null
                 basal != null                 -> if (basal.tick() && temp == null && !s.suspended) give(1)
             }
+            fireLowReservoirAt(at / US_PER_MS)
             if (isEmpty()) {
                 fault(ALARM_EMPTY_RESERVOIR, at / US_PER_MS)
                 return
@@ -753,7 +790,8 @@ class PodEmulator(
 
     /**
      * Status page 1, as `PodInfoTriggeredAlertsResponse` reads it: for each of the 8 alert slots the pod minute at which
-     * it fired, or 0. UNVERIFIED: the word before the slots. Only the Omnipod 5 driver asks for this page.
+     * it fired, or 0. The word before the slots was 0 on a real Omnipod 5 pod (2026-12-27). Only the Omnipod 5 driver asks
+     * for this page.
      */
     private fun triggeredAlerts(): ByteArray {
         val buffer = BigEndianByteBuffer.allocate(TRIGGERED_ALERTS_SIZE)
@@ -886,6 +924,9 @@ class PodEmulator(
         private const val PULSE_RATE: Byte = 0x10
         private const val PRIME_PULSE_RATE: Byte = 0x08
         private const val POD_LIFE_HOURS: Byte = 0x50
+
+        /** A trigger of the low reservoir alert is in tenths of a unit. */
+        private const val PULSES_PER_TENTH_UNIT = 2
         private const val NO_ID = -1
 
         private const val HEADER_SIZE = 6
