@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -17,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -105,7 +106,7 @@ private fun WizardBody(
         } else {
             InProgressSection(
                 state = state,
-                onPinTextChange = viewModel::onPinTextChange,
+                pinField = viewModel.pinField,
                 onSubmitPin = { viewModel.submitPin() },
                 onRequestCancel = viewModel::requestCancelPairing
             )
@@ -165,7 +166,7 @@ internal fun IdleSection(onStartPairing: () -> Unit) {
 @Composable
 internal fun InProgressSection(
     state: ComboV2PairWizardUiState,
-    onPinTextChange: (String) -> Unit,
+    pinField: TextFieldState,
     onSubmitPin: () -> Boolean,
     onRequestCancel: () -> Unit
 ) {
@@ -211,9 +212,8 @@ internal fun InProgressSection(
 
         if (state.pinEntryVisible) {
             PinEntrySection(
-                pinText = state.pinText,
+                pinField = pinField,
                 pinFailed = state.pinFailed,
-                onPinTextChange = onPinTextChange,
                 onSubmitPin = onSubmitPin
             )
         }
@@ -222,12 +222,10 @@ internal fun InProgressSection(
 
 @Composable
 private fun PinEntrySection(
-    pinText: String,
+    pinField: TextFieldState,
     pinFailed: Boolean,
-    onPinTextChange: (String) -> Unit,
     onSubmitPin: () -> Boolean
 ) {
-    val visualTransformation = remember { ComboV2PinVisualTransformation() }
     val enterPin = stringResource(R.string.combov2_enter_pin)
     val pinFailure = stringResource(R.string.combov2_pairing_pin_failure)
 
@@ -243,18 +241,18 @@ private fun PinEntrySection(
             modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
-                value = pinText,
-                onValueChange = onPinTextChange,
+                state = pinField,
                 label = { Text(enterPin) },
                 placeholder = { Text(stringResource(R.string.combov2_pin_hint)) },
-                visualTransformation = visualTransformation,
+                inputTransformation = PinDigitsOnly,
+                outputTransformation = PinInGroups,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.weight(1f)
             )
             Button(
                 onClick = { val _ = onSubmitPin() },
-                enabled = pinText.length == PAIRING_PIN_SIZE
+                enabled = pinField.text.length == PAIRING_PIN_SIZE
             ) {
                 Text(stringResource(app.aaps.core.ui.R.string.ok))
             }

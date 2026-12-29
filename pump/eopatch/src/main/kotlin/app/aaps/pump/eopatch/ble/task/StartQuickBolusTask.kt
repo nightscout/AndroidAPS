@@ -15,11 +15,11 @@ import io.reactivex.rxjava3.functions.Function
 
 @SingleIn(AppScope::class)
 @Inject
-class StartQuickBolusTask() : BolusTask(TaskFunc.START_QUICK_BOLUS) {
-
-    @Inject lateinit var nowBolusStart: BolusStart
-    @Inject lateinit var extBolusStart: ExtBolusStart
-    @Inject lateinit var comboBolusStart: ComboBolusStart
+class StartQuickBolusTask(
+    private val nowBolusStart: BolusStart,
+    private val extBolusStart: ExtBolusStart,
+    private val comboBolusStart: ComboBolusStart
+) : BolusTask(TaskFunc.START_QUICK_BOLUS) {
 
     fun start(
         nowDoseU: Float, exDoseU: Float,

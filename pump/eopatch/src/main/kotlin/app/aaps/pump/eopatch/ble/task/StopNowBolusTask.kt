@@ -16,10 +16,9 @@ import java.util.concurrent.TimeUnit
 @SingleIn(AppScope::class)
 @Inject
 class StopNowBolusTask(
-    private val aapsSchedulers: AapsSchedulers
+    private val aapsSchedulers: AapsSchedulers,
+    private val bolusStop: BolusStop
 ) : BolusTask(TaskFunc.STOP_NOW_BOLUS) {
-
-    @Inject lateinit var bolusStop: BolusStop
 
     fun stop(): Single<BolusStopResponse> {
         return isReady()

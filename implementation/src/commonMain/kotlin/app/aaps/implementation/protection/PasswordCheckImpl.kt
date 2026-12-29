@@ -38,10 +38,9 @@ class PasswordCheckImpl(
     private val preferences: Preferences,
     private val passwordHasher: PasswordHasher,
     private val rxBus: RxBus,
-    private val rh: TextResolver
+    private val rh: TextResolver,
+    private val exportPasswordDataStore: ExportPasswordDataStore
 ) : PasswordCheck {
-
-    @Inject lateinit var exportPasswordDataStore: ExportPasswordDataStore
 
     private val _request = MutableStateFlow<PasswordRequest?>(null)
     override val request: StateFlow<PasswordRequest?> = _request.asStateFlow()

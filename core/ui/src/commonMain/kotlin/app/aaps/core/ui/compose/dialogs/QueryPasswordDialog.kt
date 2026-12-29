@@ -1,31 +1,24 @@
 package app.aaps.core.ui.compose.dialogs
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.DialogProperties
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.PasswordTextField
 import app.aaps.core.ui.compose.stringResource
 
 /**
@@ -45,12 +38,17 @@ fun QueryPasswordDialog(
     onConfirm: (String) -> Unit,
     onCancel: () -> Unit
 ) {
-    var passwordText by remember { mutableStateOf("") }
+    val password = remember { TextFieldState() }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
+    }
+
+    fun confirm() {
+        keyboardController?.hide()
+        onConfirm(password.text.toString())
     }
 
     AlertDialog(
@@ -69,38 +67,18 @@ fun QueryPasswordDialog(
             )
         },
         text = {
-            OutlinedTextField(
-                value = passwordText,
-                onValueChange = { passwordText = it },
-                label = {
-                    Text(stringResource(if (pinInput) CoreUiStrings.protection_pin_hint else CoreUiStrings.protection_password_hint))
-                },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (pinInput) KeyboardType.NumberPassword else KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        if (passwordText.isNotBlank()) {
-                            keyboardController?.hide()
-                            onConfirm(passwordText)
-                        }
-                    }
-                ),
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
+            PasswordTextField(
+                state = password,
+                label = stringResource(if (pinInput) CoreUiStrings.protection_pin_hint else CoreUiStrings.protection_password_hint),
+                modifier = Modifier.focusRequester(focusRequester),
+                pinInput = pinInput,
+                onDone = { if (password.text.isNotBlank()) confirm() }
             )
         },
         confirmButton = {
             TextButton(
-                enabled = passwordText.isNotBlank(),
-                onClick = {
-                    keyboardController?.hide()
-                    onConfirm(passwordText)
-                }
+                enabled = password.text.isNotBlank(),
+                onClick = { confirm() }
             ) {
                 Text(stringResource(CoreUiStrings.ok))
             }
