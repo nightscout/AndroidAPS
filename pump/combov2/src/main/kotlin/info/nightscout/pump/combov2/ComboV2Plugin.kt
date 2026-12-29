@@ -197,7 +197,7 @@ class ComboV2Plugin(
     private var initializationChangedEventSent = false
 
     // These are initialized in connect() and torn down in disconnect().
-    private var pump: ComboCtlPump? = null
+    @VisibleForTesting internal var pump: ComboCtlPump? = null
     private var connectionSetupJob: Job? = null
     private var stateAndStatusFlowsDeferred: Deferred<Unit>? = null
     private var pumpUIFlowsDeferred: Deferred<Unit>? = null
@@ -252,11 +252,10 @@ class ComboV2Plugin(
     // even when the pump is not connected.
     private var pumpIsSuspended = false
 
-    // The basal profile that is set to be the pump's current profile.
-    // If the pump's actual basal profile deviates from this, it is
-    // overwritten. This check is performed in checkBasalProfile().
-    // In setNewBasalProfile(), this value is changed.
-    private var activeBasalProfile: BasalProfile? = null
+    // The basal profile that the pump runs, as far as we know. The Pump class
+    // compares its profile with the pump at each connect, and reads it again
+    // if they differ. takeBasalProfileFrom() then copies it to here.
+    @VisibleForTesting internal var activeBasalProfile: BasalProfile? = null
 
     // This is used for checking that the correct basal profile is
     // active in the Combo. If not, loop invocation is disallowed.
@@ -710,16 +709,8 @@ class ComboV2Plugin(
                             lastActiveBasalProfileNumber = activeBasalProfileNumber
                         }
 
-                        // Read the pump's basal profile to know later, when the loop attempts
-                        // to set new profile, whether this procedure is redundant or now.
-                        if (activeBasalProfile == null) {
-                            aapsLogger.debug(
-                                LTag.PUMP,
-                                "No basal profile specified by pump queue (yet); using the basal profile that got read from the pump"
-                            )
-                            activeBasalProfile = it.currentBasalProfile
-                        }
-                        updateBaseBasalRateUI()
+                        // Know the pump's basal profile, for the check if a new profile has to be set.
+                        takeBasalProfileFrom(it)
                     }
                 } catch (e: CancellationException) {
                     // In case of a cancellation, the Pump.connect() call
@@ -842,10 +833,10 @@ class ComboV2Plugin(
         try {
             executeCommand {
                 val changed = acquiredPump.setBasalProfile(requestedBasalProfile)
+                // Also when nothing was set: the pump has this profile, and we may not know it yet (#5832).
+                takeBasalProfileFrom(acquiredPump)
                 if (changed) {
                     aapsLogger.debug(LTag.PUMP, "Basal profiles are different; new profile set")
-                    activeBasalProfile = requestedBasalProfile
-                    updateBaseBasalRateUI()
                     // PROFILE_SET_OK is posted centrally (CommandQueueImplementation.onProfileChanged) on success && enacted.
                 } else {
                     aapsLogger.debug(LTag.PUMP, "Basal profiles are equal; did not have to set anything")
@@ -879,6 +870,20 @@ class ComboV2Plugin(
             }
         }
         return pumpEnactResult
+    }
+
+    /**
+     * Takes over the basal profile that [connectedPump] knows. The Pump class reads it again when the main screen
+     * shows another rate than it expects, as after the user changed the profile on the pump. That profile used to be
+     * taken only when none was known, so AAPS counted the old one and never wrote its own again (#5832).
+     */
+    @VisibleForTesting
+    internal fun takeBasalProfileFrom(connectedPump: ComboCtlPump) {
+        val pumpProfile = connectedPump.currentBasalProfile ?: return
+        if (activeBasalProfile != pumpProfile)
+            aapsLogger.debug(LTag.PUMP, "The pump runs another basal profile than known; old: $activeBasalProfile new: $pumpProfile")
+        activeBasalProfile = pumpProfile
+        updateBaseBasalRateUI()
     }
 
     override fun isThisProfileSet(profile: PumpProfile): Boolean {
