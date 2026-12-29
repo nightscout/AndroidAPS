@@ -217,6 +217,11 @@ enum class NotificationId(
     // a bolus that fails because of it raises its own alarm.
     BLUETOOTH_PERMISSION_MISSING(IMPORTANT, PUMP),
 
+    // The settings file cannot be written, so settings and pump data are in memory only, and a restart goes back
+    // to the old ones (#5828). It removes itself once a save works. IMPORTANT, not URGENT: AAPS and the pump work
+    // until then.
+    SETTINGS_NOT_SAVED(IMPORTANT, SYSTEM),
+
     // Every alert raised through Alerts (a pump's, a CGM's, the app's own), one card each. The level is set per alert
     // from its severity.
     ALERT(URGENT, PUMP, allowMultiple = true),
