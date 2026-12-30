@@ -1,5 +1,6 @@
 package app.aaps.wear.interaction.actions
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -50,6 +51,14 @@ class TempTargetActivity : RequestDialogActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // The running scene owns the temp target, and the phone would refuse the one of this dialog. The wearer
+        // goes to the scene picker, where the target of the scene is changed, as on the phone.
+        if (sceneRuns(sp)) {
+            startActivity(Intent(this, ScenePickerActivity::class.java))
+            finish()
+            return
+        }
 
         val isMGDL = sp.getBoolean(R.string.key_units_mgdl, true)
         val isSingleTarget = sp.getBoolean(R.string.key_single_target, true)
