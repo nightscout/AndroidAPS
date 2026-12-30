@@ -4,6 +4,8 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PumpEnactResult
+import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
@@ -43,6 +45,7 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -57,6 +60,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
@@ -242,6 +246,166 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         assertThat(records).hasSize(1)
     }
 
+    /** The pod does not say when it stopped, so the record starts when AAPS sees the fault, and never before. */
+    @Test
+    fun `the no delivery record of a pod that reset starts when AAPS sees the fault`() = runBlocking<Unit> {
+        activate()
+        val records = keepTheNoDeliveryRecords()
+        assertThat(emulator.resetWithFault()).isTrue()
+        podTime.addAndGet(MINUTES_WITHOUT_CONTACT * MINUTE_MS)
+        podState.podState.lastStatusResponseReceived = System.currentTimeMillis() - (MINUTES_WITHOUT_CONTACT + 5) * MINUTE_MS
+
+        assertRecordStartsNow(records)
+    }
+
+    /** As the test before, with the other fault minute of a reset: 0xffff. UNVERIFIED: see `PodEmulator.resetWithFault`. */
+    @Test
+    fun `the no delivery record of a pod that reset with no fault minute starts when AAPS sees the fault`() = runBlocking<Unit> {
+        activate()
+        val records = keepTheNoDeliveryRecords()
+        assertThat(emulator.resetWithFault(alarmType = 0x34, faultMinute = 0xffff)).isTrue()
+        podTime.addAndGet(MINUTES_WITHOUT_CONTACT * MINUTE_MS)
+        podState.podState.lastStatusResponseReceived = System.currentTimeMillis() - (MINUTES_WITHOUT_CONTACT + 5) * MINUTE_MS
+
+        assertRecordStartsNow(records)
+    }
+
+    private suspend fun assertRecordStartsNow(records: List<Long>) {
+        val before = System.currentTimeMillis()
+        plugin.getPumpStatus("test")
+        val after = System.currentTimeMillis()
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(records).hasSize(1)
+        assertThat(records.single()).isIn(Range.closed(before, after))
+        plugin.getPumpStatus("test")
+        assertThat(records).hasSize(1)
+    }
+
+    @Test
+    fun `a pod that reset is deactivated`() = runBlocking<Unit> {
+        activate()
+        assertThat(emulator.resetWithFault()).isTrue()
+        plugin.getPumpStatus("test")
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(podState.alarmType?.value).isEqualTo(0x10.toByte())
+
+        assertThat(plugin.executeCustomCommand(CommandDeactivatePod()).success).isTrue()
+
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.NOT_STARTED)
+    }
+
+    /** The answer to the bolus is lost, the pod gives a part of it, and then it resets. */
+    @Test
+    fun `a bolus with a lost answer is counted when the pod resets after it`() = runBlocking<Unit> {
+        activate()
+        val counted = keepTheBolusAmounts()
+        assertThat(pod.loseAnswer(EmulatedCommand.BOLUS_START)).isTrue()
+        // A bolus with the number 0 would look as taken by a pod that reset.
+        if ((podState.msgSequenceNumber.toInt() and 0x0f) == 0) plugin.getPumpStatus("test")
+        var bolusNumber: Int? = null
+        var reset = false
+        // The driver waits for the answer in real time, so the pod resets from another thread. The link breaks too: without
+        // that the driver waits 75 seconds.
+        val podThread = thread(name = "pod reset") {
+            val end = System.currentTimeMillis() + REAL_SECONDS_LIMIT * 1_000
+            // The driver sets this mark when the whole command is sent, so the link breaks while it waits for the answer.
+            fun sent() = emulator.state.bolus != null && podState.pendingDoseCommand?.bolusRecordExpected == true
+            while (!sent() && System.currentTimeMillis() < end) Thread.sleep(5)
+            bolusNumber = emulator.state.lastProgrammingSequence
+            podTime.addAndGet(SECONDS_OF_BOLUS * 1_000)
+            reset = emulator.resetWithFault()
+            pod.breakLink()
+        }
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = BOLUS_UNITS })
+        podThread.join()
+        // Not "nothing given": the user could then give the bolus again.
+        assertToldThatAllIsCounted(result)
+        plugin.getPumpStatus("test")
+
+        assertThat(reset).isTrue()
+        assertThat(bolusNumber).isNotEqualTo(0)
+        assertBolusIsCounted(counted)
+    }
+
+    @Test
+    fun `a confirmed bolus is counted when the pod resets during it`() = resetDuringABolus { emulator.resetWithFault() }
+
+    /** UNVERIFIED: see `PodEmulator.resetWithFault`. */
+    @Test
+    fun `a confirmed bolus is counted when the pod resets during it and reports 7ff pulses left`() =
+        resetDuringABolus { emulator.resetWithFault(alarmType = 0x22, bolusPulsesLeft = 0x7ff) }
+
+    private fun resetDuringABolus(reset: () -> Boolean) = runBlocking<Unit> {
+        activate()
+        val counted = keepTheBolusAmounts()
+        val move = clock.onSleep
+        val bolusStart = podTime.get()
+        var done = false
+        clock.onSleep = { ms ->
+            move(ms)
+            if (!done && podTime.get() - bolusStart >= SECONDS_OF_BOLUS * 1_000) {
+                done = true
+                assertThat(reset()).isTrue()
+            }
+        }
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = BOLUS_UNITS })
+        assertToldThatAllIsCounted(result)
+        plugin.getPumpStatus("test")
+
+        assertThat(done).isTrue()
+        assertBolusIsCounted(counted)
+    }
+
+    /**
+     * The pod reset before the bolus, and AAPS does not know it yet. The answer to the bolus is the fault. The bolus has the
+     * number 0, which is also the number that a pod reports after a reset, so it looks as taken.
+     */
+    @Test
+    fun `a bolus that a pod refuses after its reset is not counted`() = runBlocking<Unit> {
+        activate()
+        val counted = keepTheBolusAmounts()
+        repeat(SEQUENCE_NUMBERS) {
+            if ((podState.msgSequenceNumber.toInt() and 0x0f) != 0) plugin.getPumpStatus("test")
+        }
+        assertThat(podState.msgSequenceNumber.toInt() and 0x0f).isEqualTo(0)
+        assertThat(emulator.resetWithFault()).isTrue()
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = BOLUS_UNITS })
+        plugin.getPumpStatus("test")
+
+        assertThat(emulator.state.deliveredBoluses).isEmpty()
+        assertThat(result.success).isFalse()
+        assertThat(counted.last()).isEqualTo(0.0)
+        assertThat(podState.pendingDoseCommand == null).isTrue()
+    }
+
+    /** AAPS shows the comment of a bolus only when it is not a success. */
+    private fun assertToldThatAllIsCounted(result: PumpEnactResult) {
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isTrue()
+        assertThat(result.bolusDelivered).isWithin(0.001).of(BOLUS_UNITS)
+        assertThat(result.comment).contains(rh.gs(OmnipodCommonStrings.omnipod_common_bolus_counted_in_full))
+    }
+
+    /** AAPS counts no less than the pod gave, and the bolus does not wait for an answer any more. */
+    private fun assertBolusIsCounted(counted: List<Double>) {
+        val given = emulator.state.deliveredBoluses.single()
+        assertThat(given).isGreaterThan(0.0)
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertWithMessage("the amounts AAPS got, the pod gave $given U: $counted").that(counted.last()).isAtLeast(given - 0.001)
+        assertWithMessage("a bolus still waits, the amounts AAPS got: $counted").that(podState.pendingDoseCommand == null).isTrue()
+    }
+
+    /** Each amount that AAPS gets for a bolus. The last one counts. */
+    private suspend fun keepTheBolusAmounts(): List<Double> {
+        val amounts = mutableListOf<Double>()
+        whenever(sync.syncBolusWithPumpId(any(), any(), any(), any(), any(), any())).thenAnswer { amounts.add(it.getArgument<PumpInsulin>(1).cU) }
+        return amounts
+    }
+
     /** The start of each "no delivery" record that AAPS gets. AAPS reports the last one as running from then on. */
     private suspend fun keepTheNoDeliveryRecords(): List<Long> {
         val records = mutableListOf<Long>()
@@ -308,10 +472,13 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
 
         const val MINUTE_MS = 60_000L
         const val MINUTES_WITHOUT_CONTACT = 45L
+        const val BOLUS_UNITS = 2.0
+
+        /** The pod resets this long after the bolus started: it gave a part of it. */
+        const val SECONDS_OF_BOLUS = 20L
 
         /** The pod gives 4 bits of a sequence number. */
         const val SEQUENCE_NUMBERS = 16
-
 
         /** The activation with real waits takes over a minute. With the test clock it takes a few seconds. */
         const val REAL_SECONDS_LIMIT = 30L
