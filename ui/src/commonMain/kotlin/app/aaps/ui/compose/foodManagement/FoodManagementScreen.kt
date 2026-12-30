@@ -658,7 +658,9 @@ internal fun FoodEditorContent(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
             // One value, typed in kJ or in kcal: a tap on the unit after the value switches it. The
-            // food keeps kJ. The unit is shown once the field has a value or the focus.
+            // food keeps kJ. The unit is shown once the field has a value or the focus. The unit only
+            // changes how the value is shown, so it can be switched in both modes, also in the portion
+            // mode where the value itself cannot be typed.
             val otherUnit = if (state.energyUnit == EnergyUnit.KJ) EnergyUnit.KCAL else EnergyUnit.KJ
             val switchUnit = stringResource(UiStrings.food_energy_switch_unit, otherUnit.symbol)
             CompactTextField(
@@ -673,7 +675,7 @@ internal fun FoodEditorContent(
                         text = state.energyUnit.symbol,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .clickable(enabled = valuesEditable, role = Role.Button, onClick = onEnergyUnitToggle)
+                            .clickable(role = Role.Button, onClick = onEnergyUnitToggle)
                             .semantics { contentDescription = switchUnit }
                     )
                 }

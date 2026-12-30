@@ -1227,6 +1227,27 @@ internal class FoodManagementViewModelTest {
         assertThat(sut.uiState.value.editorEnergyKj).isEqualTo(2000.0)
     }
 
+    /** The unit only changes how the energy is shown: it can be switched in the portion mode too. */
+    @Test
+    fun `the unit can be switched in the portion mode, the values still follow the portion`() {
+        whenever(preferences.get(BooleanNonKey.FoodEnergyInKcal)).thenReturn(true)
+        val apple = FD(id = 3, name = "Apple", portion = 100.0, carbs = 12, energy = 1000)
+        sut = screenWith(FoodBookRepository(MemoryFoodBookStore(), aapsLogger), apple)
+        sut.openEditor(apple)
+        sut.setScaleMode(true)
+        sut.updateEditorPortion("200")
+
+        sut.toggleEnergyUnit()
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("2000")
+
+        sut.updateEditorPortion("300")
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("3000")
+
+        sut.toggleEnergyUnit()
+        assertThat(sut.uiState.value.editorEnergy).isEqualTo("717")
+        assertThat(sut.uiState.value.editorScaleMode).isTrue()
+    }
+
     @Test
     fun `energy unit converts both ways`() {
         assertThat(EnergyUnit.KCAL.format(1521.0)).isEqualTo("364")
