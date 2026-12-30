@@ -39,6 +39,7 @@ import kotlin.math.max
  * every half minute for five minutes, as the phone rings until it is answered.
  * The buttons go to the phone, which stops or moves the timer, and the next status brings the result
  * back. Until then the watch acts on its own copy, so it reads right also with the phone away.
+ * The alarm does not live through a reboot of the watch, so the start of the app sets it again, see [restore].
  * While the watch is in Do Not Disturb and the phone's "Override Do Not Disturb mode" is off, the ring
  * only vibrates, as the phone's alarm does then, see [DoNotDisturbRule].
  */
@@ -77,6 +78,20 @@ class EatReminderWatch(
             schedule(new)
         }
         return true
+    }
+
+    /**
+     * Sets the alarm and the running timer's notification again for a stored timer that still runs. Android
+     * deletes the alarms when the watch shuts down, but the stored end time stays. After the restart the phone
+     * sends the same end time, which [onStatus] takes as no change, so without this the watch did not ring for
+     * that timer. Called at the start of the app, so it also works while the phone is out of reach. The same
+     * alarm set two times is one alarm. A timer that has ended does not come back.
+     */
+    fun restore() {
+        val endsAt = this.endsAt
+        if (endsAt <= System.currentTimeMillis()) return
+        aapsLogger.debug(LTag.WEAR, "Eat reminder alarm set again at the start of the app, ends at $endsAt")
+        schedule(endsAt)
     }
 
     /**
