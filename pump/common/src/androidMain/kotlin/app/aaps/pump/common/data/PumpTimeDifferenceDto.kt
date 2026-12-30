@@ -19,9 +19,9 @@ class PumpTimeDifferenceDto(
 
     fun calculateDifference() {
         val differenceSeconds = (
-            localDeviceTime.toInstant(TimeZone.UTC) -
-                pumpTime.toInstant(TimeZone.UTC)
-            ).absoluteValue.inWholeSeconds
+                pumpTime.toInstant(TimeZone.UTC) -
+                localDeviceTime.toInstant(TimeZone.UTC)
+            ).inWholeSeconds
         timeDifference = differenceSeconds.toInt()
     }
 
