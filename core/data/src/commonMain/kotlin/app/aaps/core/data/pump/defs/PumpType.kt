@@ -60,22 +60,6 @@ enum class PumpType(
         pumpCapability = PumpCapability.VirtualPumpCapabilities
     ),
 
-    ACCU_CHEK_COMBO(
-        description = "Accu-Chek Combo",
-        bolusSize = 0.1,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.1, 15, 12 * 60, 0.1),
-        pumpTempBasalType = PumpTempBasalType.Percent,
-        tbrSettings = DoseSettings(10.0, 15, 12 * 60, 0.0, 500.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration15minAllowed, Capability.BasalRate_Duration30minAllowed),
-        // Below 0.05 U/h the Combo takes only 0 or 0.05, and the driver rounds 0.01 - 0.024 U/h to 0: no basal at all.
-        baseBasalMinValue = 0.05,
-        baseBasalStep = 0.01,
-        baseBasalSpecialSteps = DoseStepSize.ComboBasal,
-        pumpCapability = PumpCapability.ComboCapabilities,
-        source = DriverLogSource("Combo"),
-        supportBatteryLevel = false
-    ),
     ACCU_CHEK_SPIRIT(
         description = "Accu-Chek Spirit",
         bolusSize = 0.1,

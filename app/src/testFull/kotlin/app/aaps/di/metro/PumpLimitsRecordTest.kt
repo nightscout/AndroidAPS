@@ -23,6 +23,7 @@ import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import info.nightscout.pump.combov2.ComboPumpModel
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -204,7 +205,7 @@ class PumpLimitsRecordTest {
         /** What each driver takes its pump for until it knows better. */
         val FIRST_MODELS: Map<String?, PumpModel> = mapOf(
             "CarelevoPumpPlugin" to CarelevoPumpModel,
-            "ComboV2Plugin" to PumpType.ACCU_CHEK_COMBO,
+            "ComboV2Plugin" to ComboPumpModel,
             "DanaRKoreanPlugin" to DanaPumpModel.DANA_R_KOREAN,
             "DanaRPlugin" to DanaPumpModel.DANA_R,
             "DanaRSPlugin" to DanaPumpModel.DANA_RS,

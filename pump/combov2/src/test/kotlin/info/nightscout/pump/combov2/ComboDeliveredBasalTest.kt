@@ -1,7 +1,6 @@
 package info.nightscout.pump.combov2
 
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.defs.fillFor
 import com.google.common.truth.Truth.assertThat
@@ -41,7 +40,7 @@ class ComboDeliveredBasalTest {
     /** Below 0.05 U/h the Combo takes only 0 or 0.05: 0.01 - 0.024 U/h became no basal at all. The minimum refuses them. */
     @Test
     fun `no rate from the Combo minimum up becomes zero`() {
-        val minimum = PumpDescription().fillFor(PumpType.ACCU_CHEK_COMBO).basalMinimumRate
+        val minimum = PumpDescription().fillFor(ComboPumpModel).basalMinimumRate
         assertThat(minimum).isEqualTo(0.05)
 
         for (thousandths in 50..300) {
