@@ -94,7 +94,7 @@ fun FoodManagementScreen(
     // The food list goes back to the top when the filters, the sort or the search change. Without
     // this the list keeps the food that was at the top before, and the foods above it are out of view.
     // The new list comes a moment after the new filter, so the scroll waits for it.
-    val foodQuery = listOf(state.filterCategory, state.filterSubCategory, state.sortFoodsByName, state.searchQuery)
+    val foodQuery = listOf(state.filterCategory, state.filterSubCategory, state.sortFoodsByName, state.searchQuery, FoodTab.FOODS in state.favoritesOnly)
     var shownFoodQuery by remember { mutableStateOf(foodQuery) }
     LaunchedEffect(filteredFoods) {
         if (foodQuery != shownFoodQuery) {
@@ -158,6 +158,8 @@ fun FoodManagementScreen(
                     }
                 },
                 actions = {
+                    // Only the favorites of the list shown. On the foods, dishes and meals, once one is a favorite.
+                    if (state.showFavoritesFilter) FavoritesFilterButton(favoritesOnly = state.tab in state.favoritesOnly, onToggle = viewModel::setFavoritesOnly)
                     IconButton(onClick = { viewModel.openImport() }) {
                         Icon(Icons.Filled.CloudDownload, contentDescription = stringResource(UiStrings.food_off_import))
                     }
@@ -240,6 +242,7 @@ fun FoodManagementScreen(
                         onSelect = viewModel::startSelection,
                         onToggle = viewModel::toggleSelection,
                         onEdit = viewModel::startEdit,
+                        onFavorite = viewModel::toggleFavorite,
                         onCarbs = { go(MealTarget.CARBS, viewModel.send(it, MealTarget.CARBS)) },
                         onCalculate = { go(MealTarget.WIZARD, viewModel.send(it, MealTarget.WIZARD)) },
                     )
@@ -271,9 +274,6 @@ fun FoodManagementScreen(
                 onSubCategory = viewModel::setFilterSubCategory,
                 sortByName = state.sortFoodsByName,
                 onSortByName = viewModel::setSortFoodsByName,
-                // The star is shown once a food is a favorite.
-                favoritesOnly = state.favoritesOnly.takeIf { it || state.favoriteFoods.isNotEmpty() },
-                onFavoritesOnly = viewModel::setFavoritesOnly,
             )
 
             // Food list
@@ -484,7 +484,7 @@ private fun FoodItem(
     onCarbs: () -> Unit,
     onCalculate: () -> Unit,
 ) {
-    // A tap adds the food to the meal (or to the dish being changed). The pencil changes the food.
+    // A tap adds the food to the meal (or to the dish being changed). The menu changes the food.
     // A long press selects it, to delete it with the button of the top bar.
     SelectableCard(
         selecting = selecting,
@@ -492,14 +492,7 @@ private fun FoodItem(
         onClick = if (selecting) onToggle else onAdd,
         onLongClick = { if (selecting) onToggle() else if (!editing) onSelect() },
         actions = {
-            if (!editing) {
-                FavoriteStar(
-                    favorite = favorite,
-                    label = stringResource(if (favorite) UiStrings.food_favorite_remove else UiStrings.food_favorite_add),
-                    onToggle = { onFavorite() },
-                )
-                CardActions(name = food.name, onEdit = onEdit, onCarbs = onCarbs, onCalculate = onCalculate)
-            }
+            if (!editing) CardActions(name = food.name, favorite = favorite, onEdit = onEdit, onFavorite = onFavorite, onCarbs = onCarbs, onCalculate = onCalculate)
         },
     ) {
         val extras = nutritionText(Nutrition(food.carbs.toDouble(), food.fat?.toDouble(), food.protein?.toDouble(), food.energy?.toDouble()), energyUnit)
@@ -508,7 +501,8 @@ private fun FoodItem(
             FoodPhoto(bytes = image, size = AapsSpacing.foodThumbnailSize)
             Spacer(modifier = Modifier.width(AapsSpacing.medium))
         }
-        CardTexts(name = food.name, detail = extras)
+        // Fat, protein and energy may take 2 lines: on a narrow phone or with a large font, one line cuts them.
+        CardTexts(name = food.name, detail = extras, detailLines = 2, favorite = favorite)
         CardValues(
             portion = if (food.portion > 0) stringResource(CoreUiStrings.value_with_unit, MealMath.formatAmount(food.portion), food.unit) else null,
             carbs = stringResource(InterfacesStrings.format_carbs, food.carbs),

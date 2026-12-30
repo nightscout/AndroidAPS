@@ -270,7 +270,7 @@ class FoodManagementViewModel(
         .map { s ->
             val shown = s.foods.filter { food ->
                 (s.searchQuery.isBlank() || food.name.contains(s.searchQuery, ignoreCase = true))
-                    && (!s.favoritesOnly || food.id in s.favoriteFoods)
+                    && (FoodTab.FOODS !in s.favoritesOnly || food.id in s.favoriteFoods)
                     && s.filterCategory.matches(food.category)
                     && s.filterSubCategory.matches(food.subCategory)
             }
@@ -298,7 +298,7 @@ class FoodManagementViewModel(
                 _uiState.update { it.copy(recipes = book.recipes, eatenMeals = book.eaten, foodBarcodes = book.offLinks.associate { link -> link.foodId to link.barcode },
                     foodNotes = book.foodNotes.associate { note -> note.foodId to note.text },
                     favoriteFoods = book.favorites.toSet(),
-                ) }
+                ).keepUsefulFavoriteFilters() }
                 loadRecipePhotos(book)
             }
         }
@@ -341,10 +341,8 @@ class FoodManagementViewModel(
                         allSubCategories = subCategories,
                         filterCategory = category,
                         filterSubCategory = subCategory,
-                        // The same for the favorite filter when no favorite food is left.
-                        favoritesOnly = it.favoritesOnly && foods.any { f -> f.id in it.favoriteFoods },
                         isLoading = false
-                    )
+                    ).keepUsefulFavoriteFilters() // The same for the favorite filter when no favorite food is left.
                 }
             } catch (e: Exception) {
                 aapsLogger.error(LTag.UI, "Failed to load foods", e)
@@ -381,14 +379,25 @@ class FoodManagementViewModel(
         val favorite = food.id !in uiState.value.favoriteFoods
         _uiState.update { s ->
             val favorites = if (favorite) s.favoriteFoods + food.id else s.favoriteFoods - food.id
-            // The filter on the favorites goes with the last favorite: it would hide every food.
-            s.copy(favoriteFoods = favorites, favoritesOnly = s.favoritesOnly && s.foods.any { it.id in favorites })
+            s.copy(favoriteFoods = favorites).keepUsefulFavoriteFilters()
         }
         viewModelScope.launch { foodBook.setFavorite(food.id, favorite) }
     }
 
-    /** Shows only the favorite foods, or all the foods. */
-    fun setFavoritesOnly(only: Boolean) = _uiState.update { it.copy(favoritesOnly = only) }
+    /** Marks the dish or meal [recipe] as a favorite, or removes the mark. */
+    fun toggleFavorite(recipe: Recipe) {
+        val favorite = uiState.value.recipes.firstOrNull { it.id == recipe.id }?.favorite != true
+        _uiState.update { s ->
+            s.copy(recipes = s.recipes.map { if (it.id == recipe.id) it.copy(favorite = favorite) else it }).keepUsefulFavoriteFilters()
+        }
+        viewModelScope.launch { foodBook.setRecipeFavorite(recipe.id, favorite) }
+    }
+
+    /** Shows only the favorites of the list of the current tab, or the whole list. Each list has its own filter. */
+    fun setFavoritesOnly(only: Boolean) = _uiState.update { it.copy(favoritesOnly = if (only) it.favoritesOnly + it.tab else it.favoritesOnly - it.tab) }
+
+    /** The filter on the favorites goes with the last favorite of its list: it would hide the whole list. */
+    private fun FoodManagementUiState.keepUsefulFavoriteFilters() = copy(favoritesOnly = favoritesOnly.filter { hasFavorites(it) }.toSet())
 
     /** The newest foods first, or A to Z. Kept for the next time the screen is opened. */
     fun setSortFoodsByName(byName: Boolean) {
@@ -412,7 +421,12 @@ class FoodManagementViewModel(
 
     /** Derived: the dishes and meals, with the dishes that do not pass the filters of the dish tab left out. */
     val filteredRecipes: StateFlow<List<Recipe>> = uiState
-        .map { s -> s.recipes.filter { it.kind != RecipeKind.DISH || (s.dishCategory.matches(it.category) && s.dishSubCategory.matches(it.subCategory)) } }
+        .map { s ->
+            s.recipes.filter {
+                (it.kind != RecipeKind.DISH || (s.dishCategory.matches(it.category) && s.dishSubCategory.matches(it.subCategory)))
+                    && (tabOf(it.kind) !in s.favoritesOnly || it.favorite)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val dishCategoryChoices: StateFlow<GroupChoices> = uiState
@@ -1463,8 +1477,8 @@ data class FoodManagementUiState(
     val filterSubCategory: GroupFilter = GroupFilter.All,
     /** False: the newest foods first. True: the names from A to Z. */
     val sortFoodsByName: Boolean = false,
-    /** True: only the foods of [favoriteFoods] are shown. */
-    val favoritesOnly: Boolean = false,
+    /** The lists (foods, dishes, meals) that show only their favorites. */
+    val favoritesOnly: Set<FoodTab> = emptySet(),
     val dishCategory: GroupFilter = GroupFilter.All,
     val dishSubCategory: GroupFilter = GroupFilter.All,
     val allCategories: List<String> = emptyList(),
@@ -1592,6 +1606,17 @@ data class FoodManagementUiState(
     /** The meals shown in the history: only those whose treatment was found. */
     val confirmedMeals: List<EatenMeal> get() = eatenMeals.filter { it.validatedAt != null || it.id in treatmentLinks }
 
+    /** True when the list of [tab] has at least one favorite. The history has none. */
+    fun hasFavorites(tab: FoodTab): Boolean = when (tab) {
+        FoodTab.FOODS   -> foods.any { it.id in favoriteFoods }
+        FoodTab.DISHES  -> recipes.any { it.kind == RecipeKind.DISH && it.favorite }
+        FoodTab.MEALS   -> recipes.any { it.kind == RecipeKind.MEAL && it.favorite }
+        FoodTab.HISTORY -> false
+    }
+
+    /** True when the star of the top bar is shown: on a list that has a favorite, or that shows only its favorites. */
+    val showFavoritesFilter: Boolean get() = tab in favoritesOnly || hasFavorites(tab)
+
     /** The photo of a line of a meal or a dish: the photo of its food, or of its dish. */
     fun imageOf(item: MealItem): ByteArray? =
         item.foodId?.let { foodImages[it] }
@@ -1616,6 +1641,9 @@ data class FoodManagementUiState(
 data class EatenSave(val meal: EatenMeal, val items: List<RecipeItem>, val carbsNow: Int?, val keptAsTyped: Boolean)
 
 enum class FoodTab { FOODS, DISHES, MEALS, HISTORY }
+
+/** The tab that lists the dishes or the meals. */
+internal fun tabOf(kind: RecipeKind): FoodTab = if (kind == RecipeKind.DISH) FoodTab.DISHES else FoodTab.MEALS
 
 private const val DAY_MS = 24 * 60 * 60 * 1000L
 

@@ -35,7 +35,7 @@ class FoodCsv(
      *
      * @param from only the meals eaten from this time are written, or all of them when null
      * @param given eaten meal id to the insulin really given for it
-     * @param favorites the ids of the favorite foods
+     * @param favorites the ids of the favorite foods. A dish or a meal carries its own star.
      */
     fun export(
         meals: List<EatenMeal>, links: Map<String, TreatmentLink>, given: Map<String, Double>, from: Long?, foods: List<FD>, recipes: List<Recipe>,
@@ -92,7 +92,7 @@ class FoodCsv(
         val header = listOf(
             UiStrings.food_csv_type, CoreUiStrings.name, CoreUiStrings.category, CoreUiStrings.subcategory, CoreUiStrings.portion,
             CoreUiStrings.unit_label, CoreUiStrings.label_carbs_g, CoreUiStrings.label_fat_g, CoreUiStrings.label_protein_g,
-            CoreUiStrings.label_energy_kj, UiStrings.food_csv_contents, UiStrings.food_csv_favorite
+            CoreUiStrings.label_energy_kj, UiStrings.food_csv_contents, UiStrings.food_favorite
         )
         val yes = text(rh.gs(CoreUiStrings.yes))
         val foodRows = foods.sortedBy { it.name.lowercase() }.map { food ->
@@ -109,7 +109,7 @@ class FoodCsv(
             listOf(
                 text(rh.gs(if (recipe.kind == RecipeKind.DISH) UiStrings.food_book_kind_dish else UiStrings.food_book_kind_meal)),
                 text(recipe.name), "", "", number(1.0), text(rh.gs(UiStrings.food_book_servings)), number(nutrition?.carbs),
-                number(nutrition?.exact(Nutrient.FAT)), number(nutrition?.exact(Nutrient.PROTEIN)), number(nutrition?.exact(Nutrient.ENERGY)), text(contentsOf(recipe)), ""
+                number(nutrition?.exact(Nutrient.FAT)), number(nutrition?.exact(Nutrient.PROTEIN)), number(nutrition?.exact(Nutrient.ENERGY)), text(contentsOf(recipe)), if (recipe.favorite) yes else ""
             )
         }
         return table(header, foodRows + recipeRows)

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -29,10 +31,15 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,9 +67,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.em
 import app.aaps.core.data.model.BCR
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
@@ -86,9 +97,10 @@ import kotlin.math.roundToInt
 // PROOF OF CONCEPT 2 and 3: dishes, standard meals and the meals eaten. Kept apart from the food
 // screen so the experiment is easy to see, review and throw away.
 //
-// One rule on every list: a tap on a card adds it to the meal, the pencil changes it, and the
-// orange and green buttons enter it at once with the carbs dialog or the bolus wizard. A long press
-// selects cards to delete them with the button of the top bar, as in the treatments history.
+// One rule on every list: a tap on a card adds it to the meal, and the orange and green buttons enter
+// it at once with the carbs dialog or the bolus wizard. The menu at the end of the card changes it or
+// marks it as a favorite. A long press selects cards to delete them with the button of the top bar, as
+// in the treatments history.
 
 @Composable
 internal fun FoodTabsRow(selected: FoodTab, onSelect: (FoodTab) -> Unit) {
@@ -136,6 +148,7 @@ internal fun RecipeList(
     onSelect: (Recipe) -> Unit,
     onToggle: (Recipe) -> Unit,
     onEdit: (Recipe) -> Unit,
+    onFavorite: (Recipe) -> Unit,
     onCarbs: (Recipe) -> Unit,
     onCalculate: (Recipe) -> Unit,
 ) {
@@ -157,7 +170,16 @@ internal fun RecipeList(
                 onClick = { if (selecting) onToggle(recipe) else onAdd(recipe) },
                 // No delete while a dish is changed: the long press does nothing then.
                 onLongClick = { if (selecting) onToggle(recipe) else if (!editing) onSelect(recipe) },
-                actions = { if (!editing) CardActions(name = recipe.name, onEdit = { onEdit(recipe) }, onCarbs = { onCarbs(recipe) }, onCalculate = { onCalculate(recipe) }) },
+                actions = {
+                    if (!editing) CardActions(
+                        name = recipe.name,
+                        favorite = recipe.favorite,
+                        onEdit = { onEdit(recipe) },
+                        onFavorite = { onFavorite(recipe) },
+                        onCarbs = { onCarbs(recipe) },
+                        onCalculate = { onCalculate(recipe) },
+                    )
+                },
             ) {
                 recipe.photo?.let { photos[it] }?.let {
                     FoodPhoto(bytes = it, size = AapsSpacing.foodThumbnailSize)
@@ -165,6 +187,7 @@ internal fun RecipeList(
                 }
                 CardTexts(
                     name = recipe.name,
+                    favorite = recipe.favorite,
                     detail = joinLines(recipe.items.map { item ->
                         val estimated = item.estimatedCarbs
                         val amount =
@@ -174,6 +197,7 @@ internal fun RecipeList(
                     }),
                     detailLines = 2,
                     extra = nutrition?.let { nutritionText(it, energyUnit) }.orEmpty(),
+                    extraLines = 2,
                 )
                 CardValues(
                     portion = null,
@@ -231,12 +255,35 @@ internal fun SelectableCard(
     }
 }
 
-/** First column of a card: the name on up to 2 lines, and a detail line below. It takes all the free width. */
+/**
+ * First column of a card: the name on up to 2 lines, and the detail lines below. It takes all the free
+ * width. A favorite has a small star in front of its name. The star is only a mark: the menu of the
+ * card changes it.
+ */
 @Composable
-internal fun RowScope.CardTexts(name: String, detail: String, detailLines: Int = 1, extra: String = "") {
+internal fun RowScope.CardTexts(name: String, detail: String, detailLines: Int = 1, extra: String = "", extraLines: Int = 1, favorite: Boolean = false) {
     Column(modifier = Modifier.weight(1f)) {
-        Text(text = name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        listOf(detail to detailLines, extra to 1).forEach { (text, lines) ->
+        val starTint = MaterialTheme.colorScheme.primary
+        val favoriteLabel = stringResource(UiStrings.food_favorite)
+        Text(
+            text = buildAnnotatedString {
+                if (favorite) {
+                    appendInlineContent(FAVORITE_MARK, "★")
+                    append(" ")
+                }
+                append(name)
+            },
+            inlineContent = if (!favorite) emptyMap() else mapOf(
+                // The star is as high as the letters, so it follows the font size of the user.
+                FAVORITE_MARK to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                    Icon(Icons.Filled.Star, contentDescription = favoriteLabel, tint = starTint)
+                }
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        listOf(detail to detailLines, extra to extraLines).forEach { (text, lines) ->
             if (text.isNotEmpty()) Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
@@ -349,16 +396,36 @@ internal fun CardValues(portion: String?, carbs: String, carbsKnown: Boolean = t
 }
 
 /**
- * The buttons of a food, dish or meal card: change it, enter it as carbs only (orange), or open the
- * bolus wizard with it (green). The colours and icons are the ones used for these actions everywhere.
+ * The buttons of a food, dish or meal card: enter it as carbs only (orange), open the bolus wizard
+ * with it (green), and a menu at the end to change it or to mark it as a favorite. The colours and
+ * icons are the ones used for these actions everywhere. The two actions used most stay one tap away;
+ * the menu keeps the card narrow, so the name and the values have room.
  */
 @Composable
-internal fun CardActions(name: String, onEdit: () -> Unit, onCarbs: () -> Unit, onCalculate: () -> Unit) {
+internal fun CardActions(name: String, favorite: Boolean, onEdit: () -> Unit, onFavorite: () -> Unit, onCarbs: () -> Unit, onCalculate: () -> Unit) {
     // Every card has the same buttons: name the item on each, so a screen reader can tell them apart.
-    CardIcon(Icons.Filled.Edit, stringResource(UiStrings.food_book_edit), name, MaterialTheme.colorScheme.onSurfaceVariant, onEdit)
     CardIcon(ElementType.CARBS.icon(), stringResource(InterfacesStrings.carbs), name, ElementType.CARBS.color(), onCarbs)
     CardIcon(ElementType.BOLUS_WIZARD.icon(), stringResource(CoreUiStrings.boluswizard), name, ElementType.BOLUS_WIZARD.color(), onCalculate)
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        CardIcon(Icons.Filled.MoreVert, stringResource(CoreUiStrings.more_options), name, MaterialTheme.colorScheme.onSurfaceVariant) { showMenu = true }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(UiStrings.food_book_edit)) },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                onClick = { showMenu = false; onEdit() }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(if (favorite) UiStrings.food_favorite_remove else UiStrings.food_favorite_add)) },
+                leadingIcon = { Icon(if (favorite) Icons.Filled.StarBorder else Icons.Filled.Star, contentDescription = null) },
+                onClick = { showMenu = false; onFavorite() }
+            )
+        }
+    }
 }
+
+/** The id of the star in front of the name of a favorite, see [CardTexts]. */
+private const val FAVORITE_MARK = "favorite"
 
 @Composable
 private fun CardIcon(icon: ImageVector, label: String, name: String, tint: Color, onClick: () -> Unit) {

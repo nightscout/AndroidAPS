@@ -61,10 +61,19 @@ class FoodBookRepository(
         loaded = true
     }
 
-    /** Adds [recipe], or replaces the recipe with the same id. */
+    /**
+     * Adds [recipe], or replaces the recipe with the same id. A recipe already there keeps its star:
+     * the editor started from an older copy, and only [setRecipeFavorite] changes the star.
+     */
     suspend fun saveRecipe(recipe: Recipe) = change { book ->
+        val favorite = book.recipes.firstOrNull { it.id == recipe.id }?.favorite ?: recipe.favorite
         val others = book.recipes.filterNot { it.id == recipe.id }
-        book.copy(recipes = (others + recipe).sortedBy { it.name.lowercase() })
+        book.copy(recipes = (others + recipe.copy(favorite = favorite)).sortedBy { it.name.lowercase() })
+    }
+
+    /** Marks the dish or meal [id] as a favorite, or removes the mark. */
+    suspend fun setRecipeFavorite(id: String, favorite: Boolean) = change { book ->
+        book.copy(recipes = book.recipes.map { if (it.id == id) it.copy(favorite = favorite) else it })
     }
 
     suspend fun deleteRecipes(ids: Set<String>) = change { book -> book.copy(recipes = book.recipes.filterNot { it.id in ids }) }
@@ -104,7 +113,7 @@ class FoodBookRepository(
     /** Adds what a restore found missing. Nothing already there is changed. */
     suspend fun addRestored(merge: BackupMerge) = change { book ->
         book.copy(
-            recipes = (book.recipes + merge.recipes).sortedBy { it.name.lowercase() },
+            recipes = (book.recipes.map { if (it.id in merge.favoriteRecipes) it.copy(favorite = true) else it } + merge.recipes).sortedBy { it.name.lowercase() },
             eaten = (book.eaten + merge.meals).sortedByDescending { it.timestamp },
             offLinks = book.offLinks + merge.offLinks,
             photos = book.photos + merge.photos,
