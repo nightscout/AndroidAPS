@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.PluginConstraints
@@ -62,7 +63,7 @@ import kotlin.time.Duration.Companion.seconds
 abstract class PumpPluginAbstract protected constructor(
     pluginDescription: PluginDescription,
     ownPreferences: List<NonPreferenceKey> = emptyList(),
-    pumpType: PumpType,
+    pumpType: PumpModel,
     rh: ResourceHelper,
     aapsLogger: AAPSLogger,
     preferences: Preferences,
@@ -104,7 +105,7 @@ abstract class PumpPluginAbstract protected constructor(
     protected var isRefresh = false
     protected val statusRefreshMap: MutableMap<PumpDataRefreshType?, Long?> = mutableMapOf()
 
-    var pumpType: PumpType = PumpType.GENERIC_AAPS
+    var pumpType: PumpModel = PumpType.GENERIC_AAPS
         set(value) {
             field = value
             pumpDescription.fillFor(value)
@@ -323,7 +324,7 @@ abstract class PumpPluginAbstract protected constructor(
         rxBus.send(EventCustomActionsChanged())
     }
 
-    override fun model(): PumpType = pumpType
+    override fun model(): PumpModel = pumpType
     override fun canHandleDST(): Boolean = pumpDriverConfigurationInternal.canHandleDST
 
     protected abstract fun deliverBolus(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult
