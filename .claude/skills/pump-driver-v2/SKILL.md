@@ -166,6 +166,10 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   up by itself: Diaconn kept it for ever on firmware 3.58 ("permanent connection"), and its stop left it open (D1,
   D2). The unpair removes the phone's bond; with no app bonding (iOS) the screen tells the user to forget the pump in
   the Bluetooth settings.
+- **An unpair must work with Bluetooth off.** The Combo asked for its pump object first, and with Bluetooth off that throws.
+  Nothing was deleted then, and the pump was paired again after an app start. Delete what the driver stored in each case,
+  and let the next pairing remove a bond that Android still has. Test it: switch the Bluetooth of the phone off
+  (`svc bluetooth disable`), unpair, `am force-stop` the app and start it again. The pump must still be "not paired".
 - Store the `DeviceId` as the scan gave it, and compare it as it is. Never connect to a MAC address that the pump
   reports in its own protocol: iOS has no MAC addresses.
 - The wizard may talk to the pump directly, not through the queue (acceptance D2).
@@ -504,6 +508,10 @@ The rest can run from the phone over adb:
   A search needs an end time of its own.
 - **A test by hand on the pump: name the exact hour or value.** A connect of the Combo compares only the basal rate of the
   current hour, so a rate changed for another hour showed nothing. Take the menu steps from the manual of the pump.
+- **A failed pairing does not have to come from your change.** The pairing of a Combo was always flaky. Three pairings in a
+  row failed after a change of the unpair, and the next two passed with the same build: the pump had let the phone wait for
+  the data connection until the time limit. Keep the log of a good pairing, compare the failed one with it step by step,
+  and try again before you change code.
 - **A passing scenario may test nothing.** S9 passed for Dana only because it was `@Ignore`d; a fault hook that never
   fired passes too. Look in the log.
 - **A long instrumented run fails late.** Dana's screen tests failed near the end of a 50-minute run and passed 6 of
