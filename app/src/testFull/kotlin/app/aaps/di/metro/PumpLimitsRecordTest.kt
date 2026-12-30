@@ -1,0 +1,185 @@
+package app.aaps.di.metro
+
+import app.aaps.core.data.pump.defs.DoseSettings
+import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.interfaces.pump.Pump
+import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
+import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
+import app.aaps.core.interfaces.pump.defs.fillFor
+import app.aaps.database.persistence.converters.toDb
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Test
+import java.io.File
+import java.lang.reflect.Modifier
+import java.util.zip.CRC32
+
+/**
+ * The limits, steps and stored names of every pump, as `pump-limits.txt` records them.
+ *
+ * The limits decide what the pump is asked to deliver, and the names connect the saved treatments to their pump. The
+ * record keeps both the same while the definitions move into the pump modules.
+ *
+ * A wrong value fails here. When a value has to change, change its line in the record by hand: the test never writes the
+ * record itself, so nobody commits a changed limit without reading it. The values of the build are in the file that the
+ * message names. A pump that is new needs no block here: its module tests it.
+ */
+class PumpLimitsRecordTest {
+
+    private val record: Map<String, String> = blocks(checkNotNull(javaClass.getResource("/pump-limits.txt")).readText())
+
+    @Test
+    fun `every recorded pump keeps its values`() {
+        val differences = record.mapNotNull { (name, expected) ->
+            val actual = PumpType.fromString(name)?.let { block(it) } ?: return@mapNotNull "$name is gone, and saved treatments name it"
+            if (actual == expected) null else "$name\n" + changedLines(expected, actual)
+        }
+
+        if (differences.isNotEmpty()) {
+            val now = File("build/pump-limits.txt").apply { parentFile.mkdirs() }
+            now.writeText(PumpType.entries.joinToString("\n") { "[${it.name}]\n${block(it)}" })
+            assertWithMessage("The values of this build are in ${now.absolutePath}").that(differences.joinToString("\n")).isEmpty()
+        }
+        // An empty record would accept everything.
+        assertThat(record.size).isAtLeast(40)
+    }
+
+    /** A driver can change its description. Without a pump, it has the values of its type, and the type is the recorded one. */
+    @Test
+    fun `every driver starts with the values of its pump`() {
+        val root = testRoot()
+        val drivers = (root.contributedPlugins + root.contributedPumpDriverPlugins).values.filterIsInstance<Pump>()
+        for (driver in drivers) {
+            val name = checkNotNull(driver::class.simpleName)
+            assertWithMessage("$name, description").that(describe(driver.pumpDescription)).isEqualTo(describe(PumpDescription().fillFor(driver.model())))
+        }
+        assertThat(drivers.associate { it::class.simpleName to it.model() }).containsAtLeastEntriesIn(FIRST_MODELS)
+    }
+
+    /** A master sends only the name of its pump. With two pumps of one name, the client works with the limits of the first. */
+    @Test
+    fun `a client finds each pump by its name`() {
+        // The old type of the Insight has the name of the real one, and a client must not take it.
+        for (type in PumpType.entries - PumpType.RECORD_TAGS - PumpType.ACCU_CHEK_INSIGHT_VIRTUAL)
+            assertWithMessage(type.name).that(PumpType.getByDescription(type.description)).isEqualTo(type)
+    }
+
+    /** A value that the record does not show could change unseen. */
+    @Test
+    fun `the record shows every value of a pump description`() {
+        val unseen = PumpDescription::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.filter { field ->
+            val description = PumpDescription().fillFor(PumpType.EQUIL)
+            val before = describe(description)
+            field.isAccessible = true
+            field.set(
+                description,
+                when (val value = field.get(description)) {
+                    is Boolean  -> !value
+                    is Int      -> value + 1
+                    is Double   -> if (value == Double.MAX_VALUE) 1.0 else value + 1.0
+                    is PumpType -> PumpType.DANA_RS
+                    else        -> error("${field.name} has a type that this test does not know")
+                }
+            )
+            describe(description) == before
+        }.map { it.name }
+
+        assertThat(unseen).isEmpty()
+    }
+
+    /** All that the app takes from a pump type. */
+    private fun block(type: PumpType): String = buildString {
+        appendLine("stored: database ${type.toDb().name}, JSON ${Json.encodeToString(PumpType.serializer(), type)}")
+        appendLine("name: \"${type.description}\", a client reads it as ${PumpType.getByDescription(type.description)}")
+        appendLine("maker: ${type.manufacturer()} \"${type.manufacturer().description}\", model \"${type.model()}\"")
+        appendLine("user log: ${type.source.name}")
+        append(describe(PumpDescription().fillFor(type)))
+        appendLine("type, highest basal: ${type.baseBasalMaxValue() ?: "none"}")
+        appendLine("type, temp basal: ${type.pumpTempBasalType() ?: "no kind"}, ${settings(type.tbrSettings())}")
+        appendLine("type, extended bolus: ${settings(type.extendedBolusSettings())}")
+        appendLine("type, bolus steps by amount: ${type.specialBolusSize()?.description ?: "none"}")
+        appendLine("type, basal steps by amount: ${type.baseBasalSpecialSteps()?.description ?: "none"}")
+        appendLine("type, shows the battery level: ${type.supportBatteryLevel}")
+        appendLine("bolus rounding: ${rounding { type.determineCorrectBolusSize(it) }}")
+        appendLine("basal rounding: ${rounding { type.determineCorrectBasalSize(it) }}")
+    }
+
+    private fun settings(settings: DoseSettings?): String =
+        settings?.run { "step $step, dose $minDose to ${limit(maxDose)}, duration step $durationStep, longest $maxDuration" } ?: "none"
+
+    /** The description that the drivers and the app work with. */
+    private fun describe(description: PumpDescription): String = with(description) {
+        val abilities = listOf(
+            "bolus" to isBolusCapable, "extended bolus" to isExtendedBolusCapable, "temp basal" to isTempBasalCapable,
+            "temp basal of 15 min" to tempDurationStep15mAllowed, "temp basal of 30 min" to tempDurationStep30mAllowed,
+            "basal profile" to isSetBasalProfileCapable, "basal rates of 30 min" to is30minBasalRatesCapable, "refill" to isRefillingCapable,
+            "new battery" to isBatteryReplaceable, "daily totals" to supportsTDDs, "daily totals by hand" to needsManualTDDLoad,
+            "own unreachable alert" to hasCustomUnreachableAlertCheck, "patch pump" to isPatchPump, "hardware link" to useHardwareLink
+        )
+        val style = when (tempBasalStyle) {
+            PumpDescription.PERCENT  -> "percent"
+            PumpDescription.ABSOLUTE -> "absolute"
+            else                     -> "style $tempBasalStyle"
+        }
+        buildString {
+            appendLine("pump type: $pumpType")
+            appendLine("yes: ${abilities.filter { it.second }.joinToString { it.first }}")
+            appendLine("no: ${abilities.filterNot { it.second }.joinToString { it.first }}")
+            appendLine("bolus: step $bolusStep")
+            appendLine(
+                "extended bolus: step $extendedBolusStep, dose $extendedBolusMinAmount to ${limit(extendedBolusMaxAmount)}, " +
+                    "duration step $extendedBolusDurationStep, longest $extendedBolusMaxDuration"
+            )
+            appendLine("temp basal: $style, duration step $tempDurationStep, longest $tempMaxDuration")
+            appendLine("temp basal in percent: step $tempPercentStep, highest $maxTempPercent")
+            appendLine("temp basal in U/h: step $tempAbsoluteStep, highest $maxTempAbsolute")
+            appendLine("basal: step $basalStep, $basalMinimumRate to $basalMaximumRate")
+            appendLine("reservoir: shows up to $maxReservoirReading")
+        }
+    }
+
+    private fun limit(value: Double): String = if (value == Double.MAX_VALUE) "no limit" else value.toString()
+
+    /** The amounts near the borders of the steps, and a checksum over each 0.005 up to 50. */
+    private fun rounding(round: (Double) -> Double): String {
+        val checksum = CRC32()
+        for (i in 0..10_000) checksum.update("${round(i / 200.0)};".toByteArray())
+        return AMOUNTS.joinToString(" ") { "$it>${round(it)}" } + ", up to 50 checksum ${checksum.value}"
+    }
+
+    private fun blocks(text: String): Map<String, String> =
+        text.replace("\r\n", "\n").split(Regex("(?m)^\\[")).drop(1).associate { it.substringBefore("]\n") to it.substringAfter("]\n").trimEnd() + "\n" }
+
+    private fun changedLines(expected: String, actual: String): String {
+        val old = expected.lines()
+        val new = actual.lines()
+        return ((old - new.toSet()).map { "  record: $it" } + (new - old.toSet()).map { "  now:    $it" }).joinToString("\n")
+    }
+
+    private companion object {
+
+        val AMOUNTS = listOf(0.0, 0.004, 0.01, 0.024, 0.026, 0.07, 0.12, 0.33, 0.98, 1.0, 1.03, 1.99, 2.0, 2.07, 4.98, 5.0, 5.13, 9.98, 10.0, 10.26, 14.98, 15.0, 15.3, 24.9, 30.07, 36.0, 60.0)
+
+        /** What each driver takes its pump for until it knows better. */
+        val FIRST_MODELS: Map<String?, PumpType> = mapOf(
+            "CarelevoPumpPlugin" to PumpType.CAREMEDI_CARELEVO,
+            "ComboV2Plugin" to PumpType.ACCU_CHEK_COMBO,
+            "DanaRKoreanPlugin" to PumpType.DANA_R_KOREAN,
+            "DanaRPlugin" to PumpType.DANA_R,
+            "DanaRSPlugin" to PumpType.DANA_RS,
+            "DanaRv2Plugin" to PumpType.DANA_RV2,
+            "DiaconnG8Plugin" to PumpType.DIACONN_G8,
+            "EopatchPumpPlugin" to PumpType.EOFLOW_EOPATCH2,
+            "EquilPumpPlugin" to PumpType.EQUIL,
+            "InsightPlugin" to PumpType.ACCU_CHEK_INSIGHT,
+            "MedtronicPumpPlugin" to PumpType.MEDTRONIC_522_722,
+            "MedtrumPlugin" to PumpType.MEDTRUM_UNTESTED,
+            "O5PumpPlugin" to PumpType.OMNIPOD_5,
+            "OmnipodDashPumpPlugin" to PumpType.OMNIPOD_DASH,
+            "OmnipodErosPumpPlugin" to PumpType.OMNIPOD_EROS,
+            "VirtualPumpPlugin" to PumpType.GENERIC_AAPS
+        )
+    }
+}

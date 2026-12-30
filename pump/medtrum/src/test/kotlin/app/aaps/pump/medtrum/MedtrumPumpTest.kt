@@ -11,6 +11,7 @@ import app.aaps.pump.medtrum.code.ConnectionState
 import app.aaps.pump.medtrum.comm.enums.BasalType
 import app.aaps.pump.medtrum.comm.enums.ModelType
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.anyOrNull
@@ -24,6 +25,13 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 class MedtrumPumpTest : MedtrumTestBase() {
+
+    /** The type decides the limits: 25 U/h and 200 U, or 30 U/h and 300 U. */
+    @Test fun theReportedModelDecidesThePumpType() {
+        val types = mapOf(80 to PumpType.MEDTRUM_NANO, 88 to PumpType.MEDTRUM_NANO, 98 to PumpType.MEDTRUM_300U)
+        for (deviceType in -1..120)
+            assertWithMessage("device type $deviceType").that(medtrumPump.pumpType(ModelType.fromValue(deviceType))).isEqualTo(types[deviceType] ?: PumpType.MEDTRUM_UNTESTED)
+    }
 
     @Test fun buildMedtrumProfileArrayGivenProfileWhenValuesSetThenReturnCorrectByteArray() {
         // Inputs

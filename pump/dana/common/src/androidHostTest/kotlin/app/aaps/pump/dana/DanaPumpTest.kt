@@ -5,6 +5,7 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -38,6 +39,27 @@ class DanaPumpTest : TestBaseWithProfile() {
     fun detectDanaRS() {
         sut.hwModel = 0x05
         assertThat(sut.modelFriendlyName()).contains("DanaRS")
+    }
+
+    /** The type decides the limits. The pump reports its hardware model, and for 0x03 the protocol tells the DanaR from the DanaRv2. */
+    @Test
+    fun theReportedModelDecidesThePumpType() {
+        val types = mapOf(
+            0x01 to PumpType.DANA_R_KOREAN, 0x05 to PumpType.DANA_RS, 0x06 to PumpType.DANA_RS_KOREAN, 0x07 to PumpType.DANA_I, 0x09 to PumpType.DANA_I,
+            0x0A to PumpType.DANA_I, 0x0B to PumpType.DANA_I2, 0x0C to PumpType.DANA_I2,
+            // Not read yet, and models that nobody has seen.
+            0x00 to PumpType.DANA_RS, 0x02 to PumpType.DANA_RS, 0x04 to PumpType.DANA_RS, 0x08 to PumpType.DANA_RS, 0x0D to PumpType.DANA_RS
+        )
+        for ((model, type) in types) {
+            sut.hwModel = model
+            assertWithMessage("model $model").that(sut.pumpType()).isEqualTo(type)
+        }
+
+        sut.hwModel = 0x03
+        for ((protocol, type) in mapOf(0x00 to PumpType.DANA_R, 0x01 to PumpType.DANA_R, 0x02 to PumpType.DANA_RV2, 0x03 to PumpType.DANA_R)) {
+            sut.protocol = protocol
+            assertWithMessage("protocol $protocol").that(sut.pumpType()).isEqualTo(type)
+        }
     }
 
     /** The next read reads all again, and the records of a read that runs now still belong to this pump. */
