@@ -16,7 +16,8 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T.Companion.msecs
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -130,6 +131,9 @@ import java.util.function.Supplier
 import kotlin.math.roundToInt
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
+/** The name of this driver in the user log. */
+internal val OmnipodErosLogSource = DriverLogSource("OmnipodEros")
+
 /**
  * Created by andy on 23.04.18.
  *
@@ -178,6 +182,8 @@ class OmnipodErosPumpPlugin(
     ownPreferences = ErosBooleanPreferenceKey.entries + ErosLongNonPreferenceKey.entries + ErosStringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, RileyLinkPumpDevice, OmnipodEros, OwnDatabasePlugin, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(OmnipodErosLogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 
@@ -376,7 +382,7 @@ class OmnipodErosPumpPlugin(
             }
         } else if (!podStateManager.isTempBasalRunning && tempBasal != null) {
             aapsLogger.warn(LTag.PUMP, "Removing AAPS TBR that actually hadn't succeeded")
-            runBlocking { pumpSync.invalidateTemporaryBasal(tempBasal.id, Sources.OmnipodEros, tempBasal.timestamp) }
+            runBlocking { pumpSync.invalidateTemporaryBasal(tempBasal.id, OmnipodErosLogSource, tempBasal.timestamp) }
         }
 
         notificationManager.dismiss(NotificationId.OMNIPOD_TBR_ALERTS)

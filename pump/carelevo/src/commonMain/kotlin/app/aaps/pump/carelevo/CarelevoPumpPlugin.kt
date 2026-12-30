@@ -5,6 +5,8 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.appInitializedFlow
@@ -101,6 +103,9 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
+/** The name of this driver in the user log. */
+internal val CarelevoLogSource = DriverLogSource("Carelevo")
+
 // Registered as a pump plugin in CarelevoRegistration, which each platform includes once it has the Carelevo ports.
 @SingleIn(AppScope::class)
 @Inject
@@ -146,6 +151,8 @@ class CarelevoPumpPlugin(
     ownPreferences = CarelevoBooleanPreferenceKey.entries + CarelevoIntPreferenceKey.entries + CarelevoStringNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(CarelevoLogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 

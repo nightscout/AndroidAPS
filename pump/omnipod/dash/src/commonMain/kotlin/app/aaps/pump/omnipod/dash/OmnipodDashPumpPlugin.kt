@@ -9,6 +9,8 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
@@ -137,6 +139,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
+/** The name of this driver in the user log. */
+internal val OmnipodDashLogSource = DriverLogSource("OmnipodDash")
+
 @SingleIn(AppScope::class)
 @Inject
 class OmnipodDashPumpPlugin(
@@ -177,6 +182,8 @@ class OmnipodDashPumpPlugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ),
     Pump, OmnipodDash, OwnDatabasePlugin, PluginConstraints, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(OmnipodDashLogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 

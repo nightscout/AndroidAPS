@@ -83,7 +83,6 @@ fun AdaptivePasswordPreferenceItem(
     )
 
     if (showDialog) {
-        val dontMatchMsg = stringResource(if (isPin) CoreUiStrings.pin_dont_match else CoreUiStrings.passwords_dont_match)
         val setMsg = stringResource(if (isPin) CoreUiStrings.pin_set else CoreUiStrings.password_set)
         val clearedMsg = stringResource(if (isPin) CoreUiStrings.pin_cleared else CoreUiStrings.password_cleared)
         val notChangedMsg = stringResource(if (isPin) CoreUiStrings.pin_not_changed else CoreUiStrings.password_not_changed)
@@ -91,14 +90,10 @@ fun AdaptivePasswordPreferenceItem(
         SetPasswordDialog(
             title = stringResource(effectiveTitle),
             pinInput = isPin,
-            onConfirm = { password1, password2 ->
+            onConfirm = { password ->
                 when {
-                    password1 != password2 -> {
-                        onShowMessage(dontMatchMsg)
-                    }
-
-                    password1.isNotEmpty() -> {
-                        preferences.put(stringKey, if (stringKey.isHashed) hashPassword(password1) else password1)
+                    password.isNotEmpty() -> {
+                        preferences.put(stringKey, if (stringKey.isHashed) hashPassword(password) else password)
                         onShowMessage(setMsg)
                         hasValue = true
                         showDialog = false

@@ -12,7 +12,6 @@ import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -39,6 +38,7 @@ import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.tickerFlow
+import app.aaps.pump.diaconn.DiaconnG8LogSource
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.di.DiaconnCentral
@@ -164,7 +164,7 @@ class DiaconnOverviewViewModel(
      * Bluetooth settings. The queue closes the link it has open to the pump.
      */
     fun performUnpair() {
-        uel.log(Action.CLEAR_PAIRING_KEYS, Sources.DiaconnG8)
+        uel.log(Action.CLEAR_PAIRING_KEYS, DiaconnG8LogSource)
         val address = preferences.get(DiaconnStringNonKey.Address)
         preferences.remove(DiaconnStringNonKey.Address)
         preferences.remove(DiaconnStringNonKey.Name)

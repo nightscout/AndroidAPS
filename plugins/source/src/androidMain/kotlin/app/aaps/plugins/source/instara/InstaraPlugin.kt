@@ -11,7 +11,8 @@ import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -54,6 +55,9 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/** The name of this source in the user log. */
+internal val InstaraLogSource = DriverLogSource("Instara")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(540)
 @SingleIn(AppScope::class)
@@ -82,6 +86,8 @@ class InstaraPlugin(
     ownPreferences = InstaraBooleanKey.entries + InstaraStringKey.entries,
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(InstaraLogSource)
 
     override val appPackages: List<String>
         get() = cgmAppCatalog.apps.packagesOf(CgmApps.INSTARA)
@@ -376,7 +382,7 @@ class InstaraPlugin(
                 }
 
                 // Upstream changed this to suspend; call directly and catch exceptions.
-                persistenceLayer.insertCgmSourceData(Sources.Instara, glucoseValues, emptyList(), sensorStartTime)
+                persistenceLayer.insertCgmSourceData(InstaraLogSource, glucoseValues, emptyList(), sensorStartTime)
 
                 // Persist latest-device-only meta JSON if we saw a valid mark seed.
                 if (latestDevicePrefix != null && latestDeviceStartWithMark != null && latestDeviceMark != null) {

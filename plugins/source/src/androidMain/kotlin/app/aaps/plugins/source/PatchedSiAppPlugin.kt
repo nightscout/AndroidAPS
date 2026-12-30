@@ -9,7 +9,8 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -46,6 +47,9 @@ import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
 
+/** The name of this source in the user log. */
+internal val SiBionicLogSource = DriverLogSource("SiBionic")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(510)
 @SingleIn(AppScope::class)
@@ -72,6 +76,8 @@ class PatchedSiAppPlugin(
     ownPreferences = emptyList(),
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(SiBionicLogSource)
 
     /** The SIBIONICS apps (GS1, GS3). A patched app may have its own package, which AAPS does not know. */
     override val appPackages: List<String>
@@ -134,7 +140,7 @@ class PatchedSiAppPlugin(
                             }
                         }
                         try {
-                            persistenceLayer.insertCgmSourceData(Sources.SiBionic, glucoseValues, emptyList(), null)
+                            persistenceLayer.insertCgmSourceData(SiBionicLogSource, glucoseValues, emptyList(), null)
                         } catch (e: CancellationException) {
                             // The inbox puts this data back for the next run.
                             throw e

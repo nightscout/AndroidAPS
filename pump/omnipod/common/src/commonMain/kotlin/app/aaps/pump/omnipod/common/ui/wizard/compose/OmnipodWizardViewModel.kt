@@ -7,7 +7,7 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
@@ -211,8 +211,8 @@ abstract class OmnipodWizardViewModel(
     /** Resolved during init: true if no PS exists at activation time. */
     private val _needsProfileGate = MutableStateFlow(false)
 
-    /** Source identifier for the user-entry log, set by concrete VMs (e.g. Sources.OmnipodEros). */
-    protected abstract val pumpSource: Sources
+    /** The name of the driver in the user log. Each driver has its own. */
+    protected abstract val pumpSource: LogSource
 
     /** Fallback insulin config used when creating a PS via the gate. Concrete VMs return their first available insulin. */
     protected fun fallbackICfg(): ICfg? = insulinManager.insulins.firstOrNull()

@@ -92,7 +92,7 @@ class AppDatabaseIosTest {
                 UserEntry(
                     timestamp = 10_000L,
                     action = UserEntry.Action.BOLUS,
-                    source = UserEntry.Sources.Automation,
+                    source = "Automation",
                     note = "from ios",
                     values = listOf(ValueWithUnit.Insulin(1.5))
                 )
