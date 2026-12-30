@@ -60,6 +60,9 @@ class PodEmulator(
     /** The pod keeps no key from the next pairing. */
     private var nextPairingKeyLost = false
 
+    /** The pod takes the next session request, but its answer does not arrive. */
+    private var nextSessionAnswerLost = false
+
     // ---- Test hooks ----------------------------------------------------------------------------------------------
 
     fun loseCommand(command: EmulatedCommand): Boolean = lock.withLock {
@@ -163,6 +166,15 @@ class PodEmulator(
     }
 
     /**
+     * The pod takes the next session request, but its answer does not arrive. The controller then does not know that the
+     * pod has a new session number.
+     */
+    fun loseNextSessionAnswer(): Boolean = lock.withLock {
+        nextSessionAnswerLost = true
+        true
+    }
+
+    /**
      * Makes the activation of this pod too late, as if it woke up [minutes] minutes ago and was not used. See
      * [exceedActivationTime]. Returns false for a pod that runs, has a fault or is deactivated.
      */
@@ -181,6 +193,7 @@ class PodEmulator(
         lostAnswers.clear()
         nextBolusFaultAtPulses = null
         nextPairingKeyLost = false
+        nextSessionAnswerLost = false
     }
 
     fun snapshot(linkUp: Boolean): EmulatedPumpState = lock.withLock {
@@ -216,9 +229,31 @@ class PodEmulator(
             return@withLock
         }
         state.ltk = ltk
+        state.sessionNumber = 0
         state.pairedPodId = podId?.toInt()
         state.pairedControllerId = controllerId?.toInt()
     }
+
+    /**
+     * A session request with the session number [number]. The pod takes it only when the number is higher than the last one
+     * it took. Returns false when the pod refuses it: [PodSide] then answers with the last number the pod took.
+     *
+     * As real pods that a phone and a watch used in turn (public reports in pull request 2545 of LoopKit Loop, November
+     * 2026): Dash pods (firmware 4.10.0 and 11.7.0) and an Omnipod 5 pod (firmware 12.0.2). The Omnipod 5 pod got 167,
+     * answered with 169, and took the commands after that on the same link. A Dash pod also refused a number that was equal
+     * to its last one.
+     *
+     * UNVERIFIED: that a pod also keeps the number of a session that did not start, for example because its answer was
+     * lost (see [loseNextSessionAnswer]).
+     */
+    internal fun takeSessionNumber(number: Long): Boolean = lock.withLock {
+        if (number <= state.sessionNumber) return@withLock false
+        state.sessionNumber = number
+        true
+    }
+
+    /** True once after [loseNextSessionAnswer]. */
+    internal fun sessionAnswerLost(): Boolean = lock.withLock { nextSessionAnswerLost.also { nextSessionAnswerLost = false } }
 
     // ---- Commands ------------------------------------------------------------------------------------------------
 
