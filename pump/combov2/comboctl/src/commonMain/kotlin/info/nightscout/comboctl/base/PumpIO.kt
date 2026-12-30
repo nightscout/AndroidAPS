@@ -406,10 +406,10 @@ class PumpIO(
                     // thrown by the callback.
                     val pin = onPairingPIN(bluetoothDevice.address, previousPINAttemptFailed)
 
-                    logger(LogLevel.DEBUG) { "Provided PIN: $pin" }
+                    // The PIN and the key made from it stay out of the log, because users share their logs
+                    logger(LogLevel.DEBUG) { "Got a PIN" }
 
                     val weakCipher = Cipher(generateWeakKeyFromPIN(pin))
-                    logger(LogLevel.DEBUG) { "Generated weak cipher key ${weakCipher.key.toHexString()} out of pairing PIN" }
 
                     if (keyResponsePacket.verifyAuthentication(weakCipher)) {
                         logger(LogLevel.DEBUG) { "KEY_RESPONSE packet verified" }
