@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
@@ -121,6 +120,10 @@ class DataHandlerWear(
         }
     )
 
+    /** Removes the bolus progress notification after the last message of a bolus, and never the one of the next bolus. */
+    private val bolusProgressDismissal = BolusProgressDismissal(dataStoreScope, BOLUS_PROGRESS_SHOWN_AFTER_END) {
+        NotificationManagerCompat.from(context).cancel(DataLayerListenerServiceWear.BOLUS_PROGRESS_NOTIF_ID)
+    }
 
     init {
         setupBus()
@@ -432,6 +435,9 @@ class DataHandlerWear(
     }
 
     private fun handleBolusProgress(bolusProgress: EventData.BolusProgress) {
+        // First of all, before the notification is made and shown: this ends the wait of the bolus before this one,
+        // so that wait cannot remove the notification of this bolus. The last message of a bolus (100 %) starts the wait.
+        val startsBolus = bolusProgressDismissal.onMessage(last = bolusProgress.percent == 100)
         // The vibration comes from the channel (see createBolusProgressChannels)
         val vibrate = sp.getBoolean("vibrateOnBolus", true)
 
@@ -450,14 +456,13 @@ class DataHandlerWear(
                 .setSubText(context.getString(R.string.press_to_cancel))
                 .setContentIntent(cancelPendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setOnlyAlertOnce(true)
+                // One alert for each bolus. The first message of a bolus alerts also when the notification of the
+                // bolus before it is still there.
+                .setOnlyAlertOnce(!startsBolus)
                 .addAction(R.drawable.ic_cancel, context.getString(R.string.cancel_bolus), cancelPendingIntent)
         val notificationManager = NotificationManagerCompat.from(context)
         notificationManager.notify(DataLayerListenerServiceWear.BOLUS_PROGRESS_NOTIF_ID, notificationBuilder.build())
         notificationManager.cancel(DataLayerListenerServiceWear.CONFIRM_NOTIF_ID) // multiple watch setup
-        if (bolusProgress.percent == 100) {
-            scheduleDismissBolusProgress(5)
-        }
     }
 
     private fun createBolusProgressChannels() {
@@ -522,14 +527,6 @@ class DataHandlerWear(
         val mNotificationManager = context.getSystemService(WearableListenerService.NOTIFICATION_SERVICE) as NotificationManager
         // mId allows you to update the notification later on.
         mNotificationManager.notify(DataLayerListenerServiceWear.CHANGE_NOTIF_ID, builder.build())
-    }
-
-    @Suppress("SameParameterValue")
-    private fun scheduleDismissBolusProgress(seconds: Int) {
-        Thread {
-            SystemClock.sleep(seconds * 1000L)
-            NotificationManagerCompat.from(context).cancel(DataLayerListenerServiceWear.BOLUS_PROGRESS_NOTIF_ID)
-        }.start()
     }
 
     /**
