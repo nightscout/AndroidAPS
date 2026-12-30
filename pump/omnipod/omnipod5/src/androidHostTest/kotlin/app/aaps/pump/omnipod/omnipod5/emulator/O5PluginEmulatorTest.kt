@@ -246,6 +246,31 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         assertThat(records).hasSize(1)
     }
 
+    /**
+     * As the test before, but the first contact is a new basal profile: the pod refuses its first command with the fault. The
+     * status read after it writes the record. A refused suspend must not make a record that starts now.
+     */
+    @Test
+    fun `the no delivery record of a fault found by a profile change starts when the pod stopped`() = runBlocking<Unit> {
+        activate()
+        val records = keepTheNoDeliveryRecords()
+        assertThat(pod.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        podTime.addAndGet(MINUTES_WITHOUT_CONTACT * MINUTE_MS)
+        podState.podState.lastStatusResponseReceived = System.currentTimeMillis() - (MINUTES_WITHOUT_CONTACT + 5) * MINUTE_MS
+
+        val before = System.currentTimeMillis()
+        val result = plugin.setNewBasalProfile(oneUnitAnHour())
+        val after = System.currentTimeMillis()
+        plugin.getPumpStatus("test")
+
+        assertThat(result.success).isFalse()
+        assertThat(podState.alarmType).isEqualTo(AlarmType.ALARM_OCCLUDED)
+        assertThat(podState.pendingDoseCommand == null).isTrue()
+        val offset = (MINUTES_WITHOUT_CONTACT - 1) * MINUTE_MS
+        assertThat(records).hasSize(1)
+        assertThat(records.single()).isIn(Range.closed(before - offset, after - offset))
+    }
+
     /** The pod does not say when it stopped, so the record starts when AAPS sees the fault, and never before. */
     @Test
     fun `the no delivery record of a pod that reset starts when AAPS sees the fault`() = runBlocking<Unit> {
