@@ -515,6 +515,12 @@ class OmnipodDashPumpPlugin(
         null
     }
 
+    /** Why the pod stopped a bolus. After a reset also that the amount AAPS counts can be more than the pod gave. */
+    private fun stoppedBolusText(): String = listOfNotNull(
+        podFaultText(),
+        if (podStateManager.countersReset) rh.gs(OmnipodCommonStrings.omnipod_common_bolus_counted_in_full) else null
+    ).joinToString("\n")
+
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         if (!podStateManager.isActivationCompleted) {
             // Pod not activated yet — deferred, not an actual write. enacted=false => no PROFILE_SET_OK.
@@ -941,11 +947,12 @@ class OmnipodDashPumpPlugin(
                     }
                 }
                 // A pod in alarm that gave less than asked stopped the bolus on its own. What it gave is counted, but
-                // the bolus is not a success. A bolus given in full before the alarm still is.
-                val podStoppedBolus = podStateManager.isPodKaput &&
+                // the bolus is not a success. A bolus given in full before the alarm still is. After a reset the pod does
+                // not say what it gave.
+                val podStoppedBolus = podStateManager.countersReset || podStateManager.isPodKaput &&
                     deliveredBolusAmount < requestedBolusAmount - PodConstants.POD_PULSE_BOLUS_UNITS / 2
                 pumpEnactResultProvider().success(!podStoppedBolus).enacted(true).bolusDelivered(deliveredBolusAmount).also {
-                    if (podStoppedBolus) it.comment(podFaultText() ?: "")
+                    if (podStoppedBolus) it.comment(stoppedBolusText())
                 }
             } catch (error: Exception) {
                 rethrowIfCancelled(error)
@@ -1827,6 +1834,9 @@ class OmnipodDashPumpPlugin(
             podStateManager.activeCommand?.sendError = e
             aapsLogger.error(LTag.PUMP, "Error executing command", e)
         }
+        // Only the answer to this command can have changed the pod status here. A later answer cannot tell any more whether
+        // a pod that reset took the command.
+        if (podStateManager.isPodKaput) podStateManager.activeCommand?.answeredWithFault = true
         // No check for an open command here: the command made one just before, so a missing one is an error.
         history.updateFromState(podStateManager)
         var denied = false
