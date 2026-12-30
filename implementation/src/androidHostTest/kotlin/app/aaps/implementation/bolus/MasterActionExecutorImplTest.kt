@@ -799,6 +799,18 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         assertThat(result).isInstanceOf(MasterActionExecutor.PrepareResult.Error::class.java)
         // The constraint message, not "no insulin required": the calculation did ask for insulin.
         assertThat((result as MasterActionExecutor.PrepareResult.Error).message).contains("Cannot deliver 2.00")
+        // A limit is a real refusal: an action that comes next must not run as if all was well.
+        assertThat(result.nothingToDeliver).isFalse()
+    }
+
+    @Test
+    fun prepareWizard_noInsulinAndNoCarbs_isNothingToDeliver() = runTest {
+        val result = preparedManualWizard(calculated = 0.0, afterConstraints = 0.0, carbs = 0)
+
+        // The calculation worked and found nothing to give: a normal result, so the caller can go on.
+        assertThat(result).isInstanceOf(MasterActionExecutor.PrepareResult.Error::class.java)
+        assertThat((result as MasterActionExecutor.PrepareResult.Error).nothingToDeliver).isTrue()
+        verify(commandQueue, never()).bolus(anyOrNull())
     }
 
     // A record-only dose is kept as typed, so the confirmation shows all of it, not the 1.3 U of a 0.1 U pump.
@@ -1684,6 +1696,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         // The guard is the SAME two lines in prepareWizard, so this covers the manual-wizard path too.
         assertThat(result).isInstanceOf(MasterActionExecutor.PrepareResult.Error::class.java)
         assertThat((result as MasterActionExecutor.PrepareResult.Error).message).isEqualTo("No insulin required")
+        assertThat(result.nothingToDeliver).isTrue()
         // Nothing parked → a confirm of the wizard timestamp finds no pending dose (no phantom delivery).
         verify(commandQueue, never()).bolus(anyOrNull())
     }
