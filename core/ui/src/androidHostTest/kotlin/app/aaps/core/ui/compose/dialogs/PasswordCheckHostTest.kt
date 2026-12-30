@@ -3,6 +3,7 @@ package app.aaps.core.ui.compose.dialogs
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -83,6 +84,21 @@ class PasswordCheckHostTest {
         compose.waitForIdle()
 
         assertThat(entered).isEqualTo("secret")
+    }
+
+    /** The prompt stays open after a wrong password, with the text the user typed and the reason below it. */
+    @Test
+    fun queryRequest_refusedPassword_keepsTheTextAndShowsWhy() {
+        val request = PasswordRequest.Query(label = TextRef.Literal("Enter password"), pinInput = false, onConfirm = {}, onCancel = {})
+        passwordCheck.publish(request)
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("secret")
+
+        passwordCheck.publish(request.copy(error = TextRef.Literal("Wrong password")))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Wrong password").assertIsDisplayed()
+        compose.onNodeWithText(okLabel).assertIsEnabled()
     }
 
     @Test

@@ -29,6 +29,7 @@ fun PasswordCheckHost(passwordCheck: PasswordCheck) {
             QueryPasswordDialog(
                 title = stringResource(current.label),
                 pinInput = current.pinInput,
+                errorMessage = current.error?.let { stringResource(it) },
                 onConfirm = current.onConfirm,
                 onCancel = current.onCancel
             )

@@ -35,6 +35,8 @@ import app.aaps.wear.data.ComplicationData as ComplicationStore
  * Without data from the phone for some time the line is empty: what the loop does is not known then.
  *
  * The phone formats the texts (`InsulinNowProvider`). From an older phone there are none: then the slot is empty.
+ * It is empty too while the watch shows its own sensor reading and the phone is away (direct to watch): the texts
+ * are taken out then, see `WatchDirectReadings.withoutOldPhoneValues`.
  *
  * The line is a centred picture ([InsulinNowRenderer]), with the SMB in the insulin colour as on the phone. It
  * is made for the overview face, in the size of its slot, so it is HIDDEN in the manifest: only that face names
@@ -69,11 +71,12 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
     }
 
     /** The line as a centred picture, with the SMB in its own colour. */
-    private fun pictureData(status: EventData.Status, complicationPendingIntent: PendingIntent): ComplicationData? {
+    private fun pictureData(status: EventData.Status, complicationPendingIntent: PendingIntent): ComplicationData {
         val stopped = stoppedMode(status.loopMode)
         val (line, description) = when {
             stopped != null                  -> stoppedLine(stopped, status)
-            status.insulinRateText.isEmpty() -> return null
+            // An empty picture, not null: null keeps the picture the face has, and that is the line that is over
+            status.insulinRateText.isEmpty() -> return emptyPicture(complicationPendingIntent)
             else                             -> runningLine(status)
         }
         val bitmap = InsulinNowRenderer.render(resources.displayMetrics.widthPixels, line)
@@ -129,10 +132,11 @@ class InsulinNowComplication : ModernBaseComplicationProviderService() {
         data: ComplicationStore,
         complicationPendingIntent: PendingIntent
     ): ComplicationData? =
-        // A picture with nothing in it: a face shows a slot without data in its own way, or keeps the last picture
-        if (type == ComplicationType.SMALL_IMAGE)
-            picture(InsulinNowRenderer.empty(resources.displayMetrics.widthPixels), ComplicationText.EMPTY, complicationPendingIntent)
-        else null
+        if (type == ComplicationType.SMALL_IMAGE) emptyPicture(complicationPendingIntent) else null
+
+    /** A picture with nothing in it: a face shows a slot without data in its own way, or keeps the last picture */
+    private fun emptyPicture(complicationPendingIntent: PendingIntent): ComplicationData =
+        picture(InsulinNowRenderer.empty(resources.displayMetrics.widthPixels), ComplicationText.EMPTY, complicationPendingIntent)
 
     /** The temp basal and, if there is one, the SMB of the last loop run: "0% +0.40 U" */
     private fun fullLine(status: EventData.Status): String =

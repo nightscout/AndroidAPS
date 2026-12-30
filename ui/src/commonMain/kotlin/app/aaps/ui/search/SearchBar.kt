@@ -116,7 +116,7 @@ fun M3SearchBar(
                 color = MaterialTheme.colorScheme.onSurface
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
             onKeyboardAction = { keyboardController?.hide() },
             interactionSource = interactionSource,
             decorator = TextFieldDefaults.decorator(
