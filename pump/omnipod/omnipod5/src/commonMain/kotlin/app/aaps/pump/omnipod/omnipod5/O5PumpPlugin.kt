@@ -365,6 +365,7 @@ class O5PumpPlugin(
      */
     fun removeDiscardedPod() {
         val podSerial = serialNumber()
+        val stoppedAt = podStateManager.deliveryStoppedAt
         bleManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
@@ -372,7 +373,7 @@ class O5PumpPlugin(
         syncPumpFlows()
         pluginScope.launch {
             try {
-                recordNoDelivery(pumpSync.expectedPumpState(), podSerial)
+                recordNoDelivery(pumpSync.expectedPumpState(), podSerial, stoppedAt)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -386,17 +387,27 @@ class O5PumpPlugin(
      * lifetime, unless one is already running. A zero temp basal of another type (for example a
      * 30 minute one from the loop) is replaced, because it would end while the pod still delivers
      * nothing.
+     *
+     * The record of a pod with a fault starts when the pod stopped. That can be long before AAPS sees the fault, and AAPS
+     * would count insulin that was not given. AAPS ends the temp basal that ran at that time itself.
+     *
+     * @param stoppedAt when the pod stopped, null for now. A caller that resets the pod state reads it before the reset.
      */
-    private suspend fun recordNoDelivery(expectedState: PumpSync.PumpState, pumpSerial: String) {
+    private suspend fun recordNoDelivery(expectedState: PumpSync.PumpState, pumpSerial: String, stoppedAt: Long? = podStateManager.deliveryStoppedAt) {
         val tbr = expectedState.temporaryBasal
-        if (tbr != null && tbr.rate == 0.0 && tbr.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND) return
-        aapsLogger.info(LTag.PUMP, "O5 recording zero delivery temp basal, serial=$pumpSerial")
-        syncZeroTempBasal(pumpSerial)
+        val alreadyRecorded = tbr != null && tbr.rate == 0.0 && tbr.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND
+        if (!alreadyRecorded) aapsLogger.info(LTag.PUMP, "O5 recording zero delivery temp basal, serial=$pumpSerial, pod stopped at $stoppedAt")
+        val recorded = alreadyRecorded || syncZeroTempBasal(pumpSerial, stoppedAt ?: nowMillis())
+        // Used once: see the KDoc of deliveryStoppedAt.
+        if (recorded && podStateManager.deliveryStoppedAt != null) podStateManager.deliveryStoppedAt = null
     }
 
-    /** @param now the start of the record. A suspend that is confirmed late gives the time it was sent. */
-    private suspend fun syncZeroTempBasal(pumpSerial: String, now: Long = nowMillis()) {
-        pumpSync.syncTemporaryBasalWithPumpId(
+    /**
+     * @param now the start of the record. A suspend that is confirmed late gives the time it was sent.
+     * @return true when AAPS has a new record
+     */
+    private suspend fun syncZeroTempBasal(pumpSerial: String, now: Long): Boolean {
+        val recorded = pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = now,
             rate = PumpRate(0.0),
             duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
@@ -407,10 +418,11 @@ class O5PumpPlugin(
             pumpSerial = pumpSerial
         )
         // With no pod the record is for AAPS only. In the pod state it would be taken as a temp basal of the next pod.
-        if (podStateManager.podId == null) return
+        if (podStateManager.podId == null) return recorded
         podStateManager.activeTempBasalStartTime = now
         podStateManager.activeTempBasalRate = 0.0
         podStateManager.activeTempBasalDurationMinutes = PodConstants.MAX_POD_LIFETIME.inWholeMinutes.toShort()
+        return recorded
     }
 
     /**
@@ -2118,6 +2130,7 @@ class O5PumpPlugin(
                 aapsLogger.info(LTag.PUMP, "O5 the pod answered the deactivation with its alarm status: it is deactivated")
             }
             val podSerial = serialNumber()
+            val stoppedAt = podStateManager.deliveryStoppedAt
             bleManager.removeBond()
             podStateManager.reset()
             runBlocking { history.recordSuccess(OmnipodCommandType.DEACTIVATE_POD) }
@@ -2125,7 +2138,7 @@ class O5PumpPlugin(
             // What the overview shows of the pod (the reservoir, the last bolus) goes with the pod.
             syncPumpFlows()
             try {
-                runBlocking { recordNoDelivery(pumpSync.expectedPumpState(), podSerial) }
+                runBlocking { recordNoDelivery(pumpSync.expectedPumpState(), podSerial, stoppedAt) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

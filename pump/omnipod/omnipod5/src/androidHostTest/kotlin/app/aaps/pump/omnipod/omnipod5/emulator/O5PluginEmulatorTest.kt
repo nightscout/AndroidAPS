@@ -16,6 +16,7 @@ import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.OmnipodCommonStringsValues
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
@@ -32,13 +33,15 @@ import app.aaps.pump.omnipod.omnipod5.TestO5Clock
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
-import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.PersistedO5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.di.O5EmulatedPod
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
+import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
+import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
@@ -90,7 +93,7 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
 
     private lateinit var emulator: PodEmulator
     private lateinit var pod: PodEmulatorPeripheral
-    private lateinit var podState: InMemoryO5PodStateManager
+    private lateinit var podState: PersistedO5PodStateManager
     private lateinit var plugin: O5PumpPlugin
 
     @BeforeEach
@@ -119,7 +122,12 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         }
         val central = O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
         pod = central.devices.single() as PodEmulatorPeripheral
-        podState = InMemoryO5PodStateManager()
+        // The pod state of the app, with its stored text in memory
+        var stored = ""
+        whenever(preferences.get(O5StringNonPreferenceKey.PodState)).thenAnswer { stored }
+        whenever(preferences.getIfExists(O5StringNonPreferenceKey.PodState)).thenAnswer { stored }
+        doAnswer { stored = it.getArgument(1); null }.whenever(preferences).put(eq(O5StringNonPreferenceKey.PodState), any<String>())
+        podState = PersistedO5PodStateManager(aapsLogger, preferences)
         // The real scan listens for 5 s.
         val radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = 200.milliseconds)
         val bleManager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
@@ -208,6 +216,47 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
     }
 
     /**
+     * From the answer of the pod to the record in AAPS: the pod stops with a fault while AAPS has no contact with it, and
+     * the first status read comes 45 minutes later. The record of "no delivery" starts when the pod stopped.
+     */
+    @Test
+    fun `the no delivery record of a fault found late starts when the pod stopped`() = runBlocking<Unit> {
+        activate()
+        val records = keepTheNoDeliveryRecords()
+        assertThat(pod.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        podTime.addAndGet(MINUTES_WITHOUT_CONTACT * MINUTE_MS)
+        podState.podState.lastStatusResponseReceived = System.currentTimeMillis() - (MINUTES_WITHOUT_CONTACT + 5) * MINUTE_MS
+
+        val before = System.currentTimeMillis()
+        plugin.getPumpStatus("test")
+        val after = System.currentTimeMillis()
+
+        assertThat(podState.alarmType).isEqualTo(AlarmType.ALARM_OCCLUDED)
+        // The pod counts whole minutes. The driver takes the latest possible time, so the record is up to a minute late.
+        val offset = (MINUTES_WITHOUT_CONTACT - 1) * MINUTE_MS
+        assertThat(records).hasSize(1)
+        assertThat(records.single()).isIn(Range.closed(before - offset, after - offset))
+
+        // The next answer has the same fault, and gives no new record.
+        plugin.getPumpStatus("test")
+        assertThat(records).hasSize(1)
+    }
+
+    /** The start of each "no delivery" record that AAPS gets. AAPS reports the last one as running from then on. */
+    private suspend fun keepTheNoDeliveryRecords(): List<Long> {
+        val records = mutableListOf<Long>()
+        whenever(sync.expectedPumpState()).thenAnswer {
+            val running = records.lastOrNull()?.let {
+                PumpSync.PumpState.TemporaryBasal(it, 4_800 * MINUTE_MS, 0.0, true, PumpSync.TemporaryBasalType.PUMP_SUSPEND, 1, it)
+            }
+            PumpSync.PumpState(running, null, null, null, "test")
+        }
+        whenever(sync.syncTemporaryBasalWithPumpId(any(), any(), any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), any(), any(), any()))
+            .thenAnswer { records.add(it.getArgument(0)) }
+        return records
+    }
+
+    /**
      * The driver stops at the first answer with this status, that of the version command. The pod has no id yet then.
      * UNVERIFIED: that a real Omnipod 5 pod reports this status, and that it takes a deactivation before it has its id.
      */
@@ -256,6 +305,9 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
     }
 
     private companion object {
+
+        const val MINUTE_MS = 60_000L
+        const val MINUTES_WITHOUT_CONTACT = 45L
 
         /** The pod gives 4 bits of a sequence number. */
         const val SEQUENCE_NUMBERS = 16
