@@ -11,7 +11,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.ble.BleCentral
@@ -24,6 +23,7 @@ import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodComposeHost
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodPodHistoryScreen
+import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.ui.O5CredentialImportViewModel
@@ -110,7 +110,7 @@ class OmnipodO5ComposeContent(
                         records = records,
                         rh = historyViewModel.rh,
                         profileUtil = historyViewModel.profileUtil,
-                        pumpType = PumpType.OMNIPOD_5
+                        pumpType = Omnipod5PumpModel
                     )
                 }
             }
