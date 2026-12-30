@@ -458,6 +458,7 @@ class ComboV2Plugin(
 
         comboAlerts.resolveAll()
         notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
+        notificationManager.dismiss(NotificationId.PUMP_SUSPENDED)
 
         rxBus.send(EventInitializationChanged())
         initializationChangedEventSent = false
@@ -1765,6 +1766,7 @@ class ComboV2Plugin(
         clearPumpErrorObservedFlag()
         comboAlerts.pumpRemoved()
         notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
+        notificationManager.dismiss(NotificationId.PUMP_SUSPENDED)
 
         // The unpairing variable is set to false in
         // the PumpManager onPumpUnpaired callback.
@@ -2285,7 +2287,8 @@ class ComboV2Plugin(
         ComboCtlLogger.threshold = if (enableVerbose) ComboCtlLogLevel.VERBOSE else ComboCtlLogLevel.DEBUG
     }
 
-    private fun setDriverState(newState: DriverState) {
+    @VisibleForTesting
+    internal fun setDriverState(newState: DriverState) {
         val oldState = _driverStateFlow.value
 
         if (oldState == newState)
@@ -2324,6 +2327,10 @@ class ComboV2Plugin(
             // only shows up in the Combo fragment.
             if (newState == DriverState.Suspended) {
                 notificationManager.post(NotificationId.PUMP_SUSPENDED, TextRef.AndroidRes(R.string.combov2_pump_is_suspended))
+            }
+            // Ready means that the pump runs, so the card is no longer true.
+            if (newState == DriverState.Ready) {
+                notificationManager.dismiss(NotificationId.PUMP_SUSPENDED)
             }
         }
 

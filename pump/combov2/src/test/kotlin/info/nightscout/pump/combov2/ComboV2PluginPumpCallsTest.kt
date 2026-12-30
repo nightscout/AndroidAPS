@@ -162,6 +162,20 @@ class ComboV2PluginPumpCallsTest {
         verify(notificationManager).post(eq(NotificationId.COMBO_BLUETOOTH_BUSY), eq(TextRef.AndroidRes(R.string.combov2_bluetooth_busy)), any(), any(), any(), any(), anyOrNull(), any(), anyOrNull())
     }
 
+    /** The card stayed after the user had started the pump again, until somebody closed it. */
+    @Test
+    fun theSuspendedCardGoesAwayWhenThePumpRunsAgain() {
+        plugin.setDriverState(ComboV2Plugin.DriverState.Suspended)
+        plugin.setDriverState(ComboV2Plugin.DriverState.Disconnected)
+        plugin.setDriverState(ComboV2Plugin.DriverState.Connecting)
+        plugin.setDriverState(ComboV2Plugin.DriverState.CheckingPump)
+        verify(notificationManager, never()).dismiss(NotificationId.PUMP_SUSPENDED)
+
+        plugin.setDriverState(ComboV2Plugin.DriverState.Ready)
+
+        verify(notificationManager).dismiss(NotificationId.PUMP_SUSPENDED)
+    }
+
     private companion object {
 
         const val CANCELLED = "cancelled"
