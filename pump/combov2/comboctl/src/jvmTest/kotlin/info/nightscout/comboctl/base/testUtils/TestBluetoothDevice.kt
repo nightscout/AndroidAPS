@@ -4,6 +4,7 @@ import info.nightscout.comboctl.base.BluetoothAddress
 import info.nightscout.comboctl.base.BluetoothDevice
 import info.nightscout.comboctl.base.ComboFrameParser
 import info.nightscout.comboctl.base.ComboIO
+import info.nightscout.comboctl.base.ConnectionMode
 import info.nightscout.comboctl.base.byteArrayListOfInts
 import info.nightscout.comboctl.base.toComboFrame
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +21,15 @@ class TestBluetoothDevice(private val testComboIO: ComboIO) : BluetoothDevice(Di
 
     override val address: BluetoothAddress = BluetoothAddress(byteArrayListOfInts(1, 2, 3, 4, 5, 6))
 
-    override fun connect() {
+    /** The mode that this phone needs. */
+    var workingMode = ConnectionMode.INSECURE
+
+    /** The modes of each connect() call. */
+    val requestedModes = mutableListOf<List<ConnectionMode>>()
+
+    override fun connect(modes: List<ConnectionMode>): ConnectionMode {
+        requestedModes.add(modes)
+        return modes.first { it == workingMode }
     }
 
     override fun disconnect() {

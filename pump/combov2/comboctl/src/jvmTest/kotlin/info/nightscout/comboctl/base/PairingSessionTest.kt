@@ -461,7 +461,8 @@ class PairingSessionTest : TestBase() {
 
         val testIO = PairingTestComboIO(expectedTestSequence)
         val testPumpStateStore = TestPumpStateStore()
-        val testBluetoothDevice = TestBluetoothDevice(testIO)
+        // A phone that connects only in the second mode (#5496).
+        val testBluetoothDevice = TestBluetoothDevice(testIO).apply { workingMode = ConnectionMode.AUTHENTICATED }
         val pumpIO = PumpIO(testPumpStateStore, testBluetoothDevice, onNewDisplayFrame = {}, onPacketReceiverException = {})
 
         runBlockingWithWatchdog(40000) {
@@ -473,5 +474,9 @@ class PairingSessionTest : TestBase() {
 
         if (testIO.testErrorOccurred)
             fail("Failure in background coroutine")
+
+        // The mode that worked is stored for the next connections.
+        assertEquals(listOf(listOf(ConnectionMode.INSECURE, ConnectionMode.AUTHENTICATED)), testBluetoothDevice.requestedModes)
+        assertEquals(ConnectionMode.AUTHENTICATED, testPumpStateStore.getConnectionMode(testBluetoothDevice.address))
     }
 }

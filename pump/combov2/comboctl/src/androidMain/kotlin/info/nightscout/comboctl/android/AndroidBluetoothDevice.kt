@@ -7,6 +7,7 @@ import info.nightscout.comboctl.base.BluetoothDevice
 import info.nightscout.comboctl.base.BluetoothException
 import info.nightscout.comboctl.base.BluetoothInterface
 import info.nightscout.comboctl.base.ComboIOException
+import info.nightscout.comboctl.base.ConnectionMode
 import info.nightscout.comboctl.base.LogLevel
 import info.nightscout.comboctl.base.Logger
 import info.nightscout.comboctl.base.waitedForOtherConnections
@@ -16,7 +17,11 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Locale
+import java.util.Timer
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.schedule
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import android.bluetooth.BluetoothAdapter as SystemBluetoothAdapter
 import android.bluetooth.BluetoothDevice as SystemBluetoothDevice
@@ -30,12 +35,21 @@ private val logger = Logger.get("AndroidBluetoothDevice")
  * Users typically do not instantiate this directly. Instead,
  * [AndroidBluetoothInterface]'s implementation of [BluetoothInterface.getDevice]
  * instantiates and returns this (as a [BluetoothDevice]).
+ *
+ * @param attemptLimit How long one connection attempt may take when there is another mode to try. The longest
+ *   attempt that only waited for another app took 15 seconds (#5767). One that hung took 60 seconds (#5496).
+ * @param bondLimit How long to wait until Android has stored the Bluetooth pairing.
  */
 class AndroidBluetoothDevice(
     private val androidContext: Context,
     private val systemBluetoothAdapter: SystemBluetoothAdapter,
-    override val address: BluetoothAddress
+    override val address: BluetoothAddress,
+    private val attemptLimit: Duration = 20.seconds,
+    private val bondLimit: Duration = 3.seconds
 ) : BluetoothDevice(Dispatchers.IO) {
+
+    /** The attempt was stopped, because it took too long. */
+    private class AttemptLimitException(limit: Duration) : IOException("No connection after $limit")
 
     // Volatile because disconnect() may run on another thread while connect() blocks,
     // to stop that connect (see PumpIO.connectBTDeviceStoppableByCancel).
@@ -52,7 +66,8 @@ class AndroidBluetoothDevice(
 
     // Base class overrides.
 
-    override fun connect() {
+    override fun connect(modes: List<ConnectionMode>): ConnectionMode {
+        require(modes.isNotEmpty()) { "No connection mode given" }
         check(systemBluetoothSocket == null) { "Connection already established" }
 
         logger(LogLevel.DEBUG) { "Attempting to get object representing device with address $address" }
@@ -61,6 +76,7 @@ class AndroidBluetoothDevice(
 
         lateinit var device: SystemBluetoothDevice
         val failedAttempts = mutableListOf<Duration>()
+        var mode = modes.first()
 
         try {
             // Establishing the RFCOMM connection does not always work right away.
@@ -116,10 +132,19 @@ class AndroidBluetoothDevice(
                     return@retryBlocking
 
                 checkForConnectPermission(androidContext) {
-                    systemBluetoothSocket = device.createInsecureRfcommSocketToServiceRecord(Constants.sdpSerialPortUUID)
+                    mode = modes[attemptNumber % modes.size]
+                    // Without the key of the Bluetooth pairing, Android would start a new pairing of its own.
+                    if (modes.size > 1 && !waitForBond(device)) mode = ConnectionMode.INSECURE
+                    logger(LogLevel.DEBUG) { "Connection mode of this attempt: $mode" }
+
+                    val socket = when (mode) {
+                        ConnectionMode.INSECURE -> device.createInsecureRfcommSocketToServiceRecord(Constants.sdpSerialPortUUID)
+                        ConnectionMode.AUTHENTICATED -> device.createRfcommSocketToServiceRecord(Constants.sdpSerialPortUUID)
+                    }
+                    systemBluetoothSocket = socket
 
                     // connect() must be explicitly called. Just creating the socket via
-                    // createInsecureRfcommSocketToServiceRecord() does not implicitly
+                    // one of the two functions above does not implicitly
                     // establish the connection. This is important to keep in mind, since
                     // otherwise, the calls below get input and output streams which appear
                     // at first to be OK until their read/write functions are actually used.
@@ -131,7 +156,11 @@ class AndroidBluetoothDevice(
                     // and: https://stackoverflow.com/a/24269255/560774
                     val start = TimeSource.Monotonic.markNow()
                     try {
-                        systemBluetoothSocket!!.connect()
+                        if (modes.size > 1) connectWithLimit(socket) else socket.connect()
+                    } catch (e: AttemptLimitException) {
+                        // The end of this attempt says nothing about how long it had to wait.
+                        failedAttempts.add(Duration.INFINITE)
+                        throw e
                     } catch (e: IOException) {
                         failedAttempts.add(start.elapsedNow())
                         throw e
@@ -149,7 +178,7 @@ class AndroidBluetoothDevice(
 
         if (abortConnectAttempt) {
             logger(LogLevel.INFO) { "RFCOMM connection setup with device with address $address aborted" }
-            return
+            return mode
         }
 
         try {
@@ -169,6 +198,42 @@ class AndroidBluetoothDevice(
         canDoIO = true
 
         logger(LogLevel.INFO) { "RFCOMM connection with device with address $address established" }
+
+        return mode
+    }
+
+    /** True when Android has the key of the Bluetooth pairing. The pump can connect again a moment before that. */
+    private fun waitForBond(device: SystemBluetoothDevice): Boolean {
+        val start = TimeSource.Monotonic.markNow()
+        while (device.bondState != SystemBluetoothDevice.BOND_BONDED) {
+            if (abortConnectAttempt || start.elapsedNow() >= bondLimit) {
+                logger(LogLevel.WARN) { "Android has not stored the Bluetooth pairing yet" }
+                return false
+            }
+            Thread.sleep(100)
+        }
+        return true
+    }
+
+    /** BluetoothSocket.connect() has no time limit of its own. Only closing the socket ends it. */
+    private fun connectWithLimit(socket: SystemBluetoothSocket) {
+        // Set by the one that comes first, so that the timer never closes a socket that is connected.
+        val decided = AtomicBoolean(false)
+        val timer = Timer("ComboConnectLimit", true)
+        timer.schedule(attemptLimit.inWholeMilliseconds) {
+            if (decided.compareAndSet(false, true)) {
+                logger(LogLevel.WARN) { "No connection after $attemptLimit; stopping this attempt" }
+                try {
+                    socket.close()
+                } catch (e: IOException) {
+                    logger(LogLevel.DEBUG) { "Closing the socket of the stopped attempt failed: $e" }
+                }
+            }
+        }
+        val result = runCatching { socket.connect() }
+        timer.cancel()
+        if (!decided.compareAndSet(false, true)) throw AttemptLimitException(attemptLimit)
+        result.getOrThrow()
     }
 
     override fun disconnect() {

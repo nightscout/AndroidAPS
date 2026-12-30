@@ -3,6 +3,7 @@ package info.nightscout.comboctl.base
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -34,6 +35,8 @@ class BluetoothBusyTest {
     @Test
     fun anAttemptThatStallsIsNoBusyBluetooth() {
         assertFalse(waitedForOtherConnections(List(5) { 60.seconds }))
+        // The driver stopped them.
+        assertFalse(waitedForOtherConnections(List(5) { Duration.INFINITE }))
     }
 
     @Test

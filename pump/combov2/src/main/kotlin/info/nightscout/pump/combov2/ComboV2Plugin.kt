@@ -77,6 +77,7 @@ import info.nightscout.comboctl.parser.ReservoirState
 import info.nightscout.pump.combov2.alerts.ComboAlerts
 import info.nightscout.pump.combov2.compose.ComboV2ComposeContent
 import info.nightscout.pump.combov2.keys.ComboBooleanKey
+import info.nightscout.pump.combov2.keys.ComboBooleanNonKey
 import info.nightscout.pump.combov2.keys.ComboIntKey
 import info.nightscout.pump.combov2.keys.ComboIntNonKey
 import info.nightscout.pump.combov2.keys.ComboLongNonKey
@@ -192,7 +193,8 @@ class ComboV2Plugin(
             .icon(IcPluginCombo)
             .pluginName(TextRef.AndroidRes(R.string.combov2_plugin_name))
             .description(TextRef.AndroidRes(R.string.combov2_plugin_description)),
-        ownPreferences = ComboIntKey.entries + ComboBooleanKey.entries + ComboStringNonKey.entries + ComboIntNonKey.entries + ComboLongNonKey.entries,
+        ownPreferences = ComboIntKey.entries + ComboBooleanKey.entries + ComboStringNonKey.entries + ComboIntNonKey.entries + ComboLongNonKey.entries +
+            ComboBooleanNonKey.entries,
         aapsLogger, rh, preferences, commandQueue, notificationManager
     ), Pump, PluginConstraints, PumpPluginConstraints {
 
