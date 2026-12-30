@@ -12,6 +12,8 @@ import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.database.persistence.converters.toDb
 import app.aaps.pump.equil.EquilPumpModel
+import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.serialization.json.Json
@@ -74,10 +76,11 @@ class PumpLimitsRecordTest {
             assertWithMessage(driver::class.simpleName).that(root.pumpModels.all).contains(driver.model())
     }
 
-    /** Two pumps with one id would mix up their treatments. */
+    /** Two pumps with one id, or with one name in the database, would mix up their treatments. */
     @Test
     fun `no two pumps share an id`() {
         assertThat(root.pumpModels.all.map { it.id }).containsNoDuplicates()
+        assertThat(root.pumpModels.all.map { it.id.toDb() }).containsNoDuplicates()
     }
 
     /** An older master sends only the name of its pump. With two pumps of one name, the client would work with the limits of the first. */
@@ -91,7 +94,7 @@ class PumpLimitsRecordTest {
     @Test
     fun `the record shows every value of a pump description`() {
         val unseen = PumpDescription::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.filter { field ->
-            val description = PumpDescription().fillFor(PumpType.EOFLOW_EOPATCH2)
+            val description = PumpDescription().fillFor(TestPatchPump)
             val before = describe(description)
             field.isAccessible = true
             field.set(
@@ -100,7 +103,7 @@ class PumpLimitsRecordTest {
                     is Boolean   -> !value
                     is Int       -> value + 1
                     is Double    -> if (value == Double.MAX_VALUE) 1.0 else value + 1.0
-                    is PumpModel -> PumpType.DANA_RS
+                    is PumpModel -> TestTubedPump
                     else         -> error("${field.name} has a type that this test does not know")
                 }
             )

@@ -34,6 +34,6 @@ internal class PumpModelIdTest {
     fun `the user and the cache have the names of the old records`() {
         assertEquals("USER", PumpModelId.USER.name)
         assertEquals("CACHE", PumpModelId.CACHE.name)
-        assertEquals("DANA_RS", "${PumpType.DANA_RS.id}")
+        assertEquals("YPSOPUMP", "${PumpType.YPSOPUMP.id}")
     }
 }

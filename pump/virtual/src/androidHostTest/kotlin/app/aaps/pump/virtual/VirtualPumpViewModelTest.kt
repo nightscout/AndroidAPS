@@ -16,6 +16,7 @@ import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.virtual.keys.VirtualBooleanNonPreferenceKey
+import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -167,21 +168,21 @@ internal class VirtualPumpViewModelTest {
 
     @Test
     fun theDefinitionOfAPumpWithExtendedBoluses() {
-        assertThat(viewModel().fullDescription(PumpType.DIACONN_G8.limits)).isEqualTo(
-            "Bolus: Step=0.01\nExtended Bolus: [Step=0.05, Duration=10min-5h]\nBasal: Step=0.05-3.0\nTBR: 0.0-15.0 (by 0.01), Duration=30min-24h\n"
+        assertThat(viewModel().fullDescription(TestPatchPump.limits)).isEqualTo(
+            "Bolus: Step=0.05\nExtended Bolus: [Step=0.05, Duration=30min-8h]\nBasal: Step=0.05-15.0\nTBR: 0.0-15.0 (by 0.05), Duration=30min-12h\n"
         )
     }
 
     @Test
     fun theDefinitionLeavesOutTheExtendedBolusThatThePumpDoesNotHave() {
-        assertThat(viewModel().fullDescription(PumpType.MEDTRONIC_522_722.limits)).isEqualTo(
-            "Bolus: Step=0.1\nBasal: Step=0.05\nTBR: 0.0-35.0 (by 0.05), Duration=30min-24h\n"
+        assertThat(viewModel().fullDescription(TestPatchPump.limits.copy(extendedBolus = null))).isEqualTo(
+            "Bolus: Step=0.05\nBasal: Step=0.05-15.0\nTBR: 0.0-15.0 (by 0.05), Duration=30min-12h\n"
         )
     }
 
     @Test
     fun theDefinitionTellsAboutStepsThatChangeWithTheAmount() {
-        assertThat(viewModel().fullDescription(PumpType.ACCU_CHEK_COMBO.limits)).contains("0.0%-500.0% (by 10.0%), Duration=15min-12h\n* Only discrete values")
+        assertThat(viewModel().fullDescription(PumpType.YPSOPUMP.limits)).contains("0.0%-500.0% (by 1.0%), Duration=15min-24h\n* Only discrete values")
     }
 
     @Test

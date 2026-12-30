@@ -18,6 +18,7 @@ import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.StringKeyWithEntries
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.generatedTextResolver
 import app.aaps.shared.tests.testPumpModels
 import com.google.common.truth.Truth.assertThat
@@ -71,10 +72,10 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
 
     @Test
     fun refreshConfiguration() {
-        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Combo")
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_COMBO)
-        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(PumpType.ACCU_CHEK_COMBO)
+        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
+        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
     }
 
     /** The safety checks test for exactly one temp basal style. Percent and absolute together matched none of them. */
@@ -96,7 +97,7 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
     /** A client may have no driver for the pump of its master. */
     @Test
     fun `on a client the pump is the one that the master sent`() {
-        val newPump = SentPumpModel(PumpModelId("NEW_PUMP"), "New pump", "NewPump", PumpType.EOFLOW_EOPATCH2.limits)
+        val newPump = SentPumpModel(PumpModelId("NEW_PUMP"), "New pump", "NewPump", TestPatchPump.limits)
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("New pump")
         whenever(preferences.get(StringNonKey.MasterPumpModel)).thenReturn(Json.encodeToString(SentPumpModel.serializer(), newPump))
 
@@ -104,7 +105,7 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         virtualPumpPlugin.refreshConfiguration()
 
         assertThat(virtualPumpPlugin.model()).isEqualTo(newPump)
-        assertThat(virtualPumpPlugin.pumpDescription.maxReservoirReading).isEqualTo(PumpType.EOFLOW_EOPATCH2.limits.maxReservoirReading)
+        assertThat(virtualPumpPlugin.pumpDescription.maxReservoirReading).isEqualTo(TestPatchPump.limits.maxReservoirReading)
     }
 
     /** What a client got before it became a master again must not decide the pump that the user chose. */
@@ -119,11 +120,11 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
 
     @Test
     fun refreshConfigurationTwice() {
-        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Combo")
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Combo")
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_COMBO)
+        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
     }
 
     @Test

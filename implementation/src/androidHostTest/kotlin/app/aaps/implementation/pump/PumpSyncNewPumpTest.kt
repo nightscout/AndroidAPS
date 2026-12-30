@@ -4,7 +4,6 @@ import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.configuration.Config
@@ -20,6 +19,8 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.TestBase
+import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
@@ -52,7 +53,7 @@ class PumpSyncNewPumpTest : TestBase() {
 
     private lateinit var sut: PumpSyncImplementation
 
-    private val pumpType = PumpType.CAREMEDI_CARELEVO
+    private val pumpType = TestPatchPump
     private val pumpSerial = "7000F3"
     private val now = 1000000000L
 
@@ -182,7 +183,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val otherPumps = TB(
             timestamp = now - 15 * minute, rate = 1.0, duration = 30 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
+            ids = IDs(pumpId = 3L, pumpType = TestTubedPump.id, pumpSerial = "678734")
         )
         val stored = storedTemporaryBasals(recordedBefore = listOf(recordedBefore()), cameAfter = listOf(otherPumps))
 
@@ -228,7 +229,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val oldPumps = TB(
             timestamp = now - 30 * minute, rate = 0.0, duration = 10 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 7L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
+            ids = IDs(pumpId = 7L, pumpType = TestTubedPump.id, pumpSerial = "678734")
         )
         val stored = storedTemporaryBasals(recordedBefore = listOf(oldPumps))
 
@@ -302,7 +303,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val oldPumps = TB(
             timestamp = now - 30 * minute, rate = 0.0, duration = 60 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 5L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
+            ids = IDs(pumpId = 5L, pumpType = TestTubedPump.id, pumpSerial = "678734")
         )
         whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(oldPumps)
 
@@ -376,7 +377,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val otherPumps = EB(
             timestamp = now - 15 * minute, amount = 1.0, duration = 30 * minute, isEmulatingTempBasal = false,
-            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
+            ids = IDs(pumpId = 3L, pumpType = TestTubedPump.id, pumpSerial = "678734")
         )
         val stored = storedExtendedBoluses(recordedBefore = listOf(extendedRecordedBefore), cameAfter = listOf(otherPumps))
 

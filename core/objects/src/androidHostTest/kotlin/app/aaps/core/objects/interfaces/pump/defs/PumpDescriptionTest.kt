@@ -2,18 +2,23 @@ package app.aaps.core.objects.interfaces.pump.defs
 
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.pump.defs.TempBasalLimits
 import app.aaps.core.interfaces.pump.defs.fillFor
+import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
 class PumpDescriptionTest {
 
+    private val withoutExtendedBolus = SentPumpModel(TestTubedPump).copy(limits = TestTubedPump.limits.copy(extendedBolus = null))
+
     @Test fun aPumpWithTempBasalsInPercent() {
-        val limits = PumpType.ACCU_CHEK_COMBO.limits
+        val limits = withoutExtendedBolus.limits
         val tempBasal = limits.tempBasal as TempBasalLimits.Percent
-        with(PumpDescription().fillFor(PumpType.ACCU_CHEK_COMBO)) {
-            assertThat(pumpType).isEqualTo(PumpType.ACCU_CHEK_COMBO)
+        with(PumpDescription().fillFor(withoutExtendedBolus)) {
+            assertThat(pumpType).isEqualTo(withoutExtendedBolus)
             assertThat(bolusStep).isEqualTo(limits.bolus.step)
             assertThat(basalStep).isEqualTo(limits.basal.steps.step)
             assertThat(basalMinimumRate).isEqualTo(limits.basal.min)
@@ -32,10 +37,10 @@ class PumpDescriptionTest {
     }
 
     @Test fun aPumpWithTempBasalsInUnitsAndExtendedBoluses() {
-        val limits = PumpType.EOFLOW_EOPATCH2.limits
+        val limits = TestPatchPump.limits
         val tempBasal = limits.tempBasal as TempBasalLimits.Absolute
         val extendedBolus = checkNotNull(limits.extendedBolus)
-        with(PumpDescription().fillFor(PumpType.EOFLOW_EOPATCH2)) {
+        with(PumpDescription().fillFor(TestPatchPump)) {
             assertThat(tempBasalStyle).isEqualTo(PumpDescription.ABSOLUTE)
             assertThat(maxTempAbsolute).isEqualTo(tempBasal.max)
             assertThat(tempAbsoluteStep).isEqualTo(tempBasal.step)
@@ -59,12 +64,13 @@ class PumpDescriptionTest {
     }
 
     @Test fun theMaxExtendedBolusComesFromThePumpType() {
-        assertThat(PumpDescription().fillFor(PumpType.EOFLOW_EOPATCH2).extendedBolusMaxAmount).isEqualTo(25.0)
+        assertThat(PumpDescription().fillFor(TestPatchPump).extendedBolusMaxAmount).isEqualTo(25.0)
         // A pump type without a limit of its own.
-        assertThat(PumpDescription().fillFor(PumpType.ACCU_CHEK_COMBO).extendedBolusMaxAmount).isEqualTo(Double.MAX_VALUE)
+        assertThat(PumpDescription().fillFor(TestTubedPump).extendedBolusMaxAmount).isEqualTo(Double.MAX_VALUE)
+        assertThat(PumpDescription().fillFor(withoutExtendedBolus).extendedBolusMaxAmount).isEqualTo(Double.MAX_VALUE)
     }
 
     @Test fun cloneKeepsTheMaxExtendedBolus() {
-        assertThat(PumpDescription().fillFor(PumpType.EOFLOW_EOPATCH2).clone().extendedBolusMaxAmount).isEqualTo(25.0)
+        assertThat(PumpDescription().fillFor(TestPatchPump).clone().extendedBolusMaxAmount).isEqualTo(25.0)
     }
 }

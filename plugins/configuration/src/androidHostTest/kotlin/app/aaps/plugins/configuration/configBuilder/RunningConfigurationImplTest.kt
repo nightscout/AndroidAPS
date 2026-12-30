@@ -47,6 +47,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.nssdk.localmodel.configuration.NSActiveScene
 import app.aaps.core.nssdk.localmodel.configuration.NSEatReminder
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
+import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.testPumpModels
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -635,9 +636,9 @@ internal class RunningConfigurationImplTest {
         whenever(activePlugin.activePumpInternal).thenReturn(driver)
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Generic AAPS")
 
-        sut.applyCold(NSRunningConfiguration(pump = "Accu-Chek Combo"))
+        sut.applyCold(NSRunningConfiguration(pump = "Accu-Chek Spirit"))
 
-        assertEquals(PumpType.ACCU_CHEK_COMBO, description.pumpType)
+        assertEquals(PumpType.ACCU_CHEK_SPIRIT, description.pumpType)
         verify(activePlugin, never()).activePump
     }
 
@@ -658,12 +659,12 @@ internal class RunningConfigurationImplTest {
     @Test
     fun applyColdTakesThePumpThatTheMasterDescribes() {
         val description = clientWithPump("Generic AAPS")
-        val newPump = SentPumpModel(PumpModelId("NEW_PUMP"), "New pump", "NewPump", PumpType.EOFLOW_EOPATCH2.limits)
+        val newPump = SentPumpModel(PumpModelId("NEW_PUMP"), "New pump", "NewPump", TestPatchPump.limits)
 
         sut.applyCold(NSRunningConfiguration(pump = "New pump", pumpModel = json(newPump)))
 
         assertEquals(newPump, description.pumpType)
-        assertEquals(PumpType.EOFLOW_EOPATCH2.limits.tempBasal?.maxDuration, description.tempMaxDuration)
+        assertEquals(TestPatchPump.limits.tempBasal?.maxDuration, description.tempMaxDuration)
         verify(preferences).put(StringNonKey.MasterPumpModel, json(newPump).toString())
         verify(preferences).put(StringKey.VirtualPumpType, "New pump")
         verify(pumpSync).connectNewPump(false)
@@ -672,11 +673,11 @@ internal class RunningConfigurationImplTest {
     /** An update of the master can bring other limits for the same pump. It is no new pump. */
     @Test
     fun applyColdTakesChangedLimitsOfTheSamePump() {
-        val before = SentPumpModel(PumpType.EOFLOW_EOPATCH2)
+        val before = SentPumpModel(TestPatchPump)
         val after = before.copy(limits = before.limits.copy(maxReservoirReading = 300))
-        val description = clientWithPump("Eoflow Eopatch2", before)
+        val description = clientWithPump(TestPatchPump.description, before)
 
-        sut.applyCold(NSRunningConfiguration(pump = "Eoflow Eopatch2", pumpModel = json(after)))
+        sut.applyCold(NSRunningConfiguration(pump = TestPatchPump.description, pumpModel = json(after)))
 
         assertEquals(300, description.maxReservoirReading)
         verify(pumpSync, never()).connectNewPump(any())
@@ -685,10 +686,10 @@ internal class RunningConfigurationImplTest {
     /** The doc comes many times a day. */
     @Test
     fun applyColdWithTheSamePumpChangesNothing() {
-        val model = SentPumpModel(PumpType.EOFLOW_EOPATCH2)
-        val description = clientWithPump("Eoflow Eopatch2", model)
+        val model = SentPumpModel(TestPatchPump)
+        val description = clientWithPump(TestPatchPump.description, model)
 
-        sut.applyCold(NSRunningConfiguration(pump = "Eoflow Eopatch2", pumpModel = json(model)))
+        sut.applyCold(NSRunningConfiguration(pump = TestPatchPump.description, pumpModel = json(model)))
 
         assertEquals(PumpType.GENERIC_AAPS, description.pumpType)
         verify(preferences, never()).put(eq(StringNonKey.MasterPumpModel), any<String>())

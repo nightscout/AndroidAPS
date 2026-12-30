@@ -2,7 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 
 import app.aaps.core.data.model.BCR
 import app.aaps.core.data.model.IDs
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
 import org.json.JSONObject
@@ -26,7 +26,7 @@ class BolusCalculatorResultJsonCompatTest {
         dateCreated = 1_700_000_000_000,
         isValid = true,
         referenceId = null,
-        ids = IDs(nightscoutId = "ns-1", pumpType = PumpType.OMNIPOD_DASH.id, pumpSerial = "abc", pumpId = 42),
+        ids = IDs(nightscoutId = "ns-1", pumpType = PumpModelId("OMNIPOD_DASH"), pumpSerial = "abc", pumpId = 42),
         timestamp = 1_700_000_001_000,
         utcOffset = 3_600_000,
         targetBGLow = 5.5, targetBGHigh = 6.5, isf = 2.5, ic = 10.0,
@@ -107,8 +107,8 @@ class BolusCalculatorResultJsonCompatTest {
         val original = sample()
 
         assertThat(bcrJson.decodeFromString<BCR>(gson.toJson(original)).ids.pumpType)
-            .isEqualTo(PumpType.OMNIPOD_DASH.id)
+            .isEqualTo(PumpModelId("OMNIPOD_DASH"))
         assertThat(gson.fromJson(bcrJson.encodeToString(original), BCR::class.java).ids.pumpType)
-            .isEqualTo(PumpType.OMNIPOD_DASH.id)
+            .isEqualTo(PumpModelId("OMNIPOD_DASH"))
     }
 }
