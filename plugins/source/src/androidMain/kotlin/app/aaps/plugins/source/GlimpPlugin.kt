@@ -8,7 +8,8 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -40,6 +41,9 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.Dispatchers
 
+/** The name of this source in the user log. */
+internal val GlimpLogSource = DriverLogSource("Glimp")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(430)
 @SingleIn(AppScope::class)
@@ -66,6 +70,8 @@ class GlimpPlugin(
     ownPreferences = emptyList(),
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(GlimpLogSource)
 
     override val appPackages: List<String>
         get() = cgmAppCatalog.apps.packagesOf(CgmApps.GLIMP)
@@ -112,7 +118,7 @@ class GlimpPlugin(
                 sourceSensor = SourceSensor.LIBRE_1
             )
             try {
-                persistenceLayer.insertCgmSourceData(Sources.Glimp, glucoseValues, emptyList(), null)
+                persistenceLayer.insertCgmSourceData(GlimpLogSource, glucoseValues, emptyList(), null)
             } catch (e: Exception) {
                 ret = Result.failure(workDataOf("Error" to e.toString()))
             }

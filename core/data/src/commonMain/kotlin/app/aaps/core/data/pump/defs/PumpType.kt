@@ -1,5 +1,8 @@
 package app.aaps.core.data.pump.defs
 
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
+import app.aaps.core.data.ue.Sources
 import kotlinx.serialization.Serializable
 
 @Suppress("unused")
@@ -27,7 +30,7 @@ enum class PumpType(
     private val maxReservoirReading: Int = 50,
     val supportBatteryLevel: Boolean = true,
     val useHardwareLink: Boolean = false,
-    val source: Source = Source.VirtualPump,
+    val source: LogSource = DriverLogSource("VirtualPump"),
     private val parent: PumpType? = null
 ) {
 
@@ -78,7 +81,7 @@ enum class PumpType(
         baseBasalStep = 0.01,
         baseBasalSpecialSteps = DoseStepSize.ComboBasal,
         pumpCapability = PumpCapability.ComboCapabilities,
-        source = Source.Combo,
+        source = DriverLogSource("Combo"),
         supportBatteryLevel = false
     ),
     ACCU_CHEK_SPIRIT(
@@ -126,7 +129,7 @@ enum class PumpType(
         baseBasalStep = 0.01,
         baseBasalSpecialSteps = DoseStepSize.InsightBasal,
         pumpCapability = PumpCapability.InsightCapabilities,
-        source = Source.Insight
+        source = DriverLogSource("Insight")
     ),
     ACCU_CHEK_SOLO(
         description = "Accu-Chek Solo",
@@ -176,7 +179,7 @@ enum class PumpType(
         baseBasalStep = 0.01,
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.DanaCapabilities,
-        source = Source.DanaR
+        source = DriverLogSource("DanaR")
     ),
     DANA_R_KOREAN(
         description = "DanaR Korean",
@@ -192,7 +195,7 @@ enum class PumpType(
         baseBasalStep = 0.01,
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.DanaCapabilities,
-        source = Source.DanaRC
+        source = DriverLogSource("DanaRC")
     ),
     DANA_RS(
         description = "DanaRS",
@@ -208,12 +211,12 @@ enum class PumpType(
         baseBasalStep = 0.01,
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.DanaWithHistoryCapabilities,
-        source = Source.DanaRS
+        source = DriverLogSource("DanaRS")
     ),
     DANA_RS_KOREAN(description = "DanaRSKorean", model = "DanaRSKorean", parent = DANA_RS),
-    DANA_I(description = "DanaI", model = "DanaI", parent = DANA_RS, source = Source.DanaI),
-    DANA_I2(description = "DanaI2", model = "DanaI2", parent = DANA_RS, source = Source.DanaI2),
-    DANA_RV2(description = "DanaRv2", model = "DanaRv2", parent = DANA_RS, source = Source.DanaRv2),
+    DANA_I(description = "DanaI", model = "DanaI", parent = DANA_RS, source = DriverLogSource("DanaI")),
+    DANA_I2(description = "DanaI2", model = "DanaI2", parent = DANA_RS, source = DriverLogSource("DanaI2")),
+    DANA_RV2(description = "DanaRv2", model = "DanaRv2", parent = DANA_RS, source = DriverLogSource("DanaRv2")),
     OMNIPOD_EROS(
         description = "Omnipod Eros",
         manufacturer = ManufacturerType.Insulet,
@@ -234,7 +237,7 @@ enum class PumpType(
         maxReservoirReading = 50,
         useHardwareLink = true,
         supportBatteryLevel = false,
-        source = Source.OmnipodEros
+        source = DriverLogSource("OmnipodEros")
     ),
     OMNIPOD_DASH(
         description = "Omnipod Dash",
@@ -255,7 +258,7 @@ enum class PumpType(
         pumpCapability = PumpCapability.OmnipodCapabilities,
         hasCustomUnreachableAlertCheck = false,
         supportBatteryLevel = false,
-        source = Source.OmnipodDash
+        source = DriverLogSource("OmnipodDash")
     ),
     OMNIPOD_5(
         description = "Omnipod 5",
@@ -276,7 +279,7 @@ enum class PumpType(
         pumpCapability = PumpCapability.OmnipodCapabilities,
         hasCustomUnreachableAlertCheck = false,
         supportBatteryLevel = false,
-        source = Source.Omnipod5
+        source = DriverLogSource("Omnipod5")
     ),
     MEDTRONIC_512_712(
         description = "Medtronic 512/712",
@@ -292,7 +295,7 @@ enum class PumpType(
         baseBasalStep = 0.05,
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.MedtronicCapabilities,
-        source = Source.Medtronic
+        source = DriverLogSource("Medtronic")
     ),
     MEDTRONIC_515_715(
         description = "Medtronic 515/715",
@@ -318,7 +321,7 @@ enum class PumpType(
         baseBasalStep = 0.025,
         baseBasalSpecialSteps = DoseStepSize.MedtronicVeoBasal,
         pumpCapability = PumpCapability.MedtronicCapabilities,
-        source = Source.Medtronic
+        source = DriverLogSource("Medtronic")
     ),
     MEDTRONIC_554_754_VEO(description = "Medtronic 554/754 (Veo)", model = "554/754 (Veo)", parent = MEDTRONIC_523_723_REVEL),
     MEDTRONIC_640G(
@@ -390,7 +393,7 @@ enum class PumpType(
         tbrSettings = DoseSettings(1.0, 15, 24 * 60, 0.0, 500.0),
         extendedBolusSettings = DoseSettings(0.1, 15, 12 * 60, 0.1),
         pumpCapability = PumpCapability.MDI,
-        source = Source.MDI
+        source = Sources.MDI
     ),
 
     // Not real, cached value
@@ -416,7 +419,7 @@ enum class PumpType(
         baseBasalStep = 0.01,
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.DiaconnCapabilities,
-        source = Source.DiaconnG8
+        source = DriverLogSource("DiaconnG8")
     ),
 
     //EOPatch Pump
@@ -437,7 +440,7 @@ enum class PumpType(
         pumpCapability = PumpCapability.EopatchCapabilities,
         isPatchPump = true,
         maxReservoirReading = 50,
-        source = Source.EOPatch2
+        source = DriverLogSource("EOPatch2")
     ),
 
     //Medtrum Nano Pump
@@ -458,7 +461,7 @@ enum class PumpType(
         pumpCapability = PumpCapability.MedtrumCapabilities,
         isPatchPump = true,
         maxReservoirReading = 200,
-        source = Source.Medtrum
+        source = DriverLogSource("Medtrum")
     ),
     MEDTRUM_300U(
         description = "Medtrum 300U",
@@ -477,7 +480,7 @@ enum class PumpType(
         pumpCapability = PumpCapability.MedtrumCapabilities,
         isPatchPump = true,
         maxReservoirReading = 300,
-        source = Source.Medtrum
+        source = DriverLogSource("Medtrum")
     ),
     MEDTRUM_UNTESTED(
         description = "Medtrum untested",
@@ -502,7 +505,7 @@ enum class PumpType(
         pumpCapability = PumpCapability.CarelevoCapabilities,
         isPatchPump = true,
         maxReservoirReading = 300,
-        source = Source.Carelevo
+        source = DriverLogSource("Carelevo")
     ),
     EQUIL(
         description = "Equil",
@@ -521,7 +524,7 @@ enum class PumpType(
         pumpCapability = PumpCapability.EquilCapabilities,
         isPatchPump = true,
         maxReservoirReading = 200,
-        source = Source.EQuil,
+        source = DriverLogSource("Equil"),
         useHardwareLink = true,
     );
 
@@ -540,31 +543,6 @@ enum class PumpType(
     fun pumpCapability() = parent?.pumpCapability ?: pumpCapability
     fun isPatchPump() = parent?.isPatchPump ?: isPatchPump
     fun maxReservoirReading() = parent?.maxReservoirReading ?: maxReservoirReading
-
-    enum class Source {
-        Dana,
-        DanaR,
-        DanaRC,
-        DanaRv2,
-        DanaRS,
-        DanaI,
-        DanaI2,
-        DiaconnG8,
-        Insight,
-        Combo,
-        Medtronic,
-        Omnipod,
-        OmnipodEros,
-        OmnipodDash,
-        Omnipod5,
-        EOPatch2,
-        Medtrum,
-        MDI,
-        VirtualPump,
-        Unknown,
-        EQuil,
-        Carelevo
-    }
 
     companion object {
 

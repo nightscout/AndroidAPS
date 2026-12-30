@@ -10,7 +10,8 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -47,6 +48,9 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.Dispatchers
 
+/** The name of this source in the user log. */
+internal val AidexLogSource = DriverLogSource("Aidex")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(450)
 @SingleIn(AppScope::class)
@@ -73,6 +77,8 @@ class AidexPlugin(
     ownPreferences = emptyList(),
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(AidexLogSource)
 
     /** The AiDEX and LinX apps, as the CGM app catalog lists them. */
     override val appPackages: List<String>
@@ -160,7 +166,7 @@ class AidexPlugin(
                     sourceSensor = SourceSensor.AIDEX
                 )
                 try {
-                    persistenceLayer.insertCgmSourceData(Sources.Aidex, glucoseValues, emptyList(), null)
+                    persistenceLayer.insertCgmSourceData(AidexLogSource, glucoseValues, emptyList(), null)
                     rxBus.send(EventRefreshOverview("AidexPlugin"))
                 } catch (e: Exception) {
                     ret = Result.failure(workDataOf("Error" to e.toString()))

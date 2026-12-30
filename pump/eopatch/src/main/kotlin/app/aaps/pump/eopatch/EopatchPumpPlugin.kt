@@ -7,6 +7,8 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -83,6 +85,9 @@ import kotlin.math.abs
 import app.aaps.core.ui.R as CoreUiR
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
+/** The name of this driver in the user log. */
+internal val EOPatch2LogSource = DriverLogSource("EOPatch2")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
 @MetroIntKey(1110)
@@ -124,6 +129,8 @@ class EopatchPumpPlugin(
     ownPreferences = EopatchIntKey.entries + EopatchBooleanKey.entries + EopatchStringNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(EOPatch2LogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 

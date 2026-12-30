@@ -8,6 +8,8 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
@@ -155,6 +157,9 @@ import kotlin.math.roundToLong
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+/** The name of this driver in the user log. */
+internal val Omnipod5LogSource = DriverLogSource("Omnipod5")
+
 private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
 
 /**
@@ -227,6 +232,8 @@ class O5PumpPlugin(
         O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, OwnDatabasePlugin, PluginConstraints, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(Omnipod5LogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 

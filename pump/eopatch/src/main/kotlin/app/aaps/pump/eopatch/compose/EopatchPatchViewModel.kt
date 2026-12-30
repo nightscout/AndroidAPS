@@ -8,7 +8,6 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -27,6 +26,7 @@ import app.aaps.core.ui.compose.pump.switchToWizardInsulin
 import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
 import app.aaps.pump.eopatch.CommonUtils
+import app.aaps.pump.eopatch.EOPatch2LogSource
 import app.aaps.pump.eopatch.R
 import app.aaps.pump.eopatch.RxAction
 import app.aaps.pump.eopatch.alarm.AlarmCode
@@ -364,7 +364,7 @@ class EopatchPatchViewModel(
         val iCfg = insulinManager.insulins.firstOrNull() ?: return
         viewModelScope.launch {
             // A refused switch says why and keeps the gate on screen.
-            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, Sources.EOPatch2, System.currentTimeMillis()))
+            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, EOPatch2LogSource, System.currentTimeMillis()))
                 moveStep(PatchStep.WAKE_UP)
             else aapsLogger.error(LTag.PUMP, "ProfileGate: createProfileSwitch failed for $name")
         }
@@ -921,7 +921,7 @@ class EopatchPatchViewModel(
         val activeLabel = _activeInsulinLabel.value
         if (selected.insulinLabel == activeLabel) return
         viewModelScope.launch {
-            switchToWizardInsulin(profileFunction, rh, rxBus, selected, Sources.EOPatch2)
+            switchToWizardInsulin(profileFunction, rh, rxBus, selected, EOPatch2LogSource)
         }
     }
 

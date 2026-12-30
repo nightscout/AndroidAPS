@@ -2,13 +2,13 @@ package app.aaps.pump.eopatch.ble.task
 
 import android.os.SystemClock
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.eopatch.EOPatch2LogSource
 import app.aaps.pump.eopatch.core.api.GetInternalSuspendTime
 import app.aaps.pump.eopatch.core.response.PatchInternalSuspendTimeResponse
 import dev.zacsweers.metro.AppScope
@@ -61,7 +61,7 @@ class InternalSuspendedTask(
         }
 
         if (commandQueue.isRunning(Command.CommandType.BOLUS)) {
-            uel.log(Action.CANCEL_BOLUS, Sources.EOPatch2, "", ArrayList())
+            uel.log(Action.CANCEL_BOLUS, EOPatch2LogSource, "", ArrayList())
             commandQueue.cancelAllBoluses(null)
             SystemClock.sleep(650)
         }
@@ -69,7 +69,7 @@ class InternalSuspendedTask(
 
         appScope.launch {
             if (pumpSync.expectedPumpState().extendedBolus != null) {
-                uel.log(Action.CANCEL_EXTENDED_BOLUS, Sources.EOPatch2, "", ArrayList())
+                uel.log(Action.CANCEL_EXTENDED_BOLUS, EOPatch2LogSource, "", ArrayList())
                 commandQueue.cancelExtended()
             }
             extendedBolusCheckSubject.onNext(true)
@@ -77,7 +77,7 @@ class InternalSuspendedTask(
 
         appScope.launch {
             if (pumpSync.expectedPumpState().temporaryBasal != null) {
-                uel.log(Action.CANCEL_TEMP_BASAL, Sources.EOPatch2, "", ArrayList())
+                uel.log(Action.CANCEL_TEMP_BASAL, EOPatch2LogSource, "", ArrayList())
                 commandQueue.cancelTempBasal(enforceNew = true)
             }
             basalCheckSubject.onNext(true)

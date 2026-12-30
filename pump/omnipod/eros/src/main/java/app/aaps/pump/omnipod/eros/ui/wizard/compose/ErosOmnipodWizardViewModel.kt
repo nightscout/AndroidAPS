@@ -2,7 +2,7 @@ package app.aaps.pump.omnipod.eros.ui.wizard.compose
 
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -23,6 +23,7 @@ import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardViewModel
+import app.aaps.pump.omnipod.eros.OmnipodErosLogSource
 import app.aaps.pump.omnipod.eros.R
 import app.aaps.pump.omnipod.eros.driver.definition.ActivationProgress
 import app.aaps.pump.omnipod.eros.manager.AapsErosPodStateManager
@@ -64,7 +65,7 @@ class ErosOmnipodWizardViewModel(
     rxBus
 ) {
 
-    override val pumpSource: Sources = Sources.OmnipodEros
+    override val pumpSource: LogSource = OmnipodErosLogSource
 
     init {
         initializeWizard()

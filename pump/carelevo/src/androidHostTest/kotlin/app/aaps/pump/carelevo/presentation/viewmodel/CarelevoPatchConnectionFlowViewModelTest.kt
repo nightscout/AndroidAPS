@@ -3,7 +3,6 @@ package app.aaps.pump.carelevo.presentation.viewmodel
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -23,6 +22,7 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.siteRotation.BodyType
+import app.aaps.pump.carelevo.CarelevoLogSource
 import app.aaps.pump.carelevo.common.CarelevoPatch
 import app.aaps.pump.carelevo.common.latestValueFlow
 import app.aaps.pump.carelevo.common.model.Event
@@ -544,7 +544,7 @@ class CarelevoPatchConnectionFlowViewModelTest {
         sut.advanceFromInsulin()
         advanceUntilIdle()
 
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(eq(lyumjev), eq(Sources.Carelevo)) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(eq(lyumjev), eq(CarelevoLogSource)) }
     }
 
     @Test
@@ -609,7 +609,7 @@ class CarelevoPatchConnectionFlowViewModelTest {
 
         verifyBlocking(profileFunction) {
             createProfileSwitch(
-                eq(store), eq("Night"), eq(0), eq(100), eq(0), any(), any(), eq(Sources.Carelevo), anyOrNull(), any(), any()
+                eq(store), eq("Night"), eq(0), eq(100), eq(0), any(), any(), eq(CarelevoLogSource), anyOrNull(), any(), any()
             )
         }
         assertThat(sut.page.value).isEqualTo(CarelevoPatchStep.PATCH_START)
@@ -681,7 +681,7 @@ class CarelevoPatchConnectionFlowViewModelTest {
         stubWorkflow(insulins = listOf(fiasp, lyumjev), activeLabel = "Fiasp")
         sut.initWorkflow(CarelevoScreenType.CONNECTION_FLOW_START)
         advanceUntilIdle()
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, Sources.Carelevo)).thenReturn(true)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, CarelevoLogSource)).thenReturn(true)
         sut.selectInsulin(lyumjev)
 
         sut.advanceFromInsulin()
@@ -987,7 +987,7 @@ class CarelevoPatchConnectionFlowViewModelTest {
         advanceUntilIdle()
 
         // A null active label can never equal the selection, so the switch is committed before advancing.
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(eq(lyumjev), eq(Sources.Carelevo)) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(eq(lyumjev), eq(CarelevoLogSource)) }
     }
 
     @Test

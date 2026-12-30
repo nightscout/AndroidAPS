@@ -1,6 +1,9 @@
 package app.aaps.core.data.ue
 
-enum class Sources {
+/**
+ * The parts of the app that write into the user log. A driver is not in this list: it has a [DriverLogSource] of its own.
+ */
+enum class Sources : LogSource {
     TreatmentDialog,
     InsulinDialog,
     CarbDialog,
@@ -26,54 +29,18 @@ enum class Sources {
     Actions,            //From Actions plugin
     Automation,         //From Automation plugin
     Autotune,           //From Autotune plugin
-    BG,                 //From BG plugin => Add One Source per BG Source for Calibration or Sensor Change
-    Aidex,
-    Dexcom,
-    DexcomG7,
-    Eversense,
-    Glimp,
-    MM640g,
+    BG,                 //A BG source, when it is not known which one
     NSClientSource,
-    PocTech,
-    Tomato,
-    Glunovo,
-    Intelligo,
     Xdrip,
     Insulin,            //From Insulin plugin
-    Ottai,              //From Ottai Plugin
-    SyaiTag,
-    SiBionic,
-    Sino,
-    Instara,            // From Instara Plugin
-    NotificationReader,
     LocalProfile,       //From LocalProfile plugin
     Loop,               //From Loop plugin
     Maintenance,        //From Maintenance plugin
     NSClient,           //From NSClient plugin
     NSProfile,          //From NSProfile plugin
     Objectives,         //From Objectives plugin
-    Pump,               //To update with one Source per pump
-    Dana,               //Only one UserEntry in Common module Dana
-    DanaR,
-    DanaRC,
-    DanaRv2,
-    DanaRS,
-    DanaI,
-    DanaI2,
-    DiaconnG8,
-    Insight,
-    Combo,
-    Medtronic,
-    Omnipod,            //No entry currently
-    OmnipodEros,
-    OmnipodDash,
-    Omnipod5,
-    EOPatch2,
-    Equil,
-    Medtrum,
+    Pump,               //The pump, when it is not known which one
     MDI,
-    VirtualPump,
-    Random,
     SMS,                //From SMS plugin
     Treatments,         //From Treatments plugin
     Wear,               //From Wear plugin
@@ -86,8 +53,6 @@ enum class Sources {
     Garmin,
     Scene,              //From Scene activation
     Database,           // for PersistenceLayer
-
-    Carelevo,
     Unknown             //if necessary
     ;
 }

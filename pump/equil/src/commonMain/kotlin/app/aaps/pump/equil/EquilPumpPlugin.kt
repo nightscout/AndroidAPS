@@ -7,6 +7,8 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.SystemTimeZone
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -85,6 +87,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
+/** The name of this driver in the user log. */
+internal val EquilLogSource = DriverLogSource("Equil")
+
 @SingleIn(AppScope::class)
 @Inject
 class EquilPumpPlugin(
@@ -119,6 +124,8 @@ class EquilPumpPlugin(
     ownPreferences = EquilBooleanKey.entries + EquilIntPreferenceKey.entries + EquilStringKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(EquilLogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 
