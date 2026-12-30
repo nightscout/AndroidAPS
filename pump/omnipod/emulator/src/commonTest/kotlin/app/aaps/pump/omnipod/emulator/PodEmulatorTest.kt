@@ -682,6 +682,26 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `an Omnipod 5 pod stops at 80 hours with the answer of a real one`() {
+        // The real pod of 2026-11-05 (firmware 12.0.2), see `PodEmulator.settle`. The last 2 bytes differ for each pod.
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        val state = emulator.state
+        state.basalTimer = null
+        clock = state.activatedAt + 4800 * MINUTE
+        state.reservoirPulses = 177
+        state.totalPulses = 2143
+        state.activeAlerts = 0
+        state.alertFiresAt.fill(0)
+        state.lastProgrammingSequence = 11
+
+        val fault = send(statusCommand()) as AlarmStatusResponse
+
+        assertEquals(AlarmType.ALARM_PUMP_EXPIRED, fault.alarmType)
+        assertEquals("0216020d0000000b085f1c12c000b112c00000090000", fault.encoded.copyOf(22).toHexString())
+    }
+
+    @Test
     fun `a pod gives no basal and no bolus after 80 hours`() {
         activate()
         val state = emulator.state

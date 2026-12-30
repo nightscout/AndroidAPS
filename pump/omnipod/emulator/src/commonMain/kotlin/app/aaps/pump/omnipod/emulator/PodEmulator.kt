@@ -629,8 +629,9 @@ class PodEmulator(
      * Brings the pod up to the present: the pulses of the bolus, of the basal and of the temp basal, and their ends.
      *
      * A running pod stops at 80 hours, in minute 4800, with the fault "pump expired": as a real Dash pod did (firmware
-     * 4.10.0, 2026-12-12). UNVERIFIED for an Omnipod 5 pod: the real pod that went past 80 hours had a fault before it. That
-     * pod kept its first fault, and its minutes went on.
+     * 4.10.0, 2026-12-12), and a real Omnipod 5 pod (firmware 12.0.2, 2026-11-05, public report in pull request 2545 of
+     * LoopKit Loop). Another real Omnipod 5 pod had a fault before its 80 hours. It kept its first fault, and its minutes
+     * went on.
      */
     private fun settle() {
         val s = state
@@ -919,10 +920,10 @@ class PodEmulator(
      * The 24 byte status with the fault, as `AlarmStatusResponse` reads it.
      *
      * Compared with the answers of real pods: Dash pods that stopped at 80 hours and empty (firmware 4.10.0, 2026-12-12 and
-     * 2026-12-24, `RealDashPodResponseTest`), and an empty Omnipod 5 pod (2026-12-28). For the same state the bytes are the
-     * same, but not these three:
-     * - Byte 21 is 0 here, as on those Dash pods and on an Omnipod 5 pod with fault 0x31 (firmware 7.5.1). The empty
-     *   Omnipod 5 pod had 1.
+     * 2026-12-24, `RealDashPodResponseTest`), an empty Omnipod 5 pod (2026-12-28), and an Omnipod 5 pod that stopped at 80
+     * hours (firmware 12.0.2, 2026-11-05). For the same state the bytes are the same, but not these three:
+     * - Byte 21 is 0 here, as on those Dash pods and on the Omnipod 5 pods with fault 0x31 (firmware 7.5.1) and at 80 hours.
+     *   The empty Omnipod 5 pod had 1.
      * - The last two bytes have a value that differs for each pod. The drivers do not use it. Here it is that of the empty
      *   Dash pod. The two bytes change places at each answer, as on all pods that answered more than once.
      *
