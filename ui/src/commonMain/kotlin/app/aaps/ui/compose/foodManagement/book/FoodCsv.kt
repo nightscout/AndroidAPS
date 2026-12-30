@@ -35,11 +35,15 @@ class FoodCsv(
      *
      * @param from only the meals eaten from this time are written, or all of them when null
      * @param given eaten meal id to the insulin really given for it
+     * @param favorites the ids of the favorite foods
      */
-    fun export(meals: List<EatenMeal>, links: Map<String, TreatmentLink>, given: Map<String, Double>, from: Long?, foods: List<FD>, recipes: List<Recipe>): FileResult {
+    fun export(
+        meals: List<EatenMeal>, links: Map<String, TreatmentLink>, given: Map<String, Double>, from: Long?, foods: List<FD>, recipes: List<Recipe>,
+        favorites: Set<Long> = emptySet()
+    ): FileResult {
         val first = files.save(HISTORY_FILE, MIME_TYPE, history(meals, links, given, from))
         if (first != FileResult.SAVED) return first
-        return files.save(CATALOG_FILE, MIME_TYPE, catalog(foods, recipes))
+        return files.save(CATALOG_FILE, MIME_TYPE, catalog(foods, recipes, favorites))
     }
 
     /**
@@ -84,17 +88,18 @@ class FoodCsv(
      * One line per food, dish and standard meal. The values of a dish or a meal are computed from
      * its foods, for one serving. They stay empty when a food in it does not exist any more.
      */
-    fun catalog(foods: List<FD>, recipes: List<Recipe>): String {
+    fun catalog(foods: List<FD>, recipes: List<Recipe>, favorites: Set<Long> = emptySet()): String {
         val header = listOf(
             UiStrings.food_csv_type, CoreUiStrings.name, CoreUiStrings.category, CoreUiStrings.subcategory, CoreUiStrings.portion,
             CoreUiStrings.unit_label, CoreUiStrings.label_carbs_g, CoreUiStrings.label_fat_g, CoreUiStrings.label_protein_g,
-            CoreUiStrings.label_energy_kj, UiStrings.food_csv_contents
+            CoreUiStrings.label_energy_kj, UiStrings.food_csv_contents, UiStrings.food_csv_favorite
         )
+        val yes = text(rh.gs(CoreUiStrings.yes))
         val foodRows = foods.sortedBy { it.name.lowercase() }.map { food ->
             listOf(
                 text(rh.gs(UiStrings.food_csv_kind_food)), text(food.name), text(food.category.orEmpty()), text(food.subCategory.orEmpty()),
                 number(food.portion), text(food.unit), number(food.carbs.toDouble()), number(food.fat?.toDouble()),
-                number(food.protein?.toDouble()), number(food.energy?.toDouble()), ""
+                number(food.protein?.toDouble()), number(food.energy?.toDouble()), "", if (food.id in favorites) yes else ""
             )
         }
         val foodsById = foods.associateBy { it.id }
@@ -104,7 +109,7 @@ class FoodCsv(
             listOf(
                 text(rh.gs(if (recipe.kind == RecipeKind.DISH) UiStrings.food_book_kind_dish else UiStrings.food_book_kind_meal)),
                 text(recipe.name), "", "", number(1.0), text(rh.gs(UiStrings.food_book_servings)), number(nutrition?.carbs),
-                number(nutrition?.exact(Nutrient.FAT)), number(nutrition?.exact(Nutrient.PROTEIN)), number(nutrition?.exact(Nutrient.ENERGY)), text(contentsOf(recipe))
+                number(nutrition?.exact(Nutrient.FAT)), number(nutrition?.exact(Nutrient.PROTEIN)), number(nutrition?.exact(Nutrient.ENERGY)), text(contentsOf(recipe)), ""
             )
         }
         return table(header, foodRows + recipeRows)

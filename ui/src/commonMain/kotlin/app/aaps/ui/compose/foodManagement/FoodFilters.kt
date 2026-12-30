@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,6 +20,8 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -93,6 +97,7 @@ fun nameSortKey(name: String): String = buildString(name.length) {
  * The filters at the top of a list: the category on the left, the subcategory on the right, both
  * with a fixed width, so many groups do not take room from the list. A list is not shown when no
  * item uses it. With [sortByName], a button on the right switches between the newest first and A to Z.
+ * With [favoritesOnly], a star on the left shows only the favorites, or all the items again.
  */
 @Composable
 internal fun GroupFilterRow(
@@ -104,11 +109,13 @@ internal fun GroupFilterRow(
     onSubCategory: (GroupFilter) -> Unit,
     sortByName: Boolean? = null,
     onSortByName: (Boolean) -> Unit = {},
+    favoritesOnly: Boolean? = null,
+    onFavoritesOnly: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val showCategory = categories.names.isNotEmpty() || category != GroupFilter.All
     val showSubCategory = showCategory && (subCategories.names.isNotEmpty() || subCategory != GroupFilter.All)
-    if (!showCategory && sortByName == null) return
+    if (!showCategory && sortByName == null && favoritesOnly == null) return
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -116,6 +123,11 @@ internal fun GroupFilterRow(
         horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (favoritesOnly != null) FavoriteStar(
+            favorite = favoritesOnly,
+            label = stringResource(UiStrings.food_filter_favorites),
+            onToggle = onFavoritesOnly,
+        )
         if (showCategory) GroupFilterField(
             label = stringResource(CoreUiStrings.category),
             choices = categories,
@@ -146,6 +158,26 @@ internal fun GroupFilterRow(
                 Text(sortLabel)
             }
         }
+    }
+}
+
+/**
+ * A star that can be switched on and off: filled when [favorite]. A screen reader says [label] and
+ * whether it is on.
+ */
+@Composable
+internal fun FavoriteStar(favorite: Boolean, label: String, onToggle: (Boolean) -> Unit) {
+    IconToggleButton(
+        checked = favorite,
+        onCheckedChange = onToggle,
+        modifier = Modifier.size(AapsSpacing.compactIconButtonSize).semantics { contentDescription = label }
+    ) {
+        Icon(
+            imageVector = if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+            contentDescription = null,
+            modifier = Modifier.size(AapsSpacing.chipIconSize),
+            tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

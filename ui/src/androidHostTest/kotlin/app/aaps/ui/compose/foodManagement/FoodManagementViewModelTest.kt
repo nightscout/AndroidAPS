@@ -1570,6 +1570,39 @@ internal class FoodManagementViewModelTest {
     }
 
     @Test
+    fun `a star marks a food as a favorite in the food book, a second tap removes it`() {
+        val (vm, book) = barcodeScreen(emptyList(), nutella)
+
+        vm.toggleFavorite(nutella)
+        runUntil { book.book.value.favorites.isNotEmpty() }
+        assertThat(book.book.value.favorites).containsExactly(5L)
+        assertThat(vm.uiState.value.favoriteFoods).containsExactly(5L)
+
+        vm.toggleFavorite(nutella)
+        runUntil { book.book.value.favorites.isEmpty() }
+        assertThat(vm.uiState.value.favoriteFoods).isEmpty()
+    }
+
+    @Test
+    fun `the favorite filter shows only the favorites and goes with the last favorite`() {
+        val bread = FD(id = 6, name = "Bread", portion = 100.0, unit = "g", carbs = 50)
+        val (vm, book) = barcodeScreen(emptyList(), nutella, bread)
+        val foods = shown(vm.filteredFoods)
+        vm.toggleFavorite(bread)
+        runUntil { book.book.value.favorites.isNotEmpty() }
+
+        vm.setFavoritesOnly(true)
+        runUntil { foods.value.size == 1 }
+        assertThat(foods.value.map { it.name }).containsExactly("Bread")
+
+        // Without a favorite the filter would hide every food: it is switched off.
+        vm.toggleFavorite(bread)
+        assertThat(vm.uiState.value.favoritesOnly).isFalse()
+        runUntil { foods.value.size == 2 }
+        assertThat(foods.value).hasSize(2)
+    }
+
+    @Test
     fun `a new food typed by hand keeps its comment`() {
         val (vm, book) = barcodeScreen(emptyList(), nutella)
         vm.openEditor()

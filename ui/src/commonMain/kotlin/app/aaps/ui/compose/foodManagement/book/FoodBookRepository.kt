@@ -86,6 +86,11 @@ class FoodBookRepository(
         book.copy(foodNotes = book.foodNotes.filterNot { it.foodId == foodId } + listOfNotNull(text?.let { FoodNote(foodId, it) }))
     }
 
+    /** Marks [foodId] as a favorite, or removes the mark. */
+    suspend fun setFavorite(foodId: Long, favorite: Boolean) = change { book ->
+        book.copy(favorites = book.favorites.filterNot { it == foodId } + listOfNotNull(foodId.takeIf { favorite }))
+    }
+
     suspend fun addEatenMeal(meal: EatenMeal) = change { book -> book.copy(eaten = listOf(meal) + book.eaten) }
 
     /**
@@ -104,6 +109,7 @@ class FoodBookRepository(
             offLinks = book.offLinks + merge.offLinks,
             photos = book.photos + merge.photos,
             foodNotes = book.foodNotes + merge.foodNotes,
+            favorites = (book.favorites + merge.favorites).distinct(),
         )
     }
 

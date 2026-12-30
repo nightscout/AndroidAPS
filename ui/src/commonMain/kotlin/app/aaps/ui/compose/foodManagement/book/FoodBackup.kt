@@ -30,6 +30,8 @@ data class FoodBackup(
     val photos: List<FoodPhoto> = emptyList(),
     /** Format 3: the comments of the foods. */
     val foodNotes: List<FoodNote> = emptyList(),
+    /** Format 3, added later: the ids of the favorite foods. */
+    val favorites: List<Long> = emptyList(),
 )
 
 /**
@@ -103,6 +105,8 @@ data class ArchiveFood(
     val notInOff: Boolean = false,
     val image: String? = null,
     val note: String? = null,
+    /** Added later in format 3: an older file reads as "not a favorite". */
+    val favorite: Boolean = false,
 )
 
 /** Only the format of a file, to know how to read the rest. */
@@ -116,6 +120,8 @@ data class BackupMerge(
     val offLinks: List<OffLink> = emptyList(),
     val photos: List<FoodPhoto> = emptyList(),
     val foodNotes: List<FoodNote> = emptyList(),
+    /** The foods of this phone that the backup marks as favorite and that are not marked yet. */
+    val favorites: List<Long> = emptyList(),
 )
 
 /**
@@ -166,6 +172,7 @@ internal object FoodBackupMath {
         val links = book.offLinks.associateBy { it.foodId }
         val photos = book.photos.associateBy { it.foodId }
         val notes = book.foodNotes.associateBy { it.foodId }
+        val favorites = book.favorites.toSet()
         return json.encodeToString(
             FoodArchive.serializer(),
             FoodArchive(
@@ -191,6 +198,7 @@ internal object FoodBackupMath {
                         notInOff = link?.inOff == false,
                         image = photos[food.id]?.key,
                         note = notes[food.id]?.text,
+                        favorite = food.id in favorites,
                     )
                 },
                 recipes = book.recipes,
@@ -239,6 +247,7 @@ internal object FoodBackupMath {
         offLinks = archive.foods.mapNotNull { food -> food.barcode?.let { OffLink(foodId = food.id, barcode = it, hasImage = !food.noOffPhoto, inOff = !food.notInOff) } },
         photos = archive.foods.mapNotNull { food -> food.image?.let { FoodPhoto(foodId = food.id, key = it) } },
         foodNotes = archive.foods.mapNotNull { food -> food.note?.takeIf { it.isNotBlank() }?.let { FoodNote(foodId = food.id, text = it) } },
+        favorites = archive.foods.filter { it.favorite }.map { it.id },
     )
 
     /** The foods of [backup] not found in [existing], ready to be saved (new database rows). */
@@ -300,7 +309,9 @@ internal object FoodBackupMath {
             .mapNotNull { note -> foodIds[note.foodId]?.let { note.copy(foodId = it) } }
             .filter { it.foodId !in noteIds }
             .distinctBy { it.foodId }
-        return BackupMerge(recipes, meals, offLinks, photos, foodNotes)
+        // A favorite is only added: a restore never removes the mark of a food of this phone.
+        val favorites = backup.favorites.mapNotNull { foodIds[it] }.filter { it !in book.favorites }.distinct()
+        return BackupMerge(recipes, meals, offLinks, photos, foodNotes, favorites)
     }
 
     /**
