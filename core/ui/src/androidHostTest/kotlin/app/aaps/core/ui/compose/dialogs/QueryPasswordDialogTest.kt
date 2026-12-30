@@ -39,12 +39,13 @@ class QueryPasswordDialogTest {
         cancelLabel = context.getString(R.string.cancel)
     }
 
-    private fun show(onConfirm: (String) -> Unit = {}, onCancel: () -> Unit = {}) {
+    private fun show(errorMessage: String? = null, onConfirm: (String) -> Unit = {}, onCancel: () -> Unit = {}) {
         compose.setContent {
             MaterialTheme {
                 QueryPasswordDialog(
                     title = "Enter Password",
                     pinInput = false,
+                    errorMessage = errorMessage,
                     onConfirm = onConfirm,
                     onCancel = onCancel
                 )
@@ -81,6 +82,13 @@ class QueryPasswordDialogTest {
         compose.onNode(hasSetTextAction()).performTextInput("secret")
         compose.onNode(hasSetTextAction()).performImeAction()
         assertThat(confirmed).isEqualTo("secret")
+    }
+
+    @Test
+    fun errorMessage_isShown() {
+        show(errorMessage = "Wrong password")
+
+        compose.onNodeWithText("Wrong password").assertIsDisplayed()
     }
 
     @Test

@@ -26,6 +26,8 @@ import app.aaps.core.ui.compose.stringResource
  *
  * @param title Dialog title
  * @param pinInput If true, shows numeric keyboard for PIN input
+ * @param errorMessage Shown below the field, for example after a wrong password. The keyboard can cover a message at the
+ * bottom of the screen: on iOS it stays open here.
  * @param onConfirm Called with entered password when OK is clicked or Done is pressed
  * @param onCancel Called when Cancel is clicked or dialog is dismissed
  *
@@ -35,6 +37,7 @@ import app.aaps.core.ui.compose.stringResource
 fun QueryPasswordDialog(
     title: String,
     pinInput: Boolean,
+    errorMessage: String? = null,
     onConfirm: (String) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -72,6 +75,7 @@ fun QueryPasswordDialog(
                 label = stringResource(if (pinInput) CoreUiStrings.protection_pin_hint else CoreUiStrings.protection_password_hint),
                 modifier = Modifier.focusRequester(focusRequester),
                 pinInput = pinInput,
+                errorText = errorMessage,
                 onDone = { if (password.text.isNotBlank()) confirm() }
             )
         },
