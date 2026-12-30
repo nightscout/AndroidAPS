@@ -93,6 +93,25 @@ class FoodBackupMathTest {
     }
 
     @Test
+    fun `favorite foods are in the backup, and a restore only adds the mark`() {
+        val backup = assertNotNull(FoodBackupMath.decode(FoodBackupMath.encode(listOf(bread, yogurt), FoodBook(favorites = listOf(3)), now = 5000)))
+
+        assertEquals(listOf(3L), backup.favorites)
+        // Bread is food 50 here, yogurt food 51, and yogurt is already a favorite here: it stays one.
+        val here = listOf(FD(id = 50, ids = IDs(nightscoutId = NS_BREAD), name = "Bread", portion = 100.0, unit = "g", carbs = 50), FD(id = 51, name = "Yogurt", portion = 1.0, unit = "pot", carbs = 6))
+        val merge = FoodBackupMath.merge(backup, here, FoodBook(favorites = listOf(51)))
+        assertEquals(listOf(50L), merge.favorites)
+    }
+
+    @Test
+    fun `a food that is not a favorite writes no field, as in a file made before favorites`() {
+        val text = FoodBackupMath.encode(listOf(bread), FoodBook(), now = 5000)
+
+        assertFalse(text.contains("favorite"))
+        assertEquals(emptyList(), assertNotNull(FoodBackupMath.decode(text)).favorites)
+    }
+
+    @Test
     fun `a meal still waiting for its treatment is not in the backup`() {
         val waiting = eaten.copy(id = "eaten-2", validatedAt = null, treatmentId = null)
 

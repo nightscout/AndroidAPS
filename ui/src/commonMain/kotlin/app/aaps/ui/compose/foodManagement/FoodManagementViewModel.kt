@@ -114,7 +114,7 @@ class FoodManagementViewModel(
             val state = uiState.value
             val from = days?.let { dateUtil.now() - it * DAY_MS }
             val result = withContext(aapsIoDispatcher) {
-                runCatching { foodCsv.export(state.eatenMeals, state.treatmentLinks, insulinGiven(state.treatmentLinks), from, state.foods, state.recipes) }
+                runCatching { foodCsv.export(state.eatenMeals, state.treatmentLinks, insulinGiven(state.treatmentLinks), from, state.foods, state.recipes, state.favoriteFoods) }
                     .onFailure { aapsLogger.error(LTag.UI, "Food CSV export failed", it) }
                     .getOrDefault(FileResult.FAILED)
             }
@@ -263,13 +263,14 @@ class FoodManagementViewModel(
     val uiState: StateFlow<FoodManagementUiState> = _uiState.asStateFlow()
 
     /**
-     * Derived: foods filtered by the search and by the category and subcategory filters. The newest
-     * come first (the order of the database), or the names from A to Z.
+     * Derived: foods filtered by the search, by the favorite filter and by the category and subcategory
+     * filters. The newest come first (the order of the database), or the names from A to Z.
      */
     val filteredFoods: StateFlow<List<FD>> = uiState
         .map { s ->
             val shown = s.foods.filter { food ->
                 (s.searchQuery.isBlank() || food.name.contains(s.searchQuery, ignoreCase = true))
+                    && (!s.favoritesOnly || food.id in s.favoriteFoods)
                     && s.filterCategory.matches(food.category)
                     && s.filterSubCategory.matches(food.subCategory)
             }
@@ -296,6 +297,7 @@ class FoodManagementViewModel(
             foodBook.book.collect { book ->
                 _uiState.update { it.copy(recipes = book.recipes, eatenMeals = book.eaten, foodBarcodes = book.offLinks.associate { link -> link.foodId to link.barcode },
                     foodNotes = book.foodNotes.associate { note -> note.foodId to note.text },
+                    favoriteFoods = book.favorites.toSet(),
                 ) }
                 loadRecipePhotos(book)
             }
@@ -339,6 +341,8 @@ class FoodManagementViewModel(
                         allSubCategories = subCategories,
                         filterCategory = category,
                         filterSubCategory = subCategory,
+                        // The same for the favorite filter when no favorite food is left.
+                        favoritesOnly = it.favoritesOnly && foods.any { f -> f.id in it.favoriteFoods },
                         isLoading = false
                     )
                 }
@@ -371,6 +375,20 @@ class FoodManagementViewModel(
     fun setFilterSubCategory(subCategory: GroupFilter) {
         _uiState.update { it.copy(filterSubCategory = subCategory) }
     }
+
+    /** Marks [food] as a favorite, or removes the mark. */
+    fun toggleFavorite(food: FD) {
+        val favorite = food.id !in uiState.value.favoriteFoods
+        _uiState.update { s ->
+            val favorites = if (favorite) s.favoriteFoods + food.id else s.favoriteFoods - food.id
+            // The filter on the favorites goes with the last favorite: it would hide every food.
+            s.copy(favoriteFoods = favorites, favoritesOnly = s.favoritesOnly && s.foods.any { it.id in favorites })
+        }
+        viewModelScope.launch { foodBook.setFavorite(food.id, favorite) }
+    }
+
+    /** Shows only the favorite foods, or all the foods. */
+    fun setFavoritesOnly(only: Boolean) = _uiState.update { it.copy(favoritesOnly = only) }
 
     /** The newest foods first, or A to Z. Kept for the next time the screen is opened. */
     fun setSortFoodsByName(byName: Boolean) {
@@ -1445,6 +1463,8 @@ data class FoodManagementUiState(
     val filterSubCategory: GroupFilter = GroupFilter.All,
     /** False: the newest foods first. True: the names from A to Z. */
     val sortFoodsByName: Boolean = false,
+    /** True: only the foods of [favoriteFoods] are shown. */
+    val favoritesOnly: Boolean = false,
     val dishCategory: GroupFilter = GroupFilter.All,
     val dishSubCategory: GroupFilter = GroupFilter.All,
     val allCategories: List<String> = emptyList(),
@@ -1508,6 +1528,8 @@ data class FoodManagementUiState(
     val foodBarcodes: Map<Long, String> = emptyMap(),
     /** The comment of each food that has one, by food id. The POC keeps it in the food book. */
     val foodNotes: Map<Long, String> = emptyMap(),
+    /** The ids of the favorite foods. The POC keeps them in the food book. */
+    val favoriteFoods: Set<Long> = emptySet(),
     // Meal (proof of concept)
     val mealItems: List<MealItem> = emptyList(),
     val showMeal: Boolean = false,

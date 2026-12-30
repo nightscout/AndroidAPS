@@ -271,6 +271,9 @@ fun FoodManagementScreen(
                 onSubCategory = viewModel::setFilterSubCategory,
                 sortByName = state.sortFoodsByName,
                 onSortByName = viewModel::setSortFoodsByName,
+                // The star is shown once a food is a favorite.
+                favoritesOnly = state.favoritesOnly.takeIf { it || state.favoriteFoods.isNotEmpty() },
+                onFavoritesOnly = viewModel::setFavoritesOnly,
             )
 
             // Food list
@@ -301,6 +304,8 @@ fun FoodManagementScreen(
                             editing = editing,
                             selecting = selecting,
                             selected = food.id in state.selectedFoodIds,
+                            favorite = food.id in state.favoriteFoods,
+                            onFavorite = { viewModel.toggleFavorite(food) },
                             onAdd = { viewModel.askQuantity(food) },
                             onSelect = { viewModel.startSelection(food) },
                             onToggle = { viewModel.toggleSelection(food) },
@@ -470,6 +475,8 @@ private fun FoodItem(
     editing: Boolean,
     selecting: Boolean,
     selected: Boolean,
+    favorite: Boolean,
+    onFavorite: () -> Unit,
     onAdd: () -> Unit,
     onSelect: () -> Unit,
     onToggle: () -> Unit,
@@ -484,7 +491,16 @@ private fun FoodItem(
         selected = selected,
         onClick = if (selecting) onToggle else onAdd,
         onLongClick = { if (selecting) onToggle() else if (!editing) onSelect() },
-        actions = { if (!editing) CardActions(name = food.name, onEdit = onEdit, onCarbs = onCarbs, onCalculate = onCalculate) },
+        actions = {
+            if (!editing) {
+                FavoriteStar(
+                    favorite = favorite,
+                    label = stringResource(if (favorite) UiStrings.food_favorite_remove else UiStrings.food_favorite_add),
+                    onToggle = { onFavorite() },
+                )
+                CardActions(name = food.name, onEdit = onEdit, onCarbs = onCarbs, onCalculate = onCalculate)
+            }
+        },
     ) {
         val extras = nutritionText(Nutrition(food.carbs.toDouble(), food.fat?.toDouble(), food.protein?.toDouble(), food.energy?.toDouble()), energyUnit)
         // Only foods imported from Open Food Facts have a photo. It tells close products apart.

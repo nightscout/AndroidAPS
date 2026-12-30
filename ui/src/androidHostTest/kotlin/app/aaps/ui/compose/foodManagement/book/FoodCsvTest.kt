@@ -120,6 +120,18 @@ internal class FoodCsvTest {
     }
 
     @Test
+    fun `catalog marks a favorite food in the last column`() {
+        val bread = FD(id = 1, name = "Bread", portion = 100.0, carbs = 50, unit = "g")
+        val milk = FD(id = 2, name = "Milk", portion = 100.0, carbs = 5, unit = "ml")
+
+        val lines = sut.catalog(listOf(bread, milk), emptyList(), favorites = setOf(1L)).trimEnd().lines()
+
+        assertThat(lines[0].split(";")).hasSize(12)
+        assertThat(lines.single { it.contains("\"Bread\"") }.split(";").last()).isEqualTo("\"H\"")
+        assertThat(lines.single { it.contains("\"Milk\"") }.split(";").last()).isEmpty()
+    }
+
+    @Test
     fun `export stops when the first file cannot be saved`() {
         files.result = FileResult.NO_FOLDER
 

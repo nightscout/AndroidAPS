@@ -22,6 +22,8 @@ data class FoodBook(
     val photos: List<FoodPhoto> = emptyList(),
     /** Added later: the comments of the foods. The POC database has no column for them. */
     val foodNotes: List<FoodNote> = emptyList(),
+    /** Added later: the ids of the foods marked as favorite. The POC database has no column for it. */
+    val favorites: List<Long> = emptyList(),
 )
 
 /**
