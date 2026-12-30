@@ -304,7 +304,7 @@ class DiaconnG8Plugin(
     override val lastDataTime: StateFlow<Long> = diaconnG8Pump.lastConnectionFlow
     override val lastBolusTime: StateFlow<Long?> = diaconnG8Pump.lastBolusTimeFlow
     override val lastBolusAmount: StateFlow<PumpInsulin?> = diaconnG8Pump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
-    override val reservoirLevel: StateFlow<PumpInsulin> = diaconnG8Pump.systemRemainInsulinFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = diaconnG8Pump.systemRemainInsulinFlow.mapState { it?.let(::PumpInsulin) }
     override val batteryLevel: StateFlow<Int?> = diaconnG8Pump.systemRemainBatteryFlow
 
     override val baseBasalRate: PumpRate get() = PumpRate(diaconnG8Pump.baseAmount)

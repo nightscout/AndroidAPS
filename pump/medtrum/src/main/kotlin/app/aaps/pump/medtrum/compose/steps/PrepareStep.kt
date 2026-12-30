@@ -73,7 +73,7 @@ fun PrepareStep(
 
     PrepareStepContent(
         state = state,
-        reservoirLevel = reservoirLevel,
+        reservoirLevel = reservoirLevel ?: 0.0,
         pumpState = viewModel.medtrumPump.pumpState.toString(),
         onNext = {
             viewModel.moveStep(PatchStep.PREPARE_PATCH_CONNECT)

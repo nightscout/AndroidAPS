@@ -681,9 +681,9 @@ class OmnipodDashPumpPlugin(
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
 
         // Same staleness guard as deliverTreatment: refresh the reservoir from the current pod state so a freshly
-        // activated pod (whose _reservoirLevel may still be the 0.0 init) isn't wrongly skipped.
+        // activated pod (whose _reservoirLevel may still be the 0.0 of no pod) isn't wrongly skipped.
         syncPumpFlows()
-        val availableInsulin = reservoirLevel.value.cU
+        val availableInsulin = reservoirLevel.value?.cU ?: 0.0
         if (requestedInsulinAmount > availableInsulin) {
             aapsLogger.info(LTag.PUMP, "Basal correction skipped: not enough insulin in reservoir ($requestedInsulinAmount > $availableInsulin)")
             return pumpEnactResultProvider().success(false).enacted(false).comment("Not enough insulin in reservoir")
@@ -793,8 +793,9 @@ class OmnipodDashPumpPlugin(
             )
         }
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    // Null until the stored pod state was read: that is no empty reservoir (#5768)
+    private val _reservoirLevel = MutableStateFlow<PumpInsulin?>(null)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = _reservoirLevel
 
     // Omnipod Dash doesn't report its battery level
     override val batteryLevel: StateFlow<Int?> = MutableStateFlow(null)
@@ -867,11 +868,11 @@ class OmnipodDashPumpPlugin(
             aapsLogger.info(LTag.PUMP, "Delivering treatment: $detailedBolusInfo $bolusCanceled")
             // Recompute the reservoir from the current pod state before the gate below. _reservoirLevel is otherwise
             // refreshed from another thread, after each answer of the pod, so right after a pod activation it can still
-            // be its 0.0 init and the gate would falsely reject every bolus as "not enough insulin". podStateManager is
+            // be the 0.0 of no pod and the gate would falsely reject every bolus as "not enough insulin". podStateManager is
             // the source of truth here (a full pod → pulsesRemaining null → the 75.0 fallback in syncPumpFlows).
             syncPumpFlows()
             val requestedBolusAmount = detailedBolusInfo.insulin
-            if (requestedBolusAmount > reservoirLevel.value.cU) {
+            if (requestedBolusAmount > (reservoirLevel.value?.cU ?: 0.0)) {
                 return pumpEnactResultProvider()
                     .success(false)
                     .enacted(false)

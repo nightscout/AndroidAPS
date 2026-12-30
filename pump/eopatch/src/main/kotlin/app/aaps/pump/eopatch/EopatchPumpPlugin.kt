@@ -332,8 +332,9 @@ class EopatchPumpPlugin(
     override val lastBolusTime: StateFlow<Long?> = MutableStateFlow(null)
     override val lastBolusAmount: StateFlow<PumpInsulin?> = MutableStateFlow(null)
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    // Null until the stored patch state was read: that is no empty reservoir (#5768)
+    private val _reservoirLevel = MutableStateFlow<PumpInsulin?>(null)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = _reservoirLevel
 
     private val _batteryLevel = MutableStateFlow<Int?>(null)
     override val batteryLevel: StateFlow<Int?> = _batteryLevel
