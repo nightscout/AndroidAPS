@@ -433,7 +433,7 @@ internal class CarelevoTempBasalCoordinatorTest {
     private fun aapsHasTempBasal(type: PumpSync.TemporaryBasalType = PumpSync.TemporaryBasalType.NORMAL) {
         val tempBasal = PumpSync.PumpState.TemporaryBasal(
             timestamp = 1_699_999_000_000L, duration = 30 * 60_000L, rate = 1.0, isAbsolute = true, type = type,
-            id = 1L, pumpId = 1_699_999_000_000L, pumpType = PumpType.CAREMEDI_CARELEVO, pumpSerial = serial
+            id = 1L, pumpId = 1_699_999_000_000L, pumpType = PumpType.CAREMEDI_CARELEVO.id, pumpSerial = serial
         )
         whenever { pumpSync.expectedPumpState() }
             .thenReturn(PumpSync.PumpState(temporaryBasal = tempBasal, extendedBolus = null, bolus = null, profile = null, serialNumber = serial))

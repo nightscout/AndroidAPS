@@ -8,6 +8,7 @@ import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
@@ -257,7 +258,7 @@ class PumpSyncImplementation(
                         isAbsolute = temporaryBasal.isAbsolute,
                         type = PumpSync.TemporaryBasalType.fromDbType(temporaryBasal.type),
                         pumpId = temporaryBasal.ids.pumpId,
-                        pumpType = temporaryBasal.ids.pumpType ?: PumpType.USER,
+                        pumpType = temporaryBasal.ids.pumpType ?: PumpModelId.USER,
                         pumpSerial = temporaryBasal.ids.pumpSerial ?: "",
                     )
                 else null,
@@ -267,7 +268,7 @@ class PumpSyncImplementation(
                     duration = extendedBolus.duration,
                     amount = extendedBolus.amount,
                     rate = extendedBolus.rate,
-                    pumpType = extendedBolus.ids.pumpType ?: PumpType.USER,
+                    pumpType = extendedBolus.ids.pumpType ?: PumpModelId.USER,
                     pumpSerial = extendedBolus.ids.pumpSerial ?: ""
                 )
             },
@@ -291,7 +292,7 @@ class PumpSyncImplementation(
                 type = type,
                 ids = IDs(
                     temporaryId = temporaryId,
-                    pumpType = pumpType,
+                    pumpType = pumpType.id,
                     pumpSerial = pumpSerial
                 ),
                 iCfg = profile.iCfg
@@ -311,7 +312,7 @@ class PumpSyncImplementation(
                 ids = IDs(
                     temporaryId = temporaryId,
                     pumpId = pumpId,
-                    pumpType = pumpType,
+                    pumpType = pumpType.id,
                     pumpSerial = pumpSerial
                 ),
                 iCfg = profile.iCfg
@@ -330,7 +331,7 @@ class PumpSyncImplementation(
                 type = type ?: BS.Type.NORMAL,
                 ids = IDs(
                     pumpId = pumpId,
-                    pumpType = pumpType,
+                    pumpType = pumpType.id,
                     pumpSerial = pumpSerial
                 ),
                 iCfg = profile.iCfg
@@ -348,7 +349,7 @@ class PumpSyncImplementation(
             duration = 0,
             ids = IDs(
                 pumpId = pumpId,
-                pumpType = pumpType,
+                pumpType = pumpType.id,
                 pumpSerial = pumpSerial
             )
         )
@@ -369,7 +370,7 @@ class PumpSyncImplementation(
             glucoseUnit = GlucoseUnit.MGDL,
             ids = IDs(
                 pumpId = pumpId,
-                pumpType = pumpType,
+                pumpType = pumpType.id,
                 pumpSerial = pumpSerial
             )
         )
@@ -397,7 +398,7 @@ class PumpSyncImplementation(
             glucoseUnit = glucoseUnit,
             ids = IDs(
                 pumpId = pumpId,
-                pumpType = pumpType,
+                pumpType = pumpType.id,
                 pumpSerial = pumpSerial
             )
         )
@@ -440,7 +441,7 @@ class PumpSyncImplementation(
     ): Boolean {
         val start = startInAaps(timestamp, duration, pumpType, pumpSerial) { from, to ->
             persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(from, to, true)
-                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }
+                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }
                 ?.let { Earlier(endedByPump = it.ids.endId != null, followed = persistenceLayer.getTemporaryBasalsStartingFromTime(it.timestamp + 1, true).isNotEmpty()) }
         } ?: return false
         val temporaryBasal = profileForRecord(start, "temporary basal $rate")?.let { profile ->
@@ -452,7 +453,7 @@ class PumpSyncImplementation(
                 isAbsolute = isAbsolute,
                 ids = IDs(
                     pumpId = pumpId,
-                    pumpType = pumpType,
+                    pumpType = pumpType.id,
                     pumpSerial = pumpSerial
                 )
             )
@@ -464,9 +465,9 @@ class PumpSyncImplementation(
     override suspend fun syncStopTemporaryBasalWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String, ignorePumpIds: Boolean): Boolean {
         val at = if (ignorePumpIds) timestamp
         else stopInAaps(timestamp, pumpType, pumpSerial) { time ->
-            persistenceLayer.getTemporaryBasalActiveAt(time)?.takeIf { it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }?.timestamp
+            persistenceLayer.getTemporaryBasalActiveAt(time)?.takeIf { it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }?.timestamp
         } ?: return false
-        val result = persistenceLayer.syncPumpCancelTemporaryBasalIfAny(at, endPumpId, pumpType, pumpSerial)
+        val result = persistenceLayer.syncPumpCancelTemporaryBasalIfAny(at, endPumpId, pumpType.id, pumpSerial)
         return result.updated.isNotEmpty()
     }
 
@@ -490,7 +491,7 @@ class PumpSyncImplementation(
                 isAbsolute = isAbsolute,
                 ids = IDs(
                     temporaryId = tempId,
-                    pumpType = pumpType,
+                    pumpType = pumpType.id,
                     pumpSerial = pumpSerial
                 )
             )
@@ -521,7 +522,7 @@ class PumpSyncImplementation(
                 ids = IDs(
                     temporaryId = temporaryId,
                     pumpId = pumpId,
-                    pumpType = pumpType,
+                    pumpType = pumpType.id,
                     pumpSerial = pumpSerial
                 )
             )
@@ -541,7 +542,7 @@ class PumpSyncImplementation(
         return result.invalidated.isNotEmpty()
     }
 
-    override suspend fun invalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean {
+    override suspend fun invalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpModelId, pumpSerial: String): Boolean {
         val result = persistenceLayer.syncPumpInvalidateTemporaryBasalWithPumpId(pumpId, pumpType, pumpSerial)
         return result.invalidated.isNotEmpty()
     }
@@ -554,7 +555,7 @@ class PumpSyncImplementation(
     override suspend fun syncExtendedBolusWithPumpId(timestamp: Long, rate: PumpRate, duration: Long, isEmulatingTB: Boolean, pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean {
         val start = startInAaps(timestamp, duration, pumpType, pumpSerial) { from, to ->
             persistenceLayer.getExtendedBolusesStartingFromTimeToTime(from, to, true)
-                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }
+                .firstOrNull { it.ids.pumpId == pumpId && it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }
                 ?.let { Earlier(endedByPump = it.ids.endId != null, followed = persistenceLayer.getExtendedBolusesStartingFromTime(it.timestamp + 1, true).isNotEmpty()) }
         } ?: return false
         // Taken from the registration: only the part that is still to come.
@@ -567,7 +568,7 @@ class PumpSyncImplementation(
                 isEmulatingTempBasal = isEmulatingTB,
                 ids = IDs(
                     pumpId = pumpId,
-                    pumpType = pumpType,
+                    pumpType = pumpType.id,
                     pumpSerial = pumpSerial
                 )
             )
@@ -578,9 +579,9 @@ class PumpSyncImplementation(
 
     override suspend fun syncStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean {
         val at = stopInAaps(timestamp, pumpType, pumpSerial) { time ->
-            persistenceLayer.getExtendedBolusActiveAt(time)?.takeIf { it.ids.pumpType == pumpType && it.ids.pumpSerial == pumpSerial }?.timestamp
+            persistenceLayer.getExtendedBolusActiveAt(time)?.takeIf { it.ids.pumpType == pumpType.id && it.ids.pumpSerial == pumpSerial }?.timestamp
         } ?: return false
-        val result = persistenceLayer.syncPumpStopExtendedBolusWithPumpId(at, endPumpId, pumpType, pumpSerial)
+        val result = persistenceLayer.syncPumpStopExtendedBolusWithPumpId(at, endPumpId, pumpType.id, pumpSerial)
         return result.updated.isNotEmpty()
     }
 
@@ -594,7 +595,7 @@ class PumpSyncImplementation(
             totalAmount = totalAmount,
             ids = IDs(
                 pumpId = pumpId,
-                pumpType = pumpType,
+                pumpType = pumpType.id,
                 pumpSerial = pumpSerial
             )
         )

@@ -28,7 +28,7 @@ class TherapyEventExtensionKtTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpType.DANA_I.id,
                 pumpSerial = "b"
             )
         )

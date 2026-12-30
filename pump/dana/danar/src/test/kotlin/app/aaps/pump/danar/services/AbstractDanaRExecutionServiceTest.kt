@@ -134,10 +134,10 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
     }
 
     private fun tempBasal(start: Long, endId: Long? = null, serial: String = SERIAL) =
-        TB(timestamp = start, type = TB.Type.NORMAL, isAbsolute = false, rate = 50.0, duration = 1308L, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R, pumpSerial = serial, endId = endId))
+        TB(timestamp = start, type = TB.Type.NORMAL, isAbsolute = false, rate = 50.0, duration = 1308L, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R.id, pumpSerial = serial, endId = endId))
 
     private fun extendedBolus(start: Long, endId: Long? = null, serial: String = SERIAL) =
-        EB(timestamp = start, duration = 1308L, amount = 0.001, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R, pumpSerial = serial, endId = endId))
+        EB(timestamp = start, duration = 1308L, amount = 0.001, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R.id, pumpSerial = serial, endId = endId))
 
     /** The pump runs a temp basal and an extended bolus, AAPS runs neither. Returns the starts (and pump ids) it stores. */
     private suspend fun storedStarts(pumpStart: Long): List<Long> {

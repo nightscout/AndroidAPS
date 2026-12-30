@@ -32,7 +32,7 @@ class DiaconnExtendedBolusSyncTest : TestBaseWithProfile() {
 
     private fun stops(): List<Invocation> = mockingDetails(pumpSync).invocations.filter { it.method.name == "syncStopExtendedBolusWithPumpId" }
 
-    private val recorded = PumpSync.PumpState.ExtendedBolus(START, T_30_MIN, 1.0, 2.0, PumpType.DIACONN_G8, SERIAL)
+    private val recorded = PumpSync.PumpState.ExtendedBolus(START, T_30_MIN, 1.0, 2.0, PumpType.DIACONN_G8.id, SERIAL)
 
     // The same pump paired again: its history read put back an extended bolus that the pump stopped with no log record.
     @Test

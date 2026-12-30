@@ -1957,7 +1957,7 @@ class OmnipodDashPumpPlugin(
                     aapsLogger.info(LTag.PUMPCOMM, "temporary basal denied. PumpId: ${historyEntry.pumpId()}")
                     pumpSync.invalidateTemporaryBasalWithPumpId(
                         historyEntry.pumpId(),
-                        PumpType.OMNIPOD_DASH,
+                        PumpType.OMNIPOD_DASH.id,
                         serialNumber()
                     )
                 } else {
@@ -1980,7 +1980,7 @@ class OmnipodDashPumpPlugin(
                 if (!confirmation.success) {
                     pumpSync.invalidateTemporaryBasalWithPumpId(
                         historyEntry.pumpId(),
-                        PumpType.OMNIPOD_DASH,
+                        PumpType.OMNIPOD_DASH.id,
                         serialNumber()
                     )
                     podStateManager.tempBasal = null

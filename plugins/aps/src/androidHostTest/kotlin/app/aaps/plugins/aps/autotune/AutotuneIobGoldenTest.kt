@@ -152,7 +152,7 @@ class AutotuneIobGoldenTest : TestBaseWithProfile() {
     private suspend fun stubHistory(from: Long, to: Long) {
         val h = T.hours(1).msecs()
         val m = T.mins(1).msecs()
-        val pumpIds = IDs(pumpType = PumpType.DANA_I, pumpSerial = "DI12345", pumpId = 4321L, nightscoutId = "ns_pump")
+        val pumpIds = IDs(pumpType = PumpType.DANA_I.id, pumpSerial = "DI12345", pumpId = 4321L, nightscoutId = "ns_pump")
 
         // Every 20 minutes, newest first, as the database answers.
         val glucose = (0..72).map { i ->

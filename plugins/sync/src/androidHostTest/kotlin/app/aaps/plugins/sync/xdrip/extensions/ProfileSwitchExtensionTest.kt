@@ -41,7 +41,7 @@ internal class ProfileSwitchExtensionTest : TestBaseWithProfile() {
 
     @Test
     fun includesPumpIds() {
-        val json = ps(IDs(pumpId = 11000, pumpType = PumpType.DANA_I, pumpSerial = "bbbb", nightscoutId = "N"))
+        val json = ps(IDs(pumpId = 11000, pumpType = PumpType.DANA_I.id, pumpSerial = "bbbb", nightscoutId = "N"))
             .toJson(isAdd = true, dateUtil = dateUtil, decimalFormatter = decimalFormatter)
         assertThat(json.getLong("pumpId")).isEqualTo(11000)
         assertThat(json.getString("pumpType")).isEqualTo("DANA_I")

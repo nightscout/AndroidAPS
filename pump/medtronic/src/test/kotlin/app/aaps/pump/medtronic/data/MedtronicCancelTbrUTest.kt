@@ -49,7 +49,7 @@ class MedtronicCancelTbrUTest : MedtronicTestBase() {
                 temporaryBasal = PumpSync.PumpState.TemporaryBasal(
                     timestamp = timestamp, duration = 30 * minute, rate = 1.0, isAbsolute = true,
                     type = PumpSync.TemporaryBasalType.NORMAL, id = 1L, pumpId = pumpId,
-                    pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = serial
+                    pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = serial
                 ),
                 extendedBolus = null, bolus = null, profile = null, serialNumber = serial
             )

@@ -44,7 +44,7 @@ internal class EffectiveProfileSwitchExtensionTest : TestBaseWithProfile() {
 
     @Test
     fun includesPumpIdsAndNightscoutId() {
-        val json = eps(IDs(pumpId = 11000, pumpType = PumpType.DANA_I, pumpSerial = "bbbb", nightscoutId = "N"))
+        val json = eps(IDs(pumpId = 11000, pumpType = PumpType.DANA_I.id, pumpSerial = "bbbb", nightscoutId = "N"))
             .toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("pumpId")).isEqualTo(11000)
         assertThat(json.getString("pumpType")).isEqualTo("DANA_I")

@@ -64,7 +64,7 @@ class PauseBasalTaskTest {
     private fun aTempBasalRuns() = runBlocking {
         val tbr = PumpSync.PumpState.TemporaryBasal(
             timestamp = 0L, duration = 30 * 60_000L, rate = 1.65, isAbsolute = true, type = PumpSync.TemporaryBasalType.NORMAL,
-            id = 1L, pumpId = 1L, pumpType = PumpType.EOFLOW_EOPATCH2, pumpSerial = "JP100019950"
+            id = 1L, pumpId = 1L, pumpType = PumpType.EOFLOW_EOPATCH2.id, pumpSerial = "JP100019950"
         )
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(tbr, null, null, null, "JP100019950"))
     }

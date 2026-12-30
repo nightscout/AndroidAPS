@@ -4,6 +4,7 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.LogSource
@@ -89,7 +90,7 @@ interface PumpSync {
             val id: Long,
             val pumpId: Long?,
             // used only to cancel TBR on pump change
-            val pumpType: PumpType = PumpType.USER,
+            val pumpType: PumpModelId = PumpModelId.USER,
             val pumpSerial: String = ""
         ) {
 
@@ -125,7 +126,7 @@ interface PumpSync {
             val amount: Double,
             val rate: Double,
             // used only to cancel EB on pump change
-            val pumpType: PumpType = PumpType.USER,
+            val pumpType: PumpModelId = PumpModelId.USER,
             val pumpSerial: String = ""
         ) {
 
@@ -476,7 +477,7 @@ interface PumpSync {
      * @return true if running record is found and invalidated
      **/
 
-    suspend fun invalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun invalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpModelId, pumpSerial: String): Boolean
 
     /**
      * Invalidate of temporary basals that failed to start

@@ -157,7 +157,7 @@ class OpenHumansUploaderPlugin internal constructor(
         put("dateCreated", it.dateCreated)
         put("isValid", it)
         put("referenceId", it.referenceId)
-        put("pumpType", it.ids.pumpType)
+        put("pumpType", it.ids.pumpType?.name)
         put("pumpSerialHash", it.ids.pumpSerial?.sha256())
         put("pumpId", it.ids.pumpId)
         put("startId", it.ids.startId)

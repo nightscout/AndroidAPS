@@ -3,7 +3,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.core.nssdk.localmodel.entry.NsUnits
 import app.aaps.core.nssdk.localmodel.treatment.EventType
@@ -23,7 +23,7 @@ fun NSTherapyEvent.toTherapyEvent(): TE =
         duration = duration,
         location = TE.Location.fromString(location),
         arrow = TE.Arrow.fromString(arrow),
-        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpType.fromString(pumpType), pumpSerial = pumpSerial, endId = endId)
+        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpModelId.of(pumpType), pumpSerial = pumpSerial, endId = endId)
     )
 
 fun EventType.toType(): TE.Type =

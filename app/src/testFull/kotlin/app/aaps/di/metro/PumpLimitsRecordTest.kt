@@ -2,6 +2,7 @@ package app.aaps.di.metro
 
 import app.aaps.core.data.pump.defs.DoseSettings
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
@@ -91,7 +92,7 @@ class PumpLimitsRecordTest {
 
     /** All that the app takes from a pump type. */
     private fun block(type: PumpType): String = buildString {
-        appendLine("stored: database ${type.toDb().name}, JSON ${Json.encodeToString(PumpType.serializer(), type)}")
+        appendLine("stored: database ${type.id.toDb()}, JSON ${Json.encodeToString(PumpModelId.serializer(), type.id)}")
         appendLine("name: \"${type.description}\", a client reads it as ${PumpType.getByDescription(type.description)}")
         appendLine("maker: ${type.manufacturer()} \"${type.manufacturer().description}\", model \"${type.model()}\"")
         appendLine("user log: ${type.source.name}")

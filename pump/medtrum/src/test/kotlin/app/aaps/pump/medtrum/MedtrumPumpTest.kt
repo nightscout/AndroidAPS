@@ -395,7 +395,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
         type = PumpSync.TemporaryBasalType.NORMAL,
         id = 1L,
         pumpId = sentStart,
-        pumpType = PumpType.MEDTRUM_300U,
+        pumpType = PumpType.MEDTRUM_300U.id,
         pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
     )
 

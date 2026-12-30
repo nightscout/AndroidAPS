@@ -17,7 +17,7 @@ fun TE.Companion.asAnnouncement(error: String, pumpId: Long? = null, pumpType: P
         glucoseUnit = GlucoseUnit.MGDL,
         ids = IDs(
             pumpId = pumpId,
-            pumpType = pumpType,
+            pumpType = pumpType?.id,
             pumpSerial = pumpSerial
         )
     )
@@ -33,7 +33,7 @@ fun TE.Companion.asSettingsExport(error: String, pumpId: Long? = null, pumpType:
         glucoseUnit = GlucoseUnit.MGDL,
         ids = IDs(
             pumpId = pumpId,
-            pumpType = pumpType,
+            pumpType = pumpType?.id,
             pumpSerial = pumpSerial
         )
     )

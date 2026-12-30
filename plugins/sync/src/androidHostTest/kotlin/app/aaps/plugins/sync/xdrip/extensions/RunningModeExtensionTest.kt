@@ -52,7 +52,7 @@ class RunningModeExtensionTest : TestBase() {
     fun includesReasonsAndIds() {
         val json = rm(
             RM.Mode.SUSPENDED_BY_PUMP, reasons = "pump suspended",
-            ids = IDs(pumpId = 5L, pumpType = PumpType.USER, pumpSerial = "S", nightscoutId = "N")
+            ids = IDs(pumpId = 5L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
         ).toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getString("reasons")).isEqualTo("pump suspended")
         assertThat(json.getLong("pumpId")).isEqualTo(5L)

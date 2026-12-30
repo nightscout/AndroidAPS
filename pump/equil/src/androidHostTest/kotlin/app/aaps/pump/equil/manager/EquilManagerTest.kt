@@ -142,7 +142,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     }
 
     private fun runningExtendedBolus() = runBlocking {
-        val extended = PumpSync.PumpState.ExtendedBolus(1000L, 30 * 60_000L, 1.0, 2.0, PumpType.EQUIL, "7000F3")
+        val extended = PumpSync.PumpState.ExtendedBolus(1000L, 30 * 60_000L, 1.0, 2.0, PumpType.EQUIL.id, "7000F3")
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, extended, null, null, "7000F3"))
     }
 

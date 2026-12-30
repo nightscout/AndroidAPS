@@ -110,12 +110,6 @@ class Converters {
     fun toGlucoseUnit(glucoseUnit: String?) = glucoseUnit?.let { GlucoseUnit.valueOf(it) }
 
     @TypeConverter
-    fun fromPumpType(pumpType: InterfaceIDs.PumpType?) = pumpType?.name
-
-    @TypeConverter
-    fun toPumpType(pumpType: String?) = pumpType?.let { InterfaceIDs.PumpType.fromString(it) }
-
-    @TypeConverter
     fun fromAlgorithm(algorithm: APSResult.Algorithm?) = algorithm?.name
 
     @TypeConverter

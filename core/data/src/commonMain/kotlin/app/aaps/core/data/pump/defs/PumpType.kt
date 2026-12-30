@@ -528,6 +528,8 @@ enum class PumpType(
         useHardwareLink = true,
     );
 
+    val id: PumpModelId get() = PumpModelId(name)
+
     fun manufacturer() = parent?.manufacturer ?: manufacturer ?: throw IllegalStateException()
     fun model() = parent?.model ?: model
     fun bolusSize() = parent?.bolusSize ?: bolusSize

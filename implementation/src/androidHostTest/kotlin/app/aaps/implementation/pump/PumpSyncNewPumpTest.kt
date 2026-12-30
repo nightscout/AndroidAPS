@@ -169,7 +169,7 @@ class PumpSyncNewPumpTest : TestBase() {
     /** Recorded under an earlier registration, and ended 10 min after its start, at a pump change or by the pump. */
     private fun recordedBefore(endId: Long? = null) = TB(
         timestamp = now - 30 * minute, rate = 0.0, duration = 10 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-        ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial, endId = endId)
+        ids = IDs(pumpId = 7L, pumpType = pumpType.id, pumpSerial = pumpSerial, endId = endId)
     )
 
     /**
@@ -182,7 +182,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val otherPumps = TB(
             timestamp = now - 15 * minute, rate = 1.0, duration = 30 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = "678734")
+            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
         )
         val stored = storedTemporaryBasals(recordedBefore = listOf(recordedBefore()), cameAfter = listOf(otherPumps))
 
@@ -228,7 +228,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val oldPumps = TB(
             timestamp = now - 30 * minute, rate = 0.0, duration = 10 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 7L, pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = "678734")
+            ids = IDs(pumpId = 7L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
         )
         val stored = storedTemporaryBasals(recordedBefore = listOf(oldPumps))
 
@@ -286,14 +286,14 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val takenFromRegistration = TB(
             timestamp = registeredFrom, rate = 0.0, duration = 31 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial)
+            ids = IDs(pumpId = 7L, pumpType = pumpType.id, pumpSerial = pumpSerial)
         )
         whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(takenFromRegistration)
         whenever(persistenceLayer.syncPumpCancelTemporaryBasalIfAny(any(), any(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
 
         sut.syncStopTemporaryBasalWithPumpId(now - 20 * minute, 8L, pumpType, pumpSerial)
 
-        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(registeredFrom, 8L, pumpType, pumpSerial)
+        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(registeredFrom, 8L, pumpType.id, pumpSerial)
     }
 
     /** The old pump's temp basal can still run at the registration, ended at the switch a few seconds later. */
@@ -302,7 +302,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val oldPumps = TB(
             timestamp = now - 30 * minute, rate = 0.0, duration = 60 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 5L, pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = "678734")
+            ids = IDs(pumpId = 5L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
         )
         whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(oldPumps)
 
@@ -315,7 +315,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val putBack = TB(
             timestamp = now - 30 * minute, rate = 0.0, duration = 60 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial)
+            ids = IDs(pumpId = 7L, pumpType = pumpType.id, pumpSerial = pumpSerial)
         )
         whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(putBack)
         whenever(persistenceLayer.syncPumpCancelTemporaryBasalIfAny(any(), anyOrNull(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
@@ -327,7 +327,7 @@ class PumpSyncNewPumpTest : TestBase() {
 
         sut.syncStopTemporaryBasalWithPumpId(now - 20 * minute, 8L, pumpType, pumpSerial)
 
-        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(now - 20 * minute, 8L, pumpType, pumpSerial)
+        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(now - 20 * minute, 8L, pumpType.id, pumpSerial)
     }
 
     /** A pump that sets a new temp basal over a running one can write the stop of the old one with the same time. */
@@ -355,7 +355,7 @@ class PumpSyncNewPumpTest : TestBase() {
     /** Recorded under an earlier registration, and ended 10 min after its start at a pump change. */
     private val extendedRecordedBefore = EB(
         timestamp = now - 30 * minute, amount = 2.0 / 6, duration = 10 * minute, isEmulatingTempBasal = false,
-        ids = IDs(pumpId = 9L, pumpType = pumpType, pumpSerial = pumpSerial)
+        ids = IDs(pumpId = 9L, pumpType = pumpType.id, pumpSerial = pumpSerial)
     )
 
     @Test
@@ -376,7 +376,7 @@ class PumpSyncNewPumpTest : TestBase() {
         registerPump()
         val otherPumps = EB(
             timestamp = now - 15 * minute, amount = 1.0, duration = 30 * minute, isEmulatingTempBasal = false,
-            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = "678734")
+            ids = IDs(pumpId = 3L, pumpType = PumpType.MEDTRONIC_522_722.id, pumpSerial = "678734")
         )
         val stored = storedExtendedBoluses(recordedBefore = listOf(extendedRecordedBefore), cameAfter = listOf(otherPumps))
 
@@ -413,7 +413,7 @@ class PumpSyncNewPumpTest : TestBase() {
     fun `a pump change ends what runs with no pump end id`() = runBlocking<Unit> {
         val running = TB(
             timestamp = now - 30 * minute, rate = 0.0, duration = 60 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = pumpSerial)
+            ids = IDs(pumpId = 7L, pumpType = pumpType.id, pumpSerial = pumpSerial)
         )
         whenever(persistenceLayer.getTemporaryBasalActiveAt(any())).thenReturn(running)
         whenever(persistenceLayer.getExtendedBolusActiveAt(any())).thenReturn(extendedRecordedBefore.copy(duration = 60 * minute))
@@ -424,8 +424,8 @@ class PumpSyncNewPumpTest : TestBase() {
 
         sut.connectNewPump(endRunning = true)
 
-        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(now, null, pumpType, pumpSerial)
-        verify(persistenceLayer).syncPumpStopExtendedBolusWithPumpId(now, null, pumpType, pumpSerial)
+        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(now, null, pumpType.id, pumpSerial)
+        verify(persistenceLayer).syncPumpStopExtendedBolusWithPumpId(now, null, pumpType.id, pumpSerial)
     }
 
     /**

@@ -427,7 +427,7 @@ internal class CarelevoActivationExecutorTest {
     @Test fun `pumpResume ends the stop record when AAPS has a temp basal`() {
         val stop = PumpSync.PumpState.TemporaryBasal(
             timestamp = 0L, duration = 60_000L, rate = 0.0, isAbsolute = true, type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
-            id = 1L, pumpId = 0L, pumpType = PumpType.CAREMEDI_CARELEVO, pumpSerial = "SN"
+            id = 1L, pumpId = 0L, pumpType = PumpType.CAREMEDI_CARELEVO.id, pumpSerial = "SN"
         )
         whenever { pumpSync.expectedPumpState() }.thenReturn(
             PumpSync.PumpState(temporaryBasal = stop, extendedBolus = null, bolus = null, profile = null, serialNumber = "SN")

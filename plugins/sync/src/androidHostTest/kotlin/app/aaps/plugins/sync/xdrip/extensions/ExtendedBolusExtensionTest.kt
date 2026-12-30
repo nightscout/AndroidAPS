@@ -51,7 +51,7 @@ class ExtendedBolusExtensionTest : TestBase() {
 
     @Test
     fun toRealJson_includesPumpIdsWhenPresent() {
-        val ids = IDs(pumpId = 11L, endId = 22L, pumpType = PumpType.USER, pumpSerial = "SER", nightscoutId = "NS")
+        val ids = IDs(pumpId = 11L, endId = 22L, pumpType = PumpType.USER.id, pumpSerial = "SER", nightscoutId = "NS")
         val json = eb(ids = ids).toRealJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("pumpId")).isEqualTo(11L)
         assertThat(json.getLong("endId")).isEqualTo(22L)

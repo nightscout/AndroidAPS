@@ -416,7 +416,6 @@ public class AapsOmnipodErosManager {
         }
 
         detailedBolusInfo.setTimestamp(bolusStarted.getTime());
-        detailedBolusInfo.setPumpType(PumpType.OMNIPOD_EROS);
         detailedBolusInfo.setPumpSerial(serialNumber());
 
         // Store the current bolus for in case the app crashes, gets killed, the phone dies or whatever before the bolus finishes
@@ -723,7 +722,6 @@ public class AapsOmnipodErosManager {
         DetailedBolusInfo detailedBolusInfo = originalDetailedBolusInfo.copy();
 
         detailedBolusInfo.setBolusTimestamp(detailedBolusInfo.getTimestamp());
-        detailedBolusInfo.setPumpType(PumpType.OMNIPOD_EROS);
         detailedBolusInfo.setPumpSerial(serialNumber());
         detailedBolusInfo.setBolusPumpId(addSuccessToHistory(detailedBolusInfo.getTimestamp(), PodHistoryEntryType.SET_BOLUS, detailedBolusInfo.getInsulin() + ";" + detailedBolusInfo.getCarbs()));
 
@@ -750,7 +748,7 @@ public class AapsOmnipodErosManager {
                         new PumpInsulin(detailedBolusInfo.getInsulin()),
                         detailedBolusInfo.getBolusType(),
                         detailedBolusInfo.getBolusPumpId(),
-                        detailedBolusInfo.getPumpType(),
+                        PumpType.OMNIPOD_EROS,
                         serialNumber(),
                         continuation
                 )
