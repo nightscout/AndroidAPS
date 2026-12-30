@@ -56,9 +56,11 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.wear.comm.DataLayerListenerServiceWear
 import app.aaps.wear.di.WearMetroActivity
 import app.aaps.wear.interaction.actions.WearDivider
 import app.aaps.wear.interaction.menus.MainMenuActivity
+import app.aaps.wear.tile.Action
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineStart
@@ -120,6 +122,17 @@ abstract class MenuListActivity : WearMetroActivity() {
      */
     protected fun openPicker(picker: Class<out MenuListActivity>) {
         startActivity(Intent(this, picker).putExtra(EXTRA_OPENED_FROM_MENU, true))
+    }
+
+    /**
+     * Opens the screen of a tile button from a row of the list, with the same extras as the tile gives it. A list
+     * that shows the buttons of a tile source uses it, so a row does the same as the button on the tile.
+     */
+    protected fun open(action: Action) {
+        val intent = Intent(this, Class.forName(action.activityClass))
+        action.action?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_ACTION, it.serialize()) }
+        action.message?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, it) }
+        startActivity(intent)
     }
 
     /**

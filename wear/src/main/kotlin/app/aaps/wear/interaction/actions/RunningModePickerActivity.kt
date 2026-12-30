@@ -1,6 +1,5 @@
 package app.aaps.wear.interaction.actions
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.toArgb
@@ -12,7 +11,6 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.RunningModeList.AvailableRunningMode.RunningMode
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import app.aaps.wear.R
-import app.aaps.wear.comm.DataLayerListenerServiceWear
 import app.aaps.wear.data.ComplicationDataRepository
 import app.aaps.wear.interaction.utils.MenuListActivity
 import app.aaps.wear.tile.Action
@@ -122,10 +120,7 @@ class RunningModePickerActivity : MenuListActivity() {
 
     override fun doAction(position: String) {
         val row = rows.firstOrNull { it.label == position } ?: return
-        val intent = Intent(this, Class.forName(row.action.activityClass))
-        row.action.action?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_ACTION, it.serialize()) }
-        row.action.message?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, it) }
-        startActivity(intent)
+        open(row.action)
         finishAfterChoice()
     }
 
