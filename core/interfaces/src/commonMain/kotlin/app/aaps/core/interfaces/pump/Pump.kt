@@ -1,6 +1,5 @@
 package app.aaps.core.interfaces.pump
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -236,13 +235,6 @@ interface Pump : LogSourceOwner {
      * accidentally removing or overwriting the common fields.
      */
     fun extendedStatus(): JsonObject = JsonObject(emptyMap())
-
-    /**
-     *  Manufacturer type. Usually defined by used plugin
-     *
-     *  @return ManufacturerType
-     */
-    fun manufacturer(): ManufacturerType
 
     /**
      * Pump model

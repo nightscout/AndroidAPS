@@ -1,7 +1,6 @@
 package app.aaps.pump.diaconn
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
@@ -485,7 +484,6 @@ class DiaconnG8Plugin(
         return result
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.G2e
     override fun model(): PumpType = PumpType.DIACONN_G8
     // `serialNo` is 0 until the pump has been connected to and asked, so "0" is not a serial, it is
     // "not read yet". Reporting it as text made callers compare a real stored serial against "0" and

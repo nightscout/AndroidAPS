@@ -1,5 +1,6 @@
 package app.aaps.di.metro
 
+import app.aaps.core.data.pump.defs.Capability
 import app.aaps.core.data.pump.defs.DoseSettings
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpModelId
@@ -94,12 +95,11 @@ class PumpLimitsRecordTest {
     private fun block(type: PumpType): String = buildString {
         appendLine("stored: database ${type.id.toDb()}, JSON ${Json.encodeToString(PumpModelId.serializer(), type.id)}")
         appendLine("name: \"${type.description}\", a client reads it as ${PumpType.getByDescription(type.description)}")
-        appendLine("maker: ${type.manufacturer()} \"${type.manufacturer().description}\", model \"${type.model()}\"")
         appendLine("user log: ${type.source.name}")
         append(describe(PumpDescription().fillFor(type)))
         appendLine("type, highest basal: ${type.baseBasalMaxValue() ?: "none"}")
-        appendLine("type, temp basal: ${type.pumpTempBasalType() ?: "no kind"}, ${settings(type.tbrSettings())}")
-        appendLine("type, extended bolus: ${settings(type.extendedBolusSettings())}")
+        appendLine("type, temp basal: ${type.tbrSettings()?.takeIf { type.pumpTempBasalType() != null }?.run { "${type.pumpTempBasalType()}, step $step, highest $maxDose, duration step $durationStep, longest $maxDuration" } ?: "none"}")
+        appendLine("type, extended bolus: ${settings(type.extendedBolusSettings().takeIf { type.pumpCapability()?.hasCapability(Capability.ExtendedBolus) == true })}")
         appendLine("type, bolus steps by amount: ${type.specialBolusSize()?.description ?: "none"}")
         appendLine("type, basal steps by amount: ${type.baseBasalSpecialSteps()?.description ?: "none"}")
         appendLine("type, shows the battery level: ${type.supportBatteryLevel}")
@@ -116,7 +116,7 @@ class PumpLimitsRecordTest {
             "bolus" to isBolusCapable, "extended bolus" to isExtendedBolusCapable, "temp basal" to isTempBasalCapable,
             "temp basal of 15 min" to tempDurationStep15mAllowed, "temp basal of 30 min" to tempDurationStep30mAllowed,
             "basal profile" to isSetBasalProfileCapable, "basal rates of 30 min" to is30minBasalRatesCapable, "refill" to isRefillingCapable,
-            "new battery" to isBatteryReplaceable, "daily totals" to supportsTDDs, "daily totals by hand" to needsManualTDDLoad,
+            "new battery" to isBatteryReplaceable, "daily totals" to supportsTDDs,
             "own unreachable alert" to hasCustomUnreachableAlertCheck, "patch pump" to isPatchPump, "hardware link" to useHardwareLink
         )
         val style = when (tempBasalStyle) {
@@ -130,7 +130,8 @@ class PumpLimitsRecordTest {
             appendLine("no: ${abilities.filterNot { it.second }.joinToString { it.first }}")
             appendLine("bolus: step $bolusStep")
             appendLine(
-                "extended bolus: step $extendedBolusStep, dose $extendedBolusMinAmount to ${limit(extendedBolusMaxAmount)}, " +
+                if (!isExtendedBolusCapable) "extended bolus: none"
+                else "extended bolus: step $extendedBolusStep, dose $extendedBolusMinAmount to ${limit(extendedBolusMaxAmount)}, " +
                     "duration step $extendedBolusDurationStep, longest $extendedBolusMaxDuration"
             )
             appendLine("temp basal: $style, duration step $tempDurationStep, longest $tempMaxDuration")

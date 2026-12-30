@@ -3,7 +3,6 @@ package app.aaps.pump.omnipod.omnipod5
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -2021,7 +2020,6 @@ class O5PumpPlugin(
             .comment(rh.gs(Omnipod5Strings.omnipod_5_error_extended_bolus_not_supported))
 
     override val pumpDescription: PumpDescription = Companion.pumpDescription
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Insulet
     override fun model(): PumpType = pumpDescription.pumpType
     override fun serialNumber(): String = podStateManager.podId?.toString() ?: UNPAIRED_SERIAL
     override val isFakingTempsByExtendedBoluses: Boolean = false

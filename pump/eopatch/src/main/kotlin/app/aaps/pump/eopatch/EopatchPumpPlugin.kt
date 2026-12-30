@@ -2,7 +2,6 @@ package app.aaps.pump.eopatch
 
 import android.os.SystemClock
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -587,7 +586,6 @@ class EopatchPumpPlugin(
         }
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Eoflow
     override fun model(): PumpType = PumpType.EOFLOW_EOPATCH2
     override fun serialNumber(): String = patchConfig.patchSerialNumber
     override val pumpDescription: PumpDescription get() = mPumpDescription

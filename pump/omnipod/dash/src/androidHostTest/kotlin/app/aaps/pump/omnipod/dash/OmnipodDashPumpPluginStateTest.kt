@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.dash
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -402,7 +401,6 @@ class OmnipodDashPumpPluginStateTest {
 
     @Test
     fun `the pump supports automatic time handling without an active pod`() {
-        assertThat(sut.manufacturer()).isEqualTo(ManufacturerType.Insulet)
         assertThat(sut.canHandleDST()).isTrue()
         assertThat(sut.isFakingTempsByExtendedBoluses).isFalse()
     }

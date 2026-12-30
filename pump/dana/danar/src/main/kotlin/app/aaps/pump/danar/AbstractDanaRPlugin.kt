@@ -1,7 +1,6 @@
 package app.aaps.pump.danar
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.configuration.Config
@@ -359,7 +358,6 @@ abstract class AbstractDanaRPlugin protected constructor(
         executionService?.getPumpStatus()
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Sooil
     override fun serialNumber(): String = danaPump.serialNumber
 
     /**

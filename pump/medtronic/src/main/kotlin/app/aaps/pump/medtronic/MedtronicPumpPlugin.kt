@@ -7,7 +7,6 @@ import android.os.IBinder
 import android.os.SystemClock
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.ue.DriverLogSource
@@ -1074,10 +1073,6 @@ class MedtronicPumpPlugin(
             pumpEnactResultProvider().success(true).enacted(true) //
                 .isTempCancel(true)
         }
-    }
-
-    override fun manufacturer(): ManufacturerType {
-        return ManufacturerType.Medtronic
     }
 
     override fun model(): PumpType {

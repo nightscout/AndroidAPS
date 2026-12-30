@@ -1,7 +1,6 @@
 package app.aaps.pump.virtual
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -404,7 +403,6 @@ open class VirtualPumpPlugin(
         return result
     }
 
-    override fun manufacturer(): ManufacturerType = pumpDescription.pumpType.manufacturer()
     override fun model(): PumpType = pumpDescription.pumpType
     /**
      * Generated on the first read and kept from then on.

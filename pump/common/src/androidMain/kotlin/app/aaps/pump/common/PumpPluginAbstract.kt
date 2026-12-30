@@ -3,7 +3,6 @@ package app.aaps.pump.common
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -139,7 +138,7 @@ abstract class PumpPluginAbstract protected constructor(
     }
 
     override suspend fun onStop() {
-        aapsLogger.debug(LTag.PUMP, model().model + " onStop()")
+        aapsLogger.debug(LTag.PUMP, model().description + " onStop()")
         if (hasService()) {
             serviceConnection?.let { serviceConnection ->
                 context.unbindService(serviceConnection)
@@ -324,7 +323,6 @@ abstract class PumpPluginAbstract protected constructor(
         rxBus.send(EventCustomActionsChanged())
     }
 
-    override fun manufacturer(): ManufacturerType = pumpType.manufacturer()
     override fun model(): PumpType = pumpType
     override fun canHandleDST(): Boolean = pumpDriverConfigurationInternal.canHandleDST
 

@@ -11,7 +11,6 @@ import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
@@ -1006,7 +1005,6 @@ class InsightPlugin(
         }
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Roche
     override fun model(): PumpType = PumpType.ACCU_CHEK_INSIGHT
 
     override fun serialNumber(): String {

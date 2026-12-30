@@ -12,8 +12,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class PumpType(
     val description: String,
-    private val manufacturer: ManufacturerType? = null,
-    val model: String = "NONE",
     private val bolusSize: Double = 0.0,
     private val specialBolusSize: DoseStepSize? = null,
     private val extendedBolusSettings: DoseSettings? = null,
@@ -36,8 +34,6 @@ enum class PumpType(
 
     GENERIC_AAPS(
         description = "Generic AAPS",
-        manufacturer = ManufacturerType.AAPS,
-        model = "VirtualPump",
         bolusSize = 0.1,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -52,8 +48,6 @@ enum class PumpType(
 
     CELLNOVO(
         description = "Cellnovo",
-        manufacturer = ManufacturerType.Cellnovo,
-        model = "Cellnovo",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 24 * 60, 1.0),
@@ -68,8 +62,6 @@ enum class PumpType(
 
     ACCU_CHEK_COMBO(
         description = "Accu-Chek Combo",
-        manufacturer = ManufacturerType.Roche,
-        model = "Combo",
         bolusSize = 0.1,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.1, 15, 12 * 60, 0.1),
@@ -86,8 +78,6 @@ enum class PumpType(
     ),
     ACCU_CHEK_SPIRIT(
         description = "Accu-Chek Spirit",
-        manufacturer = ManufacturerType.Roche,
-        model = "Spirit",
         bolusSize = 0.1,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.1, 15, 12 * 60, 0.1),
@@ -101,8 +91,6 @@ enum class PumpType(
     ),
     ACCU_CHEK_INSIGHT_VIRTUAL(
         description = "Accu-Chek Insight",
-        manufacturer = ManufacturerType.Roche,
-        model = "Insight",
         bolusSize = 0.05,
         specialBolusSize = DoseStepSize.InsightBolus,
         extendedBolusSettings = DoseSettings(0.05, 15, 24 * 60, 0.05),
@@ -116,8 +104,6 @@ enum class PumpType(
     ),
     ACCU_CHEK_INSIGHT(
         description = "Accu-Chek Insight",
-        manufacturer = ManufacturerType.Roche,
-        model = "Insight",
         bolusSize = 0.01,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.01, 15, 24 * 60, 0.05),
@@ -133,8 +119,6 @@ enum class PumpType(
     ),
     ACCU_CHEK_SOLO(
         description = "Accu-Chek Solo",
-        manufacturer = ManufacturerType.Roche,
-        model = "Solo",
         bolusSize = 0.01,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.01, 15, 24 * 60, 0.05),
@@ -150,8 +134,6 @@ enum class PumpType(
 
     ANIMAS_VIBE(
         description = "Animas Vibe",
-        manufacturer = ManufacturerType.Animas,
-        model = "Vibe",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 12 * 60, 0.05),
@@ -164,11 +146,9 @@ enum class PumpType(
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.VirtualPumpCapabilities
     ),
-    ANIMAS_PING(description = "Animas Ping", model = "Ping", parent = ANIMAS_VIBE),
+    ANIMAS_PING(description = "Animas Ping", parent = ANIMAS_VIBE),
     DANA_R(
         description = "DanaR",
-        manufacturer = ManufacturerType.Sooil,
-        model = "DanaR",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -183,8 +163,6 @@ enum class PumpType(
     ),
     DANA_R_KOREAN(
         description = "DanaR Korean",
-        manufacturer = ManufacturerType.Sooil,
-        model = "DanaRKorean",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -199,8 +177,6 @@ enum class PumpType(
     ),
     DANA_RS(
         description = "DanaRS",
-        manufacturer = ManufacturerType.Sooil,
-        model = "DanaRS",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -213,14 +189,12 @@ enum class PumpType(
         pumpCapability = PumpCapability.DanaWithHistoryCapabilities,
         source = DriverLogSource("DanaRS")
     ),
-    DANA_RS_KOREAN(description = "DanaRSKorean", model = "DanaRSKorean", parent = DANA_RS),
-    DANA_I(description = "DanaI", model = "DanaI", parent = DANA_RS, source = DriverLogSource("DanaI")),
-    DANA_I2(description = "DanaI2", model = "DanaI2", parent = DANA_RS, source = DriverLogSource("DanaI2")),
-    DANA_RV2(description = "DanaRv2", model = "DanaRv2", parent = DANA_RS, source = DriverLogSource("DanaRv2")),
+    DANA_RS_KOREAN(description = "DanaRSKorean", parent = DANA_RS),
+    DANA_I(description = "DanaI", parent = DANA_RS, source = DriverLogSource("DanaI")),
+    DANA_I2(description = "DanaI2", parent = DANA_RS, source = DriverLogSource("DanaI2")),
+    DANA_RV2(description = "DanaRv2", parent = DANA_RS, source = DriverLogSource("DanaRv2")),
     OMNIPOD_EROS(
         description = "Omnipod Eros",
-        manufacturer = ManufacturerType.Insulet,
-        model = "Eros",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -241,8 +215,6 @@ enum class PumpType(
     ),
     OMNIPOD_DASH(
         description = "Omnipod Dash",
-        manufacturer = ManufacturerType.Insulet,
-        model = "Dash",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -262,8 +234,6 @@ enum class PumpType(
     ),
     OMNIPOD_5(
         description = "Omnipod 5",
-        manufacturer = ManufacturerType.Insulet,
-        model = "5",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -283,8 +253,6 @@ enum class PumpType(
     ),
     MEDTRONIC_512_712(
         description = "Medtronic 512/712",
-        manufacturer = ManufacturerType.Medtronic,
-        model = "512/712",
         bolusSize = 0.1,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -299,18 +267,14 @@ enum class PumpType(
     ),
     MEDTRONIC_515_715(
         description = "Medtronic 515/715",
-        model = "515/715",
         parent = MEDTRONIC_512_712
     ),
     MEDTRONIC_522_722(
         description = "Medtronic 522/722",
-        model = "522/722",
         parent = MEDTRONIC_512_712
     ),
     MEDTRONIC_523_723_REVEL(
         description = "Medtronic 523/723 (Revel)",
-        manufacturer = ManufacturerType.Medtronic,
-        model = "523/723 (Revel)",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -323,11 +287,9 @@ enum class PumpType(
         pumpCapability = PumpCapability.MedtronicCapabilities,
         source = DriverLogSource("Medtronic")
     ),
-    MEDTRONIC_554_754_VEO(description = "Medtronic 554/754 (Veo)", model = "554/754 (Veo)", parent = MEDTRONIC_523_723_REVEL),
+    MEDTRONIC_554_754_VEO(description = "Medtronic 554/754 (Veo)", parent = MEDTRONIC_523_723_REVEL),
     MEDTRONIC_640G(
         description = "Medtronic 640G",
-        manufacturer = ManufacturerType.Medtronic,
-        model = "640G",
         bolusSize = 0.025,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
@@ -342,8 +304,6 @@ enum class PumpType(
 
     TANDEM_T_SLIM(
         description = "Tandem t:slim",
-        manufacturer = ManufacturerType.Tandem,
-        model = "t:slim",
         bolusSize = 0.01,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.01, 15, 8 * 60, 0.4),
@@ -355,14 +315,12 @@ enum class PumpType(
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.VirtualPumpCapabilities
     ),
-    TANDEM_T_FLEX(description = "Tandem t:flex", model = "t:flex", parent = TANDEM_T_SLIM),
-    TANDEM_T_SLIM_G4(description = "Tandem t:slim G4", model = "t:slim G4", parent = TANDEM_T_SLIM),
-    TANDEM_T_SLIM_X2(description = "Tandem t:slim X2", model = "t:slim X2", parent = TANDEM_T_SLIM),
+    TANDEM_T_FLEX(description = "Tandem t:flex", parent = TANDEM_T_SLIM),
+    TANDEM_T_SLIM_G4(description = "Tandem t:slim G4", parent = TANDEM_T_SLIM),
+    TANDEM_T_SLIM_X2(description = "Tandem t:slim X2", parent = TANDEM_T_SLIM),
 
     YPSOPUMP(
         description = "YpsoPump",
-        manufacturer = ManufacturerType.Ypsomed,
-        model = "Ypsopump",
         bolusSize = 0.1,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.1, 15, 12 * 60, 0.1),
@@ -377,9 +335,7 @@ enum class PumpType(
     ),
     MDI(
         description = "MDI",
-        manufacturer = ManufacturerType.AAPS,
         bolusSize = 0.5,
-        model = "MDI",
         tbrSettings = DoseSettings(1.0, 15, 24 * 60, 0.0, 500.0),
         extendedBolusSettings = DoseSettings(0.1, 15, 12 * 60, 0.1),
         pumpCapability = PumpCapability.MDI
@@ -388,8 +344,6 @@ enum class PumpType(
     // Not real pump. Used for User as a source
     USER(
         description = "USER",
-        manufacturer = ManufacturerType.AAPS,
-        model = "USER",
         tbrSettings = DoseSettings(1.0, 15, 24 * 60, 0.0, 500.0),
         extendedBolusSettings = DoseSettings(0.1, 15, 12 * 60, 0.1),
         pumpCapability = PumpCapability.MDI,
@@ -399,15 +353,12 @@ enum class PumpType(
     // Not real, cached value
     CACHE(
         description = "CACHE",
-        model = "CACHE",
         parent = USER
     ),
 
     //Diaconn Pump
     DIACONN_G8(
         description = "Diaconn G8",
-        manufacturer = ManufacturerType.G2e,
-        model = "DiaconnG8",
         bolusSize = 0.01,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 10, 5 * 60, 0.05),
@@ -425,8 +376,6 @@ enum class PumpType(
     //EOPatch Pump
     EOFLOW_EOPATCH2(
         description = "Eoflow Eopatch2",
-        manufacturer = ManufacturerType.Eoflow,
-        model = "Eopatch",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05, 25.0),
@@ -446,8 +395,6 @@ enum class PumpType(
     //Medtrum Nano Pump
     MEDTRUM_NANO(
         description = "Medtrum Nano",
-        manufacturer = ManufacturerType.Medtrum,
-        model = "Nano",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05, 30.0),
@@ -465,8 +412,6 @@ enum class PumpType(
     ),
     MEDTRUM_300U(
         description = "Medtrum 300U",
-        manufacturer = ManufacturerType.Medtrum,
-        model = "300U",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05, 30.0),
@@ -484,14 +429,11 @@ enum class PumpType(
     ),
     MEDTRUM_UNTESTED(
         description = "Medtrum untested",
-        model = "untested",
         parent = MEDTRUM_NANO
     ),
 
     CAREMEDI_CARELEVO(
         description = "Carelevo",
-        manufacturer = ManufacturerType.CareMedi,
-        model = "Carelevo",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05, 25.0),
@@ -509,8 +451,6 @@ enum class PumpType(
     ),
     EQUIL(
         description = "Equil",
-        manufacturer = ManufacturerType.Equil,
-        model = "Equil",
         bolusSize = 0.05,
         specialBolusSize = null,
         extendedBolusSettings = DoseSettings(0.05, 30, 5 * 60, 0.05),
@@ -530,8 +470,6 @@ enum class PumpType(
 
     val id: PumpModelId get() = PumpModelId(name)
 
-    fun manufacturer() = parent?.manufacturer ?: manufacturer ?: throw IllegalStateException()
-    fun model() = parent?.model ?: model
     fun bolusSize() = parent?.bolusSize ?: bolusSize
     fun specialBolusSize() = parent?.specialBolusSize ?: specialBolusSize
     fun extendedBolusSettings() = parent?.extendedBolusSettings ?: extendedBolusSettings

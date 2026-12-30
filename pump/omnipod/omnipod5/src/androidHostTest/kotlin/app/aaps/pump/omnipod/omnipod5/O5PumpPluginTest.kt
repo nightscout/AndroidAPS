@@ -6,7 +6,6 @@ import app.aaps.core.keys.interfaces.StringNonPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
@@ -726,8 +725,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
 
     @Test
-    fun `manufacturer and model are fixed and time handling supports an inactive pod`() {
-        assertThat(plugin.manufacturer()).isEqualTo(ManufacturerType.Insulet)
+    fun `the model is fixed and time handling supports an inactive pod`() {
         assertThat(plugin.model()).isEqualTo(PumpType.OMNIPOD_5)
         assertThat(plugin.canHandleDST()).isTrue()
         assertThat(plugin.isFakingTempsByExtendedBoluses).isFalse()

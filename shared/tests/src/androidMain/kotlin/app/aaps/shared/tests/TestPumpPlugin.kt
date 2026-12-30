@@ -1,6 +1,5 @@
 package app.aaps.shared.tests
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -122,7 +121,6 @@ class TestPumpPlugin(val rh: ResourceHelper) : PumpWithConcentration {
     override suspend fun setExtendedBolus(insulin: Double, durationInMinutes: Int): PumpEnactResult = PumpEnactResultObject(rh).success(true)
     override suspend fun cancelTempBasal(enforceNew: Boolean): PumpEnactResult = PumpEnactResultObject(rh).success(true)
     override suspend fun cancelExtendedBolus(): PumpEnactResult = PumpEnactResultObject(rh).success(true)
-    override fun manufacturer(): ManufacturerType = ManufacturerType.AAPS
     override fun model(): PumpType = PumpType.GENERIC_AAPS
     override fun serialNumber(): String = "1"
     override val logSources: List<LogSource> = emptyList()

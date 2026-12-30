@@ -1,7 +1,6 @@
 package app.aaps.pump.carelevo
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.pump.carelevo.domain.model.infusion.CarelevoBasalInfusionInfoDomainModel
 import app.aaps.pump.carelevo.domain.model.infusion.CarelevoBasalSegmentInfusionInfoDomainModel
@@ -13,11 +12,6 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.whenever
 
 class CarelevoPumpPluginTest : CarelevoPumpPluginTestBase() {
-
-    @Test
-    fun `manufacturer should return Carelevo`() {
-        assertThat(plugin.manufacturer()).isEqualTo(ManufacturerType.CareMedi)
-    }
 
     @Test
     fun `model should return CARELEVO`() {

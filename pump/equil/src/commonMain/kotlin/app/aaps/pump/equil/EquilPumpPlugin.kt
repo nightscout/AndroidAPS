@@ -2,7 +2,6 @@ package app.aaps.pump.equil
 
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -406,7 +405,6 @@ class EquilPumpPlugin(
         return pumpEnactResult
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Equil
     override fun model(): PumpType = PumpType.EQUIL
     override fun serialNumber(): String = equilManager.equilState?.serialNumber ?: ""
 

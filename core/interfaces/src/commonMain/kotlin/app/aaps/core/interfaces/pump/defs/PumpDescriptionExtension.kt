@@ -35,7 +35,6 @@ fun PumpDescription.fillFor(pumpType: PumpType): PumpDescription {
     isRefillingCapable = pumpCapability.hasCapability(Capability.Refill)
     isBatteryReplaceable = pumpCapability.hasCapability(Capability.ReplaceBattery)
     supportsTDDs = pumpCapability.hasCapability(Capability.TDD)
-    needsManualTDDLoad = pumpCapability.hasCapability(Capability.ManualTDDLoad)
     is30minBasalRatesCapable = pumpCapability.hasCapability(Capability.BasalRate30min)
     hasCustomUnreachableAlertCheck = pumpType.hasCustomUnreachableAlertCheck
     isPatchPump = pumpType.isPatchPump()

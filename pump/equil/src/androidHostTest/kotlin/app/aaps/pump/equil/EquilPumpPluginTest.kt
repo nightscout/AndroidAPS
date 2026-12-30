@@ -1,6 +1,5 @@
 package app.aaps.pump.equil
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.PumpProfile
@@ -202,11 +201,6 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
 
         assertTrue(result!!.success)
         verify(equilManager, never()).setTempBasal(any(), any(), any())
-    }
-
-    @Test
-    fun `manufacturer should return Equil`() {
-        assertEquals(ManufacturerType.Equil, equilPumpPlugin.manufacturer())
     }
 
     @Test

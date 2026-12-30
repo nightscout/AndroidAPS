@@ -1,7 +1,6 @@
 package app.aaps.pump.carelevo
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -765,10 +764,6 @@ class CarelevoPumpPlugin(
             serialNumber = serialNumber(),
             onLastDataUpdated = { _lastDataTime.value = Clock.System.now().toEpochMilliseconds() }
         )
-    }
-
-    override fun manufacturer(): ManufacturerType {
-        return ManufacturerType.CareMedi
     }
 
     override fun model(): PumpType {

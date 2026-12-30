@@ -6,7 +6,6 @@ import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
@@ -1419,8 +1418,6 @@ class ComboV2Plugin(
             else                          -> Unit
         }
     }
-
-    override fun manufacturer() = ManufacturerType.Roche
 
     override fun model() = PumpType.ACCU_CHEK_COMBO
 

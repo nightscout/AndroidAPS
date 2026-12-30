@@ -2,7 +2,6 @@ package app.aaps.pump.eopatch
 
 import android.Manifest
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
@@ -57,11 +56,6 @@ class EopatchPumpPluginTest : EopatchTestBase() {
             alarmManager, eopatchPreferenceManager, pumpEnactResultProvider, patchConfig, normalBasalManager,
             protectionCheck, blePreCheck, bolusProgressData, mock()
         )
-    }
-
-    @Test
-    fun `manufacturer should return Eoflow`() {
-        assertThat(plugin.manufacturer()).isEqualTo(ManufacturerType.Eoflow)
     }
 
     @Test
