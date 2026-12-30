@@ -270,25 +270,6 @@ enum class PumpType(
     CACHE(
         description = "CACHE",
         parent = USER
-    ),
-
-    //EOPatch Pump
-    EOFLOW_EOPATCH2(
-        description = "Eoflow Eopatch2",
-        bolusSize = 0.05,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05, 25.0),
-        pumpTempBasalType = PumpTempBasalType.Absolute,
-        tbrSettings = DoseSettings(0.05, 30, 12 * 60, 0.0, 15.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration30minAllowed),
-        baseBasalMinValue = 0.05,
-        baseBasalMaxValue = 15.0,
-        baseBasalStep = 0.05,
-        baseBasalSpecialSteps = null,
-        pumpCapability = PumpCapability.EopatchCapabilities,
-        isPatchPump = true,
-        maxReservoirReading = 50,
-        source = DriverLogSource("EOPatch2")
     );
 
     override val id: PumpModelId get() = PumpModelId(name)

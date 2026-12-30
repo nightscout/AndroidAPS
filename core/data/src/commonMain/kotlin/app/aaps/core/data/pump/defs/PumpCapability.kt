@@ -14,8 +14,7 @@ enum class PumpCapability {
         arrayOf(
             Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.Refill, Capability.ReplaceBattery, Capability.TDD
         )
-    ),  // BasalRates (separately grouped)
-    EopatchCapabilities(arrayOf(Capability.Bolus, Capability.ExtendedBolus, Capability.TempBasal, Capability.BasalProfileSet, Capability.BasalRate30min));
+    );  // BasalRates (separately grouped)
 
     var children: ArrayList<Capability> = ArrayList()
 

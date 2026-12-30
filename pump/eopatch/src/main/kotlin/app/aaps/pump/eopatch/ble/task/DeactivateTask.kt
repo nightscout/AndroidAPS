@@ -1,6 +1,5 @@
 package app.aaps.pump.eopatch.ble.task
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpRate
@@ -8,6 +7,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.code.DeactivationStatus
 import app.aaps.pump.eopatch.code.DeactivationStatus.Companion.of
 import app.aaps.pump.eopatch.core.api.DeActivation
@@ -103,7 +103,7 @@ class DeactivateTask(
                 isAbsolute = true,
                 type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
                 pumpId = now,
-                pumpType = PumpType.EOFLOW_EOPATCH2,
+                pumpType = EopatchPumpModel,
                 pumpSerial = patchConfig.patchSerialNumber
             )
         }

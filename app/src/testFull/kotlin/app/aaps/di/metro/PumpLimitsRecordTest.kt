@@ -14,6 +14,7 @@ import app.aaps.database.persistence.converters.toDb
 import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.diaconn.DiaconnG8PumpModel
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.medtrum.MedtrumPumpModel
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
@@ -209,7 +210,7 @@ class PumpLimitsRecordTest {
             "DanaRSPlugin" to DanaPumpModel.DANA_RS,
             "DanaRv2Plugin" to DanaPumpModel.DANA_RV2,
             "DiaconnG8Plugin" to DiaconnG8PumpModel,
-            "EopatchPumpPlugin" to PumpType.EOFLOW_EOPATCH2,
+            "EopatchPumpPlugin" to EopatchPumpModel,
             "EquilPumpPlugin" to EquilPumpModel,
             "InsightPlugin" to PumpType.ACCU_CHEK_INSIGHT,
             "MedtronicPumpPlugin" to PumpType.MEDTRONIC_522_722,

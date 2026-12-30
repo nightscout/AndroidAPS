@@ -3,10 +3,9 @@ package app.aaps.pump.eopatch
 import android.os.SystemClock
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.di.PumpDriver
@@ -84,9 +83,6 @@ import kotlin.math.abs
 import app.aaps.core.ui.R as CoreUiR
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
-/** The name of this driver in the user log. */
-internal val EOPatch2LogSource = DriverLogSource("EOPatch2")
-
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
 @MetroIntKey(1110)
@@ -138,13 +134,12 @@ class EopatchPumpPlugin(
     private val mDisposables = CompositeDisposable()
     private var scope: CoroutineScope? = null
 
-    private var mPumpType: PumpType = PumpType.EOFLOW_EOPATCH2
     private var mLastDataTime: Long
         get() = _lastDataTime.value
         set(value) {
             _lastDataTime.value = value
         }
-    private val mPumpDescription = PumpDescription().fillFor(mPumpType)
+    private val mPumpDescription = PumpDescription().fillFor(EopatchPumpModel)
 
     override suspend fun onStart() {
         super.onStart()
@@ -432,7 +427,7 @@ class EopatchPumpPlugin(
                             isAbsolute = true,
                             type = tbrType,
                             pumpId = dateUtil.now(),
-                            pumpType = PumpType.EOFLOW_EOPATCH2,
+                            pumpType = EopatchPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -467,7 +462,7 @@ class EopatchPumpPlugin(
                             isAbsolute = false,
                             type = tbrType,
                             pumpId = dateUtil.now(),
-                            pumpType = PumpType.EOFLOW_EOPATCH2,
+                            pumpType = EopatchPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -498,7 +493,7 @@ class EopatchPumpPlugin(
                         duration = T.mins(durationInMinutes.toLong()).msecs(),
                         isEmulatingTB = false,
                         pumpId = dateUtil.now(),
-                        pumpType = PumpType.EOFLOW_EOPATCH2,
+                        pumpType = EopatchPumpModel,
                         pumpSerial = serialNumber()
                     )
                 }
@@ -534,7 +529,7 @@ class EopatchPumpPlugin(
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         timestamp = dateUtil.now(),
                         endPumpId = dateUtil.now(),
-                        pumpType = PumpType.EOFLOW_EOPATCH2,
+                        pumpType = EopatchPumpModel,
                         pumpSerial = serialNumber()
                     )
                 }
@@ -560,7 +555,7 @@ class EopatchPumpPlugin(
                         pumpSync.syncStopExtendedBolusWithPumpId(
                             timestamp = dateUtil.now(),
                             endPumpId = dateUtil.now(),
-                            pumpType = PumpType.EOFLOW_EOPATCH2,
+                            pumpType = EopatchPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -577,7 +572,7 @@ class EopatchPumpPlugin(
                 pumpSync.syncStopExtendedBolusWithPumpId(
                     timestamp = dateUtil.now(),
                     endPumpId = dateUtil.now(),
-                    pumpType = PumpType.EOFLOW_EOPATCH2,
+                    pumpType = EopatchPumpModel,
                     pumpSerial = serialNumber()
                 )
                 pumpEnactResultProvider().success(true).enacted(true).isTempCancel(true)
@@ -586,7 +581,7 @@ class EopatchPumpPlugin(
         }
     }
 
-    override fun model(): PumpType = PumpType.EOFLOW_EOPATCH2
+    override fun model(): PumpModel = EopatchPumpModel
     override fun serialNumber(): String = patchConfig.patchSerialNumber
     override val pumpDescription: PumpDescription get() = mPumpDescription
     override val isFakingTempsByExtendedBoluses: Boolean = false
