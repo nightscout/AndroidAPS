@@ -35,12 +35,16 @@ class SgvComplicationExt2 : ModernBaseComplicationProviderService() {
             ComplicationType.SHORT_TEXT      -> {
                 val shortText = bgData2.sgvString + bgData2.slopeArrow + "\uFE0E"
 
-                val shortTitle = TimeDifferenceComplicationText.Builder(
-                    style = TimeDifferenceStyle.STOPWATCH,
-                    countUpTimeReference = CountUpTimeReference(Instant.ofEpochMilli(bgData2.timeStamp))
-                )
-                    .setMinimumTimeUnit(TimeUnit.MINUTES)
-                    .build()
+                // No title while the watch has no reading of this dataset: its time stamp is 0, and the count
+                // then runs from 1970
+                val shortTitle =
+                    if (bgData2.timeStamp == 0L) null
+                    else TimeDifferenceComplicationText.Builder(
+                        style = TimeDifferenceStyle.STOPWATCH,
+                        countUpTimeReference = CountUpTimeReference(Instant.ofEpochMilli(bgData2.timeStamp))
+                    )
+                        .setMinimumTimeUnit(TimeUnit.MINUTES)
+                        .build()
 
                 ShortTextComplicationData.Builder(
                     text = PlainComplicationText.Builder(text = shortText).build(),
