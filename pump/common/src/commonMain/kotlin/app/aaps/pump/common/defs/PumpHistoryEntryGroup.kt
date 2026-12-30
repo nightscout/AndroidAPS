@@ -45,19 +45,22 @@ enum class PumpHistoryEntryGroup(val text: TextRef, val pumpTypeGroupConfig: Pum
 
     companion object {
 
-        @JvmStatic var filteredEntries: MutableList<PumpHistoryEntryGroup> = mutableListOf()
+        @JvmStatic var filteredEntries: List<PumpHistoryEntryGroup> = mutableListOf()
 
         fun filterByGroupConfig(groupConfig: PumpTypeGroupConfig) {
-            for (entry in entries) {
-                if (entry.pumpTypeGroupConfig==PumpTypeGroupConfig.All || entry.pumpTypeGroupConfig==groupConfig) {
-                    this.filteredEntries.add(entry)
-                }
+            this.filteredEntries = groupsFor(groupConfig)
+        }
+
+        // Group all shows all tagged with All, if you sepcify something different then you get All + SomethingElse
+
+        /** The groups of every pump and the groups of [pumpTypeGroupConfig], in the order of declaration. */
+        fun groupsFor(pumpTypeGroupConfig: PumpTypeGroupConfig = PumpTypeGroupConfig.All): List<PumpHistoryEntryGroup> {
+            return if (pumpTypeGroupConfig == PumpTypeGroupConfig.All) {
+                entries.filter { it.pumpTypeGroupConfig == PumpTypeGroupConfig.All }
+            } else {
+                entries.filter { it.pumpTypeGroupConfig == PumpTypeGroupConfig.All || it.pumpTypeGroupConfig == pumpTypeGroupConfig }
             }
         }
 
-
-        /** The groups of every pump and the groups of [pumpTypeGroupConfig], in the order of declaration. */
-        fun groupsFor(pumpTypeGroupConfig: PumpTypeGroupConfig = PumpTypeGroupConfig.All): List<PumpHistoryEntryGroup> =
-            entries.filter { it.pumpTypeGroupConfig == PumpTypeGroupConfig.All || it.pumpTypeGroupConfig == pumpTypeGroupConfig }
     }
 }
