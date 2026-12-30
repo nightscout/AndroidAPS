@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.ui.UiInteraction
+import app.aaps.core.nssdk.exceptions.InvalidAccessTokenException
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.ApiPermission
 import app.aaps.core.nssdk.localmodel.ApiPermissions
@@ -29,6 +30,7 @@ import app.aaps.plugins.sync.SyncStringsValues
 import app.aaps.plugins.sync.nsclientV3.DataSyncSelectorV3
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.ReceiverDelegate
+import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientTokenNotice
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientRepositoryImpl
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
@@ -48,6 +50,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import kotlin.reflect.KClass
 import kotlin.test.assertIs
@@ -71,13 +74,14 @@ internal class LoadStatusWorkerTest : TestBaseWithProfile() {
     private lateinit var nsClientV3Plugin: NSClientV3Plugin
     private lateinit var receiverDelegate: ReceiverDelegate
     private lateinit var sut: LoadStatusWorker
+    private val clientTokenNotice = mock<ClientTokenNotice>()
     private val text = generatedTextResolver("sync" to SyncStringsValues::textOf)
 
     private fun buildSut(): LoadStatusWorker =
         TestListenableWorkerBuilder<LoadStatusWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                    LoadStatusWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadStatusRunner(aapsLogger, config, text, notificationManager, nsClientV3Plugin, nsClientMvvmRepository))
+                    LoadStatusWorker(appContext, workerParameters, aapsLogger, fabricPrivacy, LoadStatusRunner(aapsLogger, config, text, notificationManager, nsClientV3Plugin, nsClientMvvmRepository, clientTokenNotice))
             })
             .build()
 
@@ -249,6 +253,45 @@ internal class LoadStatusWorkerTest : TestBaseWithProfile() {
         sut.doWorkAndLog()
 
         verify(notificationManager).dismiss(NotificationId.OLD_NS)
+    }
+
+    /** A client whose token Nightscout does not accept gets nothing any more: the user must see it, not only the log. */
+    @Test
+    fun `a client tells the user that Nightscout does not accept its token`() = runTest(timeout = 30.seconds) {
+        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
+        sut = buildSut()
+        whenever(nsAndroidClient.getStatus()).thenAnswer { throw InvalidAccessTokenException("Invalid access token") }
+
+        sut.doWorkAndLog()
+
+        verify(clientTokenNotice).refused()
+    }
+
+    /** No answer from Nightscout says nothing about the token. */
+    @Test
+    fun `a network error says nothing about the token`() = runTest(timeout = 30.seconds) {
+        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
+        sut = buildSut()
+        whenever(nsAndroidClient.getStatus()).thenThrow(RuntimeException("Network error"))
+
+        sut.doWorkAndLog()
+
+        verifyNoInteractions(clientTokenNotice)
+    }
+
+    @Test
+    fun `the status says whether the token may write to settings`() = runTest(timeout = 30.seconds) {
+        nsClientV3Plugin.nsAndroidClient = nsAndroidClient
+        sut = buildSut()
+        val status = statusOf("15.0.9")
+        val readOnly = ApiPermission(create = false, read = true, update = false, delete = false)
+        whenever(nsAndroidClient.getStatus()).thenReturn(status, status.copy(apiPermissions = status.apiPermissions.copy(settings = readOnly)))
+
+        sut.doWorkAndLog()
+        verify(clientTokenNotice).accepted(mayWrite = true)
+
+        buildSut().doWorkAndLog()
+        verify(clientTokenNotice).accepted(mayWrite = false)
     }
 
     private fun statusOf(version: String) = Status(

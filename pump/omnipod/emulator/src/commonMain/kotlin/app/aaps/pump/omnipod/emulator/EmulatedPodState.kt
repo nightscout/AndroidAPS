@@ -40,7 +40,7 @@ class EmulatedPodState {
     /** Pulses left in the reservoir, as the pod reports them. */
     var reservoirPulses: Int = NEW_POD_PULSES
 
-    /** Pulses a Dash pod still gives after it reports an empty reservoir. See [PULSES_AFTER_ZERO]. */
+    /** Pulses the pod still gives after it reports an empty reservoir. See [PULSES_AFTER_ZERO]. */
     var pulsesAfterZero: Int = PULSES_AFTER_ZERO
 
     /** Pulses counted by the pod: priming, basal, temp basal and bolus. */
@@ -52,7 +52,7 @@ class EmulatedPodState {
     /** The alert bits that are active now, see `AlertType` in the driver. */
     var activeAlerts: Int = 0
 
-    /** For each of the 8 alert slots, the pod minute at which it fired, or 0. */
+    /** For each of the 8 alert slots, the pod minute at which it fired, or 0. A silence sets it back to 0. */
     val alertMinutes: IntArray = IntArray(8)
 
     /**
@@ -68,6 +68,12 @@ class EmulatedPodState {
      */
     val alertFiresAt: LongArray = LongArray(8)
     val alertEndsAt: LongArray = LongArray(8)
+
+    /**
+     * The low reservoir alert fires when no more than this number of pulses is left, or null when it does not wait: it is
+     * off, or it fired already. See `PodEmulator.fireLowReservoirAt`.
+     */
+    var lowReservoirPulses: Int? = null
 
     /** How many beep commands the pod took, as the test beep of the screens. */
     var beepCommands: Int = 0
@@ -101,6 +107,12 @@ class EmulatedPodState {
     var alarmMinutes: Int = 0
     var podStatusAtAlarm: Int = 0
 
+    /** A bolus for the user ran when the fault came. */
+    var bolusAtAlarm: Boolean = false
+
+    /** The next alarm status has its last two bytes in the other order. See `PodEmulator.alarmStatus`. */
+    var alarmStatusSwapped: Boolean = false
+
     /** Every bolus the pod gave for the user, oldest first, in units. Not the priming. */
     val deliveredBoluses: MutableList<Double> = mutableListOf()
 
@@ -124,6 +136,9 @@ class EmulatedPodState {
         const val STATUS_RUNNING_ABOVE_MIN_VOLUME = 0x08
         const val STATUS_RUNNING_BELOW_MIN_VOLUME = 0x09
         const val STATUS_ALARM = 0x0d
+
+        /** The activation took too long. `LUMP_OF_COAL` in the driver. */
+        const val STATUS_ACTIVATION_TIME_EXCEEDED = 0x0e
         const val STATUS_DEACTIVATED = 0x0f
 
         /** The pod says how much is left only from 50 U down. Above it says "more than 50 U". */
@@ -131,7 +146,9 @@ class EmulatedPodState {
 
         /**
          * A real Dash pod (firmware 4.10.0, 2026-12-24) that ran its basal gave 80 pulses (4.0 U) after it reported 0,
-         * and then stopped with the fault "empty reservoir". Measured on one pod.
+         * and then stopped with the fault "empty reservoir". The number is not the same for each pod: a real Omnipod 5 pod
+         * gave 51 (2026-12-28), and public fault reports of Dash pods show 7, 80 and about 335. The emulator uses one
+         * number for both kinds of pod.
          */
         const val PULSES_AFTER_ZERO = 80
 

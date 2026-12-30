@@ -3,13 +3,21 @@ package app.aaps.plugins.sync.nsclientV3.clientcontrol
 import android.util.Base64
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.nssdk.exceptions.InvalidAccessTokenException
+import app.aaps.core.nssdk.exceptions.NotAllowedNightscoutException
+import app.aaps.core.nssdk.exceptions.UnsuccessfulNightscoutException
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
+import app.aaps.core.nssdk.localmodel.ApiPermission
+import app.aaps.core.nssdk.localmodel.ApiPermissions
+import app.aaps.core.nssdk.localmodel.Status
+import app.aaps.core.nssdk.localmodel.Storage
 import app.aaps.core.nssdk.localmodel.clientcontrol.PairingOffer
 import app.aaps.core.nssdk.localmodel.clientcontrol.PairingPayload
 import app.aaps.core.nssdk.utils.ClientControlPairingCrypto
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -23,6 +31,8 @@ import org.mockito.MockedStatic
 import org.mockito.Mockito
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.IOException
 
@@ -47,6 +57,7 @@ internal class PairingOfferFetcherTest {
         MockitoAnnotations.openMocks(this)
         whenever(dateUtil.now()).thenReturn(now)
         whenever(nsClientV3Plugin.nsAndroidClient).thenReturn(nsAndroidClient)
+        runBlocking { whenever(nsAndroidClient.getStatus()).thenReturn(statusWith(write = true)) }
         base64Mock = Mockito.mockStatic(Base64::class.java)
         base64Mock.`when`<ByteArray> { Base64.decode(any<String>(), any<Int>()) }.thenAnswer {
             java.util.Base64.getDecoder().decode(it.getArgument<String>(0))
@@ -106,6 +117,53 @@ internal class PairingOfferFetcherTest {
     fun notAvailableWhenSearchFails() = runTest {
         whenever(nsAndroidClient.searchSettings(limit = 500)).thenAnswer { throw IOException("offline") }
         assertThat(sut.findOfferForPin("12345678")).isEqualTo(PairingOfferFetcher.Result.NotAvailable)
+    }
+
+    /** Nightscout's answer about this phone's token: it reads everything, and [write] says whether it may write to settings. */
+    private fun statusWith(write: Boolean): Status {
+        val read = ApiPermission(create = false, read = true, update = false, delete = false)
+        return Status(
+            version = "15.0.9", apiVersion = "3.0", srvDate = now, storage = Storage(storage = "mongodb", version = "7.0"),
+            apiPermissions = ApiPermissions(read, read, read, read, settings = read.copy(create = write, update = write), treatments = read)
+        )
+    }
+
+    /** The master moved and the token of this phone was deleted: "check the connection" sends the user the wrong way. */
+    @Test
+    fun aRefusedTokenIsNotReportedAsANetworkProblem() = runTest {
+        whenever(nsAndroidClient.getStatus()).thenAnswer { throw InvalidAccessTokenException("Invalid access token") }
+        assertThat(sut.findOfferForPin("12345678")).isEqualTo(PairingOfferFetcher.Result.TokenNotUsable)
+    }
+
+    /** No token at all, on a Nightscout that shows its status to everybody: the search is the first call to be refused. */
+    @Test
+    fun aRefusedSearchIsNotReportedAsANetworkProblem() = runTest {
+        whenever(nsAndroidClient.searchSettings(limit = 500)).thenAnswer { throw NotAllowedNightscoutException("Unauthorized") }
+        assertThat(sut.findOfferForPin("12345678")).isEqualTo(PairingOfferFetcher.Result.TokenNotUsable)
+    }
+
+    /** No connection: say so at once, not after the search has failed the same way. */
+    @Test
+    fun noConnectionIsReportedWithoutASearch() = runTest {
+        whenever(nsAndroidClient.getStatus()).thenAnswer { throw IOException("offline") }
+        assertThat(sut.findOfferForPin("12345678")).isEqualTo(PairingOfferFetcher.Result.NotAvailable)
+        verify(nsAndroidClient, never()).searchSettings(any())
+    }
+
+    /** Nightscout answers, but its status fails: that says nothing about the token, so the pairing goes on as before. */
+    @Test
+    fun aStatusThatFailsDoesNotStopThePairing() = runTest {
+        whenever(nsAndroidClient.getStatus()).thenAnswer { throw UnsuccessfulNightscoutException("500") }
+        respond(offerDoc(pin = "12345678"))
+        assertThat(sut.findOfferForPin("12345678")).isInstanceOf(PairingOfferFetcher.Result.Success::class.java)
+    }
+
+    /** The PIN would be found, but the hello could never be written, so the pairing cannot work. */
+    @Test
+    fun aTokenThatMayOnlyReadDoesNotGetToThePairing() = runTest {
+        whenever(nsAndroidClient.getStatus()).thenReturn(statusWith(write = false))
+        respond(offerDoc(pin = "12345678"))
+        assertThat(sut.findOfferForPin("12345678")).isEqualTo(PairingOfferFetcher.Result.TokenNotUsable)
     }
 
     @Test

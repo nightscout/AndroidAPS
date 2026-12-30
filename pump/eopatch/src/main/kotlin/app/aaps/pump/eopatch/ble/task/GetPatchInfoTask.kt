@@ -27,16 +27,15 @@ import io.reactivex.rxjava3.schedulers.Schedulers
 @SingleIn(AppScope::class)
 @Inject
 class GetPatchInfoTask(
-    val updateConnectionTask: UpdateConnectionTask
+    val updateConnectionTask: UpdateConnectionTask,
+    private val setGlobalTime: SetGlobalTime,
+    private val serialNumberGet: GetSerialNumber,
+    private val lotNumberGet: GetLOT,
+    private val firmwareVersionGet: GetFirmwareVersion,
+    private val wakeUpTimeGet: GetWakeUpTime,
+    private val pumpDurationGet: GetPumpDuration,
+    private val getModelName: GetModelName
 ) : TaskBase(TaskFunc.GET_PATCH_INFO) {
-
-    @Inject lateinit var setGlobalTime: SetGlobalTime
-    @Inject lateinit var serialNumberGet: GetSerialNumber
-    @Inject lateinit var lotNumberGet: GetLOT
-    @Inject lateinit var firmwareVersionGet: GetFirmwareVersion
-    @Inject lateinit var wakeUpTimeGet: GetWakeUpTime
-    @Inject lateinit var pumpDurationGet: GetPumpDuration
-    @Inject lateinit var getModelName: GetModelName
 
     fun get(): Single<Boolean> {
         val tasks: Single<Boolean> = Single.concat<BaseResponse>(

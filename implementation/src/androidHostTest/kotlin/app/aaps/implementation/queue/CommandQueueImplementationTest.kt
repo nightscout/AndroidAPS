@@ -576,6 +576,8 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         val started = AtomicBoolean(false)
         whenever(config.appInitialized).thenAnswer { started.get() }
         testPumpPlugin.connected = false
+        // The queue keeps the link, so the check of the connection below cannot come after the disconnect
+        testPumpPlugin.lingerSeconds = 30
         lateinit var executor: CommandExecutor
         commandQueue = CommandQueueImplementation(
             aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
@@ -766,6 +768,20 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
 
         assertThat(result?.success).isTrue()
         verifyBluetoothOffCard(never())
+    }
+
+    /** An emulated sensor says nothing about the pump: it can be a real one, and that one needs Bluetooth. */
+    @Test
+    fun `a real pump beside an emulated sensor fails with Bluetooth off`() = runTest {
+        whenever(notificationManager.notifications).thenReturn(MutableStateFlow(emptyList()))
+        for (sensor in listOf(ExternalOptions.EMULATE_EVERSENSE, ExternalOptions.EMULATE_DEXCOM_G7, ExternalOptions.EMULATE_LIBRE2))
+            whenever(config.isEnabled(sensor)).thenReturn(true)
+
+        val result = bolusOn(TestCommandExecutionPlatform().apply { bluetoothOff = true }, allowedOffSeconds = 0)
+
+        assertThat(result?.success).isFalse()
+        assertThat(testPumpPlugin.connectCalls).isEqualTo(0)
+        verifyBluetoothOffCard(times(1))
     }
 
     /** A queue with a real [CommandExecutor], so a bolus is really given by the TestPumpPlugin. */

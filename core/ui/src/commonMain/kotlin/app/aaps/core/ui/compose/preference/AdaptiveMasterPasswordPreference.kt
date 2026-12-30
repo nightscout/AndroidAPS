@@ -55,6 +55,7 @@ fun AdaptiveMasterPasswordPreferenceItem(
     // Dialog states
     var showQueryDialog by remember { mutableStateOf(false) }
     var showSetDialog by remember { mutableStateOf(false) }
+    var wrongPassword by remember { mutableStateOf(false) }
 
     Preference(
         title = if (showTitle) {
@@ -70,6 +71,7 @@ fun AdaptiveMasterPasswordPreferenceItem(
             {
                 if (hasPassword) {
                     // Password exists - query current password first
+                    wrongPassword = false
                     showQueryDialog = true
                 } else {
                     // No password - set directly
@@ -80,7 +82,6 @@ fun AdaptiveMasterPasswordPreferenceItem(
     )
 
     // Message strings (resolved here for use in callbacks)
-    val wrongPasswordMsg = stringResource(CoreUiStrings.wrongpassword)
     val dontMatchMsg = stringResource(CoreUiStrings.passwords_dont_match)
     val passwordSetMsg = stringResource(CoreUiStrings.password_set)
     val passwordClearedMsg = stringResource(CoreUiStrings.password_cleared)
@@ -91,12 +92,13 @@ fun AdaptiveMasterPasswordPreferenceItem(
         QueryPasswordDialog(
             title = stringResource(CoreUiStrings.current_master_password),
             pinInput = false,
+            errorMessage = if (wrongPassword) stringResource(CoreUiStrings.wrongpassword) else null,
             onConfirm = { enteredPassword ->
                 if (checkPassword(enteredPassword, passwordState)) {
                     showQueryDialog = false
                     showSetDialog = true
                 } else {
-                    onShowMessage(wrongPasswordMsg)
+                    wrongPassword = true
                 }
             },
             onCancel = { showQueryDialog = false }

@@ -18,6 +18,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Publishes the prompt; `PasswordCheckHost` draws it.
@@ -38,10 +39,9 @@ class PasswordCheckImpl(
     private val preferences: Preferences,
     private val passwordHasher: PasswordHasher,
     private val rxBus: RxBus,
-    private val rh: TextResolver
+    private val rh: TextResolver,
+    private val exportPasswordDataStore: ExportPasswordDataStore
 ) : PasswordCheck {
-
-    @Inject lateinit var exportPasswordDataStore: ExportPasswordDataStore
 
     private val _request = MutableStateFlow<PasswordRequest?>(null)
     override val request: StateFlow<PasswordRequest?> = _request.asStateFlow()
@@ -78,7 +78,8 @@ class PasswordCheckImpl(
                 } else {
                     // Deliberately does NOT dismiss: a wrong password leaves the prompt up so the
                     // user can try again, exactly as before.
-                    snack(if (pinInput) CoreUiStrings.wrongpin else CoreUiStrings.wrongpassword, EventShowSnackbar.Type.Error)
+                    val error = if (pinInput) CoreUiStrings.wrongpin else CoreUiStrings.wrongpassword
+                    _request.update { (it as? PasswordRequest.Query)?.copy(error = error) ?: it }
                     fail?.invoke()
                 }
             },

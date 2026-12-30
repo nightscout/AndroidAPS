@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit
 @Suppress("PrivatePropertyName", "SpellCheckingInspection")
 @SingleIn(AppScope::class)
 @Inject
-class InfoReminderTask() : TaskBase(TaskFunc.INFO_REMINDER) {
-
-    @Inject lateinit var infoReminderSet: InfoReminderSet
+class InfoReminderTask(
+    private val infoReminderSet: InfoReminderSet
+) : TaskBase(TaskFunc.INFO_REMINDER) {
 
     /* alert delay 사용안함 */
     fun set(infoReminder: Boolean): Single<PatchBooleanResponse> {

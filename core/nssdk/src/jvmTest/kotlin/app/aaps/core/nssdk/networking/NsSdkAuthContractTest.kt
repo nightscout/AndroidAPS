@@ -3,6 +3,7 @@ package app.aaps.core.nssdk.networking
 import app.aaps.core.nssdk.NSAndroidClientImpl
 import app.aaps.core.nssdk.exceptions.DateHeaderOutOfToleranceException
 import app.aaps.core.nssdk.exceptions.InvalidAccessTokenException
+import app.aaps.core.nssdk.exceptions.NotAllowedNightscoutException
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -254,6 +255,21 @@ class NsSdkAuthContractTest {
 
         assertThrows<InvalidAccessTokenException> { client.getSgvs() }
         assertThat(refreshCalls.get()).isEqualTo(1)
+    }
+
+    /**
+     * The pairing with a PIN starts with this call. A token that may not read the settings (or none at all) has its own
+     * error here, so the user is not told to check the connection. The answer would be the same again: no retry.
+     */
+    @Test
+    fun `a settings search the token may not do is NotAllowed and is not retried`() = runTest {
+        for (code in listOf(401, 403)) {
+            val dataCalls = AtomicInteger(0)
+            route(data = { dataCalls.incrementAndGet(); status(code, "refused") }, refresh = { ok("""{"token":"JWT","iat":1,"exp":2}""") })
+
+            assertThrows<NotAllowedNightscoutException> { client.searchSettings(100) }
+            assertThat(dataCalls.get()).isEqualTo(2) // the call and its one replay after the login
+        }
     }
 
     /**

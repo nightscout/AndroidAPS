@@ -17,10 +17,9 @@ import io.reactivex.rxjava3.functions.Function
 @Inject
 class StartTempBasalTask(
     private val tempBasalManager: TempBasalManager,
-    private val aapsSchedulers: AapsSchedulers
+    private val aapsSchedulers: AapsSchedulers,
+    private val tempBasalScheduleStart: TempBasalScheduleStart
 ) : TaskBase(TaskFunc.START_TEMP_BASAL) {
-
-    @Inject lateinit var tempBasalScheduleStart: TempBasalScheduleStart
 
     fun start(tempBasal: TempBasal): Single<TempBasalScheduleSetResponse> {
         return isReady()

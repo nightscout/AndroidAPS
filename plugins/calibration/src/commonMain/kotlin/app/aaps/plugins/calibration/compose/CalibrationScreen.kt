@@ -23,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +43,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.ToolbarConfig
+import app.aaps.core.ui.compose.ValueSlider
 import app.aaps.core.ui.compose.dialogs.RecordRemovalDialog
 import app.aaps.core.ui.compose.navigation.LocalPluginNavigationRequest
 import app.aaps.core.ui.compose.navigation.NavigationRequest
@@ -305,7 +305,7 @@ private fun EntrySlider(
     val selectedIndex = state.entries.indexOfFirst { it.id == state.selectedEntryId }
         .coerceAtLeast(0)
     val lastIndex = state.entries.lastIndex
-    Slider(
+    ValueSlider(
         value = selectedIndex.toFloat(),
         valueRange = 0f..lastIndex.toFloat(),
         steps = (lastIndex - 1).coerceAtLeast(0),

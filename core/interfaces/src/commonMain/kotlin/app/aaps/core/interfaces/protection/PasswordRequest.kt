@@ -28,12 +28,15 @@ sealed interface PasswordRequest {
      *
      * [onConfirm] receives what the user typed; the implementation compares it and decides whether
      * that means `ok` or `fail`, including counting attempts.
+     *
+     * [error] says why the last entry was refused. Null until then.
      */
     data class Query(
         override val label: TextRef,
         val pinInput: Boolean,
         val onConfirm: (String) -> Unit,
-        override val onCancel: () -> Unit
+        override val onCancel: () -> Unit,
+        val error: TextRef? = null
     ) : PasswordRequest
 
     /**
