@@ -1,9 +1,7 @@
 package app.aaps.e2e
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
@@ -14,7 +12,7 @@ import app.aaps.pump.diaconn.compose.DiaconnOverviewViewModel
 import app.aaps.pump.diaconn.compose.DiaconnPairStep
 import app.aaps.pump.diaconn.compose.DiaconnPairWizardViewModel
 import app.aaps.pump.diaconn.di.DiaconnAccessors
-import app.aaps.pump.diaconn.emulator.DiaconnEmulatorBleTransport
+import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import app.aaps.pump.diaconn.emulator.DiaconnPumpEmulator
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
 
@@ -34,20 +32,31 @@ class DiaconnPumpUnderTest : PumpUnderTest {
     private val accessors get() = testGraphs.rootGraph as DiaconnAccessors
 
     override fun control(): PumpEmulatorControl =
-        checkNotNull(accessors.diaconnBleTransport as? DiaconnEmulatorBleTransport) { "The Diaconn emulator is not active" }
+        checkNotNull((accessors.diaconnCentral as? EmulatedBleCentral)?.devices?.singleOrNull() as? DiaconnEmulatorPeripheral) {
+            "The Diaconn emulator is not active"
+        }
 
-    /** The driver talks to the pump through its service, which Android binds a moment after the plugin start. */
+    /** The driver talks to the pump through its service, which the plugin takes at its start. */
     override fun awaitStarted(scenario: PumpScenario) {
         val service = DiaconnG8Plugin::class.java.getDeclaredField("diaconnG8Service").apply { isAccessible = true }
         scenario.awaitTrue("the Diaconn service is bound") { service.get(accessors.diaconnG8Plugin) != null }
     }
 
-    /** As the wizard pairs: a scan, the pump picked, then the status read the plugin starts for a new pump. */
+    /** Paired once in this test: the same emulated pump paired again keeps what the driver stored of it. */
+    private var pairedBefore = false
+
+    /**
+     * As the wizard pairs: a scan, the pump picked, then the status read the plugin starts for a new pump. The pumps of
+     * earlier tests are forgotten at the first pairing only. Forgotten at a pairing again too, the driver read the start
+     * record of a running temp basal again, and AAPS got it back whole; the real app keeps what it stored, so a real G8
+     * paired again lost the temp basal from the unpair to the next status read, and the scenario passed (2026-12-11).
+     */
     override fun pair(scenario: PumpScenario) {
-        forgetEarlierPumps()
+        if (!pairedBefore) forgetEarlierPumps()
+        pairedBefore = true
         // A test pump never goes to the Diaconn cloud. The driver also refuses it while the emulator is on.
         testGraphs.preferences.put(DiaconnBooleanKey.SendLogsToCloud, false)
-        withViewModel(scenario, DiaconnPairWizardViewModel::class.java) { wizard ->
+        scenario.withViewModel(DiaconnPairWizardViewModel::class.java) { wizard ->
             scenario.onMain { wizard.startScan() }
             scenario.awaitTrue("the emulated pump is found") { wizard.uiState.value.devices.isNotEmpty() }
             scenario.onMain { wizard.selectDevice(wizard.uiState.value.devices.first()) }
@@ -61,25 +70,13 @@ class DiaconnPumpUnderTest : PumpUnderTest {
     }
 
     override fun unpair(scenario: PumpScenario) {
-        withViewModel(scenario, DiaconnOverviewViewModel::class.java) { overview -> scenario.onMain { overview.performUnpair() } }
+        scenario.withViewModel(DiaconnOverviewViewModel::class.java) { overview -> scenario.onMain { overview.performUnpair() } }
         scenario.awaitQueueIdle()
         scenario.awaitTrue("no pump is paired") { !accessors.diaconnG8Plugin.isConfigured() }
     }
 
     override fun restoreEmulator(saved: ByteArray, emulators: PumpEmulators) {
         emulators.getOrCreate(DiaconnPumpEmulator.KEY) { DiaconnPumpEmulator.restore(saved) }
-    }
-
-    /** A ViewModel from the app's factory, cleared after [block]. */
-    private fun <T : ViewModel> withViewModel(scenario: PumpScenario, type: Class<T>, block: (T) -> Unit) {
-        val viewModels = ViewModelStore()
-        try {
-            lateinit var viewModel: T
-            scenario.onMain { viewModel = ViewModelProvider(viewModels, testGraphs.viewModelFactory).get(type) }
-            block(viewModel)
-        } finally {
-            scenario.onMain { viewModels.clear() }
-        }
     }
 
     companion object {

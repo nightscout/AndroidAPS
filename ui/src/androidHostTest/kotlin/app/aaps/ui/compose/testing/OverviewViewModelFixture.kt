@@ -37,6 +37,7 @@ import app.aaps.core.interfaces.rx.events.EventCustomActionsChanged
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DecimalFormatter
@@ -170,6 +171,7 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
         whenever(activePlugin.activePumpInternal).thenReturn(pumpPlugin)
         whenever(activePlugin.activeBgSource).thenReturn(bgSource)
         whenever(bgSource.sensorBatteryLevel).thenReturn(-1)
+        whenever(bgSource.sensorState).thenReturn(CgmSensorState.NONE)
         whenever(activePump.pumpDescription).thenReturn(pumpDescription)
         whenever(activePump.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(activePump.reservoirLevel).thenReturn(MutableStateFlow(PumpInsulin(0.0)))
@@ -203,8 +205,8 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
 
     val statusViewModel: StatusViewModel by lazy {
         StatusViewModel(
-            rh, activePlugin, profileFunction, screen.config, persistenceLayer, screen.dateUtil, rxBus,
-            screen.preferences, tddCalculator, decimalFormatter, processedDeviceStatusData
+            rh, activePlugin, profileFunction, screen.profileUtil, screen.config, persistenceLayer, screen.dateUtil, rxBus,
+            screen.preferences, tddCalculator, decimalFormatter, processedDeviceStatusData, batchExecutor, CoroutineScope(UnconfinedTestDispatcher())
         )
     }
 

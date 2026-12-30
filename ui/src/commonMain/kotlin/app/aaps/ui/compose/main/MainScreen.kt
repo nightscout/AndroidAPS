@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
@@ -72,6 +73,7 @@ import app.aaps.ui.compose.maintenance.MaintenanceViewModel
 import app.aaps.ui.compose.manageSheet.ManageSheetState
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.CompactTopBar
+import app.aaps.ui.compose.overview.EversenseCalibrationProgress
 import app.aaps.ui.compose.overview.EatReminderBanner
 import app.aaps.ui.compose.overview.OverviewScreen
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
@@ -104,6 +106,7 @@ fun MainScreen(
     loopActionViewModel: app.aaps.ui.compose.loopSheet.LoopActionViewModel,
     // Search
     searchUiState: SearchUiState,
+    searchField: TextFieldState,
     onSearchQueryChange: (String) -> Unit,
     onSearchClear: () -> Unit,
     onSearchActiveChange: (Boolean) -> Unit,
@@ -134,6 +137,12 @@ fun MainScreen(
     onNotificationActionClick: (AapsNotification) -> Unit,
     autoShowNotificationSheet: Boolean,
     onAutoShowConsumed: () -> Unit,
+    // Alert kinds silent or off on this phone, and a pause of the BG alarms, for the lines in the notification sheet
+    // (none on the desktop)
+    silentAlertKinds: Int = 0,
+    bgAlarmsPausedUntil: Long? = null,
+    onResumeBgAlarms: (() -> Unit)? = null,
+    onOpenAlertKinds: (() -> Unit)? = null,
     // Pump setup
     pumpSetupPlugin: PluginBase? = null,
     // BG source shortcut
@@ -363,6 +372,10 @@ fun MainScreen(
                         onNotificationActionClick = onNotificationActionClick,
                         autoShowNotificationSheet = autoShowNotificationSheet,
                         onAutoShowConsumed = onAutoShowConsumed,
+                        silentAlertKinds = silentAlertKinds,
+                        bgAlarmsPausedUntil = bgAlarmsPausedUntil,
+                        onResumeBgAlarms = onResumeBgAlarms,
+                        onOpenAlertKinds = onOpenAlertKinds,
                         activeSceneState = activeSceneState,
                         sceneExpired = sceneExpired,
                         activeSceneChainTargetName = activeSceneChainTargetName,
@@ -376,6 +389,7 @@ fun MainScreen(
                         commandsAllowed = masterOrPairedClient,
                         formatDuration = mainViewModel::formatDuration,
                         eatReminderBanner = {
+                            EversenseCalibrationProgress()
                             EatReminderBanner(
                                 state = eatReminderState,
                                 onStop = mainViewModel::stopEatReminder,
@@ -505,6 +519,7 @@ fun MainScreen(
                     ) {
                         MainTopBar(
                             searchUiState = searchUiState,
+                            searchField = searchField,
                             onMenuClick = {
                                 scope.launch {
                                     drawerState.open()
@@ -601,7 +616,7 @@ fun MainScreen(
             showInsulin = treatmentState.showInsulin,
             showCarbs = treatmentState.showCarbs,
             showCalculator = treatmentState.showCalculator,
-            isDexcomSource = treatmentState.isDexcomSource,
+            cgmIcon = treatmentState.cgmIcon,
             showSettingsIcon = treatmentState.showSettingsIcon,
             quickWizardItems = treatmentState.quickWizardItems,
             onNavigate = onNavigate,

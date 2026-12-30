@@ -27,7 +27,8 @@ import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.stringResource
 
 /**
- * Small badge marking something that two-way syncs with the master ("main phone").
+ * Small badge marking something that two-way syncs with the master ("main phone"), or a button that acts on every
+ * paired phone (Dismiss of a BG alarm): then with its own [description] and the [tint] of the button's text.
  *
  * The raw marker — renders nothing when [visible] is false, so it's safe to drop anywhere. Use
  * [TextWithSyncBadge]/[PreferenceTitleWithSyncBadge] for preference titles (they compute visibility
@@ -35,15 +36,21 @@ import app.aaps.core.ui.compose.stringResource
  * that already know (e.g. a synced Configuration category).
  */
 @Composable
-fun SyncBadge(visible: Boolean, modifier: Modifier = Modifier) {
+fun SyncBadge(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    /** What a screen reader says. */
+    description: TextRef = CoreUiStrings.pref_syncs_with_main_phone,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+) {
     if (!visible) return
     // PhonelinkRing ("linked to another phone"), muted/small so it reads as a passive status marker,
     // NOT a tappable refresh/sync control.
     Icon(
         imageVector = Icons.Default.PhonelinkRing,
-        contentDescription = stringResource(CoreUiStrings.pref_syncs_with_main_phone),
+        contentDescription = stringResource(description),
         modifier = modifier.size(14.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        tint = tint
     )
 }
 

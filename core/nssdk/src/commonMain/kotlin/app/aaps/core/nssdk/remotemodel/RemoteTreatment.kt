@@ -3,7 +3,8 @@ package app.aaps.core.nssdk.remotemodel
 import app.aaps.core.nssdk.localmodel.treatment.EventType
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
@@ -175,10 +176,10 @@ internal data class RemoteTreatment(
             }
         }
 
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
 
         runCatching { LocalDateTime.parse(local) }.getOrNull()?.let { dateTime ->
-            val instant = offset?.let { dateTime.toInstant(it) } ?: dateTime.toInstant(zone)
+            val instant = offset?.let { dateTime.toInstant(it) } ?: dateTime.toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
             return instant.toEpochMilliseconds()
         }
         // Date only. joda gave local midnight, and a date without a time never carries an offset.

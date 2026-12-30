@@ -14,6 +14,7 @@ import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.core.utils.lenientString
 import app.aaps.core.utils.lenientStringOrNull
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -90,7 +91,7 @@ fun pureProfileFromJson(jsonObject: JsonObject, dateUtil: DateUtil, defaultUnits
         // really is at +01:00 in July. `java.util.TimeZone.getTimeZone` quietly answered GMT for an id
         // it did not know, and kotlinx throws instead, so that fallback is kept explicitly.
         val zoneName = jsonObject.lenientString("timezone", "UTC")
-        val zone = runCatching { TimeZone.of(zoneName) }.getOrDefault(TimeZone.UTC)
+        val zone = runCatching { TimeZoneContext.System.get(zoneName) }.getOrDefault(TimeZone.UTC)
         val utcOffset = zone.offsetAt(Instant.fromEpochMilliseconds(dateUtil.now())).totalSeconds * 1000L
 
         val isfBlocks = blockFromJson(jsonObject["sens"] as? JsonArray, dateUtil) ?: return null

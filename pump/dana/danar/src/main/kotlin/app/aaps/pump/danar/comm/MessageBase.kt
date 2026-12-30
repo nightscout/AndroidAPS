@@ -18,6 +18,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.danar.DanaRPlugin
 import app.aaps.pump.danar.comm.MessageOriginalNames.getName
@@ -62,6 +63,7 @@ open class MessageBase(injector: MetroMemberInjector) {
     @Inject lateinit var notificationManager: NotificationManager
     @Inject lateinit var ch: ConcentrationHelper
     @Inject lateinit var bolusProgressData: BolusProgressData
+    @Inject lateinit var danaAlerts: DanaAlerts
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     /**

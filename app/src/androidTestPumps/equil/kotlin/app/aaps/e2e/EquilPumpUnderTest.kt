@@ -3,10 +3,12 @@ package app.aaps.e2e
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
+import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.equil.EquilPumpPlugin
@@ -14,7 +16,7 @@ import app.aaps.pump.equil.compose.EquilWizardStep
 import app.aaps.pump.equil.compose.EquilWizardViewModel
 import app.aaps.pump.equil.compose.EquilWorkflow
 import app.aaps.pump.equil.di.EquilAccessors
-import app.aaps.pump.equil.emulator.EquilEmulatorBleTransport
+import app.aaps.pump.equil.emulator.EquilEmulatorPeripheral
 import app.aaps.pump.equil.emulator.EquilPumpEmulator
 import app.aaps.pump.equil.keys.EquilIntPreferenceKey
 
@@ -41,7 +43,7 @@ class EquilPumpUnderTest : PumpUnderTest {
     private val accessors get() = testGraphs.rootGraph as EquilAccessors
 
     override fun control(): PumpEmulatorControl =
-        checkNotNull(accessors.equilBleTransport as? EquilEmulatorBleTransport) { "The Equil emulator is not active" }
+        checkNotNull((accessors.equilCentral as? EmulatedBleCentral)?.devices?.singleOrNull() as? EquilEmulatorPeripheral) { "The Equil emulator is not active" }
 
     /** The plugin's start reads the pod state, and the manager has none before it. */
     override fun awaitStarted(scenario: PumpScenario) {
@@ -53,14 +55,13 @@ class EquilPumpUnderTest : PumpUnderTest {
         val key = EquilIntPreferenceKey.EquilBolusSpeed
         testGraphs.preferences.put(key, if (scenario.speed == EmulatorSpeed.FAST) key.min else key.defaultValue)
         withWizard(scenario, EquilWorkflow.PAIR) { wizard ->
-            fun awaitStep(step: EquilWizardStep, timeoutMs: Long = PumpScenario.STEP_TIMEOUT) =
+            fun awaitStep(step: EquilWizardStep, timeoutMs: Long = AppScenario.STEP_TIMEOUT) =
                 scenario.awaitTrue("the wizard is at $step (it is at ${wizard.wizardStep.value})", timeoutMs) { wizard.wizardStep.value == step }
 
             awaitStep(EquilWizardStep.ASSEMBLE)
             scenario.onMain { wizard.moveToNextStep(EquilWizardStep.ASSEMBLE) }
             awaitStep(EquilWizardStep.BLE_SCAN)
             scenario.onMain {
-                wizard.prepareBLEScan()
                 wizard.startDeviceScan()
             }
             scenario.awaitTrue("the emulated pod is found") { wizard.scannedDevices.value.isNotEmpty() }

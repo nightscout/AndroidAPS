@@ -20,12 +20,10 @@ import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
-import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.L
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.nsclient.NSAlarm
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.source.NSClientSource
@@ -933,7 +931,6 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         assertThat(sut.firstLoadContinueTimestamp.collections.treatments).isEqualTo(0L)
     }
 
-    /** There is no upload switch any more: an enabled plugin always passes the acknowledgement on, also on a master. */
     /**
      * A round that WorkManager kept from a killed process ran on in the new one. It marked the first load as done, and
      * the start round queued behind it was skipped, so nothing missed while the app was down was loaded.
@@ -949,48 +946,6 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
         val order = inOrder(nsLoadExecutor, nsConnection)
         order.verify(nsLoadExecutor).cancel()
         order.verify(nsConnection).start(any())
-    }
-
-    @Test
-    fun `handleClearAlarm always delegates to the connection when the plugin is enabled`() {
-        // Arrange
-        //1. Mock the original alarm object
-        val mockAlarm: NSAlarm = mock()
-        val silenceDuration = T.mins(15).msecs()
-        val lastModified = Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections()))
-
-        // 2. Ensure the plugin is enabled, on a master.
-        whenever(config.AAPSCLIENT).thenReturn(false)
-        whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn(lastModified)
-        whenever(receiverDelegate.blockingReason).thenReturn("Block")
-        sut.setPluginEnabledBlocking(PluginType.SYNC, true)
-
-        // Act
-        sut.handleClearAlarm(mockAlarm, silenceDuration)
-
-        // Assert
-        // Verify that the call was passed through to the connection with the correct parameters.
-        verify(nsConnection).acknowledgeAlarm(mockAlarm, silenceDuration)
-    }
-
-    @Test
-    fun `handleClearAlarm does nothing when plugin is disabled`() {
-        // Arrange
-        val mockAlarm: NSAlarm = mock()
-        val silenceDuration = T.mins(15).msecs()
-        val lastModified = Json.encodeToString(LastModified.serializer(), LastModified(LastModified.Collections()))
-
-        // 2. Ensure the plugin is disabled.
-        whenever(preferences.get(NsclientStringKey.V3LastModified)).thenReturn(lastModified)
-        whenever(receiverDelegate.blockingReason).thenReturn("Block")
-        sut.setPluginEnabledBlocking(PluginType.SYNC, false)
-
-        // Act
-        sut.handleClearAlarm(mockAlarm, silenceDuration)
-
-        // Assert
-        // Verify that the service was never called.
-        verify(nsConnection, never()).acknowledgeAlarm(any(), any())
     }
 
     // ---- websocketNeeded: which phone keeps a websocket to Nightscout ----

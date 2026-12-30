@@ -6,7 +6,10 @@ import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
+import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.BgSourceGroup
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.ui.UiStrings
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -147,6 +150,38 @@ internal class ConfigurationViewModelTest {
         sut.dismissHardwarePumpDialog()
 
         assertThat(namesIn(PluginType.BGSOURCE)).containsExactly("Dexcom", "eversense", "Glimp", "Random BG", "xDrip+").inOrder()
+        // All of them are in one group, so there is no heading.
+        assertThat(sut.uiState.value.categories.first { it.type == PluginType.BGSOURCE }.headings).isEmpty()
+    }
+
+    private fun sources(vararg named: Pair<String, BgSourceGroup>): ArrayList<PluginBase> = ArrayList(named.map { (name, group) ->
+        mock<PluginBase>(extraInterfaces = arrayOf(BgSource::class)).also {
+            whenever(it.pluginDescription).thenReturn(PluginDescription())
+            whenever(it.name).thenReturn(name)
+            whenever((it as BgSource).sourceGroup).thenReturn(group)
+        }
+    })
+
+    @Test
+    fun `BG sources are in groups, direct first and for testing last, each by name, with a heading above each group`() {
+        val sources = sources(
+            "xDrip+" to BgSourceGroup.THROUGH_APP,
+            "Random BG" to BgSourceGroup.TESTING,
+            "Eversense" to BgSourceGroup.DIRECT,
+            "Dexcom" to BgSourceGroup.THROUGH_APP,
+            "Dexcom G7 / ONE+" to BgSourceGroup.DIRECT
+        )
+        whenever(activePlugin.getSpecificPluginsVisibleInList(any())).thenReturn(ArrayList<PluginBase>())
+        whenever(activePlugin.getSpecificPluginsVisibleInList(PluginType.BGSOURCE)).thenReturn(sources)
+
+        sut.dismissHardwarePumpDialog()
+
+        assertThat(namesIn(PluginType.BGSOURCE)).containsExactly("Dexcom G7 / ONE+", "Eversense", "Dexcom", "xDrip+", "Random BG").inOrder()
+        assertThat(sut.uiState.value.categories.first { it.type == PluginType.BGSOURCE }.headings).containsExactly(
+            0, UiStrings.configuration_bg_source_direct,
+            2, UiStrings.configuration_bg_source_through_app,
+            4, UiStrings.configuration_bg_source_testing
+        )
     }
 
     @Test

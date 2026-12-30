@@ -1,15 +1,9 @@
 package app.aaps.e2e.scenario
 
-import android.Manifest
-import android.app.ActivityManager
-import android.app.NotificationManager
-import android.content.Context
 import android.os.SystemClock
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import androidx.work.WorkManager
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TB
@@ -18,9 +12,10 @@ import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.interfaces.alerts.AlertKind
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.implementation.androidNotification.AlarmNotificationManager
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -36,10 +31,8 @@ import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.objects.extensions.singleBlock
 import app.aaps.core.objects.extensions.singleTargetBlock
-import app.aaps.di.BaseTestApp
-import app.aaps.di.EmulatedOptions
 import app.aaps.di.testGraphs
-import app.aaps.e2e.clearAppSettings
+import app.aaps.implementation.ImplementationStrings
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -69,20 +62,13 @@ import kotlin.time.Duration.Companion.seconds
  *
  * The emulator runs fast unless the run is started with `-e emulatorSpeed real`: shorter actions, never a faster clock.
  */
-class PumpScenario(private val pump: PumpUnderTest) {
-
-    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
-    private val app get() = ApplicationProvider.getApplicationContext<BaseTestApp>()
+class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
 
     val commandQueue: CommandQueue get() = testGraphs.commandQueue
     val control: PumpEmulatorControl get() = pump.control()
 
     val speed: EmulatorSpeed =
         if (InstrumentationRegistry.getArguments().getString(SPEED_ARGUMENT) == SPEED_REAL) EmulatorSpeed.REAL else EmulatorSpeed.FAST
-
-    /** Records from before this are not part of the scenario. */
-    var startedAt = 0L
-        private set
 
     /** For a bolus that runs while the test does something else, as stopping it. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -94,11 +80,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
      * @param restartable the database is a file, so run 2 of an app restart finds it, see [saveForKill]
      */
     fun bringUp(restartable: Boolean = false) {
-        clearAppSettings(instrumentation.targetContext)
-        if (restartable) app.useDatabaseFile(fresh = true)
-        EmulatedOptions.enabled = setOf(pump.emulatorOption)
-        grantPermissions()
-        startedAt = System.currentTimeMillis()
+        startFresh(pump.emulatorOption, restartable)
         seedConfiguredApp()
         startApp()
         seedProfile()
@@ -135,8 +117,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
         val virtual = checkNotNull(testGraphs.activePlugin.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()) { "No virtual pump" }
         testGraphs.configBuilder.performPluginSwitch(virtual, true, PluginType.PUMP)
         awaitTrue("the virtual pump is the active pump") { testGraphs.activePlugin.activePumpInternal is VirtualPump }
-        val driverPackage = plugin.javaClass.packageName
-        awaitTrue("the services of ${pump.pluginName} are stopped", SERVICE_STOP_TIMEOUT) { runningServices().none { it.startsWith(driverPackage) } }
+        awaitServicesStopped(plugin)
 
         SystemClock.sleep(away)
 
@@ -161,25 +142,16 @@ class PumpScenario(private val pump: PumpUnderTest) {
      */
     fun resumeAfterKill() {
         val saved = killFile().readBytes()
-        app.useDatabaseFile(fresh = false)
-        EmulatedOptions.enabled = setOf(pump.emulatorOption)
-        grantPermissions()
+        startAgain(pump.emulatorOption)
         app.preloadEmulators { pump.restoreEmulator(saved, it) }
-        // The database is the one of run 1, so every record in it belongs to this scenario.
-        startedAt = 0
         startApp()
     }
 
     private fun killFile() = File(instrumentation.targetContext.filesDir, KILL_FILE)
 
-    /** Set by [saveForKill]: a killed app does not clean up. */
-    private var killed = false
-
     /** As `MainApp.onCreate`: the plugins published, the active pump chosen from the settings and started. */
     private fun startApp() {
-        testGraphs.pluginStore.plugins = testGraphs.allPlugins(testGraphs.aapsLogger)
-        testGraphs.configBuilder.initialize()
-        testGraphs.config.initCompleted()
+        startPlugins()
         // Not activePump: that is the concentration wrapper around the driver.
         awaitTrue("${pump.pluginName} is the active pump") { testGraphs.activePlugin.activePumpInternal.javaClass.simpleName == pump.pluginName }
         pump.control().speed = speed
@@ -193,16 +165,15 @@ class PumpScenario(private val pump: PumpUnderTest) {
     fun tearDown() {
         if (killed) return
         scope.cancel()
-        runCatching { commandQueue.clear() }
+        val _ = runCatching { commandQueue.clear() }
         // The clear leaves a running command running. Stopped under it, the driver connects again for it and writes its
         // pump into the settings of the next test, which then starts as paired: its driver reads status in the middle of
         // the pairing, and the pairing hung (seen with Equil).
-        runCatching { awaitQueueIdle(QUEUE_END_TIMEOUT) }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
-        runCatching { testGraphs.activePlugin.activePump.disconnect("test end") }
+        val _ = runCatching { awaitQueueIdle(QUEUE_END_TIMEOUT) }
+        cancelWorkers()
+        val _ = runCatching { testGraphs.activePlugin.activePump.disconnect("test end") }
         if (appStarted) stopDriver()
-        EmulatedOptions.enabled = emptySet()
-        clearAppSettings(instrumentation.targetContext)
+        cleanUp()
     }
 
     /**
@@ -219,7 +190,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
         // anything to do. That read is the "No pump selected" assertion, and the loop reported it to
         // Crashlytics from every test run. The app is never in that state; the test must not be either.
         val virtual = testGraphs.activePlugin.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()
-        runCatching {
+        val _ = runCatching {
             runBlocking {
                 commandQueue.withHold("scenario: test end", RELOAD_HOLD) {
                     plugin.setPluginEnabledAwaiting(PluginType.PUMP, false)
@@ -227,17 +198,8 @@ class PumpScenario(private val pump: PumpUnderTest) {
                 }
             }
         }
-        val driverPackage = plugin.javaClass.packageName
-        awaitTrue("the services of ${pump.pluginName} are stopped", SERVICE_STOP_TIMEOUT) { runningServices().none { it.startsWith(driverPackage) } }
+        awaitServicesStopped(plugin)
     }
-
-    /** The services of this app that run now. The call only returns the caller's own services, which is all this needs. */
-    @Suppress("DEPRECATION")
-    private fun runningServices(): List<String> =
-        (instrumentation.targetContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
-            .getRunningServices(Int.MAX_VALUE)
-            .filter { it.service.packageName == instrumentation.targetContext.packageName }
-            .map { it.service.className }
 
     // ---- Steps ------------------------------------------------------------------------------
 
@@ -252,7 +214,14 @@ class PumpScenario(private val pump: PumpUnderTest) {
             aapsRunsBasal(BASAL_RATE) && pumpGivesBasal(BASAL_RATE)
         }
         awaitQueueIdle()
-        // No wait here: a pump writes its records by its own clock, which can be a second or two behind the phone, so a
+        // A pump that is not paired yet can report that it is stopped (Equil does), and the loop then stores
+        // SUSPENDED_BY_PUMP. It ends that mode about 1 s after the last command of the pairing, and until then the queue
+        // refuses a bolus. A user is never that quick after a pairing, a test is: wait for it.
+        awaitTrue("AAPS knows that the pump runs") {
+            testGraphs.activePlugin.activePumpInternal.isSuspended() ||
+                runBlocking { testGraphs.persistenceLayer.getRunningModeActiveAt(testGraphs.dateUtil.now()) }.mode != RM.Mode.SUSPENDED_BY_PUMP
+        }
+        // No other wait: a pump writes its records by its own clock, which can be a second or two behind the phone, so a
         // record of the first command can have a time just before the first profile. AAPS must keep it.
     }
 
@@ -299,7 +268,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
         awaitTrue("the write of the profile at $percentage % ends", PROFILE_TIMEOUT) {
             val running = runBlocking { testGraphs.persistenceLayer.getEffectiveProfileSwitchActiveAt(testGraphs.dateUtil.now()) }
             done = running?.originalPercentage == percentage
-            done || NotificationId.FAILED_UPDATE_PROFILE in shownNotifications()
+            done || CoreAlert.PROFILE_UPDATE_FAILED in activeAlerts()
         }
         awaitQueueIdle()
         return done
@@ -339,8 +308,17 @@ class PumpScenario(private val pump: PumpUnderTest) {
     /**
      * The queue drops a status read while another one waits or runs, and reports it as failed. A driver start sends one,
      * and during a bolus it waits for the bolus end. So wait for that one first: the step must read the pump itself.
+     * The driver can still add its own read right after that check, so a read the queue dropped is asked again. A read
+     * that failed on the pump is not: its result is what the step reports.
      */
     fun readStatus(): PumpEnactResult {
+        val dropped = testGraphs.resourceHelper.gs(ImplementationStrings.executing_right_now)
+        var result = readStatusOnce()
+        repeat(DROPPED_READ_RETRIES) { if (!result.success && result.comment == dropped) result = readStatusOnce() }
+        return result
+    }
+
+    private fun readStatusOnce(): PumpEnactResult {
         awaitTrue("the status read before this one is done", BOLUS_TIMEOUT) { !commandQueue.statusInQueue() }
         return queued { commandQueue.readStatus("scenario") }
     }
@@ -350,7 +328,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
 
     /**
      * A bolus as the user gives it from the insulin dialog, to its end: through `MasterActionExecutor`, the one place
-     * that raises the BOLUS_DELIVERY_FAILED alarm when the pump does not give a bolus. True when it went through, also
+     * that raises the "bolus failed" alarm when the pump does not give a bolus. True when it went through, also
      * when the user stopped it.
      */
     fun userBolus(units: Double): Boolean = await(startUserBolus(units))
@@ -400,6 +378,21 @@ class PumpScenario(private val pump: PumpUnderTest) {
             )
         }
         return answer
+    }
+
+    /**
+     * A prime as the Fill dialog gives it, to its end: through `MasterActionExecutor`, which stores it as priming. True
+     * when it went through.
+     */
+    fun prime(units: Double): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        scope.launch {
+            testGraphs.rootGraph.masterActionExecutor.deliverFillBolus(
+                amount = units, notes = null, source = Sources.FillDialog,
+                onError = { answer.complete(false) }, onSuccess = { answer.complete(true) }
+            )
+        }
+        return await(answer)
     }
 
     private fun followBolus() {
@@ -470,6 +463,9 @@ class PumpScenario(private val pump: PumpUnderTest) {
     /** The pump can give an extended bolus, see [extendedBolus]. */
     val canGiveExtendedBolus: Boolean get() = pumpDescription.isExtendedBolusCapable
 
+    /** AAPS offers Prime/Fill for the pump, see [prime]. */
+    val canPrime: Boolean get() = pumpDescription.isRefillingCapable
+
     /** The pump keeps daily totals that AAPS reads, see [readTdds]. */
     val canReadTdds: Boolean get() = pumpDescription.supportsTDDs
 
@@ -513,49 +509,86 @@ class PumpScenario(private val pump: PumpUnderTest) {
     }
 
     /** One record for each bolus the pump gave, in order, each at least what it gave and at most [PumpUnderTest.bolusOvercount] more. */
-    private fun recordsMatch(): Boolean {
-        val stored = storedBoluses()
-        val given = givenBoluses()
+    private fun recordsMatch(): Boolean = matches(storedBoluses(), givenBoluses())
+
+    private fun matches(stored: List<Long>, given: List<Long>): Boolean {
         val over = centi(pump.bolusOvercount)
         return stored.size == given.size && stored.zip(given).all { (record, gave) -> record >= gave && record - gave <= over }
     }
 
-    /** AAPS does not show [id]. Only a [userBolus] can raise BOLUS_DELIVERY_FAILED, a bolus of [bolus] never does. */
-    fun checkNoAlarm(id: NotificationId = NotificationId.BOLUS_DELIVERY_FAILED) {
-        assertWithMessage("alarm $id").that(shownNotifications()).doesNotContain(id)
+    /**
+     * AAPS stored each prime the pump gave as one priming record, with the amount it gave, and as no bolus: a priming
+     * record adds no IOB. Only for a test that gave nothing but primes.
+     */
+    fun checkPrimeRecords() {
+        awaitValue(RECORD_TIMEOUT) { matches(storedPrimes(), givenBoluses()).takeIf { it } }
+        assertWithMessage("bolus records after primes only").that(storedBoluses()).isEmpty()
+        if (matches(storedPrimes(), givenBoluses())) return
+        assertWithMessage("priming records in AAPS against the primes the pump gave, AAPS may count up to ${pump.bolusOvercount} U more")
+            .that(storedPrimes()).isEqualTo(givenBoluses())
     }
 
-    /** AAPS shows [id]. The executor posts it once the queue has answered, so it may come a moment after that answer. */
-    fun checkAlarm(id: NotificationId = NotificationId.BOLUS_DELIVERY_FAILED) {
+    /** AAPS does not show the card [id]. */
+    fun checkNoCard(id: NotificationId) {
+        assertWithMessage("card $id").that(shownNotifications()).doesNotContain(id)
+    }
+
+    /** AAPS shows the card [id]. It may come a moment after the queue has answered. */
+    fun checkCard(id: NotificationId) {
         awaitValue(RECORD_TIMEOUT) { (id in shownNotifications()).takeIf { it } }
-        assertWithMessage("alarm $id").that(shownNotifications()).contains(id)
+        assertWithMessage("card $id").that(shownNotifications()).contains(id)
+    }
+
+    /** No alert of [kind] is active. Only a [userBolus] can raise "bolus failed", a bolus of [bolus] never does. */
+    fun checkNoAlarm(kind: AlertKind = CoreAlert.BOLUS_FAILED) {
+        assertWithMessage("alarm ${kind.id}").that(activeAlerts()).doesNotContain(kind)
+    }
+
+    /** An alert of [kind] is active. The executor raises it once the queue has answered, so it may come a moment after that answer. */
+    fun checkAlarm(kind: AlertKind = CoreAlert.BOLUS_FAILED) {
+        awaitValue(RECORD_TIMEOUT) { (kind in activeAlerts()).takeIf { it } }
+        assertWithMessage("alarm ${kind.id}").that(activeAlerts()).contains(kind)
     }
 
     private fun shownNotifications(): List<NotificationId> = testGraphs.notificationManager.notifications.value.map { it.id }
 
     /**
-     * AAPS raised an alarm the user hears at [since] or later: a notification at [NotificationLevel.URGENT], or the
-     * full-screen alarm of `UiInteraction.runAlarm`, which a driver can use for the sound while its own card stays lower
-     * (Carelevo). Without a screen in the test, runAlarm posts that alarm as a system notification.
+     * AAPS raised an alarm the user hears at [since] or later: a notification at [NotificationLevel.URGENT] that
+     * carries a sound (an URGENT card without one is silent), or the alarm screen over whatever is on top.
+     *
+     * There used to be a third way, the full-screen alarm of `UiInteraction.runAlarm` with its own notification id.
+     * Every alarm is a card now - the app's own as well as a pump's - so the first check covers what that one did.
      */
     fun checkUrgentAlarmSince(since: Long) {
-        fun urgent() = testGraphs.notificationManager.notifications.value.any { it.level == NotificationLevel.URGENT && it.date >= since }
-        fun fullScreen() = instrumentation.targetContext.getSystemService(NotificationManager::class.java)
-            .activeNotifications.any { it.id == AlarmNotificationManager.NOTIFICATION_ID_FULL_SCREEN && it.postTime >= since }
-        // From the main thread with the app in front, runAlarm opens its alarm screen at once instead.
+        fun urgent() = testGraphs.notificationManager.notifications.value.any { it.level == NotificationLevel.URGENT && it.sound != null && it.date >= since }
+        // With the app in front the alert platform opens its alarm screen at once instead of waking the screen.
         fun alarmScreen(): Boolean {
             var shown = false
             onMain {
                 shown = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                    .any { testGraphs.uiInteraction.errorHelperActivity.isInstance(it) }
+                    .any { testGraphs.androidActivities.alarm.isInstance(it) }
             }
             return shown
         }
-        fun alarmed() = urgent() || fullScreen() || alarmScreen()
+        fun alarmed() = urgent() || alarmScreen()
         awaitValue(RECORD_TIMEOUT) { alarmed().takeIf { it } }
-        assertWithMessage("an alarm since the pump raised it, AAPS shows ${testGraphs.notificationManager.notifications.value.map { "${it.id} ${it.level}" }}")
+        assertWithMessage("an alarm since the pump raised it, AAPS shows ${shownForAlarm()}")
             .that(alarmed()).isTrue()
     }
+
+    /**
+     * The alarm is a pump alert of the core (acceptance A1): a `Alerts` card at [NotificationLevel.URGENT] that rings,
+     * at [since] or later - not an alarm the driver raises in its own way.
+     */
+    fun checkAlertSince(since: Long) {
+        fun ringing() = testGraphs.notificationManager.notifications.value.any {
+            it.id == NotificationId.ALERT && it.level == NotificationLevel.URGENT && it.sound != null && it.date >= since
+        }
+        awaitValue(RECORD_TIMEOUT) { ringing().takeIf { it } }
+        assertWithMessage("a ringing pump alert since the pump raised it, AAPS shows ${shownForAlarm()}").that(ringing()).isTrue()
+    }
+
+    private fun shownForAlarm() = testGraphs.notificationManager.notifications.value.map { "${it.id} ${it.level} sound=${it.sound}" }
 
     /** The temp basal AAPS has is the one the pump runs, or neither has one. */
     /**
@@ -690,6 +723,12 @@ class PumpScenario(private val pump: PumpUnderTest) {
             .sortedBy { it.timestamp }
             .map { centi(it.amount) }
 
+    private fun storedPrimes(): List<Long> =
+        runBlocking { testGraphs.persistenceLayer.getBolusesFromTime(startedAt, ascending = true) }
+            .filter { it.type == BS.Type.PRIMING && it.amount > 0.0 }
+            .sortedBy { it.timestamp }
+            .map { centi(it.amount) }
+
     private fun givenBoluses(): List<Long> = control.state().boluses.map { centi(it) }
 
     private fun centi(units: Double): Long = (units * CENTI).roundToLong()
@@ -701,30 +740,7 @@ class PumpScenario(private val pump: PumpUnderTest) {
         awaitTrue("the command queue is idle", timeoutMs) { commandQueue.size() == 0 && commandQueue.performing() == null }
     }
 
-    fun awaitTrue(what: String, timeoutMs: Long = STEP_TIMEOUT, condition: () -> Boolean) {
-        checkNotNull(awaitValue(timeoutMs) { condition().takeIf { it } }) { "Timeout after $timeoutMs ms waiting for: $what" }
-    }
-
-    fun <T> awaitValue(timeoutMs: Long, supplier: () -> T?): T? {
-        val end = SystemClock.uptimeMillis() + timeoutMs
-        while (SystemClock.uptimeMillis() < end) {
-            runCatching(supplier).getOrNull()?.let { return it }
-            SystemClock.sleep(POLL_MS)
-        }
-        return null
-    }
-
-    fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
-
     // ---- Seeding ----------------------------------------------------------------------------
-
-    private fun grantPermissions() {
-        val automation = instrumentation.uiAutomation
-        val pkg = instrumentation.targetContext.packageName
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
-    }
 
     private fun seedConfiguredApp() {
         val preferences = testGraphs.preferences
@@ -789,11 +805,8 @@ class PumpScenario(private val pump: PumpUnderTest) {
         const val PROFILE_NAME = "LocalProfile1"
         const val BASAL_RATE = 0.5
 
-        const val POLL_MS = 100L
-        const val STEP_TIMEOUT = 30_000L
         const val RECORD_TIMEOUT = 10_000L
         const val LINK_TIMEOUT = 30_000L
-        const val SERVICE_STOP_TIMEOUT = 10_000L
 
         /** How long another pump is the active one in [switchPumpAwayAndBack]. A real user is away longer; this only has to be more than nothing. */
         const val SWITCH_AWAY_MS = 20_000L
@@ -810,6 +823,9 @@ class PumpScenario(private val pump: PumpUnderTest) {
 
         /** A 2 U bolus at the real speed of the slowest emulated pump, with room. */
         const val BOLUS_TIMEOUT = 120_000L
+
+        /** How often [readStatus] asks again when the queue dropped its read. The driver adds one read of its own, not a row of them. */
+        private const val DROPPED_READ_RETRIES = 2
 
         private const val CENTI = 100.0
         private const val RATE_TOLERANCE = 0.01

@@ -106,6 +106,9 @@ fun AllPreferencesScreen(
         // 2. Safety plugin (always enabled)
         getPreferenceContentIfEnabled(activePlugin.activeSafety as PluginBase)?.let { add(it) }
 
+        // 2b. Alerts, right after Safety (decided 2026-11-26): at the end of the list they were missed
+        add(alertsPreferences)
+
         // 3. BG Source plugin — master only: on a client the collector runs on the master and can't
         // be changed or configured locally (mirrors the Configuration screen's category gate)
         if (!config.AAPSCLIENT) {
@@ -151,6 +154,10 @@ fun AllPreferencesScreen(
         snackbarScope.launch { snackbarHostState.showSnackbar(message) }
     }
     var composeScreen: ComposeScreenContent? by remember { mutableStateOf(null) }
+    // Kept here, above the early return below: a screen opened from a row replaces the list, and
+    // state remembered inside the list would be lost. Back then returns to the same place.
+    val listState = rememberLazyListState()
+    val sectionState = rememberPreferenceSectionState()
 
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -187,8 +194,6 @@ fun AllPreferencesScreen(
                     )
                 }
             ) { paddingValues ->
-                val listState = rememberLazyListState()
-                val sectionState = rememberPreferenceSectionState()
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -216,9 +221,6 @@ fun AllPreferencesScreen(
 
                     // Built-in: Pump settings
                     addPreferenceContent(pumpPreferences, onShowMessage, sectionState)
-
-                    // Built-in: Alerts settings
-                    addPreferenceContent(alertsPreferences, onShowMessage, sectionState)
 
                     // Built-in: Maintenance settings (always last)
                     addPreferenceContent(maintenancePreferences, onShowMessage, sectionState)

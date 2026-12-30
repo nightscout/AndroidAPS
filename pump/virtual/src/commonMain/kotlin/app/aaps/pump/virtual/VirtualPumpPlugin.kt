@@ -7,6 +7,8 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -63,6 +65,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Clock
+
+/** The name of this driver in the user log. */
+internal val VirtualPumpLogSource = DriverLogSource("VirtualPump")
 
 /*
  * Built AND registered by the graph, from common code.
@@ -131,6 +136,8 @@ open class VirtualPumpPlugin(
     ownPreferences = VirtualBooleanNonPreferenceKey.entries + StringKey.VirtualPumpType,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, VirtualPump {
+
+    override val logSources: List<LogSource> = listOf(VirtualPumpLogSource)
 
     private var scope: CoroutineScope? = null
 

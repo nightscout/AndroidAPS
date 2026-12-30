@@ -13,6 +13,11 @@ class CarelevoScenarioTest : AbstractPumpScenarioTest() {
 
     override fun pumpUnderTest(): PumpUnderTest = CarelevoPumpUnderTest()
 
+    @Ignore("A Carelevo patch is discarded at its unpair, so the same patch is never paired again")
+    @Test
+    override fun aPumpPairedAgainKeepsWhatItRuns() {
+    }
+
     @Ignore("A Carelevo patch has no buttons: it gives a bolus only from the app")
     @Test
     override fun aBolusGivenOnThePumpIsImported() {

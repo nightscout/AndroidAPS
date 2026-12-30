@@ -15,12 +15,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,10 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.keys.interfaces.ElementVisibility
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsListItem
 import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.MasterOfflineBanner
 import app.aaps.core.ui.compose.TonalIcon
@@ -46,6 +46,7 @@ import app.aaps.core.ui.compose.navigation.icon
 import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.preference.PreferenceSheetContent
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.core.ui.compose.rememberFullSheetState
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 import app.aaps.ui.compose.main.QuickWizardItem
@@ -61,7 +62,7 @@ fun TreatmentBottomSheet(
     showInsulin: Boolean,
     showCarbs: Boolean,
     showCalculator: Boolean,
-    isDexcomSource: Boolean,
+    cgmIcon: ImageVector?,
     showSettingsIcon: Boolean,
     // QuickWizard
     quickWizardItems: List<QuickWizardItem>,
@@ -70,7 +71,7 @@ fun TreatmentBottomSheet(
     // For settings screen
     treatmentButtonsDef: PreferenceSubScreenDef? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberFullSheetState()
     var showSettings by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -94,7 +95,7 @@ fun TreatmentBottomSheet(
                 showInsulin = showInsulin,
                 showCarbs = showCarbs,
                 showCalculator = showCalculator,
-                isDexcomSource = isDexcomSource,
+                cgmIcon = cgmIcon,
                 showSettingsIcon = showSettingsIcon,
                 onSettingsClick = { showSettings = true }
             )
@@ -116,7 +117,7 @@ internal fun TreatmentSelectionContent(
     showInsulin: Boolean,
     showCarbs: Boolean,
     showCalculator: Boolean,
-    isDexcomSource: Boolean,
+    cgmIcon: ImageVector?,
     showSettingsIcon: Boolean,
     onSettingsClick: () -> Unit
 ) {
@@ -180,7 +181,7 @@ internal fun TreatmentSelectionContent(
             else item.disabledReason?.let { reason ->
                 if (item.detail != null) "${item.detail} — $reason" else reason
             } ?: item.detail
-            ListItem(
+            AapsListItem(
                 headlineContent = {
                     Text(
                         text = item.buttonText,
@@ -218,15 +219,15 @@ internal fun TreatmentSelectionContent(
             HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
         }
 
-        // CGM
+        // CGM: the active BG source's screen (a CGM driver) or its vendor app, with that source's icon
         if (showCgm) {
-            val cgmType = if (isDexcomSource) ElementType.CGM_DEX else ElementType.CGM_XDRIP
             TreatmentItem(
-                elementType = cgmType,
+                elementType = ElementType.CGM,
+                icon = cgmIcon,
                 enabled = true,
                 disabledAlpha = disabledAlpha,
                 onDismiss = onDismiss,
-                onClick = { onNavigate(NavigationRequest.Element(cgmType)) }
+                onClick = { onNavigate(NavigationRequest.Element(ElementType.CGM)) }
             )
         }
 
@@ -317,6 +318,7 @@ internal fun TreatmentSettingsContent(
 @Composable
 private fun TreatmentItem(
     elementType: ElementType,
+    icon: ImageVector? = null,
     enabled: Boolean,
     disabledAlpha: Float,
     onDismiss: () -> Unit,
@@ -330,7 +332,7 @@ private fun TreatmentItem(
     // has remote control off. Local items (CGM, Calibration) use the default ALWAYS visibility → stay enabled.
     val effectiveEnabled = enabled &&
         (masterEditingEnabled() || elementType.visibility != ElementVisibility.MASTER_OR_PAIRED_CLIENT)
-    ListItem(
+    AapsListItem(
         headlineContent = {
             Text(
                 text = (stringResourceOrNull(elementType.label()) ?: ""),
@@ -349,7 +351,7 @@ private fun TreatmentItem(
         } else null,
         leadingContent = {
             TonalIcon(
-                icon = elementType.icon(),
+                icon = icon ?: elementType.icon(),
                 color = if (effectiveEnabled) color
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = disabledAlpha),
                 enabled = effectiveEnabled

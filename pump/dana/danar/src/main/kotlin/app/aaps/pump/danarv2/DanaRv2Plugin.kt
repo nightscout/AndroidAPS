@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T.Companion.mins
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -36,7 +37,9 @@ import app.aaps.core.interfaces.utils.Round.roundTo
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.R
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
@@ -80,7 +83,8 @@ class DanaRv2Plugin(
     danaHistoryDatabase: DanaHistoryDatabase,
     decimalFormatter: DecimalFormatter,
     private val bolusProgressData: BolusProgressData,
-    pumpEnactResultProvider: () -> PumpEnactResult
+    pumpEnactResultProvider: () -> PumpEnactResult,
+    danaAlerts: DanaAlerts
 ) : AbstractDanaRPlugin(
     danaPump,
     aapsLogger,
@@ -95,8 +99,11 @@ class DanaRv2Plugin(
     notificationManager,
     danaHistoryDatabase,
     decimalFormatter,
-    pumpEnactResultProvider
+    pumpEnactResultProvider,
+    danaAlerts
 ) {
+
+    override val logSources: List<LogSource> = listOf(DanaLogSources.Dana, DanaLogSources.DanaRv2)
 
     private val mConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceDisconnected(name: ComponentName) {

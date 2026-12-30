@@ -359,6 +359,7 @@
     <string name="cal_precheck_delta_too_high">Il glucosio sta cambiando troppo velocemente (Δ %1$s %3$s per 5 minuti, limite %2$s). Attendi stabilità.</string>
     <string name="cal_precheck_mark_sensor_change">Registra cambio sensore</string>
     <string name="graph_therapy_event_bg_with_note" comment="Shown when the user taps a BG check in the overview graph. %1$s = glucose with its unit, %2$s = the note the user wrote. Example: 6.1 mmol/L, before lunch">%1$s, %2$s</string>
+    <string name="eversense_calibration_rapid_change_warning">Il glucosio sta cambiando rapidamente. La calibrazione durante una salita o discesa rapida può essere poco affidabile. Segui le indicazioni Eversense. Puoi comunque inviare il valore.</string>
     <string name="configuration_more_plugins" comment="Line in Configuration, under the names of the first three enabled plugins of a category. It says how many more plugins are enabled and opens the list of all of them. %1$d = how many more. Example: +2">+%1$d</string>
     <string name="configuration_change_plugins" comment="Button in Configuration that opens the list of plugins of a category to switch them. Read by the screen reader and shown when the button is held. %1$s = category name. Example: Change Pump">Cambia %1$s</string>
     <string name="configuration_no_plugin" comment="Shown in Configuration under a category name when no plugin of the category is enabled">Nessuno</string>

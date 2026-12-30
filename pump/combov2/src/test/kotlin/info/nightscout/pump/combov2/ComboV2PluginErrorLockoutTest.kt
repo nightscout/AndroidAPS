@@ -1,5 +1,6 @@
 package info.nightscout.pump.combov2
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationAction
@@ -48,7 +49,12 @@ class ComboV2PluginErrorLockoutTest {
 
         override fun post(
             id: NotificationId, text: String, level: NotificationLevel, date: Long, validTo: Long, sound: AlarmSound?,
-            actions: List<NotificationAction>, validityCheck: (() -> Boolean)?
+            actions: List<NotificationAction>, validityCheck: (() -> Boolean)?, alarmTitle: String?, alertCard: AlertCard?,
+            tellWatch: Boolean,
+            breakThroughDnd: Boolean,
+            ringtoneUri: String?,
+            systemText: String?,
+            vibrateOnly: Boolean
         ): NotificationHandle = record(id, level, validityCheck)
 
         override fun post(
@@ -63,6 +69,7 @@ class ComboV2PluginErrorLockoutTest {
         override fun dismiss(handle: NotificationHandle) {}
 
         override fun muteAllAlarms() {}
+        override fun clearLeftovers() {}
 
         private fun record(id: NotificationId, level: NotificationLevel, validityCheck: (() -> Boolean)?): NotificationHandle {
             posts += Post(id, level, validityCheck)
@@ -78,7 +85,7 @@ class ComboV2PluginErrorLockoutTest {
     /** The status reads the timer asked for. The first one sees the error again, as a pump that still shows it. */
     private val statusReads = AtomicInteger()
     private val commandQueue: CommandQueue = mock {
-        onBlocking { readStatus(any()) } doSuspendableAnswer {
+        on { readStatus(any()) } doSuspendableAnswer {
             if (statusReads.incrementAndGet() == 1) plugin.notifyAboutComboAlert(occlusion)
             mock()
         }

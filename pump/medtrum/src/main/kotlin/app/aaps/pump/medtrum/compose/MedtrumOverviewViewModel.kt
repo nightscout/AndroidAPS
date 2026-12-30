@@ -11,7 +11,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -33,6 +32,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewStateBuilder
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.compose.pump.tickerFlow
+import app.aaps.pump.medtrum.MedtrumLogSource
 import app.aaps.pump.medtrum.MedtrumPlugin
 import app.aaps.pump.medtrum.MedtrumPump
 import app.aaps.pump.medtrum.R
@@ -143,18 +143,20 @@ class MedtrumOverviewViewModel(
     fun onClickChangePatch() {
         aapsLogger.debug(LTag.PUMP, "ChangePatch clicked!")
         viewModelScope.launch {
-            val nextStep = when {
-                medtrumPump.pumpState in listOf(MedtrumPumpState.STOPPED, MedtrumPumpState.NONE)                                                    ->
-                    PatchStep.PREPARE_PATCH
-
-                medtrumPump.pumpState <= MedtrumPumpState.EJECTED && !(medtrumPump.pumpState < MedtrumPumpState.PRIMING && medtrumPump.patchPrimed) ->
-                    PatchStep.RETRY_ACTIVATION
-
-                else                                                                                                                                ->
-                    PatchStep.START_DEACTIVATION
-            }
-            _events.tryEmit(MedtrumOverviewEvent.StartPatchWorkflow(nextStep))
+            _events.tryEmit(MedtrumOverviewEvent.StartPatchWorkflow(changePatchStep()))
         }
+    }
+
+    /** Where the patch change starts in the patch's state now: a new patch, the activation again, or the old one off first. */
+    fun changePatchStep(): PatchStep = when {
+        medtrumPump.pumpState in listOf(MedtrumPumpState.STOPPED, MedtrumPumpState.NONE)                                                    ->
+            PatchStep.PREPARE_PATCH
+
+        medtrumPump.pumpState <= MedtrumPumpState.EJECTED && !(medtrumPump.pumpState < MedtrumPumpState.PRIMING && medtrumPump.patchPrimed) ->
+            PatchStep.RETRY_ACTIVATION
+
+        else                                                                                                                                ->
+            PatchStep.START_DEACTIVATION
     }
 
     fun onUnpairClick() {
@@ -163,7 +165,7 @@ class MedtrumOverviewViewModel(
 
     fun performUnpair() {
         aapsLogger.debug(LTag.PUMP, "performUnpair")
-        uel.log(Action.CLEAR_PAIRING_KEYS, Sources.Medtrum)
+        uel.log(Action.CLEAR_PAIRING_KEYS, MedtrumLogSource)
         medtrumPlugin.getService()?.disconnect("Unpair")
         preferences.put(MedtrumStringNonKey.SnInput, "0")
         medtrumPump.patchPrimed = false

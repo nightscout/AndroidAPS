@@ -9,7 +9,6 @@ import app.aaps.database.entities.TemporaryBasal
 import app.aaps.database.entities.TemporaryTarget
 import app.aaps.database.entities.TherapyEvent
 import app.aaps.database.entities.UserEntry.Action
-import app.aaps.database.entities.UserEntry.Sources
 import app.aaps.database.entities.ValueWithUnit
 import app.aaps.database.entities.data.Block
 import app.aaps.database.entities.data.GlucoseUnit
@@ -28,12 +27,6 @@ class Converters {
 
     @TypeConverter
     fun toAction(action: String?) = action?.let { Action.valueOf(it) }
-
-    @TypeConverter
-    fun fromSource(source: Sources?) = source?.name
-
-    @TypeConverter
-    fun toSource(source: String?) = source?.let { Sources.fromString(it) }
 
     @TypeConverter
     fun fromListOfValueWithUnit(values: List<ValueWithUnit>): String =

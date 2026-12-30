@@ -51,7 +51,7 @@ class NightscoutApiUrlTest {
 
     private suspend fun pathOf(body: String = """{"result":[]}""", call: suspend () -> Unit): String {
         server.enqueue(MockResponse.Builder().code(200).body(body).build())
-        runCatching { call() }
+        val _ = runCatching { call() }
         return server.takeRequest().target
     }
 

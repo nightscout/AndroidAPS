@@ -242,6 +242,14 @@ class BatchActionMappingTest {
     }
 
     @Test
+    fun secondSensorSwitchRoundTrips() {
+        val dto = BatchAction.SecondSensorSwitch.toDto()
+        // The name is part of the message between two phones that can have different versions
+        assertThat(dto).isEqualTo(BatchActionDto(type = "second_sensor_switch"))
+        assertThat(dto.toDomain()).isEqualTo(BatchAction.SecondSensorSwitch)
+    }
+
+    @Test
     fun calibrationRoundTrips() {
         val original = BatchAction.Calibration(glucoseMgdl = 123.0)
         assertThat(original.toDto().toDomain()).isEqualTo(original)

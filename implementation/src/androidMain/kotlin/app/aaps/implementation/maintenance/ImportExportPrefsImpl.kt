@@ -377,13 +377,11 @@ class ImportExportPrefsImpl(
         val n5 = Settings.Secure.getString(context.contentResolver, "lock_screen_owner_info")
         val n6 = Settings.Global.getString(context.contentResolver, "device_name")
 
-        // name provided (hopefully) by user
-        val instanceName = preferences.get(StringKey.GeneralInstanceName)
         val defaultInstanceName = rh.gs(app.aaps.core.ui.R.string.patient_name_default)
 
         // name we detect from OS
         val systemName = n1 ?: n4 ?: n5 ?: n6 ?: defaultInstanceName
-        return if (instanceName.isNotEmpty() && instanceName != defaultInstanceName) instanceName else systemName
+        return ExportMetadata.deviceName(preferences.get(StringKey.GeneralInstanceName), defaultInstanceName, systemName)
     }
 
     /**
@@ -397,8 +395,10 @@ class ImportExportPrefsImpl(
             for ((key, value) in sp.getAll()) {
                 if (preferences.isExportableKey(key))
                     entries[key] = value.toString()
+                // The name only: a key is kept out of the export because it is a secret (a password, a token, a
+                // device's private key), and its value in the log would be sent with every log the user shares
                 else
-                    aapsLogger.warn(LTag.CORE, "Not exportable key: $key $value")
+                    aapsLogger.warn(LTag.CORE, "Not exportable key: $key")
             }
             val prefs = Prefs(entries, prepareMetadata(context))
             encryptedPrefsFormat.savePreferences(newFile, prefs, password)

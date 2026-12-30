@@ -134,7 +134,7 @@ class BgInfoSectionTest {
         }
 
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("-2").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = compose.onNodeWithText("-2").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         assertThat(results.single().getParagraphDirection(0)).isEqualTo(ResolvedTextDirection.Ltr)
     }
 

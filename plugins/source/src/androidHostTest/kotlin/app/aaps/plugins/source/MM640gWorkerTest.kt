@@ -6,7 +6,6 @@ import androidx.work.workDataOf
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.utils.receivers.DataInbox
@@ -86,7 +85,7 @@ class MM640gWorkerTest : TestBaseWithProfile() {
                 trendArrow = TrendArrow.FORTY_FIVE_DOWN,
                 sourceSensor = SourceSensor.MM_600_SERIES
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.MM640g, listOf(expectedGv), emptyList(), null)
+            verify(persistenceLayer).insertCgmSourceData(MM640gLogSource, listOf(expectedGv), emptyList(), null)
         }
     }
 

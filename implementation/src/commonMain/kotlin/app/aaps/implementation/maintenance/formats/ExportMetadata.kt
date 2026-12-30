@@ -15,11 +15,26 @@ import app.aaps.implementation.maintenance.data.PrefsStatusImpl
  *
  * The values themselves are the platform's to find - a device name comes from `UIDevice` on iOS and
  * from `Settings.System` on Android - so they arrive as strings rather than being looked up here.
+ * Which name goes into the file is one rule for every platform: [deviceName].
  */
 object ExportMetadata {
 
     /**
-     * @param deviceName what the user calls this phone, shown so they can tell two backups apart.
+     * The name that an export carries, so that the user can tell two backups apart.
+     *
+     * The instance name from the settings comes first, because the user chose it. [systemName] is used only when the
+     * user gave no name. iOS needs this most: it gives an app "iPhone" for every phone.
+     *
+     * @param instanceName the value of `StringKey.GeneralInstanceName`.
+     * @param defaultInstanceName the name AAPS shows when the user gave none. It says nothing about the user, so it
+     *   counts as no name.
+     * @param systemName what the platform calls this device.
+     */
+    fun deviceName(instanceName: String, defaultInstanceName: String, systemName: String): String =
+        if (instanceName.isNotEmpty() && instanceName != defaultInstanceName) instanceName else systemName
+
+    /**
+     * @param deviceName the name from [ExportMetadata.deviceName], shown so the user can tell two backups apart.
      * @param createdAt ISO 8601, the only format the reader knows how to turn back into a date.
      * @param version the AAPS version, checked on import.
      * @param flavour the build flavour, checked on import.

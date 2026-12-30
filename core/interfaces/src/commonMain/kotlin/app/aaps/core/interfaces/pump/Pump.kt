@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.actions.CustomAction
 import app.aaps.core.interfaces.pump.actions.CustomActionType
 import app.aaps.core.interfaces.queue.CustomCommand
+import app.aaps.core.interfaces.userEntry.LogSourceOwner
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 
@@ -17,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
  *
  * Created by mike on 04.06.2016.
  */
-interface Pump {
+interface Pump : LogSourceOwner {
 
     /**
      * Whether the pump has been set up by the user and is ready for connection attempts.
@@ -84,9 +85,10 @@ interface Pump {
     fun disconnect(reason: String)
 
     /**
-     * @return # of second to wait before [disconnect] is send after last command
+     * @return # of second to wait before [disconnect] is send after last command. The default depends on
+     * the platform: 5 on Android, 0 on iOS - see `defaultDisconnectWaitSeconds`.
      */
-    fun waitForDisconnectionInSeconds(): Int = 5
+    fun waitForDisconnectionInSeconds(): Int = defaultDisconnectWaitSeconds
 
     /**
      * Stop connection process
@@ -349,7 +351,12 @@ interface Pump {
     fun isBatteryChangeLoggingEnabled(): Boolean = false
 
     /**
-     * Pump is connected via RileyLink
+     * Whether [batteryLevel] is a level to show and to run automation on. By default the [PumpType] says it. The type
+     * check matters: the virtual pump always reports 50 %, and Combo reports 0, 25 or 100 from a battery state, and
+     * neither is a real level. A driver that has a level its type does not (Eros, through RileyLink) says so here.
+     *
+     * A user setting belongs here and not in [PumpDescription]: a client fills its description from the master's
+     * type, so a virtual pump that emulates Eros keeps the type's answer.
      */
-    fun isUseRileyLinkBatteryLevel(): Boolean = false
+    fun reportsBatteryLevel(): Boolean = model().supportBatteryLevel
 }

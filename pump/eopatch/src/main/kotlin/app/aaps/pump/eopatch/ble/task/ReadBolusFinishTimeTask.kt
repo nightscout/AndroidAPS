@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class ReadBolusFinishTimeTask() : BolusTask(TaskFunc.READ_BOLUS_FINISH_TIME) {
-
-    @Inject lateinit var bolusFinishTimeGet: BolusFinishTimeGet
+class ReadBolusFinishTimeTask(
+    private val bolusFinishTimeGet: BolusFinishTimeGet
+) : BolusTask(TaskFunc.READ_BOLUS_FINISH_TIME) {
 
     fun read(): Single<BolusFinishTimeResponse> {
         return isReady()

@@ -34,11 +34,21 @@ wear/watchfacepush/*Wfs/*
 wear/watchfacepush/*Cwf/*
 .kotlin/*
 /*.log
+# Crash files a JVM writes into its working folder, a module folder in a test run
+hs_err_pid*.log
+replay_pid*.log
 *.preferences_pb
 /buildSrc/.kotlin
 .claude/settings.local.json
 tmpclaude-*
 ios/app/Signing.local.xcconfig
+
+# The Firebase config of the full app. The clients' ones are committed, because app.aaps.client,
+# .client2 and .client3 are the project's own published apps. The full app is not: its bundle id is
+# app.aaps.<teamid>.full, so this file would carry one person's Apple team id into a public repo,
+# and it would be the wrong file for everybody else anyway. Register your own app in Firebase and
+# put its plist here.
+ios/app/AAPS/GoogleService-Info.plist
 ios/app/build*/
 **/xcuserdata/
 
@@ -48,3 +58,7 @@ ios/app/Version.xcconfig
 # Office owner/lock files (~$foo.xlsx). They are transient, machine-local and must never
 # reach history - one was staged for commit alongside _docs/import.xlsx.
 ~$*
+*.pyc
+
+# Libre 2 recordings of a real sensor are health data (Libre2Recorder). Never commit them.
+libre2-recording*.jsonl

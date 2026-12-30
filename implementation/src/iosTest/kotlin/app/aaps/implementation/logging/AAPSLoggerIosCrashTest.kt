@@ -12,6 +12,7 @@ import platform.Foundation.stringWithContentsOfFile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * What the crash hook in `AapsAppHost` depends on: that the exception which stops the app is written
@@ -38,17 +39,17 @@ class AAPSLoggerIosCrashTest {
     private fun documents(): String? =
         NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).firstOrNull() as? String
 
-    private fun path(name: String = fileName): String? = documents()?.let { "$it/$name" }
+    private fun path(name: String = fileName): String = "${documents() ?: fail("there is no Documents folder")}/$name"
 
     @AfterTest
     fun removeTheFile() {
         val manager = NSFileManager.defaultManager
-        path()?.let { manager.removeItemAtPath(it, null) }
+        manager.removeItemAtPath(path(), null)
         documents()?.let { manager.removeItemAtPath("$it/$missingFolder", null) }
     }
 
     /** Thrown and caught, so it carries a real stack rather than a constructed one. */
-    private fun thrown(): Throwable = runCatching { error("the pump said no") }.exceptionOrNull()!!
+    private fun thrown(): Throwable = runCatching { error("the pump said no") }.exceptionOrNull() ?: fail("error() did not throw")
 
     @Test
     fun `stackTraceToString carries the type and the message that the crash report leaves out`() {
@@ -64,7 +65,7 @@ class AAPSLoggerIosCrashTest {
 
         logger.error(LTag.CORE, "Uncaught exception, the app is stopping", thrown())
 
-        val written = NSString.stringWithContentsOfFile(path()!!, NSUTF8StringEncoding, null)
+        val written = NSString.stringWithContentsOfFile(path(), NSUTF8StringEncoding, null)
         assertTrue(written != null, "nothing was written to $fileName")
         assertTrue(written.contains("Uncaught exception, the app is stopping"), "the hook's own message is missing")
         assertTrue(written.contains("IllegalStateException"), "the exception type is missing")
@@ -81,7 +82,7 @@ class AAPSLoggerIosCrashTest {
 
         logger.error(LTag.NSCLIENT, "Uncaught exception, the app is stopping", thrown())
 
-        val written = NSString.stringWithContentsOfFile(path()!!, NSUTF8StringEncoding, null)
+        val written = NSString.stringWithContentsOfFile(path(), NSUTF8StringEncoding, null)
         assertTrue(written != null, "nothing was written to $fileName")
         assertTrue(written.contains("the pump said no"), "a disabled tag swallowed the crash")
     }
@@ -98,13 +99,13 @@ class AAPSLoggerIosCrashTest {
     @Test
     fun `the log folder is created when it is missing`() {
         val manager = NSFileManager.defaultManager
-        val folder = "${documents()!!}/$missingFolder"
+        val folder = path(missingFolder)
         manager.removeItemAtPath(folder, null)
         assertTrue(!manager.fileExistsAtPath(folder), "the folder has to be absent for this to test anything")
 
         AAPSLoggerIos(fileName = "$missingFolder/crash.log").error(LTag.CORE, "Uncaught exception, the app is stopping", thrown())
 
-        val written = NSString.stringWithContentsOfFile(path("$missingFolder/crash.log")!!, NSUTF8StringEncoding, null)
+        val written = NSString.stringWithContentsOfFile(path("$missingFolder/crash.log"), NSUTF8StringEncoding, null)
         assertTrue(written != null, "the folder was not created, so nothing was written")
         assertTrue(written.contains("the pump said no"), "the crash did not reach the file in the new folder")
     }

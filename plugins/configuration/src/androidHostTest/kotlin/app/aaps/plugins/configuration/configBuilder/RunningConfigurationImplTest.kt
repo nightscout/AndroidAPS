@@ -5,9 +5,11 @@ import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -19,8 +21,17 @@ import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.VirtualPump
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.scenes.ActiveSceneSnapshot
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
+import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmDriver
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSensorState
+import app.aaps.core.interfaces.source.CgmWarmup
+import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.DoubleKey
@@ -34,8 +45,16 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.nssdk.localmodel.configuration.NSActiveScene
 import app.aaps.core.nssdk.localmodel.configuration.NSEatReminder
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -74,6 +93,8 @@ internal class RunningConfigurationImplTest {
     @Mock private lateinit var constraintsChecker: ConstraintsChecker
     @Mock private lateinit var eatReminder: EatReminder
     @Mock private lateinit var dateUtil: DateUtil
+    @Mock private lateinit var rxBus: RxBus
+    @Mock private lateinit var nsClientSource: NSClientSource
 
     private val eatReminderState = MutableStateFlow<EatReminderState?>(null)
 
@@ -86,7 +107,8 @@ internal class RunningConfigurationImplTest {
         whenever(eatReminder.state).thenReturn(eatReminderState)
         sut = RunningConfigurationImpl(
             activePlugin, activeSceneSync,
-            preferences, aapsLogger, config, pumpSync, notificationManager, nsClientRepository, constraintsChecker, eatReminder, dateUtil
+            preferences, aapsLogger, config, pumpSync, notificationManager, nsClientRepository, constraintsChecker, eatReminder, dateUtil,
+            rxBus, nsClientSource
         )
     }
 
@@ -209,6 +231,191 @@ internal class RunningConfigurationImplTest {
         verify(eatReminder).applyRemote(eq(EatReminderState(startedAt = 1_000L, endsAt = 1_201_000L, durationMs = 1_200_000L)))
     }
 
+    // -- the BG alarm silences given for every phone (ALARMS.md, step 2f) -------------------------------
+
+    private val silences = """[{"source":"bg","key":"low","raisedAt":1,"until":2,"sentAt":1}]"""
+
+    /** The master's list of shared silences rides the hot doc, and a change of it publishes the doc. */
+    @Test
+    fun theHotDocCarriesTheSharedSilences() {
+        whenever(preferences.get(StringNonKey.AlertSharedSilences)).thenReturn(silences)
+
+        assertEquals(Json.parseToJsonElement(silences), sut.hotConfiguration()["alertSilences"])
+        assertTrue(StringNonKey.AlertSharedSilences in sut.hotKeys())
+    }
+
+    @Test
+    fun theHotDocHasNoSilencesWhenThereAreNone() {
+        whenever(preferences.get(StringNonKey.AlertSharedSilences)).thenReturn("[]")
+
+        assertNull(sut.hotConfiguration()["alertSilences"])
+    }
+
+    /** A client keeps the master's list as it is; the BG alarms check each silence again. None in the doc: none. */
+    @Test
+    fun applyHotKeepsTheMastersSilences() {
+        sut.applyHot(NSRunningConfiguration(alertSilences = Json.parseToJsonElement(silences).jsonArray))
+        verify(preferences).put(StringNonKey.AlertSharedSilences, Json.parseToJsonElement(silences).toString())
+
+        sut.applyHot(NSRunningConfiguration())
+        verify(preferences).put(StringNonKey.AlertSharedSilences, "[]")
+    }
+
+    // -- what the BG source tells about its sensors ----------------------------------------------------
+
+    private class SourceWithSensors(state: CgmSensorState) : BgSource {
+
+        override val logSources: List<LogSource> = emptyList()
+        override val sensorState = MutableStateFlow(state)
+    }
+
+    private val preSoak = CgmSecondSensor(
+        phase = CgmSecondSensor.Phase.SETTLING, startedAtMs = 1_000L, readyAtMs = 43_201_000L, readings = 3,
+        lastValueMgdl = 101.0, lastValueAtMs = 900_000L, switchedByUser = true, switchOffer = CgmSecondSensor.SwitchOffer.EARLY
+    )
+
+    /** The names are part of the message between two phones that can have different versions. */
+    @Test
+    fun theHotDocCarriesTheSensorState() {
+        val source = SourceWithSensors(CgmSensorState(CgmWarmup(endsAtMs = 1_801_000L, totalMs = 1_800_000L, saidBySensor = true), 5_000L, preSoak))
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+
+        val expected = """{
+            "warmup":{"endsAtMs":1801000,"totalMs":1800000,"saidBySensor":false},
+            "problemSinceMs":5000,
+            "secondSensor":{"phase":"SETTLING","startedAtMs":1000,"readyAtMs":43201000,"readings":3,"lastValueMgdl":101.0,"lastValueAtMs":900000,"switchedByUser":true,"switchOffer":"EARLY"}
+        }"""
+        assertEquals(Json.parseToJsonElement(expected), sut.hotConfiguration()["sensorState"])
+    }
+
+    @Test
+    fun theHotDocHasNoSensorStateWhenThereIsNothingToTell() {
+        assertNull(sut.hotConfiguration()["sensorState"])
+        val source = SourceWithSensors(CgmSensorState())
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        assertNull(sut.hotConfiguration()["sensorState"])
+    }
+
+    /** From the master's source, through the text of the doc, to the client's source. */
+    @Test
+    fun aClientShowsTheSensorStateOfTheMaster() {
+        val state = CgmSensorState(warmup = CgmWarmup(endsAtMs = null, totalMs = null, saidBySensor = true), secondSensor = preSoak)
+        val source = SourceWithSensors(state)
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        val doc = sut.hotConfiguration().toString()
+
+        sut.applyHot(Json.decodeFromString(NSRunningConfiguration.serializer(), doc))
+
+        verify(nsClientSource).showMasterSensorState(state)
+    }
+
+    /** Nothing in the doc: the master has nothing to tell, or it is an older one. The rows on the client go away. */
+    @Test
+    fun applyHotWithoutASensorStateClearsIt() {
+        sut.applyHot(NSRunningConfiguration())
+        verify(nsClientSource).showMasterSensorState(CgmSensorState())
+    }
+
+    @Test
+    fun applyHotTakesAStateWithANewFieldAndShowsNothingForOneItCannotRead() {
+        sut.applyHot(NSRunningConfiguration(sensorState = Json.parseToJsonElement("""{"problemSinceMs":5000,"later":1}""").jsonObject))
+        verify(nsClientSource).showMasterSensorState(CgmSensorState(problemSinceMs = 5_000L))
+
+        sut.applyHot(NSRunningConfiguration(sensorState = Json.parseToJsonElement("""{"secondSensor":{"phase":"LATER","switchedByUser":true}}""").jsonObject))
+        verify(nsClientSource).showMasterSensorState(CgmSensorState())
+    }
+
+    /** Each change counts once, a new pre-soak value alone waits, and another BG source is followed from then on. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aChangeOfTheSensorStateIsAHotChange() = runTest {
+        val sourceSwitches = MutableSharedFlow<EventConfigBuilderChange>()
+        whenever(rxBus.toFlow(EventConfigBuilderChange::class)).thenReturn(sourceSwitches)
+        whenever(config.initProgressFlow).thenReturn(MutableStateFlow(InitProgress(done = true)))
+        val first = SourceWithSensors(CgmSensorState(secondSensor = preSoak))
+        whenever(activePlugin.activeBgSource).thenReturn(first)
+        sut.hotConfiguration()
+        var changes = 0
+        // As the publisher does it: each change builds a new doc
+        sut.hotChanges().onEach { changes++; sut.hotConfiguration() }.launchIn(backgroundScope)
+        runCurrent()
+        assertEquals(0, changes)
+
+        first.sensorState.value = CgmSensorState(secondSensor = preSoak.copy(readings = 4, lastValueAtMs = 1_200_000L))
+        runCurrent()
+        assertEquals(0, changes)
+        first.sensorState.value = CgmSensorState(secondSensor = preSoak.copy(readings = 5, lastValueAtMs = 1_800_000L))
+        runCurrent()
+        assertEquals(1, changes)
+        first.sensorState.value = CgmSensorState()
+        runCurrent()
+        assertEquals(2, changes)
+
+        val second = SourceWithSensors(CgmSensorState())
+        whenever(activePlugin.activeBgSource).thenReturn(second)
+        sourceSwitches.emit(EventConfigBuilderChange())
+        runCurrent()
+        assertEquals(2, changes)
+        second.sensorState.value = CgmSensorState(problemSinceMs = 5_000L)
+        runCurrent()
+        assertEquals(3, changes)
+    }
+
+    /** The publisher starts while the plugins are still being loaded, and the start sends no EventConfigBuilderChange. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun theSourceIsFollowedWhenItIsSelectedAfterThePublisherStarted() = runTest {
+        whenever(rxBus.toFlow(EventConfigBuilderChange::class)).thenReturn(MutableSharedFlow())
+        val start = MutableStateFlow(InitProgress())
+        whenever(config.initProgressFlow).thenReturn(start)
+        sut.hotConfiguration()
+        var changes = 0
+        sut.hotChanges().onEach { changes++; sut.hotConfiguration() }.launchIn(backgroundScope)
+        runCurrent()
+
+        val source = SourceWithSensors(CgmSensorState())
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        start.value = InitProgress(done = true)
+        runCurrent()
+        assertEquals(0, changes)
+        source.sensorState.value = CgmSensorState(problemSinceMs = 5_000L)
+        runCurrent()
+        assertEquals(1, changes)
+    }
+
+    /** The doc at the start takes seconds to upload, and only then the publisher begins to follow the changes. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aChangeBetweenTheFirstDocAndTheFollowingIsNotLost() = runTest {
+        whenever(rxBus.toFlow(EventConfigBuilderChange::class)).thenReturn(MutableSharedFlow())
+        whenever(config.initProgressFlow).thenReturn(MutableStateFlow(InitProgress(done = true)))
+        val source = SourceWithSensors(CgmSensorState())
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        sut.hotConfiguration()
+        source.sensorState.value = CgmSensorState(problemSinceMs = 5_000L)
+
+        var changes = 0
+        sut.hotChanges().onEach { changes++; sut.hotConfiguration() }.launchIn(backgroundScope)
+        runCurrent()
+
+        assertEquals(1, changes)
+    }
+
+    /** The first doc goes out when Nightscout is connected, and it carries the state. Nothing is sent before it. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun thereIsNoHotChangeBeforeTheFirstDoc() = runTest {
+        whenever(rxBus.toFlow(EventConfigBuilderChange::class)).thenReturn(MutableSharedFlow())
+        whenever(config.initProgressFlow).thenReturn(MutableStateFlow(InitProgress(done = true)))
+        val source = SourceWithSensors(CgmSensorState(problemSinceMs = 5_000L))
+        whenever(activePlugin.activeBgSource).thenReturn(source)
+        var changes = 0
+        sut.hotChanges().onEach { changes++ }.launchIn(backgroundScope)
+        runCurrent()
+
+        assertEquals(0, changes)
+    }
+
     /** No timer in the hot doc ends the client's copy: the master stopped it, or an older master has none. */
     @Test
     fun applyHotWithoutATimerEndsTheCopy() {
@@ -259,6 +466,54 @@ internal class RunningConfigurationImplTest {
     fun applyColdPutsWhetherAutosensIsUsedOnTheMaster() {
         sut.applyCold(NSRunningConfiguration(usedAutosensOnMainPhone = false))
         verify(preferences).put(eq(BooleanNonKey.AutosensUsedOnMainPhone), eq(false))
+    }
+
+    /**
+     * A client has no BG source of its own, so the master tells it whether AAPS reads the sensor itself. It is sent also
+     * while the pump is not initialized: a pod change must not take the urgent low alarm from a client.
+     */
+    @Test
+    fun theColdDocTellsWhetherTheMasterReadsTheSensorItself() {
+        pumpThatIsInitialized(false)
+        whenever(activePlugin.activeBgSource).thenReturn(mock<CgmDriver>())
+        assertEquals(JsonPrimitive(true), sut.configuration()["readsSensorItself"])
+
+        whenever(activePlugin.activeBgSource).thenReturn(mock<BgSource>())
+        assertEquals(JsonPrimitive(false), sut.configuration()["readsSensorItself"])
+    }
+
+    /** An older master sends nothing: it has no CGM driver, so a true of an earlier doc must not stay. */
+    @Test
+    fun applyColdPutsWhetherTheMasterReadsTheSensorItself() {
+        sut.applyCold(NSRunningConfiguration(readsSensorItself = true))
+        verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(true))
+
+        sut.applyCold(NSRunningConfiguration())
+        verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(false))
+    }
+
+    /** A client offers Calibration from how the master's BG source takes calibrations. */
+    @Test
+    fun theColdDocTellsHowTheMasterTakesCalibrations() {
+        pumpThatIsInitialized(false)
+        val driver = mock<CgmDriver>()
+        whenever(driver.calibrationMode).thenReturn(CalibrationMode.SOURCE)
+        whenever(activePlugin.activeBgSource).thenReturn(driver)
+        assertEquals(JsonPrimitive("SOURCE"), sut.configuration()["calibrationMode"])
+
+        // No BG source yet: a calibration goes to AAPS, as on the master itself
+        whenever(activePlugin.activeBgSource).thenThrow(IllegalStateException("No bg source selected"))
+        assertEquals(JsonPrimitive("AAPS"), sut.configuration()["calibrationMode"])
+    }
+
+    /** An older master sends nothing: the mode of an earlier doc must not stay. */
+    @Test
+    fun applyColdPutsHowTheMasterTakesCalibrations() {
+        sut.applyCold(NSRunningConfiguration(calibrationMode = "SOURCE"))
+        verify(preferences).put(eq(StringNonKey.MasterCalibrationMode), eq("SOURCE"))
+
+        sut.applyCold(NSRunningConfiguration())
+        verify(preferences).put(eq(StringNonKey.MasterCalibrationMode), eq(""))
     }
 
     /** The hot doc applies a present scene snapshot. */

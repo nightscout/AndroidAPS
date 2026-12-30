@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.configuration
 
 import app.aaps.core.keys.interfaces.NonPreferenceKey
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Exposes the union of preference keys whose changes should trigger a republish of
@@ -24,4 +25,10 @@ interface RunningConfigurationKeys {
      * lifecycle event does not re-upload the whole cold config.
      */
     fun hotKeys(): List<NonPreferenceKey>
+
+    /**
+     * Fires when a part of the hot doc changes that is not kept in a preference key: what the BG source tells about its
+     * sensors. It fires when that differs from what the last hot doc carries, and not before the first hot doc is built.
+     */
+    fun hotChanges(): Flow<Unit>
 }

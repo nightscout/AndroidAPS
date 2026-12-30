@@ -1,5 +1,6 @@
 package info.nightscout.pump.combov2.compose
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.resources.ResourceHelper
 import com.google.common.truth.Truth.assertThat
@@ -50,32 +51,31 @@ internal class ComboV2PairWizardViewModelTest {
     fun `default uiState reports the driver as not initialized`() {
         val state = sut.uiState.value
         assertThat(state.phase).isEqualTo(PairWizardPhase.DriverNotInitialized)
-        assertThat(state.pinText).isEmpty()
+        assertThat(sut.pinField.text.toString()).isEmpty()
     }
 
     @Test
     fun `submitPin rejects an incomplete PIN`() {
         assertThat(sut.submitPin()).isFalse()
 
-        sut.onPinTextChange("123") // fewer than PAIRING_PIN_SIZE digits
+        sut.pinField.setTextAndPlaceCursorAtEnd("123") // fewer than PAIRING_PIN_SIZE digits
         assertThat(sut.submitPin()).isFalse()
     }
 
     @Test
     fun `submitPin accepts a full-length PIN`() {
-        sut.onPinTextChange("1".repeat(PAIRING_PIN_SIZE))
+        sut.pinField.setTextAndPlaceCursorAtEnd("1".repeat(PAIRING_PIN_SIZE))
 
         assertThat(sut.submitPin()).isTrue()
+        assertThat(sut.pinField.text.toString()).isEmpty()
     }
 
     @Test
-    fun `onPinTextChange filters non-digits and caps at the PIN size`() {
-        // 4 digits interleaved with letters -> still below PAIRING_PIN_SIZE, so submit fails.
-        sut.onPinTextChange("1a2b3c4d")
-        assertThat(sut.submitPin()).isFalse()
+    fun `a new pairing starts with an empty PIN`() {
+        sut.pinField.setTextAndPlaceCursorAtEnd("123")
 
-        // Overflowing digits are capped to exactly PAIRING_PIN_SIZE, so submit succeeds.
-        sut.onPinTextChange("9".repeat(PAIRING_PIN_SIZE + 5))
-        assertThat(sut.submitPin()).isTrue()
+        sut.startPairing()
+
+        assertThat(sut.pinField.text.toString()).isEmpty()
     }
 }

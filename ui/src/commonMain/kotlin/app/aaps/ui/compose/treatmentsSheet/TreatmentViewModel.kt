@@ -14,15 +14,17 @@ import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
-import app.aaps.core.interfaces.source.DexcomBoyda
+import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.wizard.QuickWizard
@@ -66,7 +68,6 @@ class TreatmentViewModel(
     private val quickWizard: QuickWizard,
     private val rxBus: RxBus,
     private val aapsLogger: AAPSLogger,
-    private val dexcomBoyda: DexcomBoyda,
     private val elementAvailability: ElementAvailability
 ) : ViewModel() {
 
@@ -82,6 +83,8 @@ class TreatmentViewModel(
         merge(
             preferences.observe(BooleanKey.OverviewShowCgmButton).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowCalibrationButton).drop(1).map {},
+            // On a client: the master's calibration mode arrived or changed
+            preferences.observe(StringNonKey.MasterCalibrationMode).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowTreatmentButton).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowInsulinButton).drop(1).map {},
             preferences.observe(BooleanKey.OverviewShowCarbsButton).drop(1).map {},
@@ -98,15 +101,16 @@ class TreatmentViewModel(
 
     fun refreshState() {
         viewModelScope.launch {
-            val isDexcomSource = dexcomBoyda.isEnabled()
-
             val quickWizardItems = buildQuickWizardItems()
 
-            // Check element availability (plugin-dependent) + user preference
-            val showCgm = elementAvailability.isAvailable(ElementType.CGM_XDRIP) && preferences.get(BooleanKey.OverviewShowCgmButton)
+            // Check element availability (plugin-dependent) + user preference. CGM follows the active BG source:
+            // a CGM driver's screen or the vendor app, shown with that source's own icon.
+            val showCgm = elementAvailability.isAvailable(ElementType.CGM) && preferences.get(BooleanKey.OverviewShowCgmButton)
+            val cgmIcon = (activePlugin.activeBgSourceOrNull() as? PluginBase)?.pluginDescription?.icon
             val showCalibration = elementAvailability.isAvailable(ElementType.CALIBRATION)
                 && iobCobCalculator.ads.actualBg() != null
-                && (elementAvailability.isCalibrationOverrideActive() || preferences.get(BooleanKey.OverviewShowCalibrationButton))
+                && (elementAvailability.isCalibrationOverrideActive() || elementAvailability.isCalibrationByMasterSource() ||
+                    preferences.get(BooleanKey.OverviewShowCalibrationButton))
             val showTreatment = preferences.get(BooleanKey.OverviewShowTreatmentButton)
             val showInsulin = preferences.get(BooleanKey.OverviewShowInsulinButton)
             val showCarbs = preferences.get(BooleanKey.OverviewShowCarbsButton)
@@ -122,7 +126,7 @@ class TreatmentViewModel(
                     showInsulin = showInsulin,
                     showCarbs = showCarbs,
                     showCalculator = showCalculator,
-                    isDexcomSource = isDexcomSource,
+                    cgmIcon = cgmIcon,
                     quickWizardItems = quickWizardItems,
                     showSettingsIcon = showSettingsIcon
                 )

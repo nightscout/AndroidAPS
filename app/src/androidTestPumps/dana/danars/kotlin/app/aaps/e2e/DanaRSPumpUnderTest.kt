@@ -1,8 +1,5 @@
 package app.aaps.e2e
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
@@ -14,7 +11,6 @@ import app.aaps.pump.danars.compose.DanaRSOverviewViewModel
 import app.aaps.pump.danars.compose.DanaRSPairWizardViewModel
 import app.aaps.pump.danars.compose.WizardStep
 import app.aaps.pump.danars.di.DanaRSAccessors
-import app.aaps.pump.danars.emulator.EmulatorBleTransport
 import app.aaps.pump.danars.emulator.PumpEmulator
 
 /**
@@ -32,8 +28,7 @@ class DanaRSPumpUnderTest : PumpUnderTest {
 
     private val accessors get() = testGraphs.rootGraph as DanaRSAccessors
 
-    override fun control(): PumpEmulatorControl =
-        checkNotNull(accessors.bleTransport as? EmulatorBleTransport) { "The Dana RS emulator is not active" }
+    override fun control(): PumpEmulatorControl = checkNotNull(accessors.emulatedDanaRs) { "The Dana RS emulator is not active" }
 
     /** The status read after the pairing needs the driver's service, which Android binds a moment after the plugin start. */
     override fun awaitStarted(scenario: PumpScenario) {
@@ -42,7 +37,7 @@ class DanaRSPumpUnderTest : PumpUnderTest {
     }
 
     override fun pair(scenario: PumpScenario) {
-        withViewModel(scenario, DanaRSPairWizardViewModel::class.java) { wizard ->
+        scenario.withViewModel(DanaRSPairWizardViewModel::class.java) { wizard ->
             scenario.onMain { wizard.startScan() }
             scenario.awaitTrue("the emulated pump is found") { wizard.uiState.value.devices.isNotEmpty() }
             scenario.onMain { wizard.selectDevice(wizard.uiState.value.devices.first()) }
@@ -57,25 +52,13 @@ class DanaRSPumpUnderTest : PumpUnderTest {
     }
 
     override fun unpair(scenario: PumpScenario) {
-        withViewModel(scenario, DanaRSOverviewViewModel::class.java) { overview -> scenario.onMain { overview.performUnpair() } }
+        scenario.withViewModel(DanaRSOverviewViewModel::class.java) { overview -> scenario.onMain { overview.performUnpair() } }
         scenario.awaitQueueIdle()
         scenario.awaitTrue("no pump is paired") { !accessors.danaRSPlugin.isConfigured() }
     }
 
     override fun restoreEmulator(saved: ByteArray, emulators: PumpEmulators) {
         emulators.getOrCreate(PumpEmulator.KEY) { PumpEmulator.restore(saved) }
-    }
-
-    /** A ViewModel from the app's factory, cleared after [block]. */
-    private fun <T : ViewModel> withViewModel(scenario: PumpScenario, type: Class<T>, block: (T) -> Unit) {
-        val viewModels = ViewModelStore()
-        try {
-            lateinit var viewModel: T
-            scenario.onMain { viewModel = ViewModelProvider(viewModels, testGraphs.viewModelFactory).get(type) }
-            block(viewModel)
-        } finally {
-            scenario.onMain { viewModels.clear() }
-        }
     }
 
     private companion object {

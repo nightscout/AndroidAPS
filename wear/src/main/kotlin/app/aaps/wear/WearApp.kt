@@ -13,10 +13,12 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.wear.comm.DataHandlerWear
 import app.aaps.wear.comm.DataLayerListenerServiceWear
 import app.aaps.wear.comm.ExceptionHandlerWear
+import app.aaps.wear.comm.ForegroundStart
 import app.aaps.wear.complications.circle.GlucoseCircleUpdater
 import app.aaps.wear.complications.cwf.CwfComplicationUpdater
 import app.aaps.wear.di.WearGraph
 import app.aaps.wear.events.EventWearPreferenceChange
+import app.aaps.wear.watchdirect.WatchDirect
 import app.aaps.wear.watchfaces.WatchFacePushHelper
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.MembersInjector
@@ -45,6 +47,7 @@ class WearApp : Application(), MetroMemberInjector {
     @Inject lateinit var exceptionHandlerWear: ExceptionHandlerWear
     @Inject lateinit var watchFacePushHelper: WatchFacePushHelper
     @Inject lateinit var cwfComplicationUpdater: CwfComplicationUpdater
+    @Inject lateinit var watchDirect: WatchDirect
     @Inject lateinit var glucoseCircleUpdater: GlucoseCircleUpdater
 
     /**
@@ -73,9 +76,20 @@ class WearApp : Application(), MetroMemberInjector {
         // Refreshes the Custom watch face image complications when the picture changes, rather
         // than leaving them on the system's slow periodic timer
         cwfComplicationUpdater.start()
+        // Direct-to-watch: listens for the phone turning it on, and picks a set-up sensor up again after a restart
+        watchDirect.start()
         // Keeps the pictures of the overview face up to date: the "min ago" in the BG circle and the insulin now line
         glucoseCircleUpdater.start()
         PreferenceManager.getDefaultSharedPreferences(this).registerOnSharedPreferenceChangeListener(preferenceChangeListener)
-        startForegroundService(Intent(this, DataLayerListenerServiceWear::class.java))
+        ForegroundStart.startService(this, Intent(this, DataLayerListenerServiceWear::class.java), aapsLogger)
+    }
+
+    /**
+     * From the alarm of [ForegroundStart], after Android refused a start in the background. Not
+     * tried again from here when it is refused once more.
+     */
+    fun startForegroundServices() {
+        ForegroundStart.startService(this, Intent(this, DataLayerListenerServiceWear::class.java), aapsLogger, retryWhenRefused = false)
+        watchDirect.startServiceAgain()
     }
 }

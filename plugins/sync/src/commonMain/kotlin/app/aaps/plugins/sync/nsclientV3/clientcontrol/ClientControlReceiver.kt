@@ -4,8 +4,13 @@ import app.aaps.core.data.json.OrgJsonCompat.optJsonObjectCompat
 import app.aaps.core.data.json.OrgJsonCompat.optStringCompat
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.alerts.AlertStage
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlert
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
+import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.bolus.RemoteCaller
 import app.aaps.core.interfaces.bolus.requiredRole
@@ -15,8 +20,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.BolusProgressState
@@ -29,6 +32,7 @@ import app.aaps.core.interfaces.scenes.SceneAutomationResult
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.LongComposedKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.DoubleNonPreferenceKey
@@ -120,7 +124,8 @@ class ClientControlReceiver(
     private val runningConfigurationPublisher: RunningConfigurationPublisher,
     private val persistenceLayer: PersistenceLayer,
     private val masterActionExecutor: MasterActionExecutor,
-    private val notificationManager: NotificationManager,
+    // A provider: the alert core reaches the Nightscout client, which reaches this class
+    private val alerts: () -> Alerts,
     config: Config,
     private val bolusProgressData: BolusProgressData,
     private val commandQueue: CommandQueue,
@@ -433,6 +438,7 @@ class ClientControlReceiver(
             is ClientControlMessage.WizardPrepare     -> onVerifiedWizardPrepare(entry, envelope, message, now)
             is ClientControlMessage.BatchPrepare      -> onVerifiedBatchPrepare(entry, envelope, message, now)
             ClientControlMessage.DismissAlarm         -> onVerifiedDismissAlarm(entry, envelope, now)
+            is ClientControlMessage.AlertSilence      -> onVerifiedAlertSilence(entry, envelope, message, now)
             ClientControlMessage.StopBolus            -> onVerifiedStopBolus(entry, envelope, now)
             is ClientControlMessage.EatReminderControl -> onVerifiedEatReminderControl(entry, message)
         }
@@ -457,6 +463,8 @@ class ClientControlReceiver(
         is ClientControlMessage.BolusCommit,
         ClientControlMessage.StopBolus,
         ClientControlMessage.DismissAlarm,
+        // Quiets the master's phone too, so not for a client that may only look
+        is ClientControlMessage.AlertSilence,
         // The timer belongs to a meal, so whoever may enter the meal may also stop or move it.
         is ClientControlMessage.EatReminderControl -> ClientRole.MealAssistant
 
@@ -557,15 +565,39 @@ class ClientControlReceiver(
     }
 
     /**
-     * Client dismissed/muted the relayed bolus-delivery-failure alarm on its side → clear the master's own copy.
+     * Client answered the relayed bolus-delivery-failure alarm on its side → end the master's own copy.
      * Fire-and-forget (the client sends wantsAck=false) so the returned outcome is never written as an ack. ONE-WAY by
-     * design: the master clearing its alarm does NOT push back to the client (the remote initiator must acknowledge its
-     * own failed bolus). dismiss() is a no-op when nothing of that id is showing.
+     * design: the master ending its alarm does NOT push back to the client (the remote initiator must acknowledge its
+     * own failed bolus). Harmless when no such alarm is active.
      */
     private suspend fun onVerifiedDismissAlarm(entry: AuthorizedClient, envelope: SignedEnvelope, now: Long): AckOutcome {
         authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
-        notificationManager.dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        CoreAlert.BOLUS_FAILED.resolve(alerts())
         nsClientRepository.addLog("◄ CLIENTCTL", "dismiss_alarm from ${entry.name}")
+        return AckOutcome(AckStatus.Ok, null)
+    }
+
+    /**
+     * A client silenced a BG alarm everywhere (`_docs/ALARMS.md`, step 2f). Fire-and-forget: the client has silenced its
+     * own already. Kept in the master's list of shared silences, from which the master's BG alarms silence the same
+     * alarm here and the hot status doc takes it to every client. Refused when the client's clock is far ahead or the
+     * silence is too long; the envelope's own time was checked before.
+     */
+    private suspend fun onVerifiedAlertSilence(entry: AuthorizedClient, envelope: SignedEnvelope, message: ClientControlMessage.AlertSilence, now: Long): AckOutcome {
+        authorizedRepository.bumpLastSeen(entry.clientId, envelope.counter, now)
+        val silence = runCatching {
+            SharedSilence(
+                source = message.source, key = message.key, until = message.until, sentAt = message.sentAt,
+                stage = message.stage?.let { json.decodeFromJsonElement(AlertStage.serializer(), it) }
+            )
+        }.getOrNull()
+        if (silence == null || silence.source != BgAlert.SOURCE || !silence.accepts(now)) {
+            aapsLogger.warn(LTag.NSCLIENT, "ClientControl: alert silence from ${entry.name} refused: $message")
+            return AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name)
+        }
+        val list = SharedSilence.merge(SharedSilence.parse(preferences.get(StringNonKey.AlertSharedSilences)), silence, now)
+        preferences.put(StringNonKey.AlertSharedSilences, SharedSilence.toJson(list))
+        nsClientRepository.addLog("◄ CLIENTCTL", "alert_silence ${silence.key} from ${entry.name}")
         return AckOutcome(AckStatus.Ok, null)
     }
 
@@ -771,7 +803,7 @@ class ClientControlReceiver(
         // AtomicReference (not a plain captured var): the onError closure CAN, in the microscopic window between
         // confirm() returning and syncDone.store(true), be invoked on the appScope thread — give the sync-path write a
         // memory barrier so the read below can never miss it. (Same reason syncDone is an AtomicBoolean.)
-        val deliverError = AtomicReference<String?>(null)
+        val deliverError = AtomicReference<MasterActionExecutor.Failure?>(null)
         // The onError closure fires BOTH synchronously (a mode-gate reject → feeds THIS command's Done ack) and later,
         // asynchronously (the pump delivery failed — the outcome the Done ack couldn't wait for). After confirm() returns
         // the synchronous phase is over, so any further failure is the async one: relay it as a late Delivery ack the
@@ -796,12 +828,14 @@ class ClientControlReceiver(
             // already bolusing, so the queue rejected this one), disarm now so a LATER unrelated master bolus isn't
             // mirrored to this client during the remaining arm-TTL. Skip if it IS streaming (its terminal Cleared
             // frame disarms instead); compareAndSet so a newer commit's arm is never clobbered (fires sync OR async).
-            if (!progressDelivering) progressClientId.compareAndSet(entry.clientId, null)
+            if (!progressDelivering) {
+                val _ = progressClientId.compareAndSet(entry.clientId, null)
+            }
             // The reason travels with the late ack: a command dropped on purpose must not ring the client's alarm,
             // and this callback is the only place that knows — by now confirm() has long returned.
             val reason = if (failure.cancelled) FailureReason.Cancelled else FailureReason.ExecutionFailed
             if (syncDone.load()) appScope.launch { writeDeliveryFailureAck(entry, envelope.counter, failure.comment, reason) }
-            else deliverError.store(failure.comment)
+            else deliverError.store(failure)
         }, message.asAdvisor, correctionU = message.correctionU, caller = entry.caller)
         syncDone.store(true)
         val delivered = result is MasterActionExecutor.ConfirmResult.Delivered
@@ -820,8 +854,10 @@ class ClientControlReceiver(
             result is MasterActionExecutor.ConfirmResult.NotAllowed -> AckOutcome(AckStatus.Failed, FailureReason.NotAllowedForRole.name)
             // Dropped from the queue on purpose (a settings import on the master). The client must show the plain
             // "cancelled" message, not the delivery alarm — so the reason travels, not the generic failure.
-            result is MasterActionExecutor.ConfirmResult.Cancelled -> AckOutcome(AckStatus.Failed, FailureReason.Cancelled.name, err)
-            err != null                                           -> AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name, err)
+            result is MasterActionExecutor.ConfirmResult.Cancelled -> AckOutcome(AckStatus.Failed, FailureReason.Cancelled.name, err?.comment)
+            // Done and kept, but a step after it failed: the client must not say "not applied".
+            err?.partial == true                                  -> AckOutcome(AckStatus.Failed, FailureReason.PartialFailure.name, err.comment)
+            err != null                                           -> AckOutcome(AckStatus.Failed, FailureReason.ExecutionFailed.name, err.comment)
             else                                                  -> AckOutcome(AckStatus.Ok, null)
         }
     }

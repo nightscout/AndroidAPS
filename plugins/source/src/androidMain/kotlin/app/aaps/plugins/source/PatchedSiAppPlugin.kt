@@ -9,7 +9,8 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -19,6 +20,7 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -27,6 +29,9 @@ import app.aaps.core.objects.workflow.MetroWorkerCreator
 import app.aaps.core.ui.compose.icons.IcGenericCgm
 import app.aaps.core.utils.receivers.DataInbox
 import app.aaps.core.utils.receivers.Inbox
+import app.aaps.plugins.source.cgmapps.CgmAppCatalog
+import app.aaps.plugins.source.cgmapps.CgmApps
+import app.aaps.plugins.source.cgmapps.calibrationMode
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -42,6 +47,9 @@ import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
 
+/** The name of this source in the user log. */
+internal val SiBionicLogSource = DriverLogSource("SiBionic")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(510)
 @SingleIn(AppScope::class)
@@ -51,7 +59,8 @@ class PatchedSiAppPlugin(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     config: Config,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val cgmAppCatalog: CgmAppCatalog
 ) : AbstractBgSourcePlugin(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -67,6 +76,16 @@ class PatchedSiAppPlugin(
     ownPreferences = emptyList(),
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(SiBionicLogSource)
+
+    /** The SIBIONICS apps (GS1, GS3). A patched app may have its own package, which AAPS does not know. */
+    override val appPackages: List<String>
+        get() = cgmAppCatalog.apps.packagesOf(CgmApps.SIBIONICS)
+
+    /** SIBIONICS sensors are factory calibrated and the app takes no calibration: AAPS's calibration plugin may. */
+    override val calibrationMode: CalibrationMode
+        get() = cgmAppCatalog.firstInstalled(CgmApps.SIBIONICS).calibrationMode()
 
 
     @AssistedInject
@@ -121,7 +140,7 @@ class PatchedSiAppPlugin(
                             }
                         }
                         try {
-                            persistenceLayer.insertCgmSourceData(Sources.SiBionic, glucoseValues, emptyList(), null)
+                            persistenceLayer.insertCgmSourceData(SiBionicLogSource, glucoseValues, emptyList(), null)
                         } catch (e: CancellationException) {
                             // The inbox puts this data back for the next run.
                             throw e

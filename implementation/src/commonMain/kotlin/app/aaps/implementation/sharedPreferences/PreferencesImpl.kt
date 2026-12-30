@@ -524,7 +524,6 @@ class PreferencesImpl(
         if (key.calculatedDefaultValue)
             when (key.key) {
                 BooleanKey.OverviewKeepScreenOn.key                    -> config.AAPSCLIENT
-                BooleanKey.NsClientNotificationsFromAlarms.key         -> config.AAPSCLIENT
                 BooleanKey.NsClientNotificationsFromAnnouncements.key  -> config.AAPSCLIENT
                 BooleanKey.NsClientLogAppStart.key                     -> config.APS
                 BooleanKey.NsClientCreateAnnouncementsFromErrors.key   -> config.APS

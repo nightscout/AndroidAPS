@@ -12,13 +12,17 @@
 
     <Scene backgroundColor="#ff000000">
 
-        <!-- Time, also in ambient mode -->
-        <DigitalClock x="75" y="12" width="300" height="58">
-            <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
-                x="0" y="0" width="300" height="58">
-                <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
-            </TimeText>
-        </DigitalClock>
+        <!-- Time, also in ambient mode. A tap on it opens the scene picker of the wear app: the face has no free
+             complication slot for that, and a group can start an app without one. -->
+        <Group name="Time" x="75" y="12" width="300" height="58">
+            <Launch target="AAPS_WEAR_APP_ID/app.aaps.wear.interaction.actions.ScenePickerActivity" />
+            <DigitalClock x="0" y="0" width="300" height="58">
+                <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
+                    x="0" y="0" width="300" height="58">
+                    <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
+                </TimeText>
+            </DigitalClock>
+        </Group>
 
         <!-- The circle picture. Tapping it opens the BG graph. -->
         <ComplicationSlot
@@ -452,7 +456,7 @@
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="217.5" endAngle="326.5" />
+            <BoundingRoundBox x="0" y="70" width="94" height="300" cornerRadius="47" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">
                     <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="291">
@@ -570,7 +574,7 @@
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="33.5" endAngle="142.5" />
+            <BoundingRoundBox x="356" y="70" width="94" height="300" cornerRadius="47" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">
                     <Arc centerX="225" centerY="225" width="415" height="415" startAngle="69" endAngle="101">

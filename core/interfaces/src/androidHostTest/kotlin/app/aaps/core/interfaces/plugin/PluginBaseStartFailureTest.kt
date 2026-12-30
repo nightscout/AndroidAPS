@@ -1,6 +1,7 @@
 package app.aaps.core.interfaces.plugin
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
@@ -75,7 +76,14 @@ class PluginBaseStartFailureTest {
             validTo: Long,
             sound: AlarmSound?,
             actions: List<NotificationAction>,
-            validityCheck: (() -> Boolean)?
+            validityCheck: (() -> Boolean)?,
+            alarmTitle: String?,
+            alertCard: AlertCard?,
+            tellWatch: Boolean,
+            breakThroughDnd: Boolean,
+            ringtoneUri: String?,
+            systemText: String?,
+            vibrateOnly: Boolean
         ): NotificationHandle = record(id, text, level, sound)
 
         override fun post(
@@ -119,6 +127,7 @@ class PluginBaseStartFailureTest {
         }
 
         override fun muteAllAlarms() {}
+        override fun clearLeftovers() {}
     }
 
     /**

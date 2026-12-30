@@ -34,11 +34,14 @@ enum class ElementType(
     QUICK_WIZARD(protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.MealAssistant),
     TREATMENT(category = ElementCategory.TREATMENT, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.MealAssistant),
 
-    // CGM
-    CGM_XDRIP(category = ElementCategory.CGM, searchable = true),
-    CGM_DEX(category = ElementCategory.CGM),
+    // CGM: what the active BG source has. A CGM driver (CgmDriver) opens its own screen; a source that reads a vendor
+    // app opens that app (BgSource.appPackages). Unavailable when it has neither, and on a client: both are on the
+    // master's phone.
+    CGM(category = ElementCategory.CGM, searchable = true),
 
-    // On a client a calibration goes to the master as BatchAction.Calibration, which hands it to its CGM plugin.
+    // Follows BgSource.calibrationMode: the AAPS calibration dialog (SOURCE, or AAPS with the calibration plugin on),
+    // or the vendor app (OWN_APP); none for PUMP. A client follows the mode its master sends (SOURCE, or AAPS with the
+    // calibration plugin it syncs), and the calibration goes to the master as BatchAction.Calibration.
     CALIBRATION(category = ElementCategory.CGM, searchable = true, role = ClientRole.Caregiver),
 
     // Profile & Targets — minimum level is BOLUS; screen mode (PLAY/EDIT) determined by granted auth level.
@@ -66,6 +69,10 @@ enum class ElementType(
     BATTERY_CHANGE(category = ElementCategory.DEVICE, searchable = true, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
     CANNULA_CHANGE(category = ElementCategory.DEVICE, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
     FILL(category = ElementCategory.DEVICE, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
+    // A patch pump changes its patch or pod in its own screen (PatchPump). Only the phone that drives the pump has the
+    // driver, so a client never shows it, and no client role is needed (as PUMP). Bolus protection: the change primes and
+    // starts insulin, as a fill does.
+    PATCH_CHANGE(category = ElementCategory.DEVICE, searchable = true, protection = ProtectionCheck.Protection.BOLUS, visibility = ElementVisibility { !it.isClient }),
     SITE_ROTATION(category = ElementCategory.DEVICE, searchable = true, visibility = ElementVisibility.MASTER_OR_PAIRED_CLIENT, role = ClientRole.Caregiver),
 
     // Basal — both ride Client-Control → CLIENT_PAIRED.

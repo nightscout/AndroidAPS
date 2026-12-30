@@ -52,6 +52,9 @@ object AapsSpacing {
     val pumpFabRingSize = 36.dp
     val pumpFabRingStrokeWidth = 2.dp
 
+    // Height of the pump picture at the top of each pump's overview screen (PumpPicture)
+    val pumpPictureHeight = 128.dp
+
     // Chip dimensions
     val chipCornerRadius = 8.dp
     val chipHeight = 35.dp

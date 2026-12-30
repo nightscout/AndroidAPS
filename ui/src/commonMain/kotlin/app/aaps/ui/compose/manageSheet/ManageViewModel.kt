@@ -21,12 +21,14 @@ import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.PatchPump
 import app.aaps.core.interfaces.pump.actions.CustomActionType
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventCustomActionsChanged
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventShowDialog
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.VisibilityContext
@@ -195,9 +197,12 @@ class ManageViewModel(
                     showPump = ElementType.PUMP.isAvailable(visibilityContext),
                     cancelTempBasalText = cancelTempBasalText,
                     cancelExtendedBolusText = cancelExtendedBolusText,
-                    isPatchPump = pumpDescription.isPatchPump,
+                    showPatchChange = !config.AAPSCLIENT && activePlugin.activePumpInternal is PatchPump,
                     pumpPlugin = activePlugin.activePumpInternal as PluginBase,
-                    customActions = customActions
+                    customActions = customActions,
+                    // Only while the BG source is a CgmDriver, and never on a client: the driver runs on the master's phone
+                    cgmPlugin = (activePlugin.activeBgSource as? CgmDriver as? PluginBase)
+                        ?.takeIf { !config.AAPSCLIENT }
                 )
             }
         }

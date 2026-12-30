@@ -14,7 +14,8 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -26,6 +27,7 @@ import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.source.DexcomBoyda
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
@@ -38,6 +40,10 @@ import app.aaps.core.ui.compose.icons.IcPluginByoda
 import app.aaps.core.utils.receivers.DataInbox
 import app.aaps.core.utils.receivers.Inbox
 import app.aaps.plugins.source.activities.RequestDexcomPermissionActivity
+import app.aaps.plugins.source.cgmapps.CgmApp
+import app.aaps.plugins.source.cgmapps.CgmAppCatalog
+import app.aaps.plugins.source.cgmapps.CgmApps
+import app.aaps.plugins.source.cgmapps.calibrationMode
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -53,6 +59,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.abs
 
+/** The name of this source in the user log. */
+internal val DexcomLogSource = DriverLogSource("Dexcom")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(440)
 @SingleIn(AppScope::class)
@@ -64,7 +73,8 @@ class DexcomPlugin(
     private val context: Context,
     config: Config,
     preferences: Preferences,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val cgmAppCatalog: CgmAppCatalog
 ) : AbstractBgSourceWithSensorInsertLogPlugin(
     pluginDescription = PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -82,6 +92,8 @@ class DexcomPlugin(
     preferences = preferences,
     notificationManager = notificationManager
 ), BgSource, DexcomBoyda {
+
+    override val logSources: List<LogSource> = listOf(DexcomLogSource)
 
     init {
         if (!config.AAPSCLIENT) {
@@ -103,16 +115,18 @@ class DexcomPlugin(
             )
         ) else emptyList()
 
-    private fun isDexcomAppInstalled(): Boolean =
-        PACKAGE_NAMES.any { pkg ->
-            try {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(pkg, 0)
-                true
-            } catch (_: Exception) {
-                false
-            }
-        }
+    /** The Dexcom G6 and G7 apps, in every region, as the CGM app catalog lists them. */
+    override val appPackages: List<String>
+        get() = cgmAppCatalog.apps.packagesOf(CgmApps.DEXCOM_G6, CgmApps.DEXCOM_G7)
+
+    /** The Dexcom app on this phone, or null when there is none. */
+    private fun installedApp(): CgmApp? = cgmAppCatalog.firstInstalled(CgmApps.DEXCOM_G6, CgmApps.DEXCOM_G7)
+
+    /** The Dexcom G6 and G7 apps calibrate their sensor (optional): the calibrate button opens the app. */
+    override val calibrationMode: CalibrationMode
+        get() = installedApp().calibrationMode()
+
+    private fun isDexcomAppInstalled(): Boolean = installedApp() != null
 
     override suspend fun onStart() {
         super.onStart()
@@ -240,14 +254,14 @@ class DexcomPlugin(
             sensorStartTime?.let {
                 if (abs(it - now) > T.months(1).msecs() || it > now) sensorStartTime = null
             }
-            val result = persistenceLayer.insertCgmSourceData(Sources.Dexcom, glucoseValues, calibrations, sensorStartTime)
+            val result = persistenceLayer.insertCgmSourceData(DexcomLogSource, glucoseValues, calibrations, sensorStartTime)
             // G6 calibration bug workaround (2 additional GVs are created within 1 minute)
             for (i in result.inserted.indices) {
                 if (sourceSensor == SourceSensor.DEXCOM_G6) {
                     if (i < result.inserted.size - 1) {
                         if (abs(result.inserted[i].timestamp - result.inserted[i + 1].timestamp) < T.mins(1).msecs()) {
-                            persistenceLayer.invalidateGlucoseValue(result.inserted[i].id, Action.BG_REMOVED, Sources.Dexcom, note = null, listValues = listOf())
-                            persistenceLayer.invalidateGlucoseValue(result.inserted[i + 1].id, Action.BG_REMOVED, Sources.Dexcom, note = null, listValues = listOf())
+                            persistenceLayer.invalidateGlucoseValue(result.inserted[i].id, Action.BG_REMOVED, DexcomLogSource, note = null, listValues = listOf())
+                            persistenceLayer.invalidateGlucoseValue(result.inserted[i + 1].id, Action.BG_REMOVED, DexcomLogSource, note = null, listValues = listOf())
                             result.inserted.removeAt(i + 1)
                             result.inserted.removeAt(i)
                             continue
@@ -266,15 +280,8 @@ class DexcomPlugin(
         }
     }
 
-    override fun dexcomPackages() = PACKAGE_NAMES
-
     companion object {
 
-        private val PACKAGE_NAMES = listOf(
-            "com.dexcom.g6.region1.mmol", "com.dexcom.g6.region2.mgdl",
-            "com.dexcom.g6.region3.mgdl", "com.dexcom.g6.region3.mmol",
-            "com.dexcom.g6", "com.dexcom.g7"
-        )
         const val PERMISSION = "com.dexcom.cgm.EXTERNAL_PERMISSION"
     }
 }

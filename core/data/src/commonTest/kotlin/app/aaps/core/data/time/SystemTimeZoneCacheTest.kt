@@ -1,10 +1,10 @@
 package app.aaps.core.data.time
 
-import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * What [SystemTimeZone] has to do on every platform.
@@ -26,7 +26,7 @@ class SystemTimeZoneCacheTest {
 
     @Test
     fun `current is the system zone`() {
-        assertEquals(TimeZone.currentSystemDefault(), SystemTimeZone.current())
+        assertEquals(TimeZoneContext.System.currentTimeZone(), SystemTimeZone.current())
     }
 
     @Test
@@ -42,13 +42,13 @@ class SystemTimeZoneCacheTest {
         val read = 1_000_000L
         val first = SystemTimeZone.currentAt(read)
         assertEquals(first, SystemTimeZone.currentAt(read + SystemTimeZone.RECHECK_INTERVAL_MILLIS))
-        assertEquals(TimeZone.currentSystemDefault(), SystemTimeZone.currentAt(read + SystemTimeZone.RECHECK_INTERVAL_MILLIS))
+        assertEquals(TimeZoneContext.System.currentTimeZone(), SystemTimeZone.currentAt(read + SystemTimeZone.RECHECK_INTERVAL_MILLIS))
     }
 
     @Test
     fun `the zone is still right after invalidate`() {
         SystemTimeZone.current()
         SystemTimeZone.invalidate()
-        assertEquals(TimeZone.currentSystemDefault(), SystemTimeZone.current())
+        assertEquals(TimeZoneContext.System.currentTimeZone(), SystemTimeZone.current())
     }
 }

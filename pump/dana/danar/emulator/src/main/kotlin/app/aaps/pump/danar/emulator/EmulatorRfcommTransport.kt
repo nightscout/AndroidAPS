@@ -13,12 +13,9 @@ import app.aaps.core.interfaces.pump.rfcomm.RfcommDevice
 import app.aaps.core.interfaces.pump.rfcomm.RfcommSocket
 import app.aaps.core.interfaces.pump.rfcomm.RfcommTransport
 import app.aaps.pump.utils.CRC
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.io.InputStream
-import java.io.ObjectInputStream
-import java.io.ObjectOutputStream
 import java.io.OutputStream
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -144,7 +141,7 @@ class EmulatorRfcommTransport(
 
     /** The pump, for a test that kills the app: [restore] reads it back. */
     override fun saveState(): ByteArray = synchronized(emulator.state) {
-        ByteArrayOutputStream().also { bytes -> ObjectOutputStream(bytes).use { it.writeObject(emulator.state) } }.toByteArray()
+        Json.encodeToString(DanaRPumpState.serializer(), emulator.state).encodeToByteArray()
     }
 
     /** The command a test can name for [code], or null. */
@@ -180,6 +177,14 @@ class EmulatorRfcommTransport(
             for (byte in packet) responseQueue.put(byte)
         }
 
+        /**
+         * Held from a command until its answer is in the stream. A real pump sends its answer before anything it sends
+         * after it. The emulator answers a history read with the first record and sends the rest and the "done" from its
+         * own thread, so on a busy machine the "done" could come first, and the driver ended the read without the record.
+         * What the pump sends by itself therefore waits for this lock.
+         */
+        private val answering = Any()
+
         override fun connect() {
             // Simulate BT 2.0 connection time (~2 seconds for pairing + RFCOMM channel setup)
             pause(CONNECT_MS)
@@ -191,8 +196,10 @@ class EmulatorRfcommTransport(
             connected = true
             // Wire up callback for multi-packet responses (e.g., history events)
             emulator.onAdditionalResponse = { command, data ->
-                if (connected) {
-                    send(buildResponsePacket(command, data))
+                synchronized(answering) {
+                    if (connected) {
+                        send(buildResponsePacket(command, data))
+                    }
                 }
             }
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Emulator: socket connected, sending init sequence for ${emulator.state.variant}")
@@ -372,8 +379,11 @@ class EmulatorRfcommTransport(
                     return
                 }
                 commands.incrementAndGet()
+                synchronized(answering) { answer(command, params, named) }
+            }
 
-                // Process command
+            /** The pump does [command] and its answer goes out, unless a test has set that the answer to [named] is lost. */
+            private fun answer(command: Int, params: ByteArray, named: EmulatedCommand?) {
                 val responseData = emulator.processCommand(command, params)
 
                 if (takeFault(lostAnswers, named)) {
@@ -404,6 +414,6 @@ class EmulatorRfcommTransport(
 
         /** A pump saved by [saveState], for the emulator of a new process. */
         fun restore(saved: ByteArray): DanaRPumpState =
-            ObjectInputStream(ByteArrayInputStream(saved)).use { it.readObject() as DanaRPumpState }
+            Json.decodeFromString(DanaRPumpState.serializer(), saved.decodeToString())
     }
 }

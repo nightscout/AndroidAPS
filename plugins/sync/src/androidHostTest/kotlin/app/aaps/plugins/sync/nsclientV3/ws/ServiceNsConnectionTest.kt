@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import app.aaps.core.interfaces.nsclient.NSAlarm
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.services.NSClientV3Service
 import app.aaps.shared.tests.TestBase
@@ -15,7 +14,6 @@ import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
 import org.mockito.kotlin.any
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -170,23 +168,6 @@ class ServiceNsConnectionTest : TestBase() {
 
         whenever(service.storageSocket).thenReturn(mockSocket())
         assertThat(sut.hasLiveSocket).isTrue()
-    }
-
-    @Test
-    fun `acknowledging an alarm passes it to the service`() {
-        val alarm = mock<NSAlarm>()
-        bindAndConnect()
-
-        sut.acknowledgeAlarm(alarm, 600_000L)
-
-        verify(service).handleClearAlarm(eq(alarm), eq(600_000L))
-    }
-
-    @Test
-    fun `acknowledging an alarm with nothing bound is ignored`() {
-        sut.acknowledgeAlarm(mock(), 600_000L)
-
-        verify(service, never()).handleClearAlarm(any(), any())
     }
 
     private fun mockSocket(): NsSocket = mock()

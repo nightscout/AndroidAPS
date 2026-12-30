@@ -1,19 +1,22 @@
 package app.aaps.ui.compose.treatmentsSheet
 
+import app.aaps.core.data.iob.InMemoryGlucoseValue
+import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
-import app.aaps.core.interfaces.source.DexcomBoyda
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.wizard.QuickWizard
@@ -55,7 +58,6 @@ internal class TreatmentViewModelTest {
     @Mock private lateinit var quickWizard: QuickWizard
     @Mock private lateinit var rxBus: RxBus
     @Mock private lateinit var aapsLogger: AAPSLogger
-    @Mock private lateinit var dexcomBoyda: DexcomBoyda
     @Mock private lateinit var elementAvailability: ElementAvailability
 
     private lateinit var sut: TreatmentViewModel
@@ -77,6 +79,7 @@ internal class TreatmentViewModelTest {
         whenever(preferences.observe(BooleanKey.OverviewShowCarbsButton)).thenReturn(MutableStateFlow(false))
         whenever(preferences.observe(BooleanKey.OverviewShowWizardButton)).thenReturn(MutableStateFlow(false))
         whenever(preferences.observe(BooleanKey.GeneralSimpleMode)).thenReturn(MutableStateFlow(false))
+        whenever(preferences.observe(StringNonKey.MasterCalibrationMode)).thenReturn(MutableStateFlow(""))
         whenever(quickWizard.changes).thenReturn(MutableStateFlow(0))
         whenever(rxBus.toFlow(EventRefreshOverview::class)).thenReturn(emptyFlow())
         // App init as a real flow, with appInitialized derived from it like the real Config does.
@@ -84,7 +87,7 @@ internal class TreatmentViewModelTest {
         whenever(config.appInitialized).thenAnswer { initProgress.value.done && !initProgress.value.reconfiguring }
         sut = TreatmentViewModel(
             rh, preferences, activePlugin, config, profileFunction, loop, iobCobCalculator,
-            constraintChecker, quickWizard, rxBus, aapsLogger, dexcomBoyda, elementAvailability
+            constraintChecker, quickWizard, rxBus, aapsLogger, elementAvailability
         )
     }
 
@@ -100,7 +103,7 @@ internal class TreatmentViewModelTest {
         assertThat(state.showCalculator).isTrue()
         assertThat(state.showCgm).isFalse()
         assertThat(state.showCalibration).isFalse()
-        assertThat(state.isDexcomSource).isFalse()
+        assertThat(state.cgmIcon).isNull()
         assertThat(state.showSettingsIcon).isFalse()
         assertThat(state.quickWizardItems).isEmpty()
     }
@@ -173,5 +176,48 @@ internal class TreatmentViewModelTest {
         givenInsulinQuickWizard(insulin = 1.235, afterConstraints = 1.0)
 
         assertThat(sut.uiState.value.quickWizardItems.single().isEnabled).isFalse()
+    }
+
+    // ---- the calibration row ----
+
+    /** Calibration is available and a reading is there. What is left is the gate of the row itself. */
+    private fun givenCalibrationIsAvailable() {
+        val ads = mock<AutosensDataStore>()
+        whenever(ads.actualBg()).thenReturn(mock<InMemoryGlucoseValue>())
+        whenever(iobCobCalculator.ads).thenReturn(ads)
+        whenever(elementAvailability.isAvailable(ElementType.CALIBRATION)).thenReturn(true)
+    }
+
+    /**
+     * The "show calibration button" setting is not shown on a client. So a master whose source takes calibrations (the
+     * Dexcom G7 driver) opens the row there, or the user could never reach it.
+     */
+    @Test
+    fun `on a client the calibration row shows when the master's source takes calibrations`() {
+        givenCalibrationIsAvailable()
+        whenever(elementAvailability.isCalibrationByMasterSource()).thenReturn(true)
+
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(sut.uiState.value.showCalibration).isTrue()
+    }
+
+    @Test
+    fun `the calibration row stays hidden when only the setting could open it and it is off`() {
+        givenCalibrationIsAvailable()
+
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(sut.uiState.value.showCalibration).isFalse()
+    }
+
+    @Test
+    fun `the calibration row shows with the setting on`() {
+        givenCalibrationIsAvailable()
+        whenever(preferences.get(BooleanKey.OverviewShowCalibrationButton)).thenReturn(true)
+
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(sut.uiState.value.showCalibration).isTrue()
     }
 }

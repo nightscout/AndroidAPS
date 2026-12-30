@@ -70,17 +70,17 @@ enum class BooleanKey(
         sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)
     ),
 
-    AlertMissedBgReading("enable_missed_bg_readings", false, KeysStrings.pref_title_alert_missed_bg_reading),
     AlertPumpUnreachable("enable_pump_unreachable_alert", true, KeysStrings.pref_title_alert_pump_unreachable),
-    AlertCarbsRequired("enable_carbs_required_alert_local", true, KeysStrings.pref_title_alert_carbs_required),
-    // Android only: it decides whether AAPS raises an OS notification at all. iOS gives an app no say
-    // in that - the user grants or denies notifications in Settings - so there is nothing here for
-    // the switch to do, and a switch that does nothing reads as a promise.
-    AlertUrgentAsAndroidNotification(
-        "raise_urgent_alarms_as_android_notification", true, KeysStrings.pref_title_alert_urgent_as_android_notification,
-        platforms = AppPlatform.ANDROID_ONLY
+    // Whether a card without buttons is also shown in the Android notification bar. It does not touch alerts that
+    // ring: they always get a notification of their own (decided 2026-12-17). The key keeps its old name, so the
+    // stored value of every user stays.
+    // Android only: iOS gives an app no say in that - the user grants or denies notifications in Settings - so
+    // there is nothing here for the switch to do, and a switch that does nothing reads as a promise.
+    AlertCardsInNotificationBar(
+        "raise_urgent_alarms_as_android_notification", true, KeysStrings.pref_title_alert_cards_in_notification_bar,
+        KeysStrings.pref_summary_alert_cards_in_notification_bar, platforms = AppPlatform.ANDROID_ONLY
     ),
-    AlertIncreaseVolume("gradually_increase_notification_volume", true, KeysStrings.pref_title_alert_increase_volume),
+    AlertIncreaseVolume("gradually_increase_notification_volume", true, KeysStrings.pref_title_alert_increase_volume, KeysStrings.pref_summary_alert_increase_volume),
     AlertOverrideDoNotDisturb("alert_override_dnd", true, KeysStrings.pref_title_alert_override_dnd, KeysStrings.pref_summary_alert_override_dnd, defaultedBySM = true),
 
     BgSourceCreateSensorChange("dexcom_lognssensorchange", true, KeysStrings.pref_title_bg_source_create_sensor_change, KeysStrings.pref_summary_bg_source_create_sensor_change, defaultedBySM = true),
@@ -221,7 +221,6 @@ enum class BooleanKey(
     SmsAllowRemoteCommands("smscommunicator_remotecommandsallowed", false, KeysStrings.pref_title_sms_allow_remote_commands),
     SmsReportPumpUnreachable("smscommunicator_report_pump_unreachable", true, KeysStrings.pref_title_sms_report_pump_unreachable, KeysStrings.pref_summary_sms_report_pump_unreachable),
 
-    NsClientNotificationsFromAlarms("ns_alarms", false, KeysStrings.pref_title_ns_notifications_from_alarms, calculatedDefaultValue = true),
     NsClientNotificationsFromAnnouncements("ns_announcements", false, KeysStrings.pref_title_ns_notifications_from_announcements, calculatedDefaultValue = true),
     NsClientUseCellular("ns_cellular", true, KeysStrings.pref_title_ns_use_cellular),
     // Android only. `ReceiverDelegate` reads this in shared code, but the clause it sits in also

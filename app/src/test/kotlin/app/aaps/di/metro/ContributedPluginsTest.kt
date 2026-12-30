@@ -28,7 +28,8 @@ class ContributedPluginsTest {
 
     @Test
     fun `every contributed plugin appears under its order key`() {
-        assertThat(plugins.keys).containsExactly(
+        // 560 is Libre 2, which only the full and pumpcontrol flavours link: `Libre2PluginKeyTest` in `src/testFull`.
+        assertThat(plugins.keys - LIBRE2_KEY).containsExactly(
             // persistent notification
             0,
             // iob/cob calculator, built in MainPluginsBindings. The history browser's second one is
@@ -37,7 +38,8 @@ class ContributedPluginsTest {
             // sensitivity
             100, 110, 120,
             200, 210, 220, 230, 240,
-            400, 410, 420, 430, 440, 450, 460, 470, 480, 490, 500, 510, 520, 530, 540, 550,
+            // BG sources; 415 is Eversense and 446 Dexcom G7 / ONE+, from modules of their own under :plugins:source
+            400, 410, 415, 420, 430, 440, 446, 450, 460, 470, 480, 490, 500, 510, 520, 530, 540, 550,
             // sync - the every-build part of the 300 block. SmsCommunicator 300 and Tidepool 320 are
             // @NotNSClient; 340 (OpenHumans) comes from its own graph extension.
             310, 330, 350, 360, 370,
@@ -77,6 +79,12 @@ class ContributedPluginsTest {
     fun `the DST plugin and the DstHelper binding are the same object`() {
         val root = testRoot()
         assertThat(root.dstHelper).isSameInstanceAs(root.contributedPlugins[850])
+    }
+
+    @Test
+    fun `the BG quality plugin in the list is the one the graph builds`() {
+        val root = testRoot()
+        assertThat(root.contributedPlugins[860]).isSameInstanceAs(root.bgQualityCheckPlugin)
     }
 
     @Test
@@ -186,5 +194,11 @@ class ContributedPluginsTest {
         // a second instance would be enabled by nobody and started by nobody.
         val root = testRoot()
         assertThat(root.contributedPlugins[600]).isSameInstanceAs(root.contributedPlugins[600])
+    }
+
+    private companion object {
+
+        /** The key of `Libre2SourcePlugin`. */
+        const val LIBRE2_KEY = 560
     }
 }

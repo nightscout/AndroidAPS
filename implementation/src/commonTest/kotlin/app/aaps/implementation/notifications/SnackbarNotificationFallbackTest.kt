@@ -1,5 +1,6 @@
 package app.aaps.implementation.notifications
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationAction
@@ -156,7 +157,14 @@ class SnackbarNotificationFallbackTest {
             validTo: Long,
             sound: AlarmSound?,
             actions: List<NotificationAction>,
-            validityCheck: (() -> Boolean)?
+            validityCheck: (() -> Boolean)?,
+            alarmTitle: String?,
+            alertCard: AlertCard?,
+            tellWatch: Boolean,
+            breakThroughDnd: Boolean,
+            ringtoneUri: String?,
+            systemText: String?,
+            vibrateOnly: Boolean
         ): NotificationHandle = error("the fallback posts with validMinutes, not with a date range")
 
         override fun post(
@@ -176,5 +184,6 @@ class SnackbarNotificationFallbackTest {
         override fun dismiss(handle: NotificationHandle) {}
 
         override fun muteAllAlarms() {}
+        override fun clearLeftovers() {}
     }
 }

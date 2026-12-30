@@ -54,7 +54,7 @@ class ActionButtonsTest {
 
     private fun textLayout(label: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+        val _ = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         return results.first()
     }
@@ -99,6 +99,24 @@ class ActionButtonsTest {
         assertThat(bounds("OK").top).isEqualTo(bounds("Pair").top)
         assertThat(bounds("OK").left).isGreaterThan(bounds("Pair").left)
         assertThat(bounds(longLabel).top).isGreaterThan(bounds("Pair").top)
+    }
+
+    /** No half-empty row: "Pause all" sat alone on a half row over a full-width Reset (iOS, 2026-11-27). */
+    @Test
+    fun buttonLeftWithoutAPartner_takesTheWholeRow() {
+        show(300.dp, "OK", longLabel)
+
+        assertThat(bounds("OK").width.value).isWithin(1f).of(300f)
+        assertThat(bounds(longLabel).width.value).isWithin(1f).of(300f)
+    }
+
+    @Test
+    fun lastOfAnOddNumber_takesTheWholeRow() {
+        show(300.dp, "OK", "Pair", "Sync")
+
+        assertThat(bounds("OK").width.value).isLessThan(150f)
+        assertThat(bounds("Sync").width.value).isWithin(1f).of(300f)
+        assertThat(bounds("Sync").top).isGreaterThan(bounds("OK").top)
     }
 
     @Test

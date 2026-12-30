@@ -1,5 +1,11 @@
 package app.aaps.plugins.sync.nsclientV3.clientcontrol
 
+import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.AlertStage
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlert
+import app.aaps.core.interfaces.alerts.CoreAlert
+import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -13,8 +19,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.protection.SecureEncrypt
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -24,6 +28,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
+import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
@@ -60,6 +65,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -98,7 +104,7 @@ internal class ClientControlReceiverTest {
     @Mock private lateinit var runningConfigurationPublisher: RunningConfigurationPublisher
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var masterActionExecutor: MasterActionExecutor
-    @Mock private lateinit var notificationManager: NotificationManager
+    @Mock private lateinit var alerts: Alerts
     @Mock private lateinit var config: Config
     @Mock private lateinit var bolusProgressData: BolusProgressData
     @Mock private lateinit var commandQueue: CommandQueue
@@ -153,6 +159,7 @@ internal class ClientControlReceiverTest {
         // Client control ON in these tests — the receiver gates on the switch and rejects commands when it is off;
         // see the controlOff tests.
         whenever(preferences.get(BooleanKey.AllowClientControl)).thenReturn(true)
+        whenever(preferences.get(StringNonKey.AlertSharedSilences)).thenAnswer { storage[StringNonKey.AlertSharedSilences.key] ?: "[]" }
         whenever(preferences.get(StringNonKey.SceneDefinitions)).thenAnswer {
             storage[StringNonKey.SceneDefinitions.key] ?: "[]"
         }
@@ -161,7 +168,8 @@ internal class ClientControlReceiverTest {
             val value = invocation.arguments[1] as String
             when (key) {
                 StringNonKey.SceneDefinitions,
-                StringNonKey.InsulinConfiguration -> storage[key.key] = value
+                StringNonKey.InsulinConfiguration,
+                StringNonKey.AlertSharedSilences  -> storage[key.key] = value
 
                 else                              -> stored = value
             }
@@ -184,7 +192,7 @@ internal class ClientControlReceiverTest {
             runningConfigurationPublisher,
             persistenceLayer,
             masterActionExecutor,
-            notificationManager,
+            { alerts },
             config,
             bolusProgressData,
             commandQueue,
@@ -738,8 +746,80 @@ internal class ClientControlReceiverTest {
         // Fire-and-forget (wantsAck = false): the client cleared the relayed alarm → master clears its own copy, no ack.
         sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.DismissAlarm, counter = 5L)))
 
-        verify(notificationManager).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
         assertThat(acks).isEmpty()
+    }
+
+    // -- alert_silence: Dismiss of a BG alarm on a client (ALARMS.md, decision 21) --------------------------
+
+    private val lowStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(6000, 930))
+
+    private fun silence(until: Long = now + 30 * 60_000L, sentAt: Long = now, source: String = BgAlert.SOURCE, stage: JsonElement? = Json.encodeToJsonElement(AlertStage.serializer(), lowStage)) =
+        ClientControlMessage.AlertSilence(source = source, key = "glucose", until = until, sentAt = sentAt, stage = stage)
+
+    private fun sharedSilences() = SharedSilence.parse(storage[StringNonKey.AlertSharedSilences.key] ?: "[]")
+
+    @Test
+    fun alertSilenceIsKeptForEveryPhoneAndWritesNoAck() = runTest {
+        val (clientId, secret) = pair(role = ClientRole.MealAssistant)
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val acks = captureAcks(clientId)
+
+        sut.onSettingsDocChanged("${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId", wrap(envelope(clientId, secret, message = silence(), counter = 5L)))
+
+        assertThat(sharedSilences()).containsExactly(SharedSilence(BgAlert.SOURCE, "glucose", until = now + 30 * 60_000L, sentAt = now, stage = lowStage))
+        assertThat(acks).isEmpty()
+    }
+
+    /** The client had no network. Until then somebody dismissed the alarm on the master, when it was worse. */
+    @Test
+    fun alertSilenceThatComesLateDoesNotReplaceANewerOne() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId"
+        val onMaster = SharedSilence(BgAlert.SOURCE, "glucose", until = now + 25 * 60_000L, sentAt = now - 5 * 60_000L, stage = lowStage)
+        storage[StringNonKey.AlertSharedSilences.key] = SharedSilence.toJson(listOf(onMaster))
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(until = now + 5 * 60_000L, sentAt = now - 25 * 60_000L), counter = 5L)))
+
+        assertThat(sharedSilences()).containsExactly(onMaster)
+    }
+
+    /** It is up to the client how long it was without network: the time of the message counts, not the time of the answer. */
+    @Test
+    fun alertSilenceThatComesLateIsKeptWhileItHolds() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(until = now + 5 * 60_000L, sentAt = now - 25 * 60_000L), counter = 5L)))
+
+        assertThat(sharedSilences().single().until).isEqualTo(now + 5 * 60_000L)
+    }
+
+    /** It quiets the master's phone too: a client that may only look cannot. */
+    @Test
+    fun alertSilenceFromReadOnlyClientIsRefused() = runTest {
+        val (clientId, secret) = pair(role = ClientRole.ReadOnly)
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+
+        sut.onSettingsDocChanged("${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId", wrap(envelope(clientId, secret, message = silence(), counter = 5L)))
+
+        assertThat(sharedSilences()).isEmpty()
+    }
+
+    @Test
+    fun alertSilenceFromClockFarAheadOrNotOfBgIsRefused() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}alert_silence_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(sentAt = now + 10 * 60_000L), counter = 5L)))
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(source = "pump"), counter = 6L)))
+        // How bad the alarm was cannot be read: it must not quiet one that is worse here
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = silence(stage = JsonPrimitive("low")), counter = 7L)))
+
+        assertThat(sharedSilences()).isEmpty()
     }
 
     @Test
@@ -934,6 +1014,25 @@ internal class ClientControlReceiverTest {
         val delivery = acks.last()
         assertThat(delivery.phase.name).isEqualTo("Delivery")
         assertThat(delivery.reason).isEqualTo(FailureReason.ExecutionFailed.name)
+    }
+
+    /** The action was done and kept, for example a switch to the second sensor whose link then failed to start. */
+    @Test
+    fun aCommitThatIsDoneWithAProblemAcksPartialFailure() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        whenever(masterActionExecutor.confirm(any(), any(), any(), any(), any(), anyOrNull(), any())).thenAnswer {
+            it.getArgument<(MasterActionExecutor.Failure) -> Unit>(2)(MasterActionExecutor.Failure("done, but", partial = true))
+            MasterActionExecutor.ConfirmResult.Delivered
+        }
+        val acks = captureAcks(clientId)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}bolus_commit_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = ClientControlMessage.BolusCommit(42L), counter = 5L, wantsAck = true)))
+
+        assertThat(acks.last().status.name).isEqualTo("Failed")
+        assertThat(acks.last().reason).isEqualTo(FailureReason.PartialFailure.name)
+        assertThat(acks.last().payload).isEqualTo("done, but")
     }
 
     @Test
@@ -1268,7 +1367,7 @@ internal class ClientControlReceiverTest {
         sendWith(clientId, secret, ClientControlMessage.DismissAlarm, subject = "mujtelefon", counter = 3L)
 
         assertThat(acks.last().reason).isEqualTo(FailureReason.OtherToken.name)
-        verify(notificationManager, never()).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts, never()).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
     }
 
     @Test
@@ -1279,7 +1378,7 @@ internal class ClientControlReceiverTest {
 
         sendWith(clientId, secret, ClientControlMessage.DismissAlarm, subject = "aaps-phone", counter = 3L)
 
-        verify(notificationManager).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
     }
 
     /** The ping still passes with another token: the phone stays online and can show why its commands are refused. */
@@ -1305,7 +1404,7 @@ internal class ClientControlReceiverTest {
 
         sendWith(clientId, secret, ClientControlMessage.DismissAlarm, subject = "mujtelefon", counter = 2L)
 
-        verify(notificationManager).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
         assertThat(authorizedRepository.current(now).single().ownToken).isNull()
     }
 
@@ -1363,7 +1462,7 @@ internal class ClientControlReceiverTest {
         )
 
         verify(commandQueue, never()).cancelAllBoluses(anyOrNull())
-        verify(notificationManager, never()).dismiss(NotificationId.BOLUS_DELIVERY_FAILED)
+        verify(alerts, never()).resolve(UiInteraction.SOURCE, CoreAlert.BOLUS_FAILED.key)
     }
 
     @Test

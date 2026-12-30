@@ -90,7 +90,7 @@ abstract class AbstractDanaEmulatorUiTest {
     /**
      * Brings the app up with [variant] as the paired, active Dana pump.
      * Per test rather than `@Before` because the variant has to be set *before* the graph is built:
-     * `BleTransport` is `@Singleton`, so `DanaModules` reads which `EMULATE_*` option is on once,
+     * the pump's transport is a singleton, so its binding reads which `EMULATE_*` option is on once,
      * when the graph first constructs it. Only this seeding differs between the variants (see each
      * subclass's `seedPairedPump`). It starts the driver too, so a test that needs no screen can go on
      * with [initializePumpThroughQueue].
@@ -101,8 +101,8 @@ abstract class AbstractDanaEmulatorUiTest {
         // BLEComm.connect gates on this before it ever reaches the transport.
         instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_CONNECT)
         // BlePreCheckHost pops "Application needs bluetooth permission" over the pump screen without this.
-        runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching {
+        val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
+        val _ = runCatching {
             instrumentation.uiAutomation.grantRuntimePermission(PKG, "android.permission.POST_NOTIFICATIONS")
         }
 
@@ -128,14 +128,14 @@ abstract class AbstractDanaEmulatorUiTest {
         // deferred emulator callback left in flight keeps talking to the pump into whichever test
         // starts next, whose UI then recomposes under uiautomator and dies with a StaleObjectException
         // (see the same note in DanaRsEmulatorPumpTest). Drain everything before the component dies.
-        runCatching { commandQueue.clear() }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { commandQueue.clear() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
         tearDownPump()
         // A pump stays elected, as it does for a user who turns a driver off. With the category empty
         // the next wake of the queue reaches `activePlugin.activePump` in `CommandExecutor.drainOnce`,
         // which resolves the pump before it looks at whether there is anything to do, and that read is
         // the "No pump selected" assertion. Same reason as in `PumpScenario.stopDriver`.
-        runCatching {
+        val _ = runCatching {
             runBlocking {
                 commandQueue.withHold("dana ui: test end", VIRTUAL_PUMP_HOLD) {
                     pluginStore.getSpecificPluginsListByInterface(VirtualPump::class).firstOrNull()
@@ -304,17 +304,12 @@ abstract class AbstractDanaEmulatorUiTest {
     }
 
     private fun dismissBlockingSheetIfPresent() {
-        // "Close sheet" is Material3's own description for the scrim - the dim strip above the sheet -
-        // so finding it means a modal bottom sheet is up. Do NOT tap it: the tap lands on the scrim's
-        // centre, and once the sheet is tall enough (a small screen, or one permission row more) that
-        // centre is on the sheet itself and nothing is dismissed. Adding a row to the permissions sheet
-        // broke every UI test this way. Back dismisses a modal sheet whatever its height. It is guarded
-        // by the find, so on a screen with no sheet Back is never pressed and cannot walk the wizard back.
+        // Back, guarded by the find, see modalSheetIsUp.
         //
         // The sheet animates in/out, so the node can invalidate between find and press — swallow the
         // stale hit and let waitForOverview's loop retry rather than fail the whole test on it. (Seen
         // only under package-run load; harmless in isolation.)
-        runCatching { if (device.findObject(byDesc("Close sheet")) != null) device.pressBack() }
+        val _ = runCatching { if (device.modalSheetIsUp()) device.pressBack() }
     }
 
     /**
@@ -507,7 +502,7 @@ abstract class AbstractDanaEmulatorUiTest {
     }
 
     protected fun logScreen(tag: String) {
-        runCatching {
+        val _ = runCatching {
             val items = device.findObjects(By.pkg(PKG)).mapNotNull { o ->
                 val txt = runCatching { o.text }.getOrNull()?.takeIf { it.isNotBlank() }
                 val desc = runCatching { o.contentDescription }.getOrNull()?.takeIf { it.isNotBlank() }

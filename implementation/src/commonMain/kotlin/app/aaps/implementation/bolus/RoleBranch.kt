@@ -76,6 +76,7 @@ class RoleBranch(
         return when {
             result is MasterActionExecutor.ConfirmResult.NoPending -> ActionProgress.Rejected(FailureReason.NoPendingBolus)
             result is MasterActionExecutor.ConfirmResult.Cancelled -> ActionProgress.Rejected(FailureReason.Cancelled, err)
+            failure?.partial == true                              -> ActionProgress.Rejected(FailureReason.PartialFailure, err)
             err != null                                           -> ActionProgress.Rejected(FailureReason.ExecutionFailed, err)
             else                                                  -> ActionProgress.Applied
         }

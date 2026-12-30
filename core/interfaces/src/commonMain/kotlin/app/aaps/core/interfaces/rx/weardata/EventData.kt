@@ -174,6 +174,32 @@ sealed class EventData : Event() {
     data class ActionSceneStopConfirmed(val triggerChain: Boolean = false) : EventData()
 
     /**
+     * The watch asks for the confirmation of a change of the running scene. With no scene running the change starts
+     * the Ongoing scene, and then [endsAt] must be set. Only what changes is set, as in `SceneChange` of the phone.
+     *
+     * @param endsAt the new end, epoch ms
+     * @param targetMgdl the new temp target in mg/dL
+     */
+    @Serializable
+    data class ActionSceneChangePreCheck(
+        val endsAt: Long? = null,
+        val profilePercentage: Int? = null,
+        val targetMgdl: Double? = null,
+        val smb: Boolean? = null
+    ) : EventData()
+
+    /** The wearer confirmed the change that the phone keeps under [id]. */
+    @Serializable
+    data class ActionSceneChangeConfirmed(val id: Long) : EventData()
+
+    /**
+     * A scene screen of the watch opened. The phone answers with [SceneList] and [ActiveSceneState], so the screen
+     * shows the scenes and the values as they are now.
+     */
+    @Serializable
+    data class SceneStateRequest(val timeStamp: Long) : EventData()
+
+    /**
      * What the phone knows about the active scene, for the scene tile and Loop Status.
      *
      * Everything after [active] is defaulted: a phone from before these fields sends only the
@@ -184,14 +210,41 @@ sealed class EventData : Event() {
      * @param endTime when the scene ends, epoch ms; null for an indefinite scene
      * @param chainTargetName the follow-up scene that would start on "Skip to", resolved on the
      *   phone with the master's runtime checks or the client's catalog; null when there is none
+     * @param card the values a change starts from; null from a phone that cannot change a scene from the watch, and
+     *   then the watch offers no change and no Ongoing scene
      */
     @Serializable
     data class ActiveSceneState(
         val active: Boolean,
         val sceneName: String? = null,
         val endTime: Long? = null,
-        val chainTargetName: String? = null
-    ) : EventData()
+        val chainTargetName: String? = null,
+        val card: SceneCard? = null
+    ) : EventData() {
+
+        /**
+         * The scene card of the phone: the values of the running scene, or with no scene running what the phone has
+         * now, which is where the Ongoing scene starts ([ongoing]).
+         *
+         * [ongoing] is false only while a scene really runs. [active] is wider: it is still true for a scene that
+         * ended and whose banner is not closed yet.
+         *
+         * @param endsAt when the running scene ends, epoch ms; null for a scene with no end and for [ongoing]
+         * @param percentage the profile percentage in use
+         * @param targetMgdl the temp target in mg/dL, or null when there is none
+         * @param smb whether SMB is on
+         * @param startTargetMgdl the target of the profile in mg/dL: the first step starts here when [targetMgdl] is null
+         */
+        @Serializable
+        data class SceneCard(
+            val ongoing: Boolean,
+            val endsAt: Long? = null,
+            val percentage: Int,
+            val targetMgdl: Double? = null,
+            val smb: Boolean,
+            val startTargetMgdl: Double
+        )
+    }
 
     @Serializable
     data class RunningModeRequest(val timeStamp: Long) : EventData()
@@ -363,7 +416,11 @@ sealed class EventData : Event() {
         val color: Int = 0,
         val deltaMgdl: Double? = null,
         val avgDeltaMgdl: Double? = null,
-        val id: Int = 0
+        val id: Int = 0,
+        // True when the watch read this value from the sensor itself (direct-to-watch), not from the phone.
+        // Such a value is for the watch faces only. Keep new fields at the END of this class: the ProtoBuf
+        // wire format numbers fields by declaration order.
+        val fromSensor: Boolean = false
     ) : EventDataSet, EventData(), Comparable<SingleBg> {
 
         override fun equals(other: Any?): Boolean =
@@ -673,12 +730,12 @@ sealed class EventData : Event() {
         // Master-authored, color-coded confirmation rows (bolus / carbs / eCarbs / temp target / profile switch /
         // running mode): the watch renders these verbatim, the same lines the phone dialog + every client show.
         val lines: List<ConfirmActionLine> = emptyList(),
-        // [deferConfirm] = the commit is a CLIENT→master round-trip (the watch is paired to an AAPSCLIENT, so every
-        // action — bolus/wizard/TT/PS/RM/eCarbs — is relayed and executed on the master): the watch must NOT flash the
-        // local success animation on ✓, but instead show the "contacting master" spinner and wait for the master's real
-        // terminal ([RemoteDelivered] = success, or an error [ConfirmAction]). False = a master-paired watch (executes
-        // locally, no relay) → the watch shows success immediately as before. Set from config.AAPSCLIENT, so it is
-        // role-based, not per-action.
+        // [deferConfirm] = the watch must NOT flash the local success animation on ✓, but instead show the
+        // "contacting master" spinner and wait for the real terminal ([RemoteDelivered] = success, or an error
+        // [ConfirmAction]). The phone sets it for every action that answers with that terminal (bolus/wizard/TT/PS/RM/
+        // eCarbs/scene), on a master and on an AAPSCLIENT: the ✓ of the watch can get lost on its way to the phone,
+        // and on a client the commit is also a round-trip to the master. False = the phone sends no terminal for this
+        // action (fill, user action, or a phone before this rule on a master) → the watch shows success at once.
         val deferConfirm: Boolean = false,
         // Optional wizard calculation breakdown: populated for bolus-wizard and quick-wizard prepares, null for all
         // other actions. The watch shows an extra "Calculations" page before the confirm page when present.
@@ -694,39 +751,57 @@ sealed class EventData : Event() {
     data object ContactingMaster : EventData()
 
     /**
-     * Mobile→Wear: terminal for a deferred (relayed) commit that the master APPLIED — the watch shows its success
-     * animation now (it deferred it on ✓). Only sent on an AAPSCLIENT; a master-paired watch shows success locally.
+     * Mobile→Wear: terminal for a deferred commit that the master APPLIED — the watch shows its success
+     * animation now (it deferred it on ✓). A master sends it when it took the command, an AAPSCLIENT when its master
+     * did. For a bolus this is before the delivery: a pump failure comes later as the delivery alarm.
      */
     @Serializable
     data object RemoteDelivered : EventData()
 
-    /** Wear -> Mobile: silence the alarm on the phone. Its screen stays, as Mute on that screen does. */
+    /** Wear -> Mobile: the quick snooze of the watch. Every alarm that rings is silenced on this phone. */
     @Serializable
     data class SnoozeAlert(val timeStamp: Long) : EventData()
 
     /**
-     * Wear -> Mobile: Silence on the watch's notification of the phone's alarm ([AlarmRinging]), or its swipe. The
-     * alarm is silenced and its screen on the phone closes, as "Silence and close" on that screen does.
+     * Wear -> Mobile: the answer to the watch's notification of the phone's alarm ([AlarmRinging]). [everywhere] is
+     * Dismiss: the alarm goes away as with Dismiss on the phone, a BG alarm on every paired phone. Without it, it is a swipe
+     * of that notification, or Silence of a watch app older than 4.1: silenced on this phone only.
+     *
+     * [source] and [key] are those of the [AlarmRinging] it answers: another alarm may sound on the phone by now. Null from
+     * an older watch app, and for a card that is not an alert: then the answer is for what sounds.
      */
     @Serializable
-    data class DismissAlert(val timeStamp: Long) : EventData()
+    data class DismissAlert(val timeStamp: Long, val everywhere: Boolean = false, val source: String? = null, val key: String? = null) : EventData()
 
     /**
-     * Wear -> Mobile: "Mute 5 min" on the watch's notification of the phone's alarm. The alarm is silenced and rings
-     * again after [minutes], on the phone and on the watch, as "Mute for 5 minutes" on the phone's screen does.
+     * Wear -> Mobile: "Silence 15 min" on the watch's notification of the phone's alarm. The alarm is silenced on this
+     * phone and rings again after [minutes], on the phone and on the watch. [source] and [key] as in [DismissAlert].
      */
     @Serializable
-    data class MuteAlert(val timeStamp: Long, val minutes: Int) : EventData()
+    data class MuteAlert(val timeStamp: Long, val minutes: Int, val source: String? = null, val key: String? = null) : EventData()
 
     /**
-     * Mobile -> Wear: an alarm rings on the phone, with its title and text. The watch shows them in a notification
-     * with Silence, and Mute 5 min when [canMute], so it tells why the phone makes a sound. Sent for the alarm
-     * screen ([app.aaps.core.interfaces.ui.UiInteraction.runAlarm], can be muted) and for an urgent notification
-     * with a sound, as "Pump unreachable" (cannot: the phone has only Dismiss for those, and such an alarm comes
-     * back by itself while its cause lasts). Not sent for the "time to eat" alarm: the watch rings that one by itself.
+     * Mobile -> Wear: an alarm rings on the phone, with its title and text. The watch shows them in a notification,
+     * so it tells why the phone makes a sound, with the buttons the alarm has on the phone's notification: Dismiss when
+     * [dismiss], and Silence for each of [silenceMinutes]. A card that is not an alert has neither, and the watch then shows
+     * one Silence. Not sent for the "time to eat" alarm: the watch rings that one by itself.
+     *
+     * [canMute] is for a watch app older than 4.1, which shows Silence, and Mute 5 min when it is set.
+     * [vibrateOnly]: the user chose Vibrate for it on the phone, so the watch vibrates and makes no sound either.
+     * [source] and [key] name the alert, for the answer. Null for a card that is not an alert.
      */
     @Serializable
-    data class AlarmRinging(val timeStamp: Long, val title: String, val status: String, val canMute: Boolean) : EventData()
+    data class AlarmRinging(
+        val timeStamp: Long,
+        val title: String,
+        val status: String,
+        val canMute: Boolean,
+        val vibrateOnly: Boolean = false,
+        val dismiss: Boolean = false,
+        val silenceMinutes: List<Int> = emptyList(),
+        val source: String? = null,
+        val key: String? = null
+    ) : EventData()
 
     /** Mobile -> Wear: the alarm shown on the phone was stopped, on the phone or from the watch, or replaced. */
     @Serializable
@@ -747,4 +822,97 @@ sealed class EventData : Event() {
         val durations: List<Int>,
         val title: String = ""
     ) : EventData()
+
+    // Direct-to-watch. Appended at the END of the class on purpose, so nothing above moves.
+
+    /**
+     * Mobile -> Wear: direct-to-watch for the Dexcom ONE+ / G7 the phone reads. With [active] the watch
+     * connects to the sensor itself, in the sensor's watch slot, next to the phone. It makes its own key
+     * from [pairingCode]; the phone's key never leaves the phone. Without [active] the watch lets the
+     * sensor go and forgets it.
+     *
+     * The watch's readings go to its faces. They come back to the phone only when [sendReadings] is
+     * true, as [CgmWatchReadings], and the phone checks them again before the loop gets them.
+     *
+     * @param sendReadings true when the user lets the loop use the watch's readings while the phone
+     *   misses them. False by default: then the watch sends no reading at all.
+     * @param pairingCerts the certificates that a sensor asks for at the first pairing, as the sensor
+     *   driver encodes them, or null when the phone has none. The user brought them into the phone and
+     *   the watch pairs by itself, so it needs them too.
+     */
+    @Serializable
+    data class CgmWatchDirect(
+        val active: Boolean,
+        val pairingCode: String? = null,
+        val address: String? = null,
+        val serial: String? = null,
+        val sensorName: String? = null,
+        val sendReadings: Boolean = false,
+        val pairingCerts: String? = null
+    ) : EventData() {
+
+        // Never print the pairing code or the certificates in a log line.
+        override fun toString(): String =
+            "CgmWatchDirect(active=$active, address=$address, serial=$serial, sensorName=$sensorName, sendReadings=$sendReadings, " +
+                "pairingCode=${if (pairingCode == null) "null" else "***"}, pairingCerts=${if (pairingCerts == null) "null" else "***"})"
+    }
+
+    /**
+     * Wear -> Mobile: the readings the watch took from the sensor [address] itself and the phone does
+     * not have yet. Sent only when the phone asked for them ([CgmWatchDirect.sendReadings]).
+     *
+     * @param sentAt the watch's clock when it sent the message. The phone refuses the readings when
+     *   it does not agree with its own clock. Null from a watch app that does not send it.
+     */
+    @Serializable
+    data class CgmWatchReadings(
+        val address: String,
+        val readings: List<CgmWatchReading>,
+        val sentAt: Long? = null
+    ) : EventData()
+
+    /** One reading of [CgmWatchReadings], in mg/dL, with the sensor's rate of change in mg/dL per minute. */
+    @Serializable
+    data class CgmWatchReading(
+        val timestamp: Long,
+        val mgdl: Double,
+        val slopeMgdlPerMin: Double? = null
+    )
+
+    /** Wear -> Mobile: how the watch's own connection to the sensor is doing (direct-to-watch). */
+    @Serializable
+    data class CgmWatchStatus(
+        val state: CgmWatchState,
+        /** The sensor the watch is set up for, so the phone can see when the watch holds an old one. */
+        val address: String? = null,
+        val latestReadingAt: Long? = null,
+        /** The last problem, in plain words, for the phone's status line. */
+        val detail: String? = null,
+        /** True when the watch may put the app to sleep in the background and miss readings. */
+        val batteryRestricted: Boolean = false
+    ) : EventData()
+
+    @Serializable
+    enum class CgmWatchState {
+
+        /** Direct-to-watch is off. */
+        OFF,
+
+        /** The watch runs Android 11 or older; the sensor code needs Android 12. */
+        NOT_SUPPORTED,
+
+        /** The wearer has to allow Bluetooth on the watch. */
+        NEEDS_PERMISSION,
+        BLUETOOTH_OFF,
+
+        /** No key yet: the next connection runs the key exchange and the pairing prompt. */
+        PAIRING,
+
+        /** Paired, waiting for the sensor's next reading. The normal state between readings. */
+        WAITING,
+        CONNECTED,
+
+        /** The sensor refused the watch. [CgmWatchStatus.detail] says why. */
+        REFUSED
+    }
 }

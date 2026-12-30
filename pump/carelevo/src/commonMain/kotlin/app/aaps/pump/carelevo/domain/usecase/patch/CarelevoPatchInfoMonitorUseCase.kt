@@ -1,0 +1,22 @@
+package app.aaps.pump.carelevo.domain.usecase.patch
+
+import app.aaps.pump.carelevo.domain.model.ResponseResult
+import app.aaps.pump.carelevo.domain.repository.CarelevoPatchInfoRepository
+import app.aaps.pump.carelevo.domain.usecase.CarelevoUseCaseResponse
+import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+@Inject
+class CarelevoPatchInfoMonitorUseCase(
+    private val patchInfoRepository: CarelevoPatchInfoRepository
+) {
+
+    /** Every new value of the store, as a result. A store that cannot give its stream is one error. */
+    fun execute(): Flow<ResponseResult<CarelevoUseCaseResponse>> =
+        runCatching { patchInfoRepository.getPatchInfo() }.fold(
+            onSuccess = { values -> values.map { ResponseResult.Success(it) } },
+            onFailure = { error -> flowOf(ResponseResult.Error(error)) }
+        )
+}

@@ -1,16 +1,86 @@
 package app.aaps.e2e
 
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import app.aaps.ComposeMainActivity
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
+import app.aaps.di.testGraphs
 import app.aaps.e2e.ScreenDriver.Companion.COMMAND_TIMEOUT
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.e2e.ui.AbstractPumpUiTest
 import app.aaps.e2e.ui.PumpScreens
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
 
 /** The Dana RS screens with the emulator as a Dana-i, see [AbstractPumpUiTest]. */
 class DanaRSUiTest : AbstractPumpUiTest() {
 
     override fun pumpUnderTest(): PumpUnderTest = DanaRSPumpUnderTest()
     override fun screens(): PumpScreens = DanaRSScreens
+
+    /**
+     * Acceptance R14, run on the emulator (decided 2026-12-04: an alarm that does no harm is hard to make on a real
+     * Dana-i, and the AAPS side is the same). A Dana alarm is an event (decided 2026-12-01): its alarm screen tells the
+     * user to confirm it on the pump too, its card rings, and the screen has "Silence for 5 min", which quiets it and
+     * brings it back in 5 minutes, and "Dismiss", which answers it and ends it in AAPS (the acceptance exception of every
+     * Dana driver for A4 and A5). Two alarms, one for each button.
+     */
+    @Test
+    fun aPumpAlarmRingsAndIsSilencedOrDismissed() {
+        val activity = ActivityScenario.launch(ComposeMainActivity::class.java)
+        try {
+            screen.waitForOverview()
+            screen.openVia("Manage", expect = PUMP_MANAGEMENT)
+            screen.openVia(PUMP_MANAGEMENT, expect = DanaRSScreens.unpairedMark, exact = true)
+            DanaRSScreens.pair(screen, scenario)
+            screen.waitForExactOrThrow(DanaRSScreens.pairedMark, COMMAND_TIMEOUT)
+
+            raise(EmulatedAlarm.OCCLUSION)
+            screen.clickButton(SILENCE_5_MIN)
+            awaitAlarmScreenClosed()
+            scenario.awaitTrue("the silenced alarm keeps its card, without sound") { alertCards().size == 1 && alertCards().none { it.sound != null } }
+
+            raise(EmulatedAlarm.EMPTY_RESERVOIR)
+            screen.clickButton(DISMISS)
+            awaitAlarmScreenClosed()
+            scenario.awaitTrue("the dismissed alarm is over, the silenced one stays without sound") {
+                alertCards().size == 1 && alertCards().none { it.sound != null }
+            }
+        } catch (t: Throwable) {
+            t.addSuppressed(IllegalStateException("On the screen: " + screen.logScreen("E2E_DanaRsAlarm")))
+            throw t
+        } finally {
+            activity.close()
+        }
+    }
+
+    /** The pump raises [alarm]. AAPS learns of it at the latest at its next connection: its alarm screen opens and its card rings. */
+    private fun raise(alarm: EmulatedAlarm) {
+        assertWithMessage("the pump raises $alarm").that(scenario.control.raise(alarm)).isTrue()
+        scenario.readStatusOnNewLink()
+        screen.waitForExactOrThrow(CONFIRM_ON_PUMP, COMMAND_TIMEOUT)
+        screen.waitForExactOrThrow(SILENCE_5_MIN, COMMAND_TIMEOUT)
+        screen.waitForExactOrThrow(DISMISS, COMMAND_TIMEOUT)
+        scenario.awaitTrue("the card of $alarm rings") { alertCards().any { it.sound != null } }
+    }
+
+    private fun awaitAlarmScreenClosed() = scenario.awaitTrue("the alarm screen closed") { device.findObject(By.text(SILENCE_5_MIN)) == null }
+
+    private fun alertCards() = testGraphs.notificationManager.notifications.value.filter { it.id == NotificationId.ALERT }
+
+    private val device: UiDevice get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    private companion object {
+
+        const val PUMP_MANAGEMENT = "Pump"
+        const val CONFIRM_ON_PUMP = "Confirm the alarm on the pump too."
+        const val SILENCE_5_MIN = "Silence for 5 min"
+        const val DISMISS = "Dismiss"
+    }
 }
 
 /**

@@ -15,12 +15,17 @@ kotlin {
     // and RxJava are all JVM-only, so anything built on them - TestBase, TestBaseWithProfile,
     // TestAapsSchedulers - is Android by nature, not by accident. The same goes for the generated
     // `*StringIds` maps that TextRefStubs needs, which only exist on Android.
+    // What a shared test can have is real code with no Mockito: AAPSLoggerTest, and CommonTestBase with the real
+    // DateUtil and DecimalFormatter.
     sourceSets {
         commonMain {
             dependencies {
                 implementation(project(":core:data"))
                 implementation(project(":core:interfaces"))
                 implementation(project(":core:keys"))
+                // CommonTestBase: the real DateUtil and DecimalFormatter for shared tests.
+                implementation(project(":implementation"))
+                implementation(project(":shared:impl"))
             }
         }
 
@@ -28,9 +33,7 @@ kotlin {
             dependencies {
                 implementation(project(":core:objects"))
                 implementation(project(":core:ui"))
-                implementation(project(":implementation"))
                 implementation(project(":plugins:aps"))
-                implementation(project(":shared:impl"))
 
                 // api, not implementation: every consumer writes its tests against these.
                 api(libs.org.mockito.junit.jupiter)

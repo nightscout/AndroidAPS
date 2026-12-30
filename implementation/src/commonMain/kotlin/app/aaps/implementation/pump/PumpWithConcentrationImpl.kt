@@ -5,6 +5,7 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -83,6 +84,7 @@ class PumpWithConcentrationImpl(
     override fun manufacturer(): ManufacturerType = activePumpInternal.manufacturer()
     override fun model(): PumpType = activePumpInternal.model()
     override fun serialNumber(): String = activePumpInternal.serialNumber()
+    override val logSources: List<LogSource> get() = activePumpInternal.logSources
     override fun pumpSpecificShortStatus(veryShort: Boolean): String = activePumpInternal.pumpSpecificShortStatus(veryShort)
     override val isFakingTempsByExtendedBoluses: Boolean get() = activePumpInternal.isFakingTempsByExtendedBoluses
     override suspend fun loadTDDs(): PumpEnactResult = activePumpInternal.loadTDDs()
@@ -93,7 +95,7 @@ class PumpWithConcentrationImpl(
     override fun isUnreachableAlertTimeoutExceeded(unreachableTimeoutMilliseconds: Long): Boolean = activePumpInternal.isUnreachableAlertTimeoutExceeded(unreachableTimeoutMilliseconds)
     override fun setNeutralTempAtFullHour(): Boolean = activePumpInternal.setNeutralTempAtFullHour()
     override fun isBatteryChangeLoggingEnabled(): Boolean = activePumpInternal.isBatteryChangeLoggingEnabled()
-    override fun isUseRileyLinkBatteryLevel(): Boolean = activePumpInternal.isUseRileyLinkBatteryLevel()
+    override fun reportsBatteryLevel(): Boolean = activePumpInternal.reportsBatteryLevel()
     override fun finishHandshaking() {
         activePumpInternal.finishHandshaking()
     }

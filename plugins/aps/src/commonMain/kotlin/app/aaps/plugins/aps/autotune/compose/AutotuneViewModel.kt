@@ -3,6 +3,7 @@ package app.aaps.plugins.aps.autotune.compose
 import androidx.compose.runtime.Immutable
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.format.NumberFormat
+import app.aaps.core.data.format.roundHalfUpAsText
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.time.SystemTimeZone

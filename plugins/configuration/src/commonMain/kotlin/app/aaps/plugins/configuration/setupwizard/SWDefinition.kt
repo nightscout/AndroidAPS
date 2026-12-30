@@ -10,8 +10,6 @@ import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.protection.PasswordHasher
-import app.aaps.core.interfaces.pump.Medtrum
-import app.aaps.core.interfaces.pump.OmnipodDash
 import app.aaps.core.interfaces.pump.OmnipodEros
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
@@ -27,6 +25,7 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
+import app.aaps.core.keys.KeysStrings
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.AppPlatform
@@ -277,7 +276,8 @@ class SWDefinition(
     private val screenInstanceName
         get() = swScreenProvider().with(ConfigurationStrings.setupwizard_instance_name_title)
             .skippable(true)
-            .add(swInfoTextProvider().label(StringKey.GeneralInstanceName.summary!!))
+            // The key's own summary, named directly: read through the key it is nullable.
+            .add(swInfoTextProvider().label(KeysStrings.pref_summary_patient_name))
             .add(swEditStringProvider().validator(String::isNotEmpty).preference(StringKey.GeneralInstanceName))
 
     private val screenMasterPassword
@@ -370,25 +370,23 @@ class SWDefinition(
                     .text(ConfigurationStrings.readstatus)
                     .action { appScope.launch { commandQueue.readStatus(rh.gs(CoreUiStrings.clicked_connect_to_pump)) } }
                     .visibility {
-                        // Hide for Omnipod and Medtrum, because as we don't require a Pod/Patch to be paired in the setup wizard,
-                        // Getting the status might not be possible
-                        activePlugin.activePump !is OmnipodEros && activePlugin.activePump !is OmnipodDash && activePlugin.activePump !is Medtrum
+                        // Hidden for a pod or a patch: the setup wizard does not need one to be active, so a status read
+                        // may not be possible
+                        !activePlugin.activePump.pumpDescription.isPatchPump
                     })
             .add(
                 swEventListenerProvider().with(EventPumpStatusChanged::class)
-                    .visibility { activePlugin.activePumpInternal !is OmnipodEros && activePlugin.activePumpInternal !is OmnipodDash && activePlugin.activePumpInternal !is Medtrum })
+                    .visibility { !activePlugin.activePumpInternal.pumpDescription.isPatchPump })
             .validator { isPumpInitialized() }
 
     private fun isPumpInitialized(): Boolean {
         val activePump = activePlugin.activePumpInternal
 
-        // For Omnipod and Medtrum, activating a Pod/Patch can be done after set up through the pump fragment
-        // For the Eros, consider the pump initialized when a RL has been configured successfully
-        // For all others, consider the pump setup without any extra conditions
+        // A pod or a patch is activated after the setup, on the pump screen. The Eros needs its RileyLink set up first.
+        // Every other pump must have answered.
         return activePump.isInitialized()
             || (activePump is OmnipodEros && activePump.isRileyLinkReady())
-            || activePump is OmnipodDash
-            || activePump is Medtrum
+            || (activePump !is OmnipodEros && activePump.pumpDescription.isPatchPump)
     }
 
     private val screenAps

@@ -1,5 +1,6 @@
 package app.aaps.implementation.maintenance.cloud
 
+import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationAction
@@ -47,7 +48,14 @@ class RecordingNotificationManager : NotificationManager {
         validTo: Long,
         sound: AlarmSound?,
         actions: List<NotificationAction>,
-        validityCheck: (() -> Boolean)?
+        validityCheck: (() -> Boolean)?,
+        alarmTitle: String?,
+        alertCard: AlertCard?,
+        tellWatch: Boolean,
+        breakThroughDnd: Boolean,
+        ringtoneUri: String?,
+        systemText: String?,
+        vibrateOnly: Boolean
     ): NotificationHandle {
         posted += id to null
         return NotificationHandle(posted.size)
@@ -71,4 +79,5 @@ class RecordingNotificationManager : NotificationManager {
     override fun dismiss(id: NotificationId) = Unit
     override fun dismiss(handle: NotificationHandle) = Unit
     override fun muteAllAlarms() = Unit
+    override fun clearLeftovers() = Unit
 }

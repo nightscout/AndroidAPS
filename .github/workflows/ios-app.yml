@@ -1,0 +1,98 @@
+name: iOS app build
+
+# Compiles the Swift apps. ios-ci.yml compiles and tests the Kotlin code only, so a mistake in
+# ios/app, or a Kotlin change that the Swift code cannot use, was found only when somebody built the
+# app in Xcode or for TestFlight.
+#
+# It runs only when something in ios/ changes: a Kotlin change alone nearly never breaks the Swift
+# code, and a macOS run is long. To check any other commit, start it by hand (workflow_dispatch).
+#
+# No secrets: nothing is signed, published or uploaded.
+
+on:
+  workflow_dispatch:
+  # The same branches as ios-ci.yml, which says why
+  push:
+    branches:
+      - dev
+      - master
+      - dev41
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-app.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-app.yml'
+
+permissions:
+  contents: read
+
+# Only the newest commit of a branch is worth a macOS run
+concurrency:
+  group: ios-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 90
+
+    # Not inside a fork, and a pull_request run only for forks: see the same guard in ios-ci.yml
+    if: >-
+      (github.repository == 'nightscout/AndroidAPS' || vars.RUN_CI == 'true') &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository)
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Load jdk version
+        run: |
+          JAVA_VERSION=$(jq -r '.default' .github/jdk-map.json)
+          echo "JAVA_VERSION=$JAVA_VERSION" >> $GITHUB_ENV
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: gradle
+
+      # Only read here: ios-ci.yml saves it
+      - name: Restore the Kotlin/Native cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+
+      # Every app is its own target with its own list of files, so a file that was added to one of them
+      # only is found here. The Kotlin framework and the Swift packages are built once for all of them.
+      #
+      # DEVELOPMENT_TEAM: the project stops without a team id, because the id is part of the bundle
+      # identifier. Nothing is signed, so any text does. A setting given here wins over the xcconfig.
+      # ARCHS: the Kotlin framework has no x86_64 simulator, and a generic destination asks for both.
+      - name: Build the apps for the simulator, unsigned
+        run: |
+          for scheme in AAPS AAPSClient AAPSClient2 AAPSClient3; do
+            echo "::group::$scheme"
+            xcodebuild -project ios/app/AAPSClient.xcodeproj \
+              -scheme "$scheme" \
+              -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath "$RUNNER_TEMP/derived" \
+              -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+              -quiet \
+              ARCHS=arm64 \
+              CODE_SIGNING_ALLOWED=NO \
+              DEVELOPMENT_TEAM=UNSIGNED \
+              build
+            echo "::endgroup::"
+            test -d "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/$scheme.app" || {
+              echo "::error::$scheme.app was not built."
+              exit 1
+            }
+          done

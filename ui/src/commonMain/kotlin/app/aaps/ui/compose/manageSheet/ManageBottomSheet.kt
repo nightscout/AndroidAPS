@@ -31,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +65,7 @@ import app.aaps.core.ui.compose.navigation.description
 import app.aaps.core.ui.compose.navigation.icon
 import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.rememberBringIntoViewOnExpand
+import app.aaps.core.ui.compose.rememberFullSheetState
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
 
@@ -90,8 +90,9 @@ fun ManageBottomSheet(
     cancelTempBasalText: String,
     cancelExtendedBolusText: String,
     // Pump
-    isPatchPump: Boolean,
+    showPatchChange: Boolean,
     pumpPlugin: PluginBase,
+    cgmPlugin: PluginBase?,
     customActions: List<CustomAction>,
     // Callbacks
     onNavigate: (NavigationRequest) -> Unit,
@@ -99,7 +100,7 @@ fun ManageBottomSheet(
     onCancelExtendedBolusClick: () -> Unit,
     onCustomActionClick: (CustomAction) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberFullSheetState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -121,8 +122,9 @@ fun ManageBottomSheet(
             showPump = showPump,
             cancelTempBasalText = cancelTempBasalText,
             cancelExtendedBolusText = cancelExtendedBolusText,
-            isPatchPump = isPatchPump,
+            showPatchChange = showPatchChange,
             pumpPlugin = pumpPlugin,
+            cgmPlugin = cgmPlugin,
             customActions = customActions,
             onDismiss = onDismiss,
             onNavigate = onNavigate,
@@ -152,8 +154,9 @@ internal fun ManageBottomSheetContent(
     showPump: Boolean = true,
     cancelTempBasalText: String,
     cancelExtendedBolusText: String,
-    isPatchPump: Boolean = false,
+    showPatchChange: Boolean = false,
     pumpPlugin: PluginBase? = null,
+    cgmPlugin: PluginBase? = null,
     customActions: List<CustomAction>,
     onDismiss: () -> Unit = {},
     onNavigate: (NavigationRequest) -> Unit = {},
@@ -267,6 +270,20 @@ internal fun ManageBottomSheetContent(
                     )
                 }
             }
+            // The CGM driver's screen, next to the pump's. The view model sets it only for a CgmDriver on this phone.
+            if (cgmPlugin != null) {
+                add(ElementType.CGM) { modifier ->
+                    ManageGridItem(
+                        text = stringResource(CoreUiStrings.cgm),
+                        icon = cgmPlugin.pluginDescription.icon ?: ElementType.CGM.icon(),
+                        color = ElementType.CGM.color(),
+                        onDismiss = onDismiss,
+                        onClick = { onNavigate(NavigationRequest.Element(ElementType.CGM)) },
+                        description = cgmPlugin.name,
+                        modifier = modifier
+                    )
+                }
+            }
             if (showAuthorizedClients) {
                 add(ElementType.AUTHORIZED_CLIENTS) { modifier ->
                     ManageGridItem(
@@ -307,6 +324,16 @@ internal fun ManageBottomSheetContent(
                         onNavigate = onNavigate,
                         modifier = modifier
                     )
+                }
+                if (showPatchChange) { // section already gated by showMutatingActions
+                    add(ElementType.PATCH_CHANGE) { modifier ->
+                        ManageGridItem(
+                            elementType = ElementType.PATCH_CHANGE,
+                            onDismiss = onDismiss,
+                            onNavigate = onNavigate,
+                            modifier = modifier
+                        )
+                    }
                 }
                 if (showFill) { // section already gated by showMutatingActions
                     add(ElementType.FILL) { modifier ->

@@ -7,6 +7,7 @@
     <!-- Pair with master (client side PIN entry) -->
     <!-- Client set-up from the master's QR code -->
     <!-- Client-control orphan notification (master no longer recognises this client) -->
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
     <!-- Tidepool -->
     <!-- Xdrip StatusLine -->
     <!--    DataBroadcast-->

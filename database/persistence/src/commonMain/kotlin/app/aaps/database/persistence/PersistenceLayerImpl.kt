@@ -23,6 +23,7 @@ import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.UE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.aps.APSResult
@@ -187,6 +188,26 @@ class PersistenceLayerImpl(
         DatabaseMaintenanceInfo(raw.dbSizeBytes, raw.availableBytes, raw.totalRows, raw.deletableRows, raw.changeRows, raw.report)
     }
 
+    override suspend fun migrateProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int = withContext(aapsIoDispatcher) {
+        repository.bulkMigrateProfileSwitchInsulinConfig(label, end, peak, concentration)
+    }
+
+    override suspend fun migrateEffectiveProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int = withContext(aapsIoDispatcher) {
+        repository.bulkMigrateEffectiveProfileSwitchInsulinConfig(label, end, peak, concentration)
+    }
+
+    override suspend fun migrateBolusInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int = withContext(aapsIoDispatcher) {
+        repository.bulkMigrateBolusInsulinConfig(label, end, peak, concentration)
+    }
+
+    override suspend fun fillMissingProfileSwitchInsulinPeak(label: String, peak: Long): Int = withContext(aapsIoDispatcher) {
+        repository.fillMissingProfileSwitchInsulinPeak(label, peak)
+    }
+
+    override suspend fun fillMissingEffectiveProfileSwitchInsulinPeak(label: String, peak: Long): Int = withContext(aapsIoDispatcher) {
+        repository.fillMissingEffectiveProfileSwitchInsulinPeak(label, peak)
+    }
+
     // Flow-based change observation
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any> observeChanges(type: KClass<T>): Flow<List<T>> {
@@ -322,7 +343,7 @@ class PersistenceLayerImpl(
         repository.getNextSyncElementBolus(id)?.let { pair -> Pair(pair.first.fromDb(), pair.second.fromDb()) }
     }
 
-    override suspend fun insertOrUpdateBolus(bolus: BS, action: Action, source: Sources, note: String?): PersistenceLayer.TransactionResult<BS> = withContext(aapsIoDispatcher) {
+    override suspend fun insertOrUpdateBolus(bolus: BS, action: Action, source: LogSource, note: String?): PersistenceLayer.TransactionResult<BS> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InsertOrUpdateBolusTransaction(bolus.toDb()))
             val transactionResult = PersistenceLayer.TransactionResult<BS>()
@@ -376,7 +397,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateBolus(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<BS> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateBolus(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<BS> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateBolusTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<BS>()
@@ -539,7 +560,7 @@ class PersistenceLayerImpl(
         repository.getNextSyncElementCarbs(id)?.let { pair -> Pair(pair.first.fromDb(), pair.second.fromDb()) }
     }
 
-    override suspend fun insertOrUpdateCarbs(carbs: CA, action: Action, source: Sources, note: String?): PersistenceLayer.TransactionResult<CA> = withContext(aapsIoDispatcher) {
+    override suspend fun insertOrUpdateCarbs(carbs: CA, action: Action, source: LogSource, note: String?): PersistenceLayer.TransactionResult<CA> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InsertOrUpdateCarbsTransaction(carbs.toDb()))
             val transactionResult = PersistenceLayer.TransactionResult<CA>()
@@ -596,7 +617,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateCarbs(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<CA> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateCarbs(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<CA> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateCarbsTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<CA>()
@@ -786,7 +807,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateBolusCalculatorResult(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<BCR> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateBolusCalculatorResult(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<BCR> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateBolusCalculatorResultTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<BCR>()
@@ -833,7 +854,7 @@ class PersistenceLayerImpl(
         repository.findBgReadingById(id)?.fromDb()
     }
 
-    override suspend fun invalidateGlucoseValue(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<GV> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateGlucoseValue(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<GV> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateGlucoseValueTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<GV>()
@@ -852,7 +873,7 @@ class PersistenceLayerImpl(
     }
 
     private fun PersistenceLayer.Calibration.toDb() = CgmSourceTransaction.Calibration(timestamp, value, glucoseUnit.toDb())
-    override suspend fun insertCgmSourceData(caller: Sources, glucoseValues: List<GV>, calibrations: List<PersistenceLayer.Calibration>, sensorInsertionTime: Long?)
+    override suspend fun insertCgmSourceData(caller: LogSource, glucoseValues: List<GV>, calibrations: List<PersistenceLayer.Calibration>, sensorInsertionTime: Long?)
         : PersistenceLayer.TransactionResult<GV> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(CgmSourceTransaction(glucoseValues.asSequence().map { it.toDb() }.toList(), calibrations.asSequence().map { it.toDb() }.toList(), sensorInsertionTime))
@@ -995,7 +1016,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateCalibrationEntry(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<CAL> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateCalibrationEntry(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<CAL> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateCalibrationEntryTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<CAL>()
@@ -1066,7 +1087,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
+    override suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(SyncPumpCancelExtendedBolusIfAnyTransaction(timestamp, endPumpId, pumpType.toDb(), pumpSerial))
             val transactionResult = PersistenceLayer.TransactionResult<EB>()
@@ -1131,7 +1152,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateEffectiveProfileSwitch(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<EPS> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateEffectiveProfileSwitch(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<EPS> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateEffectiveProfileSwitchTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<EPS>()
@@ -1255,7 +1276,7 @@ class PersistenceLayerImpl(
         repository.getLastRunningModeId()
     }
 
-    override suspend fun insertOrUpdateRunningMode(runningMode: RM, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
+    override suspend fun insertOrUpdateRunningMode(runningMode: RM, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InsertOrUpdateRunningModeTransaction(runningMode.toDb()))
             val transactionResult = PersistenceLayer.TransactionResult<RM>()
@@ -1278,7 +1299,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateRunningMode(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateRunningMode(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateRunningModeTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<RM>()
@@ -1296,7 +1317,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun cancelCurrentRunningMode(timestamp: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
+    override suspend fun cancelCurrentRunningMode(timestamp: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(CancelCurrentTemporaryRunningModeIfAnyTransaction(timestamp))
             val transactionResult = PersistenceLayer.TransactionResult<RM>()
@@ -1311,7 +1332,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun cancelRunningMode(id: Long, timestamp: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
+    override suspend fun cancelRunningMode(id: Long, timestamp: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<RM> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(CancelRunningModeTransaction(id, timestamp))
             val transactionResult = PersistenceLayer.TransactionResult<RM>()
@@ -1462,10 +1483,10 @@ class PersistenceLayerImpl(
     }
 
     // One record changes one row, so the single user entry of the list version is the same as before.
-    override suspend fun insertOrUpdateProfileSwitch(profileSwitch: PS, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> =
+    override suspend fun insertOrUpdateProfileSwitch(profileSwitch: PS, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> =
         insertOrUpdateProfileSwitches(listOf(profileSwitch), action, source, note, listValues)
 
-    override suspend fun insertOrUpdateProfileSwitches(profileSwitches: List<PS>, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> = withContext(aapsIoDispatcher) {
+    override suspend fun insertOrUpdateProfileSwitches(profileSwitches: List<PS>, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InsertOrUpdateProfileSwitchTransaction(profileSwitches.map { it.toDb() }))
             val transactionResult = PersistenceLayer.TransactionResult<PS>()
@@ -1486,7 +1507,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateProfileSwitch(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateProfileSwitch(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateProfileSwitchTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<PS>()
@@ -1504,7 +1525,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun cancelProfileSwitch(id: Long, timestamp: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> = withContext(aapsIoDispatcher) {
+    override suspend fun cancelProfileSwitch(id: Long, timestamp: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<PS> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(CancelProfileSwitchTransaction(id, timestamp))
             val transactionResult = PersistenceLayer.TransactionResult<PS>()
@@ -1629,7 +1650,7 @@ class PersistenceLayerImpl(
         repository.getNextSyncElementTemporaryBasal(id)?.let { pair -> Pair(pair.first.fromDb(), pair.second.fromDb()) }
     }
 
-    override suspend fun invalidateTemporaryBasal(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateTemporaryBasal(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateTemporaryBasalTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<TB>()
@@ -1753,7 +1774,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
+    override suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): PersistenceLayer.TransactionResult<TB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(SyncPumpCancelTemporaryBasalIfAnyTransaction(timestamp, endPumpId, pumpType.toDb(), pumpSerial))
             val transactionResult = PersistenceLayer.TransactionResult<TB>()
@@ -1883,7 +1904,7 @@ class PersistenceLayerImpl(
         repository.getNextSyncElementExtendedBolus(id)?.let { pair -> Pair(pair.first.fromDb(), pair.second.fromDb()) }
     }
 
-    override suspend fun invalidateExtendedBolus(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateExtendedBolus(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): PersistenceLayer.TransactionResult<EB> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateExtendedBolusTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<EB>()
@@ -2009,7 +2030,7 @@ class PersistenceLayerImpl(
         repository.getNextSyncElementTemporaryTarget(id)?.let { pair -> Pair(pair.first.fromDb(), pair.second.fromDb()) }
     }
 
-    override suspend fun invalidateTemporaryTarget(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>)
+    override suspend fun invalidateTemporaryTarget(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>)
         : PersistenceLayer.TransactionResult<TT> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateTemporaryTargetTransaction(id))
@@ -2028,7 +2049,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun insertAndCancelCurrentTemporaryTarget(temporaryTarget: TT, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>)
+    override suspend fun insertAndCancelCurrentTemporaryTarget(temporaryTarget: TT, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>)
         : PersistenceLayer.TransactionResult<TT> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InsertAndCancelCurrentTemporaryTargetTransaction(temporaryTarget.toDb()))
@@ -2051,7 +2072,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun cancelCurrentTemporaryTargetIfAny(timestamp: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>)
+    override suspend fun cancelCurrentTemporaryTargetIfAny(timestamp: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>)
         : PersistenceLayer.TransactionResult<TT> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(CancelCurrentTemporaryTargetIfAnyTransaction(timestamp))
@@ -2196,7 +2217,7 @@ class PersistenceLayerImpl(
         repository.getNextSyncElementTherapyEvent(id)?.let { pair -> Pair(pair.first.fromDb(), pair.second.fromDb()) }
     }
 
-    override suspend fun insertPumpTherapyEventIfNewByTimestamp(therapyEvent: TE, timestamp: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>)
+    override suspend fun insertPumpTherapyEventIfNewByTimestamp(therapyEvent: TE, timestamp: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>)
         : PersistenceLayer.TransactionResult<TE> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InsertIfNewByTimestampTherapyEventTransaction(therapyEvent.toDb()))
@@ -2234,7 +2255,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateTherapyEvent(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>)
+    override suspend fun invalidateTherapyEvent(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>)
         : PersistenceLayer.TransactionResult<TE> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateTherapyEventTransaction(id))
@@ -2253,7 +2274,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun cancelTherapyEvent(id: Long, timestamp: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>)
+    override suspend fun cancelTherapyEvent(id: Long, timestamp: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>)
         : PersistenceLayer.TransactionResult<TE> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(CancelTherapyEventTransaction(id, timestamp))
@@ -2272,7 +2293,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateTherapyEventsWithNote(note: String, action: Action, source: Sources): PersistenceLayer.TransactionResult<TE> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateTherapyEventsWithNote(note: String, action: Action, source: LogSource): PersistenceLayer.TransactionResult<TE> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateTherapyEventsWithNoteTransaction(note))
             val transactionResult = PersistenceLayer.TransactionResult<TE>()
@@ -2457,7 +2478,7 @@ class PersistenceLayerImpl(
         }
     }
 
-    override suspend fun invalidateFood(id: Long, action: Action, source: Sources): PersistenceLayer.TransactionResult<FD> = withContext(aapsIoDispatcher) {
+    override suspend fun invalidateFood(id: Long, action: Action, source: LogSource): PersistenceLayer.TransactionResult<FD> = withContext(aapsIoDispatcher) {
         try {
             val result = repository.runTransactionForResultSuspend(InvalidateFoodTransaction(id))
             val transactionResult = PersistenceLayer.TransactionResult<FD>()
@@ -2558,7 +2579,7 @@ class PersistenceLayerImpl(
     }
 
     override suspend fun getUserEntryFilteredDataFromTime(timestamp: Long): List<UE> = withContext(aapsIoDispatcher) {
-        repository.getUserEntryFilteredDataFromTime(timestamp).map { it.fromDb() }.toList()
+        repository.getUserEntryFilteredDataFromTime(Sources.Loop.name, timestamp).map { it.fromDb() }.toList()
     }
 
     // TDD

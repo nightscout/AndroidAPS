@@ -10,7 +10,7 @@ import app.aaps.ios.shell.di.IosProbeGraph
 import app.aaps.ios.shell.di.NoCrashReporter
 import app.aaps.ios.shell.prefs.IosStorage
 import dev.zacsweers.metro.createGraphFactory
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import platform.Foundation.NSBundle
 import platform.Foundation.NSFileManager
@@ -29,7 +29,7 @@ object ShellInfo {
     const val NAME: String = "AapsShared"
 
     /** How many migrated modules this framework links. Kept in step with `ios/shell/build.gradle.kts`. */
-    const val LINKED_MODULES: Int = 26
+    const val LINKED_MODULES: Int = 49
 
     /**
      * The current local time, formatted by Kotlin.
@@ -38,7 +38,7 @@ object ShellInfo {
      * Kotlin runtime started and that a multiplatform dependency, here kotlinx-datetime, works
      * inside a real app rather than only linking.
      */
-    fun localTime(): String = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).toString()
+    fun localTime(): String = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).toString()
 
     /**
      * Builds a Metro graph and uses what comes out of it.

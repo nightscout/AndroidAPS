@@ -81,7 +81,7 @@ sealed class QuickLaunchAction {
         val Carbs = StaticAction(ElementType.CARBS)
         val Wizard = StaticAction(ElementType.BOLUS_WIZARD)
         val Treatment = StaticAction(ElementType.TREATMENT)
-        val Cgm = StaticAction(ElementType.CGM_XDRIP)
+        val Cgm = StaticAction(ElementType.CGM)
         val Calibration = StaticAction(ElementType.CALIBRATION)
         val InsulinManagement = StaticAction(ElementType.INSULIN_MANAGEMENT)
         val ProfileSwitch = StaticAction(ElementType.PROFILE_MANAGEMENT)
@@ -101,6 +101,7 @@ sealed class QuickLaunchAction {
         val BatteryChange = StaticAction(ElementType.BATTERY_CHANGE)
         val CannulaChange = StaticAction(ElementType.CANNULA_CHANGE)
         val Fill = StaticAction(ElementType.FILL)
+        val PatchChange = StaticAction(ElementType.PATCH_CHANGE)
         val SiteRotation = StaticAction(ElementType.SITE_ROTATION)
         val QuickLaunchConfig = StaticAction(ElementType.QUICK_LAUNCH_CONFIG)
 
@@ -120,7 +121,7 @@ sealed class QuickLaunchAction {
             SceneManagement, AutomationManagement, FoodManagement, RunningMode,
             AuthorizedClients,
             BgCheck, Note, Exercise, Question, Announcement,
-            SensorInsert, BatteryChange, CannulaChange, Fill, SiteRotation
+            SensorInsert, BatteryChange, CannulaChange, Fill, PatchChange, SiteRotation
         )
 
         /** Default toolbar configuration */
@@ -128,6 +129,13 @@ sealed class QuickLaunchAction {
 
         /** Lookup static action by typeId */
         fun fromTypeId(typeId: String): QuickLaunchAction? = staticActions.find { it.typeId == typeId }
-            ?: if (typeId == QuickLaunchConfig.typeId) QuickLaunchConfig else null
+            ?: when (typeId) {
+                QuickLaunchConfig.typeId -> QuickLaunchConfig
+                LEGACY_CGM_TYPE_ID       -> Cgm
+                else                     -> null
+            }
+
+        /** The CGM tile was saved as `cgm_xdrip` before the xDrip and Dexcom elements became one CGM element. */
+        private const val LEGACY_CGM_TYPE_ID = "cgm_xdrip"
     }
 }

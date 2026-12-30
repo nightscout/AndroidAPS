@@ -23,6 +23,9 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.calibration.AddEntryResult
+import app.aaps.core.interfaces.calibration.calibrationRange
+import app.aaps.core.interfaces.calibration.isCalibrationPluginActive
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -31,8 +34,12 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.source.XDripSource
-import app.aaps.core.interfaces.sync.XDripBroadcast
+import app.aaps.core.interfaces.source.CalibrationMode
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.PromotionResult
+import app.aaps.core.interfaces.source.SwitchPreview
+import app.aaps.core.interfaces.source.activeBgSourceOrNull
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Translator
@@ -40,13 +47,18 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.extensions.friendlyDescription
 import app.aaps.core.ui.extensions.toStringFull
+import app.aaps.implementation.ImplementationStrings
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
- * The batch actions that change stored records without a pump command: removing records and adding a calibration.
+ * The batch actions that change stored records without a pump command: removing records, adding a calibration, and the
+ * switch to the second CGM sensor, which is a sensor change.
  *
  * Only the master runs this, for its own screens and for every paired client, so the records the loop uses change
  * only on the device that doses. A client never removes anything itself: the master's change comes back to it
@@ -64,8 +76,6 @@ class MasterRecordWriter(
     private val translator: Translator,
     private val activePlugin: ActivePlugin,
     private val uel: UserEntryLogger,
-    private val xDripSource: XDripSource,
-    private val xDripBroadcast: XDripBroadcast,
     private val aapsLogger: AAPSLogger
 ) {
 
@@ -418,13 +428,34 @@ class MasterRecordWriter(
 
     // ----- Calibration -----
 
-    /** Why the master cannot take a calibration now, or null when it can. Checked on the master's own data. */
-    suspend fun calibrationRefusal(): String? =
-        (activePlugin.activeCalibration.checkPreconditions() as? AddEntryResult.Rejected)?.let { rejectionMessage(it) }
+    /**
+     * Why the master cannot take a calibration now, or null when it can. Checked on the master's own data, by the
+     * BG source's calibration mode: a source that takes calibrations decides itself, a sensor calibrated in its own
+     * app or on the pump takes none from AAPS, and otherwise the calibration plugin decides - when there is one.
+     */
+    suspend fun calibrationRefusal(calibration: BatchAction.Calibration): String? {
+        rangeRefusal(calibration.glucoseMgdl)?.let { return it }
+        val bgSource = activePlugin.activeBgSourceOrNull()
+        return when (bgSource?.calibrationMode) {
+            CalibrationMode.SOURCE  -> bgSource.calibrationRefusal()
+            CalibrationMode.OWN_APP -> rh.gs(CoreUiStrings.cal_reject_in_cgm_app)
+            CalibrationMode.PUMP    -> rh.gs(CoreUiStrings.cal_reject_on_pump)
+            CalibrationMode.AAPS,
+            null                    ->
+                if (!activePlugin.isCalibrationPluginActive()) rh.gs(CoreUiStrings.cal_reject_no_plugin)
+                else (activePlugin.activeCalibration.checkPreconditions() as? AddEntryResult.Rejected)?.let { rejectionMessage(it) }
+        }
+    }
 
-    /** The confirmation line for a calibration. */
-    fun calibrationLine(calibration: BatchAction.Calibration): ConfirmationLine =
-        ConfirmationLine(ConfirmationRole.PRIMARY, line(CoreUiStrings.calibration, profileUtil.fromMgdlToStringWithUnits(calibration.glucoseMgdl)))
+    /** The confirmation lines for a calibration: the value, and the BG source's note when it takes the calibration itself. */
+    fun calibrationLines(calibration: BatchAction.Calibration): List<ConfirmationLine> {
+        val bgSource = activePlugin.activeBgSourceOrNull()
+        val note = bgSource?.takeIf { it.calibrationMode == CalibrationMode.SOURCE }?.calibrationNote()
+        return listOfNotNull(
+            ConfirmationLine(ConfirmationRole.PRIMARY, line(CoreUiStrings.calibration, profileUtil.fromMgdlToStringWithUnits(calibration.glucoseMgdl))),
+            note?.let { ConfirmationLine(ConfirmationRole.INFO, it) }
+        )
+    }
 
     /**
      * Store a calibration on the master, paired with its own latest sensor reading. The conditions are checked
@@ -432,19 +463,107 @@ class MasterRecordWriter(
      */
     suspend fun addCalibration(calibration: BatchAction.Calibration, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
         val value = ValueWithUnit.fromGlucoseUnit(profileUtil.fromMgdlToUnits(calibration.glucoseMgdl), profileUtil.units)
-        when (val result = activePlugin.activeCalibration.addEntry(calibration.glucoseMgdl, dateUtil.now())) {
-            AddEntryResult.Accepted    -> {
-                uel.log(action = Action.CALIBRATION, source = source, value = value)
-                // xDrip, when it is the BG source here, calibrates its own readings too.
-                if (xDripSource.isEnabled()) xDripBroadcast.sendCalibration(profileUtil.fromMgdlToUnits(calibration.glucoseMgdl))
+        rangeRefusal(calibration.glucoseMgdl)?.let { return refuseCalibration(it, value, source, onError) }
+        val bgSource = activePlugin.activeBgSourceOrNull()
+        when (bgSource?.calibrationMode) {
+            // The source passes it on (a CGM driver to the sensor, xDrip by broadcast); the calibration plugin is off
+            CalibrationMode.SOURCE  -> {
+                val refusal = bgSource.calibrate(calibration.glucoseMgdl)
+                if (refusal == null) uel.log(action = Action.CALIBRATION, source = source, value = value)
+                else refuseCalibration(refusal, value, source, onError)
+                return
             }
 
-            is AddEntryResult.Rejected -> {
-                val message = rejectionMessage(result)
-                uel.log(action = Action.CALIBRATION, source = source, note = "rejected: $message", value = value)
-                onError(MasterActionExecutor.Failure(message))
+            // Reached only from a client: the button on this phone opens the vendor app instead
+            CalibrationMode.OWN_APP -> {
+                refuseCalibration(rh.gs(CoreUiStrings.cal_reject_in_cgm_app), value, source, onError)
+                return
+            }
+
+            // Reached only from a client: this phone shows no button, there is nothing AAPS can reach
+            CalibrationMode.PUMP    -> {
+                refuseCalibration(rh.gs(CoreUiStrings.cal_reject_on_pump), value, source, onError)
+                return
+            }
+
+            // The default plugin would take it and store nothing: the calibration would look done and be lost. Reached
+            // by SMS, or from a client whose synced calibration plugin is out of date.
+            CalibrationMode.AAPS,
+            null                    -> if (!activePlugin.isCalibrationPluginActive()) {
+                refuseCalibration(rh.gs(CoreUiStrings.cal_reject_no_plugin), value, source, onError)
+                return
             }
         }
+        when (val result = activePlugin.activeCalibration.addEntry(calibration.glucoseMgdl, dateUtil.now())) {
+            AddEntryResult.Accepted    -> uel.log(action = Action.CALIBRATION, source = source, value = value)
+
+            is AddEntryResult.Rejected -> refuseCalibration(rejectionMessage(result), value, source, onError)
+        }
+    }
+
+    /**
+     * A value outside what the calibration dialog offers ([calibrationRange], in the master's units, narrowed to what a
+     * self-calibrating source takes). The dialog cannot give one; an SMS can ("CAL 100" with mmol/L is 1800 mg/dL), and
+     * so can a client with other units.
+     */
+    private fun rangeRefusal(mgdl: Double): String? {
+        val units = profileUtil.units
+        val range = calibrationRange(units, activePlugin.activeBgSource)
+        // A small margin: the value made the trip units -> mg/dL -> units, and 2.0 must not come back as 1.9999
+        if (profileUtil.fromMgdlToUnits(mgdl) in (range.start - RANGE_MARGIN)..(range.endInclusive + RANGE_MARGIN)) return null
+        return rh.gs(
+            CoreUiStrings.cal_reject_out_of_range,
+            profileUtil.fromMgdlToStringWithUnits(mgdl),
+            profileUtil.fromMgdlToStringWithUnits(profileUtil.convertToMgdl(range.start, units)),
+            profileUtil.fromMgdlToStringWithUnits(profileUtil.convertToMgdl(range.endInclusive, units))
+        )
+    }
+
+    // ----- Switch to the second CGM sensor -----
+
+    /**
+     * What the switch would do now: the BG source's text to confirm, or [refusal], why it cannot be done. [allowEarly] says
+     * that the user is warned of a switch before the sensor is ready. With a sensor in use that is out it stays false: if
+     * that sensor reads again before the user confirms, the normal rules hold.
+     */
+    data class SecondSensorSwitchPlan(val lines: List<ConfirmationLine>, val allowEarly: Boolean, val refusal: String?)
+
+    /** Ask the master's BG source whether and how it can switch to its second sensor now. It changes nothing. */
+    suspend fun planSecondSensorSwitch(): SecondSensorSwitchPlan {
+        val bgSource = secondSensorSource() ?: return SecondSensorSwitchPlan(emptyList(), allowEarly = false, refusal = rh.gs(ImplementationStrings.second_sensor_switch_none))
+        return when (val preview = bgSource.previewSwitch()) {
+            is SwitchPreview.Offered -> SecondSensorSwitchPlan(preview.confirmation, allowEarly = preview.offer == CgmSecondSensor.SwitchOffer.EARLY, refusal = null)
+            is SwitchPreview.Refused -> SecondSensorSwitchPlan(emptyList(), allowEarly = false, refusal = bgSource.switchResultText(PromotionResult.Rejected(preview.reason)))
+        }
+    }
+
+    /**
+     * The loop uses the second sensor from now on. The source checks its rules again, because time has passed since the
+     * prepare; a refusal goes to [onError] so the user is told. The source stores the sensor change.
+     *
+     * It is not cancelled with the caller: a screen that closes meanwhile must not leave the exchange half done.
+     */
+    suspend fun switchToSecondSensor(allowEarly: Boolean, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
+        val bgSource = secondSensorSource() ?: return onError(MasterActionExecutor.Failure(rh.gs(ImplementationStrings.second_sensor_switch_none)))
+        val result = try {
+            withContext(NonCancellable + aapsIoDispatcher) { bgSource.promoteStagingToProduction(allowEarly) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The source did not say what happened, so the user is sent to check, not told that nothing was done.
+            aapsLogger.error(LTag.BGSOURCE, "The switch to the second CGM sensor threw", e)
+            return onError(MasterActionExecutor.Failure(rh.gs(ImplementationStrings.second_sensor_switch_error)))
+        }
+        aapsLogger.info(LTag.BGSOURCE, "Switch to the second CGM sensor asked by $source early=$allowEarly: $result")
+        if (result != PromotionResult.Ok)
+            onError(MasterActionExecutor.Failure(bgSource.switchResultText(result), partial = result is PromotionResult.OkFollowUpFailed))
+    }
+
+    private fun secondSensorSource(): CgmSecondSensorSwitch? = activePlugin.activeBgSourceOrNull() as? CgmSecondSensorSwitch
+
+    private fun refuseCalibration(message: String, value: ValueWithUnit, source: Sources, onError: (MasterActionExecutor.Failure) -> Unit) {
+        uel.log(action = Action.CALIBRATION, source = source, note = "rejected: $message", value = value)
+        onError(MasterActionExecutor.Failure(message))
     }
 
     private fun rejectionMessage(rejected: AddEntryResult.Rejected): String = when (rejected) {
@@ -470,5 +589,8 @@ class MasterRecordWriter(
 
         /** Up to this many records are listed one by one in the confirmation; more are shown as a count. */
         const val MAX_LISTED = 5
+
+        /** In the user's units: far below one step of the dialog (0.1 mmol/L, 1 mg/dL). */
+        const val RANGE_MARGIN = 0.01
     }
 }

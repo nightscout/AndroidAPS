@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -31,7 +32,9 @@ import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.danar.AbstractDanaRPlugin
@@ -76,7 +79,8 @@ class DanaRKoreanPlugin(
     decimalFormatter: DecimalFormatter,
     private val bolusProgressData: BolusProgressData,
     private val bolusInProgress: BolusInProgress,
-    pumpEnactResultProvider: () -> PumpEnactResult
+    pumpEnactResultProvider: () -> PumpEnactResult,
+    danaAlerts: DanaAlerts
 ) : AbstractDanaRPlugin(
     danaPump,
     aapsLogger,
@@ -91,8 +95,11 @@ class DanaRKoreanPlugin(
     notificationManager,
     danaHistoryDatabase,
     decimalFormatter,
-    pumpEnactResultProvider
+    pumpEnactResultProvider,
+    danaAlerts
 ) {
+
+    override val logSources: List<LogSource> = listOf(DanaLogSources.Dana, DanaLogSources.DanaRC)
 
     private var scope: CoroutineScope? = null
 

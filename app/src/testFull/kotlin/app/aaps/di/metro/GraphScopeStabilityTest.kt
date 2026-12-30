@@ -1,7 +1,6 @@
 package app.aaps.di.metro
 
 import app.aaps.di.metro.GraphScopeStabilityTest.Companion.FRESH_EACH_READ
-import app.aaps.di.metro.GraphScopeStabilityTest.Companion.PUMP_UNREADABLE
 import app.aaps.di.metro.GraphScopeStabilityTest.Companion.SINGLE_INSTANCE
 import app.aaps.di.metro.GraphScopeStabilityTest.Companion.UNREADABLE
 import com.google.common.truth.Truth.assertThat
@@ -23,13 +22,13 @@ import org.junit.jupiter.api.Test
  * fails, in either direction. Moving one on purpose means editing the list in the same change, which is
  * exactly the review moment this test is for.
  * A newly-throwing accessor would quietly shrink coverage, so [UNREADABLE] is pinned too.
- * ## Pump accessors get a rule, not a list
- * The accessors a pump module contributes (`DanaRAccessors`, `EquilAccessors`, ...) exist only when
+ * ## Driver accessors get a rule, not a list
+ * The accessors a driver module contributes (`DanaRAccessors`, `DexcomG7Accessors`, ...) exist only when
  * that module is in the build. Pinning them by name made `settings.gradle` a dependency of this test:
  * removing `:pump:dana:danar` failed it. They are there so an instrumented test can watch the object
- * the pump writes to, and a second instance would be an object the pump never writes to - so the rule
- * is that every one of them is a single instance, whichever pumps are in the build. Only
- * [PUMP_UNREADABLE] is named, and only checked when that accessor is present.
+ * the driver writes to, and a second instance would be an object the driver never writes to - so the rule
+ * is that every one of them is a single instance, whichever drivers are in the build, and can be built
+ * here.
  */
 class GraphScopeStabilityTest {
 
@@ -45,13 +44,13 @@ class GraphScopeStabilityTest {
 
         check(accessors.size > 100) { "Only ${accessors.size} accessors found - the reflection broke" }
 
-        // No emptiness check: a broken scan would drop the pump names into `stable`, and the exact match
-        // on SINGLE_INSTANCE below fails on them. A build with no pump accessors at all is legitimate.
-        val pumpAccessors = pumpAccessorNames(root.javaClass)
+        // No emptiness check: a broken scan would drop the driver names into `stable`, and the exact match
+        // on SINGLE_INSTANCE below fails on them. A build with no driver accessors at all is legitimate.
+        val driverAccessors = driverAccessorNames(root.javaClass)
 
         val stable = sortedSetOf<String>()
         val fresh = sortedSetOf<String>()
-        val pumpFresh = sortedSetOf<String>()
+        val driverFresh = sortedSetOf<String>()
         val unreadable = sortedSetOf<String>()
 
         for (accessor in accessors) {
@@ -59,23 +58,23 @@ class GraphScopeStabilityTest {
             val first = runCatching { accessor.invoke(root) }.getOrElse { unreadable += name; continue }
             val second = runCatching { accessor.invoke(root) }.getOrElse { unreadable += name; continue }
             when {
-                name in pumpAccessors -> if (first !== second) pumpFresh += name
-                first === second      -> stable += name
-                else                  -> fresh += name
+                name in driverAccessors -> if (first !== second) driverFresh += name
+                first === second        -> stable += name
+                else                    -> fresh += name
             }
         }
 
         // One assertion per list, so a failure names which way a type moved rather than dumping all three.
         assertThat(stable).containsExactlyElementsIn(SINGLE_INSTANCE)
         assertThat(fresh).containsExactlyElementsIn(FRESH_EACH_READ)
-        assertThat(pumpFresh).isEmpty()
-        assertThat(unreadable).containsExactlyElementsIn(UNREADABLE + PUMP_UNREADABLE.filter { it in pumpAccessors })
+        assertThat(driverFresh).isEmpty()
+        assertThat(unreadable).containsExactlyElementsIn(UNREADABLE)
     }
 
-    /** Names of the accessors declared on an interface that a pump module contributes to the graph. */
-    private fun pumpAccessorNames(graph: Class<*>): Set<String> =
+    /** Names of the accessors declared on an interface that a pump or CGM driver module contributes to the graph. */
+    private fun driverAccessorNames(graph: Class<*>): Set<String> =
         allInterfaces(graph)
-            .filter { it.name.startsWith("app.aaps.pump.") || it.name.startsWith("info.nightscout.pump.") }
+            .filter { type -> DRIVER_PACKAGES.any { type.name.startsWith(it) } }
             .flatMap { it.declaredMethods.toList() }
             .filter { it.parameterCount == 0 && it.name.startsWith("get") }
             .map { it.name.removePrefix("get").replaceFirstChar { c -> c.lowercase() } }
@@ -89,6 +88,8 @@ class GraphScopeStabilityTest {
 
     private companion object {
 
+        val DRIVER_PACKAGES = listOf("app.aaps.pump.", "info.nightscout.pump.", "app.aaps.plugins.dexcomg7.", "app.aaps.plugins.source.libre2.")
+
         /** Exactly one instance. A name leaving this list means something lost its scope. */
         val SINGLE_INSTANCE = setOf(
             "aapsLogger",
@@ -97,8 +98,11 @@ class GraphScopeStabilityTest {
             "activeSceneManager",
             "activeSceneSync",
             "alarmSoundPlayer",
+            "alerts",
+            "androidActivities",
             "appRepository",
             "appScope",
+            "appStartSequence",
             // Since Metro 1.6.0 the graph keeps one map of providers. Each provider still makes a new
             // view model on every call - `ContributedViewModelsTest` checks that.
             "assistedFactoryProviders",
@@ -108,6 +112,7 @@ class GraphScopeStabilityTest {
             "automationRuntime",
             "autotune",
             "batchExecutor",
+            "bgAlarms",
             "bgQualityCheckPlugin",
             "blePreCheck",
             "bolusProgressData",
@@ -115,7 +120,6 @@ class GraphScopeStabilityTest {
             "calculationSignals",
             "calculationSignalsEmitter",
             "calculationWorkflow",
-            "carbSuggestionActions",
             "clientControlActionDispatcher",
             "clientControlPublisher",
             "clientPairingRepository",
@@ -141,7 +145,6 @@ class GraphScopeStabilityTest {
             "dexcomTirCalculator",
             "dstHelper",
             "dstHelperPlugin",
-            "eatReminder",
             "exportPasswordDataStore",
             "fabricPrivacy",
             "fabricPrivacyImpl",
@@ -190,7 +193,6 @@ class GraphScopeStabilityTest {
             "processedTbrEbData",
             "profileFunction",
             "profileRepository",
-            "profileSwitchScheduler",
             "profileSwitchSilentGate",
             "profileUtil",
             "profiler",
@@ -219,7 +221,6 @@ class GraphScopeStabilityTest {
             "signatureVerifierPlugin",
             "smsCommunicatorPlugin",
             "smsCommunicatorRepository",
-            "snackbarNotificationFallback",
             "storage",
             "storeDataForDb",
             "tddCalculator",
@@ -279,12 +280,5 @@ class GraphScopeStabilityTest {
          * now, which is why it moved into [SINGLE_INSTANCE] - the list grew rather than shrank.
          */
         val UNREADABLE = setOf("widgetUpdater", "workManager")
-
-        /**
-         * Pump accessors that cannot be built in a plain-JVM test: the Dana RS `bleTransport` reaches
-         * Bluetooth. Checked only when its module is in the build, so naming it here is a string, not a
-         * dependency.
-         */
-        val PUMP_UNREADABLE = setOf("bleTransport")
     }
 }

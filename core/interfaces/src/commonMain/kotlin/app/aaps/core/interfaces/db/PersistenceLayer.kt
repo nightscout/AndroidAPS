@@ -24,7 +24,7 @@ import app.aaps.core.data.model.UE
 import app.aaps.core.data.model.advancedFilteringSupported
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.aps.APSResult
 import kotlinx.coroutines.flow.Flow
@@ -99,6 +99,30 @@ interface PersistenceLayer {
      * @param retentionDays the cleanup window, used to count the deletable backlog (rows older than it)
      */
     suspend fun databaseMaintenanceInfo(retentionDays: Long): DatabaseMaintenanceInfo
+
+    /**
+     * Gives the profile switches that have no insulin configuration yet (the `insulinEndTime = -1` mark of the
+     * database 33 migration) this insulin. A start-up migration only: it runs once, before the loop starts.
+     * @return how many records were changed
+     */
+    suspend fun migrateProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int
+
+    /** [migrateProfileSwitchInsulinConfig] for the effective profile switches. */
+    suspend fun migrateEffectiveProfileSwitchInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int
+
+    /** [migrateProfileSwitchInsulinConfig] for the boluses. */
+    suspend fun migrateBolusInsulinConfig(label: String, end: Long, peak: Long, concentration: Double): Int
+
+    /**
+     * Gives the profile switches that kept their own DIA but lost the peak in the database 33 migration (what a 3.x
+     * AAPSClient stored for every profile switch from Nightscout) this peak and label. Their DIA stays (#5625). A
+     * start-up migration only, before [migrateProfileSwitchInsulinConfig].
+     * @return how many records were changed
+     */
+    suspend fun fillMissingProfileSwitchInsulinPeak(label: String, peak: Long): Int
+
+    /** [fillMissingProfileSwitchInsulinPeak] for the effective profile switches. */
+    suspend fun fillMissingEffectiveProfileSwitchInsulinPeak(label: String, peak: Long): Int
 
     // Flow-based change observation
     /**
@@ -213,7 +237,7 @@ interface PersistenceLayer {
      * @param source Source for UserEntry logging
      * @return List of inserted/updated records
      */
-    suspend fun insertOrUpdateBolus(bolus: BS, action: Action, source: Sources, note: String? = null): TransactionResult<BS>
+    suspend fun insertOrUpdateBolus(bolus: BS, action: Action, source: LogSource, note: String? = null): TransactionResult<BS>
 
     /**
      * Insert record
@@ -233,7 +257,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateBolus(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<BS>
+    suspend fun invalidateBolus(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<BS>
 
     /**
      * Sync record coming from pump to database
@@ -364,7 +388,7 @@ interface PersistenceLayer {
      * @param source Source for UserEntry logging
      * @return List of inserted/updated records
      */
-    suspend fun insertOrUpdateCarbs(carbs: CA, action: Action, source: Sources, note: String? = null): TransactionResult<CA>
+    suspend fun insertOrUpdateCarbs(carbs: CA, action: Action, source: LogSource, note: String? = null): TransactionResult<CA>
 
     /**
      * Insert carbs if not exists
@@ -384,7 +408,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateCarbs(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<CA>
+    suspend fun invalidateCarbs(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<CA>
 
     /**
      * Invalidate record with id
@@ -491,7 +515,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateBolusCalculatorResult(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<BCR>
+    suspend fun invalidateBolusCalculatorResult(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<BCR>
 
     // GV
     suspend fun getLastGlucoseValue(): GV?
@@ -536,8 +560,8 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateGlucoseValue(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): TransactionResult<GV>
-    suspend fun insertCgmSourceData(caller: Sources, glucoseValues: List<GV>, calibrations: List<Calibration>, sensorInsertionTime: Long?): TransactionResult<GV>
+    suspend fun invalidateGlucoseValue(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): TransactionResult<GV>
+    suspend fun insertCgmSourceData(caller: LogSource, glucoseValues: List<GV>, calibrations: List<Calibration>, sensorInsertionTime: Long?): TransactionResult<GV>
 
     /**
      * Update NS id' in database
@@ -573,7 +597,7 @@ interface PersistenceLayer {
     suspend fun syncNsCalibrationEntries(calibrationEntries: List<CAL>): TransactionResult<CAL>
 
     /** Invalidate calibration entry with id. */
-    suspend fun invalidateCalibrationEntry(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): TransactionResult<CAL>
+    suspend fun invalidateCalibrationEntry(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): TransactionResult<CAL>
 
     /** Update NS id' of calibration entries in database. */
     suspend fun updateCalibrationEntriesNsIds(calibrationEntries: List<CAL>): TransactionResult<CAL>
@@ -666,7 +690,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateEffectiveProfileSwitch(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<EPS>
+    suspend fun invalidateEffectiveProfileSwitch(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<EPS>
 
     /**
      * Store records coming from NS to database
@@ -764,7 +788,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of inserted/updated records
      */
-    suspend fun insertOrUpdateProfileSwitch(profileSwitch: PS, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<PS>
+    suspend fun insertOrUpdateProfileSwitch(profileSwitch: PS, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<PS>
 
     /**
      * Insert or update several records in one database transaction, so an observer sees all of them or none.
@@ -779,7 +803,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of inserted/updated records
      */
-    suspend fun insertOrUpdateProfileSwitches(profileSwitches: List<PS>, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<PS>
+    suspend fun insertOrUpdateProfileSwitches(profileSwitches: List<PS>, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<PS>
 
     /**
      * Invalidate record with id
@@ -791,7 +815,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateProfileSwitch(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<PS>
+    suspend fun invalidateProfileSwitch(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<PS>
 
     /**
      * Shorten an existing ProfileSwitch so it ends at [timestamp]. Works on both
@@ -803,7 +827,7 @@ interface PersistenceLayer {
      * @param source Source for UserEntry logging
      * @param listValues Values for UserEntry logging
      */
-    suspend fun cancelProfileSwitch(id: Long, timestamp: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<PS>
+    suspend fun cancelProfileSwitch(id: Long, timestamp: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<PS>
 
     /**
      * Store records coming from NS to database
@@ -922,7 +946,7 @@ interface PersistenceLayer {
      * @param source Source for UserEntry logging
      * @param listValues Values for UserEntry logging
      */
-    suspend fun cancelCurrentRunningMode(timestamp: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<RM>
+    suspend fun cancelCurrentRunningMode(timestamp: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<RM>
 
     /**
      * Cut the active RunningMode identified by [id] so its window ends at [timestamp].
@@ -934,7 +958,7 @@ interface PersistenceLayer {
      * @param id record id
      * @param timestamp end time (also UserEntry timestamp)
      */
-    suspend fun cancelRunningMode(id: Long, timestamp: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<RM>
+    suspend fun cancelRunningMode(id: Long, timestamp: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<RM>
 
     /**
      * Moves the end of a running scene's records to [end], earlier or later, in one transaction, so they end together
@@ -956,7 +980,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of inserted/updated records
      */
-    suspend fun insertOrUpdateRunningMode(runningMode: RM, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<RM>
+    suspend fun insertOrUpdateRunningMode(runningMode: RM, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<RM>
 
     /**
      * Invalidate record with id
@@ -968,7 +992,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateRunningMode(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<RM>
+    suspend fun invalidateRunningMode(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<RM>
 
     /**
      * Store records coming from NS to database
@@ -1078,7 +1102,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateTemporaryBasal(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<TB>
+    suspend fun invalidateTemporaryBasal(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<TB>
 
     /**
      * Store records coming from NS to database
@@ -1110,12 +1134,13 @@ interface PersistenceLayer {
      * Sync end of temporary basal coming from pump to database
      *
      * @param timestamp end temporary basal to this timme
-     * @param endPumpId id from pump
+     * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
+     * so a start record of the same pump can put back its length later.
      * @param pumpType PumpType
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
+    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
 
     /**
      * Invalidate temporary basal coming from pump in database
@@ -1252,7 +1277,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateExtendedBolus(id: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<EB>
+    suspend fun invalidateExtendedBolus(id: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>): TransactionResult<EB>
 
     /**
      * Store records coming from NS to database
@@ -1283,12 +1308,13 @@ interface PersistenceLayer {
      * Sync end of extended bolus coming from pump to database
      *
      * @param timestamp time
-     * @param endPumpId pump id of end
+     * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
+     * so a start record of the same pump can put back its length later.
      * @param pumpType PumpType
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
+    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
 
     // TT
     /**
@@ -1364,9 +1390,9 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateTemporaryTarget(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TT>
-    suspend fun insertAndCancelCurrentTemporaryTarget(temporaryTarget: TT, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TT>
-    suspend fun cancelCurrentTemporaryTargetIfAny(timestamp: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TT>
+    suspend fun invalidateTemporaryTarget(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TT>
+    suspend fun insertAndCancelCurrentTemporaryTarget(temporaryTarget: TT, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TT>
+    suspend fun cancelCurrentTemporaryTargetIfAny(timestamp: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TT>
 
     /**
      * Store records coming from NS to database
@@ -1448,7 +1474,7 @@ interface PersistenceLayer {
         therapyEvent: TE,
         timestamp: Long = Clock.System.now().toEpochMilliseconds(),
         action: Action,
-        source: Sources,
+        source: LogSource,
         note: String?,
         listValues: List<ValueWithUnit>
     ): TransactionResult<TE>
@@ -1470,7 +1496,7 @@ interface PersistenceLayer {
      * @param listValues Values for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateTherapyEvent(id: Long, action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TE>
+    suspend fun invalidateTherapyEvent(id: Long, action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>): TransactionResult<TE>
 
     /**
      * Cut the active TherapyEvent identified by [id] so its window ends at [timestamp].
@@ -1480,7 +1506,7 @@ interface PersistenceLayer {
      * @param id record id
      * @param timestamp end time (also UserEntry timestamp)
      */
-    suspend fun cancelTherapyEvent(id: Long, timestamp: Long, action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<TE>
+    suspend fun cancelTherapyEvent(id: Long, timestamp: Long, action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit> = listOf()): TransactionResult<TE>
 
     /**
      * Invalidate records with notes containing string
@@ -1490,7 +1516,7 @@ interface PersistenceLayer {
      * @param source Source for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateTherapyEventsWithNote(note: String, action: Action, source: Sources): TransactionResult<TE>
+    suspend fun invalidateTherapyEventsWithNote(note: String, action: Action, source: LogSource): TransactionResult<TE>
 
     /**
      * Store records coming from NS to database
@@ -1603,7 +1629,7 @@ interface PersistenceLayer {
      * @param source Source for UserEntry logging
      * @return List of changed records
      */
-    suspend fun invalidateFood(id: Long, action: Action, source: Sources): TransactionResult<FD>
+    suspend fun invalidateFood(id: Long, action: Action, source: LogSource): TransactionResult<FD>
 
     /**
      * Store records coming from NS to database

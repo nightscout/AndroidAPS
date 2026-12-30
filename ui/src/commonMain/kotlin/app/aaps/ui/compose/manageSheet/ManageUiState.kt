@@ -27,7 +27,8 @@ data class ManageUiState(
     val showMutatingActions: Boolean = true,
     // Pump management button — only on a master (!AAPSCLIENT); a client has no real pump (VirtualPump is hidden).
     val showPump: Boolean = true,
-    val isPatchPump: Boolean = false,
+    // The active pump driver opens its own patch change (PatchPump). Never on a client, which has no driver.
+    val showPatchChange: Boolean = false,
 
     // Cancel button labels (with active values)
     val cancelTempBasalText: String = "",
@@ -35,5 +36,8 @@ data class ManageUiState(
 
     // Pump
     val pumpPlugin: PluginBase,
-    val customActions: List<CustomAction> = emptyList()
+    val customActions: List<CustomAction> = emptyList(),
+
+    // The CGM driver's plugin, next to the pump: null unless the BG source is a CgmDriver on this phone
+    val cgmPlugin: PluginBase? = null
 )

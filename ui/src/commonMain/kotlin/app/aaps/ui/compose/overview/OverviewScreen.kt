@@ -77,6 +77,10 @@ fun OverviewScreen(
     autoShowNotificationSheet: Boolean,
     onAutoShowConsumed: () -> Unit,
     activeSceneState: ActiveSceneState? = null,
+    silentAlertKinds: Int = 0,
+    bgAlarmsPausedUntil: Long? = null,
+    onResumeBgAlarms: (() -> Unit)? = null,
+    onOpenAlertKinds: (() -> Unit)? = null,
     sceneExpired: Boolean = false,
     activeSceneChainTargetName: String? = null,
     onEndScene: () -> Unit = {},
@@ -294,8 +298,7 @@ fun OverviewScreen(
         )
 
         NotificationFab(
-            notificationCount = notifications.size,
-            highestLevel = notifications.minByOrNull { it.level.ordinal }?.level,
+            notifications = notifications,
             onClick = { showNotificationSheet = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -320,7 +323,11 @@ fun OverviewScreen(
             notifications = notifications,
             onDismissSheet = { showNotificationSheet = false },
             onDismissNotification = onDismissNotification,
-            onNotificationActionClick = onNotificationActionClick
+            onNotificationActionClick = onNotificationActionClick,
+            silentAlertKinds = silentAlertKinds,
+            bgAlarmsPausedUntil = bgAlarmsPausedUntil,
+            onResumeBgAlarms = onResumeBgAlarms,
+            onOpenAlertKinds = onOpenAlertKinds
         )
     }
 }

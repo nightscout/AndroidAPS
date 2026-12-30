@@ -18,10 +18,10 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class PrimingTask() : TaskBase(TaskFunc.PRIMING) {
-
-    @Inject lateinit var updateConnection: UpdateConnection
-    @Inject lateinit var startPriming: StartPriming
+class PrimingTask(
+    private val updateConnection: UpdateConnection,
+    private val startPriming: StartPriming
+) : TaskBase(TaskFunc.PRIMING) {
 
     fun start(count: Long): Observable<Long> {
         return isReady().concatMapSingle<PatchBooleanResponse>(Function { startPriming.start() })

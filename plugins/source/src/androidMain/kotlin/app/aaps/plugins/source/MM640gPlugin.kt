@@ -9,7 +9,8 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -19,6 +20,7 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
@@ -28,6 +30,9 @@ import app.aaps.core.objects.workflow.MetroWorkerCreator
 import app.aaps.core.ui.compose.icons.IcPluginMM640G
 import app.aaps.core.utils.receivers.DataInbox
 import app.aaps.core.utils.receivers.Inbox
+import app.aaps.plugins.source.cgmapps.CgmAppCatalog
+import app.aaps.plugins.source.cgmapps.CgmApps
+import app.aaps.plugins.source.cgmapps.calibrationMode
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -43,6 +48,9 @@ import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
 
+/** The name of this source in the user log. */
+internal val MM640gLogSource = DriverLogSource("MM640g")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(420)
 @SingleIn(AppScope::class)
@@ -52,7 +60,8 @@ class MM640gPlugin(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     config: Config,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val cgmAppCatalog: CgmAppCatalog
 ) : AbstractBgSourcePlugin(
     pluginDescription = PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -68,6 +77,16 @@ class MM640gPlugin(
     ownPreferences = emptyList(),
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(MM640gLogSource)
+
+    /** The 600 Series Uploader, which reads the pump: what the CGM button opens. */
+    override val appPackages: List<String>
+        get() = cgmAppCatalog.apps.packagesOf(CgmApps.MEDTRONIC_600_UPLOADER)
+
+    /** A Guardian or Enlite sensor on a 600 series pump is calibrated on the pump: AAPS has nothing to offer. */
+    override val calibrationMode: CalibrationMode
+        get() = cgmAppCatalog.firstInstalled(CgmApps.MEDTRONIC_600_UPLOADER).calibrationMode()
 
     // cannot be inner class because of needed injection
 
@@ -124,7 +143,7 @@ class MM640gPlugin(
                             }
                         }
                         try {
-                            persistenceLayer.insertCgmSourceData(Sources.MM640g, glucoseValues, emptyList(), null)
+                            persistenceLayer.insertCgmSourceData(MM640gLogSource, glucoseValues, emptyList(), null)
                         } catch (e: CancellationException) {
                             // The inbox puts this data back for the next run.
                             throw e

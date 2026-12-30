@@ -6,12 +6,14 @@ import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
@@ -103,6 +105,9 @@ class CommandExecutor(
      */
     @Volatile var maxConnectionSeconds: Long = Constants.PUMP_MAX_CONNECTION_TIME_IN_SECONDS.toLong()
 
+    /** How long Bluetooth may be off before the queue fails, so that a restart of Bluetooth fails no command. Only tests lower it. */
+    @Volatile var maxBluetoothOffSeconds: Long = 10
+
     /** True while a drain is actively processing the queue (used by e2e idle detection). */
     fun isProcessing(): Boolean = draining
 
@@ -141,12 +146,16 @@ class CommandExecutor(
         draining = true
         queue.waitingForDisconnect = false
         var connectLogged = false
+        // This run asked the pump to connect or sent it a command, so a link that is up is the queue's own (D2)
+        var queueUsedTheLink = false
         val wakeLock = platform.acquireWakeLock(rh.gs(config.appName) + ":CommandExecutor", T.mins(10).msecs())
         rxBus.send(EventQueueChanged())
         // The end of the last command, or the start of this drain. The connection limit counts from here.
         var lastCommandTime = Clock.System.now().toEpochMilliseconds()
         // When the current hold started, so its duration can be given back to the timers above.
         var heldSince: Long? = null
+        // When this run first saw Bluetooth off
+        var bluetoothOffSince: Long? = null
         try {
             while (true) {
                 currentCoroutineContext().ensureActive()    // cooperative cancel = app shutdown only
@@ -193,6 +202,17 @@ class CommandExecutor(
                     // older comment here kept success = true to avoid the alarm; that reason went away
                     // when PumpEnactResult.cancelled arrived and the consumers learned to check it.
                     queue.cancelAll(CoreUiStrings.pump_not_configured, success = false)
+                    // Unpaired while the queue still held its link, as it does for a few seconds after the last command
+                    // (D10). The link used to stay up: a real Diaconn G8 stayed connected, and a connected pump does not
+                    // advertise, so the next pairing could not find it (2026-12-11). Only a link this run opened: a
+                    // pairing wizard may talk to a pump that is not set up yet (D2), and its link is not the queue's.
+                    if (queueUsedTheLink) {
+                        if (pump.isConnecting()) pump.stopConnecting()
+                        if (pump.isConnected()) {
+                            aapsLogger.debug(LTag.PUMPQUEUE, "pump not configured - closing the link of the queue")
+                            pump.disconnect("Pump not configured")
+                        }
+                    }
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
                     return
                 }
@@ -213,6 +233,30 @@ class CommandExecutor(
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
                     return
                 }
+                if (queue.size() > 0 && !pump.isConnected() && bluetoothIsMissing(pump)) {
+                    // As without the permission: no command can reach the pump, so fail them with the real reason. They
+                    // used to wait for the whole connection limit, and the reason was only in the log.
+                    val now = Clock.System.now().toEpochMilliseconds()
+                    val offSince = bluetoothOffSince ?: now
+                    bluetoothOffSince = offSince
+                    if (now - offSince < maxBluetoothOffSeconds * 1000) {
+                        aapsLogger.debug(LTag.PUMPQUEUE, "Bluetooth is off - waiting")
+                        rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTING, secondsElapsed.toInt()))
+                        delay(500)
+                        continue
+                    }
+                    aapsLogger.debug(LTag.PUMPQUEUE, "Bluetooth is off - failing the queue")
+                    if (pump.isConnecting()) pump.stopConnecting()
+                    if (notificationManager.notifications.value.none { it.id == NotificationId.BLUETOOTH_NOT_ENABLED })
+                        notificationManager.post(
+                            NotificationId.BLUETOOTH_NOT_ENABLED, CoreUiStrings.bluetooth_off_pump,
+                            validityCheck = { platform.isBluetoothOff() }
+                        )
+                    queue.clear(CoreUiStrings.bluetooth_off)
+                    rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.DISCONNECTED))
+                    return
+                }
+                bluetoothOffSince = null
                 if (queue.size() == 0 && queue.performing() == null &&
                     !pump.isConnected() && !pump.isConnecting() && !pump.isHandshakeInProgress()
                 ) {
@@ -254,6 +298,7 @@ class CommandExecutor(
                         platform.restartBluetooth()
                         // start over again once after watchdog barked
                         lastCommandTime = Clock.System.now().toEpochMilliseconds()
+                        queueUsedTheLink = true
                         pump.connect("watchdog")
                     } else {
                         // The queue is dropped: no bolus will run, so its progress goes too
@@ -281,6 +326,7 @@ class CommandExecutor(
                 if (!pump.isConnected()) {
                     aapsLogger.debug(LTag.PUMPQUEUE, "connect")
                     rxBus.send(EventPumpStatusChanged(EventPumpStatusChanged.Status.CONNECTING, secondsElapsed.toInt()))
+                    queueUsedTheLink = true
                     pump.connect("Connection needed")
                     delay(1000)
                     continue
@@ -301,6 +347,7 @@ class CommandExecutor(
                         queue.pickup()
                         val cmd = queue.performing()
                         if (cmd != null) {
+                            queueUsedTheLink = true
                             aapsLogger.debug(LTag.PUMPQUEUE, "performing " + cmd.log())
                             rxBus.send(EventQueueChanged())
                             rxBus.send(EventPumpStatusChanged(cmd.status()))
@@ -359,6 +406,15 @@ class CommandExecutor(
             aapsLogger.debug(LTag.PUMPQUEUE, "drain end")
         }
     }
+
+    /**
+     * Whether [pump] needs the phone's Bluetooth, and it is off. Not when the Bluetooth watchdog can switch it on: the
+     * commands then wait for it, up to the connection limit.
+     */
+    private fun bluetoothIsMissing(pump: PumpWithConcentration): Boolean =
+        config.PUMPDRIVERS && pump.selectedActivePump() !is VirtualPump && platform.isBluetoothOff() &&
+            !(platform.canSwitchBluetoothOn && preferences.get(BooleanKey.PumpBtWatchdog)) &&
+            ExternalOptions.entries.none { it.isPumpEmulator && config.isEnabled(it) }
 
     /** Test seam: run exactly one drain synchronously on the caller's dispatcher. */
     suspend fun drainQueueForTest() = drainOnce()

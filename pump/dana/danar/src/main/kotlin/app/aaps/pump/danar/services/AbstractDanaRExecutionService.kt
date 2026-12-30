@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.SystemClock
+import app.aaps.core.data.model.IDs
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -34,6 +36,7 @@ import app.aaps.core.objects.workflow.MetroService
 import app.aaps.pump.dana.DanaPump
 import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.pump.dana.R
+import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danar.SerialIOThread
@@ -82,11 +85,13 @@ abstract class AbstractDanaRExecutionService : MetroService() {
     @Inject lateinit var danaPump: DanaPump
     @Inject lateinit var dateUtil: DateUtil
     @Inject lateinit var pumpSync: PumpSync
+    @Inject lateinit var persistenceLayer: PersistenceLayer
     @Inject lateinit var activePlugin: ActivePlugin
     @Inject lateinit var notificationManager: NotificationManager
     @Inject lateinit var pumpEnactResultProvider: () -> PumpEnactResult
     @Inject lateinit var rfcommTransport: RfcommTransport
     @Inject lateinit var bolusProgressData: BolusProgressData
+    @Inject lateinit var danaAlerts: DanaAlerts
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     // Service lifetime. appScope above is the application scope and must not be cancelled here.
@@ -104,7 +109,6 @@ abstract class AbstractDanaRExecutionService : MetroService() {
     protected var mBinder: IBinder? = null
     abstract fun messageHashTable(): MessageHashTableBase
 
-    protected var lastApproachingDailyLimit: Long = 0
     abstract suspend fun updateBasalsInPump(profile: Profile): Boolean
     abstract suspend fun getPumpStatus()
     abstract fun loadEvents(): PumpEnactResult?
@@ -331,7 +335,7 @@ abstract class AbstractDanaRExecutionService : MetroService() {
         } else if (temporaryBasal != null) {
             if (danaPump.isTempBasalInProgress) {
                 if (temporaryBasal.rate != danaPump.tempBasalPercent.toDouble()
-                    || abs(temporaryBasal.timestamp - danaPump.tempBasalStart) > 10000
+                    || abs(temporaryBasal.timestamp - danaPump.tempBasalStart) > START_TOLERANCE_MS
                 ) { // Close current temp basal
                     notificationManager.post(NotificationId.UNSUPPORTED_ACTION_IN_PUMP, TextRef.AndroidRes(app.aaps.pump.danar.R.string.unsupported_action_in_pump))
                     aapsLogger.error(LTag.PUMP, "Different temporary basal found running AAPS: " + (temporaryBasal.toString() + " DanaPump " + danaPump.temporaryBasalToString()))
@@ -358,13 +362,14 @@ abstract class AbstractDanaRExecutionService : MetroService() {
             }
         } else {
             if (danaPump.isTempBasalInProgress) { // Create new
+                val start = startInAaps(danaPump.tempBasalStart) { from, to -> persistenceLayer.getTemporaryBasalsStartingFromTimeToTime(from, to, true).map { it.ids } }
                 pumpSync.syncTemporaryBasalWithPumpId(
-                    danaPump.tempBasalStart,
+                    start,
                     PumpRate(danaPump.tempBasalPercent.toDouble()),
                     danaPump.tempBasalDuration,
                     false,
                     PumpSync.TemporaryBasalType.NORMAL,
-                    danaPump.tempBasalStart,
+                    start,
                     activePlugin.activePump.model(),
                     activePlugin.activePump.serialNumber()
                 )
@@ -376,7 +381,7 @@ abstract class AbstractDanaRExecutionService : MetroService() {
         if (extendedBolus != null) {
             if (danaPump.isExtendedInProgress) {
                 if (extendedBolus.rate != danaPump.extendedBolusAbsoluteRate
-                    || abs(extendedBolus.timestamp - danaPump.extendedBolusStart) > 10000
+                    || abs(extendedBolus.timestamp - danaPump.extendedBolusStart) > START_TOLERANCE_MS
                 ) { // Close current extended
                     notificationManager.post(NotificationId.UNSUPPORTED_ACTION_IN_PUMP, TextRef.AndroidRes(app.aaps.pump.danar.R.string.unsupported_action_in_pump))
                     aapsLogger.error(LTag.PUMP, "Different extended bolus found running AAPS: " + (extendedBolus.toString() + " DanaPump " + danaPump.extendedBolusToString()))
@@ -406,12 +411,13 @@ abstract class AbstractDanaRExecutionService : MetroService() {
             if (danaPump.isExtendedInProgress) { // Create new
                 notificationManager.post(NotificationId.UNSUPPORTED_ACTION_IN_PUMP, TextRef.AndroidRes(app.aaps.pump.danar.R.string.unsupported_action_in_pump))
                 aapsLogger.error(LTag.PUMP, "Extended bolus should not be running:  DanaPump " + danaPump.extendedBolusToString())
+                val start = startInAaps(danaPump.extendedBolusStart) { from, to -> persistenceLayer.getExtendedBolusesStartingFromTimeToTime(from, to, true).map { it.ids } }
                 pumpSync.syncExtendedBolusWithPumpId(
-                    danaPump.extendedBolusStart,
+                    start,
                     PumpRate(danaPump.extendedBolusAmount),
                     danaPump.extendedBolusDuration,
                     activePlugin.activePump.isFakingTempsByExtendedBoluses,
-                    danaPump.extendedBolusStart,
+                    start,
                     activePlugin.activePump.model(),
                     activePlugin.activePump.serialNumber()
                 )
@@ -419,12 +425,37 @@ abstract class AbstractDanaRExecutionService : MetroService() {
         }
     }
 
+    /**
+     * The start under which AAPS already knows what the pump runs, or [pumpStart] when it does not know it.
+     *
+     * The pump gives no start, only how many seconds ago it was, so the start of one and the same temp basal or extended
+     * bolus differs by a second or so from one read to the next. The start is also its pump id. After the same pump was
+     * unpaired and paired again AAPS runs neither, and with a start that is one second off it did not find its record: it
+     * stored a new one from the pairing on, and did not count what the pump gave before.
+     *
+     * A record with a pump end id is another one, which the pump ended or a later one replaced. The last record without
+     * one is what the pump runs: only the change of pump ended it in AAPS.
+     */
+    private suspend fun startInAaps(pumpStart: Long, recorded: suspend (from: Long, to: Long) -> List<IDs>): Long {
+        val pumpType = activePlugin.activePump.model()
+        val pumpSerial = activePlugin.activePump.serialNumber()
+        return recorded(pumpStart - START_TOLERANCE_MS, pumpStart + START_TOLERANCE_MS)
+            .lastOrNull { it.endId == null && it.pumpType == pumpType && it.pumpSerial == pumpSerial }
+            ?.pumpId ?: pumpStart
+    }
+
     protected companion object {
+
+        /** Two starts not further apart than this are one start, see [startInAaps]. */
+        const val START_TOLERANCE_MS = 10_000L
 
         /** The records of a history read come about every 50 ms; this long with nothing means the pump has sent them all. */
         const val HISTORY_QUIET_MS = 10_000L
 
         /** The pump keeps a rate in hundredths of a unit; the record sent to it adds 0.00001 against a cut. */
         const val BASAL_TOLERANCE = 0.005
+
+        /** A pump clock off by more than this (1.5 h) is not set by AAPS: the user sets it on the pump. */
+        const val LARGE_TIME_DIFFERENCE_SECONDS = 60 * 60 * 1.5
     }
 }

@@ -1,6 +1,5 @@
 package app.aaps.plugins.aps.autotune
 
-import app.aaps.plugins.aps.autotune.compose.roundHalfUpAsText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -12,11 +11,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /**
- * The text of [OrgJsonText] and the rounding of [roundHalfUpAsText] on every target.
+ * The text of [OrgJsonText] on every target.
  *
- * `OrgJsonTextTest` and `RoundHalfUpAsTextTest` compare them with the JVM originals, but only on the
- * JVM. These fixed answers, taken from those originals, also run on iOS, where a double is turned
- * into text by Kotlin/Native and not by the JVM.
+ * `OrgJsonTextTest` compares it with the JVM original, but only on the JVM. These fixed answers,
+ * taken from that original, also run on iOS, where a double is turned into text by Kotlin/Native
+ * and not by the JVM.
  */
 class OrgJsonTextCommonTest {
 
@@ -61,17 +60,5 @@ class OrgJsonTextCommonTest {
     fun nonFiniteNumbersAreRefused() {
         assertFailsWith<NonFiniteNumberException> { one(Double.NaN) }
         assertFailsWith<NonFiniteNumberException> { finite(Double.POSITIVE_INFINITY) }
-    }
-
-    @Test
-    fun roundingTheShortestText() {
-        assertEquals(1.01, roundHalfUpAsText(1.005, 2))
-        assertEquals(0.2, roundHalfUpAsText(0.15, 1))
-        assertEquals(2.68, roundHalfUpAsText(2.675, 2))
-        assertEquals(10.0, roundHalfUpAsText(9.995, 2))
-        assertEquals(0.001, roundHalfUpAsText(0.0005, 3))
-        assertEquals(0.0, roundHalfUpAsText(0.00049, 3))
-        assertEquals(1.0, roundHalfUpAsText(0.6, 0))
-        assertEquals(16.951, roundHalfUpAsText(16.951, 3))
     }
 }

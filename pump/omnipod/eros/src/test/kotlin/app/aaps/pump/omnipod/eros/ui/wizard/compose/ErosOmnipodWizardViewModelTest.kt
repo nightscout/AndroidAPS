@@ -10,8 +10,8 @@ import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActionState
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
@@ -41,7 +41,6 @@ internal class ErosOmnipodWizardViewModelTest {
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var preferences: Preferences
     @Mock private lateinit var logger: AAPSLogger
-    @Mock private lateinit var aapsSchedulers: AapsSchedulers
 
     private val aapsOmnipodManager: AapsOmnipodErosManager = mock()
     private val podStateManager: AapsErosPodStateManager = mock()
@@ -57,7 +56,7 @@ internal class ErosOmnipodWizardViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher())
         sut = ErosOmnipodWizardViewModel(
             aapsOmnipodManager, podStateManager, commandQueue, pumpSync, insulinManager, profileFunction,
-            profileRepository, persistenceLayer, preferences, pumpEnactResultProvider, logger, aapsSchedulers, mock(), mock()
+            profileRepository, persistenceLayer, preferences, pumpEnactResultProvider, logger, mock(), mock()
         )
     }
 
@@ -115,6 +114,6 @@ internal class ErosOmnipodWizardViewModelTest {
 
     @Test
     fun `getTextForStep returns zero for the profile gate step`() {
-        assertThat(sut.getTextForStep(OmnipodWizardStep.PROFILE_GATE)).isEqualTo(0)
+        assertThat(sut.getTextForStep(OmnipodWizardStep.PROFILE_GATE)).isEqualTo(TextRef.Literal(""))
     }
 }

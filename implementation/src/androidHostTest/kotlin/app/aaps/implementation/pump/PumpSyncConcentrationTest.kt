@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -81,7 +82,7 @@ class PumpSyncConcentrationTest : TestBase() {
 
         sut = PumpSyncImplementation(
             aapsLogger, dateUtil, preferences, notificationManager,
-            profileFunction, persistenceLayer, activePlugin, config
+            profileFunction, persistenceLayer, activePlugin, config, { mock() }
         )
     }
 

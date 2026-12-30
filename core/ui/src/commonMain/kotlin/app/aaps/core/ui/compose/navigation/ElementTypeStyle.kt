@@ -21,7 +21,6 @@ import app.aaps.core.ui.compose.icons.IcAs
 import app.aaps.core.ui.compose.icons.IcAutomation
 import app.aaps.core.ui.compose.icons.IcBgCheck
 import app.aaps.core.ui.compose.icons.IcBolus
-import app.aaps.core.ui.compose.icons.IcByoda
 import app.aaps.core.ui.compose.icons.IcCalculator
 import app.aaps.core.ui.compose.icons.IcCalibration
 import app.aaps.core.ui.compose.icons.IcCannulaChange
@@ -29,6 +28,7 @@ import app.aaps.core.ui.compose.icons.IcCarbs
 import app.aaps.core.ui.compose.icons.IcCgmInsert
 import app.aaps.core.ui.compose.icons.IcClinicalNotes
 import app.aaps.core.ui.compose.icons.IcExtendedBolus
+import app.aaps.core.ui.compose.icons.IcGenericCgm
 import app.aaps.core.ui.compose.icons.IcHistory
 import app.aaps.core.ui.compose.icons.IcLoopClosed
 import app.aaps.core.ui.compose.icons.IcNote
@@ -39,6 +39,7 @@ import app.aaps.core.ui.compose.icons.IcPluginInsulin
 import app.aaps.core.ui.compose.icons.IcPluginMaintenance
 import app.aaps.core.ui.compose.icons.IcProfile
 import app.aaps.core.ui.compose.icons.IcPumpBattery
+import app.aaps.core.ui.compose.icons.IcPatchPump
 import app.aaps.core.ui.compose.icons.IcPumpCartridge
 import app.aaps.core.ui.compose.icons.IcQuestion
 import app.aaps.core.ui.compose.icons.IcQuickwizard
@@ -49,7 +50,6 @@ import app.aaps.core.ui.compose.icons.IcStats
 import app.aaps.core.ui.compose.icons.IcTbrHigh
 import app.aaps.core.ui.compose.icons.IcTtHigh
 import app.aaps.core.ui.compose.icons.IcUserOptions
-import app.aaps.core.ui.compose.icons.IcXDrip
 import app.aaps.core.ui.compose.icons.Pump
 
 /**
@@ -73,8 +73,7 @@ fun ElementType.color(c: ElementColors): Color = when (this) {
 
     ElementType.FOOD_MANAGEMENT         -> c.carbs
 
-    ElementType.CGM_XDRIP               -> c.cgmXdrip
-    ElementType.CGM_DEX                 -> c.cgmDex
+    ElementType.CGM                     -> c.cgmDex
     ElementType.CALIBRATION             -> c.calibration
     ElementType.INSULIN_MANAGEMENT      -> c.insulin
 
@@ -90,7 +89,8 @@ fun ElementType.color(c: ElementColors): Color = when (this) {
 
     ElementType.SENSOR_INSERT,
     ElementType.BATTERY_CHANGE,
-    ElementType.CANNULA_CHANGE          -> c.deviceMaintenance
+    ElementType.CANNULA_CHANGE,
+    ElementType.PATCH_CHANGE            -> c.deviceMaintenance
 
     ElementType.SITE_ROTATION           -> c.siteRotation
     ElementType.TEMP_BASAL              -> c.tempBasal
@@ -139,8 +139,7 @@ fun ElementType.icon(): ImageVector = when (this) {
     ElementType.FOOD_MANAGEMENT         -> IcPluginFood
 
     ElementType.TREATMENT               -> Icons.Default.Add
-    ElementType.CGM_XDRIP               -> IcXDrip
-    ElementType.CGM_DEX                 -> IcByoda
+    ElementType.CGM                     -> IcGenericCgm
     ElementType.CALIBRATION             -> IcCalibration
     ElementType.INSULIN_MANAGEMENT      -> IcPluginInsulin
 
@@ -157,6 +156,7 @@ fun ElementType.icon(): ImageVector = when (this) {
     ElementType.BATTERY_CHANGE          -> IcPumpBattery
     ElementType.CANNULA_CHANGE          -> IcCannulaChange
     ElementType.FILL                    -> IcPumpCartridge
+    ElementType.PATCH_CHANGE            -> IcPatchPump
     ElementType.SITE_ROTATION           -> IcSiteRotation
     ElementType.TEMP_BASAL              -> IcTbrHigh
     ElementType.EXTENDED_BOLUS          -> IcExtendedBolus
@@ -210,8 +210,7 @@ fun ElementType.label(): TextRef? = when (this) {
     ElementType.QUICK_WIZARD_MANAGEMENT -> CoreUiStrings.quickwizard_managemnt
     ElementType.FOOD_MANAGEMENT         -> CoreUiStrings.food_management
     ElementType.TREATMENT               -> CoreUiStrings.overview_treatment_label
-    ElementType.CGM_XDRIP               -> CoreUiStrings.cgm
-    ElementType.CGM_DEX                 -> CoreUiStrings.cgm
+    ElementType.CGM                     -> CoreUiStrings.cgm
     ElementType.CALIBRATION             -> CoreUiStrings.calibration
     ElementType.INSULIN_MANAGEMENT      -> CoreUiStrings.insulin_management
     ElementType.PROFILE_MANAGEMENT      -> CoreUiStrings.profile_management
@@ -225,6 +224,7 @@ fun ElementType.label(): TextRef? = when (this) {
     ElementType.BATTERY_CHANGE          -> CoreUiStrings.pump_battery_change
     ElementType.CANNULA_CHANGE          -> CoreUiStrings.careportal_pump_site_change
     ElementType.FILL                    -> CoreUiStrings.prime_fill
+    ElementType.PATCH_CHANGE            -> CoreUiStrings.patch_change
     ElementType.SITE_ROTATION           -> CoreUiStrings.site_rotation
     ElementType.TEMP_BASAL              -> CoreUiStrings.temp_basal
     ElementType.EXTENDED_BOLUS          -> CoreUiStrings.extended_bolus
@@ -271,8 +271,7 @@ fun ElementType.description(): TextRef? = when (this) {
     ElementType.SITE_ROTATION           -> CoreUiStrings.manage_site_rotation_desc
     ElementType.NOTE                    -> CoreUiStrings.treatment_note_desc
     ElementType.QUESTION                -> CoreUiStrings.treatment_question_desc
-    ElementType.CGM_XDRIP,
-    ElementType.CGM_DEX                 -> CoreUiStrings.treatment_cgm_desc
+    ElementType.CGM                     -> CoreUiStrings.treatment_cgm_desc
 
     ElementType.CALIBRATION             -> CoreUiStrings.treatment_calibration_desc
     ElementType.BG_CHECK                -> CoreUiStrings.treatment_bg_check_desc
@@ -282,6 +281,7 @@ fun ElementType.description(): TextRef? = when (this) {
     ElementType.BATTERY_CHANGE          -> CoreUiStrings.treatment_battery_change_desc
     ElementType.CANNULA_CHANGE          -> CoreUiStrings.treatment_cannula_change_desc
     ElementType.FILL                    -> CoreUiStrings.treatment_fill_desc
+    ElementType.PATCH_CHANGE            -> CoreUiStrings.treatment_patch_change_desc
     ElementType.TREATMENTS              -> CoreUiStrings.treatments_desc
     ElementType.STATISTICS              -> CoreUiStrings.statistics_desc
     ElementType.TDD_CYCLE_PATTERN       -> CoreUiStrings.tdd_cycle_pattern_desc

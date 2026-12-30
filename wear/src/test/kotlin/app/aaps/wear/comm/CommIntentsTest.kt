@@ -1,6 +1,5 @@
 package app.aaps.wear.comm
 
-import app.aaps.core.interfaces.rx.weardata.EventData
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,16 +24,6 @@ internal class CommIntentsTest {
         assertThat(intent.action).isEqualTo(DataLayerListenerServiceWear.INTENT_WEAR_TO_MOBILE)
         assertThat(intent.component?.className).isEqualTo(DataLayerListenerServiceWear::class.java.name)
         assertThat(intent.getStringExtra(DataLayerListenerServiceWear.KEY_ACTION_DATA)).isEqualTo("the-command")
-    }
-
-    @Test
-    fun `IntentWearToMobile serializes an EventData command`() {
-        val command = EventData.ActionPing(1_000L)
-
-        val intent = IntentWearToMobile(context, command)
-
-        assertThat(intent.action).isEqualTo(DataLayerListenerServiceWear.INTENT_WEAR_TO_MOBILE)
-        assertThat(intent.getStringExtra(DataLayerListenerServiceWear.KEY_ACTION_DATA)).isEqualTo(command.serialize())
     }
 
     @Test

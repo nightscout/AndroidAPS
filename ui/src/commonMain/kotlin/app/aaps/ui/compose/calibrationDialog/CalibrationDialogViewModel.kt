@@ -11,6 +11,8 @@ import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.calibration.AddEntryResult
+import app.aaps.core.interfaces.calibration.calibrationRange
+import app.aaps.core.interfaces.calibration.masterSourceCalibrates
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
@@ -19,10 +21,12 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.clientcontrol.failText
 import app.aaps.ui.UiStrings
@@ -65,7 +69,8 @@ class CalibrationDialogViewModel(
     private val rh: TextResolver,
     private val decimalFormatter: DecimalFormatter,
     private val batchExecutor: BatchExecutor,
-    private val config: Config
+    private val config: Config,
+    private val preferences: Preferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CalibrationDialogUiState())
@@ -92,16 +97,25 @@ class CalibrationDialogViewModel(
     private val _confirmation = MutableStateFlow<Confirmation?>(null)
     val confirmation: StateFlow<Confirmation?> = _confirmation.asStateFlow()
 
+    /** On a client: the master's BG source takes the calibration itself, as the master sent it. */
+    private val masterSourceCalibrates = preferences.masterSourceCalibrates(config)
+
     init {
         val units = profileUtil.units
-        val currentBg = profileUtil.fromMgdlToUnits(glucoseStatusProvider.glucoseStatusData?.glucose ?: 0.0)
+        // A source that calibrates itself (an Eversense, xDrip) would take its own reading as the finger stick with one
+        // tap on OK, and that is no calibration: the field starts empty there. For AAPS's own calibration the reading
+        // is a useful start. A client has no such source itself: the master's mode counts.
+        val selfCalibrating =
+            if (config.AAPSCLIENT) masterSourceCalibrates
+            else activePlugin.activeBgSource.calibrationMode == CalibrationMode.SOURCE
+        val currentBg = if (selfCalibrating) 0.0 else profileUtil.fromMgdlToUnits(glucoseStatusProvider.glucoseStatusData?.glucose ?: 0.0)
         val isMmol = units == GlucoseUnit.MMOL
 
         _uiState.update {
             CalibrationDialogUiState(
                 bg = currentBg,
                 units = units,
-                bgRange = if (isMmol) 2.0..30.0 else 36.0..500.0,
+                bgRange = calibrationRange(units, activePlugin.activeBgSource),
                 bgStep = if (isMmol) 0.1 else 1.0,
                 bgDecimalPlaces = if (isMmol) 1 else 0
             )
@@ -115,7 +129,10 @@ class CalibrationDialogViewModel(
 
     private fun refreshPreconditions() {
         viewModelScope.launch {
-            val result = activePlugin.activeCalibration.checkPreconditions()
+            // When the master's source takes the calibration, the master asks that source (its calibrationRefusal).
+            // The calibration plugin of this client is not asked: it can still be on from an earlier source, and it
+            // would refuse for reasons of its own (warm-up, no sensor pair) what the sensor takes.
+            val result = if (masterSourceCalibrates) AddEntryResult.Accepted else activePlugin.activeCalibration.checkPreconditions()
             _uiState.update { it.copy(preconditions = result) }
         }
     }

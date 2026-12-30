@@ -1,12 +1,12 @@
 package app.aaps.plugins.sync.nsclientV3.clientcontrol
 
+import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
-import app.aaps.core.interfaces.notifications.AapsNotification
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.protection.SecureEncrypt
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -25,6 +25,7 @@ import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.core.keys.interfaces.ClientRole
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringNonPreferenceKey
+import app.aaps.core.nssdk.exceptions.InvalidAccessTokenException
 import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.authorization.NSAuthSubject
 import app.aaps.core.nssdk.localmodel.clientcontrol.PairingPayload
@@ -59,6 +60,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 /**
@@ -104,6 +106,7 @@ class ClientControlUplinkIntegrationTest {
     private val syncedLocalChanges = MutableSharedFlow<NonPreferenceKey>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private lateinit var clientPairingRepository: ClientPairingRepository
     private lateinit var clientControlPublisher: ClientControlPublisher
+    private val clientTokenNotice = mock<ClientTokenNotice>()
     private lateinit var preferencesClientPublisher: PreferencesClientPublisher
 
     // -- master side --
@@ -114,7 +117,7 @@ class ClientControlUplinkIntegrationTest {
     @Mock private lateinit var runningConfigurationPublisher: RunningConfigurationPublisher
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var masterActionExecutor: MasterActionExecutor
-    @Mock private lateinit var notificationManager: NotificationManager
+    @Mock private lateinit var alerts: Alerts
     private val rh = generatedTextResolver("sync" to SyncStringsValues::textOf)
     @Mock private lateinit var masterConfig: Config
     @Mock private lateinit var bolusProgressData: BolusProgressData
@@ -146,6 +149,9 @@ class ClientControlUplinkIntegrationTest {
 
     /** Uploads fail like a wrong address does, with no answer at all. */
     private var uploadsFail = false
+
+    /** Nightscout refuses the uploads: an answer with 403, or the exception for a token it does not accept. */
+    private var uploadsRefused: (() -> CreateUpdateResponse)? = null
 
     @BeforeEach
     fun setUp() = runBlocking {
@@ -186,6 +192,7 @@ class ClientControlUplinkIntegrationTest {
         whenever(nsClientV3Plugin.masterReachable).thenReturn(MutableStateFlow(true))
         whenever(nsAndroidClient.updateSettings(any<String>(), any<JsonObject>())).thenAnswer {
             if (uploadsFail) throw IllegalStateException("Unable to resolve host \"api\"")
+            uploadsRefused?.let { answer -> return@thenAnswer answer() }
             val id = it.getArgument<String>(0)
             // The master now writes two-step ACK docs through this same NS bridge; ignore them here so
             // the capture reflects only the client's command publish (the uplink under test).
@@ -198,8 +205,8 @@ class ClientControlUplinkIntegrationTest {
 
         // ---------- real components ----------
         clientPairingRepository = ClientPairingRepository(clientPrefs, secureEncrypt, aapsLogger)
-        clientControlPublisher = ClientControlPublisher(clientPairingRepository, { nsClientV3Plugin }, nsClientRepository, dateUtil, aapsLogger)
-        whenever(notificationManager.notifications).thenReturn(MutableStateFlow(emptyList<AapsNotification>()))
+        clientControlPublisher = ClientControlPublisher(clientPairingRepository, { nsClientV3Plugin }, nsClientRepository, dateUtil, aapsLogger, clientTokenNotice)
+        whenever(alerts.active).thenReturn(MutableStateFlow(emptyList<Alert>()))
         whenever(bolusProgressData.state).thenReturn(MutableStateFlow<BolusProgressState?>(null))
         clientScope = CoroutineScope(Dispatchers.Unconfined)
         val clientControlRoundTrip =
@@ -210,7 +217,7 @@ class ClientControlUplinkIntegrationTest {
                 nsClientRepository,
                 clientConfig,
                 dateUtil,
-                notificationManager,
+                alerts,
                 rh,
                 bolusProgressData,
                 aapsLogger,
@@ -223,7 +230,7 @@ class ClientControlUplinkIntegrationTest {
         masterScope = CoroutineScope(Dispatchers.Unconfined)
         masterReceiver = ClientControlReceiver(
             masterAuthorizedRepository, { nsClientV3Plugin }, nsClientRepository, sceneAutomationApi,
-            offerPublisher, masterPrefs, dateUtil, uel, runningConfigurationPublisher, persistenceLayer, masterActionExecutor, notificationManager, masterConfig, bolusProgressData, commandQueue, rh, aapsLogger,
+            offerPublisher, masterPrefs, dateUtil, uel, runningConfigurationPublisher, persistenceLayer, masterActionExecutor, { alerts }, masterConfig, bolusProgressData, commandQueue, rh, aapsLogger,
             masterScope, clientTokens, mock<MasterSigningKey>(), mock()
         )
         clientKeyExchange = ClientKeyExchange(clientPairingRepository, { clientControlRoundTrip }, clientPrefs, nsClientRepository, aapsLogger)
@@ -328,7 +335,9 @@ class ClientControlUplinkIntegrationTest {
             .thenReturn(ClientTokens.Result.Ok(NSAuthSubject(id = "s1", name = "aaps-phone", roles = listOf(ClientTokens.ROLE_NAME), accessToken = "aapsphone-0123456789abcdef")))
 
         uploadsFail = true
-        assertThat(clientControlPublisher.publishHello()).isInstanceOf(ClientControlSendResult.PublishFailed::class.java)
+        val failed = clientControlPublisher.publishHello()
+        assertThat((failed as ClientControlSendResult.PublishFailed).tokenRefused).isFalse()
+        verifyNoInteractions(clientTokenNotice)
         assertThat(clientPairingRepository.needsKeyExchange(now)).isTrue()
 
         uploadsFail = false
@@ -338,6 +347,29 @@ class ClientControlUplinkIntegrationTest {
         clientKeyExchange.onKeyDoc(bridgeDoc!!)
         // Both phones now hold the secret of the second exchange.
         assertThat(clientPairingRepository.verificationSecrets().first()).isEqualTo(masterAuthorizedRepository.secretLookup(clientId())!!.pendingSecretBytes)
+    }
+
+    /** The result says that it is the token, and the user gets the card. */
+    @Test
+    fun aHelloThatTheTokenMayNotWriteIsReportedAsRefused() = runTest {
+        uploadsRefused = { CreateUpdateResponse(response = 403, identifier = null, errorResponse = "Missing permission api:settings:create") }
+
+        assertThat(clientControlPublisher.publishHello()).isEqualTo(ClientControlSendResult.PublishFailed("HTTP 403", tokenRefused = true))
+        verify(clientTokenNotice).accepted(mayWrite = false)
+    }
+
+    @Test
+    fun aHelloWithADeletedTokenIsReportedAsRefused() = runTest {
+        uploadsRefused = { throw InvalidAccessTokenException("Invalid access token") }
+
+        assertThat(clientControlPublisher.publishHello()).isEqualTo(ClientControlSendResult.PublishFailed("Invalid access token", tokenRefused = true))
+        verify(clientTokenNotice).refused()
+    }
+
+    @Test
+    fun aHelloThatWasWrittenRemovesTheCard() = runTest {
+        assertThat(clientControlPublisher.publishHello()).isEqualTo(ClientControlSendResult.Success)
+        verify(clientTokenNotice).accepted(mayWrite = true)
     }
 
     private fun clientId(): String = clientStrings[StringNonKey.NsClientControlClientId.key] ?: error("not paired")

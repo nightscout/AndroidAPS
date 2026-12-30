@@ -7,6 +7,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * Which phase may change the right edge of the graph window, and how a live run moves the window on.
@@ -83,7 +84,7 @@ class GraphWindowTest {
     /** Local hours: +05:30 does not line up with the UTC hour. */
     @Test
     fun `the live window ends at the next full local hour`() {
-        val zone = TimeZone.of("Asia/Kolkata") // 11:25 UTC is 16:55 there
+        val zone = TimeZoneContext.System.get("Asia/Kolkata") // 11:25 UTC is 16:55 there
         assertEquals(Instant.parse("2026-11-18T11:30:00Z").toEpochMilliseconds() + 100_000, liveGraphWindowEnd(now, zone))
     }
 

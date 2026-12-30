@@ -17,8 +17,12 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileUtil
+import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.core.keys.StringNonKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +64,8 @@ internal class CalibrationDialogViewModelTest {
     @Mock private lateinit var batchExecutor: BatchExecutor
     @Mock private lateinit var config: Config
     @Mock private lateinit var calibration: Calibration
+    @Mock private lateinit var bgSource: BgSource
+    @Mock private lateinit var preferences: Preferences
 
     private lateinit var dispatcher: TestDispatcher
     private lateinit var sut: CalibrationDialogViewModel
@@ -76,11 +82,17 @@ internal class CalibrationDialogViewModelTest {
         whenever(persistenceLayer.observeChanges(TE::class)).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeChanges(CAL::class)).thenReturn(emptyFlow())
         whenever(activePlugin.activeCalibration).thenReturn(calibration)
+        whenever(activePlugin.activeBgSource).thenReturn(bgSource)
+        whenever(bgSource.calibrationMode).thenReturn(CalibrationMode.AAPS)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn("")
         runBlocking { whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Accepted) }
-        sut = CalibrationDialogViewModel(
-            profileUtil, glucoseStatusProvider, activePlugin, persistenceLayer, dateUtil, generatedTextResolver(), decimalFormatter, batchExecutor, config
-        )
+        sut = newViewModel()
     }
+
+    private fun newViewModel() = CalibrationDialogViewModel(
+        profileUtil, glucoseStatusProvider, activePlugin, persistenceLayer, dateUtil, generatedTextResolver(), decimalFormatter, batchExecutor, config,
+        preferences
+    )
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
@@ -89,6 +101,92 @@ internal class CalibrationDialogViewModelTest {
     fun `no action when bg is zero`() {
         assertThat(sut.uiState.value.bg).isEqualTo(0.0)
         assertThat(sut.hasAction()).isFalse()
+    }
+
+    @Test
+    fun `the field starts with the sensor reading for the AAPS calibration`() {
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+
+        assertThat(newViewModel().uiState.value.bg).isEqualTo(123.0)
+    }
+
+    @Test
+    fun `the field starts empty when the source calibrates itself`() {
+        // One tap on OK would send the sensor its own reading as a finger stick
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+        whenever(bgSource.calibrationMode).thenReturn(CalibrationMode.SOURCE)
+
+        val viewModel = newViewModel()
+
+        assertThat(viewModel.uiState.value.bg).isEqualTo(0.0)
+        assertThat(viewModel.hasAction()).isFalse()
+    }
+
+    @Test
+    fun `on a client the field starts empty when the master's source calibrates itself`() {
+        // The client's own source is Nightscout, which does not calibrate. The master's mode counts.
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.SOURCE.name)
+
+        val viewModel = newViewModel()
+
+        assertThat(viewModel.uiState.value.bg).isEqualTo(0.0)
+        assertThat(viewModel.hasAction()).isFalse()
+    }
+
+    /**
+     * The client's Linear plugin can still be on from an earlier source of the master. It would refuse for reasons of
+     * its own what the master's sensor takes, and the master asks its sensor anyway.
+     */
+    @Test
+    fun `on a client its own calibration plugin is not asked when the master's source calibrates itself`() = runTest(dispatcher) {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.SOURCE.name)
+        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSensorPair)
+
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.preconditions).isEqualTo(AddEntryResult.Accepted)
+    }
+
+    @Test
+    fun `on a client its calibration plugin decides when the master calibrates in AAPS`() = runTest(dispatcher) {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.AAPS.name)
+        whenever(calibration.checkPreconditions()).thenReturn(AddEntryResult.Rejected.NoSensorPair)
+
+        val viewModel = newViewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.preconditions).isEqualTo(AddEntryResult.Rejected.NoSensorPair)
+    }
+
+    @Test
+    fun `on a client the field starts with the reading when the master calibrates in AAPS`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        whenever(profileUtil.fromMgdlToUnits(any(), any())).thenReturn(123.0)
+        whenever(preferences.get(StringNonKey.MasterCalibrationMode)).thenReturn(CalibrationMode.AAPS.name)
+
+        assertThat(newViewModel().uiState.value.bg).isEqualTo(123.0)
+    }
+
+    @Test
+    fun `the dialog offers only what a self-calibrating source takes`() {
+        whenever(bgSource.calibrationMode).thenReturn(CalibrationMode.SOURCE)
+        whenever(bgSource.calibrationRangeMgdl).thenReturn(40.0..400.0)
+
+        assertThat(newViewModel().uiState.value.bgRange).isEqualTo(40.0..400.0)
+
+        // In mmol/L rounded to the step: 2.2 mmol/L is 39.6 mg/dL, which the source rounds to 40
+        whenever(profileUtil.units).thenReturn(GlucoseUnit.MMOL)
+        assertThat(newViewModel().uiState.value.bgRange).isEqualTo(2.2..22.2)
+    }
+
+    @Test
+    fun `the full range when the source takes every value`() {
+        assertThat(newViewModel().uiState.value.bgRange).isEqualTo(36.0..500.0)
     }
 
     @Test

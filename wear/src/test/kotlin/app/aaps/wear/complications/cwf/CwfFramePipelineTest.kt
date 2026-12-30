@@ -197,7 +197,7 @@ internal class CwfFramePipelineTest {
             }
         }
 
-        runCatching { compose(target) }
+        val _ = runCatching { compose(target) }
 
         assertThat(target.calls).contains("clearInstant")
         assertThat(target.calls).contains("clearSeconds")

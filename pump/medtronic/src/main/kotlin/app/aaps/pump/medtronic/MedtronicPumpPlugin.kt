@@ -10,6 +10,8 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -115,6 +117,9 @@ import java.util.Locale
 import kotlin.math.abs
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
+/** The name of this driver in the user log. */
+internal val MedtronicLogSource = DriverLogSource("Medtronic")
+
 /**
  * Created by andy on 23.04.18.
  *
@@ -181,6 +186,8 @@ class MedtronicPumpPlugin(
     pumpDriverConfigurationInternal = MedtronicPumpDriverConfiguration(),
     notificationManager = notificationManager
 ), Pump, RileyLinkPumpDevice, PumpSyncEntriesCreator {
+
+    override val logSources: List<LogSource> = listOf(MedtronicLogSource)
 
     private var rileyLinkMedtronicService: RileyLinkMedtronicService? = null
     private var scope: CoroutineScope? = null
@@ -728,7 +735,7 @@ class MedtronicPumpPlugin(
                     // LOG.debug("MedtronicPumpPlugin::deliverBolus - Delivery Canceled after Bolus started.");
                     Thread {
                         SystemClock.sleep(2000)
-                        uiInteraction.runAlarm(rh.gs(R.string.medtronic_cmd_cancel_bolus_not_supported), rh.gs(app.aaps.core.ui.R.string.warning), AlarmSound.BOLUS_ERROR)
+                        uiInteraction.runAlarm("medtronic-cancel-bolus", rh.gs(R.string.medtronic_cmd_cancel_bolus_not_supported), rh.gs(app.aaps.core.ui.R.string.warning), AlarmSound.BOLUS_ERROR)
                     }.start()
                 }
                 val now = System.currentTimeMillis()

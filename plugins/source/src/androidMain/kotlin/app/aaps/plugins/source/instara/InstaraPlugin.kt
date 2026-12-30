@@ -11,7 +11,8 @@ import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -23,6 +24,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -33,6 +35,9 @@ import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.utils.receivers.DataInbox
 import app.aaps.core.utils.receivers.Inbox
 import app.aaps.plugins.source.AbstractBgSourcePlugin
+import app.aaps.plugins.source.cgmapps.CgmAppCatalog
+import app.aaps.plugins.source.cgmapps.CgmApps
+import app.aaps.plugins.source.cgmapps.calibrationMode
 import app.aaps.plugins.source.compose.BgSourceComposeContent
 import app.aaps.plugins.source.processAll
 import dev.zacsweers.metro.AppScope
@@ -50,6 +55,9 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/** The name of this source in the user log. */
+internal val InstaraLogSource = DriverLogSource("Instara")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(540)
 @SingleIn(AppScope::class)
@@ -60,7 +68,8 @@ class InstaraPlugin(
     aapsLogger: AAPSLogger,
     preferences: Preferences,
     config: Config,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val cgmAppCatalog: CgmAppCatalog
 ) : AbstractBgSourcePlugin(
     PluginDescription()
         .mainType(PluginType.BGSOURCE)
@@ -77,6 +86,15 @@ class InstaraPlugin(
     ownPreferences = InstaraBooleanKey.entries + InstaraStringKey.entries,
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(InstaraLogSource)
+
+    override val appPackages: List<String>
+        get() = cgmAppCatalog.apps.packagesOf(CgmApps.INSTARA)
+
+    /** The Instara sensor needs no calibration and the app takes none: AAPS's calibration plugin may. */
+    override val calibrationMode: CalibrationMode
+        get() = cgmAppCatalog.firstInstalled(CgmApps.INSTARA).calibrationMode()
 
     private fun appContext(): Context = context
 
@@ -364,7 +382,7 @@ class InstaraPlugin(
                 }
 
                 // Upstream changed this to suspend; call directly and catch exceptions.
-                persistenceLayer.insertCgmSourceData(Sources.Instara, glucoseValues, emptyList(), sensorStartTime)
+                persistenceLayer.insertCgmSourceData(InstaraLogSource, glucoseValues, emptyList(), sensorStartTime)
 
                 // Persist latest-device-only meta JSON if we saw a valid mark seed.
                 if (latestDevicePrefix != null && latestDeviceStartWithMark != null && latestDeviceMark != null) {
