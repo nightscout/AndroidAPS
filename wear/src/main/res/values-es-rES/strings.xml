@@ -324,9 +324,9 @@
     <string name="contacting_master">Contactando con el máster…</string>
     <string name="waiting_for_phone">Esperando al teléfono…</string>
     <string name="contacting_master_unknown">Estado desconocido — comprueba el teléfono</string>
-    <string name="phone_no_answer">El teléfono no respondió. No se ha hecho nada. Comprueba la conexión con el teléfono.</string>
-    <string name="phone_send_failed_request">Sin conexión con el teléfono. No se ha hecho nada.</string>
-    <string name="phone_send_failed_confirm">No se ha enviado al teléfono. Comprueba el teléfono antes de volver a intentarlo.</string>
+    <string name="phone_no_answer">El teléfono no ha respondido. No se ha realizado ninguna acción. Compruebe la conexión con el teléfono</string>
+    <string name="phone_send_failed_request">Sin conexión con el teléfono. No se ha realizado ninguna acción</string>
+    <string name="phone_send_failed_confirm">No enviado al teléfono. Compruebe el teléfono antes de volver a intentarlo</string>
     <string name="tile_settings">Ajustes de tarjetas</string>
     <string name="loop_status_error">Error al cargar el estado del lazo</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>
