@@ -114,6 +114,39 @@ class PodEmulator(
     }
 
     /**
+     * The pod stops with a fault and starts its counters again: it reports 0 pulses given, 0 minutes, and 0 as the number
+     * of the last programming command. [EmulatedPodState.deliveredBoluses] keeps what the pod really gave.
+     *
+     * As in a public fault report of a real Dash pod (nightscout/Trio#1259): fault 0x10 with fault minute 0. 13 seconds
+     * before, that pod reported 61.95 U and minute 1334. It gave no bolus at that time. LoopKit/pod#32 describes more of
+     * these faults, with minutes from 0 to 6.
+     *
+     * UNVERIFIED: a reset during a bolus, and that the minutes count on from 0 after the reset. For an Omnipod 5 pod all of
+     * it is UNVERIFIED: LoopKit/pod#32 describes fault 0x34 with fault minute 0xffff, and fault 0x22 with fault minute 0 and
+     * 0x7ff bolus pulses left, but has no bytes of them.
+     *
+     * Returns false for a pod that does not run.
+     */
+    fun resetWithFault(alarmType: Int = ALARM_RESET, faultMinute: Int = 0, bolusPulsesLeft: Int = 0): Boolean = lock.withLock {
+        settle()
+        val s = state
+        if (!s.running) return@withLock false
+        fault(alarmType, now())
+        s.podStatusAtAlarm = s.podStatusAtAlarm or RESET_AT_ALARM
+        s.alarmMinutes = faultMinute
+        s.activatedAt = now()
+        s.totalPulses = 0
+        s.lastProgrammingSequence = 0
+        s.bolusPulsesNotDelivered = bolusPulsesLeft
+        s.activeAlerts = 0
+        s.alertMinutes.fill(0)
+        s.alertFiresAt.fill(0)
+        s.alertEndsAt.fill(0)
+        s.lowReservoirPulses = null
+        true
+    }
+
+    /**
      * The next pairing ends as done for the controller, but its key never gives a session. Seen on 2026-11-16 on a real
      * Omnipod 5 pod (firmware 9.0.4): the pairing ended as done, no session came up in that try or in a later one, and
      * the same pod then took a new pairing and worked.
@@ -1002,6 +1035,7 @@ class PodEmulator(
         private const val DELIVERY_BOLUS_AND_TEMP_BASAL = 0x06
 
         // `AlarmType`, `AlertType` and `NakErrorType` in the driver.
+        private const val ALARM_RESET = 0x10
         private const val ALARM_OCCLUDED = 0x14
         private const val ALARM_EMPTY_RESERVOIR = 0x18
         private const val ALARM_PUMP_EXPIRED = 0x1c
@@ -1051,6 +1085,9 @@ class PodEmulator(
 
         // See [alarmStatus].
         private const val BOLUS_AT_ALARM = 0x10
+
+        /** This bit was set in the answer of the real Dash pod of [resetWithFault]. */
+        private const val RESET_AT_ALARM = 0x80
         private const val ALARM_STATUS_END = 0xcb07
         private const val ALARM_STATUS_END_SWAPPED = 0x07cb
 

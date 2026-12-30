@@ -536,6 +536,34 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `a pod that resets with a fault answers as a real Dash pod`() {
+        // The status bytes of a public fault report (nightscout/Trio#1259). The last 2 bytes differ for each pod.
+        activate()
+        emulator.state.reservoirPulses = 2000
+        emulator.state.activatedAt = clock - 1334 * MINUTE
+        assertTrue(emulator.resetWithFault())
+
+        val answer = send(statusCommand()) as AlarmStatusResponse
+
+        assertEquals("0216020d00000000000010000003ff00000000880000", answer.encoded.copyOf(22).toHexString())
+    }
+
+    @Test
+    fun `a reset during a bolus hides the bolus and the emulator still knows what the pod gave`() {
+        activate()
+        send(bolus(2.0))
+        clock += 20_000
+        assertTrue(emulator.resetWithFault(alarmType = 0x22, bolusPulsesLeft = 0x7ff))
+
+        val answer = send(statusCommand()) as AlarmStatusResponse
+
+        assertEquals(0, answer.totalPulsesDelivered.toInt())
+        assertEquals(0, answer.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(0x7ff, answer.bolusPulsesRemaining.toInt())
+        assertEquals(0.5, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
+    }
+
+    @Test
     fun `an empty reservoir is a pod fault`() {
         activate()
         assertTrue(emulator.raise(EmulatedAlarm.EMPTY_RESERVOIR))
