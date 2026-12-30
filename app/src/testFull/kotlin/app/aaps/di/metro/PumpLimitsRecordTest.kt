@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.database.persistence.converters.toDb
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.TestTubedPump
@@ -196,7 +197,7 @@ class PumpLimitsRecordTest {
 
         /** What each driver takes its pump for until it knows better. */
         val FIRST_MODELS: Map<String?, PumpModel> = mapOf(
-            "CarelevoPumpPlugin" to PumpType.CAREMEDI_CARELEVO,
+            "CarelevoPumpPlugin" to CarelevoPumpModel,
             "ComboV2Plugin" to PumpType.ACCU_CHEK_COMBO,
             "DanaRKoreanPlugin" to PumpType.DANA_R_KOREAN,
             "DanaRPlugin" to PumpType.DANA_R,

@@ -1,7 +1,6 @@
 package app.aaps.pump.carelevo
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.pump.carelevo.domain.model.infusion.CarelevoBasalInfusionInfoDomainModel
 import app.aaps.pump.carelevo.domain.model.infusion.CarelevoBasalSegmentInfusionInfoDomainModel
 import app.aaps.pump.carelevo.domain.model.infusion.CarelevoInfusionInfoDomainModel
@@ -15,7 +14,7 @@ class CarelevoPumpPluginTest : CarelevoPumpPluginTestBase() {
 
     @Test
     fun `model should return CARELEVO`() {
-        assertThat(plugin.model()).isEqualTo(PumpType.CAREMEDI_CARELEVO)
+        assertThat(plugin.model()).isEqualTo(CarelevoPumpModel)
     }
 
     @Test

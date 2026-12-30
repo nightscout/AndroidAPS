@@ -2,9 +2,8 @@ package app.aaps.pump.carelevo
 
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
@@ -102,9 +101,6 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
-/** The name of this driver in the user log. */
-internal val CarelevoLogSource = DriverLogSource("Carelevo")
-
 // Registered as a pump plugin in CarelevoRegistration, which each platform includes once it has the Carelevo ports.
 @SingleIn(AppScope::class)
 @Inject
@@ -160,8 +156,7 @@ class CarelevoPumpPlugin(
     /** Where the plugin collects its streams. A test sets an unconfined dispatcher. */
     internal var dispatcher: CoroutineDispatcher = aapsIoDispatcher
 
-    private var _pumpType: PumpType = PumpType.CAREMEDI_CARELEVO
-    private val _pumpDescription = PumpDescription().fillFor(_pumpType)
+    private val _pumpDescription = PumpDescription().fillFor(CarelevoPumpModel)
 
     private var scope: CoroutineScope? = null
 
@@ -766,9 +761,7 @@ class CarelevoPumpPlugin(
         )
     }
 
-    override fun model(): PumpType {
-        return PumpType.CAREMEDI_CARELEVO
-    }
+    override fun model(): PumpModel = CarelevoPumpModel
 
     override fun serialNumber(): String {
         return carelevoPatch.patchInfo.latest?.manufactureNumber ?: ""

@@ -272,8 +272,9 @@ named there. Each line goes when its driver meets it.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Equil, the pump in D13:** added on 2026-12-30. The pumps of the other drivers are still in the
-  shared `PumpType`. Each moves to its driver, with its values unchanged: `pump-limits.txt` in `:app` records them.
+- **Every driver but Equil and Carelevo, the pump in D13:** added on 2026-12-30. The pumps of the other drivers are
+  still in the shared `PumpType`. Each moves to its driver, with its values unchanged: `pump-limits.txt` in `:app`
+  records them.
 - **Every driver but Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
   2026-12-11, after a real Diaconn G8 stayed connected after its unpair and could not be found again. The other drivers
   are checked against them when they move next.
