@@ -104,6 +104,22 @@ class FoodBackupMathTest {
     }
 
     @Test
+    fun `favorite dishes and meals are in the backup, and a restore only adds the mark`() {
+        val book = FoodBook(recipes = listOf(toast.copy(favorite = true), breakfast.copy(favorite = true)))
+        val backup = assertNotNull(FoodBackupMath.decode(FoodBackupMath.encode(listOf(bread, yogurt), book, now = 5000)))
+        assertEquals(listOf(true, true), backup.recipes.map { it.favorite })
+
+        // Here: the toast is already there, without a star, under another id. Breakfast is new.
+        val here = FoodBook(recipes = listOf(toast.copy(id = "dish-here")))
+        val merge = FoodBackupMath.merge(backup, listOf(bread, yogurt), here)
+        assertEquals(listOf("dish-here"), merge.favoriteRecipes)
+        assertEquals(listOf(true), merge.recipes.map { it.favorite })
+
+        // A dish that is already a favorite here is not listed again.
+        assertEquals(emptyList(), FoodBackupMath.merge(backup, listOf(bread, yogurt), FoodBook(recipes = listOf(toast.copy(favorite = true)))).favoriteRecipes)
+    }
+
+    @Test
     fun `a food that is not a favorite writes no field, as in a file made before favorites`() {
         val text = FoodBackupMath.encode(listOf(bread), FoodBook(), now = 5000)
 

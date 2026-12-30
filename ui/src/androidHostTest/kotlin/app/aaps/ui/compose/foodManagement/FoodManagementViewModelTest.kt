@@ -1597,9 +1597,43 @@ internal class FoodManagementViewModelTest {
 
         // Without a favorite the filter would hide every food: it is switched off.
         vm.toggleFavorite(bread)
-        assertThat(vm.uiState.value.favoritesOnly).isFalse()
+        assertThat(vm.uiState.value.favoritesOnly).isEmpty()
         runUntil { foods.value.size == 2 }
         assertThat(foods.value).hasSize(2)
+    }
+
+    @Test
+    fun `a dish has its own star, the dish list has its own favorite filter, and a change of the dish keeps the star`() {
+        val toast = Recipe("d1", "Toast", RecipeKind.DISH, listOf(RecipeItem("Nutella", 15.0, "g", foodId = 5)))
+        val soup = Recipe("d2", "Soup", RecipeKind.DISH, listOf(RecipeItem("Nutella", 30.0, "g", foodId = 5)))
+        val (vm, book) = barcodeScreen(emptyList(), nutella)
+        runBlocking { book.saveRecipe(toast); book.saveRecipe(soup) }
+        val dishes = shown(vm.filteredRecipes)
+        runUntil { vm.uiState.value.recipes.size == 2 }
+
+        vm.toggleFavorite(toast)
+        runUntil { book.book.value.recipes.any { it.favorite } }
+        assertThat(book.book.value.recipes.filter { it.favorite }.map { it.id }).containsExactly("d1")
+
+        // The star of the top bar is shown on the dishes, not on the foods that have no favorite.
+        assertThat(vm.uiState.value.showFavoritesFilter).isFalse()
+        vm.selectTab(FoodTab.DISHES)
+        assertThat(vm.uiState.value.showFavoritesFilter).isTrue()
+        vm.setFavoritesOnly(true)
+        assertThat(vm.uiState.value.favoritesOnly).containsExactly(FoodTab.DISHES)
+        runUntil { dishes.value.size == 1 }
+        assertThat(dishes.value.map { it.name }).containsExactly("Toast")
+
+        // The editor saves from an older copy of the dish: the star stays.
+        runBlocking { book.saveRecipe(toast.copy(name = "Toast 2")) }
+        assertThat(book.book.value.recipes.single { it.id == "d1" }.favorite).isTrue()
+
+        // The last favorite dish goes: the filter goes with it, the whole list comes back.
+        vm.toggleFavorite(toast)
+        assertThat(vm.uiState.value.favoritesOnly).isEmpty()
+        runUntil { dishes.value.size == 2 }
+        runUntil { book.book.value.recipes.none { it.favorite } }
+        assertThat(book.book.value.recipes.none { it.favorite }).isTrue()
     }
 
     @Test

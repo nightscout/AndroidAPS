@@ -98,6 +98,8 @@ data class Recipe(
     /** The category and subcategory of a dish, as for a food, to filter the dish list. Not used for meals. */
     val category: String? = null,
     val subCategory: String? = null,
+    /** Added later: true when the user marked the dish or meal with a star. An older file reads as "not a favorite". */
+    val favorite: Boolean = false,
 )
 
 /**

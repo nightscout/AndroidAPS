@@ -122,6 +122,8 @@ data class BackupMerge(
     val foodNotes: List<FoodNote> = emptyList(),
     /** The foods of this phone that the backup marks as favorite and that are not marked yet. */
     val favorites: List<Long> = emptyList(),
+    /** The dishes and meals already on this phone that the backup marks as favorite and that are not marked yet. */
+    val favoriteRecipes: List<String> = emptyList(),
 )
 
 /**
@@ -311,7 +313,10 @@ internal object FoodBackupMath {
             .distinctBy { it.foodId }
         // A favorite is only added: a restore never removes the mark of a food of this phone.
         val favorites = backup.favorites.mapNotNull { foodIds[it] }.filter { it !in book.favorites }.distinct()
-        return BackupMerge(recipes, meals, offLinks, photos, foodNotes, favorites)
+        // The same for a dish or meal already here. A new one comes with its star in [recipes].
+        val notMarked = book.recipes.filterNot { it.favorite }.map { it.id }.toSet()
+        val favoriteRecipes = backup.recipes.filter { it.favorite }.mapNotNull { recipeIds[it.id] }.filter { it in notMarked }.distinct()
+        return BackupMerge(recipes, meals, offLinks, photos, foodNotes, favorites, favoriteRecipes)
     }
 
     /**
