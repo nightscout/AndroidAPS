@@ -1,9 +1,9 @@
 package app.aaps.pump.omnipod.common.util
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.profile.Profile.ProfileValue
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
+import app.aaps.shared.tests.TestPatchPump
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
@@ -23,7 +23,7 @@ class ProfileToBasalProgramTest {
             )
         )
 
-        val basalProgram: BasalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
+        val basalProgram: BasalProgram = mapProfileToBasalProgram(profile, TestPatchPump)
         val entries: List<BasalProgram.Segment> = basalProgram.segments
         assertThat(entries).hasSize(3)
         val entry1: BasalProgram.Segment = entries[0]
@@ -46,7 +46,7 @@ class ProfileToBasalProgramTest {
         whenever(profile.getBasalValues()).thenReturn(emptyArray())
 
         val exception = assertFailsWith<IllegalArgumentException> {
-            mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
+            mapProfileToBasalProgram(profile, TestPatchPump)
         }
         assertThat(exception.message).isEqualTo("Basal values should contain values")
     }
@@ -59,7 +59,7 @@ class ProfileToBasalProgramTest {
         )
 
         val exception = assertFailsWith<IllegalArgumentException> {
-            mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
+            mapProfileToBasalProgram(profile, TestPatchPump)
         }
         assertThat(exception.message).isEqualTo("First basal segment start time should be 0")
     }
@@ -75,7 +75,7 @@ class ProfileToBasalProgramTest {
         )
 
         val exception = assertFailsWith<IllegalArgumentException> {
-            mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
+            mapProfileToBasalProgram(profile, TestPatchPump)
         }
         assertThat(exception.message).isEqualTo("Basal segment start time can not be greater than 86400")
     }
@@ -88,7 +88,7 @@ class ProfileToBasalProgramTest {
         )
 
         val exception = assertFailsWith<IllegalArgumentException> {
-            mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
+            mapProfileToBasalProgram(profile, TestPatchPump)
         }
         assertThat(exception.message).isEqualTo("Basal segment start time can not be less than 0")
     }
@@ -102,7 +102,7 @@ class ProfileToBasalProgramTest {
             )
         )
 
-        val basalProgram: BasalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
+        val basalProgram: BasalProgram = mapProfileToBasalProgram(profile, TestPatchPump)
         val basalProgramElement: BasalProgram.Segment = basalProgram.segments[0]
         assertThat(basalProgramElement.basalRateInHundredthUnitsPerHour).isEqualTo(5)
     }
@@ -112,7 +112,7 @@ class ProfileToBasalProgramTest {
         val profile: Profile = mock()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(ProfileValue(0, 0.5), ProfileValue(1800, 1.0), ProfileValue(7200, 0.42)))
 
-        val hourly = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH).hourlyRates()
+        val hourly = mapProfileToBasalProgram(profile, TestPatchPump).hourlyRates()
 
         assertThat(hourly).hasSize(24)
         assertThat(hourly[0]).isEqualTo(0.75)

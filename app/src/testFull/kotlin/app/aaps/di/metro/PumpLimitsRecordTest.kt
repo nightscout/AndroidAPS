@@ -14,6 +14,7 @@ import app.aaps.database.persistence.converters.toDb
 import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.diaconn.DiaconnG8PumpModel
 import app.aaps.pump.equil.EquilPumpModel
+import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
 import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
@@ -211,7 +212,7 @@ class PumpLimitsRecordTest {
             "MedtronicPumpPlugin" to PumpType.MEDTRONIC_522_722,
             "MedtrumPlugin" to PumpType.MEDTRUM_UNTESTED,
             "O5PumpPlugin" to PumpType.OMNIPOD_5,
-            "OmnipodDashPumpPlugin" to PumpType.OMNIPOD_DASH,
+            "OmnipodDashPumpPlugin" to OmnipodDashPumpModel,
             "OmnipodErosPumpPlugin" to PumpType.OMNIPOD_EROS,
             "VirtualPumpPlugin" to PumpType.GENERIC_AAPS
         )
