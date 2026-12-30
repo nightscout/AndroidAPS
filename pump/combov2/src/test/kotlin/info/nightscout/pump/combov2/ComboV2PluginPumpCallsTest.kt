@@ -14,6 +14,7 @@ import info.nightscout.comboctl.main.BasalProfile
 import info.nightscout.comboctl.main.Pump
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -174,6 +175,39 @@ class ComboV2PluginPumpCallsTest {
         plugin.setDriverState(ComboV2Plugin.DriverState.Ready)
 
         verify(notificationManager).dismiss(NotificationId.PUMP_SUSPENDED)
+    }
+
+    private fun loseTheIdleLink() {
+        whenever(pump.stateFlow).thenReturn(MutableStateFlow(Pump.State.Error(message = "Packet receiver failed asynchronously")))
+        plugin.setDriverState(ComboV2Plugin.DriverState.Ready)
+        plugin.setDriverState(ComboV2Plugin.DriverState.Error)
+    }
+
+    /**
+     * The pump closes the link when somebody presses a button on it. The queue had nothing to send then and does not call
+     * disconnect() without a link, so the driver refused each connect until the connection timeout of the queue.
+     */
+    @Test
+    fun aConnectAfterALostIdleLinkCleansUpTheOldConnection() {
+        loseTheIdleLink()
+
+        plugin.connect("test")
+
+        verifyBlocking(pump) { disconnect() }
+        assertThat(plugin.pump).isNull()
+        assertThat(plugin.driverStateFlow.value).isEqualTo(ComboV2Plugin.DriverState.Disconnected)
+    }
+
+    /** A failed connection attempt cleans up in its own job. The queue must not wait for that job, it could wait for ever. */
+    @Test
+    fun aConnectLeavesAFailedConnectionToItsOwnJob() {
+        loseTheIdleLink()
+        plugin.connectionSetupJob = Job()
+
+        plugin.connect("test")
+
+        verifyBlocking(pump, never()) { disconnect() }
+        assertThat(plugin.driverStateFlow.value).isEqualTo(ComboV2Plugin.DriverState.Error)
     }
 
     private companion object {

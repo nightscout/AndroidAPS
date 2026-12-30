@@ -213,7 +213,8 @@ class ComboV2Plugin(
 
     // These are initialized in connect() and torn down in disconnect().
     @VisibleForTesting internal var pump: ComboCtlPump? = null
-    private var connectionSetupJob: Job? = null
+    // Volatile: the job itself sets it to null, the queue reads it in connect().
+    @Volatile @VisibleForTesting internal var connectionSetupJob: Job? = null
     private var stateAndStatusFlowsDeferred: Deferred<Unit>? = null
     private var pumpUIFlowsDeferred: Deferred<Unit>? = null
 
@@ -331,7 +332,7 @@ class ComboV2Plugin(
         data object Error : DriverState("error")
     }
 
-    private val driverStateFlow = _driverStateFlow.asStateFlow()
+    @VisibleForTesting internal val driverStateFlow = _driverStateFlow.asStateFlow()
 
     // Used by the pairing wizard to launch BT discoverability activities for result.
     var customDiscoveryActivityStartCallback: ((intent: Intent) -> Unit)?
@@ -566,12 +567,26 @@ class ComboV2Plugin(
             DriverState.CheckingPump,
             DriverState.Ready,
             DriverState.Suspended,
-            is DriverState.ExecutingCommand,
-            DriverState.Error -> {
+            is DriverState.ExecutingCommand -> {
                 aapsLogger.debug(
                     LTag.PUMP,
                     "Cannot connect while driver is in the ${driverStateFlow.value} state"
                 )
+                return
+            }
+
+            // The link was lost while no command ran, for example because somebody pressed a button on the pump:
+            // the pump closes the link then. The queue calls no disconnect() when it has nothing to send and no
+            // link, so the old connection is cleaned up here, and the next try of the queue connects again.
+            // A failed connection attempt cleans up in its own job. Leave it alone: that job and this call would
+            // wait for each other.
+            DriverState.Error -> {
+                if (connectionSetupJob?.isCompleted == false) {
+                    aapsLogger.debug(LTag.PUMP, "Cannot connect while a failed connection attempt still cleans up")
+                    return
+                }
+                aapsLogger.debug(LTag.PUMP, "Cleaning up the lost connection before the next connect attempt")
+                disconnectInternal(forceDisconnect = true)
                 return
             }
 
