@@ -2020,7 +2020,7 @@ class O5PumpPlugin(
             .comment(rh.gs(Omnipod5Strings.omnipod_5_error_extended_bolus_not_supported))
 
     override val pumpDescription: PumpDescription = Companion.pumpDescription
-    override fun model(): PumpType = pumpDescription.pumpType
+    override fun model(): PumpType = PumpType.OMNIPOD_5
     override fun serialNumber(): String = podStateManager.podId?.toString() ?: UNPAIRED_SERIAL
     override val isFakingTempsByExtendedBoluses: Boolean = false
 

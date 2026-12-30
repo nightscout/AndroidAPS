@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class PumpType(
-    val description: String,
+    override val description: String,
     private val bolusSize: Double = 0.0,
     private val specialBolusSize: DoseStepSize? = null,
     private val extendedBolusSettings: DoseSettings? = null,
@@ -23,14 +23,14 @@ enum class PumpType(
     private val baseBasalStep: Double = 1.0,
     private val baseBasalSpecialSteps: DoseStepSize? = null,
     private val pumpCapability: PumpCapability? = null,
-    val hasCustomUnreachableAlertCheck: Boolean = false,
+    private val hasCustomUnreachableAlertCheck: Boolean = false,
     private val isPatchPump: Boolean = false,
     private val maxReservoirReading: Int = 50,
-    val supportBatteryLevel: Boolean = true,
-    val useHardwareLink: Boolean = false,
-    val source: LogSource = DriverLogSource("VirtualPump"),
+    private val supportBatteryLevel: Boolean = true,
+    private val useHardwareLink: Boolean = false,
+    override val source: LogSource = DriverLogSource("VirtualPump"),
     private val parent: PumpType? = null
-) {
+) : PumpModel {
 
     GENERIC_AAPS(
         description = "Generic AAPS",
@@ -468,21 +468,46 @@ enum class PumpType(
         useHardwareLink = true,
     );
 
-    val id: PumpModelId get() = PumpModelId(name)
+    override val id: PumpModelId get() = PumpModelId(name)
 
-    fun bolusSize() = parent?.bolusSize ?: bolusSize
-    fun specialBolusSize() = parent?.specialBolusSize ?: specialBolusSize
-    fun extendedBolusSettings() = parent?.extendedBolusSettings ?: extendedBolusSettings
-    fun pumpTempBasalType() = parent?.pumpTempBasalType ?: pumpTempBasalType
-    fun tbrSettings() = parent?.tbrSettings ?: tbrSettings
-    fun specialBasalDurations() = parent?.specialBasalDurations ?: specialBasalDurations
-    fun baseBasalMinValue() = parent?.baseBasalMinValue ?: baseBasalMinValue
-    fun baseBasalMaxValue() = parent?.baseBasalMaxValue ?: baseBasalMaxValue
-    fun baseBasalStep() = parent?.baseBasalStep ?: baseBasalStep
-    fun baseBasalSpecialSteps() = parent?.baseBasalSpecialSteps ?: baseBasalSpecialSteps
-    fun pumpCapability() = parent?.pumpCapability ?: pumpCapability
-    fun isPatchPump() = parent?.isPatchPump ?: isPatchPump
-    fun maxReservoirReading() = parent?.maxReservoirReading ?: maxReservoirReading
+    override val limits: PumpLimits by lazy {
+        val capability = checkNotNull(parent?.pumpCapability ?: pumpCapability)
+        PumpLimits(
+            bolus = DoseSteps(parent?.bolusSize ?: bolusSize, (parent?.specialBolusSize ?: specialBolusSize)?.steps.orEmpty()),
+            extendedBolus = extendedBolusLimits().takeIf { capability.hasCapability(Capability.ExtendedBolus) },
+            tempBasal = tempBasalLimits().takeIf { capability.hasCapability(Capability.TempBasal) },
+            basal = BasalLimits(
+                steps = DoseSteps(parent?.baseBasalStep ?: baseBasalStep, (parent?.baseBasalSpecialSteps ?: baseBasalSpecialSteps)?.steps.orEmpty()),
+                min = parent?.baseBasalMinValue ?: baseBasalMinValue,
+                max = parent?.baseBasalMaxValue ?: baseBasalMaxValue,
+                canSetProfile = capability.hasCapability(Capability.BasalProfileSet),
+                takes30MinuteRates = capability.hasCapability(Capability.BasalRate30min)
+            ),
+            maxReservoirReading = parent?.maxReservoirReading ?: maxReservoirReading,
+            isPatchPump = parent?.isPatchPump ?: isPatchPump,
+            canRefill = capability.hasCapability(Capability.Refill),
+            isBatteryReplaceable = capability.hasCapability(Capability.ReplaceBattery),
+            reportsBatteryLevel = supportBatteryLevel,
+            readsDailyTotals = capability.hasCapability(Capability.TDD),
+            hasOwnUnreachableAlert = hasCustomUnreachableAlertCheck,
+            usesHardwareLink = useHardwareLink
+        )
+    }
+
+    private fun extendedBolusLimits(): ExtendedBolusLimits? = (parent?.extendedBolusSettings ?: extendedBolusSettings)?.run {
+        ExtendedBolusLimits(step = step, min = minDose, max = maxDose.takeIf { it < Double.MAX_VALUE }, durationStep = durationStep, maxDuration = maxDuration)
+    }
+
+    private fun tempBasalLimits(): TempBasalLimits? = (parent?.tbrSettings ?: tbrSettings)?.run {
+        val durations = parent?.specialBasalDurations ?: specialBasalDurations
+        val takes15 = Capability.BasalRate_Duration15minAllowed in durations
+        val takes30 = Capability.BasalRate_Duration30minAllowed in durations
+        when (parent?.pumpTempBasalType ?: pumpTempBasalType) {
+            PumpTempBasalType.Percent  -> TempBasalLimits.Percent(step.toInt(), maxDose.toInt(), durationStep, maxDuration, takes15, takes30)
+            PumpTempBasalType.Absolute -> TempBasalLimits.Absolute(step, maxDose, durationStep, maxDuration, takes15, takes30)
+            null                       -> null
+        }
+    }
 
     companion object {
 

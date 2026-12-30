@@ -1,10 +1,11 @@
 package app.aaps.di.metro
 
-import app.aaps.core.data.pump.defs.Capability
-import app.aaps.core.data.pump.defs.DoseSettings
+import app.aaps.core.data.pump.defs.DoseSteps
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.TempBasalLimits
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.io.File
 import java.lang.reflect.Modifier
+import java.util.Locale
 import java.util.zip.CRC32
 
 /**
@@ -78,11 +80,11 @@ class PumpLimitsRecordTest {
             field.set(
                 description,
                 when (val value = field.get(description)) {
-                    is Boolean  -> !value
-                    is Int      -> value + 1
-                    is Double   -> if (value == Double.MAX_VALUE) 1.0 else value + 1.0
-                    is PumpType -> PumpType.DANA_RS
-                    else        -> error("${field.name} has a type that this test does not know")
+                    is Boolean   -> !value
+                    is Int       -> value + 1
+                    is Double    -> if (value == Double.MAX_VALUE) 1.0 else value + 1.0
+                    is PumpModel -> PumpType.DANA_RS
+                    else         -> error("${field.name} has a type that this test does not know")
                 }
             )
             describe(description) == before
@@ -91,24 +93,32 @@ class PumpLimitsRecordTest {
         assertThat(unseen).isEmpty()
     }
 
-    /** All that the app takes from a pump type. */
-    private fun block(type: PumpType): String = buildString {
-        appendLine("stored: database ${type.id.toDb()}, JSON ${Json.encodeToString(PumpModelId.serializer(), type.id)}")
-        appendLine("name: \"${type.description}\", a client reads it as ${PumpType.getByDescription(type.description)}")
-        appendLine("user log: ${type.source.name}")
-        append(describe(PumpDescription().fillFor(type)))
-        appendLine("type, highest basal: ${type.baseBasalMaxValue() ?: "none"}")
-        appendLine("type, temp basal: ${type.tbrSettings()?.takeIf { type.pumpTempBasalType() != null }?.run { "${type.pumpTempBasalType()}, step $step, highest $maxDose, duration step $durationStep, longest $maxDuration" } ?: "none"}")
-        appendLine("type, extended bolus: ${settings(type.extendedBolusSettings().takeIf { type.pumpCapability()?.hasCapability(Capability.ExtendedBolus) == true })}")
-        appendLine("type, bolus steps by amount: ${type.specialBolusSize()?.description ?: "none"}")
-        appendLine("type, basal steps by amount: ${type.baseBasalSpecialSteps()?.description ?: "none"}")
-        appendLine("type, shows the battery level: ${type.supportBatteryLevel}")
-        appendLine("bolus rounding: ${rounding { type.determineCorrectBolusSize(it) }}")
-        appendLine("basal rounding: ${rounding { type.determineCorrectBasalSize(it) }}")
+    /** All that the app takes from a pump. */
+    private fun block(model: PumpModel): String = buildString {
+        val limits = model.limits
+        appendLine("stored: database ${model.id.toDb()}, JSON ${Json.encodeToString(PumpModelId.serializer(), model.id)}")
+        appendLine("name: \"${model.description}\", a client reads it as ${PumpType.getByDescription(model.description)}")
+        appendLine("user log: ${model.source.name}")
+        append(describe(PumpDescription().fillFor(model)))
+        appendLine("type, highest basal: ${limits.basal.max ?: "none"}")
+        appendLine("type, temp basal: ${tempBasal(limits.tempBasal)}")
+        val extended = limits.extendedBolus?.run { "step $step, dose $min to ${limit(max ?: Double.MAX_VALUE)}, duration step $durationStep, longest $maxDuration" }
+        appendLine("type, extended bolus: ${extended ?: "none"}")
+        appendLine("type, bolus steps by amount: ${byAmount(limits.bolus)}")
+        appendLine("type, basal steps by amount: ${byAmount(limits.basal.steps)}")
+        appendLine("type, shows the battery level: ${limits.reportsBatteryLevel}")
+        appendLine("bolus rounding: ${rounding { model.determineCorrectBolusSize(it) }}")
+        appendLine("basal rounding: ${rounding { model.determineCorrectBasalSize(it) }}")
     }
 
-    private fun settings(settings: DoseSettings?): String =
-        settings?.run { "step $step, dose $minDose to ${limit(maxDose)}, duration step $durationStep, longest $maxDuration" } ?: "none"
+    private fun tempBasal(limits: TempBasalLimits?): String = when (limits) {
+        is TempBasalLimits.Percent  -> with(limits) { "Percent, step ${step.toDouble()}, highest ${max.toDouble()}, duration step $durationStep, longest $maxDuration" }
+        is TempBasalLimits.Absolute -> with(limits) { "Absolute, step $step, highest $max, duration step $durationStep, longest $maxDuration" }
+        null                        -> "none"
+    }
+
+    private fun byAmount(steps: DoseSteps): String =
+        steps.byAmount.joinToString { "%.3f {%.3f-%s}".format(Locale.ROOT, it.step, it.from, it.to?.let { to -> "%.3f".format(Locale.ROOT, to) } ?: "~") }.ifEmpty { "none" }
 
     /** The description that the drivers and the app work with. */
     private fun describe(description: PumpDescription): String = with(description) {
@@ -125,7 +135,7 @@ class PumpLimitsRecordTest {
             else                     -> "style $tempBasalStyle"
         }
         buildString {
-            appendLine("pump type: $pumpType")
+            appendLine("pump type: ${pumpType.id}")
             appendLine("yes: ${abilities.filter { it.second }.joinToString { it.first }}")
             appendLine("no: ${abilities.filterNot { it.second }.joinToString { it.first }}")
             appendLine("bolus: step $bolusStep")
@@ -165,7 +175,7 @@ class PumpLimitsRecordTest {
         val AMOUNTS = listOf(0.0, 0.004, 0.01, 0.024, 0.026, 0.07, 0.12, 0.33, 0.98, 1.0, 1.03, 1.99, 2.0, 2.07, 4.98, 5.0, 5.13, 9.98, 10.0, 10.26, 14.98, 15.0, 15.3, 24.9, 30.07, 36.0, 60.0)
 
         /** What each driver takes its pump for until it knows better. */
-        val FIRST_MODELS: Map<String?, PumpType> = mapOf(
+        val FIRST_MODELS: Map<String?, PumpModel> = mapOf(
             "CarelevoPumpPlugin" to PumpType.CAREMEDI_CARELEVO,
             "ComboV2Plugin" to PumpType.ACCU_CHEK_COMBO,
             "DanaRKoreanPlugin" to PumpType.DANA_R_KOREAN,

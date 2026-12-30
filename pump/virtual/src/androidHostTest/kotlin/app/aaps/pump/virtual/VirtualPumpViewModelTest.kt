@@ -3,6 +3,7 @@ package app.aaps.pump.virtual
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.TB
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -58,7 +59,7 @@ internal class VirtualPumpViewModelTest {
         whenever(persistenceLayer.observeChanges(EB::class)).thenReturn(emptyFlow())
         whenever(persistenceLayer.observeChanges(EPS::class)).thenReturn(emptyFlow())
         // plugin StateFlows used as combine() sources
-        whenever(virtualPumpPlugin.pumpTypeFlow).thenReturn(MutableStateFlow<PumpType?>(null))
+        whenever(virtualPumpPlugin.pumpTypeFlow).thenReturn(MutableStateFlow<PumpModel?>(null))
         whenever(virtualPumpPlugin.batteryPercentFlow).thenReturn(MutableStateFlow(50))
         whenever(virtualPumpPlugin.reservoirInUnitsFlow).thenReturn(MutableStateFlow(50))
         // suspend preference observed by combine() and read by buildInitialState()
@@ -70,7 +71,7 @@ internal class VirtualPumpViewModelTest {
     // the combine/buildUiState block never runs and only the constructor-time stubs are touched.
     private fun viewModel() = VirtualPumpViewModel(
         virtualPumpPlugin = virtualPumpPlugin,
-        rh = generatedTextResolver(),
+        rh = generatedTextResolver("virtual" to VirtualStringsValues::textOf),
         pumpSync = pumpSync,
         dateUtil = dateUtil,
         persistenceLayer = persistenceLayer,
@@ -162,5 +163,29 @@ internal class VirtualPumpViewModelTest {
         assertThat(viewModel().extendedBolusText(extendedBolus)).isEqualTo("text")
 
         assertThat(rateGivenToTextHelper()).isEqualTo(0.5)
+    }
+
+    @Test
+    fun theDefinitionOfAPumpWithExtendedBoluses() {
+        assertThat(viewModel().fullDescription(PumpType.EQUIL.limits)).isEqualTo(
+            "Bolus: Step=0.05\nExtended Bolus: [Step=0.05, Duration=30min-5h]\nBasal: Step=0.05-3.0\nTBR: 0.0-35.0 (by 0.05), Duration=30min-24h\n"
+        )
+    }
+
+    @Test
+    fun theDefinitionLeavesOutTheExtendedBolusThatThePumpDoesNotHave() {
+        assertThat(viewModel().fullDescription(PumpType.MEDTRONIC_522_722.limits)).isEqualTo(
+            "Bolus: Step=0.1\nBasal: Step=0.05\nTBR: 0.0-35.0 (by 0.05), Duration=30min-24h\n"
+        )
+    }
+
+    @Test
+    fun theDefinitionTellsAboutStepsThatChangeWithTheAmount() {
+        assertThat(viewModel().fullDescription(PumpType.ACCU_CHEK_COMBO.limits)).contains("0.0%-500.0% (by 10.0%), Duration=15min-12h\n* Only discrete values")
+    }
+
+    @Test
+    fun withoutTempBasalsThereIsNoDefinition() {
+        assertThat(viewModel().fullDescription(PumpType.MDI.limits)).isNull()
     }
 }

@@ -981,7 +981,7 @@ class CarelevoBolusCoordinator(
         SetBolusProgramResult.ABNORMAL_TEMP      -> rh.gs(CarelevoStrings.alarm_feat_title_warning_invalid_temperature)
         SetBolusProgramResult.PUMP_ERROR         -> rh.gs(CarelevoStrings.alarm_feat_title_warning_patch_error)
         SetBolusProgramResult.EXCEED_LIMIT       ->
-            if (remains < PumpType.CAREMEDI_CARELEVO.bolusSize()) rh.gs(CarelevoStrings.carelevo_bolus_rejected_exceed_limit_none)
+            if (remains < PumpType.CAREMEDI_CARELEVO.limits.bolus.step) rh.gs(CarelevoStrings.carelevo_bolus_rejected_exceed_limit_none)
             else rh.gs(CarelevoStrings.carelevo_bolus_rejected_exceed_limit, rh.gs(CarelevoStrings.common_label_unit_value_dose_with_space, decimalFormatter.to2Decimal(remains)))
 
         else                                     -> rh.gs(CarelevoStrings.alarm_feat_msg_check_patch_connect)

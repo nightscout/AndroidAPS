@@ -2,7 +2,7 @@ package app.aaps.core.data.pump.defs
 
 class PumpDescription {
 
-    var pumpType = PumpType.GENERIC_AAPS
+    var pumpType: PumpModel = PumpType.GENERIC_AAPS
     var isBolusCapable = false
     var bolusStep = 0.0
     var isExtendedBolusCapable = true

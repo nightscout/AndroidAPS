@@ -889,7 +889,7 @@ class MedtronicPumpPlugin(
         if (medtronicPumpStatus.basalProfileStatus !== BasalProfileStatus.NotInitialized
             && medtronicHistoryData.hasBasalProfileChanged()
         ) {
-            medtronicHistoryData.processLastBasalProfileChange(pumpDescription.pumpType, medtronicPumpStatus)
+            medtronicHistoryData.processLastBasalProfileChange(pumpType, medtronicPumpStatus)
         }
         val previousState = pumpState
         if (medtronicHistoryData.isPumpSuspended()) {
@@ -1073,10 +1073,6 @@ class MedtronicPumpPlugin(
             pumpEnactResultProvider().success(true).enacted(true) //
                 .isTempCancel(true)
         }
-    }
-
-    override fun model(): PumpType {
-        return pumpDescription.pumpType
     }
 
     override fun serialNumber(): String {

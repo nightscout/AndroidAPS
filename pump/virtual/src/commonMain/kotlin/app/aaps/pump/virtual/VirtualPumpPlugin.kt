@@ -2,6 +2,7 @@ package app.aaps.pump.virtual
 
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
@@ -146,8 +147,8 @@ open class VirtualPumpPlugin(
     private val _reservoirInUnitsFlow = MutableStateFlow(50)
     val reservoirInUnitsFlow: StateFlow<Int> = _reservoirInUnitsFlow.asStateFlow()
 
-    private val _pumpTypeFlow = MutableStateFlow<PumpType?>(null)
-    val pumpTypeFlow: StateFlow<PumpType?> = _pumpTypeFlow.asStateFlow()
+    private val _pumpTypeFlow = MutableStateFlow<PumpModel?>(null)
+    val pumpTypeFlow: StateFlow<PumpModel?> = _pumpTypeFlow.asStateFlow()
 
     private val _lastDataTime = MutableStateFlow(0L)
     override val lastDataTime: StateFlow<Long> = _lastDataTime
@@ -403,7 +404,7 @@ open class VirtualPumpPlugin(
         return result
     }
 
-    override fun model(): PumpType = pumpDescription.pumpType
+    override fun model(): PumpModel = pumpDescription.pumpType
     /**
      * Generated on the first read and kept from then on.
      *

@@ -1,35 +1,61 @@
 package app.aaps.core.objects.interfaces.pump.defs
 
-import app.aaps.core.data.pump.defs.Capability
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpTempBasalType
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.TempBasalLimits
 import app.aaps.core.interfaces.pump.defs.fillFor
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
 class PumpDescriptionTest {
 
-    @Test fun setPumpDescription() {
-        val pumpDescription = PumpDescription()
-        pumpDescription.fillFor(PumpType.ACCU_CHEK_COMBO)
-        assertThat(pumpDescription.bolusStep).isWithin(0.1).of(PumpType.ACCU_CHEK_COMBO.bolusSize())
-        assertThat(pumpDescription.basalMinimumRate).isWithin(0.1).of(PumpType.ACCU_CHEK_COMBO.baseBasalStep())
-        assertThat(pumpDescription.basalStep).isWithin(0.1).of(PumpType.ACCU_CHEK_COMBO.baseBasalStep())
-        assertThat(pumpDescription.extendedBolusDurationStep).isEqualTo(PumpType.ACCU_CHEK_COMBO.extendedBolusSettings()?.durationStep?.toDouble())
-        assertThat(pumpDescription.extendedBolusMaxDuration).isEqualTo(PumpType.ACCU_CHEK_COMBO.extendedBolusSettings()?.maxDuration?.toDouble())
-        assertThat(pumpDescription.extendedBolusStep).isEqualTo(PumpType.ACCU_CHEK_COMBO.extendedBolusSettings()?.step)
-        assertThat(pumpDescription.isExtendedBolusCapable).isEqualTo(PumpType.ACCU_CHEK_COMBO.pumpCapability()?.hasCapability(Capability.ExtendedBolus))
-        assertThat(pumpDescription.isBolusCapable).isEqualTo(PumpType.ACCU_CHEK_COMBO.pumpCapability()?.hasCapability(Capability.Bolus))
-        assertThat(pumpDescription.isRefillingCapable).isEqualTo(PumpType.ACCU_CHEK_COMBO.pumpCapability()?.hasCapability(Capability.Refill))
-        assertThat(pumpDescription.isSetBasalProfileCapable).isEqualTo(PumpType.ACCU_CHEK_COMBO.pumpCapability()?.hasCapability(Capability.BasalProfileSet))
-        assertThat(pumpDescription.isTempBasalCapable).isEqualTo(PumpType.ACCU_CHEK_COMBO.pumpCapability()?.hasCapability(Capability.TempBasal))
-        assertThat(pumpDescription.maxTempPercent.toDouble()).isEqualTo(PumpType.ACCU_CHEK_COMBO.tbrSettings()?.maxDose)
-        assertThat(pumpDescription.tempPercentStep.toDouble()).isEqualTo(PumpType.ACCU_CHEK_COMBO.tbrSettings()?.step)
-        assertThat(pumpDescription.tempBasalStyle).isEqualTo(if (PumpType.ACCU_CHEK_COMBO.pumpTempBasalType() == PumpTempBasalType.Percent) PumpDescription.PERCENT else PumpDescription.ABSOLUTE)
-        assertThat(pumpDescription.tempDurationStep.toLong()).isEqualTo(PumpType.ACCU_CHEK_COMBO.tbrSettings()?.durationStep?.toLong())
-        assertThat(pumpDescription.tempDurationStep15mAllowed).isEqualTo(PumpType.ACCU_CHEK_COMBO.specialBasalDurations().contains(Capability.BasalRate_Duration15minAllowed))
-        assertThat(pumpDescription.tempDurationStep30mAllowed).isEqualTo(PumpType.ACCU_CHEK_COMBO.specialBasalDurations().contains(Capability.BasalRate_Duration30minAllowed))
+    @Test fun aPumpWithTempBasalsInPercent() {
+        val limits = PumpType.ACCU_CHEK_COMBO.limits
+        val tempBasal = limits.tempBasal as TempBasalLimits.Percent
+        with(PumpDescription().fillFor(PumpType.ACCU_CHEK_COMBO)) {
+            assertThat(pumpType).isEqualTo(PumpType.ACCU_CHEK_COMBO)
+            assertThat(bolusStep).isEqualTo(limits.bolus.step)
+            assertThat(basalStep).isEqualTo(limits.basal.steps.step)
+            assertThat(basalMinimumRate).isEqualTo(limits.basal.min)
+            assertThat(isSetBasalProfileCapable).isEqualTo(limits.basal.canSetProfile)
+            assertThat(isRefillingCapable).isEqualTo(limits.canRefill)
+            assertThat(isExtendedBolusCapable).isFalse()
+            assertThat(isTempBasalCapable).isTrue()
+            assertThat(tempBasalStyle).isEqualTo(PumpDescription.PERCENT)
+            assertThat(maxTempPercent).isEqualTo(tempBasal.max)
+            assertThat(tempPercentStep).isEqualTo(tempBasal.step)
+            assertThat(tempDurationStep).isEqualTo(tempBasal.durationStep)
+            assertThat(tempMaxDuration).isEqualTo(tempBasal.maxDuration)
+            assertThat(tempDurationStep15mAllowed).isEqualTo(tempBasal.takes15Minutes)
+            assertThat(tempDurationStep30mAllowed).isEqualTo(tempBasal.takes30Minutes)
+        }
+    }
+
+    @Test fun aPumpWithTempBasalsInUnitsAndExtendedBoluses() {
+        val limits = PumpType.EQUIL.limits
+        val tempBasal = limits.tempBasal as TempBasalLimits.Absolute
+        val extendedBolus = checkNotNull(limits.extendedBolus)
+        with(PumpDescription().fillFor(PumpType.EQUIL)) {
+            assertThat(tempBasalStyle).isEqualTo(PumpDescription.ABSOLUTE)
+            assertThat(maxTempAbsolute).isEqualTo(tempBasal.max)
+            assertThat(tempAbsoluteStep).isEqualTo(tempBasal.step)
+            assertThat(isExtendedBolusCapable).isTrue()
+            assertThat(extendedBolusStep).isEqualTo(extendedBolus.step)
+            assertThat(extendedBolusMinAmount).isEqualTo(extendedBolus.min)
+            assertThat(extendedBolusDurationStep).isEqualTo(extendedBolus.durationStep.toDouble())
+            assertThat(extendedBolusMaxDuration).isEqualTo(extendedBolus.maxDuration.toDouble())
+        }
+    }
+
+    /** The loop still suggests rates for MDI, and the safety checks round and cap them by these values. */
+    @Test fun withoutTempBasalsTheRatesAreStillRoundedAndCapped() {
+        assertThat(PumpType.MDI.limits.tempBasal).isNull()
+        with(PumpDescription().fillFor(PumpType.MDI)) {
+            assertThat(isTempBasalCapable).isFalse()
+            assertThat(tempBasalStyle).isEqualTo(PumpDescription.ABSOLUTE)
+            assertThat(tempAbsoluteStep).isEqualTo(1.0)
+            assertThat(maxTempAbsolute).isEqualTo(500.0)
+        }
     }
 
     @Test fun theMaxExtendedBolusComesFromThePumpType() {

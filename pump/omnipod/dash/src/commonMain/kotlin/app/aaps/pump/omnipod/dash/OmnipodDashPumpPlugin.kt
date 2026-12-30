@@ -1321,7 +1321,7 @@ class OmnipodDashPumpPlugin(
     }
 
     override val pumpDescription: PumpDescription = Companion.pumpDescription
-    override fun model(): PumpType = pumpDescription.pumpType
+    override fun model(): PumpType = PumpType.OMNIPOD_DASH
     override fun serialNumber(): String = podStateManager.uniqueId?.toString() ?: Constants.PUMP_SERIAL_FOR_FAKE_TBR
     override val isFakingTempsByExtendedBoluses: Boolean = false
 
