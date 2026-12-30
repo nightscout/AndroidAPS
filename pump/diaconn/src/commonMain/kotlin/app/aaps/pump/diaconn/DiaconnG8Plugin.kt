@@ -2,9 +2,8 @@ package app.aaps.pump.diaconn
 
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
@@ -69,9 +68,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 
-/** The name of this driver in the user log. */
-internal val DiaconnG8LogSource = DriverLogSource("DiaconnG8")
-
 @SingleIn(AppScope::class)
 @Inject
 class DiaconnG8Plugin(
@@ -116,7 +112,7 @@ class DiaconnG8Plugin(
     private var diaconnG8Service: DiaconnG8Service? = null
     private var mDeviceAddress = ""
     var mDeviceName = ""
-    override val pumpDescription = PumpDescription().fillFor(PumpType.DIACONN_G8)
+    override val pumpDescription = PumpDescription().fillFor(DiaconnG8PumpModel)
 
     override suspend fun onStart() {
         super.onStart()
@@ -484,7 +480,7 @@ class DiaconnG8Plugin(
         return result
     }
 
-    override fun model(): PumpType = PumpType.DIACONN_G8
+    override fun model(): PumpModel = DiaconnG8PumpModel
     // `serialNo` is 0 until the pump has been connected to and asked, so "0" is not a serial, it is
     // "not read yet". Reporting it as text made callers compare a real stored serial against "0" and
     // conclude the pump had been swapped. Only this driver knows what its own unset value looks like,

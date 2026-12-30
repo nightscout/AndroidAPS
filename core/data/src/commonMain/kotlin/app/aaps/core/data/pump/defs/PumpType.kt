@@ -356,23 +356,6 @@ enum class PumpType(
         parent = USER
     ),
 
-    //Diaconn Pump
-    DIACONN_G8(
-        description = "Diaconn G8",
-        bolusSize = 0.01,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.05, 10, 5 * 60, 0.05),
-        pumpTempBasalType = PumpTempBasalType.Absolute,
-        tbrSettings = DoseSettings(0.01, 30, 24 * 60, 0.0, 15.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration30minAllowed),
-        baseBasalMinValue = 0.05,
-        baseBasalMaxValue = 3.0,
-        baseBasalStep = 0.01,
-        baseBasalSpecialSteps = null,
-        pumpCapability = PumpCapability.DiaconnCapabilities,
-        source = DriverLogSource("DiaconnG8")
-    ),
-
     //EOPatch Pump
     EOFLOW_EOPATCH2(
         description = "Eoflow Eopatch2",

@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.database.persistence.converters.toDb
 import app.aaps.pump.carelevo.CarelevoPumpModel
+import app.aaps.pump.diaconn.DiaconnG8PumpModel
 import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.TestTubedPump
@@ -203,7 +204,7 @@ class PumpLimitsRecordTest {
             "DanaRPlugin" to PumpType.DANA_R,
             "DanaRSPlugin" to PumpType.DANA_RS,
             "DanaRv2Plugin" to PumpType.DANA_RV2,
-            "DiaconnG8Plugin" to PumpType.DIACONN_G8,
+            "DiaconnG8Plugin" to DiaconnG8PumpModel,
             "EopatchPumpPlugin" to PumpType.EOFLOW_EOPATCH2,
             "EquilPumpPlugin" to EquilPumpModel,
             "InsightPlugin" to PumpType.ACCU_CHEK_INSIGHT,

@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.service
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
@@ -32,6 +31,7 @@ import app.aaps.core.utils.toHex
 import app.aaps.pump.diaconn.DiaconnExtendedBolusSync
 import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
+import app.aaps.pump.diaconn.DiaconnG8PumpModel
 import app.aaps.pump.diaconn.DiaconnLogStart
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
@@ -277,7 +277,7 @@ class DiaconnG8Service {
             loadHistory()
             // The pump history gives the exact times of a stop of the insulin on the pump. The status (1 = stopped) ends or
             // starts what the history did not give, as for Dana.
-            PumpSuspendSync.followStatus(pumpSync, aapsLogger, diaconnG8Pump.basePauseStatus == 1, dateUtil.now(), PumpType.DIACONN_G8, diaconnG8Pump.serialNo.toString())
+            PumpSuspendSync.followStatus(pumpSync, aapsLogger, diaconnG8Pump.basePauseStatus == 1, dateUtil.now(), DiaconnG8PumpModel, diaconnG8Pump.serialNo.toString())
             // Sync TBR/EB state directly from pump response fields instead of pumpSync.expectedPumpState()
             // This prevents timing issues where pumpSync DB may not be updated yet
             diaconnG8Pump.syncTempBasalFromPump()
