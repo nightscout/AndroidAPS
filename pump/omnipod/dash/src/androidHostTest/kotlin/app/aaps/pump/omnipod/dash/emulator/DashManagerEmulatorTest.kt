@@ -185,6 +185,36 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
     }
 
+    /** A fault between the two parts. The first command of the second part, the basal program, gets the fault as its answer. */
+    @Test
+    fun `a pod with a fault stops the second part of the activation at its first answer`() {
+        manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
+        emulator.state.alarmType = AlarmType.ALARM_OCCLUDED.value.toInt()
+        emulator.state.podStatus = EmulatedPodState.STATUS_ALARM
+        val commands = pod.state().commands
+        val waits = recordWaits()
+
+        assertThrows<IllegalStateException> {
+            manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).runToEnd()
+        }
+
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(podState.alarmType).isEqualTo(AlarmType.ALARM_OCCLUDED)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.PHASE_1_COMPLETED)
+        assertThat(pod.state().commands).isEqualTo(commands + 1)
+        assertThat(waits).isEmpty()
+    }
+
+    /** The waits of the manager from now on. */
+    private fun recordWaits(): List<Duration> {
+        val waits = mutableListOf<Duration>()
+        manager.wait = {
+            waits.add(it)
+            waitByTestClock(it)
+        }
+        return waits
+    }
+
     /** One running pod for what a pod does in its life, in the order a user meets it, and at the end its deactivation. */
     @Test
     fun `a running pod gives a bolus and a temp basal, is stopped and started, and is deactivated`() {
@@ -295,11 +325,13 @@ class DashManagerEmulatorTest : TestBase() {
 
     /**
      * The pod refuses the alert settings and the priming with an alarm status that has no fault code, as a real pod did
-     * (see `PodEmulator.exceedActivationTime`). The user must get the pod status, and not a pod that looks primed.
+     * (see `PodEmulator.exceedActivationTime`). The user must get the pod status, and not a pod that looks primed. The driver
+     * stops at the first of these answers: it sends no priming and does not wait for it.
      */
     @Test
     fun `the activation of a pod that waited too long fails with its status, and the pod is deactivated`() {
         assertThat(emulator.waitTooLongWithActivation()).isTrue()
+        val waits = recordWaits()
 
         assertThrows<IllegalStateException> {
             manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
@@ -307,7 +339,10 @@ class DashManagerEmulatorTest : TestBase() {
 
         assertThat(podState.podStatus).isEqualTo(PodStatus.LUMP_OF_COAL)
         assertThat(podState.alarmType).isEqualTo(AlarmType.NONE)
-        assertThat(podState.activationProgress.isBefore(ActivationProgress.PRIME_COMPLETED)).isTrue()
+        // The last step the pod took. The refused alert settings were the third and last command.
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.SET_UNIQUE_ID)
+        assertThat(pod.state().commands).isEqualTo(3)
+        assertThat(waits).isEmpty()
         assertThat(emulator.state.totalPulses).isEqualTo(0)
 
         manager.deactivatePod().runToEnd()
