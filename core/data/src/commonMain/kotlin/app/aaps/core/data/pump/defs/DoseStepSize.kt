@@ -11,12 +11,6 @@ enum class DoseStepSize(val steps: List<DoseStep>) {
             DoseStep(10.0, null, 0.5)
         )
     ),
-    InsightBasal(
-        listOf(
-            DoseStep(0.0, 5.0, 0.01),
-            DoseStep(5.0, null, 0.1)
-        )
-    ),
     MedtronicVeoBasal(
         listOf(
             DoseStep(0.0, 1.0, 0.025),

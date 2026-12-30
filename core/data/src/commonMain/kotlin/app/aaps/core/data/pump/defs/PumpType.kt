@@ -86,21 +86,6 @@ enum class PumpType(
         baseBasalSpecialSteps = null,
         pumpCapability = PumpCapability.InsightCapabilities
     ),
-    ACCU_CHEK_INSIGHT(
-        description = "Accu-Chek Insight",
-        bolusSize = 0.01,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.01, 15, 24 * 60, 0.05),
-        pumpTempBasalType = PumpTempBasalType.Percent,
-        tbrSettings = DoseSettings(10.0, 15, 24 * 60, 0.0, 250.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration15minAllowed, Capability.BasalRate_Duration30minAllowed),
-        baseBasalMinValue = 0.02,
-        baseBasalMaxValue = null,
-        baseBasalStep = 0.01,
-        baseBasalSpecialSteps = DoseStepSize.InsightBasal,
-        pumpCapability = PumpCapability.InsightCapabilities,
-        source = DriverLogSource("Insight")
-    ),
     ACCU_CHEK_SOLO(
         description = "Accu-Chek Solo",
         bolusSize = 0.01,
