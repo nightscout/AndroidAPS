@@ -37,8 +37,21 @@ class NfcRuntimeState() {
 
     fun getWizardPreview(key: String): MasterActionExecutor.PrepareResult.Preview? = wizardPreviews[key]
 
+    /**
+     * The wizard commands whose preview found nothing to deliver ("No insulin required"), with the same keys as the
+     * previews. Their execution is a success with nothing to do, so the next commands of the tag still run.
+     */
+    private val wizardNothingToDeliver = mutableSetOf<String>()
+
+    fun setWizardNothingToDeliver(key: String) {
+        wizardNothingToDeliver += key
+    }
+
+    fun isWizardNothingToDeliver(key: String): Boolean = key in wizardNothingToDeliver
+
     /** Called before a chain starts and after it finishes, so nothing leaks between scans. */
     fun clearWizardPreviews() {
         wizardPreviews.clear()
+        wizardNothingToDeliver.clear()
     }
 }

@@ -82,12 +82,22 @@ class BolusWizardAction(
                 val carbs = rh.gs(InterfacesStrings.format_carbs, amount)
                 "$base ($carbs)"
             }
-            is MasterActionExecutor.PrepareResult.Error   -> prepared.message
+            is MasterActionExecutor.PrepareResult.Error   -> {
+                // Nothing to deliver is a normal result: remember it, so execute() lets the next commands run
+                if (prepared.nothingToDeliver) runtimeState.setWizardNothingToDeliver(params.toString())
+                prepared.message
+            }
             MasterActionExecutor.PrepareResult.NoAction   -> null
         }
     }
 
     override suspend fun execute(tagName: String): NfcExecutionResult {
+        // The preview found no insulin and no carbs to give. Nothing goes to the pump, so the bolus checks below do
+        // not apply. It is a success, so a tag with more commands (a scene after the wizard) still runs them.
+        if (runtimeState.isWizardNothingToDeliver(params.toString())) {
+            aapsLogger.debug(LTag.NFC, "BolusWizard: nothing to deliver, the next commands still run")
+            return NfcExecutionResult(true, rh.gs(CoreUiStrings.wizard_no_insulin_required))
+        }
         if (commandQueue.bolusInQueue()) {
             return NfcExecutionResult(false, rh.gs(SyncStrings.nfccommands_another_bolus_in_queue))
         }

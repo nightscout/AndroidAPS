@@ -605,6 +605,62 @@ class NfcCommandsPluginTest : TestBaseWithProfile() {
         assertThat(runtimeState.getWizardPreview(params.toString())).isEqualTo(prepared)
     }
 
+    @Test
+    fun `BolusWizardAction formatParams remembers a calculation with nothing to deliver, and only that refusal`() = runTest {
+        val params = NfcParams(carbs = 0, percent = 100)
+        val action = plugin.getAction(NfcCommandCode.BOLUS_WIZARD)
+        action.params = params
+
+        whenever(masterActionExecutor.prepareWizard(any(), isNull()))
+            .thenReturn(MasterActionExecutor.PrepareResult.Error("No pump", nothingToDeliver = false))
+        assertThat(action.formatParams("Test tag")).isEqualTo("No pump")
+        assertThat(runtimeState.isWizardNothingToDeliver(params.toString())).isFalse()
+
+        whenever(masterActionExecutor.prepareWizard(any(), isNull()))
+            .thenReturn(MasterActionExecutor.PrepareResult.Error("No insulin required", nothingToDeliver = true))
+        assertThat(action.formatParams("Test tag")).isEqualTo("No insulin required")
+        assertThat(runtimeState.isWizardNothingToDeliver(params.toString())).isTrue()
+    }
+
+    @Test
+    fun `executeCascade runs the scene after a wizard with nothing to deliver`() {
+        val wizardParams = NfcParams(carbs = 0, percent = 100)
+        runtimeState.setWizardNothingToDeliver(wizardParams.toString())
+        runTest { whenever(sceneAutomationApi.runScene(any(), anyOrNull())).thenReturn(SceneAutomationResult.Success) }
+        whenever(rh.gs(refNamed(CoreUiStrings.wizard_no_insulin_required))).thenReturn("No insulin required")
+
+        val result = cascade(
+            listOf(
+                NfcCommand(NfcCommandCode.BOLUS_WIZARD, wizardParams).encode(),
+                NfcCommand(NfcCommandCode.RUN_SCENE, NfcParams(sceneId = "scene1")).encode()
+            )
+        )
+
+        assertThat(result.success).isTrue()
+        assertThat(result.message).contains("No insulin required")
+        runTest {
+            verify(masterActionExecutor, never()).confirm(any(), any(), any(), any(), any(), anyOrNull(), any())
+            verify(sceneAutomationApi).runScene(eq("scene1"), anyOrNull())
+        }
+    }
+
+    @Test
+    fun `executeCascade stops before the scene when the wizard really failed`() {
+        // No preview and no "nothing to deliver": the wizard was refused for a real reason
+        val wizardParams = NfcParams(carbs = 0, percent = 100)
+        runTest { whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP) }
+
+        val result = cascade(
+            listOf(
+                NfcCommand(NfcCommandCode.BOLUS_WIZARD, wizardParams).encode(),
+                NfcCommand(NfcCommandCode.RUN_SCENE, NfcParams(sceneId = "scene1")).encode()
+            )
+        )
+
+        assertThat(result.success).isFalse()
+        runTest { verify(sceneAutomationApi, never()).runScene(any(), anyOrNull()) }
+    }
+
     // ── processProfile tests ───────────────────────────────────────────────────
 
     @Test
