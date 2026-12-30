@@ -308,12 +308,13 @@ internal fun nutritionText(nutrition: Nutrition, energyUnit: EnergyUnit): String
             // Energy is kept in kJ and shown in the unit the user chose.
             val number = if (nutrient == Nutrient.ENERGY) energyUnit.fromKj(value).roundToInt().toString() else MealMath.formatAmount(value)
             val shown = if (nutrient in nutrition.partial) stringResource(UiStrings.food_value_at_least, number) else number
-            // F and P were never translated; only the separator and the unit are.
+            // F and P were never translated; only the separator and the unit are. The two templates have
+            // a no-break space: the line breaks only between two values, never inside "228 kcal".
             add(
                 when (nutrient) {
-                    Nutrient.FAT     -> stringResource(InterfacesStrings.confirmation_line, "F", stringResource(CoreUiStrings.value_with_unit, shown, grams))
-                    Nutrient.PROTEIN -> stringResource(InterfacesStrings.confirmation_line, "P", stringResource(CoreUiStrings.value_with_unit, shown, grams))
-                    Nutrient.ENERGY  -> stringResource(CoreUiStrings.value_with_unit, shown, energyUnit.symbol)
+                    Nutrient.FAT     -> stringResource(UiStrings.food_nutrient_value, "F", stringResource(UiStrings.food_value_with_unit, shown, grams))
+                    Nutrient.PROTEIN -> stringResource(UiStrings.food_nutrient_value, "P", stringResource(UiStrings.food_value_with_unit, shown, grams))
+                    Nutrient.ENERGY  -> stringResource(UiStrings.food_value_with_unit, shown, energyUnit.symbol)
                 }
             )
         }
