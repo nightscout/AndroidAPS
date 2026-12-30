@@ -5,8 +5,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.atTime
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
+import kotlin.time.TimeSource
 
 // Utility function for cases when only the time and no date is known.
 // monthNumber and dayOfMonth are set to 1 instead of 0 since 0 is
@@ -276,10 +275,11 @@ internal fun Long.toStringWithDecimal(numDecimals: Int): String {
  * Returns the elapsed time in milliseconds.
  *
  * This measures the elapsed time that started at some arbitrary point
- * (typically Epoch, or the moment the system was booted). It does _not_
- * necessarily return the current wall-clock time, and is only intended
+ * (the first call). It does _not_ return the current wall-clock time, so
+ * a change of the phone's clock does not affect it. It is only intended
  * to be used for calculating intervals and to add timestamps to events
  * such as when log lines are produced.
  */
-@OptIn(ExperimentalTime::class)
-internal fun getElapsedTimeInMs(): Long = Clock.System.now().toEpochMilliseconds()
+internal fun getElapsedTimeInMs(): Long = startOfElapsedTime.elapsedNow().inWholeMilliseconds
+
+private val startOfElapsedTime = TimeSource.Monotonic.markNow()

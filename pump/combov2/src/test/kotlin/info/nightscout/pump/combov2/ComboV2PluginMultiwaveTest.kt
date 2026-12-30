@@ -50,7 +50,8 @@ class ComboV2PluginMultiwaveTest {
             config = mock(),
             pumpEnactResultProvider = { mock() },
             bolusProgressData = mock(),
-            concentrationHelper = mock()
+            concentrationHelper = mock(),
+            comboAlerts = mock()
         )
     }
 

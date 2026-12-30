@@ -11,6 +11,7 @@ import info.nightscout.comboctl.base.ComboException
 import info.nightscout.comboctl.main.BasalProfile
 import info.nightscout.comboctl.main.NUM_COMBO_BASAL_PROFILE_FACTORS
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import app.aaps.core.interfaces.profile.Profile as AAPSProfile
 
 // Utility extension functions for clearer conversion between
@@ -24,11 +25,12 @@ import app.aaps.core.interfaces.profile.Profile as AAPSProfile
 // these extension functions are put in place.
 internal fun Int.cctlBasalToIU() = this.toDouble() / 1000.0
 internal fun Int.cctlBolusToIU() = this.toDouble() / 10.0
-internal fun Double.iuToCctlBolus() = (this * 10.0).toInt()
+internal fun Double.iuToCctlBolus() = (this * 10.0).roundToInt()
 
 fun AAPSProfile.toComboCtlBasalProfile(): BasalProfile {
     val factors = IntRange(0, NUM_COMBO_BASAL_PROFILE_FACTORS - 1).map { hour ->
-        (this.getBasalTimeFromMidnight(hour * 60 * 60) * 1000.0).toInt()
+        // Not cut: 0.35 U/h at 90 % is 314.99999..., which the pump then got as 0.31 instead of 0.32
+        (this.getBasalTimeFromMidnight(hour * 60 * 60) * 1000.0).roundToInt()
     }
     return BasalProfile(factors)
 }

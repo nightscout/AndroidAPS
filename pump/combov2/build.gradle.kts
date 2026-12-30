@@ -21,6 +21,8 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":pump:combov2:comboctl"))
 
+    testImplementation(project(":shared:tests"))
+
     api(libs.kotlinx.datetime)
     implementation(libs.jetbrains.compose.ui.tooling.preview)
     debugImplementation(libs.jetbrains.compose.ui.tooling)

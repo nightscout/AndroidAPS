@@ -16,6 +16,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.datetime.UtcOffset
 
 class TransportLayerTest : TestBase() {
@@ -601,5 +604,44 @@ class TransportLayerTest : TestBase() {
                 .filter { it.command == TransportLayer.Command.ACK_RESPONSE }
             assertEquals(listOf(false, false, true, false, false), sentAcks.map { it.sequenceBit })
         }
+    }
+
+    /**
+     * The Combo loses packets that come too close together. The time before the wait was stored as the time of the
+     * packet, and two senders could wait at the same time, so packets went out with almost no gap (#5811).
+     */
+    @Test
+    fun checkIntervalBetweenSentPackets() {
+        val testPumpStateStore = TestPumpStateStore()
+        val testBluetoothAddress = BluetoothAddress(byteArrayListOfInts(1, 2, 3, 4, 5, 6))
+        val sentAt = mutableListOf<Long>()
+        val timingComboIO = object : ComboIO {
+            override suspend fun send(dataToSend: List<Byte>) {
+                sentAt.add(System.nanoTime() / 1_000_000)
+            }
+
+            override suspend fun receive(): List<Byte> = awaitCancellation()
+        }
+        val tpLayerIO = TransportLayer.IO(testPumpStateStore, testBluetoothAddress, timingComboIO) {}
+
+        runBlockingWithWatchdog(10000) {
+            testPumpStateStore.createPumpState(testBluetoothAddress, InvariantPumpData.nullData(), UtcOffset.ZERO, CurrentTbrState.NoTbrOngoing)
+            tpLayerIO.start(packetReceiverScope = this) { TransportLayer.IO.ReceiverBehavior.FORWARD_PACKET }
+
+            // B waits for its turn. C comes 200 ms after B was asked for, but right after B was sent.
+            val packet = TransportLayer.createRequestPairingConnectionPacketInfo()
+            tpLayerIO.send(packet)
+            delay(10)
+            tpLayerIO.send(packet)
+            tpLayerIO.send(packet)
+            // Three at once, as when the receiver acknowledges a packet while others send.
+            List(3) { launch { tpLayerIO.send(packet) } }.forEach { it.join() }
+
+            tpLayerIO.stop()
+        }
+
+        assertEquals(6, sentAt.size)
+        // 5 ms less than the interval, for the rounding of the two clocks
+        sentAt.zipWithNext { a, b -> assertTrue(b - a >= 195, "gap of ${b - a} ms in $sentAt") }
     }
 }

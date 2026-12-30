@@ -5,6 +5,7 @@ import info.nightscout.comboctl.base.ApplicationLayer.CMDDeliverBolusType
 import info.nightscout.comboctl.base.ApplicationLayer.CMDHistoryEventDetail
 import info.nightscout.comboctl.base.BasicProgressStage
 import info.nightscout.comboctl.base.BluetoothAddress
+import info.nightscout.comboctl.base.BluetoothBusyException
 import info.nightscout.comboctl.base.BluetoothDevice
 import info.nightscout.comboctl.base.BluetoothException
 import info.nightscout.comboctl.base.ComboException
@@ -35,10 +36,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -52,6 +55,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.math.absoluteValue
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.DurationUnit
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -84,6 +88,21 @@ internal fun CMDHistoryEventDetail.isNewBolus() = when (this) {
 
 /** True if the history delta has an entry that means insulin was given or is being given. */
 internal fun List<ApplicationLayer.CMDHistoryEvent>.containsNewBolus() = any { it.detail.isNewBolus() }
+
+// How old the numbers can be that a bolus was calculated with. A bolus calculator can stay open for
+// some minutes, and it can still show the IOB from the time when it was opened.
+private val MAX_AGE_OF_BOLUS_CALCULATION = 5.minutes
+
+/**
+ * True if a bolus that was asked for at [requestedAt] can be decided without the insulin of a bolus
+ * that a history read found at [newBolusSeenAt].
+ *
+ * A bolus asked for later was decided with that insulin, because the found bolus was reported to the
+ * caller at once. Such a bolus was refused too, even hours later (#5632).
+ */
+@OptIn(ExperimentalTime::class)
+internal fun canBeDecidedWithoutNewBolus(newBolusSeenAt: Instant?, requestedAt: Instant) =
+    newBolusSeenAt != null && requestedAt < newBolusSeenAt + MAX_AGE_OF_BOLUS_CALCULATION
 
 object RTCommandProgressStage {
     /**
@@ -241,7 +260,7 @@ object RTCommandProgressStage {
  * @param pumpStateStore Pump state store to use.
  * @param initialBasalProfile Basal profile to use as the initial value
  *   of [currentBasalProfile].
- * @param newBolusSeenBefore Initial value of [newBolusSeen], from the
+ * @param newBolusSeenBefore Initial value of [newBolusSeenAt], from the
  *   connection before this one.
  * @param onEvent Callback to inform caller about events that happen
  *   during a connection, like when the battery is going low, or when
@@ -251,7 +270,7 @@ class Pump(
     private val bluetoothDevice: BluetoothDevice,
     private val pumpStateStore: PumpStateStore,
     initialBasalProfile: BasalProfile? = null,
-    newBolusSeenBefore: Boolean = false,
+    newBolusSeenBefore: Instant? = null,
     private val onEvent: (event: Event) -> Unit = { }
 ) {
 
@@ -286,16 +305,16 @@ class Pump(
     private var currentPumpUtcOffset: UtcOffset? = null
 
     /**
-     * True when a history read before a bolus showed a bolus that was not known before, and no
-     * bolus was tried since. A bolus that was asked for before that read was decided without
-     * that insulin, so [deliverBolus] does not give the next bolus (#5359).
+     * When a history read last showed a bolus that was not known before, or null if none did or if a
+     * bolus was tried since. A bolus that was asked for before that read, or shortly after it, can be
+     * decided without that insulin, so [deliverBolus] does not give it (#5359, #5632).
      *
      * Only [deliverBolus] clears it. A later connect attempt or a reconnect reads an empty
      * delta, and that must not clear what an earlier read found. Every connection gets a new
      * [Pump], so [PumpManager] hands this to the next one: the connection that found the bolus
      * can be dropped before the bolus that waits in the queue is sent (#5377).
      */
-    var newBolusSeen = newBolusSeenBefore
+    var newBolusSeenAt: Instant? = newBolusSeenBefore
         internal set
 
     /**
@@ -647,6 +666,10 @@ class Pump(
 
         object BatteryLow : Event()
         object ReservoirLow : Event()
+
+        /** The pump could not be reached, and another app may keep the phone's Bluetooth busy. More attempts follow. */
+        object BluetoothBusy : Event()
+
         data class QuickBolusRequested @OptIn(ExperimentalTime::class) constructor(
             val bolusId: Long,
             val timestamp: Instant,
@@ -863,14 +886,23 @@ class Pump(
         val tbrPercentage: Int,
         val reservoirState: ReservoirState,
         val batteryState: BatteryState
-    )
+    ) {
+
+        /** This status with the TBR that the main screen shows now. [percentage] is 100 if no TBR is ongoing. */
+        internal fun withTbr(percentage: Int, remainingDurationInMinutes: Int) = copy(
+            tbrOngoing = percentage != 100,
+            remainingTbrDurationInMinutes = remainingDurationInMinutes,
+            tbrPercentage = percentage
+        )
+    }
 
     private val _statusFlow = MutableStateFlow<Status?>(null)
 
     /**
      * [StateFlow] that notifies about the pump's current status.
      *
-     * This is updated by the [updateStatus] function. Initially,
+     * This is updated by the [updateStatus] function. [setTbr] updates only
+     * the TBR fields, after it checked the main screen. Initially,
      * it is set to null. It is set to null again after disconnecting.
      */
     val statusFlow = _statusFlow.asStateFlow()
@@ -906,7 +938,7 @@ class Pump(
      */
     val lastBolusFlow = _lastBolusFlow.asStateFlow()
 
-    private var _currentTbrFlow = MutableStateFlow<Tbr?>(null)
+    private val tbrRecord = TbrRecord(pumpStateStore, bluetoothDevice.address, onEvent = onEvent)
 
     /**
      * Informs about a currently active TBR.
@@ -916,7 +948,7 @@ class Pump(
      * and is mostly useful for UI updates. If no TBR is ongoing, the flow's
      * value is set to null.
      */
-    val currentTbrFlow = _currentTbrFlow.asStateFlow()
+    val currentTbrFlow = tbrRecord.currentTbrFlow
 
     /**
      * Unpairs the pump.
@@ -1420,7 +1452,7 @@ class Pump(
             if (currentStatus.tbrPercentage != 100) {
                 if (force100Percent) {
                     setCurrentTbr(100, 0)
-                    reportOngoingTbrAsStopped()
+                    tbrRecord.ended()
                     expectedTbrPercentage = 100
                     expectedTbrDuration = 0
                     result = SetTbrOutcome.SET_NORMAL_TBR
@@ -1446,7 +1478,7 @@ class Pump(
                         Tbr.Type.EMULATED_100_PERCENT
                     )
                     setCurrentTbr(percentage = newPercentage, durationInMinutes = 15)
-                    reportStartedTbr(tbr)
+                    tbrRecord.started(tbr)
                     expectedTbrPercentage = newPercentage
                     expectedTbrDuration = 15
                     result = SetTbrOutcome.SET_EMULATED_100_TBR
@@ -1469,7 +1501,7 @@ class Pump(
             )
             tbr.checkDurationForCombo()
             setCurrentTbr(percentage = percentage, durationInMinutes = durationInMinutes)
-            reportStartedTbr(tbr)
+            tbrRecord.started(tbr)
             expectedTbrPercentage = percentage
             expectedTbrDuration = durationInMinutes
             result = SetTbrOutcome.SET_NORMAL_TBR
@@ -1514,6 +1546,9 @@ class Pump(
                 "percentage / duration: $expectedTbrPercentage / $expectedTbrDuration"
         }
 
+        // The next setTbr() call in this connection decides by the status, so it must know this TBR (#5813).
+        _statusFlow.update { it?.withTbr(actualTbrPercentage, actualTbrDuration) }
+
         val tbrVisibleOnMainScreen = when (mainScreenContent) {
             is MainScreenContent.Tbr                      -> true
             is MainScreenContent.ExtendedOrMultiwaveBolus -> mainScreenContent.tbrIsActive
@@ -1547,6 +1582,11 @@ class Pump(
             }
 
         if (!tbrStateIsOk) {
+            // The TBR was reported as started (or ended) above, before this check. That is on purpose:
+            // if the connection is lost before the main screen is read, the pump runs that TBR. Here
+            // we know that it does not, so report what it runs (#5833).
+            tbrRecord.correctTo(actualTbrPercentage, actualTbrDuration)
+
             throw UnexpectedTbrStateException(
                 expectedTbrPercentage = expectedTbrPercentage,
                 expectedTbrDuration = expectedTbrDuration,
@@ -1573,12 +1613,15 @@ class Pump(
      *
      * @param bolusAmount Amount of insulin units the standard bolus shall deliver.
      * @param bolusReason Reason for this standard bolus.
+     * @param requestedAt When this bolus was asked for. It decides if an unknown bolus that was found
+     *   earlier is a reason to not deliver this one, see [newBolusSeenAt].
      * @param bolusStatusUpdateIntervalInMs Interval between status updates,
      *   in milliseconds. Must be at least 1
      */
     suspend fun deliverBolus(
         bolusAmount: Int,
         bolusReason: StandardBolusReason,
+        requestedAt: Instant,
         bolusStatusUpdateIntervalInMs: Long = 250
     ) = deliverBolus(
         totalBolusAmount = bolusAmount,
@@ -1586,6 +1629,7 @@ class Pump(
         durationInMinutes = 0,
         standardBolusReason = bolusReason,
         bolusType = CMDDeliverBolusType.STANDARD_BOLUS,
+        requestedAt = requestedAt,
         bolusStatusUpdateIntervalInMs = bolusStatusUpdateIntervalInMs
     )
 
@@ -1618,8 +1662,9 @@ class Pump(
      *
      * Also prior to the delivery, the history delta is read, and the boluses in it are
      * reported via [onEvent]. If it shows a bolus that was not known yet, or if an earlier
-     * history read did ([newBolusSeen]), this bolus is not delivered, since its amount was decided
-     * without that insulin. [UnknownBolusInHistoryException] is thrown then. A prime or fill
+     * history read did ([newBolusSeenAt]) and this bolus was asked for before that read or shortly
+     * after it, this bolus is not delivered, since its amount can be decided without that insulin.
+     * [UnknownBolusInHistoryException] is thrown then. A prime or fill
      * ([StandardBolusReason.PRIMING_INFUSION_SET]) is not calculated from IOB and is given; the
      * next bolus is checked instead.
      *
@@ -1661,6 +1706,8 @@ class Pump(
      * @param standardBolusReason Reason for the standard bolus. If [bolusType] is not
      *   [CMDDeliverBolusType.STANDARD_BOLUS], this value is ignored.
      * @param bolusType Type of the bolus.
+     * @param requestedAt When this bolus was asked for. It decides if an unknown bolus that was found
+     *   earlier is a reason to not deliver this one, see [newBolusSeenAt].
      * @param bolusStatusUpdateIntervalInMs Interval between status updates,
      *   in milliseconds. Must be at least 1.
      * @throws BolusNotDeliveredException if the pump did not deliver the bolus.
@@ -1691,6 +1738,7 @@ class Pump(
         durationInMinutes: Int,
         standardBolusReason: StandardBolusReason,
         bolusType: CMDDeliverBolusType,
+        requestedAt: Instant,
         bolusStatusUpdateIntervalInMs: Long = 250
     ) = executeCommand(
         // Instruct executeCommand() to not set the mode on its own.
@@ -1792,16 +1840,17 @@ class Pump(
         // If the read fails part-way, this bolus is not given either, and a bolus found in the
         // blocks read so far is kept for the next one (#5377).
         val historyDeltaBeforeBolus = fetchHistoryDelta { eventsReadSoFar ->
-            if (eventsReadSoFar.containsNewBolus()) newBolusSeen = true
+            if (eventsReadSoFar.containsNewBolus()) newBolusSeenAt = Clock.System.now()
         }
         scanHistoryDeltaForBolusToEmit(historyDeltaBeforeBolus)
-        val unknownBolusFound = newBolusSeen || historyDeltaBeforeBolus.containsNewBolus()
+        val foundJustNow = historyDeltaBeforeBolus.containsNewBolus()
+        val unknownBolusFound = foundJustNow || canBeDecidedWithoutNewBolus(newBolusSeenAt, requestedAt)
         if (bolusType == CMDDeliverBolusType.STANDARD_BOLUS && standardBolusReason == StandardBolusReason.PRIMING_INFUSION_SET) {
             // A prime or fill is not calculated from IOB, so an unknown bolus is no reason to refuse
-            // it. The flag stays, so the next real bolus is still checked (#5379).
-            newBolusSeen = unknownBolusFound
+            // it. The time stays, so the next real bolus is still checked (#5379).
+            if (foundJustNow) newBolusSeenAt = Clock.System.now()
         } else {
-            newBolusSeen = false
+            newBolusSeenAt = null
             if (unknownBolusFound) {
                 logger(LogLevel.ERROR) { "Pump history has a bolus that was not known yet; not delivering this bolus" }
                 throw UnknownBolusInHistoryException(totalBolusAmount)
@@ -1811,6 +1860,12 @@ class Pump(
         // Switch to COMMAND mode for the actual bolus delivery
         // and for tracking the bolus progress below.
         pumpIO.switchMode(PumpIO.Mode.COMMAND)
+
+        // Last chance to not start the bolus. The calls above do not notice a cancellation, because
+        // PumpIO keeps each request and its response together in a NonCancellable context. Without
+        // this check, a user who pressed Stop during these calls still got the start of the bolus,
+        // and it was cancelled only after that (#5812).
+        ensureActive()
 
         logger(LogLevel.DEBUG) { "Beginning bolus delivery of ${totalBolusAmount.toStringWithDecimal(1)} IU" }
         val didDeliver = try {
@@ -2766,7 +2821,12 @@ class Pump(
             // Set the command mode as the initial mode to be able
             // to directly check for warnings / errors through the
             // CMD_READ_PUMP_STATUS command.
-            pumpIO.connect(initialMode = PumpIO.Mode.COMMAND, runHeartbeat = true, connectProgressReporter = connectProgressReporter)
+            try {
+                pumpIO.connect(initialMode = PumpIO.Mode.COMMAND, runHeartbeat = true, connectProgressReporter = connectProgressReporter)
+            } catch (e: BluetoothBusyException) {
+                onEvent(Event.BluetoothBusy)
+                throw e
+            }
             connectProgressReporter.setCurrentProgressStage(BasicProgressStage.Finished)
 
             setState(State.CheckingPump)
@@ -2960,7 +3020,7 @@ class Pump(
         // Read history delta, quickinfo etc. as a preparation
         // for further evaluating the current pump state.
         val historyDelta = fetchHistoryDelta { eventsReadSoFar ->
-            if (eventsReadSoFar.containsNewBolus()) newBolusSeen = true
+            if (eventsReadSoFar.containsNewBolus()) newBolusSeenAt = Clock.System.now()
         }
 
         // Report all boluses in the delta right away. Reading the delta removes it from the
@@ -2970,7 +3030,7 @@ class Pump(
         // Set, never cleared here: if this connect attempt fails later, the next attempt reads an
         // empty delta, and the bolus that waits for this connection was still decided without
         // the insulin found here (#5377).
-        if (historyDelta.containsNewBolus()) newBolusSeen = true
+        if (historyDelta.containsNewBolus()) newBolusSeenAt = Clock.System.now()
 
         // This reads information from the main screen and quickinfo screen.
         // Don't switch states. The caller does that.
@@ -3012,7 +3072,8 @@ class Pump(
             //    event, then set currentTbrState to NoTbrOngoing.
             // 2. currentTbrState is TbrStarted, and TBR information is shown on the main screen.
             //    Check that the TBR information on screen matches the TBR information from the
-            //    TbrStarted state. If there is a mismatch, emit an UnknownTbrDetected event.
+            //    TbrStarted state. If there is a mismatch, end the TBR on the pump, announce the stored
+            //    TBR as ended, and emit an UnknownTbrDetected event.
             //    Otherwise, do nothing in that case other than a currentTbrFlow value update, since
             //    we know the TBR started earlier and is still ongoing.
             // 3. currentTbrState is NoTbrOngoing, and no TBR information is shown on the main screen.
@@ -3034,25 +3095,7 @@ class Pump(
                 is CurrentTbrState.TbrStarted   -> {
                     if (!tbrInfoShownOnMainScreen) {
                         // Handle case #1.
-
-                        val now = Clock.System.now()
-                        val currentTbr = currentTbrState.tbr
-                        val currentTbrDuration = currentTbr.durationInMinutes.toDuration(DurationUnit.MINUTES)
-                        val (endTbrTimestamp, newDurationInMinutes) = if ((now - currentTbr.timestamp) > currentTbrDuration)
-                            Pair(currentTbr.timestamp + currentTbrDuration, currentTbr.durationInMinutes)
-                        else
-                            Pair(now, (now - currentTbr.timestamp).inWholeMinutes.toInt())
-
-                        val newTbr = Tbr(
-                            timestamp = currentTbr.timestamp,
-                            percentage = currentTbr.percentage,
-                            durationInMinutes = newDurationInMinutes,
-                            currentTbr.type
-                        )
-                        logger(LogLevel.DEBUG) { "Previously started TBR ended; TBR: $newTbr" }
-                        pumpStateStore.setCurrentTbrState(bluetoothDevice.address, CurrentTbrState.NoTbrOngoing)
-                        onEvent(Event.TbrEnded(newTbr, endTbrTimestamp))
-                        _currentTbrFlow.value = null
+                        tbrRecord.ended()
                     } else {
                         // Handle case #2.
 
@@ -3078,6 +3121,10 @@ class Pump(
 
                             pumpIO.switchMode(PumpIO.Mode.REMOTE_TERMINAL)
                             setCurrentTbr(percentage = 100, durationInMinutes = 0)
+                            // No TBR runs now, so the stored one ended too. It used to stay in the store
+                            // and in the caller's records until its planned end (#5833).
+                            tbrRecord.ended()
+                            _statusFlow.update { it?.withTbr(percentage = 100, remainingDurationInMinutes = 0) }
 
                             onEvent(
                                 Event.UnknownTbrDetected(
@@ -3085,16 +3132,16 @@ class Pump(
                                     remainingTbrDurationInMinutes = status.remainingTbrDurationInMinutes
                                 )
                             )
+                        } else {
+                            tbrRecord.confirmStored()
                         }
-
-                        _currentTbrFlow.value = currentTbrState.tbr
                     }
                 }
 
                 is CurrentTbrState.NoTbrOngoing -> {
                     if (!tbrInfoShownOnMainScreen) {
                         // Handle case #3.
-                        _currentTbrFlow.value = null
+                        tbrRecord.confirmStored()
                     } else {
                         // Handle case #4.
 
@@ -3106,6 +3153,7 @@ class Pump(
 
                         pumpIO.switchMode(PumpIO.Mode.REMOTE_TERMINAL)
                         setCurrentTbr(percentage = 100, durationInMinutes = 0)
+                        _statusFlow.update { it?.withTbr(percentage = 100, remainingDurationInMinutes = 0) }
 
                         onEvent(
                             Event.UnknownTbrDetected(
@@ -3412,63 +3460,12 @@ class Pump(
         }
     }
 
-    // NOTE: The reportPumpSuspendedTbr() and reportStartedTbr() functions
-    // do NOT call setCurrentTbr() themselves. They just report TBR changes,
-    // and do nothing else.
-
     // If the pump is suspended, there is no insulin delivery. Model this
-    // as a 0% TBR that started just now and lasts for 60 minutes.
+    // as a 0% TBR that started just now and lasts for 60 minutes. This
+    // only reports the TBR, it does not call setCurrentTbr().
     @OptIn(ExperimentalTime::class)
     private fun reportPumpSuspendedTbr() =
-        reportStartedTbr(Tbr(timestamp = Clock.System.now(), percentage = 0, durationInMinutes = 60, Tbr.Type.COMBO_STOPPED))
-
-    private fun reportStartedTbr(tbr: Tbr) {
-        // If a TBR is already ongoing, it will be aborted. We have to
-        // take this into account here, and report the old TBR as ended.
-        reportOngoingTbrAsStopped()
-
-        pumpStateStore.setCurrentTbrState(bluetoothDevice.address, CurrentTbrState.TbrStarted(tbr))
-        onEvent(Event.TbrStarted(tbr))
-        _currentTbrFlow.value = tbr
-    }
-
-    @OptIn(ExperimentalTime::class)
-    private fun reportOngoingTbrAsStopped() {
-        val currentTbrState = pumpStateStore.getCurrentTbrState(bluetoothDevice.address)
-        if (currentTbrState is CurrentTbrState.TbrStarted) {
-            // In a TemporaryBasalRateEnded event, the timestamp indicates the
-            // time when a TBR ended. The ongoing TBR we know of may already have
-            // expired. If so, we have to be careful to use the correct timestamp.
-            // Compare the duration between the TBR start and now with the duration
-            // as indicated by the TBR's durationInMinutes field. If the duration
-            // between TBR start and now is longer than durationInMinutes, then
-            // the TBR ended a while ago, and the timestamp has to reflect that,
-            // meaning that using the current time as the timestamp would be wrong
-            // in this case. If however the duration between TBR start and now
-            // is _shorter_ than durationInMinutes, it means that we stopped TBR
-            // before its planned end, so using the current time as timestamp
-            // is the correct approach then.
-            val now = Clock.System.now()
-            val tbr = currentTbrState.tbr
-            val tbrDuration = tbr.durationInMinutes.toDuration(DurationUnit.MINUTES)
-            val (endTbrTimestamp, newDurationInMinutes) = if ((now - tbr.timestamp) > tbrDuration)
-                Pair(tbr.timestamp + tbrDuration, tbr.durationInMinutes)
-            else
-                Pair(now, (now - tbr.timestamp).inWholeMinutes.toInt())
-
-            onEvent(
-                Event.TbrEnded(
-                    Tbr(
-                        timestamp = tbr.timestamp,
-                        percentage = tbr.percentage,
-                        durationInMinutes = newDurationInMinutes,
-                        tbr.type
-                    ), endTbrTimestamp
-                )
-            )
-            _currentTbrFlow.value = null
-        }
-    }
+        tbrRecord.started(Tbr(timestamp = Clock.System.now(), percentage = 0, durationInMinutes = 60, Tbr.Type.COMBO_STOPPED))
 
     private suspend fun updatePumpDateTime(
         newPumpLocalDateTime: LocalDateTime
