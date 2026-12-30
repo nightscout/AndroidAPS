@@ -256,8 +256,19 @@ sealed class EventData : Event() {
     @Serializable
     data class TempTargetPresetRequest(val timeStamp: Long) : EventData()
 
+    /**
+     * The wearer picked a running mode: the position [index] in the [RunningModeList] with the time stamp
+     * [timeStamp]. [mode] is the mode that the wearer saw at that position. The phone refuses the choice when its
+     * list has another mode there, so a choice from an old list cannot become another mode. Null from a watch
+     * app that does not send it.
+     */
     @Serializable
-    data class RunningModeSelected(val timeStamp: Long, val index: Int, val duration: Int? = null) : EventData()
+    data class RunningModeSelected(
+        val timeStamp: Long,
+        val index: Int,
+        val duration: Int? = null,
+        val mode: RunningModeList.AvailableRunningMode.RunningMode? = null
+    ) : EventData()
 
     /** Wear ✓ on a running-mode change → the master's parked, consume-once [bolusId] (the shared batch confirm path). */
     @Serializable
@@ -799,6 +810,8 @@ sealed class EventData : Event() {
         val timeStamp: Long,
         val stateIndex: Int,
         val durations: List<Int>,
-        val title: String = ""
+        val title: String = "",
+        // The mode at stateIndex when the tile or the picker made this action. Null in an action from an older app.
+        val mode: RunningModeList.AvailableRunningMode.RunningMode? = null
     ) : EventData()
 }
