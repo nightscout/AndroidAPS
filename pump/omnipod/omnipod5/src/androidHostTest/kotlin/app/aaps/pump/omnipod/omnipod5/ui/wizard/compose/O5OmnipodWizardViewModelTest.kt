@@ -7,7 +7,6 @@ import app.aaps.pump.omnipod.common.ui.wizard.compose.ActionState
 
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -24,6 +23,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5LogSource
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
@@ -108,7 +108,7 @@ internal class O5OmnipodWizardViewModelTest {
 
     @Test
     fun pumpSource_isOmnipod5() {
-        assertThat(sut.pumpSource).isEqualTo(Sources.Omnipod5)
+        assertThat(sut.pumpSource).isEqualTo(Omnipod5LogSource)
     }
 
     @Test

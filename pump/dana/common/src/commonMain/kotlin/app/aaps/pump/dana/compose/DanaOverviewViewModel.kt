@@ -11,7 +11,6 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -36,6 +35,7 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.compose.pump.tickerFlow
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.events.EventDanaRNewStatus
@@ -174,7 +174,7 @@ open class DanaOverviewViewModel(
      * Default: clears stored device name, resets pump state, logs user entry.
      */
     open fun performUnpair() {
-        uel.log(Action.CLEAR_PAIRING_KEYS, Sources.Dana)
+        uel.log(Action.CLEAR_PAIRING_KEYS, DanaLogSources.Dana)
         preferences.remove(DanaStringNonKey.RName)
         danaPump.reset()
         refresh()

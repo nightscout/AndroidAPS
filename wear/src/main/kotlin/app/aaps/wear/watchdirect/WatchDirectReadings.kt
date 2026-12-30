@@ -3,6 +3,7 @@ package app.aaps.wear.watchdirect
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.interfaces.overview.InsulinDirection
 import app.aaps.core.interfaces.rx.weardata.EventData
 import java.util.Locale
 import kotlin.math.abs
@@ -196,8 +197,12 @@ object WatchDirectReadings {
      * IOB, COB, the basal rate and the lines built from them. The watch cannot work them out itself
      * (it has no profile and no pump history), and a blank is safer than a number that is an hour old.
      *
+     * The insulin now line of the overview face goes too: the temp basal and the SMB of the last loop
+     * run are over long before the phone is back. Its texts are empty, as from a phone that sends none.
+     *
      * What does not change by itself stays: the temp target, the batteries, the reservoir. The time
-     * of the last loop run stays too, so a face that shows the loop age keeps counting up.
+     * of the last loop run stays too, so a face that shows the loop age keeps counting up. The
+     * running mode and the SMB mark stay as the phone last sent them.
      */
     fun withoutOldPhoneValues(status: EventData.Status): EventData.Status = status.copy(
         externalStatus = NO_VALUE,
@@ -206,7 +211,10 @@ object WatchDirectReadings {
         cob = NO_COB,
         currentBasal = NO_BASAL,
         bgi = NO_VALUE,
-        cobValue = -1.0
+        cobValue = -1.0,
+        insulinDirection = InsulinDirection.NONE,
+        insulinRateText = "",
+        insulinSmbText = ""
     )
 
     /**

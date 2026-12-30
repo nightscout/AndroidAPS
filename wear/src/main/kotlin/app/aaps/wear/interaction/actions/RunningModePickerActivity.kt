@@ -33,6 +33,9 @@ import kotlinx.coroutines.launch
  *
  * Works standalone: on open it shows the SP-cached list, asks the phone for a fresh
  * [EventData.RunningModeList] and refreshes the rows when the answer arrives.
+ *
+ * After a choice the picker closes when the complication opened it, and stays when the menu opened
+ * it (see `finishAfterChoice`).
  */
 class RunningModePickerActivity : MenuListActivity() {
 
@@ -47,6 +50,7 @@ class RunningModePickerActivity : MenuListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTitle(R.string.label_running_mode_title)
         super.onCreate(savedInstanceState)
+        if (closedWhileWearControlIsOff()) return
         // Refresh the rows when a fresh list arrives. Built from the event payload directly -
         // reading SP here could race with DataHandlerWear's SP write for the same event.
         // lifecycleScope is Main and dies with the activity.
@@ -122,7 +126,13 @@ class RunningModePickerActivity : MenuListActivity() {
         row.action.action?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_ACTION, it.serialize()) }
         row.action.message?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, it) }
         startActivity(intent)
-        finish()
+        finishAfterChoice()
+    }
+
+    /** Back on the picker after a choice: the modes the wearer can choose now, and the mode in use. */
+    override fun onShownAgain() {
+        rxBus.send(EventWearToMobile(EventData.RunningModeRequest(System.currentTimeMillis())))
+        updateSubtitle()
     }
 
     /** Same colors as the tile icons (suspend icon is red; LoopSuspendedColor yellow is only for text). */

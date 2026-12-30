@@ -3,6 +3,7 @@ package info.nightscout.pump.combov2
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import com.google.common.truth.Truth.assertThat
 import info.nightscout.comboctl.base.BluetoothAddress
+import info.nightscout.comboctl.base.ConnectionMode
 import info.nightscout.comboctl.base.CurrentTbrState
 import info.nightscout.comboctl.base.InvariantPumpData
 import info.nightscout.comboctl.base.Nonce
@@ -40,6 +41,10 @@ class AAPSPumpStateStoreTest {
             override fun putLong(key: String, value: Long) {
                 values[key] = value
             }
+
+            override fun putBoolean(key: String, value: Boolean) {
+                values[key] = value
+            }
         }
 
         override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) {
@@ -51,6 +56,7 @@ class AAPSPumpStateStoreTest {
         override fun getString(key: String, defaultValue: String) = values[key] as String? ?: defaultValue
         override fun getInt(key: String, defaultValue: Int) = values[key] as Int? ?: defaultValue
         override fun getLong(key: String, defaultValue: Long) = values[key] as Long? ?: defaultValue
+        override fun getBoolean(key: String, defaultValue: Boolean) = values[key] as Boolean? ?: defaultValue
     }
 
     private val address = BluetoothAddress(List(6) { it.toByte() })
@@ -134,6 +140,28 @@ class AAPSPumpStateStoreTest {
         assertThat(store.incrementTxNonce(address).number()).isGreaterThan(used)
     }
 
+    /** Users update the app and do not pair again (#5496). */
+    @Test
+    fun aPumpPairedWithAnOlderVersionKeepsItsConnectionMode() {
+        assertThat(store.getConnectionMode(address)).isEqualTo(ConnectionMode.INSECURE)
+    }
+
+    @Test
+    fun theConnectionModeBelongsToThePairing() {
+        store.setConnectionMode(address, ConnectionMode.AUTHENTICATED)
+        restart()
+        assertThat(store.getConnectionMode(address)).isEqualTo(ConnectionMode.AUTHENTICATED)
+
+        val backup = store.createBackup()!!
+        sp.values.clear()
+        store.applyBackup(backup)
+        assertThat(store.getConnectionMode(address)).isEqualTo(ConnectionMode.AUTHENTICATED)
+
+        store.deletePumpState(address)
+        createPumpState()
+        assertThat(store.getConnectionMode(address)).isEqualTo(ConnectionMode.INSECURE)
+    }
+
     /** A new pairing starts with a nonce of its own, not with the one of the pump before. */
     @Test
     fun aNewPairingStartsAgain() {
@@ -145,5 +173,15 @@ class AAPSPumpStateStoreTest {
         store.setCurrentTxNonce(address, nonce(1))
 
         assertThat(store.incrementTxNonce(address).number()).isEqualTo(2)
+    }
+
+    /** Android also reports the end of a pairing with another Combo, for example an old one. */
+    @Test
+    fun theEndOfAnotherPairingKeepsTheStateOfThePump() {
+        assertThat(store.deletePumpState(BluetoothAddress(List(6) { (it + 1).toByte() }))).isFalse()
+        assertThat(store.hasAnyPumpState()).isTrue()
+
+        assertThat(store.deletePumpState(address)).isTrue()
+        assertThat(store.hasAnyPumpState()).isFalse()
     }
 }

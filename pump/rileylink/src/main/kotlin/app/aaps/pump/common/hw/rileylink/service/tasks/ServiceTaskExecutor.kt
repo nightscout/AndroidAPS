@@ -11,9 +11,9 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class ServiceTaskExecutor() : ThreadPoolExecutor(1, 1, 10000, TimeUnit.MILLISECONDS, taskQueue) {
-
-    @Inject lateinit var aapsLogger: AAPSLogger
+class ServiceTaskExecutor(
+    private val aapsLogger: AAPSLogger
+) : ThreadPoolExecutor(1, 1, 10000, TimeUnit.MILLISECONDS, taskQueue) {
 
     companion object {
 

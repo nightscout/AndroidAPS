@@ -2,6 +2,7 @@ package info.nightscout.pump.combov2
 
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import info.nightscout.comboctl.base.BluetoothAddress
+import info.nightscout.comboctl.base.ConnectionMode
 import info.nightscout.comboctl.base.CurrentTbrState
 import info.nightscout.comboctl.base.InvariantPumpData
 import info.nightscout.comboctl.base.Nonce
@@ -82,6 +83,7 @@ class AAPSPumpStateStore(
         var tbrDuration: Int
         var tbrType: String
         var utcOffsetSeconds: Int
+        var authenticatedConnection: Boolean
 
         fun copyFrom(states: States) {
             btAddress = states.btAddress
@@ -97,6 +99,7 @@ class AAPSPumpStateStore(
             tbrDuration = states.tbrDuration
             tbrType = states.tbrType
             utcOffsetSeconds = states.utcOffsetSeconds
+            authenticatedConnection = states.authenticatedConnection
         }
     }
 
@@ -112,6 +115,7 @@ class AAPSPumpStateStore(
         override var tbrDuration: Int = 0
         override var tbrType: String = ""
         override var utcOffsetSeconds: Int = 0
+        override var authenticatedConnection: Boolean = false
     }
 
     class SPStates(val sp: KeyValueStore): States {
@@ -143,6 +147,8 @@ class AAPSPumpStateStore(
             by SPDelegateString(sp, PreferenceKeys.TBR_TYPE_KEY.str, "")
         override var utcOffsetSeconds: Int
             by SPDelegateInt(sp, PreferenceKeys.UTC_OFFSET_KEY.str, 0)
+        override var authenticatedConnection: Boolean
+            by SPDelegateBoolean(sp, PreferenceKeys.AUTHENTICATED_CONNECTION_KEY.str, false)
     }
 
     private var spStates = SPStates(sp)
@@ -222,9 +228,20 @@ class AAPSPumpStateStore(
         }
     }
 
-    @Synchronized
+    /** Another Combo that Android unpairs, for example an old one, must not cost the paired one its state. */
     override fun deletePumpState(pumpAddress: BluetoothAddress): Boolean {
-        val hasState = sp.contains(PreferenceKeys.NONCE_KEY.str)
+        if (getAvailablePumpStateAddresses().any { it != pumpAddress }) return false
+        return deleteAnyPumpState()
+    }
+
+    /**
+     * Deletes the pump state, also a broken one that has no address.
+     *
+     * Like [hasAnyPumpState], this is an AAPS specific addition that needs no Bluetooth address.
+     */
+    @Synchronized
+    fun deleteAnyPumpState(): Boolean {
+        val hasState = hasAnyPumpState()
         forgetTxNonce()
 
         sp.edit(commit = true) {
@@ -309,6 +326,13 @@ class AAPSPumpStateStore(
         }
     }
 
+    override fun getConnectionMode(pumpAddress: BluetoothAddress) =
+        if (spStates.authenticatedConnection) ConnectionMode.AUTHENTICATED else ConnectionMode.INSECURE
+
+    override fun setConnectionMode(pumpAddress: BluetoothAddress, connectionMode: ConnectionMode) {
+        spStates.authenticatedConnection = connectionMode == ConnectionMode.AUTHENTICATED
+    }
+
     /***
      * By @MilosKozak
      * If changed see [ComboV2Plugin.ComboStringKey], [ComboV2Plugin.ComboIntKey], [ComboV2Plugin.ComboLongKey]
@@ -326,7 +350,8 @@ class AAPSPumpStateStore(
         TBR_PERCENTAGE_KEY("combov2-tbr-percentage", Int::class),
         TBR_DURATION_KEY("combov2-tbr-duration", Int::class),
         TBR_TYPE_KEY("combov2-tbr-type", String::class),
-        UTC_OFFSET_KEY("combov2-utc-offset", Int::class);
+        UTC_OFFSET_KEY("combov2-utc-offset", Int::class),
+        AUTHENTICATED_CONNECTION_KEY("combov2-authenticated-connection", Boolean::class);
 
         override fun toString(): String = str
     }

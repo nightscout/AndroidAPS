@@ -500,8 +500,8 @@ class AppRepository internal constructor(
     suspend fun getUserEntryDataFromTime(timestamp: Long): List<UserEntry> =
         database.userEntryDao.getUserEntryDataFromTime(timestamp)
 
-    suspend fun getUserEntryFilteredDataFromTime(timestamp: Long): List<UserEntry> =
-        database.userEntryDao.getUserEntryFilteredDataFromTime(UserEntry.Sources.Loop, timestamp)
+    suspend fun getUserEntryFilteredDataFromTime(excludeSource: String, timestamp: Long): List<UserEntry> =
+        database.userEntryDao.getUserEntryFilteredDataFromTime(excludeSource, timestamp)
 
     suspend fun insert(word: UserEntry) {
         database.userEntryDao.insert(word)

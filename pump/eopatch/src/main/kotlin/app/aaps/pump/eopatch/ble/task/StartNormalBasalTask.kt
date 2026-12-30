@@ -18,9 +18,8 @@ import io.reactivex.rxjava3.functions.Function
 class StartNormalBasalTask(
     val patchStateManager: PatchStateManager,
     val aapsSchedulers: AapsSchedulers,
+    private val basalScheduleSetBig: BasalScheduleSetBig
 ) : TaskBase(TaskFunc.START_NORMAL_BASAL) {
-
-    @Inject lateinit var basalScheduleSetBig: BasalScheduleSetBig
 
     fun start(basal: NormalBasal): Single<BasalScheduleSetResponse> {
         return isReady().concatMapSingle<BasalScheduleSetResponse>(Function { startJob(basal) }).firstOrError()

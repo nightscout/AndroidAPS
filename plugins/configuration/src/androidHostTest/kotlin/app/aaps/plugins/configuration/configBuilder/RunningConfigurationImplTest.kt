@@ -5,6 +5,7 @@ import app.aaps.core.data.model.SceneAction
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.configuration.Config
@@ -264,6 +265,7 @@ internal class RunningConfigurationImplTest {
 
     private class SourceWithSensors(state: CgmSensorState) : BgSource {
 
+        override val logSources: List<LogSource> = emptyList()
         override val sensorState = MutableStateFlow(state)
     }
 

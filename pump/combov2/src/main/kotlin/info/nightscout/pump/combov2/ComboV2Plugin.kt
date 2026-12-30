@@ -10,6 +10,8 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Constraint
@@ -58,7 +60,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import info.nightscout.comboctl.android.AndroidBluetoothInterface
 import info.nightscout.comboctl.base.BasicProgressStage
-import info.nightscout.comboctl.base.BluetoothException
+import info.nightscout.comboctl.base.BluetoothBusyException
 import info.nightscout.comboctl.base.BluetoothNotAvailableException
 import info.nightscout.comboctl.base.BluetoothNotEnabledException
 import info.nightscout.comboctl.base.ComboException
@@ -76,6 +78,7 @@ import info.nightscout.comboctl.parser.ReservoirState
 import info.nightscout.pump.combov2.alerts.ComboAlerts
 import info.nightscout.pump.combov2.compose.ComboV2ComposeContent
 import info.nightscout.pump.combov2.keys.ComboBooleanKey
+import info.nightscout.pump.combov2.keys.ComboBooleanNonKey
 import info.nightscout.pump.combov2.keys.ComboIntKey
 import info.nightscout.pump.combov2.keys.ComboIntNonKey
 import info.nightscout.pump.combov2.keys.ComboLongNonKey
@@ -86,6 +89,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -106,6 +110,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -114,6 +119,7 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import dev.zacsweers.metro.IntKey as MetroIntKey
 import info.nightscout.comboctl.base.BluetoothAddress as ComboCtlBluetoothAddress
 import info.nightscout.comboctl.base.LogLevel as ComboCtlLogLevel
@@ -121,6 +127,9 @@ import info.nightscout.comboctl.base.Logger as ComboCtlLogger
 import info.nightscout.comboctl.base.Tbr as ComboCtlTbr
 import info.nightscout.comboctl.main.Pump as ComboCtlPump
 import info.nightscout.comboctl.main.PumpManager as ComboCtlPumpManager
+
+/** The name of this driver in the user log. */
+internal val ComboLogSource = DriverLogSource("Combo")
 
 internal const val PUMP_ERROR_TIMEOUT_INTERVAL_MSECS = 1000L * 60 * 5
 
@@ -190,9 +199,12 @@ class ComboV2Plugin(
             .icon(IcPluginCombo)
             .pluginName(TextRef.AndroidRes(R.string.combov2_plugin_name))
             .description(TextRef.AndroidRes(R.string.combov2_plugin_description)),
-        ownPreferences = ComboIntKey.entries + ComboBooleanKey.entries + ComboStringNonKey.entries + ComboIntNonKey.entries + ComboLongNonKey.entries,
+        ownPreferences = ComboIntKey.entries + ComboBooleanKey.entries + ComboStringNonKey.entries + ComboIntNonKey.entries + ComboLongNonKey.entries +
+            ComboBooleanNonKey.entries,
         aapsLogger, rh, preferences, commandQueue, notificationManager
     ), Pump, PluginConstraints, PumpPluginConstraints {
+
+    override val logSources: List<LogSource> = listOf(ComboLogSource)
 
     // Coroutine scope and the associated job. All coroutines
     // that are started in this plugin are part of this scope.
@@ -206,12 +218,13 @@ class ComboV2Plugin(
 
     // These are initialized in onStart() and torn down in onStop().
     private var bluetoothInterface: AndroidBluetoothInterface? = null
-    private var pumpManager: ComboCtlPumpManager? = null
+    @VisibleForTesting internal var pumpManager: ComboCtlPumpManager? = null
     private var initializationChangedEventSent = false
 
     // These are initialized in connect() and torn down in disconnect().
     @VisibleForTesting internal var pump: ComboCtlPump? = null
-    private var connectionSetupJob: Job? = null
+    // Volatile: the job itself sets it to null, the queue reads it in connect().
+    @Volatile @VisibleForTesting internal var connectionSetupJob: Job? = null
     private var stateAndStatusFlowsDeferred: Deferred<Unit>? = null
     private var pumpUIFlowsDeferred: Deferred<Unit>? = null
 
@@ -243,11 +256,9 @@ class ComboV2Plugin(
     // state (in other words, while isBusy() was returning true).
     private var disconnectRequestPending = false
 
-    // Set to true in when unpair() starts and back to false in the
-    // pumpManager onPumpUnpaired callback. This fixes a race condition
-    // that can happen if the user unpairs the pump while AAPS
-    // is calling connect().
-    private var unpairing = false
+    // Removes an unpaired pump in the background, see startRemoval().
+    // Volatile: set by the UI thread, read by the pairing coroutine.
+    @Volatile @VisibleForTesting internal var removalJob: Job? = null
 
     // The current driver state. We use a StateFlow here to
     // allow other components to react to state changes.
@@ -329,7 +340,7 @@ class ComboV2Plugin(
         data object Error : DriverState("error")
     }
 
-    private val driverStateFlow = _driverStateFlow.asStateFlow()
+    @VisibleForTesting internal val driverStateFlow = _driverStateFlow.asStateFlow()
 
     // Used by the pairing wizard to launch BT discoverability activities for result.
     var customDiscoveryActivityStartCallback: ((intent: Intent) -> Unit)?
@@ -375,10 +386,7 @@ class ComboV2Plugin(
 
                         aapsLogger.debug(LTag.PUMP, "Setting up pump manager")
                         val newPumpManager = ComboCtlPumpManager(newBluetoothInterface, pumpStateStore)
-                        newPumpManager.setup {
-                            _pairedStateUIFlow.value = false
-                            unpairing = false
-                        }
+                        newPumpManager.setup { onPumpUnpaired(it) }
 
                         // UI flows that must have defined values right
                         // at start are initialized here.
@@ -447,14 +455,11 @@ class ComboV2Plugin(
         bluetoothInterface?.teardown()
         bluetoothInterface = null
 
-        // Set this flag to false here in case an ongoing pairing attempt
-        // is somehow aborted inside the interface without the onPumpUnpaired
-        // callback being invoked.
-        unpairing = false
-
         setDriverState(DriverState.NotInitialized)
 
         comboAlerts.resolveAll()
+        notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
+        notificationManager.dismiss(NotificationId.PUMP_SUSPENDED)
 
         rxBus.send(EventInitializationChanged())
         initializationChangedEventSent = false
@@ -544,11 +549,6 @@ class ComboV2Plugin(
     override fun connect(reason: String) {
         aapsLogger.debug(LTag.PUMP, "Connecting to Combo; reason: $reason")
 
-        if (unpairing) {
-            aapsLogger.debug(LTag.PUMP, "Aborting connect attempt since we are currently unpairing")
-            return
-        }
-
         if (pumpErrorObserved) {
             // No notification here. The queue tries to connect about once a second, and a post here
             // replaced the card that names the error every time (#5263). notifyAboutComboAlert() posts
@@ -562,12 +562,26 @@ class ComboV2Plugin(
             DriverState.CheckingPump,
             DriverState.Ready,
             DriverState.Suspended,
-            is DriverState.ExecutingCommand,
-            DriverState.Error -> {
+            is DriverState.ExecutingCommand -> {
                 aapsLogger.debug(
                     LTag.PUMP,
                     "Cannot connect while driver is in the ${driverStateFlow.value} state"
                 )
+                return
+            }
+
+            // The link was lost while no command ran, for example because somebody pressed a button on the pump:
+            // the pump closes the link then. The queue calls no disconnect() when it has nothing to send and no
+            // link, so the old connection is cleaned up here, and the next try of the queue connects again.
+            // A failed connection attempt cleans up in its own job. Leave it alone: that job and this call would
+            // wait for each other.
+            DriverState.Error -> {
+                if (connectionSetupJob?.isCompleted == false) {
+                    aapsLogger.debug(LTag.PUMP, "Cannot connect while a failed connection attempt still cleans up")
+                    return
+                }
+                aapsLogger.debug(LTag.PUMP, "Cleaning up the lost connection before the next connect attempt")
+                disconnectInternal(forceDisconnect = true)
                 return
             }
 
@@ -697,6 +711,7 @@ class ComboV2Plugin(
                         // connection timeout expires, so the Pump class' own connection attempt limiter is redundant.
                         pump?.connect(maxNumAttempts = null)
                     }
+                    notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
 
                     // No need to set the driver state here, since the pump's stateFlow will announce that.
 
@@ -1006,6 +1021,9 @@ class ComboV2Plugin(
             BS.Type.PRIMING -> ComboCtlPump.StandardBolusReason.PRIMING_INFUSION_SET
         }
 
+        // Never later than now: a time in the future would switch off the check for an unknown bolus
+        val requestedAt = Instant.fromEpochMilliseconds(minOf(detailedBolusInfo.timestamp, dateUtil.now()))
+
         val pumpEnactResult = pumpEnactResultProvider()
         pumpEnactResult.success = false
 
@@ -1155,7 +1173,7 @@ class ComboV2Plugin(
                     reportFinishedBolus(R.string.combov2_bolus_cancelled, detailedBolusInfo.id, pumpEnactResult, succeeded = true)
                 } else {
                     executeCommand {
-                        acquiredPump.deliverBolus(requestedBolusAmount, bolusReason)
+                        acquiredPump.deliverBolus(requestedBolusAmount, bolusReason, requestedAt)
                     }
 
                     reportFinishedBolus(deliveredSuccessfully, detailedBolusInfo.id, pumpEnactResult, succeeded = true)
@@ -1633,6 +1651,8 @@ class ComboV2Plugin(
         pairingJob = pumpCoroutineScope.async {
             try {
                 previousJob?.cancelAndJoin()
+                // The removal of the old pump ends with AAPS counting nothing. It must not end what the new pump runs.
+                removalJob?.join()
 
                 // Do the pairing attempt within runWithPermissionCheck()
                 // since pairing requires Bluetooth permissions.
@@ -1656,6 +1676,9 @@ class ComboV2Plugin(
                         // because the pairing activity obscures that fragment. So, instead,
                         // alert the user by showing the notification via the toaster.
                         rxBus.send(EventShowSnackbar(rh.gs(app.aaps.core.ui.R.string.ble_not_enabled), EventShowSnackbar.Type.Error))
+                        ComboCtlPumpManager.PairingResult.ExceptionDuringPairing(e)
+                    } catch (e: BluetoothBusyException) {
+                        notifyAboutBusyBluetooth()
                         ComboCtlPumpManager.PairingResult.ExceptionDuringPairing(e)
                     }
                 }
@@ -1710,31 +1733,69 @@ class ComboV2Plugin(
         }
     }
 
-    internal fun unpair() {
-        if (unpairing)
-            return
-
-        val bluetoothAddress = getBluetoothAddress() ?: return
-
-        unpairing = true
-
-        disconnectInternal(forceDisconnect = true)
-
-        runBlocking {
-            try {
-                val pump = pumpManager?.acquirePump(bluetoothAddress) ?: return@runBlocking
-                pump.unpair()
-                pumpManager?.releasePump(bluetoothAddress)
-            } catch (_: ComboException) {
-            } catch (_: BluetoothException) {
-            }
+    /**
+     * Forgets the pump (acceptance D9 and D10). The Combo has no command for this and does not notice it, so it works
+     * the same with the pump in range or not, and with Bluetooth off.
+     *
+     * Not while a bolus runs, because AAPS would never read what the pump gave.
+     *
+     * Returns at once: the end of a connection can take seconds, and the caller is the UI thread. The removal runs in
+     * the scope of the driver, so it does not end with the screen that started it.
+     *
+     * @return False if a bolus runs. Then the pump stays paired.
+     */
+    internal fun unpair(): Boolean {
+        if (bolusJob?.isActive == true) {
+            aapsLogger.info(LTag.PUMP, "Not unpairing while a bolus runs")
+            return false
         }
+        startRemoval()
+        return true
+    }
+
+    /**
+     * ComboCtl calls this for each pump that Android has unpaired. After [unpair] and after a failed pairing no pump is
+     * paired here any more. If one still is, the user removed it in the Bluetooth settings of the phone.
+     */
+    @VisibleForTesting
+    internal fun onPumpUnpaired(pumpAddress: ComboCtlBluetoothAddress) {
+        if (pumpAddress == getBluetoothAddress()) startRemoval()
+    }
+
+    private fun startRemoval() {
+        // From here on the queue opens no connection, and a second call does nothing.
+        if (!_pairedStateUIFlow.compareAndSet(expect = true, update = false)) return
+        val bluetoothAddress = getBluetoothAddress()
+        removalJob = pumpCoroutineScope.launch {
+            // A driver that stops waits for the end of this, so no pump is left removed only in part.
+            withContext(NonCancellable) { removePump(bluetoothAddress) }
+        }
+    }
+
+    private suspend fun removePump(bluetoothAddress: ComboCtlBluetoothAddress?) {
+        aapsLogger.debug(LTag.PUMP, "Removing the pump")
+        try {
+            disconnectInternal(forceDisconnect = true)
+            bluetoothAddress?.let { pumpManager?.acquirePump(it)?.unpair() }
+        } catch (e: Exception) {
+            // With Bluetooth off, for example. The pump is removed anyway. Android keeps its pairing then, and ComboCtl
+            // removes that before the next pairing.
+            aapsLogger.warn(LTag.PUMP, "Android may still be paired with the removed pump: $e")
+        }
+        bluetoothAddress?.let { pumpManager?.releasePump(it) }
+        pumpStateStore.deleteAnyPumpState()
+
+        // The pump still gives its basal, and a temp basal that runs. AAPS counts nothing of it from now on.
+        pumpSync.connectNewPump()
 
         // Reset these states since they are associated
         // with the now unpaired pump.
         _lastConnectionTimestamp.value = 0L
         activeBasalProfile = null
         lastActiveBasalProfileNumber = null
+        pumpIsSuspended = false
+        pumpStatus = null
+        lastComboAlert = null
 
         // Reset the UI flows that are associated with the pump
         // that just got unpaired to prevent the UI from showing
@@ -1754,9 +1815,8 @@ class ComboV2Plugin(
 
         clearPumpErrorObservedFlag()
         comboAlerts.pumpRemoved()
-
-        // The unpairing variable is set to false in
-        // the PumpManager onPumpUnpaired callback.
+        notificationManager.dismiss(NotificationId.COMBO_BLUETOOTH_BUSY)
+        notificationManager.dismiss(NotificationId.PUMP_SUSPENDED)
     }
 
     /*** User interface flows ***/
@@ -1832,7 +1892,7 @@ class ComboV2Plugin(
     private var _bluetoothAddressUIFlow = MutableStateFlow("")
     val bluetoothAddressUIFlow = _bluetoothAddressUIFlow.asStateFlow()
 
-    private var _pairedStateUIFlow = MutableStateFlow(false)
+    @VisibleForTesting internal val _pairedStateUIFlow = MutableStateFlow(false)
     val pairedStateUIFlow = _pairedStateUIFlow.asStateFlow()
 
     // UI flow to show the current RT display frame on the UI. Unlike
@@ -2002,6 +2062,10 @@ class ComboV2Plugin(
         _baseBasalRateUIFlow.value = activeBasalProfile?.get(currentHour)?.cctlBasalToIU()
     }
 
+    // The card goes away with the next connection.
+    private fun notifyAboutBusyBluetooth() =
+        notificationManager.post(NotificationId.COMBO_BLUETOOTH_BUSY, TextRef.AndroidRes(R.string.combov2_bluetooth_busy))
+
     @OptIn(ExperimentalTime::class)
     @VisibleForTesting
     internal fun handlePumpEvent(event: ComboCtlPump.Event) {
@@ -2015,6 +2079,8 @@ class ComboV2Plugin(
             is ComboCtlPump.Event.ReservoirLow         -> {
                 comboAlerts.reservoirLow()
             }
+
+            is ComboCtlPump.Event.BluetoothBusy        -> notifyAboutBusyBluetooth()
 
             is ComboCtlPump.Event.QuickBolusInfused    -> {
                 runBlocking {
@@ -2268,7 +2334,8 @@ class ComboV2Plugin(
         ComboCtlLogger.threshold = if (enableVerbose) ComboCtlLogLevel.VERBOSE else ComboCtlLogLevel.DEBUG
     }
 
-    private fun setDriverState(newState: DriverState) {
+    @VisibleForTesting
+    internal fun setDriverState(newState: DriverState) {
         val oldState = _driverStateFlow.value
 
         if (oldState == newState)
@@ -2308,6 +2375,10 @@ class ComboV2Plugin(
             if (newState == DriverState.Suspended) {
                 notificationManager.post(NotificationId.PUMP_SUSPENDED, TextRef.AndroidRes(R.string.combov2_pump_is_suspended))
             }
+            // Ready means that the pump runs, so the card is no longer true.
+            if (newState == DriverState.Ready) {
+                notificationManager.dismiss(NotificationId.PUMP_SUSPENDED)
+            }
         }
 
         _driverStateFlow.value = newState
@@ -2344,9 +2415,8 @@ class ComboV2Plugin(
     }
 
     private fun unpairDueToPumpDataError() {
-        disconnectInternal(forceDisconnect = true)
         notificationManager.post(NotificationId.PUMP_ERROR, TextRef.AndroidRes(R.string.combov2_cannot_access_pump_data), date = dateUtil.now(), validTo = 0)
-        unpair()
+        startRemoval()
     }
 
     // Utility function to run a ComboCtlPump command (deliverBolus for example)

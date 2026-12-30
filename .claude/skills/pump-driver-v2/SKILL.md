@@ -166,6 +166,10 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   up by itself: Diaconn kept it for ever on firmware 3.58 ("permanent connection"), and its stop left it open (D1,
   D2). The unpair removes the phone's bond; with no app bonding (iOS) the screen tells the user to forget the pump in
   the Bluetooth settings.
+- **An unpair must work with Bluetooth off.** The Combo asked for its pump object first, and with Bluetooth off that throws.
+  Nothing was deleted then, and the pump was paired again after an app start. Delete what the driver stored in each case,
+  and let the next pairing remove a bond that Android still has. Test it: switch the Bluetooth of the phone off
+  (`svc bluetooth disable`), unpair, `am force-stop` the app and start it again. The pump must still be "not paired".
 - Store the `DeviceId` as the scan gave it, and compare it as it is. Never connect to a MAC address that the pump
   reports in its own protocol: iOS has no MAC addresses.
 - The wizard may talk to the pump directly, not through the queue (acceptance D2).
@@ -493,6 +497,21 @@ The rest can run from the phone over adb:
 - **A move finds old bugs.** Dana's found a pairing that ended a running temp basal, a bolus time one hour off on one
   day a year, and a profile export whose screen button an earlier rewrite had lost. Check each against `master`, ask,
   and fix it in a commit of its own with its own test. Do not hide a fix in the move.
+- **A card or an alert for a fault that you cannot make:** build a temporary app in which a harmless fault counts (Combo:
+  each failed connection attempt counted as one that had waited for another app). Look at the card on the phone and see
+  it go. Copy the changed files first and put them back, install the real build again, and repeat the reads with it.
+- **A link lost between two commands.** The driver holds the link for some seconds after a command, and it can end then
+  with no command to report it. The driver stays in an error state, and the next connect must clear that state first. The
+  Combo did not, and it refused to connect for 2 minutes (#5767). Test it: read the status, switch the Bluetooth of the
+  phone off and on, and read again.
+- **Bluetooth broadcasts belong to every app.** The end of a search of another app ended the search for a new Combo (#5496).
+  A search needs an end time of its own.
+- **A test by hand on the pump: name the exact hour or value.** A connect of the Combo compares only the basal rate of the
+  current hour, so a rate changed for another hour showed nothing. Take the menu steps from the manual of the pump.
+- **A failed pairing does not have to come from your change.** The pairing of a Combo was always flaky. Three pairings in a
+  row failed after a change of the unpair, and the next two passed with the same build: the pump had let the phone wait for
+  the data connection until the time limit. Keep the log of a good pairing, compare the failed one with it step by step,
+  and try again before you change code.
 - **A passing scenario may test nothing.** S9 passed for Dana only because it was `@Ignore`d; a fault hook that never
   fired passes too. Look in the log.
 - **A long instrumented run fails late.** Dana's screen tests failed near the end of a 50-minute run and passed 6 of

@@ -12,12 +12,14 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.SoftwareVersion
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoActivationTimeResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoTriggeredAlertsResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
+import app.aaps.pump.omnipod.common.bledriver.pod.state.deliveryStoppedAt
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
@@ -116,6 +118,7 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         private set
     @Volatile override var alarmTime: Short? = null
         private set
+    @Volatile override var deliveryStoppedAt: Long? = null
     @Volatile override var occlusionAlarm: Boolean? = null
         private set
     @Volatile override var podStatusWhenAlarmOccurred: PodStatus? = null
@@ -181,6 +184,7 @@ class InMemoryO5PodStateManager : O5PodStateManager {
 
     override fun updateFromAlarmStatusResponse(response: AlarmStatusResponse) {
         lock.withLock {
+            if (!alarmType.isFault()) deliveryStoppedAt = response.deliveryStoppedAt(lastStatusResponseReceived, nowMillis())
             podStatus = response.podStatus
             deliveryStatus = response.deliveryStatus
             totalPulsesDelivered = response.totalPulsesDelivered
@@ -299,6 +303,7 @@ class InMemoryO5PodStateManager : O5PodStateManager {
         alarmType = null
         pdmRef = null
         alarmTime = null
+        deliveryStoppedAt = null
         occlusionAlarm = null
         podStatusWhenAlarmOccurred = null
         rssi = null

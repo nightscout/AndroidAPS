@@ -6,6 +6,10 @@ import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 // containsNewBolus() decides whether a bolus is given or refused (#5359).
 class HistoryDeltaNewBolusTest {
@@ -67,5 +71,33 @@ class HistoryDeltaNewBolusTest {
     @Test
     fun dateTimeChangeIsNotABolus() {
         assertFalse(listOf(event(CMDHistoryEventDetail.NewDateTimeSet(LocalDateTime(2026, 10, 22, 18, 0, 0)))).containsNewBolus())
+    }
+
+    private val seenAt = Instant.parse("2026-12-29T22:30:00Z")
+
+    /** It waited in the queue while the history was read, or the connection was made again (#5359, #5377). */
+    @Test
+    fun aBolusAskedForBeforeTheUnknownOneWasFoundIsRefused() {
+        assertTrue(canBeDecidedWithoutNewBolus(newBolusSeenAt = seenAt, requestedAt = seenAt - 20.seconds))
+        assertTrue(canBeDecidedWithoutNewBolus(newBolusSeenAt = seenAt, requestedAt = seenAt - 1.hours))
+    }
+
+    /** The bolus calculator was open all the time, and it shows the IOB from before. */
+    @Test
+    fun aBolusAskedForShortlyAfterIsRefused() {
+        assertTrue(canBeDecidedWithoutNewBolus(newBolusSeenAt = seenAt, requestedAt = seenAt))
+        assertTrue(canBeDecidedWithoutNewBolus(newBolusSeenAt = seenAt, requestedAt = seenAt + 5.minutes - 1.seconds))
+    }
+
+    /** The report: the unknown bolus was recorded at 10:15, and the next bolus was refused at 10:26 (#5632). */
+    @Test
+    fun aBolusAskedForWellAfterIsGiven() {
+        assertFalse(canBeDecidedWithoutNewBolus(newBolusSeenAt = seenAt, requestedAt = seenAt + 5.minutes))
+        assertFalse(canBeDecidedWithoutNewBolus(newBolusSeenAt = seenAt, requestedAt = seenAt + 11.minutes))
+    }
+
+    @Test
+    fun noUnknownBolusRefusesNothing() {
+        assertFalse(canBeDecidedWithoutNewBolus(newBolusSeenAt = null, requestedAt = seenAt))
     }
 }

@@ -146,6 +146,9 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.sequenceNumberOfLastProgrammingCommand).thenReturn(null)
         // A mock would give 0, a controller this phone has no certificate of
         whenever(podStateManager.controllerId).thenReturn(null)
+        // A mock would give 0, a pod that stopped in 1970
+        whenever(podStateManager.deliveryStoppedAt).thenReturn(null)
+        whenever { pumpSync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any()) }.thenReturn(true)
         doReturn("Not enough insulin").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_not_enough_insulin)
         doReturn("Bolus already in progress").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_bolus_already_in_progress)
         doReturn("Extended bolus not supported").whenever(rh).gs(Omnipod5Strings.omnipod_5_error_extended_bolus_not_supported)
@@ -2123,6 +2126,55 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         plugin.checkPodKaput()
 
         verifyZeroTempBasalSynced("9999")
+    }
+
+    /** AAPS found the fault later than it happened. The insulin after the fault was not given and must not count. */
+    @Test
+    fun `the zero temp basal of a faulted pod starts when the pod stopped`() = runBlocking<Unit> {
+        stubStopTempBasal()
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(podStateManager.deliveryStoppedAt).thenReturn(5_000L)
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+
+        plugin.checkPodKaput()
+
+        verify(pumpSync).syncTemporaryBasalWithPumpId(
+            eq(5_000L), argThat { this.cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
+            eq(5_000L), eq(PumpType.OMNIPOD_5), eq("9999")
+        )
+        // Used once: a later record must not start in the past.
+        verify(podStateManager).deliveryStoppedAt = null
+    }
+
+    @Test
+    fun `the time a faulted pod stopped is kept when AAPS does not take the record`() = runBlocking<Unit> {
+        whenever(pumpSync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(false)
+        whenever(podStateManager.isPodKaput).thenReturn(true)
+        whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(podStateManager.deliveryStoppedAt).thenReturn(5_000L)
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+
+        plugin.checkPodKaput()
+
+        verify(podStateManager, never()).deliveryStoppedAt = null
+    }
+
+    @Test
+    fun `a discarded pod with a fault still records the time it stopped`() = runBlocking<Unit> {
+        stubStopTempBasal()
+        var stoppedAt: Long? = 5_000L
+        whenever(podStateManager.podId).thenReturn(9999L)
+        whenever(podStateManager.deliveryStoppedAt).thenAnswer { stoppedAt }
+        doAnswer { stoppedAt = null }.whenever(podStateManager).reset()
+        whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
+
+        plugin.removeDiscardedPod()
+
+        verify(pumpSync, timeout(2_000)).syncTemporaryBasalWithPumpId(
+            eq(5_000L), argThat { this.cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
+            eq(5_000L), eq(PumpType.OMNIPOD_5), eq("9999")
+        )
     }
 
     @Test

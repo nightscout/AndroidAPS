@@ -419,7 +419,8 @@ private fun HeaderCard(mode: LoopStatusData.LoopMode, apsName: String?, modeEndT
 // ─── Scene Card ───────────────────────────────────────────────────────────────
 
 /**
- * The active scene: its name, how long it still runs, and the follow-up that starts when it ends.
+ * The active scene: its name, how long it still runs, SMB when the scene changes it, and the follow-up that starts
+ * when it ends.
  * After the loop result, so the header and the result stay together at the top, and the scene
  * comes with the things it changes: the targets and the profile below it.
  */
@@ -462,6 +463,16 @@ private fun SceneCard(scene: ActiveSceneInfo) {
                     fontSize = 11.sp,
                     modifier = Modifier.padding(top = 3.dp)
                 )
+                // Only when the scene sets SMB to something else than the user's own setting: it says why the
+                // loop gives no SMB now, or gives it. Before the follow-up: this is now, the follow-up is later.
+                scene.smb?.let { smb ->
+                    Spacer(Modifier.height(4.dp))
+                    InfoRow(
+                        label = stringResource(R.string.loop_status_smb_text),
+                        value = stringResource(if (smb) R.string.on else R.string.off),
+                        valueColor = ScenePurple
+                    )
+                }
                 scene.chainTargetName?.let {
                     Spacer(Modifier.height(4.dp))
                     InfoRow(label = stringResource(R.string.loop_status_scene_follow_up), value = it, valueColor = ScenePurple)

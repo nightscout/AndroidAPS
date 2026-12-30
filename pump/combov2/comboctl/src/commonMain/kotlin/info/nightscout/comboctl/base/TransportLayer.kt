@@ -420,6 +420,10 @@ object TransportLayer {
             return MachineAuthCode(macBytes)
         }
 
+        /**
+         * The text for the log. The payload of a KEY_RESPONSE packet is left out: it has the two
+         * permanent keys of the pump, and only the pairing PIN protects them.
+         */
         override fun toString() =
             "version: ${version.toHexString(2)}" +
                 "  command: ${command.name}" +
@@ -428,7 +432,8 @@ object TransportLayer {
                 "  address: ${address.toHexString(2)}" +
                 "  nonce: $nonce" +
                 "  MAC: $machineAuthenticationCode" +
-                "  payload: ${payload.size} byte(s): [${payload.toHexString()}]"
+                "  payload: ${payload.size} byte(s): " +
+                (if (command == Command.KEY_RESPONSE) "<not shown>" else "[${payload.toHexString()}]")
     }
 
     /**

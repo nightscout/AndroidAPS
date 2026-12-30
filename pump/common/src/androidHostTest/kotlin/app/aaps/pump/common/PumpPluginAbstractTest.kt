@@ -3,6 +3,7 @@ package app.aaps.pump.common
 import android.content.Context
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -70,6 +71,7 @@ internal class PumpPluginAbstractTest {
         notificationManager = mock()
     ) {
 
+        override val logSources: List<LogSource> = emptyList()
         override fun initPumpStatusData() {}
         override fun onStartScheduledPumpActions() {}
         override val serviceClass: Class<*>? = null

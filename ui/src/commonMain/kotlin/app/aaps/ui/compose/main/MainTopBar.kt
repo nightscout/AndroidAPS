@@ -3,6 +3,7 @@ package app.aaps.ui.compose.main
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
@@ -26,6 +27,7 @@ import app.aaps.ui.search.SearchUiState
  * Layout: [Menu] [----Search Bar----] [SimpleMode?] [Settings]
  *
  * @param searchUiState Current search UI state
+ * @param searchField The text of the search field
  * @param onMenuClick Called when menu button is clicked
  * @param onPreferencesClick Called when preferences button is clicked
  * @param onSearchQueryChange Called when search query changes
@@ -37,6 +39,7 @@ import app.aaps.ui.search.SearchUiState
 @Composable
 fun MainTopBar(
     searchUiState: SearchUiState,
+    searchField: TextFieldState,
     onMenuClick: () -> Unit,
     onPreferencesClick: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
@@ -51,7 +54,7 @@ fun MainTopBar(
                 modifier = Modifier.padding(end = 8.dp)
             ) {
                 M3SearchBar(
-                    query = searchUiState.query,
+                    queryField = searchField,
                     isActive = searchUiState.isSearchActive,
                     onQueryChange = onSearchQueryChange,
                     onClearClick = onSearchClear,

@@ -1,5 +1,6 @@
 package app.aaps.ui.search
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ConfigBuilder
@@ -186,6 +187,33 @@ internal class SearchViewModelTest {
         sut.onQueryChanged("insulin")
 
         assertThat(sut.uiState.value.query).isEqualTo("insulin")
+    }
+
+    @Test
+    fun `a tapped recent search is shown in the field and searched for`() {
+        sut.onHistorySelected("temp target")
+
+        assertThat(sut.queryField.text.toString()).isEqualTo("temp target")
+        assertThat(sut.uiState.value.query).isEqualTo("temp target")
+    }
+
+    @Test
+    fun `a late report of the typed text does not take back what was typed since`() {
+        sut.queryField.setTextAndPlaceCursorAtEnd("basal")
+
+        sut.onQueryChanged("bas")
+
+        assertThat(sut.queryField.text.toString()).isEqualTo("basal")
+    }
+
+    @Test
+    fun `the field is empty after the search is closed`() {
+        sut.onSearchModeActivated()
+        sut.queryField.setTextAndPlaceCursorAtEnd("basal")
+
+        sut.onSearchModeDeactivated()
+
+        assertThat(sut.queryField.text.toString()).isEmpty()
     }
 
     @Test

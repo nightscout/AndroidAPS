@@ -5,6 +5,7 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
@@ -42,6 +43,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
@@ -109,6 +111,8 @@ class DanaRSPlugin(
         DanaLongKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, Dana, PumpPluginConstraints, OwnDatabasePlugin {
+
+    override val logSources: List<LogSource> = listOf(DanaLogSources.Dana, DanaLogSources.DanaRS, DanaLogSources.DanaI, DanaLogSources.DanaI2)
 
     private var danaRSService: DanaRSService? = null
     private var mDeviceAddress = ""
