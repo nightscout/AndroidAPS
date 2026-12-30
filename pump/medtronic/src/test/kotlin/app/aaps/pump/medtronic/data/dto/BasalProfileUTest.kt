@@ -1,6 +1,6 @@
 package app.aaps.pump.medtronic.data.dto
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.MedtronicTestBase
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -19,7 +19,7 @@ class BasalProfileUTest : MedtronicTestBase() {
 
     @Test
     fun `test getProfilesByHour with complex basal profile`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
 
         val data = byteArrayOf(
             0x48.toByte(), 0x00, 0x00, 0x40.toByte(), 0x00, 0x02, 0x38, 0x00, 0x04, 0x3A, 0x00, 0x06, 0x32, 0x00, 0x0C, 0x26, 0x00,
@@ -60,7 +60,7 @@ class BasalProfileUTest : MedtronicTestBase() {
 
     @Test
     fun `test simple basal profile with two rates`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
 
         val data = byteArrayOf(
             0x32, 0x00, 0x00, 0x2C, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -80,7 +80,7 @@ class BasalProfileUTest : MedtronicTestBase() {
 
     @Test
     fun `test empty basal profile with single zero entry`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
         val data = byteArrayOf(0x00)
 
         val basalProfile = BasalProfile(aapsLogger, data)
@@ -93,7 +93,7 @@ class BasalProfileUTest : MedtronicTestBase() {
 
     @Test
     fun `test empty basal profile with terminator`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
         val data = byteArrayOf(0x00, 0x00, 0x3f)
 
         val basalProfile = BasalProfile(aapsLogger, data)
@@ -106,7 +106,7 @@ class BasalProfileUTest : MedtronicTestBase() {
 
     @Test
     fun `test basal profile from history format`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
 
         val data = byteArrayOf(
             0, 72, 0, 2, 64, 0, 4, 56, 0, 6, 58, 0, 8, 58, 0, 10, 58, 0, 12, 50, 0, 14, 50, 0, 16, 38, 0, 18, 38, 0,
@@ -133,7 +133,7 @@ class BasalProfileUTest : MedtronicTestBase() {
 
     @Test
     fun `test verify accepts valid basal profile`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
 
         val data = byteArrayOf(
             0x32, 0x00, 0x00, 0x2C, 0x00, 0x0C, 0x00, 0x00, 0x00

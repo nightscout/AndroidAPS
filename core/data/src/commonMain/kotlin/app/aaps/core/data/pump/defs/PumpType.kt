@@ -136,43 +136,6 @@ enum class PumpType(
         supportBatteryLevel = false,
         source = DriverLogSource("OmnipodEros")
     ),
-    MEDTRONIC_512_712(
-        description = "Medtronic 512/712",
-        bolusSize = 0.1,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
-        pumpTempBasalType = PumpTempBasalType.Absolute,
-        tbrSettings = DoseSettings(0.05, 30, 24 * 60, 0.0, 35.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration30minAllowed),
-        baseBasalMinValue = 0.05,
-        baseBasalStep = 0.05,
-        baseBasalSpecialSteps = null,
-        pumpCapability = PumpCapability.MedtronicCapabilities,
-        source = DriverLogSource("Medtronic")
-    ),
-    MEDTRONIC_515_715(
-        description = "Medtronic 515/715",
-        parent = MEDTRONIC_512_712
-    ),
-    MEDTRONIC_522_722(
-        description = "Medtronic 522/722",
-        parent = MEDTRONIC_512_712
-    ),
-    MEDTRONIC_523_723_REVEL(
-        description = "Medtronic 523/723 (Revel)",
-        bolusSize = 0.05,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
-        pumpTempBasalType = PumpTempBasalType.Absolute,
-        tbrSettings = DoseSettings(0.05, 30, 24 * 60, 0.0, 35.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration30minAllowed),
-        baseBasalMinValue = 0.025,
-        baseBasalStep = 0.025,
-        baseBasalSpecialSteps = DoseStepSize.MedtronicVeoBasal,
-        pumpCapability = PumpCapability.MedtronicCapabilities,
-        source = DriverLogSource("Medtronic")
-    ),
-    MEDTRONIC_554_754_VEO(description = "Medtronic 554/754 (Veo)", parent = MEDTRONIC_523_723_REVEL),
     MEDTRONIC_640G(
         description = "Medtronic 640G",
         bolusSize = 0.025,

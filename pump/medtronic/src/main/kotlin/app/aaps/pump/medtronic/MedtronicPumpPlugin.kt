@@ -7,9 +7,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -116,9 +114,6 @@ import java.util.Locale
 import kotlin.math.abs
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
-/** The name of this driver in the user log. */
-internal val MedtronicLogSource = DriverLogSource("Medtronic")
-
 /**
  * Created by andy on 23.04.18.
  *
@@ -167,7 +162,7 @@ class MedtronicPumpPlugin(
     ownPreferences = RileylinkBooleanPreferenceKey.entries + RileyLinkDoubleKey.entries + RileyLinkLongKey.entries + RileyLinkStringKey.entries +
         RileyLinkStringPreferenceKey.entries + MedtronicBooleanPreferenceKey.entries + MedtronicIntPreferenceKey.entries +
         MedtronicLongNonKey.entries + MedtronicStringPreferenceKey.entries,
-    PumpType.MEDTRONIC_522_722,  // we default to most basic model, correct model from config is loaded later
+    MedtronicPumpModel.MEDTRONIC_522_722,  // we default to most basic model, correct model from config is loaded later
     rh = rh,
     aapsLogger = aapsLogger,
     preferences = preferences,
