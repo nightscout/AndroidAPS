@@ -142,9 +142,11 @@ class DanaPump(
     /** True once [basalStep] was written, so it is not only the starting value. [reset] clears it. */
     val basalStepRead: Boolean get() = readBasalStep != null
     var iob = 0.0
-    private val _reservoirRemainingUnitsFlow = MutableStateFlow(0.0)
-    val reservoirRemainingUnitsFlow: StateFlow<Double> = _reservoirRemainingUnitsFlow.asStateFlow()
-    var reservoirRemainingUnits: Double
+
+    // Null until the pump was read, as after an app start: that is no empty reservoir (#5768)
+    private val _reservoirRemainingUnitsFlow = MutableStateFlow<Double?>(null)
+    val reservoirRemainingUnitsFlow: StateFlow<Double?> = _reservoirRemainingUnitsFlow.asStateFlow()
+    var reservoirRemainingUnits: Double?
         get() = reservoirRemainingUnitsFlow.value
         set(value) {
             _reservoirRemainingUnitsFlow.value = value
@@ -438,7 +440,7 @@ class DanaPump(
         readBolusStep = null
         readBasalStep = null
         activeProfile = 0
-        reservoirRemainingUnits = 0.0
+        reservoirRemainingUnits = null
         batteryRemaining = null
         lastBolusTime = null
         lastBolusAmount = null

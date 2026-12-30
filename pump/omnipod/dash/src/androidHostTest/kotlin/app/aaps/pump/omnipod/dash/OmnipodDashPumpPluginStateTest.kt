@@ -497,4 +497,10 @@ class OmnipodDashPumpPluginStateTest {
     }
 
     // endregion
+
+    /** An app start is no empty pod: the automation "reservoir below" ran on it (#5768). */
+    @Test
+    fun `the reservoir is not known before the stored pod state was read`() {
+        assertThat(sut.reservoirLevel.value).isNull()
+    }
 }

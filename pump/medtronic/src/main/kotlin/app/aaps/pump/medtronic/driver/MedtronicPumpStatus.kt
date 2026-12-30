@@ -55,7 +55,6 @@ class MedtronicPumpStatus(
 
     fun initSettings() {
         activeProfileName = "STD"
-        reservoirRemainingUnits = 75.0
         batteryRemaining = 75
         if (medtronicPumpMap.isEmpty()) createMedtronicPumpMap()
         if (medtronicDeviceTypeMap.isEmpty()) createMedtronicDeviceTypeMap()

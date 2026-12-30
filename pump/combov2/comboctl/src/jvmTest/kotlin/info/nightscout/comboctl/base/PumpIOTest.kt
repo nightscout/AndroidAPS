@@ -176,6 +176,25 @@ class PumpIOTest : TestBase() {
         }
     }
 
+    /** Another mode could make Android ask for a new Bluetooth pairing (#5496). */
+    @Test
+    fun aPairedPumpIsConnectedOnlyInItsOwnMode() {
+        for (mode in ConnectionMode.entries) {
+            runBlockingWithWatchdog(60000) {
+                val testStates = TestStates(true)
+                val device = testStates.testBluetoothDevice
+                testStates.testPumpStateStore.setConnectionMode(device.address, mode)
+                device.workingMode = mode
+                testStates.feedInitialPackets()
+
+                testStates.pumpIO.connect(runHeartbeat = false)
+                testStates.pumpIO.disconnect()
+
+                assertEquals(listOf(listOf(mode)), device.requestedModes)
+            }
+        }
+    }
+
     @Test
     fun checkShortButtonPress() {
         // Check that a short button press is handled correctly.

@@ -67,8 +67,11 @@ enum class NotificationId(
     BASAL_VALUE_BELOW_MINIMUM(NORMAL, PUMP),
 
     // Pump — Combo
-    COMBO_PUMP_ALARM(URGENT, PUMP),
-    COMBO_UNKNOWN_TBR(LOW, PUMP),
+    COMBO_CONNECTION_ERROR(URGENT, PUMP),
+
+    // The Combo cannot be reached, and another app may keep the phone's Bluetooth busy (#5767). Only a hint:
+    // the alarm for a pump that cannot be reached is a separate one.
+    COMBO_BLUETOOTH_BUSY(NORMAL, PUMP),
 
     // Pump — Medtronic
     MEDTRONIC_PUMP_ALARM(URGENT, PUMP),
@@ -191,8 +194,8 @@ enum class NotificationId(
     // something else. Same reasons for allowMultiple.
     PLUGIN_WORK_FAILED(URGENT, SYSTEM, allowMultiple = true),
 
-    // The Combo reported an error, so the driver does not connect until the user has handled it. Its own
-    // id, so that this hint does not replace the card that names the error (COMBO_PUMP_ALARM) (#5263).
+    // The Combo reported an error, so the driver does not connect until the user has handled it. The
+    // error itself is an alert (#5263).
     COMBO_PUMP_ERROR_LOCKOUT(NORMAL, PUMP),
 
     // A scene ended, but its profile switch could not be undone, so the scene's percentage is still in force.
@@ -203,10 +206,6 @@ enum class NotificationId(
     // A Garmin watch connected to a client sent carbs or a pump disconnect. A client does not store them, because
     // they would never reach the master, and the watch cannot show why.
     GARMIN_NOT_ON_CLIENT(NORMAL, SYNC),
-
-    // The Combo gave the bolus, but its history also had boluses that AAPS did not know about. Its own id,
-    // so that it does not replace the low reservoir warning of the same bolus on COMBO_PUMP_ALARM (#5379).
-    COMBO_UNKNOWN_BOLUS(URGENT, PUMP),
 
     // Desktop only: no OS key store was found (Linux without a keyring), so the keys that protect the settings
     // and the pairing secrets are plain files next to the data. IMPORTANT, not URGENT: nothing is wrong with

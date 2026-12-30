@@ -88,7 +88,7 @@ internal class PumpStatusTest {
         val fresh = TestPumpStatus()
 
         assertThat(fresh.lastConnection).isEqualTo(0L)
-        assertThat(fresh.reservoirRemainingUnits).isEqualTo(0.0)
+        assertThat(fresh.reservoirRemainingUnits).isNull()
         assertThat(fresh.batteryRemaining).isNull()
         assertThat(fresh.lastBolusTime).isNull()
         assertThat(fresh.lastBolusAmount).isNull()

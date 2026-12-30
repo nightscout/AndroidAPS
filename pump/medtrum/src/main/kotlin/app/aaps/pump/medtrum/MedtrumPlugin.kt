@@ -293,7 +293,7 @@ class MedtrumPlugin(
     override val lastBolusTime: StateFlow<Long?> = medtrumPump.lastBolusTimeFlow
     override val lastBolusAmount: StateFlow<PumpInsulin?> = medtrumPump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
     override val baseBasalRate: PumpRate get() = PumpRate(medtrumPump.baseBasalRate)
-    override val reservoirLevel: StateFlow<PumpInsulin> = medtrumPump.reservoirFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = medtrumPump.reservoirFlow.mapState { it?.let(::PumpInsulin) }
     override val batteryLevel: StateFlow<Int?> = medtrumPump.batteryFlow
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {

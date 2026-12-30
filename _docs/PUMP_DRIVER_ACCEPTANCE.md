@@ -272,16 +272,16 @@ named there. Each line goes when its driver meets it.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
+- **Every driver but Combo, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
   2026-12-11, after a real Diaconn G8 stayed connected after its unpair and could not be found again. The other drivers
   are checked against them when they move next.
-- **Every driver but Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal in
-  D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
+- **Every driver but Combo, Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal
+  in D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
   delivered, the reservoir of a removed pod still on the overview) and from a real Omnipod 5 pod (its state was not in
   a settings export, and a 0 U/h record stayed after an import). The other drivers are checked against them when they
   move next.
-- **Every driver but Carelevo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:** they
-  still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, Combo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:**
+  they still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo, Dana RS, Diaconn G8, Equil, Omnipod Dash, Omnipod 5 and the virtual pump, K1-K3:**
   Android only. Each moves when
   it is next reworked.
@@ -319,6 +319,29 @@ Known exceptions in drivers that are in the tree now:
   CRC, the Bluetooth encryption, the alert kinds, the alarm codes, the packet times, the insulin amounts, and in the
   Dana RS emulator its Bluetooth peripheral and its encryption. The packet
   tests use the Mockito test base with the test profile, and run on the JVM only.
+- **Combo, T2 and K1-K3:** it talks over classic Bluetooth (2.0), which an iPhone cannot reach, so it stays Android
+  only. `BleCentral` is for Bluetooth LE and has no use here: ComboCtl has its own interface to the phone's Bluetooth
+  (`BluetoothInterface`, `BluetoothDevice`).
+- **Combo, S1-S11 and E1-E6:** there is no emulator. The driver reads and presses the pump's screens, so an emulator would
+  have to draw each of them. The library's tests use screens and packets of a real pump.
+- **Combo, A4 and A5 for the pump's alarms:** the driver sees an alarm only while the pump shows it, at a connection.
+  An error is confirmed on the pump by the user, on purpose. So an alarm is an event the user's answer ends, with no
+  action. A wrong basal profile is a condition and keeps its time over a restart.
+- **Combo, D9:** the pump has no command for an unpair, so the driver does not try the pump first. The confirm dialog says
+  that the pump keeps giving its basal. An unpair is refused while a bolus runs, because AAPS would never read what the
+  pump gave.
+- **Combo, R15:** the driver does not count a temp basal again after a new pairing. It knows only a temp basal that it set
+  itself, and the unpair deletes that. The first connection stops a temp basal that it does not know, and shows an alert
+  (the same as for one that the user set on the pump). The pump has no extended bolus from AAPS.
+- **Combo, D11:** an import on another phone does not bring the pump back. The pump accepts only the phone it was paired
+  with, and Android does not export that pairing. The driver deletes the imported pump state when Android has no pairing
+  with that pump, and the user pairs it again. An import on the same phone keeps the pairing that the phone has now.
+- **Combo, U1-U6, C1 and C2:** not yet, because they need the emulator. The view models of the overview and of the pair
+  wizard have JVM tests.
+- **Combo, C3:** below 80 %. The parser of the pump's screens is above it. Most of the rest runs only with a pump.
+- **Combo, T1:** the screens and packets in the library's tests are from a real pump, but the date and the firmware were
+  not written down when they were recorded.
+- **Combo, R5 and R11:** AAPS gives no extended bolus with a Combo, and it has no screen for the settings of the pump.
 - **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
   confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
   cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's

@@ -25,6 +25,33 @@ class ComboV2PluginTimeAndLimitsTest {
         }
     }
 
+    // tempPercentFor (#5725)
+
+    /** The report: max basal 2.00 U/h with a base rate of 0.85 U/h is 235 %. 240 % would run 2.04 U/h. */
+    @Test
+    fun aHighTempIsNeverAboveTheRateAskedFor() {
+        assertThat(tempPercentFor(rate = 2.0, baseRate = 0.85)).isEqualTo(230)
+
+        for (base in 5..300) for (rate in base + 1..base * 5) {
+            val percent = tempPercentFor(rate / 100.0, base / 100.0)
+            assertThat(base * percent).isAtMost(rate * 100)
+        }
+    }
+
+    /** A rate on a step must not lose one: 1.1 / 1.0 * 100 is a hair above 110, 0.33 / 0.3 * 100 a hair below. */
+    @Test
+    fun aRateOnAStepKeepsItsPercentage() {
+        for (base in listOf(0.05, 0.3, 0.43, 0.85, 1.0, 2.35)) for (percent in 0..500 step 10)
+            assertThat(tempPercentFor(base * percent / 100.0, base)).isEqualTo(percent)
+    }
+
+    @Test
+    fun aLowTempIsTheNearestStep() {
+        assertThat(tempPercentFor(rate = 0.46, baseRate = 1.0)).isEqualTo(50)
+        assertThat(tempPercentFor(rate = 0.44, baseRate = 1.0)).isEqualTo(40)
+        assertThat(tempPercentFor(rate = 0.0, baseRate = 1.0)).isEqualTo(0)
+    }
+
     // capToMaxTempPercent (#5262)
 
     @Test

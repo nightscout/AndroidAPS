@@ -215,7 +215,7 @@ abstract class PumpPluginAbstract protected constructor(
 
     override val lastBolusTime: StateFlow<Long?> by lazy { pumpStatusData.lastBolusTimeFlow.mapState { it?.time } }
 
-    override val reservoirLevel: StateFlow<PumpInsulin> by lazy { pumpStatusData.reservoirRemainingUnitsFlow.mapState(::PumpInsulin) }
+    override val reservoirLevel: StateFlow<PumpInsulin?> by lazy { pumpStatusData.reservoirRemainingUnitsFlow.mapState { it?.let(::PumpInsulin) } }
 
     override val batteryLevel: StateFlow<Int?> by lazy { pumpStatusData.batteryRemainingFlow }
 

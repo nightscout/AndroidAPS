@@ -129,4 +129,16 @@ class DanaPumpTest : TestBaseWithProfile() {
         assertThat(descriptionWithReadSteps().bolusStep).isEqualTo(0.05)
         assertThat(descriptionWithReadSteps().basalStep).isEqualTo(0.01)
     }
+
+    /** After an app start a 0 here ran the automation "reservoir below" with a full reservoir (#5768). */
+    @Test
+    fun aReservoirThatWasNotReadIsNotKnown() {
+        assertThat(sut.reservoirRemainingUnits).isNull()
+
+        sut.reservoirRemainingUnits = 0.0
+        assertThat(sut.reservoirRemainingUnitsFlow.value).isEqualTo(0.0)
+
+        sut.reset()
+        assertThat(sut.reservoirRemainingUnits).isNull()
+    }
 }

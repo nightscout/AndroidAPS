@@ -11,8 +11,11 @@ import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.shared.tests.RecordingAlerts
 import com.google.common.truth.Truth.assertThat
 import info.nightscout.comboctl.parser.AlertScreenContent
+import info.nightscout.pump.combov2.alerts.ComboAlertKind
+import info.nightscout.pump.combov2.alerts.ComboAlerts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.jupiter.api.BeforeEach
@@ -25,7 +28,7 @@ import org.mockito.kotlin.mock
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The lockout after the Combo reports an error (#5263, #4479): the card that names the error must
+ * The lockout after the Combo reports an error (#5263, #4479): the alert that names the error must
  * stay, the "cannot connect" hint is posted once and goes away with the lockout, and every error
  * ends its lockout after the timeout, not only the first one.
  */
@@ -78,6 +81,7 @@ class ComboV2PluginErrorLockoutTest {
     }
 
     private val notificationManager = RecordingNotificationManager()
+    private val alerts = RecordingAlerts()
     private lateinit var plugin: ComboV2Plugin
 
     private val occlusion = AlertScreenContent.Error(4, AlertScreenContent.AlertScreenState.ERROR_TEXT)
@@ -95,7 +99,6 @@ class ComboV2PluginErrorLockoutTest {
     fun setUp() {
         val rh: ResourceHelper = mock {
             on { gs(any<Int>()) } doReturn "text"
-            // The alert card joins its parts with shared templates such as "%1$s: %2$s"
             on { gs(any<Int>(), anyVararg()) } doReturn "text"
             on { gs(any<TextRef>()) } doReturn "text"
             on { gs(any<TextRef>(), anyVararg()) } doReturn "text"
@@ -114,18 +117,18 @@ class ComboV2PluginErrorLockoutTest {
             config = mock(),
             pumpEnactResultProvider = { mock() },
             bolusProgressData = mock(),
-            concentrationHelper = mock()
+            concentrationHelper = mock(),
+            comboAlerts = ComboAlerts(alerts, mock(), mock(), mock())
         )
     }
 
     @Test
-    fun errorPostsTheNamedCardAndOneLockoutHint() {
+    fun anErrorRaisesTheNamedAlertAndOneLockoutHint() {
         plugin.notifyAboutComboAlert(occlusion)
 
-        assertThat(notificationManager.posts.map { it.id to it.level }).containsExactly(
-            NotificationId.COMBO_PUMP_ALARM to NotificationLevel.IMPORTANT,
-            NotificationId.COMBO_PUMP_ERROR_LOCKOUT to NotificationLevel.NORMAL
-        ).inOrder()
+        assertThat(alerts.activeKinds()).containsExactly(ComboAlertKind.OCCLUSION)
+        assertThat(notificationManager.posts.map { it.id to it.level })
+            .containsExactly(NotificationId.COMBO_PUMP_ERROR_LOCKOUT to NotificationLevel.NORMAL)
         assertThat(plugin.pumpErrorObserved).isTrue()
     }
 
@@ -138,6 +141,7 @@ class ComboV2PluginErrorLockoutTest {
         repeat(10) { plugin.connect("test") }
 
         assertThat(notificationManager.posts).isEmpty()
+        assertThat(alerts.raised).hasSize(1)
     }
 
     @Test
@@ -156,8 +160,8 @@ class ComboV2PluginErrorLockoutTest {
     fun warningDoesNotLockThePump() {
         plugin.notifyAboutComboAlert(AlertScreenContent.Warning(1, AlertScreenContent.AlertScreenState.TO_SNOOZE))
 
-        assertThat(notificationManager.posts.map { it.id to it.level })
-            .containsExactly(NotificationId.COMBO_PUMP_ALARM to NotificationLevel.NORMAL)
+        assertThat(alerts.activeKinds()).containsExactly(ComboAlertKind.LOW_RESERVOIR)
+        assertThat(notificationManager.posts).isEmpty()
         assertThat(plugin.pumpErrorObserved).isFalse()
     }
 

@@ -678,14 +678,15 @@ class MedtronicPumpPlugin(
     override fun deliverBolus(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
         aapsLogger.info(LTag.PUMP, "MedtronicPumpPlugin::deliverBolus - " + BolusDeliveryType.DeliveryPrepared)
         setRefreshButtonEnabled(false)
-        if (detailedBolusInfo.insulin > medtronicPumpStatus.reservoirRemainingUnits) {
+        val reservoir = medtronicPumpStatus.reservoirRemainingUnits
+        if (reservoir != null && detailedBolusInfo.insulin > reservoir) {
             return pumpEnactResultProvider() //
                 .success(false) //
                 .enacted(false) //
                 .comment(
                     rh.gs(
                         R.string.medtronic_cmd_bolus_could_not_be_delivered_no_insulin,
-                        medtronicPumpStatus.reservoirRemainingUnits,
+                        reservoir,
                         detailedBolusInfo.insulin
                     )
                 )
@@ -739,7 +740,7 @@ class MedtronicPumpPlugin(
                 pumpSyncStorage.addBolusWithTempId(detailedBolusInfo, true, this)
 
                 // we subtract insulin, exact amount will be visible with next remainingInsulin update.
-                medtronicPumpStatus.reservoirRemainingUnits = medtronicPumpStatus.reservoirRemainingUnits - detailedBolusInfo.insulin
+                medtronicPumpStatus.reservoirRemainingUnits = medtronicPumpStatus.reservoirRemainingUnits?.let { it - detailedBolusInfo.insulin }
                 preferences.inc(if (detailedBolusInfo.bolusType === BS.Type.SMB) MedtronicLongNonKey.SmbBoluses else MedtronicLongNonKey.StandardBoluses)
 
                 // calculate time for bolus and set driver to busy for that time
@@ -1205,7 +1206,7 @@ class MedtronicPumpPlugin(
 
                 PumpDataRefreshType.RemainingInsulin -> {
                     val remaining = medtronicPumpStatus.reservoirRemainingUnits
-                    if (remaining > 50) 4 * 60 else if (remaining > 20) 60 else 15
+                    if (remaining == null) 15 else if (remaining > 50) 4 * 60 else if (remaining > 20) 60 else 15
                 }
 
                 PumpDataRefreshType.BatteryStatus    -> 55
