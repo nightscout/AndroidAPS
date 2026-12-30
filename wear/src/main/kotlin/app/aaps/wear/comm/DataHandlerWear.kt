@@ -277,6 +277,10 @@ class DataHandlerWear(
                     sp.putBoolean(R.string.key_temp_target_active, tempTargetActive)
                     TileService.getUpdater(context).requestUpdate(TempTargetTileService::class.java)
                 }
+                // Whether the running scene set the temp target: the watch then sends its Cancel to the scene
+                // picker and not to the phone, see `isOwnedByRunningScene`. No tile shows it.
+                if (it.tempTargetFromScene != sp.getBoolean(R.string.key_temp_target_from_scene, false))
+                    sp.putBoolean(R.string.key_temp_target_from_scene, it.tempTargetFromScene)
                 // The "time to eat" timer: the graph draws its end, the watch rings at it
                 if (eatReminderWatch.onStatus(it.eatReminderEndsAt)) TileService.getUpdater(context).requestUpdate(BgGraphTileService::class.java)
             }
