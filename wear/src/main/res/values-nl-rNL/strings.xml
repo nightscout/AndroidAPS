@@ -198,6 +198,10 @@
     <string name="temp_target_activity">Activiteit</string>
     <string name="temp_target_manual">Handmatig</string>
     <string name="temp_target_cancel">Afbreken</string>
+    <string name="temp_target_custom">Aangepast tijdelijk streefdoel</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Voorinstellingen</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s - %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Streefdoel: %1$s %2$s</string>
     <string name="tile_none">Geen</string>
     <string name="tile_no_config">Geen configuratie beschikbaar</string>
     <string name="wear_control_not_enabled">Wear OS-besturing uitgeschakeld</string>
@@ -249,7 +253,7 @@
     <string name="complication_cwf_image">Aangepaste wijzerplaat</string>
     <string name="complication_cwf_ambient_bg">Aangepaste wijzerplaat: glucose in altijd-aanmodus</string>
     <string name="complication_glucose_circle">Glucosecirkel</string>
-    <string name="complication_glucose_circle_ambient">Glucosecirkel: glucose in altijd-aanmodus</string>
+    <string name="complication_glucose_circle_ambient">Glucosecirkel – bloedglucose (altijd aan)</string>
     <string name="glucose_circle_age" comment="Age of the glucose reading inside the BG circle of the overview watchface, short as on the phone's overview. %1$s = the age as the watch counts and writes it, for example 4m or 2h. Example: 4m ago">%1$s oud</string>
     <string name="insulin_now_with_smb" comment="Insulin now on the overview watchface: the temp basal as a share of the profile and the SMB of the last loop run on top. %1$s = the share, %2$s = the SMB with its unit. Example: 0% +0.40 U">%1$s +%2$s</string>
     <string name="insulin_now_smb" comment="Insulin now on the overview watchface, drawn after the temp basal in the insulin colour: the SMB of the last loop run. %1$s = the SMB with its unit. Example: +0.40 U">+%1$s</string>
@@ -321,7 +325,7 @@
     <string name="contacting_master_unknown">Status onbekend - controleer telefoon</string>
     <string name="phone_no_answer">De telefoon heeft niet geantwoord. Er is niets uitgevoerd. Controleer de verbinding met de telefoon.</string>
     <string name="phone_send_failed_request">Geen verbinding met de telefoon. Er is niets uitgevoerd.</string>
-    <string name="phone_send_failed_confirm">Niet naar de telefoon verzonden. Controleer de telefoon voordat je het opnieuw probeert.</string>
+    <string name="phone_send_failed_confirm">Verzenden naar de telefoon mislukt. Controleer de telefoon en probeer het opnieuw.</string>
     <string name="tile_settings">Tegelinstellingen</string>
     <string name="loop_status_error">Status kon niet geladen worden</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>
