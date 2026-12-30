@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.database.persistence.converters.toDb
 import app.aaps.pump.carelevo.CarelevoPumpModel
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.diaconn.DiaconnG8PumpModel
 import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
@@ -202,10 +203,10 @@ class PumpLimitsRecordTest {
         val FIRST_MODELS: Map<String?, PumpModel> = mapOf(
             "CarelevoPumpPlugin" to CarelevoPumpModel,
             "ComboV2Plugin" to PumpType.ACCU_CHEK_COMBO,
-            "DanaRKoreanPlugin" to PumpType.DANA_R_KOREAN,
-            "DanaRPlugin" to PumpType.DANA_R,
-            "DanaRSPlugin" to PumpType.DANA_RS,
-            "DanaRv2Plugin" to PumpType.DANA_RV2,
+            "DanaRKoreanPlugin" to DanaPumpModel.DANA_R_KOREAN,
+            "DanaRPlugin" to DanaPumpModel.DANA_R,
+            "DanaRSPlugin" to DanaPumpModel.DANA_RS,
+            "DanaRv2Plugin" to DanaPumpModel.DANA_RV2,
             "DiaconnG8Plugin" to DiaconnG8PumpModel,
             "EopatchPumpPlugin" to PumpType.EOFLOW_EOPATCH2,
             "EquilPumpPlugin" to EquilPumpModel,

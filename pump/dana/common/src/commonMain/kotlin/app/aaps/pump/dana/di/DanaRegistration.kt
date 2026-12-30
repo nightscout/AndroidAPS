@@ -1,7 +1,10 @@
 package app.aaps.pump.dana.di
 
 import androidx.lifecycle.ViewModel
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
+import app.aaps.core.interfaces.pump.defs.PumpModelCatalogue
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.alerts.DanaAlertCatalogue
 import app.aaps.pump.dana.compose.DanaHistoryViewModel
 import app.aaps.pump.dana.compose.DanaOverviewViewModel
@@ -13,8 +16,8 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 
 /**
- * What every Dana driver shares in the app: the ViewModels of the overview, the history and the user options, and the
- * Dana kinds of alert. Once for every Dana driver.
+ * What every Dana driver shares in the app: the ViewModels of the overview, the history and the user options, the
+ * Dana pumps and the Dana kinds of alert. Once for every Dana driver.
  *
  * It is not contributed by itself. A platform that runs Dana pumps includes it (Android: `DanaAndroidRegistration`,
  * iOS: `DanaIosRegistration`). A platform without the Dana ports (the history database first) has none of it, rather
@@ -27,6 +30,12 @@ object DanaRegistration {
     @Provides
     @IntoSet
     fun alertKinds(catalogue: DanaAlertCatalogue): AlertKindCatalogue = catalogue
+
+    @Provides
+    @IntoSet
+    fun pumpModels(): PumpModelCatalogue = object : PumpModelCatalogue {
+        override val models: List<PumpModel> = DanaPumpModel.entries
+    }
 
     @Provides
     @IntoMap

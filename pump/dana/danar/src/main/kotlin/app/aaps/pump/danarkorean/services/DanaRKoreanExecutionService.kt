@@ -2,7 +2,6 @@ package app.aaps.pump.danarkorean.services
 
 import android.os.Binder
 import android.os.SystemClock
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
@@ -15,6 +14,7 @@ import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.R
 import app.aaps.pump.dana.events.EventDanaRNewStatus
 import app.aaps.pump.danar.BolusInProgress
@@ -128,7 +128,7 @@ class DanaRKoreanExecutionService : AbstractDanaRExecutionService() {
             rxBus.send(EventInitializationChanged())
             danaAlerts.dailyTotal(danaPump.dailyTotalUnits, danaPump.maxDailyTotalUnits)
             // Here, after the settings read: right after an app start it brings the serial number the record needs.
-            if (statusBasicMsg.isReceived) bolusInProgress.recordWhole(PumpType.DANA_R_KOREAN, danaRKoreanPlugin.serialNumber())
+            if (statusBasicMsg.isReceived) bolusInProgress.recordWhole(DanaPumpModel.DANA_R_KOREAN, danaRKoreanPlugin.serialNumber())
             doSanityCheck()
         } catch (e: Exception) {
             aapsLogger.error("Unhandled exception", e)

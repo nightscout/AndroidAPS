@@ -2,7 +2,6 @@ package app.aaps.pump.danars
 
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
@@ -44,6 +43,7 @@ import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
@@ -593,7 +593,7 @@ class DanaRSPlugin(
         }
     }
 
-    override fun model(): PumpType = danaPump.pumpType()
+    override fun model(): DanaPumpModel = danaPump.pumpType()
     override fun serialNumber(): String = danaPump.serialNumber
 
     override fun pumpSpecificShortStatus(veryShort: Boolean): String {
