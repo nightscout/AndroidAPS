@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Escena sol·licitada</string>
     <string name="scene_end">Finalitzar</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Ometre</string>
-    <string name="action_treatment_confirmation">Tractament sol·licitat</string>
-    <string name="action_bolus_confirmation">Bolus sol·licitat</string>
-    <string name="action_wizard_confirmation">Càlcul sol·licitat</string>
-    <string name="action_fill_confirmation">Encebament sol·licitat</string>
-    <string name="action_ecarb_confirmation">Carbohidrats sol·licitats</string>
-    <string name="action_profile_switch_confirmation">Canvi de perfil sol·licitat</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Objectiu [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Baix [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Alt [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Activitat (esport)</string>
     <string name="temp_target_manual">Manual</string>
     <string name="temp_target_cancel">Cancel·lar</string>
+    <string name="temp_target_custom">Objectiu temporal personalitzat</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Predefinits</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Objectiu: %1$s %2$s</string>
     <string name="tile_none">Cap</string>
     <string name="tile_no_config">Cap configuració disponible</string>
     <string name="wear_control_not_enabled">Controls des del rellotge desactivats</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Enviat</string>
     <string name="contacting_master">Contactant amb el telèfon principal…</string>
+    <string name="waiting_for_phone">Esperant el telèfon…</string>
     <string name="contacting_master_unknown">Estat desconegut — comproveu el telèfon</string>
+    <string name="phone_no_answer">El telèfon no ha respost. No s\'ha fet res. Comproveu la connexió amb el telèfon.</string>
+    <string name="phone_send_failed_request">Sense connexió amb el telèfon. No s\'ha fet res.</string>
+    <string name="phone_send_failed_confirm">No s\'ha enviat al telèfon. Comproveu el telèfon abans de tornar-ho a provar.</string>
     <string name="tile_settings">Configuració del mosaic</string>
     <string name="loop_status_error">No s\'ha pogut carregar l\'estat</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

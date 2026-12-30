@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Senaryo talep edildi</string>
     <string name="scene_end">Sonlandır</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Atla</string>
-    <string name="action_treatment_confirmation">Tedavi talebi</string>
-    <string name="action_bolus_confirmation">Bolus talebi</string>
-    <string name="action_wizard_confirmation">Hesaplama talebi</string>
-    <string name="action_fill_confirmation">Doldurma talebi</string>
-    <string name="action_ecarb_confirmation">Karbonhidrat talebi</string>
-    <string name="action_profile_switch_confirmation">Profil Değişimi İstendi</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Hedef [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Düşük [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Yüksek [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Aktivite</string>
     <string name="temp_target_manual">Manuel</string>
     <string name="temp_target_cancel">İptal</string>
+    <string name="temp_target_custom">Özel geçici hedef</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Ön Ayarlar</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Hedef: %1$s %2$s</string>
     <string name="tile_none">Hiçbiri</string>
     <string name="tile_no_config">Mevcut yapılandırma yok</string>
     <string name="wear_control_not_enabled">Saat kontrolleri devre dışı</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f Ü</string>
     <string name="wizard_confirmation_sent">Gönderildi</string>
     <string name="contacting_master">Ana birimle iletişime geçiliyor…</string>
+    <string name="waiting_for_phone">Telefon bekleniyor…</string>
     <string name="contacting_master_unknown">Durum bilinmiyor — telefonu kontrol edin</string>
+    <string name="phone_no_answer">Telefon yanıt vermedi. Hiçbir işlem yapılmadı. Telefonla bağlantıyı kontrol edin.</string>
+    <string name="phone_send_failed_request">Telefonla bağlantı yok. Hiçbir işlem yapılmadı.</string>
+    <string name="phone_send_failed_confirm">Telefona gönderilmedi. Yeniden denemeden önce telefonu kontrol edin.</string>
     <string name="tile_settings">Panel Ayarları</string>
     <string name="loop_status_error">Durum yüklenemedi</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

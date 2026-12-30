@@ -54,7 +54,7 @@ enum class NotificationId(
     UNSUPPORTED_ACTION_IN_PUMP(NORMAL, PUMP),
     WRONG_PUMP_DATA(NORMAL, PUMP),
     PUMP_SUSPENDED(NORMAL, PUMP),
-    BLUETOOTH_NOT_ENABLED(INFO, PUMP),
+    BLUETOOTH_NOT_ENABLED(IMPORTANT, PUMP),
     PATCH_NOT_ACTIVE(NORMAL, PUMP),
     PUMP_SETTINGS_FAILED(NORMAL, PUMP),
 
@@ -125,6 +125,7 @@ enum class NotificationId(
     // Sync — Nightscout
     OLD_NS(IMPORTANT, SYNC),
     NSCLIENT_VERSION_DOES_NOT_MATCH(NORMAL, SYNC),
+    NSCLIENT_NO_WRITE_PERMISSION(NORMAL, SYNC),
     NSCLIENT_PAIRING_ORPHAN(NORMAL, SYNC),
     // Once, after the update that made a master upload only: see SyncChangeNotice
     NSCLIENT_SYNC_CHANGED(NORMAL, SYNC),
@@ -216,6 +217,11 @@ enum class NotificationId(
     // pump and the queue fails them (#5440). It removes itself once the permission is back. IMPORTANT, not URGENT:
     // a bolus that fails because of it raises its own alarm.
     BLUETOOTH_PERMISSION_MISSING(IMPORTANT, PUMP),
+
+    // The settings file cannot be written, so settings and pump data are in memory only, and a restart goes back
+    // to the old ones (#5828). It removes itself once a save works. IMPORTANT, not URGENT: AAPS and the pump work
+    // until then.
+    SETTINGS_NOT_SAVED(IMPORTANT, SYSTEM),
 
     // Every alert raised through Alerts (a pump's, a CGM's, the app's own), one card each. The level is set per alert
     // from its severity.

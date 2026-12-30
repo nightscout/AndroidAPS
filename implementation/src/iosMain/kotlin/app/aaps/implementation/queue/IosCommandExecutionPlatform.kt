@@ -1,6 +1,8 @@
 package app.aaps.implementation.queue
 
 import app.aaps.core.interfaces.lifecycle.IosBackgroundTime
+import app.aaps.core.interfaces.pump.ble.AdapterState
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -19,7 +21,10 @@ import platform.Foundation.endActivity
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
-class IosCommandExecutionPlatform() : CommandExecutionPlatform {
+class IosCommandExecutionPlatform(
+    // Deferred: its first use starts Core Bluetooth, which asks the user for the permission
+    private val central: () -> BleCentral
+) : CommandExecutionPlatform {
 
     /**
      * Two things together, because iOS has no single equivalent of Android's partial wake lock.
@@ -55,6 +60,12 @@ class IosCommandExecutionPlatform() : CommandExecutionPlatform {
      * checked here.
      */
     override fun hasBluetoothPermission(): Boolean = true
+
+    /** For a moment after the app start iOS has not told the state yet. That is not "off". */
+    override fun isBluetoothOff(): Boolean = central().adapterState.value == AdapterState.OFF
+
+    /** Only the user can switch Bluetooth on. */
+    override val canSwitchBluetoothOn: Boolean get() = false
 
     /**
      * iOS has no API to turn the radio off and on - not a restricted one, none at all. Reporting false

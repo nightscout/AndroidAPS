@@ -1014,6 +1014,8 @@
 
     <!-- BluetoothDevicePreference -->
     <string name="need_connect_permission">Application needs bluetooth permission</string>
+    <string name="bluetooth_off">Bluetooth is off on the phone</string>
+    <string name="bluetooth_off_pump">Bluetooth is off on the phone. Turn it on: AAPS cannot reach the pump.</string>
 
     <!--    Combo-->
     <string name="user_request" comment="26 characters max for translation">User request</string>

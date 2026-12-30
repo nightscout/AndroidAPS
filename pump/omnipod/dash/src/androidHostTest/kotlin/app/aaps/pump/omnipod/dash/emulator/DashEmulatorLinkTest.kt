@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.dash.emulator
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
@@ -66,6 +67,7 @@ class DashEmulatorLinkTest {
         whenever(podState.ltk).doAnswer { ltk }
         whenever(podState.bluetoothAddress).doAnswer { address }
         doAnswer { address = it.getArgument(0) }.whenever(podState).bluetoothAddress = anyOrNull()
+        doAnswer { address = it.getArgument(0) }.whenever(podState).replaceBluetoothAddress(any())
         doAnswer {
             ltk = it.getArgument<PairResult>(1).ltk
             eapSqn = 1
@@ -145,6 +147,20 @@ class DashEmulatorLinkTest {
     }
 
     @Test
+    fun `a pod whose address came from another phone is found again`() {
+        manager.pairNewPod().blockingSubscribe()
+        manager.closeLink()
+        val addressHere = address
+        address = ADDRESS_ON_THE_OLD_PHONE
+        central.isKnown = { it != DeviceId(ADDRESS_ON_THE_OLD_PHONE) }
+
+        manager.connect(CONNECT_TIMEOUT_MS).blockingSubscribe()
+
+        assertEquals(addressHere, address)
+        assertTrue(send(statusCommand()) is DefaultStatusResponse)
+    }
+
+    @Test
     fun `the pod counts the commands that reach it`() {
         manager.pairNewPod().blockingSubscribe()
         val before = pod.state().commands
@@ -171,6 +187,7 @@ class DashEmulatorLinkTest {
         /** The id the driver gives a pod: its own controller id plus one. */
         val POD_ID = Id.fromInt(DashBleManager.CONTROLLER_ID).increment().toLong().toInt()
         const val CONNECT_TIMEOUT_MS = 5_000L
+        const val ADDRESS_ON_THE_OLD_PHONE = "11111111-2222-3333-4444-555555555555"
         const val SHORT_TIMEOUT_MS = 500L
 
         /** The real scan listens for 5 s. */

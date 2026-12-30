@@ -1,10 +1,9 @@
-package app.aaps.ui.compose.scenesSheet
+package app.aaps.core.interfaces.scenes
 
 import androidx.compose.runtime.Immutable
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.time.T
-import app.aaps.core.interfaces.scenes.SceneChange
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -24,6 +23,8 @@ data class SceneValues(
  * What the user set with −/+ on the scene card of the scenes sheet, starting from [base]. Only what differs from [base]
  * goes into the change. The Ongoing scene ([ongoing]: no scene runs, Apply starts one) always sends its end, because it
  * always has one, but needs at least one other value to start.
+ *
+ * The scene dialog of the watch uses it too, so the phone and the watch step the values by the same rules.
  */
 @Immutable
 data class SceneDraft(val base: SceneValues, val values: SceneValues, val ongoing: Boolean) {

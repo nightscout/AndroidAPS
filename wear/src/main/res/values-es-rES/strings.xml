@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Escena solicitada</string>
     <string name="scene_end">Fin</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Omitir</string>
-    <string name="action_treatment_confirmation">Tratamiento Solicitado</string>
-    <string name="action_bolus_confirmation">Bolo Solicitado</string>
-    <string name="action_wizard_confirmation">Calculadora Solicitada</string>
-    <string name="action_fill_confirmation">Llenado Solicitado</string>
-    <string name="action_ecarb_confirmation">Carbohidratos Solicitados</string>
-    <string name="action_profile_switch_confirmation">Solicitado cambio de perfil</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Objetivo [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Bajo [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Alto [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Actividad</string>
     <string name="temp_target_manual">Manual</string>
     <string name="temp_target_cancel">Cancelar</string>
+    <string name="temp_target_custom">Objetivo temporal personalizado</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Ajustes preestablecidos</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Objetivo: %1$s %2$s</string>
     <string name="tile_none">Ninguno</string>
     <string name="tile_no_config">No hay configuración disponible</string>
     <string name="wear_control_not_enabled">Controles Wear desactivados</string>
@@ -324,7 +322,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Enviado</string>
     <string name="contacting_master">Contactando con el máster…</string>
+    <string name="waiting_for_phone">Esperando al teléfono…</string>
     <string name="contacting_master_unknown">Estado desconocido — comprueba el teléfono</string>
+    <string name="phone_no_answer">El teléfono no respondió. No se ha hecho nada. Comprueba la conexión con el teléfono.</string>
+    <string name="phone_send_failed_request">Sin conexión con el teléfono. No se ha hecho nada.</string>
+    <string name="phone_send_failed_confirm">No se ha enviado al teléfono. Comprueba el teléfono antes de volver a intentarlo.</string>
     <string name="tile_settings">Ajustes de tarjetas</string>
     <string name="loop_status_error">Error al cargar el estado del lazo</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

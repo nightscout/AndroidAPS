@@ -3,6 +3,7 @@ import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
+import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
@@ -26,10 +27,13 @@ import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.RunningModeList.AvailableRunningMode
+import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.objects.wizard.QuickWizard
 import app.aaps.core.objects.wizard.QuickWizardEntry
@@ -59,6 +63,7 @@ import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Tests for the unified wear **manual-bolus** ([DataHandlerMobile.handleBolusPreCheck]) and
@@ -72,8 +77,9 @@ import org.mockito.kotlin.whenever
  * - the confirm round-trip carries **only the parked `bolusId`** (consume-once), never an echoed
  *   amount that a stale watch could resend,
  * - a `Prepared` is forwarded as a `ConfirmAction`; a `Rejected`/`Unconfirmed` becomes a `sendError`,
- * - on a client ([Config.AAPSCLIENT]) the handler emits a `ContactingMaster` spinner first and defers
- *   the confirm (no false local success); on a master it does neither.
+ * - the confirm is always deferred (no false local success): the watch waits for `RemoteDelivered`,
+ * - on a client ([Config.AAPSCLIENT]) the handler emits a `ContactingMaster` spinner first; on a master
+ *   it does not, because the prepare is local.
  *
  * The handlers are `internal` (not private) so they can be driven directly here, without scaffolding
  * the full RxBus wiring around DataHandlerMobile's 30+ constructor deps. The emitted [EventMobileToWear]
@@ -104,9 +110,11 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
             loop, processedDeviceStatusData, receiverStatusStore, quickWizard, trendCalculator, dateUtil,
             constraintsChecker, activePlugin, commandQueue, fabricPrivacy, uiInteraction,
             persistenceLayer, importExportPrefs, decimalFormatter, pumpStatusProvider,
-            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor
+            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
+            automation = automation, scenes = mock(), sceneActions = mock(), sceneCardSource = mock(), activeSceneSync = mock(),
+            sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
         )
-        sut.automation = automation
         // Confirm-title + error-title + client-reject string all go through the single-arg gs().
         doAnswer { "CONFIRM" }.whenever(rh).gs(any<TextRef>())
         whenever(rh.gs(any<TextRef>())).thenReturn("CONFIRM")
@@ -204,16 +212,41 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         assertThat(events.any { it is EventData.ContactingMaster }).isTrue()
         assertThat(events.filterIsInstance<EventData.ConfirmAction>().single().deferConfirm).isTrue()
     }
-    @Test fun `bolus precheck on a master neither contacts nor defers`() = runTest {
-        // config.AAPSCLIENT defaults to false → local instant prepare, success shown locally on the watch.
+    @Test fun `bolus precheck on a master does not contact but defers the confirm`() = runTest {
+        // config.AAPSCLIENT defaults to false → local instant prepare, so no spinner before the confirm. The confirm
+        // is deferred all the same: the watch shows the success only when the phone says that it took the command.
         stubBatchPrepared(1L, lines = listOf(ConfirmationLine(ConfirmationRole.BOLUS, "Bolus: 1.0 U")))
         val events = captureAll { sut.handleBolusPreCheck(EventData.ActionBolusPreCheck(insulin = 1.0, carbs = 0)) }
         assertThat(events.none { it is EventData.ContactingMaster }).isTrue()
-        assertThat(events.filterIsInstance<EventData.ConfirmAction>().single().deferConfirm).isFalse()
+        assertThat(events.filterIsInstance<EventData.ConfirmAction>().single().deferConfirm).isTrue()
+    }
+    @Test fun `a confirm that the master applied tells the watch so`() {
+        // config.AAPSCLIENT defaults to false. eCarbs has no extra step after the commit, so only the answer is sent.
+        runBlocking { whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Applied) }
+        val delivered = CompletableDeferred<Unit>()
+        val job = collectMobileToWear { if (it is EventData.RemoteDelivered) delivered.complete(Unit) }
+        rxBus.send(EventData.ActionECarbsConfirmed(5L))
+        runBlocking { withTimeout(2000) { delivered.await() } }
+        job.cancel()
+    }
+    @Test fun `a confirm that the master refused shows an error and no success on the watch`() {
+        runBlocking { whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Rejected(FailureReason.NoPendingBolus, "gone")) }
+        val error = CompletableDeferred<EventData.ConfirmAction>()
+        // The collector runs on the thread that sends, the assert on the test thread
+        val delivered = AtomicBoolean(false)
+        val job = collectMobileToWear {
+            if (it is EventData.RemoteDelivered) delivered.set(true)
+            if (it is EventData.ConfirmAction) error.complete(it)
+        }
+        rxBus.send(EventData.ActionECarbsConfirmed(5L))
+        val sent = runBlocking { withTimeout(2000) { error.await() } }
+        job.cancel()
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+        assertThat(sent.message).isEqualTo("gone")
+        assertThat(delivered.get()).isFalse()
     }
     @Test fun `bolus confirm relays the parked id through BatchExecutor commit`() {
         // The confirm runs through the async onEvent chain → timeout-verify (mirrors the other wiring tests).
-        // (Applied → RemoteDelivered to the watch is onCommitResult logic, gated on AAPSCLIENT; not captured here.)
         runBlocking { whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Applied) }
         rxBus.send(EventData.ActionBolusConfirmed(5L))
         verifyBlocking(batchExecutor, timeout(2000)) { commit(eq(5L), any(), any(), any()) }
@@ -270,6 +303,57 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         }
         verifyBlocking(batchExecutor, never()) { prepare(any(), any(), any()) }
         assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+    }
+    // --- Temp target presets for the picker on the watch ---------------------------------------------------
+    /** The fixed "eating soon" preset, then one preset of the wearer, as the phone stores them. */
+    private fun stubPresets() {
+        val presets = listOf(
+            TTPreset(id = "eatingsoon", reason = TT.Reason.EATING_SOON, targetValue = 90.0, duration = 45 * 60_000L, isDeletable = false),
+            TTPreset(id = "abc", name = "Bike", reason = TT.Reason.CUSTOM, targetValue = 140.0, duration = 90 * 60_000L)
+        )
+        whenever(preferences.get(StringNonKey.TempTargetPresets)).thenReturn(presets.toJson())
+    }
+    @Test fun `a preset by its id relays the target and the duration of that preset`() = runTest {
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        stubPresets()
+        stubBatchPrepared(9L, lines = listOf(ConfirmationLine(ConfirmationRole.NORMAL, "Temporary target: 140 mg/dl (90 mins)")))
+        val confirm = capturedConfirm {
+            sut.handleTempTargetPreCheck(
+                EventData.ActionTempTargetPreCheck(EventData.ActionTempTargetPreCheck.TempTargetCommand.PRESET_ID, presetId = "abc")
+            )
+        }
+        verifyBlocking(batchExecutor) { prepare(eq(listOf(BatchAction.TempTarget(TT.Reason.CUSTOM.text, 140.0, 140.0, 90, 0))), any(), any()) }
+        assertThat(confirm.returnCommand).isEqualTo(EventData.ActionTempTargetConfirmed(9L))
+    }
+    @Test fun `a preset id that the phone no longer has sends an error and no relay`() = runTest {
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        stubPresets()
+        val sent = capturedConfirm {
+            sut.handleTempTargetPreCheck(
+                EventData.ActionTempTargetPreCheck(EventData.ActionTempTargetPreCheck.TempTargetCommand.PRESET_ID, presetId = "gone")
+            )
+        }
+        verifyBlocking(batchExecutor, never()) { prepare(any(), any(), any()) }
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+    }
+    @Test fun `the preset list goes to the watch in the order of the phone`() {
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MMOL)
+        stubPresets()
+        whenever(rh.gs(CoreUiStrings.eatingsoon)).thenReturn("Eating Soon")
+        // The targets as the phone writes them in its own unit, as in the status it sends
+        val eatingSoonTarget = profileUtil.toTargetRangeString(90.0, 90.0, GlucoseUnit.MGDL, GlucoseUnit.MMOL)
+        val bikeTarget = profileUtil.toTargetRangeString(140.0, 140.0, GlucoseUnit.MGDL, GlucoseUnit.MMOL)
+        val sent = captureAll { sut.sendTempTargetPresets() }
+        assertThat(sent).containsExactly(
+            EventData.TempTargetPresetList(
+                arrayListOf(
+                    // A fixed preset has no stored name: the phone sends the name it shows
+                    EventData.TempTargetPresetList.PresetEntry("eatingsoon", "Eating Soon", eatingSoonTarget, 45, EventData.TempTargetPresetList.Kind.EATING_SOON),
+                    EventData.TempTargetPresetList.PresetEntry("abc", "Bike", bikeTarget, 90, EventData.TempTargetPresetList.Kind.CUSTOM)
+                )
+            )
+        )
+        assertThat(eatingSoonTarget).isNotEqualTo(bikeTarget)
     }
     // --- Profile switch (unified onto the shared prepareBatch/confirm + applyProfileSwitch path) -----------
     @Test fun `profile switch precheck relays a ProfileSwitch batch and ships its bolusId + master lines`() = runTest {

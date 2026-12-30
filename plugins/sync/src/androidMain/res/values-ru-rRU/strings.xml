@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Срок действия этого сопряжения истек. Создайте новый PIN-код на основном телефоне.</string>
     <string name="pair_with_master_error_network">Нет связи с Nightscout. Проверьте подключение и повторите попытку.</string>
     <string name="pair_with_master_error_secret_store">Не удалось сохранить секретный ключ сопряжения, поэтому сопряжение отменено. Ничего не изменено. Повторите попытку, а если ошибка повторяется, перезапустите приложение.</string>
+    <string name="pair_with_master_error_token">Nightscout не принимает токен этого телефона, или токен разрешает только чтение. PIN-код это не исправит. На основном телефоне добавьте этот телефон с помощью QR-кода и отсканируйте код здесь или введите рабочий токен в настройках NSClient.</string>
     <string name="pair_with_master_retry">Повторить попытку</string>
     <string name="pair_with_master_already_paired_title">Сопряжение уже выполнено</string>
     <string name="pair_with_master_already_paired_master">Сейчас установлено сопряжение с основным телефоном %1$s. Чтобы ввести новый PIN-код, сначала разорвите сопряжение.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS теперь использует Nightscout по-новому. Этот телефон только загружает данные в Nightscout. Он больше не принимает терапию, временные цели и изменения профиля, введенные в Nightscout или другими приложениями. Чтобы вносить изменения с другого телефона, используйте AAPSClient с управлением с клиента (настройки NSClient → Удаленное управление → Разрешить управление с клиента). Полная синхронизация берет только данные, записанные AAPS.</string>
     <string name="nsclient_sync_changed_client">AAPS теперь использует Nightscout по-новому. Изменения, сделанные в этом приложении, попадают на основной телефон только через управление с клиента. Выполните сопряжение этого телефона с основным (Управление → Сопряжение с основным телефоном) и включите на основном телефоне «Разрешить управление с клиента».</string>
     <string name="clientcontrol_orphan_notification">Основной AAPS больше не распознает это устройство. Откройте меню «Управление» → «Сопряжение с основным телефоном», чтобы выполнить сопряжение снова.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout не принимает токен этого телефона, или токен разрешает только чтение. На основном телефоне снова добавьте этот телефон с помощью QR-кода. Здесь откройте меню «Управление» → «Сопряжение с основным телефоном», разорвите сопряжение, если телефон ещё сопряжён, и отсканируйте код. Или введите рабочий токен в настройках NSClient.</string>
     <string name="ns_client">клиент NS</string>
     <string name="ns_client_url">Адрес URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Мин ГК вне диапазона!</string>
     <string name="wear_action_tempt_max_bg_error">Макс ГК вне диапазона!</string>
     <string name="wear_action_tempt_range_error">Недопустимый диапазон: значение Низкой цели (%1$s) не может быть больше Высокой цели (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Этой предустановки временной цели больше нет на телефоне.</string>
     <string name="wear_wizard_settings_summary">Расчеты включены в результат калькулятора: </string>
     <string name="wear_general_settings">Общие настройки</string>
     <string name="wear_custom_watchface_settings">Настройка циферблатов</string>

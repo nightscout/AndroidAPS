@@ -6,6 +6,7 @@ import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -577,7 +578,7 @@ class ProfileFunctionImplTest : TestBaseWithProfile() {
         writesWhatItIsGiven()
         val chosen = someICfg.copy(insulinLabel = "Chosen in the wizard")
 
-        assertThat(createSutWithText().createProfileSwitchWithNewInsulin(chosen, Sources.Equil)).isTrue()
+        assertThat(createSutWithText().createProfileSwitchWithNewInsulin(chosen, DriverLogSource("Equil"))).isTrue()
 
         val written = writtenSwitches()
         assertThat(written).hasSize(1)

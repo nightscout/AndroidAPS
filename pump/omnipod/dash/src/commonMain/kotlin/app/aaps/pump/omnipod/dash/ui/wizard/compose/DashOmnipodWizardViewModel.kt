@@ -2,7 +2,7 @@ package app.aaps.pump.omnipod.dash.ui.wizard.compose
 
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -28,6 +28,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardViewModel
+import app.aaps.pump.omnipod.dash.OmnipodDashLogSource
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import app.aaps.pump.omnipod.dash.OmnipodDashStrings
 import dev.zacsweers.metro.Inject
@@ -60,7 +61,7 @@ class DashOmnipodWizardViewModel(
     rxBus
 ) {
 
-    override val pumpSource: Sources = Sources.OmnipodDash
+    override val pumpSource: LogSource = OmnipodDashLogSource
 
     init {
         initializeWizard()

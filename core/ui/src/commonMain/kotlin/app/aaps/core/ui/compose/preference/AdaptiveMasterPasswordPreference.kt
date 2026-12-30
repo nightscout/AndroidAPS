@@ -55,6 +55,7 @@ fun AdaptiveMasterPasswordPreferenceItem(
     // Dialog states
     var showQueryDialog by remember { mutableStateOf(false) }
     var showSetDialog by remember { mutableStateOf(false) }
+    var wrongPassword by remember { mutableStateOf(false) }
 
     Preference(
         title = if (showTitle) {
@@ -70,6 +71,7 @@ fun AdaptiveMasterPasswordPreferenceItem(
             {
                 if (hasPassword) {
                     // Password exists - query current password first
+                    wrongPassword = false
                     showQueryDialog = true
                 } else {
                     // No password - set directly
@@ -80,8 +82,6 @@ fun AdaptiveMasterPasswordPreferenceItem(
     )
 
     // Message strings (resolved here for use in callbacks)
-    val wrongPasswordMsg = stringResource(CoreUiStrings.wrongpassword)
-    val dontMatchMsg = stringResource(CoreUiStrings.passwords_dont_match)
     val passwordSetMsg = stringResource(CoreUiStrings.password_set)
     val passwordClearedMsg = stringResource(CoreUiStrings.password_cleared)
     val notChangedMsg = stringResource(CoreUiStrings.password_not_changed)
@@ -91,12 +91,13 @@ fun AdaptiveMasterPasswordPreferenceItem(
         QueryPasswordDialog(
             title = stringResource(CoreUiStrings.current_master_password),
             pinInput = false,
+            errorMessage = if (wrongPassword) stringResource(CoreUiStrings.wrongpassword) else null,
             onConfirm = { enteredPassword ->
                 if (checkPassword(enteredPassword, passwordState)) {
                     showQueryDialog = false
                     showSetDialog = true
                 } else {
-                    onShowMessage(wrongPasswordMsg)
+                    wrongPassword = true
                 }
             },
             onCancel = { showQueryDialog = false }
@@ -108,14 +109,10 @@ fun AdaptiveMasterPasswordPreferenceItem(
         SetPasswordDialog(
             title = stringResource(StringKey.ProtectionMasterPassword.title),
             pinInput = false,
-            onConfirm = { password1, password2 ->
+            onConfirm = { password ->
                 when {
-                    password1 != password2 -> {
-                        onShowMessage(dontMatchMsg)
-                    }
-
-                    password1.isNotEmpty() -> {
-                        preferences.put(stringKey, hashPassword(password1))
+                    password.isNotEmpty() -> {
+                        preferences.put(stringKey, hashPassword(password))
                         // Master password changed: drop the stored unattended-export password so exports
                         // can't keep using the old secret until it expires.
                         clearExportPasswordStore?.invoke()

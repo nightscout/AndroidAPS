@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.dash.ui.wizard.compose
 
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -28,6 +27,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActionState
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
+import app.aaps.pump.omnipod.dash.OmnipodDashLogSource
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -132,14 +132,14 @@ internal class DashOmnipodWizardViewModelTest {
         runInit(listOf(ICfg("Fiasp", peak = 55, dia = 7.0, concentration = 1.0), chosen))
         whenever(rh.gs(any<TextRef>())).thenReturn("The insulin was not switched.")
         // A mocked suspend Boolean answers null, so the refusal is stubbed.
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, Sources.OmnipodDash)).thenReturn(false)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, OmnipodDashLogSource)).thenReturn(false)
         sut.selectInsulin(chosen)
 
         sut.executeInsulinProfileSwitch()
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertThat(dialogMessage()).isEqualTo("The insulin was not switched.")
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, Sources.OmnipodDash) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, OmnipodDashLogSource) }
     }
 
     @AfterEach

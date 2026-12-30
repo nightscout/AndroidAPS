@@ -10,8 +10,9 @@ How to build the emulator and the tests is in the skill `.claude/skills/pump-emu
 bring a driver that passed an older version of this file to it in `.claude/skills/pump-driver-v2/SKILL.md`. This file
 says what has to pass, not how.
 
-**A new driver meets every Must before it is merged, sections K and T2 included.** "Android first, the rest later" does
-not pass. Only the drivers named under "Exceptions" are still on the way, and no driver is added to them.
+**A new driver meets every Must before it is merged, sections K and T2 included.** Only section I waits for a release of
+the iOS app. "Android first, the rest later" does not pass. Only the drivers named under "Exceptions" are still on the
+way, and no driver is added to them.
 
 ## D. Driver rules (checked in review)
 
@@ -204,6 +205,45 @@ again for what a change touches. The result goes in the PR, with the date and th
 - **R15** The same pump unpaired right after a status read, while a temp basal and an extended bolus run, and paired
   again (D9, D10): the pump is found again, and AAPS counts both with no gap.
 
+## I. The pump on an iPhone (a person runs these, the pump not on a body)
+
+For a driver that the iOS app registers (K2). The simulator has no Bluetooth, so these tests need a real iPhone. A pass
+on Android does not count here.
+
+This section is not needed to merge a driver, because a contributor may have no iPhone. It is needed before a release of
+the iOS app offers the pump. Until then the driver has a line under "Exceptions" that says which of these tests have not
+run. The result goes in the PR, with the date, the pump firmware, the iPhone model and the iOS version.
+
+iOS stops an app that is not on the screen about 10 seconds after a Bluetooth event. While the app holds background time
+(`IosBackgroundTime`), as the command queue does, it is about 30 seconds. The timers of the app stand still then. Most
+of the tests here check that.
+
+- **I1 The R tests.** R1 to R15 pass on an iPhone, as far as the pump can do them.
+- **I2 A night in the background.** The phone is locked for 8 hours, with AAPS not on the screen and the loop closed.
+  Each command of the loop reaches the pump, or ends with an error in the log. No command waits until the user opens
+  AAPS. Name the CGM of the test: its readings wake the app.
+- **I3 Time limits follow the clock.** A time limit or a wait that stood still while the app was stopped is checked
+  against the clock when the app runs again. A step that iOS can stop in the middle, as a connect, ends with an error or
+  goes on at the next wake. It does not hold the queue. (A CareLevo connect stopped half way and timed out 50 s later.)
+- **I4 A long bolus with the phone locked.** Give a bolus that takes longer than one minute, and lock the phone at once.
+  AAPS counts what the pump gave, once, and the end is not late because of the lock. (A CareLevo bolus of 38 s took 3
+  minutes in AAPS on a locked phone.)
+- **I5 The link lost while the phone is locked.** Take the pump out of range for 30 minutes and bring it back. The next
+  command works, and nobody opens AAPS for it. A driver that keeps its link asks iOS for the new connect at once, not
+  after a wait.
+- **I6 The app ended.** After the next start the pump is still paired, a running temp basal is right, and a bolus that
+  ran at the end counts once. Do it in three ways: iOS ends the app, the user swipes it away, the phone restarts. After
+  the user swiped it away, iOS does not start AAPS again, and the loop stands still until the user opens it. This is not
+  a failure of the driver.
+- **I7 A pump alarm with the phone locked.** The alarm of R14 rings with AAPS not on the screen and the phone set to
+  silent. When iOS does not let it ring, the exception says what the user sees and hears.
+- **I8 No address and no bond.** iOS gives no MAC address, and its id of a pump is different on each phone. The driver
+  finds the pump by what it advertises and stores the id that iOS gave. After a settings import from another
+  phone (D11), the driver finds the pump again by itself, or says that it must be paired again. It does not try to
+  connect for ever.
+- **I9 Bluetooth refused or off.** With the Bluetooth permission refused, and with Bluetooth off, the pair screen says
+  what is wrong and what to do. A command ends with that reason.
+
 ## C. CI and coverage
 
 - **C1** The scenario class runs in CircleCI shard D (it gets there by `@ShardD` on the base class), and has its time
@@ -347,7 +387,7 @@ Known exceptions in drivers that are in the tree now:
   (`OmnipodCommonIosBindings`), and for Omnipod 5 the key store of the controller certificates
   (`SecureEncryptO5RegistrationCipher` over the Keychain, with a key alias of its own so it can never write over the
   key of the Android cipher) and the import of the certificate from the vendor page in a WKWebView
-  (`O5CredentialWebImport.ios.kt`). **Neither driver has run with a real pod on an iPhone.** On the iOS simulator, the
+  (`O5CredentialWebImport.ios.kt`). What ran with a real pod on an iPhone is under I1-I9. On the iOS simulator, the
   iOS CI opens both history databases (`DashHistoryIosBindingsTest`, `O5HistoryIosBindingsTest`), checks the rules of
   the iOS certificate web view (`O5CredentialWebViewRulesTest`: which origin may hand over a certificate, which
   navigation is allowed, which load failure asks the user for the internet) and runs the shared tests of
@@ -360,6 +400,46 @@ Known exceptions in drivers that are in the tree now:
   2026-12-24: Omnipod Dash with pod firmware 4.10.0 and Omnipod 5 with pod firmware 9.0.4, the results in #5784. All
   passed. Two findings in the basal count of Dash (an app restart during a bolus, a pod with a fault) were fixed in
   #5814 and done again on the real pod. What an update must keep is in the `pump-driver-v2` skill.
+- **Carelevo, Dana RS, Diaconn G8, Equil and Omnipod Dash, I1-I9:** not run as section I asks. What each one has seen on
+  an iPhone is in its K2 line.
+- **Omnipod 5, I1-I9:** in part, from 2026-12-27 to 2026-12-29, on an iPhone 15 Pro Max (iOS 27.2.1) with pod firmware
+  5.28.0 and an Eversense 365 as the CGM. The pod was worn and the loop was closed, so no bolus was given for a test.
+  The build of 2026-12-28 was `c98cf86575`. The phone does not lock by itself (Auto-Lock "Never"), so only the test
+  under I2 ran with the phone locked. I4, I5 and I7 are open.
+  - **I1, passed:** R1. R4 with the temp basals of the loop. R6 (a switch to 95 % for 10 minutes; its end was written
+    to the pod with AAPS not on the screen). R8 (the time zone to London and back, noticed with AAPS not on the screen).
+    R10 with Bluetooth switched off and on. R11 (the hours of the expiration reminder, changed and put back).
+  - **I1, open:** R2 and R3 with a bolus of the user, R10 with the pod out of range, R12, R13, R14 (the low reservoir
+    alert, when the pod has less than 50 U). R5, R7, R9 and R15 are not possible with an Omnipod.
+  - **R14, seen in part with a real fault** (2026-12-29, build `76b85822dc`): the pod stopped by itself about 42 hours
+    after its activation, with the alarm code `ALARM_OCCL_EXCESS_TIMEOUTS1`. No bolus was running. The next status read,
+    a Refresh by the user, showed the fault. AAPS was on the screen. It started the alarm sound, opened the alarm
+    screen, wrote the careportal note and started the "pump suspended" record in the same second. The user silenced the
+    alarm for 30 minutes: the sound stopped, the screen closed and the card stayed. The user then deactivated the pod.
+    The pod answered, and the alerts of the pod ended. Open: how loud the alarm is, and an alarm that finds the phone
+    locked (I7).
+  - **I2, a first run of 2 hours, not the night:** the phone was locked and off the cable for 2 hours and 13 minutes,
+    and nobody opened AAPS. All 28 commands of the loop reached the pod (15 SMBs, 12 changes of the temp basal, 1 basal
+    correction), each within 19 s of its start in the queue. The loop started 11 s after each reading arrived. With
+    AAPS on the screen it was 5 s. The longest run took 35 s from the reading to the end of an SMB of 0.25 U.
+  - **I3, nothing against it so far:** in those 2 hours no connect stopped half way, and iOS never ended the background
+    time early. But one calculation held it for 29.95 s, and iOS gives about 30 s. A larger SMB takes longer, so its
+    end may come only at the next wake. That was not seen yet.
+  - **I6, in part:** with the process ended, iOS started AAPS again 28 s later, at the next packet of the CGM. The pod
+    was read 9 s after that, and the next loop run set a temp basal, all with AAPS not on the screen. With AAPS swiped
+    away, iOS did not start it again. After a start by hand the running temp basal was right. Open: a restart of the
+    phone, and an app that ends during a bolus.
+  - **I8, not run:** a settings import brings the address that the pod had on the other phone. When the phone does not
+    know that address, the driver scans for the pod by its controller id. It stores the new address only when the pod
+    has proved that it has our key. Tested against the emulator (`O5EmulatorLinkTest`, `DashEmulatorLinkTest`). It was
+    not seen on a real pod what a paired pod advertises.
+  - **I9, in part** (build `ca847e87b5`): with Bluetooth off, a status read ended after 10 s with the reason, and a card
+    on the main screen and an iOS banner said what to do. The card went away 30 s after Bluetooth was on again, and the
+    next status read reached the pod in 3 s. Before that build a command ended after 2 minutes, with the reason only in
+    the log. Open: the Bluetooth permission refused, and the pair screen, because a pod was running.
+  - **Found:** after a change of the time zone, AAPS calculates the daily totals of 7 days again. With AAPS not on the
+    screen this took longer than the 30 s that iOS gives, and the loop ran 44 s after the reading. It happens once for
+    each new zone.
 - **Omnipod Dash and Omnipod 5, the changes made before the move:** run on real pods after the move (#5784):
   - Omnipod 5: a bolus stopped by the user. The next bolus goes out (`d286d80703`). Seen. Not made on a real pod: the
     same when the answer to the bolus was lost.

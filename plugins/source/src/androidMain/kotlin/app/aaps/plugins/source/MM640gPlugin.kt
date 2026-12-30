@@ -9,7 +9,8 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -47,6 +48,9 @@ import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONException
 
+/** The name of this source in the user log. */
+internal val MM640gLogSource = DriverLogSource("MM640g")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(420)
 @SingleIn(AppScope::class)
@@ -73,6 +77,8 @@ class MM640gPlugin(
     ownPreferences = emptyList(),
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(MM640gLogSource)
 
     /** The 600 Series Uploader, which reads the pump: what the CGM button opens. */
     override val appPackages: List<String>
@@ -137,7 +143,7 @@ class MM640gPlugin(
                             }
                         }
                         try {
-                            persistenceLayer.insertCgmSourceData(Sources.MM640g, glucoseValues, emptyList(), null)
+                            persistenceLayer.insertCgmSourceData(MM640gLogSource, glucoseValues, emptyList(), null)
                         } catch (e: CancellationException) {
                             // The inbox puts this data back for the next run.
                             throw e

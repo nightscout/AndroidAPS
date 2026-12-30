@@ -6,7 +6,6 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.AlertSeverity
@@ -149,7 +148,7 @@ class EversensePluginTest {
         verify(backend).sendCalibration(eq(100), any())
         verify(backend).triggerFullSync(force = true)
         verify(preferences).put(LongNonKey.EversenseLastCalibrationSubmittedAt, NOW)
-        verify(persistence).insertCgmSourceData(Sources.Eversense, emptyList(), listOf(PersistenceLayer.Calibration(NOW, 100.0, GlucoseUnit.MGDL)), null)
+        verify(persistence).insertCgmSourceData(EversenseLogSource, emptyList(), listOf(PersistenceLayer.Calibration(NOW, 100.0, GlucoseUnit.MGDL)), null)
     }
 
     @Test fun failedCalibrationSaysSoAndDoesNotStartCountdown(): Unit = runBlocking {
@@ -268,7 +267,7 @@ class EversensePluginTest {
             assertThat(values.single().timestamp).isEqualTo(1_700_000_000_000L)
             assertThat(values.single().sourceSensor).isEqualTo(sensor)
             assertThat(values.single().trendArrow).isEqualTo(TrendArrow.FLAT)
-            verify(persistence).insertCgmSourceData(Sources.Eversense, values, emptyList(), null)
+            verify(persistence).insertCgmSourceData(EversenseLogSource, values, emptyList(), null)
             plugin.onStop()
         }
     }
@@ -284,7 +283,7 @@ class EversensePluginTest {
             plugin.onStart()
             plugin.onCGMRead(type, listOf(EversenseCGMResult(123, 1_700_000_000_000L, EversenseTrendArrow.FLAT)))
             val values = withTimeout(5_000) { received.receive() }
-            verify(persistence).insertCgmSourceData(Sources.Eversense, values, emptyList(), insertion)
+            verify(persistence).insertCgmSourceData(EversenseLogSource, values, emptyList(), insertion)
             plugin.onStop()
         }
     }

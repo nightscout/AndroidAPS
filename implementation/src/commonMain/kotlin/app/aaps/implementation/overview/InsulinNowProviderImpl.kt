@@ -40,9 +40,11 @@ class InsulinNowProviderImpl(
 
     override suspend fun insulinNow(tbr: TbrDisplayData?, now: Long): InsulinNow {
         val tbrRunning = tbr != null && tbr.state != TbrState.NONE && !(tbr.duration > 0 && now >= tbr.timestamp + tbr.duration)
-        // The temp basal as a share of the profile, 100 % with none, and the last loop run
+        // The temp basal as a share of the profile, 100 % with none
         val tbrPercent = if (tbrRunning) tbr.percent ?: FULL_PERCENT else FULL_PERCENT
-        val loopRun = lastLoopRun(now)
+        // The last run counts only while the loop gives the insulin of its result by itself. Open loop only suggests
+        // it, and a paused loop (suspended, pump disconnected, super bolus) still calculates but gives nothing
+        val loopRun = if (loop.runningMode().isClosedLoopOrLgs()) lastLoopRun(now) else null
         val smb = loopRun?.let { run ->
             // The SMB of that run: given after it, so not older than the run (with a little room for the clocks)
             persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.amount > 0.0 && it.timestamp >= run.at - SMB_CLOCK_SLACK_MS }

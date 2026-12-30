@@ -32,10 +32,9 @@ class DeactivateTask(
     private val tempBasalManager: TempBasalManager,
     private val aapsSchedulers: AapsSchedulers,
     private val pumpSync: PumpSync,
-    private val rxBus: RxBus
+    private val rxBus: RxBus,
+    private val deactivation: DeActivation
 ) : TaskBase(TaskFunc.DEACTIVATE) {
-
-    @Inject lateinit var deactivation: DeActivation
 
     fun run(forced: Boolean, timeout: Long): Single<DeactivationStatus> {
         return isReadyCheckActivated()

@@ -77,13 +77,15 @@ internal fun ChipLines(
 /**
  * The width [ChipLines] needs at this font for the chips shown now, but never less than for usual texts:
  * insulin now with a temp basal of three digits and an SMB ("200% +0.4 U"), a temp target as for sport
- * ("10.0"), and a sensitivity of two digits ("Resistant +33%"), the wider of resistant and sensitive.
+ * ("10.0"), and, while autosens is on, a sensitivity of two digits ("Resistant +33%"), the wider of resistant
+ * and sensitive.
  *
  * So the width changes only with a text longer than these, like a target range ("100 - 120") or a temp
- * target with its time left. The sensitivity always counts with two digits, as autosens moves between +9 %
- * and +10 % from one loop run to the next and the header would change each time. When the width does not fit
- * beside BG, the header puts the chips in a row under BG, see [headerLayout]. Measured as the chips are built:
- * ChipLinesTest checks that this stays in step with them.
+ * target with its time left. A sensitivity that is on always counts with two digits, as autosens moves between
+ * +9 % and +10 % from one loop run to the next and the header would change each time. With autosens off the
+ * chip shows one fixed word ("Off"), which no loop run changes, so only that word counts: on a narrow phone the
+ * chips then fit beside BG. When the width does not fit beside BG, the header puts the chips in a row under BG,
+ * see [headerLayout]. Measured as the chips are built: ChipLinesTest checks that this stays in step with them.
  *
  * @param tempTargetText the temp target chip's text, with its time left; empty when there is no chip
  */
@@ -97,11 +99,12 @@ internal fun chipLinesWidth(insulinNow: InsulinNowUiState, tempTargetText: Strin
     val exampleSmb = stringResource(UiStrings.insulin_now_smb_given, stringResource(InterfacesStrings.format_insulin_units, EXAMPLE_SMB))
     // As the chip shows it: nothing without an SMB
     val smb = if (insulinNow.smbText.isEmpty()) "" else stringResource(UiStrings.insulin_now_smb_given, insulinNow.smbText)
-    val sensitivityTexts = listOf(
-        sensitivityText(EXAMPLE_RESISTANT_RATIO, isEnabled = true, hasData = true),
-        sensitivityText(EXAMPLE_SENSITIVE_RATIO, isEnabled = true, hasData = true),
-        sensitivityText(sensitivity.ratio, isEnabled = sensitivity.isEnabled, hasData = sensitivity.hasData)
-    )
+    val resistantExample = sensitivityText(EXAMPLE_RESISTANT_RATIO, isEnabled = true, hasData = true)
+    val sensitiveExample = sensitivityText(EXAMPLE_SENSITIVE_RATIO, isEnabled = true, hasData = true)
+    val sensitivityShown = sensitivityText(sensitivity.ratio, isEnabled = sensitivity.isEnabled, hasData = sensitivity.hasData)
+    // The examples count while autosens is on, also before its first result: that result comes by itself.
+    // Off is a setting, so its word stays until the user changes the setting.
+    val sensitivityTexts = if (sensitivity.isEnabled) listOf(resistantExample, sensitiveExample, sensitivityShown) else listOf(sensitivityShown)
     return remember(measurer, style, smbStyle, density, exampleTempBasal, exampleSmb, insulinNow.rateText, smb, tempTargetText, sensitivityTexts) {
         with(density) {
             fun text(value: String, textStyle: TextStyle = style) =

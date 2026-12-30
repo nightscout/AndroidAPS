@@ -17,11 +17,11 @@ import java.util.concurrent.TimeUnit
 @Suppress("unused", "PrivatePropertyName")
 @SingleIn(AppScope::class)
 @Inject
-class SyncBasalHistoryTask() : TaskBase(TaskFunc.SYNC_BASAL_HISTORY) {
-
-    @Inject lateinit var basalHistoryIndexGet: BasalHistoryIndexGet
-    @Inject lateinit var basalHistoryGetExBig: BasalHistoryGetExBig
-    @Inject lateinit var TEMP_basalHistoryGetExBig: TempBasalHistoryGetExBig
+class SyncBasalHistoryTask(
+    private val basalHistoryIndexGet: BasalHistoryIndexGet,
+    private val basalHistoryGetExBig: BasalHistoryGetExBig,
+    private val TEMP_basalHistoryGetExBig: TempBasalHistoryGetExBig
+) : TaskBase(TaskFunc.SYNC_BASAL_HISTORY) {
 
     fun sync(end: Int): Single<Int> {
         return Single.just<Int>(1) // 베이젤 싱크 사용 안함

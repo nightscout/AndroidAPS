@@ -17,6 +17,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.SoftwareVersion
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoActivationTimeResponse
@@ -26,6 +27,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.state.AlertSetOrNull
 import app.aaps.pump.omnipod.common.bledriver.pod.state.BasalProgramOrNull
 import app.aaps.pump.omnipod.common.bledriver.pod.state.SoftwareVersionOrNull
+import app.aaps.pump.omnipod.common.bledriver.pod.state.deliveryStoppedAt
 import app.aaps.pump.omnipod.common.bledriver.pod.state.podStateJson
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.common.util.logDecimals
@@ -332,6 +334,13 @@ class PersistedO5PodStateManager(
             store()
         }
 
+    override var deliveryStoppedAt: Long?
+        get() = podState.deliveryStoppedAt
+        set(value) {
+            podState.deliveryStoppedAt = value
+            store()
+        }
+
     override var lastBasalCorrectionTime: Long?
         get() = podState.lastBasalCorrectionTime
         set(value) {
@@ -434,6 +443,10 @@ class PersistedO5PodStateManager(
     override fun updateFromAlarmStatusResponse(response: AlarmStatusResponse) {
         lock.withLock {
             logger.info(LTag.PUMPCOMM, "Received AlarmStatusResponse: $response")
+            // Before the update, which changes the time of the last answer. Only the first answer with the fault counts.
+            if (!podState.alarmType.isFault()) {
+                podState.deliveryStoppedAt = response.deliveryStoppedAt(podState.lastStatusResponseReceived, nowMillis())
+            }
             logBasalTracking {
                 updatePodState(
                     response.totalPulsesDelivered,
@@ -608,6 +621,7 @@ class PersistedO5PodStateManager(
         var alarmType: AlarmType? = null,
         var pdmRef: String? = null,
         var alarmTime: Short? = null,
+        var deliveryStoppedAt: Long? = null,
         var occlusionAlarm: Boolean? = null,
         var podStatusWhenAlarmOccurred: PodStatus? = null,
         var rssi: Short? = null,

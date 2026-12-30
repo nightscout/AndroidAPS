@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Заявен сценарий</string>
     <string name="scene_end">Край</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Пропусни</string>
-    <string name="action_treatment_confirmation">Заявена Терапия</string>
-    <string name="action_bolus_confirmation">Заявен Болус</string>
-    <string name="action_wizard_confirmation">Заявено Изчисление</string>
-    <string name="action_fill_confirmation">Заявка за пълнене</string>
-    <string name="action_ecarb_confirmation">Заявени въглехидрати</string>
-    <string name="action_profile_switch_confirmation">Заявка за смяна на профил</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Цел [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Ниска [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Висока [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Физ.активност</string>
     <string name="temp_target_manual">Друго</string>
     <string name="temp_target_cancel">Откажи</string>
+    <string name="temp_target_custom">Временна цел по избор</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Шаблони</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Цел: %1$s %2$s</string>
     <string name="tile_none">Без</string>
     <string name="tile_no_config">Няма настройки</string>
     <string name="wear_control_not_enabled">Управление от часовник изключено</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f Е</string>
     <string name="wizard_confirmation_sent">Изпратено</string>
     <string name="contacting_master">Свързване с главния</string>
+    <string name="waiting_for_phone">Изчакване на телефона…</string>
     <string name="contacting_master_unknown">Непознат статус - вижте телефона</string>
+    <string name="phone_no_answer">Телефонът не отговори. Нищо не е изпълнено. Проверете връзката с телефона.</string>
+    <string name="phone_send_failed_request">Няма връзка с телефона. Нищо не е изпълнено.</string>
+    <string name="phone_send_failed_confirm">Не е изпратено до телефона. Проверете телефона, преди да опитате отново.</string>
     <string name="tile_settings">Настройки на тайлове</string>
     <string name="loop_status_error">Невъзможно зареждане на състояние</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

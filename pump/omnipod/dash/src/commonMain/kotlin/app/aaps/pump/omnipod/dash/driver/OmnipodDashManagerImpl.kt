@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retry
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -320,7 +321,7 @@ class OmnipodDashManagerImpl(
         return if (observables.isEmpty()) {
             emptyFlow()
         } else {
-            concat(observables)
+            concat(observables).failOnAlarmStatus()
         }
     }
 
@@ -424,7 +425,7 @@ class OmnipodDashManagerImpl(
         return if (observables.isEmpty()) {
             emptyFlow()
         } else {
-            concat(observables)
+            concat(observables).failOnAlarmStatus()
         }
     }
 
@@ -824,6 +825,19 @@ class OmnipodDashManagerImpl(
     private fun Flow<PodEvent>.interceptPodEvents(): Flow<PodEvent> {
         return this.doOnError(ErrorInterceptor())
             .flowOn(dispatcher)
+    }
+
+    /**
+     * Ends the activation at the first alarm status. A pod that has a fault, or whose activation took too long, answers
+     * each command with it and does nothing. The step with that answer is not done, so its progress is not stored. The pod
+     * state has the status already, see [bleOperation], and the wizard shows it.
+     *
+     * Only for the activation. For a running pod, a command that waits for its confirmation is settled from the pod state.
+     */
+    private fun Flow<PodEvent>.failOnAlarmStatus(): Flow<PodEvent> = onEach { event ->
+        if (event is PodEvent.ResponseReceived && event.response is AlarmStatusResponse) {
+            throw IllegalStateException("The pod stopped the activation: ${podStateManager.podStatus}, ${podStateManager.alarmType}")
+        }
     }
 
     // Placed after flowOn, so the flag is set in the collecting coroutine before any BLE work starts.

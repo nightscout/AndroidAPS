@@ -345,6 +345,13 @@ data class BleFailure(val kind: Kind, val platformStatus: Int? = null, val messa
 
         /** The device does not have the service or the characteristic, or it does not allow the operation on it. */
         NOT_SUPPORTED,
+
+        /**
+         * The phone cannot connect to this device id, because it does not know it. An id from another phone is such an
+         * id: an iPhone gives each device an id of its own, and Android uses the Bluetooth address. Scan for the
+         * device, and connect with the id of its advertisement.
+         */
+        UNKNOWN_DEVICE,
         TIMEOUT,
 
         /** The platform or the device refused the operation, see [platformStatus]. */

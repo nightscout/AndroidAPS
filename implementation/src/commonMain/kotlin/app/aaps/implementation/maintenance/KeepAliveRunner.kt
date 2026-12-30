@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
@@ -73,6 +74,9 @@ class KeepAliveRunner(
 
     /** When a pass last asked the pump for its status, 0 before the first time. */
     internal var lastReadStatus: Long = 0
+
+    /** How many status reads in a row ended without new data from the pump. Back to 0 when the pump answers. */
+    private var unansweredReads = 0
 
     /** When a pass last uploaded the status to Nightscout, 0 before the first time. */
     internal var lastIobUpload: Long = 0
@@ -154,6 +158,9 @@ class KeepAliveRunner(
         // last read status attempt and the current time can be slightly over 5 minutes (for example,
         // 300041 milliseconds instead of exactly 300000). Add 30 extra seconds to allow for
         // plenty of tolerance.
+        //
+        // This check comes before the read of this pass. A pump that takes minutes to fail a read can miss the 5:30
+        // each time, see checkPumpAfterRead.
         // The running EPS was made for a switch that is no longer in force. A temporary switch that ended on the
         // same values as the profile under it is the case that needs this: nothing else differs, and the EPS has
         // no end of its own. The pump is not set again for an equal profile, only a new EPS is written. Master
@@ -161,9 +168,13 @@ class KeepAliveRunner(
         val fromAnotherSwitch = !config.AAPSCLIENT && runningProfile is ProfileSealed.EPS &&
             runningProfile.value.originalPsId.let { it != null && it != ps.id }
         val runningMode = loop.runningMode()
-        if (lastReadStatus != 0L && (now - lastReadStatus).coerceIn(minimumValue = 0, maximumValue = null) <= T.secs(5 * 60 + 30).msecs()) {
+        val askedLately = lastReadStatus != 0L && (now - lastReadStatus).coerceIn(minimumValue = 0, maximumValue = null) <= T.secs(5 * 60 + 30).msecs()
+        // The pump answered another command after reads that failed: the check ends the alarm, whenever the last read was
+        val answersAgain = !isStatusOutdated && unansweredReads > 0
+        if (askedLately || answersAgain) {
             localAlertUtils.checkPumpUnreachableAlarm(lastConnection, isStatusOutdated, runningMode == RM.Mode.DISCONNECTED_PUMP)
         }
+        if (!isStatusOutdated) unansweredReads = 0
         if (runningMode == RM.Mode.DISCONNECTED_PUMP) {
             // do nothing if pump is disconnected
         } else if (
@@ -180,14 +191,40 @@ class KeepAliveRunner(
         } else if (isStatusOutdated && !pump.isBusy()) {
             lastReadStatus = now
             commandQueue.readStatus(rh.gs(CoreUiStrings.keepalive_status_outdated))
+            checkPumpAfterRead(pump, alarmChecked = askedLately)
         } else if (isBasalOutdated && !pump.isBusy()) {
             lastReadStatus = now
             commandQueue.readStatus(rh.gs(CoreUiStrings.keepalive_basal_outdated))
         }
     }
 
+    /**
+     * The pump unreachable alarm for the read that has just ended.
+     *
+     * [checkPump] waits for the read, and a pump out of reach can take minutes to fail it. On iOS the 5 minutes to the
+     * next pass start after that. An Equil that did not answer for 30 hours was so asked every 7 minutes, the 5:30 limit
+     * in [checkPump] was never met, and the alarm stayed silent.
+     *
+     * The alarm needs two unanswered reads in a row. After the app slept for hours the last data is old, and one read
+     * can fail also when the pump is near.
+     *
+     * @param alarmChecked [checkPump] has checked the alarm in this pass already.
+     */
+    private suspend fun checkPumpAfterRead(pump: Pump, alarmChecked: Boolean) {
+        // Another read still waits in the queue, so this one was refused as a duplicate. It says nothing about the pump.
+        if (commandQueue.statusInQueue()) return
+        val lastConnection = pump.lastDataTime.value
+        val isStatusOutdated = lastConnection + STATUS_UPDATE_FREQUENCY < dateUtil.now()
+        if (isStatusOutdated) unansweredReads++
+        val isCheckDue = if (isStatusOutdated) unansweredReads >= UNANSWERED_READS_FOR_ALARM && !alarmChecked else unansweredReads > 0
+        // The running mode is read again: the user can disconnect the pump while the read waits
+        if (isCheckDue) localAlertUtils.checkPumpUnreachableAlarm(lastConnection, isStatusOutdated, loop.runningMode() == RM.Mode.DISCONNECTED_PUMP)
+        if (!isStatusOutdated) unansweredReads = 0
+    }
+
     private companion object {
 
+        const val UNANSWERED_READS_FOR_ALARM = 2
         val STATUS_UPDATE_FREQUENCY = T.mins(15).msecs()
         const val IOB_UPDATE_FREQUENCY_IN_MINUTES = 5L
     }

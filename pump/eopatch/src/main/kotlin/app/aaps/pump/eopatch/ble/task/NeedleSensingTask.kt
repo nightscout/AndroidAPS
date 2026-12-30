@@ -20,11 +20,10 @@ import io.reactivex.rxjava3.functions.Function
 @SingleIn(AppScope::class)
 @Inject
 class NeedleSensingTask(
-    private val alarmRegistry: IAlarmRegistry
+    private val alarmRegistry: IAlarmRegistry,
+    private val startNeedleCheck: StartNeedleCheck,
+    private val updateConnection: UpdateConnection
 ) : TaskBase(TaskFunc.NEEDLE_SENSING) {
-
-    @Inject lateinit var startNeedleCheck: StartNeedleCheck
-    @Inject lateinit var updateConnection: UpdateConnection
 
     fun start(): Single<Boolean> {
         return isReady()

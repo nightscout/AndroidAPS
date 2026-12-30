@@ -45,7 +45,7 @@ class PauseBasalTaskTest {
 
     @BeforeEach
     fun setUp() {
-        sut = PauseBasalTask(mock<IAlarmRegistry>(), commandQueue, pumpSync, mock<UserEntryLogger>(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        sut = PauseBasalTask(mock<IAlarmRegistry>(), commandQueue, pumpSync, mock<UserEntryLogger>(), CoroutineScope(SupervisorJob() + Dispatchers.Default), basalPause)
         sut.aapsLogger = mock<AAPSLogger>()
         sut.pm = mock<PreferenceManager>().also { pm ->
             whenever(pm.patchState).thenReturn(mock<PatchState>())   // not paused yet
@@ -54,7 +54,6 @@ class PauseBasalTaskTest {
         sut.normalBasalManager = mock<NormalBasalManager>().also { whenever(it.isSuspended()).thenReturn(true) }
         sut.patchConfig = mock<PatchConfig>()
         sut.taskQueue = mock<TaskQueue>().also { whenever(it.isReady(any())).thenReturn(Observable.just(TaskFunc.PAUSE_BASAL)) }
-        sut.basalPause = basalPause
         whenever(basalPause.pause(any())).thenReturn(Single.just(PatchBooleanResponse(true)))
         runBlocking {
             whenever(commandQueue.cancelTempBasal(any(), any())).thenReturn(mock<PumpEnactResult>())

@@ -17,7 +17,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -27,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.interfaces.scenes.SceneCardState
 import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsListItem
 import app.aaps.core.ui.compose.TonalIcon
 import app.aaps.core.ui.compose.consumeOverscroll
 import app.aaps.core.ui.compose.icons.IcAutomation
@@ -121,7 +122,7 @@ fun ScenesBottomSheet(
             automationItems.forEach { item ->
                 val disabled = item.activationReason != null
                 val itemAlpha = if (disabled) 0.5f else 1f
-                ListItem(
+                AapsListItem(
                     headlineContent = {
                         Text(
                             text = item.title,
@@ -206,7 +207,7 @@ fun ScenesBottomSheet(
                 sceneItems.forEach { item ->
                     val disabled = item.activationReason != null
                     val itemAlpha = if (disabled) 0.5f else 1f
-                    ListItem(
+                    AapsListItem(
                         headlineContent = {
                             Text(
                                 text = item.name,

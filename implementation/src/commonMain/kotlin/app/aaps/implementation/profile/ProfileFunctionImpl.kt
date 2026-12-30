@@ -6,7 +6,7 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.AapsLock
@@ -260,7 +260,7 @@ class ProfileFunctionImpl(
 
     override suspend fun createProfileSwitch(
         profileStore: ProfileStore, profileName: String, durationInMinutes: Int, percentage: Int, timeShiftInHours: Int, timestamp: Long,
-        action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>, iCfg: ICfg
+        action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>, iCfg: ICfg
     ): PS? {
         val ps = buildProfileSwitch(profileStore, profileName, durationInMinutes, percentage, timeShiftInHours, timestamp, iCfg) ?: return null
         refusal(ps)?.let {
@@ -273,7 +273,7 @@ class ProfileFunctionImpl(
 
     override suspend fun createProfileSwitch(
         durationInMinutes: Int, percentage: Int, timeShiftInHours: Int,
-        action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>, timestamp: Long
+        action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>, timestamp: Long
     ): PS? {
         val ps = activeProfileSwitch(durationInMinutes, percentage, timeShiftInHours, timestamp) { aapsLogger.warn(LTag.PROFILE, "Profile switch refused: $it") }
             ?: return null
@@ -355,7 +355,7 @@ class ProfileFunctionImpl(
         return rh.gs(CoreUiStrings.profile_switch_insulin_not_permanent, ps.iCfg.insulinLabel, permanent.insulinLabel)
     }
 
-    override suspend fun createProfileSwitchWithNewInsulin(iCfg: ICfg, source: Sources): Boolean {
+    override suspend fun createProfileSwitchWithNewInsulin(iCfg: ICfg, source: LogSource): Boolean {
         val change = insulinChange(iCfg) { aapsLogger.warn(LTag.PROFILE, "Insulin switch to ${iCfg.insulinLabel} refused: $it") } ?: return false
         val shown = change.shown
         val timeshiftHours = T.msecs(shown.timeshift).hours().toInt()
@@ -474,7 +474,7 @@ class ProfileFunctionImpl(
 
     override suspend fun createProfileSwitchLike(
         original: PS, timestamp: Long, duration: Long, iCfg: ICfg,
-        action: Action, source: Sources, note: String?, listValues: List<ValueWithUnit>
+        action: Action, source: LogSource, note: String?, listValues: List<ValueWithUnit>
     ): PS? {
         val ps = newSwitchLike(original, timestamp, duration, iCfg)
         refusal(ps)?.let {

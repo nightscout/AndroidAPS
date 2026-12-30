@@ -18,7 +18,7 @@ import app.aaps.wear.R
 import app.aaps.wear.di.WearMetroActivity
 import app.aaps.wear.interaction.actions.ECarbActivity
 import app.aaps.wear.interaction.actions.RunningModePickerActivity
-import app.aaps.wear.interaction.actions.TempTargetActivity
+import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.interaction.actions.TreatmentActivity
 import app.aaps.wear.interaction.actions.WizardActivity
 import app.aaps.wear.interaction.activities.BgGraphActivity
@@ -154,7 +154,7 @@ class ComplicationTapActivity : WearMetroActivity() {
             ComplicationAction.WIZARD -> intentOpen = Intent(this, WizardActivity::class.java)
             ComplicationAction.BOLUS -> intentOpen = Intent(this, TreatmentActivity::class.java)
             ComplicationAction.E_CARB -> intentOpen = Intent(this, ECarbActivity::class.java)
-            ComplicationAction.TEMP_TARGET -> intentOpen = Intent(this, TempTargetActivity::class.java)
+            ComplicationAction.TEMP_TARGET -> intentOpen = Intent(this, TempTargetPickerActivity::class.java)
             ComplicationAction.BG_GRAPH -> intentOpen = Intent(this, BgGraphActivity::class.java)
             ComplicationAction.STATUS -> intentOpen = Intent(this, StatusMenuActivity::class.java)
             ComplicationAction.LOOP_STATUS -> intentOpen = Intent(this, LoopStatusActivity::class.java)

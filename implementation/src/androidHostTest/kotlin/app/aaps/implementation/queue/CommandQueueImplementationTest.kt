@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -72,6 +73,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mock
+import org.mockito.kotlin.KArgumentCaptor
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
@@ -574,6 +576,8 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         val started = AtomicBoolean(false)
         whenever(config.appInitialized).thenAnswer { started.get() }
         testPumpPlugin.connected = false
+        // The queue keeps the link, so the check of the connection below cannot come after the disconnect
+        testPumpPlugin.lingerSeconds = 30
         lateinit var executor: CommandExecutor
         commandQueue = CommandQueueImplementation(
             aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
@@ -657,6 +661,127 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
             eq(NotificationId.BLUETOOTH_PERMISSION_MISSING), any<TextRef>(),
             any<NotificationLevel>(), any<Int>(), any<Long>(), any<Long>(), anyOrNull(), any<List<NotificationAction>>(), anyOrNull()
         )
+    }
+
+    /** A bolus through a real executor for a real pump on [platform], whose Bluetooth may be off for [allowedOffSeconds]. */
+    private fun bolusOn(platform: TestCommandExecutionPlatform, allowedOffSeconds: Long): PumpEnactResult? {
+        whenever(config.PUMPDRIVERS).thenReturn(true)
+        testPumpPlugin.connected = false
+        lateinit var executor: CommandExecutor
+        commandQueue = CommandQueueImplementation(
+            aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,
+            fabricPrivacy, notificationManager, persistenceLayer, decimalFormatter, { pumpEnactResultProvider() },
+            pumpSync, preferences, profileSwitchSilentGate, localAlertUtilsProvider, smsCommunicatorProvider,
+            { executor }, testScope, bolusProgressData, smbPause, { uiInteraction }, { alerts }
+        )
+        executor = CommandExecutor(
+            aapsLogger, fabricPrivacy, commandQueue, rxBus, activePlugin, text, preferences, config, bolusProgressData, platform, notificationManager
+        )
+        executor.maxBluetoothOffSeconds = allowedOffSeconds
+        var result: PumpEnactResult? = null
+        CoroutineScope(Dispatchers.IO).launch { result = commandQueue.bolus(DetailedBolusInfo()) }
+        var waitedMs = 0
+        while (result == null && waitedMs < 10_000) {
+            Thread.sleep(100); waitedMs += 100
+        }
+        return result
+    }
+
+    private fun verifyBluetoothOffCard(mode: VerificationMode, validityCheck: KArgumentCaptor<() -> Boolean>? = null) {
+        verify(notificationManager, mode).post(
+            eq(NotificationId.BLUETOOTH_NOT_ENABLED), eq(CoreUiStrings.bluetooth_off_pump),
+            any<NotificationLevel>(), any<Int>(), any<Long>(), any<Long>(), anyOrNull(), any<List<NotificationAction>>(),
+            // Not with ?: - a captor gives null, and a second matcher would be counted
+            if (validityCheck != null) validityCheck.capture() else anyOrNull()
+        )
+    }
+
+    /**
+     * With Bluetooth off no command can reach the pump. It used to wait for 2 minutes, and the reason was only in the
+     * log. Now it fails with that reason and with its alarm, and a card says what to do until Bluetooth is on again.
+     */
+    @Test
+    fun `with Bluetooth off a bolus fails soon and says why`() = runTest {
+        whenever(notificationManager.notifications).thenReturn(MutableStateFlow(emptyList()))
+        val platform = TestCommandExecutionPlatform().apply { bluetoothOff = true }
+
+        val result = bolusOn(platform, allowedOffSeconds = 1)
+
+        assertThat(result?.success).isFalse()
+        assertThat(result?.cancelled).isFalse()
+        assertThat(result?.comment).isEqualTo("Bluetooth is off on the phone")
+        assertThat(testPumpPlugin.connectCalls).isEqualTo(0)
+        assertThat(bolusProgressData.state.value).isNull()
+        val stillOff = argumentCaptor<() -> Boolean>()
+        verifyBluetoothOffCard(times(1), stillOff)
+        assertThat(stillOff.firstValue()).isTrue()
+        platform.bluetoothOff = false
+        assertThat(stillOff.firstValue()).isFalse()
+    }
+
+    /** Posting again would replace it with a new date and raise the system notification again, at each run of the loop. */
+    @Test
+    fun `the Bluetooth off card is not posted again while it is shown`() = runTest {
+        val shown = AapsNotification(NotificationId.BLUETOOTH_NOT_ENABLED, instanceKey = 0, text = "", level = NotificationLevel.IMPORTANT)
+        whenever(notificationManager.notifications).thenReturn(MutableStateFlow(listOf(shown)))
+
+        val result = bolusOn(TestCommandExecutionPlatform().apply { bluetoothOff = true }, allowedOffSeconds = 0)
+
+        assertThat(result?.success).isFalse()
+        verifyBluetoothOffCard(never())
+    }
+
+    /** Bluetooth restarted by the user or the phone: the bolus waits for it, and no card comes. */
+    @Test
+    fun `a bolus waits while Bluetooth is off for a moment`() = runTest {
+        val platform = TestCommandExecutionPlatform().apply { bluetoothOff = true }
+        CoroutineScope(Dispatchers.IO).launch {
+            Thread.sleep(1000)
+            platform.bluetoothOff = false
+        }
+
+        val result = bolusOn(platform, allowedOffSeconds = 8)
+
+        assertThat(result?.success).isTrue()
+        verifyBluetoothOffCard(never())
+    }
+
+    /** Where the Bluetooth watchdog can switch Bluetooth on by itself, the commands wait for it, as before. */
+    @Test
+    fun `with Bluetooth off the commands wait for a watchdog that can switch it on`() = runTest {
+        whenever(preferences.get(BooleanKey.PumpBtWatchdog)).thenReturn(true)
+        val platform = TestCommandExecutionPlatform().apply { bluetoothOff = true; canSwitchBluetoothOn = true }
+
+        val result = bolusOn(platform, allowedOffSeconds = 0)
+
+        assertThat(testPumpPlugin.connectCalls).isEqualTo(1)
+        assertThat(result?.success).isTrue()
+        verifyBluetoothOffCard(never())
+    }
+
+    /** An emulated pump does not use the phone's Bluetooth. */
+    @Test
+    fun `an emulated pump gets its bolus with Bluetooth off`() = runTest {
+        whenever(config.isEnabled(ExternalOptions.EMULATE_DANA_BLE5)).thenReturn(true)
+
+        val result = bolusOn(TestCommandExecutionPlatform().apply { bluetoothOff = true }, allowedOffSeconds = 0)
+
+        assertThat(result?.success).isTrue()
+        verifyBluetoothOffCard(never())
+    }
+
+    /** An emulated sensor says nothing about the pump: it can be a real one, and that one needs Bluetooth. */
+    @Test
+    fun `a real pump beside an emulated sensor fails with Bluetooth off`() = runTest {
+        whenever(notificationManager.notifications).thenReturn(MutableStateFlow(emptyList()))
+        for (sensor in listOf(ExternalOptions.EMULATE_EVERSENSE, ExternalOptions.EMULATE_DEXCOM_G7, ExternalOptions.EMULATE_LIBRE2))
+            whenever(config.isEnabled(sensor)).thenReturn(true)
+
+        val result = bolusOn(TestCommandExecutionPlatform().apply { bluetoothOff = true }, allowedOffSeconds = 0)
+
+        assertThat(result?.success).isFalse()
+        assertThat(testPumpPlugin.connectCalls).isEqualTo(0)
+        verifyBluetoothOffCard(times(1))
     }
 
     /** A queue with a real [CommandExecutor], so a bolus is really given by the TestPumpPlugin. */

@@ -6,7 +6,6 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -24,6 +23,7 @@ import app.aaps.core.ui.compose.pump.activateProfileFromGate
 import app.aaps.core.ui.compose.pump.switchToWizardInsulin
 import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
+import app.aaps.pump.carelevo.CarelevoLogSource
 import app.aaps.pump.carelevo.command.CmdDiscard
 import app.aaps.pump.carelevo.common.CarelevoPatch
 import app.aaps.pump.carelevo.common.MutableEventFlow
@@ -306,7 +306,7 @@ class CarelevoPatchConnectionFlowViewModel(
         val iCfg = _selectedInsulin.value ?: insulinManager.insulins.firstOrNull() ?: return
         viewModelScope.launch {
             // A refused switch says why and keeps the gate on screen.
-            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, Sources.Carelevo, Clock.System.now().toEpochMilliseconds()))
+            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, CarelevoLogSource, Clock.System.now().toEpochMilliseconds()))
                 goToNextStep(CarelevoPatchStep.PROFILE_GATE)
             else aapsLogger.error(LTag.PUMP, "ProfileGate: createProfileSwitch failed for $name")
         }
@@ -388,7 +388,7 @@ class CarelevoPatchConnectionFlowViewModel(
         // patch would be filled for an insulin that is not in use.
         viewModelScope.launch {
             val currentLabel = insulinManager.insulins.labelOfInsulin(profileFunction.getProfile()?.iCfg)
-            if (selected.insulinLabel != currentLabel && !switchToWizardInsulin(profileFunction, rh, rxBus, selected, Sources.Carelevo))
+            if (selected.insulinLabel != currentLabel && !switchToWizardInsulin(profileFunction, rh, rxBus, selected, CarelevoLogSource))
                 return@launch
             goToNextStep(CarelevoPatchStep.SELECT_INSULIN)
         }

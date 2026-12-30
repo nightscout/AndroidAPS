@@ -11,7 +11,7 @@ internal fun SetPasswordDialogPreview() {
         SetPasswordDialog(
             title = "Set New Password",
             pinInput = false,
-            onConfirm = { _, _ -> },
+            onConfirm = {},
             onCancel = {}
         )
     }

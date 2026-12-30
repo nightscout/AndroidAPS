@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">תוקף הצימוד פג. צרו קוד PIN חדש במכשיר הראשי.</string>
     <string name="pair_with_master_error_network">לא ניתן להגיע ל־Nightscout. בדקו את החיבור ונסו שוב.</string>
     <string name="pair_with_master_error_secret_store">לא ניתן היה לשמור את הסוד לצימוד, ולכן הצימוד בוטל. דבר לא השתנה. נא לנסות שוב, ואם התקלה נמשכת, להפעיל מחדש את האפליקציה.</string>
+    <string name="pair_with_master_error_token">Nightscout לא מקבל את האסימון של טלפון זה, או שהאסימון מאפשר קריאה בלבד. PIN לא יכול לתקן זאת. במכשיר הראשי, הוסיפו את הטלפון הזה עם קוד QR וסרקו אותו כאן, או הזינו אסימון תקין בהגדרות NSClient.</string>
     <string name="pair_with_master_retry">ניסיון חוזר</string>
     <string name="pair_with_master_already_paired_title">כבר מצומד</string>
     <string name="pair_with_master_already_paired_master">מצומד כעת למכשיר הראשי %1$s. יש לבטל תחילה את הצימוד כדי להזין קוד PIN חדש.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS משתמש עכשיו ב-Nightscout בדרך חדשה. טלפון זה רק מעלה נתונים ל-Nightscout. הוא כבר לא מקבל טיפולים, יעדים זמניים או שינויי פרופיל שהוזנו ב-Nightscout או על ידי אפליקציות אחרות. כדי לבצע שינויים מטלפון אחר, יש להשתמש ב-AAPSClient עם שליטה ממכשיר עוקב (הגדרות NSClient ← שליטה מרחוק ← מתן אפשרות לשליטה ממכשיר עוקב). סנכרון מלא לוקח רק את הנתונים ש-AAPS כתב.</string>
     <string name="nsclient_sync_changed_client">AAPS משתמש עכשיו ב-Nightscout בדרך חדשה. שינויים שנעשים באפליקציה זו מגיעים למכשיר הראשי רק דרך שליטה ממכשיר עוקב. יש לצמד טלפון זה למכשיר הראשי (ניהול ← צימוד למכשיר ראשי), ולהפעיל במכשיר הראשי את \'מתן אפשרות לשליטה ממכשיר עוקב\'.</string>
     <string name="clientcontrol_orphan_notification">מכשיר AAPS הראשי כבר אינו מזהה מכשיר זה. פתחו את מסך הניהול ← צימוד למכשיר הראשי כדי לצמד מחדש.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout לא מקבל את האסימון של טלפון זה, או שהאסימון מאפשר קריאה בלבד. במכשיר הראשי, הוסיפו שוב את הטלפון הזה עם קוד QR. כאן, פתחו את מסך הניהול ← צימוד למכשיר הראשי, בטלו את הצימוד אם הטלפון עדיין מצומד, וסרקו את הקוד. או הזינו אסימון תקין בהגדרות NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">כתובת URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">ערך הסוכר המינימלי מחוץ לטווח!</string>
     <string name="wear_action_tempt_max_bg_error">ערך הסוכר המקסימלי מחוץ לטווח!</string>
     <string name="wear_action_tempt_range_error">טווח לא תקין: היעד הנמוך (%1$s) לא יכול להיות גבוה מהיעד הגבוה (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">ההגדרה המוכנה הזאת של יעד זמני כבר לא קיימת בטלפון.</string>
     <string name="wear_wizard_settings_summary">חישובים הכלולים בתוצאת האשף:</string>
     <string name="wear_general_settings">הגדרות כלליות</string>
     <string name="wear_custom_watchface_settings">הגדרות פני שעון מותאמים אישית</string>

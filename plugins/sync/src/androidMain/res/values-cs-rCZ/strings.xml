@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Toto párování vypršelo. Vygenerujte nový PIN na hlavním zařízení.</string>
     <string name="pair_with_master_error_network">K Nightscoutu se nelze připojit. Zkontrolujte připojení a zkuste to znovu.</string>
     <string name="pair_with_master_error_secret_store">Klíč párování se nepodařilo uložit, proto bylo párování zrušeno. Nic se nezměnilo. Zkuste to znovu, a pokud se to stále nedaří, restartujte aplikaci.</string>
+    <string name="pair_with_master_error_token">Nightscout nepřijímá token tohoto telefonu, nebo token umožňuje jen čtení. PIN to nevyřeší. Na hlavním zařízení přidejte tento telefon pomocí QR kódu a naskenujte ho zde, nebo zadejte funkční token v nastavení NSClient.</string>
     <string name="pair_with_master_retry">Zkuste to znovu</string>
     <string name="pair_with_master_already_paired_title">Již spárováno</string>
     <string name="pair_with_master_already_paired_master">Momentálně spárováno s hlavním zařízením %1$s. Před zadáním nového PINu nejprve odpárujte.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS nyní používá Nightscout novým způsobem. Tento telefon do Nightscoutu pouze nahrává. Už nepřijímá ošetření, dočasné cíle ani změny profilu zadané v Nightscoutu nebo jinými aplikacemi. Chcete-li provádět změny z jiného telefonu, použijte AAPSClient s ovládáním z klienta (nastavení NSClient → Vzdálené ovládání → Povolit ovládání z klienta). Plná synchronizace načte pouze data, která zapsal AAPS.</string>
     <string name="nsclient_sync_changed_client">AAPS nyní používá Nightscout novým způsobem. Změny provedené v této aplikaci se do hlavního zařízení dostanou pouze přes ovládání z klienta. Spárujte tento telefon s hlavním zařízením (Spravovat → Párovat s hlavním zařízením) a na hlavním zařízení zapněte Povolit ovládání z klienta.</string>
     <string name="clientcontrol_orphan_notification">Hlavní zařízení již toto zařízení nerozpoznává. Otevřete Spravovat → Párování pro opětovné párování.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout nepřijímá token tohoto telefonu, nebo token umožňuje jen čtení. Na hlavním zařízení přidejte tento telefon znovu pomocí QR kódu. Zde otevřete Spravovat → Párování, odpárujte telefon, pokud je stále spárovaný, a naskenujte kód. Nebo zadejte funkční token v nastavení NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">Adresa URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Minimální glykémie mimo rozsah!</string>
     <string name="wear_action_tempt_max_bg_error">Maximální glykémie mimo rozsah!</string>
     <string name="wear_action_tempt_range_error">Neplatný rozsah: Nízký cíl (%1$s) nemůže být větší než vysoký cíl (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Tato předvolba dočasného cíle už v telefonu není.</string>
     <string name="wear_wizard_settings_summary">Kalkulace použité ve výsledku wizardu:</string>
     <string name="wear_general_settings">Základní nastavení</string>
     <string name="wear_custom_watchface_settings">Nastavení vlastního ciferníku</string>

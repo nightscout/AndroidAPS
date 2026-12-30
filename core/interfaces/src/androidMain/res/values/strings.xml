@@ -205,6 +205,7 @@
     <string name="alert_kind_bg_low" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose below a low threshold the user set">Low</string>
     <string name="alert_kind_bg_high" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose above a high threshold the user set">High</string>
     <string name="alert_kind_bg_stale" comment="Name of a kind of glucose alarm, and the title of its alarm: no new glucose reading for too long">Missed BG readings</string>
+    <string name="alert_pump_unreachable_text" comment="Text of the pump unreachable alarm that the phone shows by itself while the app does not run. %1$s=the time of the last contact, for example: 14:35">No contact with the pump since %1$s. Open AAPS and check that Bluetooth is on.</string>
     <string name="bg_alarm_stale_text" comment="Text of the missed readings alarm. %1$s=the time of the last reading, for example: 14:35">No BG reading since %1$s</string>
     <string name="bg_alarm_text" comment="Text of a glucose alarm. %1$s=the glucose with its unit, for example: 2.9 mmol/l">BG %1$s</string>
     <!-- The names of the alarm sounds AAPS ships (AlarmSound.title): the alarm channels and the sound choice of an alert kind -->

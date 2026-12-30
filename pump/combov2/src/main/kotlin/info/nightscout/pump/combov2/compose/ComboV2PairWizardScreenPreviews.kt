@@ -1,5 +1,6 @@
 package info.nightscout.pump.combov2.compose
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
@@ -22,7 +23,7 @@ internal fun InProgressScanningPreview() {
                 scanningIndeterminate = true,
                 pinEntryVisible = false
             ),
-            onPinTextChange = {},
+            pinField = TextFieldState(),
             onSubmitPin = { true },
             onRequestCancel = {}
         )
@@ -40,10 +41,9 @@ internal fun InProgressPinEntryPreview() {
                 overallProgress = 0.6f,
                 scanningIndeterminate = false,
                 pinEntryVisible = true,
-                pinText = "1234567",
                 pinFailed = true
             ),
-            onPinTextChange = {},
+            pinField = TextFieldState("1234567"),
             onSubmitPin = { true },
             onRequestCancel = {}
         )

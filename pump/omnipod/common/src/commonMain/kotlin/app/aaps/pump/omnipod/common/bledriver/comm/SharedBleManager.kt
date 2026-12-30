@@ -9,6 +9,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectExc
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.NotConnectedException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.SessionEstablishmentException
+import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.UnknownPodAddressException
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.device.BleDeviceManager
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
 import app.aaps.pump.omnipod.common.bledriver.comm.session.CommandAckError
@@ -46,6 +47,16 @@ abstract class SharedBleManager(
     protected abstract fun updateEapAkaSequenceNumber(sequenceNumber: Long)
     protected abstract fun commitEapAkaSequenceNumber()
     protected abstract fun recordSuccessfulConnection()
+
+    /**
+     * Scans for the pod that AAPS has now, and returns its address on this phone. The stored address does not work when
+     * a settings import brought it from another phone.
+     */
+    protected abstract fun findPairedPod(): String
+
+    /** Stores the address that [findPairedPod] gave. Called only when the pod at this address has proved that it has our key. */
+    protected abstract fun storeAddressFoundAgain(address: String)
+
     /**
      * Called on the thread of the operation after a command write succeeds or its confirmation fails.
      * It is not called if sending the command fails.
@@ -132,6 +143,7 @@ abstract class SharedBleManager(
     final override fun connect(connectionWaitCond: ConnectionWaitCondition, events: PodEventSink) {
         acquireBusy()
         var busyReleasedBeforeCompletion = false
+        var addressFoundAgain: String? = null
         try {
             events.onNext(PodEvent.BluetoothConnecting)
             val address = bluetoothAddress
@@ -143,15 +155,31 @@ abstract class SharedBleManager(
                 complete(events::onComplete) { busyReleasedBeforeCompletion = true }
                 return
             }
-            conn.connect(connectionWaitCond)
-            events.onNext(PodEvent.BluetoothConnected(address))
+            try {
+                conn.connect(connectionWaitCond)
+            } catch (_: UnknownPodAddressException) {
+                if (connectionWaitCond.stopConnection?.isStopped == true) throw ConnectException("stopConnecting called")
+                aapsLogger.info(LTag.PUMPBTCOMM, "This phone does not know the stored address of the $connectionName, scanning for it")
+                val found = findPairedPod()
+                addressFoundAgain = found
+                createConnection(found).also { connection = it }.connect(connectionWaitCond)
+            }
+            events.onNext(PodEvent.BluetoothConnected(addressFoundAgain ?: address))
             events.onNext(PodEvent.EstablishingSession)
             establishSession(1.toByte())
+            // Only our pod can make a session with our key. So another pod in range never becomes the stored one.
+            addressFoundAgain?.let {
+                storeAddressFoundAgain(it)
+                aapsLogger.info(LTag.PUMPBTCOMM, "Found the $connectionName again, its address on this phone is stored")
+            }
+            addressFoundAgain = null
             events.onNext(PodEvent.Connected)
             complete(events::onComplete) { busyReleasedBeforeCompletion = true }
         } catch (ex: Exception) {
             aapsLogger.error(LTag.PUMPBTCOMM, "$connectionName connection failed", ex)
             disconnect(false)
+            // The next connect starts from the stored address again.
+            if (addressFoundAgain != null) connection = null
             events.onError(ex)
         } finally {
             if (!busyReleasedBeforeCompletion) busy.store(false)

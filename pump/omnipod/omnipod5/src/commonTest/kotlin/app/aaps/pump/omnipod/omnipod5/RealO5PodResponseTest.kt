@@ -18,15 +18,17 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The answers of two real Omnipod 5 pods, parsed the way the driver parses them.
+ * The answers of three real Omnipod 5 pods, parsed the way the driver parses them.
  *
- * Both pods were filled with water and not worn. The answers were taken from the AAPS log on 2026-12-13
+ * The pods were filled with water and not worn. The answers of pods A and B were taken from the AAPS log on 2026-12-13
  * (`Session.parseResponse` logs each answer after it is decrypted), with a Galaxy Z Flip5 on Android 17 and the
  * Bluetooth link on `BleCentral`:
  *
  * - **Pod A:** firmware 9.0.4, Bluetooth firmware 4.0.2, in its last hours before it was deactivated.
  * - **Pod B:** firmware 7.5.1, Bluetooth firmware 2.0.3, during its activation. The answers of its last day, with an
  *   alert, a NAK and a fault, were taken from the phone log on 2026-12-16.
+ * - **Pod C:** firmware 9.0.2, Bluetooth firmware 4.0.2, empty before its last hour ended. Taken on 2026-12-28 from the
+ *   log of a Pixel 10a, also on Android 17.
  *
  * Each string is the body of one answer: what the driver gives to `ResponseUtil.parseResponse`.
  *
@@ -36,7 +38,8 @@ import kotlin.test.assertTrue
  * checked once on 2026-12-13 with this same test: each of the 20 answers had the CRC that `MessageUtil.createCrc`
  * gives over the bytes before it, as the driver checks it, and the sequence numbers went up by two from answer to
  * answer (7, 9, 11, 13, 15, 1, 3, ...), because a pod answers with the number of the command plus one. The answers of
- * 2026-12-16 were not checked that way: the driver took each of them, and it checks the CRC before it parses.
+ * 2026-12-16 and 2026-12-28 were not checked that way: the driver took each of them, and it checks the CRC before it
+ * parses.
  */
 class RealO5PodResponseTest {
 
@@ -266,6 +269,27 @@ class RealO5PodResponseTest {
         assertEquals(4377, response.minutesSinceActivation.toInt())
         assertEquals(1, response.sequenceNumberOfLastProgrammingCommand.toInt())
         assertEquals(954, response.totalPulsesDelivered.toInt())
+    }
+
+    @Test
+    fun `the cancel of a temp basal on a pod that ran empty`() {
+        // Pod C ran empty with a temp basal of 20 U/h, out of reach of the phone. The cancel was the first command after
+        // that, with sequence number 4. The pod does not take it: its last programming command is still the start of the
+        // temp basal, number 14. "No temp basal runs" is true here only because the pod stopped.
+        val answer = ResponseUtil.parseResponse(bytes("0216020d0000000e079a181294000012c0040009000194c1")) as AlarmStatusResponse
+
+        assertEquals(PodStatus.ALARM, answer.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, answer.deliveryStatus)
+        assertEquals(AlarmType.ALARM_EMPTY_RESERVOIR, answer.alarmType)
+        assertEquals(14, answer.sequenceNumberOfLastProgrammingCommand.toInt())
+        assertEquals(1946, answer.totalPulsesDelivered.toInt())
+        assertEquals(0, answer.reservoirPulsesRemaining.toInt())
+        assertEquals(0, answer.bolusPulsesRemaining.toInt())
+        // The pod stopped 44 minutes before this answer.
+        assertEquals(4756, answer.alarmTime.toInt())
+        assertEquals(4800, answer.minutesSinceActivation.toInt())
+        assertEquals(listOf(AlertType.EXPIRATION_IMMINENT), answer.activeAlerts.toList())
+        assertFalse(answer.occlusionAlarm)
     }
 
     private companion object {

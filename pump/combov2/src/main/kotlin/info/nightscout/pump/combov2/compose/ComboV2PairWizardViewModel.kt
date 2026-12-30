@@ -1,5 +1,7 @@
 package info.nightscout.pump.combov2.compose
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -48,7 +50,6 @@ data class ComboV2PairWizardUiState(
     val overallProgress: Float = 0f,
     val scanningIndeterminate: Boolean = false,
     val pinEntryVisible: Boolean = false,
-    val pinText: String = "",
     val pinFailed: Boolean = false,
     val abortReason: String = "",
     val confirmCancel: Boolean = false
@@ -72,7 +73,8 @@ class ComboV2PairWizardViewModel(
     private val _events = MutableSharedFlow<PairWizardEvent>(extraBufferCapacity = 5)
     val events: SharedFlow<PairWizardEvent> = _events
 
-    private val _pinText = MutableStateFlow("")
+    /** The PIN as it is typed, digits only. The field on the screen writes into it. */
+    val pinField = TextFieldState()
     private val _confirmCancel = MutableStateFlow(false)
 
     /**
@@ -80,16 +82,15 @@ class ComboV2PairWizardViewModel(
      * - driverStateUIFlow (for NotInitialized check)
      * - pairingProgressUiFlow (for stage + progress)
      * - previousPairingAttemptFailedFlow (for PIN failure indicator)
-     * - local PIN text + cancel confirmation
+     * - local cancel confirmation
      */
     val uiState: StateFlow<ComboV2PairWizardUiState> = combine(
         combov2Plugin.driverStateUIFlow,
         combov2Plugin.pairingProgressUiFlow,
         combov2Plugin.previousPairingAttemptFailedFlow,
-        _pinText,
         _confirmCancel
-    ) { driverState, progressReport, pinFailed, pinText, confirmCancel ->
-        buildState(driverState, progressReport.stage, progressReport.overallProgress, pinFailed, pinText, confirmCancel)
+    ) { driverState, progressReport, pinFailed, confirmCancel ->
+        buildState(driverState, progressReport.stage, progressReport.overallProgress, pinFailed, confirmCancel)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ComboV2PairWizardUiState())
 
     private fun buildState(
@@ -97,7 +98,6 @@ class ComboV2PairWizardViewModel(
         stage: ProgressStage,
         overallProgress: Double,
         pinFailed: Boolean,
-        pinText: String,
         confirmCancel: Boolean
     ): ComboV2PairWizardUiState {
         if (driverState == ComboV2Plugin.DriverState.NotInitialized) {
@@ -145,7 +145,6 @@ class ComboV2PairWizardViewModel(
             overallProgress = overallProgress.toFloat().coerceIn(0f, 1f),
             scanningIndeterminate = stage == BasicProgressStage.ScanningForPumpStage,
             pinEntryVisible = stage == BasicProgressStage.ComboPairingKeyAndPinRequested,
-            pinText = pinText,
             pinFailed = pinFailed,
             abortReason = abortReason,
             confirmCancel = confirmCancel
@@ -154,13 +153,13 @@ class ComboV2PairWizardViewModel(
 
     fun reset() {
         aapsLogger.debug(LTag.PUMP, "PairWizard: reset")
-        _pinText.value = ""
+        pinField.clearText()
         _confirmCancel.value = false
     }
 
     fun startPairing() {
         aapsLogger.debug(LTag.PUMP, "PairWizard: start pairing")
-        _pinText.value = ""
+        pinField.clearText()
         combov2Plugin.startPairing()
     }
 
@@ -178,16 +177,11 @@ class ComboV2PairWizardViewModel(
         combov2Plugin.cancelPairing()
     }
 
-    fun onPinTextChange(text: String) {
-        val digitsOnly = text.filter { it.isDigit() }.take(PAIRING_PIN_SIZE)
-        _pinText.value = digitsOnly
-    }
-
     fun submitPin(): Boolean {
-        val digits = _pinText.value
+        val digits = pinField.text.toString()
         if (digits.length != PAIRING_PIN_SIZE) return false
         aapsLogger.debug(LTag.PUMP, "PairWizard: submitting PIN")
-        _pinText.value = ""
+        pinField.clearText()
         val pin = PairingPIN(digits.map { it - '0' }.toIntArray())
         viewModelScope.launch {
             combov2Plugin.providePairingPIN(pin)

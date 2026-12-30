@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Această asociere a expirat. Generați un PIN nou pe dispozitivul principal.</string>
     <string name="pair_with_master_error_network">Nu se poate ajunge la Nightscout. Verificați conexiunea și încercați din nou.</string>
     <string name="pair_with_master_error_secret_store">Secretul de asociere nu a putut fi salvat, așa că asocierea a fost anulată. Nu s-a schimbat nimic. Încercați din nou, iar dacă eroarea se repetă, reporniți aplicația.</string>
+    <string name="pair_with_master_error_token">Nightscout nu acceptă codul de acces al acestui telefon sau codul permite doar citirea. Un PIN nu poate rezolva acest lucru. Pe dispozitivul principal, adăugați acest telefon cu un cod QR și scanați-l aici sau introduceți un cod de acces funcțional în setările NSClient.</string>
     <string name="pair_with_master_retry">Încercați din nou</string>
     <string name="pair_with_master_already_paired_title">Deja asociat</string>
     <string name="pair_with_master_already_paired_master">Momentan asociat cu dispozitivul principal %1$s. Dezasociați mai întâi pentru a introduce un PIN nou.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS folosește Nightscout într-un mod nou. Acest telefon încarcă numai în Nightscout. Nu mai acceptă tratamente, ținte temporare sau schimbări de profil care au fost introduse în Nightscout sau de alte aplicații. Pentru a face modificări de la un alt telefon, utilizați AAPSClient cu controlul clientului (setări NSClient → Control la distanță → Permiteți controlul clientului). Sincronizarea completă ia doar datele scrise de AAPS.</string>
     <string name="nsclient_sync_changed_client">AAPS folosește Nightscout într-un mod nou. Modificările făcute în această aplicație ajung la principal numai prin controlul clientului. Asociați acest telefon cu principalul (Gestionați → Asociați cu principalul) și porniți Permiteți controlul clientului pe principal.</string>
     <string name="clientcontrol_orphan_notification">Dispozitivul principal AAPS nu mai recunoaște acest dispozitiv. Deschideți pagina Gestionare → Asociați cu dispozitivul principal pentru a re-asocia.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout nu acceptă codul de acces al acestui telefon sau codul permite doar citirea. Pe dispozitivul principal, adăugați din nou acest telefon cu un cod QR. Aici, deschideți pagina Gestionare → Asociați cu dispozitivul principal, dezasociați telefonul dacă este încă asociat și scanați codul. Sau introduceți un cod de acces funcțional în setările NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Glicemia minimă în afara limitelor!</string>
     <string name="wear_action_tempt_max_bg_error">Glicemia maximă în afara limitelor!</string>
     <string name="wear_action_tempt_range_error">Interval invalid: Ținta inferioară (%1$s) nu poate fi mai mare decât Ținta superioară (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Această presetare țintă temporară nu mai este pe telefon.</string>
     <string name="wear_wizard_settings_summary">Calcule incluse în rezultatul asistentului:</string>
     <string name="wear_general_settings">Setări generale</string>
     <string name="wear_custom_watchface_settings">Setări cadran personalizat</string>

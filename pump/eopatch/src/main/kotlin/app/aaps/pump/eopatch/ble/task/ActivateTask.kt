@@ -16,10 +16,9 @@ import io.reactivex.rxjava3.schedulers.Schedulers
 @SingleIn(AppScope::class)
 @Inject
 class ActivateTask(
-    val startBasalTask: StartNormalBasalTask
+    val startBasalTask: StartNormalBasalTask,
+    private val setKey: SetKey
 ) : TaskBase(TaskFunc.ACTIVATE) {
-
-    @Inject lateinit var setKey: SetKey
 
     fun start(): Single<Boolean> {
         return isReady()
