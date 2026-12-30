@@ -174,4 +174,14 @@ class AAPSPumpStateStoreTest {
 
         assertThat(store.incrementTxNonce(address).number()).isEqualTo(2)
     }
+
+    /** Android also reports the end of a pairing with another Combo, for example an old one. */
+    @Test
+    fun theEndOfAnotherPairingKeepsTheStateOfThePump() {
+        assertThat(store.deletePumpState(BluetoothAddress(List(6) { (it + 1).toByte() }))).isFalse()
+        assertThat(store.hasAnyPumpState()).isTrue()
+
+        assertThat(store.deletePumpState(address)).isTrue()
+        assertThat(store.hasAnyPumpState()).isFalse()
+    }
 }

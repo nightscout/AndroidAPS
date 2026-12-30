@@ -228,9 +228,20 @@ class AAPSPumpStateStore(
         }
     }
 
-    @Synchronized
+    /** Another Combo that Android unpairs, for example an old one, must not cost the paired one its state. */
     override fun deletePumpState(pumpAddress: BluetoothAddress): Boolean {
-        val hasState = sp.contains(PreferenceKeys.NONCE_KEY.str)
+        if (getAvailablePumpStateAddresses().any { it != pumpAddress }) return false
+        return deleteAnyPumpState()
+    }
+
+    /**
+     * Deletes the pump state, also a broken one that has no address.
+     *
+     * Like [hasAnyPumpState], this is an AAPS specific addition that needs no Bluetooth address.
+     */
+    @Synchronized
+    fun deleteAnyPumpState(): Boolean {
+        val hasState = hasAnyPumpState()
         forgetTxNonce()
 
         sp.edit(commit = true) {
