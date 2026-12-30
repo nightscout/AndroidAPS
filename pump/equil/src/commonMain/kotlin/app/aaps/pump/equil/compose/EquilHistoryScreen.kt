@@ -42,10 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryRecord
 import app.aaps.pump.equil.driver.definition.EquilHistoryEntryGroup
@@ -210,7 +210,7 @@ private fun commandValue(record: EquilHistoryRecord, viewModel: EquilHistoryView
 
         EquilHistoryRecord.EventType.SET_BASAL_PROFILE   ->
             record.basalValuesRecord?.let {
-                viewModel.profileUtil.getBasalProfilesDisplayable(it.segments.toTypedArray(), PumpType.EQUIL)
+                viewModel.profileUtil.getBasalProfilesDisplayable(it.segments.toTypedArray(), EquilPumpModel)
             } ?: ""
 
         else                                             ->

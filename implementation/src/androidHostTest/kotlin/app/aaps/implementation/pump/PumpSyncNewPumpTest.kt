@@ -52,8 +52,8 @@ class PumpSyncNewPumpTest : TestBase() {
 
     private lateinit var sut: PumpSyncImplementation
 
-    private val pumpType = PumpType.EQUIL
-    private val pumpSerial = "Equil - 7000F3"
+    private val pumpType = PumpType.CAREMEDI_CARELEVO
+    private val pumpSerial = "7000F3"
     private val now = 1000000000L
 
     // What the registration stores, kept here because Preferences is a mock

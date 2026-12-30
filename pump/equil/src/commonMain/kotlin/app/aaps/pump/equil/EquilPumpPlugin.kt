@@ -3,10 +3,9 @@ package app.aaps.pump.equil
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.SystemTimeZone
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
@@ -86,9 +85,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-/** The name of this driver in the user log. */
-internal val EquilLogSource = DriverLogSource("Equil")
-
 @SingleIn(AppScope::class)
 @Inject
 class EquilPumpPlugin(
@@ -131,7 +127,7 @@ class EquilPumpPlugin(
     override fun requestPatchChange() = pendingPatchChange.request()
 
     override val pumpDescription: PumpDescription
-    private val pumpType = PumpType.EQUIL
+    private val pumpType = EquilPumpModel
     private val bolusProfile: BolusProfile = BolusProfile()
 
     private var scope: CoroutineScope? = null
@@ -405,7 +401,7 @@ class EquilPumpPlugin(
         return pumpEnactResult
     }
 
-    override fun model(): PumpType = PumpType.EQUIL
+    override fun model(): PumpModel = EquilPumpModel
     override fun serialNumber(): String = equilManager.equilState?.serialNumber ?: ""
 
     override fun executeCustomCommand(customCommand: CustomCommand): PumpEnactResult? {

@@ -448,24 +448,6 @@ enum class PumpType(
         isPatchPump = true,
         maxReservoirReading = 300,
         source = DriverLogSource("Carelevo")
-    ),
-    EQUIL(
-        description = "Equil",
-        bolusSize = 0.05,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.05, 30, 5 * 60, 0.05),
-        pumpTempBasalType = PumpTempBasalType.Absolute,
-        tbrSettings = DoseSettings(0.05, 30, 24 * 60, 0.0, 35.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration30minAllowed),
-        baseBasalMinValue = 0.05,
-        baseBasalMaxValue = 3.0,
-        baseBasalStep = 0.01,
-        baseBasalSpecialSteps = null,
-        pumpCapability = PumpCapability.EquilCapabilities,
-        isPatchPump = true,
-        maxReservoirReading = 200,
-        source = DriverLogSource("Equil"),
-        useHardwareLink = true,
     );
 
     override val id: PumpModelId get() = PumpModelId(name)

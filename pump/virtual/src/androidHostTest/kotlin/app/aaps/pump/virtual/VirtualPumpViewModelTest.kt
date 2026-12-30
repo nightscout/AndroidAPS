@@ -167,8 +167,8 @@ internal class VirtualPumpViewModelTest {
 
     @Test
     fun theDefinitionOfAPumpWithExtendedBoluses() {
-        assertThat(viewModel().fullDescription(PumpType.EQUIL.limits)).isEqualTo(
-            "Bolus: Step=0.05\nExtended Bolus: [Step=0.05, Duration=30min-5h]\nBasal: Step=0.05-3.0\nTBR: 0.0-35.0 (by 0.05), Duration=30min-24h\n"
+        assertThat(viewModel().fullDescription(PumpType.DIACONN_G8.limits)).isEqualTo(
+            "Bolus: Step=0.01\nExtended Bolus: [Step=0.05, Duration=10min-5h]\nBasal: Step=0.05-3.0\nTBR: 0.0-15.0 (by 0.01), Duration=30min-24h\n"
         )
     }
 

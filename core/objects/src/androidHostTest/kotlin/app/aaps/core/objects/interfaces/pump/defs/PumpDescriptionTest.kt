@@ -32,10 +32,10 @@ class PumpDescriptionTest {
     }
 
     @Test fun aPumpWithTempBasalsInUnitsAndExtendedBoluses() {
-        val limits = PumpType.EQUIL.limits
+        val limits = PumpType.EOFLOW_EOPATCH2.limits
         val tempBasal = limits.tempBasal as TempBasalLimits.Absolute
         val extendedBolus = checkNotNull(limits.extendedBolus)
-        with(PumpDescription().fillFor(PumpType.EQUIL)) {
+        with(PumpDescription().fillFor(PumpType.EOFLOW_EOPATCH2)) {
             assertThat(tempBasalStyle).isEqualTo(PumpDescription.ABSOLUTE)
             assertThat(maxTempAbsolute).isEqualTo(tempBasal.max)
             assertThat(tempAbsoluteStep).isEqualTo(tempBasal.step)

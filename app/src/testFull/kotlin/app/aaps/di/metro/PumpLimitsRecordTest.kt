@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import app.aaps.core.interfaces.pump.defs.determineCorrectBolusSize
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.database.persistence.converters.toDb
+import app.aaps.pump.equil.EquilPumpModel
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.serialization.json.Json
@@ -200,7 +201,7 @@ class PumpLimitsRecordTest {
             "DanaRv2Plugin" to PumpType.DANA_RV2,
             "DiaconnG8Plugin" to PumpType.DIACONN_G8,
             "EopatchPumpPlugin" to PumpType.EOFLOW_EOPATCH2,
-            "EquilPumpPlugin" to PumpType.EQUIL,
+            "EquilPumpPlugin" to EquilPumpModel,
             "InsightPlugin" to PumpType.ACCU_CHEK_INSIGHT,
             "MedtronicPumpPlugin" to PumpType.MEDTRONIC_522_722,
             "MedtrumPlugin" to PumpType.MEDTRUM_UNTESTED,
