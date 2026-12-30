@@ -7,10 +7,8 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -76,9 +74,6 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
 import dev.zacsweers.metro.IntKey as MetroIntKey
-
-/** The name of this driver in the user log. */
-internal val MedtrumLogSource = DriverLogSource("Medtrum")
 
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
@@ -389,7 +384,7 @@ class MedtrumPlugin(
         return pumpEnactResultProvider()
     }
 
-    override fun model(): PumpType = medtrumPump.pumpType()
+    override fun model(): MedtrumPumpModel = medtrumPump.pumpType()
     override fun serialNumber(): String = medtrumPump.pumpSNFromSP.toString(radix = 16).uppercase()
     override val pumpDescription: PumpDescription get() = PumpDescription().fillFor(medtrumPump.pumpType())
     override val isFakingTempsByExtendedBoluses: Boolean = false
@@ -484,12 +479,12 @@ class MedtrumPlugin(
     private fun getAlarmEntriesForPumpType(): Map<String, TextRef> {
         // For NANO and 300U pumps, only Beep and Silent options are available
         return when (medtrumPump.pumpType()) {
-            PumpType.MEDTRUM_NANO, PumpType.MEDTRUM_300U -> mapOf(
+            MedtrumPumpModel.MEDTRUM_NANO, MedtrumPumpModel.MEDTRUM_300U -> mapOf(
                 "6" to TextRef.AndroidRes(R.string.alarm_setting_beep),
                 "7" to TextRef.AndroidRes(R.string.alarm_setting_silent)
             )
 
-            else                                         -> mapOf(
+            else                                                         -> mapOf(
                 "0" to TextRef.AndroidRes(R.string.alarm_setting_light_vibrate_beep),
                 "1" to TextRef.AndroidRes(R.string.alarm_setting_light_vibrate),
                 "2" to TextRef.AndroidRes(R.string.alarm_setting_light_beep),

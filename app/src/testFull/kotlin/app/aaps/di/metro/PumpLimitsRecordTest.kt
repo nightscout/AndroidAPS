@@ -15,6 +15,7 @@ import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.diaconn.DiaconnG8PumpModel
 import app.aaps.pump.equil.EquilPumpModel
+import app.aaps.pump.medtrum.MedtrumPumpModel
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
 import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
 import app.aaps.shared.tests.TestPatchPump
@@ -212,7 +213,7 @@ class PumpLimitsRecordTest {
             "EquilPumpPlugin" to EquilPumpModel,
             "InsightPlugin" to PumpType.ACCU_CHEK_INSIGHT,
             "MedtronicPumpPlugin" to PumpType.MEDTRONIC_522_722,
-            "MedtrumPlugin" to PumpType.MEDTRUM_UNTESTED,
+            "MedtrumPlugin" to MedtrumPumpModel.MEDTRUM_UNTESTED,
             "O5PumpPlugin" to Omnipod5PumpModel,
             "OmnipodDashPumpPlugin" to OmnipodDashPumpModel,
             "OmnipodErosPumpPlugin" to PumpType.OMNIPOD_EROS,
