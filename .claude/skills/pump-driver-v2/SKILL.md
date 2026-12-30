@@ -496,6 +496,14 @@ The rest can run from the phone over adb:
 - **A card or an alert for a fault that you cannot make:** build a temporary app in which a harmless fault counts (Combo:
   each failed connection attempt counted as one that had waited for another app). Look at the card on the phone and see
   it go. Copy the changed files first and put them back, install the real build again, and repeat the reads with it.
+- **A link lost between two commands.** The driver holds the link for some seconds after a command, and it can end then
+  with no command to report it. The driver stays in an error state, and the next connect must clear that state first. The
+  Combo did not, and it refused to connect for 2 minutes (#5767). Test it: read the status, switch the Bluetooth of the
+  phone off and on, and read again.
+- **Bluetooth broadcasts belong to every app.** The end of a search of another app ended the search for a new Combo (#5496).
+  A search needs an end time of its own.
+- **A test by hand on the pump: name the exact hour or value.** A connect of the Combo compares only the basal rate of the
+  current hour, so a rate changed for another hour showed nothing. Take the menu steps from the manual of the pump.
 - **A passing scenario may test nothing.** S9 passed for Dana only because it was `@Ignore`d; a fault hook that never
   fired passes too. Look in the log.
 - **A long instrumented run fails late.** Dana's screen tests failed near the end of a 50-minute run and passed 6 of
