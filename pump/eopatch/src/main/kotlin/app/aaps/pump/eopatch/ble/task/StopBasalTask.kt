@@ -32,10 +32,10 @@ class StopBasalTask(
     private val pumpSync: PumpSync,
     private val uel: UserEntryLogger,
     private val updateConnectionTask: UpdateConnectionTask,
-    @ApplicationScope private val appScope: CoroutineScope
+    @ApplicationScope private val appScope: CoroutineScope,
+    private val basalStop: BasalStop
 ) : TaskBase(TaskFunc.STOP_BASAL) {
 
-    @Inject lateinit var basalStop: BasalStop
     private val bolusCheckSubject = BehaviorSubject.create<Boolean>()
     private val extBolusCheckSubject = BehaviorSubject.create<Boolean>()
     private val basalCheckSubject = BehaviorSubject.create<Boolean>()

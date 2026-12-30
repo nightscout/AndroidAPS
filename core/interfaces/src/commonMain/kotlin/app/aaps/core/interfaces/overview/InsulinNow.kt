@@ -26,7 +26,7 @@ enum class SmbState {
     BLOCKED
 }
 
-/** Which way the last loop run moves insulin against the profile, see [insulinDirection]. Travels in the wear status. */
+/** Which way insulin goes against the profile now, see [insulinDirection]. Travels in the wear status. */
 @Serializable
 enum class InsulinDirection { MORE, LESS, NONE }
 
@@ -36,7 +36,8 @@ enum class InsulinDirection { MORE, LESS, NONE }
  * it or from an SMB of the last loop run, also when the temp basal is 0 % at the same time; otherwise the temp
  * basal tells: below the profile less, above it more, none no change.
  *
- * @param insulinReq the last loop run's insulin required, null when there is no recent run or it has none
+ * @param insulinReq the last loop run's insulin required, null when there is no recent run, it has none, or the loop
+ * does not give it by itself (open loop, or the loop is paused or disabled)
  */
 fun insulinDirection(insulinReq: Double?, smbGiven: Boolean, tbr: TbrState): InsulinDirection = when {
     smbGiven || (insulinReq ?: 0.0) > 0.0 -> InsulinDirection.MORE
@@ -50,7 +51,8 @@ fun insulinDirection(insulinReq: Double?, smbGiven: Boolean, tbr: TbrState): Ins
  *
  * @param direction which way the loop moves insulin, see [insulinDirection]
  * @param rateText the temp basal as a share of the profile basal, "100%" with none running
- * @param smbText the SMB the last loop run gave, with its unit ("0.40 U"), or empty
+ * @param smbText the SMB the last loop run gave, with its unit ("0.40 U"), or empty. Empty also when the loop does not
+ * give insulin by itself now
  */
 data class InsulinNow(
     val direction: InsulinDirection = InsulinDirection.NONE,
@@ -65,6 +67,9 @@ data class InsulinNow(
 interface InsulinNowProvider {
 
     /**
+     * The last loop run counts only in closed loop and low glucose suspend. In the other modes nobody gives the insulin
+     * of its result, so the temp basal alone tells.
+     *
      * @param tbr the temp basal as the overview cache has it, or null; one that has ended by [now] counts as none
      * @param now the time to judge the temp basal and the last loop run by
      */

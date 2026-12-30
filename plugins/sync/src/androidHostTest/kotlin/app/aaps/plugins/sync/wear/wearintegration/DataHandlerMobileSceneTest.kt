@@ -39,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
@@ -90,13 +91,11 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
             loop, processedDeviceStatusData, receiverStatusStore, quickWizard, trendCalculator, dateUtil,
             constraintsChecker, activePlugin, commandQueue, fabricPrivacy, uiInteraction,
             persistenceLayer, importExportPrefs, decimalFormatter, pumpStatusProvider,
-            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor
+            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
+            automation = automation, scenes = scenes, sceneActions = sceneActions, activeSceneSync = activeSceneSync,
+            sceneChainResolver = sceneChainResolver, sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
         )
-        sut.automation = automation
-        sut.scenes = scenes
-        sut.sceneActions = sceneActions
-        sut.activeSceneSync = activeSceneSync
-        sut.sceneChainResolver = sceneChainResolver
         whenever(scenes.hasSceneToStop()).thenReturn(true)
     }
 

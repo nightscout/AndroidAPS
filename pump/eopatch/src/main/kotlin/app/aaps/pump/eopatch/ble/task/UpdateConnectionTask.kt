@@ -17,10 +17,9 @@ import java.util.concurrent.TimeUnit
 @SingleIn(AppScope::class)
 @Inject
 class UpdateConnectionTask(
-    private val patchStateManager: PatchStateManager
+    private val patchStateManager: PatchStateManager,
+    private val updateConnection: UpdateConnection
 ) : TaskBase(TaskFunc.UPDATE_CONNECTION) {
-
-    @Inject lateinit var updateConnection: UpdateConnection
 
     fun update(): Single<PatchState> {
         return isReady().concatMapSingle<PatchState>(Function { updateJob() }).firstOrError()

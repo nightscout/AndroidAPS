@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import app.aaps.core.ui.R
 import com.google.common.truth.Truth.assertThat
@@ -66,6 +67,19 @@ class QueryPasswordDialogTest {
         compose.onNode(hasSetTextAction()).performTextInput("secret")
         compose.onNodeWithText(okLabel).performClick()
 
+        assertThat(confirmed).isEqualTo("secret")
+    }
+
+    @Test
+    fun doneKey_confirmsWhatIsTyped_butNotAnEmptyPassword() {
+        var confirmed: String? = null
+        show(onConfirm = { confirmed = it })
+
+        compose.onNode(hasSetTextAction()).performImeAction()
+        assertThat(confirmed).isNull()
+
+        compose.onNode(hasSetTextAction()).performTextInput("secret")
+        compose.onNode(hasSetTextAction()).performImeAction()
         assertThat(confirmed).isEqualTo("secret")
     }
 

@@ -72,7 +72,8 @@ import kotlinx.serialization.json.Json
  * Page 0 shows either the master-authored [ConfirmationLine] rows (role + already-localized text, rendered
  * verbatim) under an optional curved [title], or — for errors / non-migrated activities — a plain text
  * message. Page 1 is the confirm page: a single ✓ that fires [confirm] once. An error with no lines collapses
- * to a single (message-only) page.
+ * to a single (message-only) page. A screen that only shows data (Pump status, TDD) comes without an action
+ * and also has one page: there is nothing that a ✓ can send. See [acceptPageCount].
  *
  * deferConfirm → spinner contract: when [deferConfirm] is set the phone answers the ✓ (on a master when it took
  * the command, on a CLIENT after the round-trip to its master), so ✓ must NOT flash a local success animation.
@@ -144,7 +145,8 @@ class AcceptActivity : AppCompatActivity() {
         setContent {
             MaterialTheme {
                 // Wizard flows (wizardDetail != null): page 0 = calculation result, page 1 = confirm.
-                // Non-wizard flows: page 0 = lines, page 1 = confirm (or 1 page for error with no lines).
+                // Non-wizard flows: page 0 = lines, page 1 = confirm (or 1 page for error with no lines, and for a
+                // screen without an action).
                 // Hoisted above the pager pages so a page recomposition (e.g. swiping back to page 0) can never
                 // reset it and re-enable a second ✓ tap after the first already fired.
                 var confirmationSent by remember { mutableStateOf(false) }
@@ -155,7 +157,8 @@ class AcceptActivity : AppCompatActivity() {
                 val adjustedTotal = wizardDetail?.let { (it.unclampedInsulin + correctionU).coerceAtLeast(0.0) }
                 // Swipe to confirm is only meaningful when there is insulin or carbs to deliver.
                 val canConfirm = adjustedTotal == null || adjustedTotal > 0.0 || (wizardDetail.carbs > 0)
-                val pagerState = rememberPagerState(pageCount = { if (isError && !hasLines) 1 else if (canConfirm) 2 else 1 })
+                val pageCount = acceptPageCount(hasAction = actionKey.isNotEmpty(), isError = isError, hasLines = hasLines, canConfirm = canConfirm)
+                val pagerState = rememberPagerState(pageCount = { pageCount })
 
                 if (wizardDetail == null) LaunchedEffect(Unit) {
                     delay(60_000)
@@ -256,7 +259,8 @@ class AcceptActivity : AppCompatActivity() {
                             )
                         }
                     }
-                    if (!isError) HorizontalPageIndicator(
+                    // One page needs no page dots: they would tell the wearer that there is a second page
+                    if (!isError && pageCount > 1) HorizontalPageIndicator(
                         pagerState = pagerState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -307,7 +311,8 @@ class AcceptActivity : AppCompatActivity() {
             waiting = this
         }
         if (key.isNotEmpty()) startService(IntentWearToMobile(this, key))
-        startForegroundService(IntentCancelNotification(this))
+        // Only the answer to the open loop suggestion removes the notification of that suggestion
+        if (answersOpenLoopSuggestion(key)) startForegroundService(IntentCancelNotification(this))
         if (deferConfirm) {
             // The ✓ is on its way to the phone (and, on a CLIENT, on to the master) — do NOT show a (false) success
             // animation. The real terminal arrives as RemoteDelivered (→ success) or an error ConfirmAction. This
@@ -377,6 +382,23 @@ class AcceptActivity : AppCompatActivity() {
         }
     }
 }
+
+/**
+ * The number of pages of the screen: the message page, and the ✓ page when there is something to confirm.
+ *
+ * The ✓ page is there only when the screen has an action that the ✓ can send ([hasAction]). A screen that only
+ * shows data, an error without lines, and a wizard result with nothing to deliver ([canConfirm] is false) have
+ * the message page alone.
+ */
+internal fun acceptPageCount(hasAction: Boolean, isError: Boolean, hasLines: Boolean, canConfirm: Boolean): Int =
+    if (!hasAction || (isError && !hasLines) || !canConfirm) 1 else 2
+
+/**
+ * True when [actionKey] is the wearer's answer to an open loop suggestion. Only this answer removes the
+ * notification of the suggestion from the watch: the ✓ of another action does not answer the suggestion.
+ */
+internal fun answersOpenLoopSuggestion(actionKey: String): Boolean =
+    actionKey.isNotEmpty() && EventData.deserialize(actionKey) is EventData.OpenLoopRequestConfirmed
 
 @Composable
 private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: Int?, eCarbs: Int, onConfirm: () -> Unit) {

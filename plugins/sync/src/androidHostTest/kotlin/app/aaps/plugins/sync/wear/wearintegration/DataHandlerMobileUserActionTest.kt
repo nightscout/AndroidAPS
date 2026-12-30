@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
@@ -84,9 +85,11 @@ class DataHandlerMobileUserActionTest : TestBaseWithProfile() {
             loop, processedDeviceStatusData, receiverStatusStore, quickWizard, trendCalculator, dateUtil,
             constraintsChecker, activePlugin, commandQueue, fabricPrivacy, uiInteraction,
             persistenceLayer, importExportPrefs, decimalFormatter, pumpStatusProvider,
-            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor
+            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
+            automation = automation, scenes = mock(), sceneActions = mock(), activeSceneSync = mock(),
+            sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
         )
-        sut.automation = automation
         // Happy-path gating preconditions. Suspend mocks wrapped in runBlocking — matches the
         // project convention used in SmsCommunicatorPluginTest etc.
         whenever(activePlugin.activePump).thenReturn(pump)

@@ -130,7 +130,23 @@ class PatchManagerExecutor(
     private val temperatureGet: GetTemperature,
     private val alarmAlertErrorBeepStop: StopAeBeep,
     private val publicKeySend: PublicKeySend,
-    private val sequenceGet: SequenceGet
+    private val sequenceGet: SequenceGet,
+    private val activateTask: ActivateTask,
+    private val startNormalBasalTask: StartNormalBasalTask,
+    private val resumeBasalTask: ResumeBasalTask,
+    private val pauseBasalTask: PauseBasalTask,
+    private val startTempBasalTask: StartTempBasalTask,
+    private val stopTempBasalTask: StopTempBasalTask,
+    private val startQuickBolusTask: StartQuickBolusTask,
+    private val startCalcBolusTask: StartCalcBolusTask,
+    private val stopComboBolusTask: StopComboBolusTask,
+    private val stopNowBolusTask: StopNowBolusTask,
+    private val stopExtBolusTask: StopExtBolusTask,
+    private val deactivateTask: DeactivateTask,
+    private val infoReminderTask: InfoReminderTask,
+    private val setLowReservoirTask: SetLowReservoirTask,
+    private val updateConnectionTask: UpdateConnectionTask,
+    private val patchStateManager: PatchStateManager
 ) {
 
     private val compositeDisposable: CompositeDisposable = CompositeDisposable()
@@ -218,7 +234,6 @@ class PatchManagerExecutor(
                 .flatMap(Function { it: AlarmCode -> pauseBasalImpl(0.0f, it).toObservable() })
                 .subscribe()
         )
-
 
         monitorPatchNotification()
     }
@@ -371,7 +386,6 @@ class PatchManagerExecutor(
      * Activation Process task #5 Activation Secure Key, Basal writing
      * Fragment: fragment_patch_check_patch
      */
-    @Inject lateinit var activateTask: ActivateTask
 
     fun patchActivation(timeout: Long): Single<Boolean> {
         return activateTask.start().timeout(timeout, TimeUnit.MILLISECONDS)
@@ -388,14 +402,11 @@ class PatchManagerExecutor(
     //==============================================================================================
     // IPatchManager interface [NORMAL BASAL]
     //==============================================================================================
-    @Inject lateinit var startNormalBasalTask: StartNormalBasalTask
 
     fun startBasal(basal: NormalBasal): Single<BasalScheduleSetResponse> {
         return startNormalBasalTask.start(basal)
             .timeout(DEFAULT_API_TIME_OUT, TimeUnit.SECONDS)
     }
-
-    @Inject lateinit var resumeBasalTask: ResumeBasalTask
 
     fun resumeBasal(): Single<out BaseResponse> {
         return resumeBasalTask.resume()
@@ -413,7 +424,6 @@ class PatchManagerExecutor(
     //==============================================================================================
     // IPatchManager implementation [NORMAL BASAL]
     //==============================================================================================
-    @Inject lateinit var pauseBasalTask: PauseBasalTask
 
     private fun pauseBasalImpl(pauseDurationHour: Float, alarmCode: AlarmCode?): Single<out BaseResponse> {
         return pauseBasalTask.pause(pauseDurationHour, alarmCode)
@@ -422,7 +432,6 @@ class PatchManagerExecutor(
     //==============================================================================================
     // IPatchManager interface [TEMP BASAL]
     //==============================================================================================
-    @Inject lateinit var startTempBasalTask: StartTempBasalTask
 
     fun startTempBasal(tempBasal: TempBasal): Single<TempBasalScheduleSetResponse> {
         return startTempBasalTask.start(tempBasal).timeout(DEFAULT_API_TIME_OUT, TimeUnit.SECONDS)
@@ -431,26 +440,10 @@ class PatchManagerExecutor(
     // 템프베이젤 주입 정지
     // 템프베이젤이 정지되면 자동으로 노멀베이젤이 활성화된다
     // 외부에서 호출된다. 즉 명시적으로 tempBasal 정지. 이 때는 normalBasal resume 은 PatchState 보고 처리.
-    @Inject lateinit var stopTempBasalTask: StopTempBasalTask
 
     fun stopTempBasal(): Single<PatchBooleanResponse> {
         return stopTempBasalTask.stop().timeout(DEFAULT_API_TIME_OUT, TimeUnit.SECONDS)
     }
-
-    @Inject
-    lateinit var startQuickBolusTask: StartQuickBolusTask
-
-    @Inject
-    lateinit var startCalcBolusTask: StartCalcBolusTask
-
-    @Inject
-    lateinit var stopComboBolusTask: StopComboBolusTask
-
-    @Inject
-    lateinit var stopNowBolusTask: StopNowBolusTask
-
-    @Inject
-    lateinit var stopExtBolusTask: StopExtBolusTask
 
     fun startQuickBolus(
         nowDoseU: Float, exDoseU: Float,
@@ -510,30 +503,18 @@ class PatchManagerExecutor(
         }
     }
 
-    @Inject
-    lateinit var deactivateTask: DeactivateTask
-
     // Patch Activation Tasks
     fun deactivate(timeout: Long, force: Boolean): Single<DeactivationStatus> {
         return deactivateTask.run(force, timeout)
     }
 
-    @Inject
-    lateinit var infoReminderTask: InfoReminderTask
-
     fun infoReminderSet(infoReminder: Boolean): Single<PatchBooleanResponse> {
         return infoReminderTask.set(infoReminder).timeout(DEFAULT_API_TIME_OUT, TimeUnit.SECONDS)
     }
 
-    @Inject
-    lateinit var setLowReservoirTask: SetLowReservoirTask
-
     fun setLowReservoir(doseUnit: Int, hours: Int): Single<PatchBooleanResponse> {
         return setLowReservoirTask.set(doseUnit, hours).timeout(DEFAULT_API_TIME_OUT, TimeUnit.SECONDS)
     }
-
-    @Inject
-    lateinit var updateConnectionTask: UpdateConnectionTask
 
     fun updateConnection(): Single<PatchState> {
         return updateConnectionTask.update()
@@ -546,9 +527,6 @@ class PatchManagerExecutor(
     @Synchronized fun fetchPatchState() {
         updateConnectionTask.enqueue()
     }
-
-    @Inject
-    lateinit var patchStateManager: PatchStateManager
 
     @Throws(Throwable::class) fun onAlarmNotification(notification: AlarmNotification) {
         patchStateManager.updatePatchState(create(notification.patchState, System.currentTimeMillis()))

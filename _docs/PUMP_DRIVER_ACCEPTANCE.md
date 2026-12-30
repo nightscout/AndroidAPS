@@ -410,7 +410,7 @@ Known exceptions in drivers that are in the tree now:
   #5814 and done again on the real pod. What an update must keep is in the `pump-driver-v2` skill.
 - **Carelevo, Dana RS, Diaconn G8, Equil and Omnipod Dash, I1-I9:** not run as section I asks. What each one has seen on
   an iPhone is in its K2 line.
-- **Omnipod 5, I1-I9:** in part, on 2026-12-27 and 2026-12-28, on an iPhone 15 Pro Max (iOS 27.2.1) with pod firmware
+- **Omnipod 5, I1-I9:** in part, from 2026-12-27 to 2026-12-29, on an iPhone 15 Pro Max (iOS 27.2.1) with pod firmware
   5.28.0 and an Eversense 365 as the CGM. The pod was worn and the loop was closed, so no bolus was given for a test.
   The build of 2026-12-28 was `c98cf86575`. The phone does not lock by itself (Auto-Lock "Never"), so only the test
   under I2 ran with the phone locked. I4, I5 and I7 are open.
@@ -419,6 +419,13 @@ Known exceptions in drivers that are in the tree now:
     R10 with Bluetooth switched off and on. R11 (the hours of the expiration reminder, changed and put back).
   - **I1, open:** R2 and R3 with a bolus of the user, R10 with the pod out of range, R12, R13, R14 (the low reservoir
     alert, when the pod has less than 50 U). R5, R7, R9 and R15 are not possible with an Omnipod.
+  - **R14, seen in part with a real fault** (2026-12-29, build `76b85822dc`): the pod stopped by itself about 42 hours
+    after its activation, with the alarm code `ALARM_OCCL_EXCESS_TIMEOUTS1`. No bolus was running. The next status read,
+    a Refresh by the user, showed the fault. AAPS was on the screen. It started the alarm sound, opened the alarm
+    screen, wrote the careportal note and started the "pump suspended" record in the same second. The user silenced the
+    alarm for 30 minutes: the sound stopped, the screen closed and the card stayed. The user then deactivated the pod.
+    The pod answered, and the alerts of the pod ended. Open: how loud the alarm is, and an alarm that finds the phone
+    locked (I7).
   - **I2, a first run of 2 hours, not the night:** the phone was locked and off the cable for 2 hours and 13 minutes,
     and nobody opened AAPS. All 28 commands of the loop reached the pod (15 SMBs, 12 changes of the temp basal, 1 basal
     correction), each within 19 s of its start in the queue. The loop started 11 s after each reading arrived. With

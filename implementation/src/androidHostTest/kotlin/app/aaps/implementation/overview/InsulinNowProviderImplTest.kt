@@ -1,6 +1,10 @@
 package app.aaps.implementation.overview
 
+import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.RM
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.Loop
@@ -21,7 +25,9 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.whenever
 
 /**
@@ -43,7 +49,28 @@ class InsulinNowProviderImplTest {
     @BeforeEach
     fun setup() {
         whenever(dateUtil.now()).thenReturn(now)
+        whenever(rh.gs(CoreUiStrings.formatPercent, 0.0)).thenReturn("0%")
+        whenever(rh.gs(CoreUiStrings.formatPercent, 100.0)).thenReturn("100%")
+        whenever(rh.gs(CoreUiStrings.formatPercent, 150.0)).thenReturn("150%")
+        whenever(rh.gs(InterfacesStrings.format_insulin_units, 0.4)).thenReturn("0.40 U")
+        mode(RM.Mode.CLOSED_LOOP)
     }
+
+    /** The running mode, on a client the one of its master */
+    private fun mode(mode: RM.Mode) = loop.stub { onBlocking { runningMode() } doReturn mode }
+
+    /** The newest SMB, given [secondsAgo] */
+    private fun newestSmb(amount: Double, secondsAgo: Long) {
+        val smb = BS(timestamp = now - T.secs(secondsAgo).msecs(), amount = amount, type = BS.Type.SMB, iCfg = ICfg("Test", 45, 8.0, 1.0))
+        persistenceLayer.stub { onBlocking { getNewestBolusOfType(BS.Type.SMB) } doReturn smb }
+    }
+
+    private fun runningTbr(state: TbrState, percent: Int) =
+        TbrDisplayData(state = state, timestamp = now - T.mins(5).msecs(), duration = T.mins(30).msecs(), percent = percent)
+
+    /** The modes where the loop gives the insulin of its result by itself */
+    private val givesInsulin = listOf(RM.Mode.CLOSED_LOOP, RM.Mode.CLOSED_LOOP_LGS)
+    private val givesNothing = RM.Mode.entries - givesInsulin.toSet()
 
     private fun result(smbAllowed: Boolean?, algorithm: APSResult.Algorithm = APSResult.Algorithm.SMB) =
         RT(algorithm = algorithm, runningDynamicIsf = false, smbAllowed = smbAllowed)
@@ -162,5 +189,49 @@ class InsulinNowProviderImplTest {
         val tbr = TbrDisplayData(state = TbrState.LOW, timestamp = now - T.mins(40).msecs(), duration = T.mins(30).msecs(), percent = 0)
 
         assertThat(sut.insulinNow(tbr, now)).isEqualTo(InsulinNow(InsulinDirection.NONE, "100%", ""))
+    }
+
+    @Test
+    fun `while the loop gives insulin its last run tells more, also with a temp basal of 0 percent`() = runTest {
+        master(result(smbAllowed = true).copy(insulinReq = 0.6))
+        givesInsulin.forEach {
+            mode(it)
+            assertThat(sut.insulinNow(runningTbr(TbrState.LOW, 0), now)).isEqualTo(InsulinNow(InsulinDirection.MORE, "0%", ""))
+        }
+    }
+
+    /** Open loop only suggests. The paused modes calculate and stop there, the disabled loop keeps its old result */
+    @Test
+    fun `while the loop gives nothing by itself only the temp basal tells, not the last run`() = runTest {
+        master(result(smbAllowed = true).copy(insulinReq = 0.6))
+        givesNothing.forEach {
+            mode(it)
+            assertThat(sut.insulinNow(runningTbr(TbrState.LOW, 0), now)).isEqualTo(InsulinNow(InsulinDirection.LESS, "0%", ""))
+            assertThat(sut.insulinNow(null, now)).isEqualTo(InsulinNow(InsulinDirection.NONE, "100%", ""))
+            // An open loop suggestion the user has accepted
+            assertThat(sut.insulinNow(runningTbr(TbrState.HIGH, 150), now)).isEqualTo(InsulinNow(InsulinDirection.MORE, "150%", ""))
+        }
+    }
+
+    @Test
+    fun `the smb of the last run is shown only while the loop gives insulin`() = runTest {
+        master(result(smbAllowed = true).copy(insulinReq = 0.6))
+        newestSmb(amount = 0.4, secondsAgo = 30)
+        givesInsulin.forEach {
+            mode(it)
+            assertThat(sut.insulinNow(runningTbr(TbrState.LOW, 0), now)).isEqualTo(InsulinNow(InsulinDirection.MORE, "0%", "0.40 U"))
+        }
+        givesNothing.forEach {
+            mode(it)
+            assertThat(sut.insulinNow(null, now)).isEqualTo(InsulinNow(InsulinDirection.NONE, "100%", ""))
+        }
+    }
+
+    @Test
+    fun `a client goes by the mode of its master`() = runTest {
+        client(result(smbAllowed = true).copy(insulinReq = 0.6))
+        assertThat(sut.insulinNow(runningTbr(TbrState.LOW, 0), now).direction).isEqualTo(InsulinDirection.MORE)
+        mode(RM.Mode.DISCONNECTED_PUMP)
+        assertThat(sut.insulinNow(runningTbr(TbrState.LOW, 0), now).direction).isEqualTo(InsulinDirection.LESS)
     }
 }
