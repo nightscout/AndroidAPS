@@ -30,6 +30,7 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.VirtualPump
+import app.aaps.core.interfaces.pump.defs.PumpModels
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
@@ -37,6 +38,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.withEntries
@@ -106,7 +108,8 @@ open class VirtualPumpPlugin(
     private val profileFunction: ProfileFunction,
     private val bolusProgressData: BolusProgressData,
     private val appScope: CoroutineScope,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val pumpModels: PumpModels
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -173,6 +176,7 @@ open class VirtualPumpPlugin(
         val newScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         scope = newScope
         preferences.observe(StringKey.VirtualPumpType).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { refreshConfiguration() }
+        preferences.observe(StringNonKey.MasterPumpModel).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { refreshConfiguration() }
         batteryPercentFlow.collectResilient(newScope, aapsLogger, LTag.PUMP) { _batteryLevel.value = it }
         reservoirInUnitsFlow.collectResilient(newScope, aapsLogger, LTag.PUMP) { _reservoirLevel.value = PumpInsulin(it.toDouble()) }
         refreshConfiguration()
@@ -422,13 +426,15 @@ open class VirtualPumpPlugin(
     override fun canHandleDST(): Boolean = true
 
     fun refreshConfiguration() {
-        val pumpType = preferences.get(StringKey.VirtualPumpType)
-        val pumpTypeNew = PumpType.getByDescription(pumpType)
-        aapsLogger.debug(LTag.PUMP, "Pump in configuration: $pumpType, PumpType object: $pumpTypeNew")
-        if (pumpTypeFlow.value == pumpTypeNew) return
-        aapsLogger.debug(LTag.PUMP, "New pump configuration found ($pumpTypeNew), changing from previous (${pumpTypeFlow.value})")
-        pumpDescription.fillFor(pumpTypeNew)
-        _pumpTypeFlow.value = pumpTypeNew
+        val name = preferences.get(StringKey.VirtualPumpType)
+        val model =
+            if (config.AAPSCLIENT) pumpModels.ofMaster(name, preferences.get(StringNonKey.MasterPumpModel))
+            else pumpModels.byDescription(name) ?: PumpType.GENERIC_AAPS
+        aapsLogger.debug(LTag.PUMP, "Pump in configuration: $name, pump model: ${model.id}")
+        if (pumpTypeFlow.value == model) return
+        aapsLogger.debug(LTag.PUMP, "New pump configuration found (${model.id}), changing from previous (${pumpTypeFlow.value?.id})")
+        pumpDescription.fillFor(model)
+        _pumpTypeFlow.value = model
     }
 
     override suspend fun timezoneOrDSTChanged(timeChangeType: TimeChangeType) {}
@@ -438,8 +444,7 @@ open class VirtualPumpPlugin(
         title = VirtualStrings.virtualpump_settings,
         items = listOf(
             StringKey.VirtualPumpType.withEntries(
-                PumpType.entries
-                    .filter { it !in PumpType.RECORD_TAGS }
+                pumpModels.all
                     .sortedBy { it.description }
                     .associate { it.description to TextRef.Literal(it.description) }
             )

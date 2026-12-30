@@ -32,18 +32,23 @@ import java.util.zip.CRC32
  */
 class PumpLimitsRecordTest {
 
+    private val root = testRoot()
+
+    /** The pumps of all drivers, and the old types that only records still have. */
+    private val models: Map<String, PumpModel> = (root.pumpModels.all + PumpType.entries).associateBy { it.id.name }
+
     private val record: Map<String, String> = blocks(checkNotNull(javaClass.getResource("/pump-limits.txt")).readText())
 
     @Test
     fun `every recorded pump keeps its values`() {
         val differences = record.mapNotNull { (name, expected) ->
-            val actual = PumpType.fromString(name)?.let { block(it) } ?: return@mapNotNull "$name is gone, and saved treatments name it"
+            val actual = models[name]?.let { block(it) } ?: return@mapNotNull "$name is gone, and saved treatments name it"
             if (actual == expected) null else "$name\n" + changedLines(expected, actual)
         }
 
         if (differences.isNotEmpty()) {
             val now = File("build/pump-limits.txt").apply { parentFile.mkdirs() }
-            now.writeText(PumpType.entries.joinToString("\n") { "[${it.name}]\n${block(it)}" })
+            now.writeText(models.entries.joinToString("\n") { "[${it.key}]\n${block(it.value)}" })
             assertWithMessage("The values of this build are in ${now.absolutePath}").that(differences.joinToString("\n")).isEmpty()
         }
         // An empty record would accept everything.
@@ -53,7 +58,6 @@ class PumpLimitsRecordTest {
     /** A driver can change its description. Without a pump, it has the values of its type, and the type is the recorded one. */
     @Test
     fun `every driver starts with the values of its pump`() {
-        val root = testRoot()
         val drivers = (root.contributedPlugins + root.contributedPumpDriverPlugins).values.filterIsInstance<Pump>()
         for (driver in drivers) {
             val name = checkNotNull(driver::class.simpleName)
@@ -62,19 +66,31 @@ class PumpLimitsRecordTest {
         assertThat(drivers.associate { it::class.simpleName to it.model() }).containsAtLeastEntriesIn(FIRST_MODELS)
     }
 
-    /** A master sends only the name of its pump. With two pumps of one name, the client works with the limits of the first. */
+    /** Without it, the user can't choose the pump for the virtual pump, and a client of an older master does not know it. */
+    @Test
+    fun `every driver adds its pump to the list`() {
+        for (driver in (root.contributedPlugins + root.contributedPumpDriverPlugins).values.filterIsInstance<Pump>())
+            assertWithMessage(driver::class.simpleName).that(root.pumpModels.all).contains(driver.model())
+    }
+
+    /** Two pumps with one id would mix up their treatments. */
+    @Test
+    fun `no two pumps share an id`() {
+        assertThat(root.pumpModels.all.map { it.id }).containsNoDuplicates()
+    }
+
+    /** An older master sends only the name of its pump. With two pumps of one name, the client would work with the limits of the first. */
     @Test
     fun `a client finds each pump by its name`() {
-        // The old type of the Insight has the name of the real one, and a client must not take it.
-        for (type in PumpType.entries - PumpType.RECORD_TAGS - PumpType.ACCU_CHEK_INSIGHT_VIRTUAL)
-            assertWithMessage(type.name).that(PumpType.getByDescription(type.description)).isEqualTo(type)
+        for (model in root.pumpModels.all)
+            assertWithMessage(model.id.name).that(root.pumpModels.byDescription(model.description)).isEqualTo(model)
     }
 
     /** A value that the record does not show could change unseen. */
     @Test
     fun `the record shows every value of a pump description`() {
         val unseen = PumpDescription::class.java.declaredFields.filter { !Modifier.isStatic(it.modifiers) }.filter { field ->
-            val description = PumpDescription().fillFor(PumpType.EQUIL)
+            val description = PumpDescription().fillFor(PumpType.EOFLOW_EOPATCH2)
             val before = describe(description)
             field.isAccessible = true
             field.set(
@@ -97,7 +113,7 @@ class PumpLimitsRecordTest {
     private fun block(model: PumpModel): String = buildString {
         val limits = model.limits
         appendLine("stored: database ${model.id.toDb()}, JSON ${Json.encodeToString(PumpModelId.serializer(), model.id)}")
-        appendLine("name: \"${model.description}\", a client reads it as ${PumpType.getByDescription(model.description)}")
+        appendLine("name: \"${model.description}\", a client reads it as ${(root.pumpModels.byDescription(model.description) ?: PumpType.GENERIC_AAPS).id}")
         appendLine("user log: ${model.source.name}")
         append(describe(PumpDescription().fillFor(model)))
         appendLine("type, highest basal: ${limits.basal.max ?: "none"}")

@@ -523,9 +523,8 @@ class StatusViewModel(
         // so suppress it here (no "n/a" placeholder cluttering the pill).
         val showLevel = !config.AAPSCLIENT && hasLevel
 
-        // Overview compact: pbLevel.visibility based on pump model only (Eros OR not Combo/Dash)
-        val useBatteryLevel = pump.model() == PumpType.OMNIPOD_EROS
-            || (pump.model() != PumpType.ACCU_CHEK_COMBO && pump.model() != PumpType.OMNIPOD_DASH)
+        // Overview compact: pbLevel.visibility based on pump model only (not Combo, not Dash)
+        val useBatteryLevel = pump.model().id != PumpType.ACCU_CHEK_COMBO.id && pump.model().id != PumpType.OMNIPOD_DASH.id
 
         return StatusItem(
             label = rh.gs(CoreUiStrings.pb_label),

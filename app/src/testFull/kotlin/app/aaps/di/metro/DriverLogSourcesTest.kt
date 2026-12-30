@@ -45,10 +45,10 @@ class DriverLogSourcesTest {
         for (name in driverNames) assertWithMessage(name).that(owners(name).map { it.pluginDescription.icon }.distinct()).hasSize(1)
     }
 
-    /** The entries that `PumpSync` writes for a pump take the name from its type. */
+    /** The entries that `PumpSync` writes for a pump take the name from its model. */
     @Test
-    fun `the name of every pump type belongs to a driver`() {
-        for (type in PumpType.entries) (type.source as? DriverLogSource)?.let { assertWithMessage(type.name).that(driverNames).contains(it.name) }
+    fun `the name of every pump belongs to a driver`() {
+        for (model in root.pumpModels.all) (model.source as? DriverLogSource)?.let { assertWithMessage(model.id.name).that(driverNames).contains(it.name) }
     }
 
     /** Dash and Omnipod 5 once had no name, and the default made their entries show "VirtualPump" (a real pod, 2026-12-11). */

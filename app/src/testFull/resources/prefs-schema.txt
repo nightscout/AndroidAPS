@@ -302,6 +302,7 @@ maintenance_logs_amount|IntKey|true
 maintenance_logs_email|StringKey|true
 master_calibration_mode|StringNonKey|false
 master_password|StringKey|true
+master_pump_model|StringNonKey|false
 master_reads_sensor|BooleanNonKey|false
 medtronic_first_pump_use|MedtronicLongNonKey|true
 medtronic_lastGoodPumpCommunicationTime|MedtronicLongNonKey|true
