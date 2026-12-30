@@ -98,10 +98,13 @@ class PodEmulatorPeripheral(
         val pod = emulator.state
         if (!reachable(pod)) return null
         val serviceUuids =
-            if (podType.isO5) listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId((pod.pairedControllerId ?: NOT_ACTIVATED).toLong())))
+            if (podType.isO5) listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId((pod.pairedControllerId ?: NOT_ACTIVATED).toLong(), o5Status())))
             else (DASH_FIXED_IDS + halves(pod.uniqueId ?: pod.pairedPodId ?: NOT_ACTIVATED) + halves(pod.lotNumber) + halves(pod.podSequenceNumber)).map { BleUuid.of(it) }
         return Advertisement(DeviceId(pod.address), name = null, rssi = RSSI, serviceUuids = serviceUuids, manufacturerData = emptyMap(), serviceData = emptyMap())
     }
+
+    private fun o5Status(): Int =
+        if (emulator.wantsAttention()) BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION else BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_NORMAL
 
     override suspend fun onConnect(link: PeripheralLink): Boolean {
         if (!reachable(emulator.state)) return false

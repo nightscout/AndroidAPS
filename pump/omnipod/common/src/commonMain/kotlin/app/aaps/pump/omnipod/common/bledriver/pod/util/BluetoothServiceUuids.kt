@@ -43,9 +43,31 @@ object BluetoothServiceUuids {
     const val O5_HEARTBEAT_ADVERTISEMENT_UUID = "ECF301E2-674B-4474-94D0-364F3AA653E6"
     const val O5_HEARTBEAT_CHARACTERISTIC_UUID = "7DED7A6D-CA72-46A7-A3A2-6061F6FDCAEB"
 
-    /** Builds the O5 advertisement UUID embedding a specific (already-paired) PDM id. */
-    fun o5AdvertisementUuidForPdmId(pdmId: Long): String =
-        "CE1F923D-C539-48EA-7300-0A${(pdmId and 0xFFFFFFFFL).toString(16).uppercase().padStart(8, '0')}00"
+    /** The PDM id in the advertisement of an O5 pod that is not paired yet. */
+    const val O5_UNPAIRED_PDM_ID = 0xFFFFFFFEL
+
+    /** The last byte of the O5 advertisement UUID while the pod has nothing to report. */
+    const val O5_ADVERTISEMENT_STATUS_NORMAL = 0
+
+    /**
+     * The last byte of the O5 advertisement UUID of a pod that has something to report. Seen on a paired pod that stopped
+     * at 80 hours (public report in pull request 2545 of LoopKit Loop), and on a new pod with an active alert (pull
+     * request 204 of loopandlearn OmnipodKit).
+     */
+    const val O5_ADVERTISEMENT_STATUS_ATTENTION = 2
+
+    /** The meaning of 1 and 3 is not known. The official app looks for all four, see pull request 204 of loopandlearn OmnipodKit. */
+    private val O5_ADVERTISEMENT_STATUSES = 0..3
+
+    /** Builds the O5 advertisement UUID embedding a specific (already-paired) PDM id, with [status] as its last byte. */
+    fun o5AdvertisementUuidForPdmId(pdmId: Long, status: Int = O5_ADVERTISEMENT_STATUS_NORMAL): String =
+        "CE1F923D-C539-48EA-7300-0A${(pdmId and 0xFFFFFFFFL).toString(16).uppercase().padStart(8, '0')}${status.toString(16).uppercase().padStart(2, '0')}"
+
+    /**
+     * Every UUID that an O5 pod with this PDM id can advertise, one for each status. A scan needs them all: with only one
+     * it does not find a pod that has an alert or a fault.
+     */
+    fun o5AdvertisementUuidsForPdmId(pdmId: Long): List<String> = O5_ADVERTISEMENT_STATUSES.map { o5AdvertisementUuidForPdmId(pdmId, it) }
 
     /** The data characteristic UUID to use for a given [podType] (Dash or O5). */
     fun dataCharacteristicUuid(podType: PodType): String = when (podType) {

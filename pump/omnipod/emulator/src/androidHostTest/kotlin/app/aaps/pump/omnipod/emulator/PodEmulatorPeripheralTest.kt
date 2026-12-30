@@ -111,6 +111,20 @@ class PodEmulatorPeripheralTest {
     }
 
     @Test
+    fun `an Omnipod 5 pod with a fault or an alert advertises that it wants attention`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+        val state = pod.peripheral.emulator.state
+        val statuses = ScanFilter(services = BluetoothServiceUuids.o5AdvertisementUuidsForPdmId(0xFFFFFFFEL).map { BleUuid.of(it) })
+
+        state.activeAlerts = 0x80
+        assertThat(pod.scan(statuses)!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe02")
+        state.activeAlerts = 0
+        assertThat(pod.scan(statuses)!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe00")
+        state.alarmType = 0x14
+        assertThat(pod.scan(statuses)!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe02")
+    }
+
+    @Test
     fun `the characteristics are those of the real pods`() {
         val dash = pod()
         val omnipod5 = pod(PodType.OMNIPOD_5)

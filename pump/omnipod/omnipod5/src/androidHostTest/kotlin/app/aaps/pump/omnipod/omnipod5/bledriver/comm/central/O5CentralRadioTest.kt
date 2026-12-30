@@ -60,6 +60,27 @@ class O5CentralRadioTest {
         assertThat(radio.scanForNewPod()).isEqualTo(ADDRESS)
     }
 
+    /** A real new pod advertised status 2 (pull request 204 of loopandlearn OmnipodKit). */
+    @Test
+    fun `a new pod is found with each status`() {
+        for (status in 0..3) {
+            val pod = AdvertisingDevice(ADDRESS, listOf(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(BluetoothServiceUuids.O5_UNPAIRED_PDM_ID, status)))
+            central.add(pod)
+
+            assertThat(radio.scanForNewPod()).isEqualTo(ADDRESS)
+            central.remove(pod.device)
+        }
+    }
+
+    /** A real paired pod with a fault advertised status 2 (public report in pull request 2545 of LoopKit Loop). */
+    @Test
+    fun `the paired pod is found when it has a fault, and the pod of another controller is not`() {
+        central.add(AdvertisingDevice(PAIRED_ADDRESS, listOf(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x0E0E0E00L, status = 2))))
+        central.add(AdvertisingDevice(OTHER_ADDRESS, listOf(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x0E0E0F00L, status = 2))))
+
+        assertThat(radio.scanForPairedPod(0x0E0E0E00L)).isEqualTo(PAIRED_ADDRESS)
+    }
+
     @Test
     fun `a pod that is paired with a controller, a Dash pod and another device are not taken`() {
         central.add(AdvertisingDevice(PAIRED_ADDRESS, listOf(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x0E0E0E00L))))
