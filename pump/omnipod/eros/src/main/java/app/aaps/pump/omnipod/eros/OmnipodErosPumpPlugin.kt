@@ -12,10 +12,9 @@ import android.text.TextUtils
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T.Companion.msecs
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -130,9 +129,6 @@ import java.util.function.Supplier
 import kotlin.math.roundToInt
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
-/** The name of this driver in the user log. */
-internal val OmnipodErosLogSource = DriverLogSource("OmnipodEros")
-
 /**
  * Created by andy on 23.04.18.
  *
@@ -214,8 +210,7 @@ class OmnipodErosPumpPlugin(
 
     private var serviceConnection: ServiceConnection? = null
 
-    private val pumpType = PumpType.OMNIPOD_EROS
-    override val pumpDescription = PumpDescription().fillFor(pumpType)
+    override val pumpDescription = PumpDescription().fillFor(OmnipodErosPumpModel)
 
     init {
 
@@ -370,7 +365,7 @@ class OmnipodErosPumpPlugin(
                         true,
                         TemporaryBasalType.NORMAL,
                         pumpId,
-                        PumpType.OMNIPOD_EROS,
+                        OmnipodErosPumpModel,
                         serialNumber()
                     )
                 }
@@ -394,7 +389,7 @@ class OmnipodErosPumpPlugin(
                 val alerts = TextUtils.join(", ", aapsOmnipodUtil.getTranslatedActiveAlerts(podStateManager))
                 val notificationText = rh.gq(R.plurals.omnipod_eros_pod_alerts, activeAlerts.size(), alerts)
                 notificationManager.post(NotificationId.OMNIPOD_POD_ALERTS, notificationText)
-                runBlocking { pumpSync.insertAnnouncement(notificationText, null, PumpType.OMNIPOD_EROS, serialNumber()) }
+                runBlocking { pumpSync.insertAnnouncement(notificationText, null, OmnipodErosPumpModel, serialNumber()) }
 
                 if (aapsOmnipodErosManager.isAutomaticallyAcknowledgeAlertsEnabled && !commandQueue.isCustomCommandInQueue(CommandSilenceAlerts::class)) {
                     queueAcknowledgeAlertsCommand()
@@ -406,7 +401,7 @@ class OmnipodErosPumpPlugin(
     private fun handlePodFaultEvent() {
         if (podStateManager.isPodFaulted) {
             val notificationText = rh.gs(app.aaps.pump.omnipod.common.R.string.omnipod_common_pod_status_pod_fault_description, podStateManager.faultEventCode.value, podStateManager.faultEventCode.name)
-            runBlocking { pumpSync.insertAnnouncement(notificationText, null, PumpType.OMNIPOD_EROS, serialNumber()) }
+            runBlocking { pumpSync.insertAnnouncement(notificationText, null, OmnipodErosPumpModel, serialNumber()) }
         }
     }
 
@@ -639,7 +634,7 @@ class OmnipodErosPumpPlugin(
         return executeCommand<PumpEnactResult?>(OmnipodCommandType.CANCEL_TEMPORARY_BASAL) { aapsOmnipodErosManager.cancelTemporaryBasal() }!!
     }
 
-    override fun model(): PumpType = pumpType
+    override fun model(): PumpModel = OmnipodErosPumpModel
     override fun serialNumber(): String = if (podStateManager.isPodInitialized) podStateManager.address.toString() else "-"
 
     override fun executeCustomAction(customActionType: CustomActionType) {

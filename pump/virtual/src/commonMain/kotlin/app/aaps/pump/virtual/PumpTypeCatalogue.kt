@@ -9,7 +9,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 
 /**
- * The pumps that still have their definition in the shared [PumpType], and those that no driver supports.
+ * The pumps that no driver supports. A driver lists its own pumps.
  *
  * It leaves out the tags for records, which are no pumps, and the old type of the Insight: it has the name of the real
  * one, and a client of an Insight master must step like the pump.

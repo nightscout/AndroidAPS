@@ -20,6 +20,7 @@ import app.aaps.pump.insight.InsightPumpModel
 import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtrum.MedtrumPumpModel
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
+import app.aaps.pump.omnipod.eros.OmnipodErosPumpModel
 import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
 import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.TestTubedPump
@@ -220,7 +221,7 @@ class PumpLimitsRecordTest {
             "MedtrumPlugin" to MedtrumPumpModel.MEDTRUM_UNTESTED,
             "O5PumpPlugin" to Omnipod5PumpModel,
             "OmnipodDashPumpPlugin" to OmnipodDashPumpModel,
-            "OmnipodErosPumpPlugin" to PumpType.OMNIPOD_EROS,
+            "OmnipodErosPumpPlugin" to OmnipodErosPumpModel,
             "VirtualPumpPlugin" to PumpType.GENERIC_AAPS
         )
     }

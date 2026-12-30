@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 
 @Suppress("unused")
 /**
- * Description of pump capabilities
+ * The pumps that no driver supports, for the virtual pump, and the old names that saved records need. A pump with a
+ * driver is a [PumpModel] in the module of that driver.
  */
 @Serializable
 enum class PumpType(
@@ -23,11 +24,6 @@ enum class PumpType(
     private val baseBasalStep: Double = 1.0,
     private val baseBasalSpecialSteps: DoseStepSize? = null,
     private val pumpCapability: PumpCapability? = null,
-    private val hasCustomUnreachableAlertCheck: Boolean = false,
-    private val isPatchPump: Boolean = false,
-    private val maxReservoirReading: Int = 50,
-    private val supportBatteryLevel: Boolean = true,
-    private val useHardwareLink: Boolean = false,
     override val source: LogSource = DriverLogSource("VirtualPump"),
     private val parent: PumpType? = null
 ) : PumpModel {
@@ -116,26 +112,6 @@ enum class PumpType(
         pumpCapability = PumpCapability.VirtualPumpCapabilities
     ),
     ANIMAS_PING(description = "Animas Ping", parent = ANIMAS_VIBE),
-    OMNIPOD_EROS(
-        description = "Omnipod Eros",
-        bolusSize = 0.05,
-        specialBolusSize = null,
-        extendedBolusSettings = DoseSettings(0.05, 30, 8 * 60, 0.05),
-        pumpTempBasalType = PumpTempBasalType.Absolute,
-        tbrSettings = DoseSettings(0.05, 30, 12 * 60, 0.0, 30.0),
-        specialBasalDurations = arrayOf(Capability.BasalRate_Duration30minAllowed),
-        baseBasalMinValue = 0.05,
-        baseBasalMaxValue = null,
-        baseBasalStep = 0.05,
-        baseBasalSpecialSteps = null,
-        pumpCapability = PumpCapability.OmnipodCapabilities,
-        hasCustomUnreachableAlertCheck = true,
-        isPatchPump = true,
-        maxReservoirReading = 50,
-        useHardwareLink = true,
-        supportBatteryLevel = false,
-        source = DriverLogSource("OmnipodEros")
-    ),
     MEDTRONIC_640G(
         description = "Medtronic 640G",
         bolusSize = 0.025,
@@ -219,14 +195,14 @@ enum class PumpType(
                 canSetProfile = capability.hasCapability(Capability.BasalProfileSet),
                 takes30MinuteRates = capability.hasCapability(Capability.BasalRate30min)
             ),
-            maxReservoirReading = parent?.maxReservoirReading ?: maxReservoirReading,
-            isPatchPump = parent?.isPatchPump ?: isPatchPump,
+            maxReservoirReading = 50,
+            isPatchPump = false,
             canRefill = capability.hasCapability(Capability.Refill),
             isBatteryReplaceable = capability.hasCapability(Capability.ReplaceBattery),
-            reportsBatteryLevel = supportBatteryLevel,
+            reportsBatteryLevel = true,
             readsDailyTotals = capability.hasCapability(Capability.TDD),
-            hasOwnUnreachableAlert = hasCustomUnreachableAlertCheck,
-            usesHardwareLink = useHardwareLink
+            hasOwnUnreachableAlert = false,
+            usesHardwareLink = false
         )
     }
 
