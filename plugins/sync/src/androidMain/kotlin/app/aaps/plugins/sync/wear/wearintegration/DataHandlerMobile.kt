@@ -558,6 +558,9 @@ class DataHandlerMobile(
             // watchface that opens this screen: the two must show the same number. The base rate of the
             // pump can be another one, and stands in only without a profile.
             val basalForPercent = profile?.getBasal(dateUtil.now()) ?: ch.fromPump(activePlugin.activePump.baseBasalRate)
+            // The result of the loop counts only while the loop gives its insulin by itself. Open loop only
+            // suggests it, and a paused loop gives nothing. On AAPSClient this is the mode of the master.
+            val loopGivesInsulin = runningModeRecord.mode.isClosedLoopOrLgs()
 
             // Determine what to display
             val (displayRate, displayDuration, displayPercent) = if (isLetTempRun) {
@@ -581,28 +584,22 @@ class DataHandlerMobile(
                     Triple(null, null, null)
                 }
             } else {
-                // Normal case - show the new requested values, or the temp basal that runs now when it is
-                // the answer to this request: the pump can round the rate (0.68 U/h became 0.65 U/h).
-                // AAPS knows that the pump took the request. A request that waits for the user in open
-                // loop, or that the pump refused, shows as the request. AAPSClient cannot know it, and
-                // shows the temp basal that runs.
-                val pumpTookRequest = !config.APS || loop.lastRun?.tbrSetByPump?.success == true
-                val runningRate = if (pumpTookRequest) {
-                    persistenceLayer.getTemporaryBasalActiveAt(dateUtil.now())?.absoluteRateForWatch(dateUtil.now(), profile)
-                } else null
-
-                val (finalRate, percentValue) = rateAndPercentForWatch(
-                    runningRate = runningRate,
+                // Normal case - what runs now, as in the "insulin now" field, see tempBasalForWatch
+                val runningTbr = persistenceLayer.getTemporaryBasalActiveAt(dateUtil.now())
+                tempBasalForWatch(
+                    runningRate = runningTbr?.absoluteRateForWatch(dateUtil.now(), profile),
+                    runningDuration = runningTbr?.let { T.msecs(it.duration).mins().toInt() },
                     requestedRate = constrainedRate,
+                    requestedDuration = constrainedDuration,
                     requestedPercent = if (result.usePercent) result.percent else null,
-                    baseBasal = basalForPercent
+                    loopGivesInsulin = loopGivesInsulin,
+                    basal = basalForPercent
                 )
-
-                Triple(finalRate, constrainedDuration, percentValue)
             }
 
             // The SMB that the pump gave for this run, by the rule of the "insulin now" field, so the two show
             // the same SMB. Without one, the SMB that the loop asked for: it can still be on its way to the pump.
+            // No SMB while the loop does not give insulin by itself, as in insulin now.
             val givenSmb = lastRunTimestamp?.takeIf { it > 0 }?.let { runAt ->
                 persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.wasGivenForRun(runAt) }
             }
@@ -614,7 +611,7 @@ class DataHandlerMobile(
                 ratePercent = displayPercent,
                 duration = displayDuration,
                 reason = result.reason,
-                smbAmount = givenSmb?.amount ?: result.smb
+                smbAmount = if (loopGivesInsulin) givenSmb?.amount ?: result.smb else null
             )
         }
 
@@ -2150,17 +2147,35 @@ internal fun percentOfBasalForWatch(rate: Double, baseBasal: Double): Int? =
     if (baseBasal > 0) (rate / baseBasal * 100).roundToInt() else null
 
 /**
- * The rate and its percentage for the Loop Status screen of the watch, when the loop asked for a temp basal.
+ * The rate, the duration in minutes and the percentage that the Loop Status screen of the watch shows when
+ * the loop asked for a temp basal. The screen shows what runs now, as the insulin now field that opens it:
+ * - A temp basal runs: that one, with its own duration and percentage. The pump can round the rate that the
+ *   loop asked for (0.68 U/h became 0.65 U/h), and the user can set another temp basal by hand.
+ * - None runs and the loop gives insulin by itself: the request. The pump has it soon, or the request is
+ *   to go back to the profile basal.
+ * - None runs and the loop only suggests (open loop) or is paused: the profile basal, 100 %. The suggestion
+ *   stays in the reason text.
  *
- * [runningRate] is the rate of the temp basal that runs now, when the watch must show that one. The
- * percentage must then be the percentage of that rate. The percentage of the request does not fit it
- * when the pump, or the user, set a temp basal other than the one the loop asked for.
- *
+ * @param runningRate the rate in U/h of the temp basal that runs now, null with none
+ * @param runningDuration the full duration of that temp basal
  * @param requestedPercent the percentage of the request when the loop works in percent, else null
+ * @param loopGivesInsulin true in closed loop and low glucose suspend
+ * @param basal the profile basal now, 0 when it is not known
  */
-internal fun rateAndPercentForWatch(runningRate: Double?, requestedRate: Double, requestedPercent: Int?, baseBasal: Double): Pair<Double, Int?> =
-    if (runningRate != null) runningRate to percentOfBasalForWatch(runningRate, baseBasal)
-    else requestedRate to (requestedPercent ?: percentOfBasalForWatch(requestedRate, baseBasal))
+internal fun tempBasalForWatch(
+    runningRate: Double?,
+    runningDuration: Int?,
+    requestedRate: Double,
+    requestedDuration: Int,
+    requestedPercent: Int?,
+    loopGivesInsulin: Boolean,
+    basal: Double
+): Triple<Double?, Int?, Int?> = when {
+    runningRate != null -> Triple(runningRate, runningDuration, percentOfBasalForWatch(runningRate, basal))
+    loopGivesInsulin    -> Triple(requestedRate, requestedDuration, requestedPercent ?: percentOfBasalForWatch(requestedRate, basal))
+    basal > 0           -> Triple(basal, null, 100)
+    else                -> Triple(null, null, null)
+}
 
 /**
  * The most the pump can measure, as the range of the watch's reservoir bar, or -1 when it is not known

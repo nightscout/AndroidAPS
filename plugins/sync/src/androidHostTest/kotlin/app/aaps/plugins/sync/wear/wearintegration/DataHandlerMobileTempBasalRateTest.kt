@@ -78,32 +78,51 @@ class DataHandlerMobileTempBasalRateTest {
         assertThat(percentOfBasalForWatch(rate = 1.25, baseBasal = 0.0)).isNull()
     }
 
-    @Test
-    fun `a running temp basal on a client shows its own rate and percentage`() {
-        // The loop asked for 1.16 U/h, and then the user set 140 % by hand
-        val shown = rateAndPercentForWatch(runningRate = 0.42, requestedRate = 1.16, requestedPercent = null, baseBasal = 0.3)
+    /** The loop asked for 1.16 U/h for 30 min; what runs and the mode of the loop differ per test */
+    private fun shown(runningRate: Double?, runningDuration: Int? = null, requestedPercent: Int? = null, loopGivesInsulin: Boolean = true, basal: Double = 0.3) =
+        tempBasalForWatch(
+            runningRate = runningRate,
+            runningDuration = runningDuration,
+            requestedRate = 1.16,
+            requestedDuration = 30,
+            requestedPercent = requestedPercent,
+            loopGivesInsulin = loopGivesInsulin,
+            basal = basal
+        )
 
-        assertThat(shown).isEqualTo(0.42 to 140)
+    @Test
+    fun `a running temp basal shows its own rate, duration and percentage`() {
+        // After the request the user set 140 % for 15 min by hand
+        assertThat(shown(runningRate = 0.42, runningDuration = 15)).isEqualTo(Triple(0.42, 15, 140))
     }
 
     @Test
-    fun `without a running temp basal the request shows`() {
-        val shown = rateAndPercentForWatch(runningRate = null, requestedRate = 1.16, requestedPercent = null, baseBasal = 0.3)
-
-        assertThat(shown).isEqualTo(1.16 to 387)
-    }
-
-    @Test
-    fun `a request in percent keeps its percentage`() {
-        val shown = rateAndPercentForWatch(runningRate = null, requestedRate = 1.16, requestedPercent = 380, baseBasal = 0.3)
-
-        assertThat(shown).isEqualTo(1.16 to 380)
+    fun `a running temp basal shows in open loop too, not the suggestion`() {
+        assertThat(shown(runningRate = 0.42, runningDuration = 15, loopGivesInsulin = false)).isEqualTo(Triple(0.42, 15, 140))
     }
 
     @Test
     fun `a running temp basal wins over a request in percent`() {
-        val shown = rateAndPercentForWatch(runningRate = 0.6, requestedRate = 1.16, requestedPercent = 380, baseBasal = 0.3)
+        assertThat(shown(runningRate = 0.6, runningDuration = 30, requestedPercent = 380)).isEqualTo(Triple(0.6, 30, 200))
+    }
 
-        assertThat(shown).isEqualTo(0.6 to 200)
+    @Test
+    fun `with no temp basal in closed loop the request shows`() {
+        assertThat(shown(runningRate = null)).isEqualTo(Triple(1.16, 30, 387))
+    }
+
+    @Test
+    fun `a request in percent keeps its percentage`() {
+        assertThat(shown(runningRate = null, requestedPercent = 380)).isEqualTo(Triple(1.16, 30, 380))
+    }
+
+    @Test
+    fun `with no temp basal in open loop the profile basal shows, not the suggestion`() {
+        assertThat(shown(runningRate = null, loopGivesInsulin = false)).isEqualTo(Triple(0.3, null, 100))
+    }
+
+    @Test
+    fun `with no temp basal, open loop and no known basal nothing shows`() {
+        assertThat(shown(runningRate = null, loopGivesInsulin = false, basal = 0.0)).isEqualTo(Triple(null, null, null))
     }
 }
