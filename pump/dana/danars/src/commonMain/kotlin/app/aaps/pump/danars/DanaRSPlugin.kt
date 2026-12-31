@@ -38,7 +38,6 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.dana.DanaLogSources
@@ -47,6 +46,7 @@ import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
+import app.aaps.pump.dana.compose.IcPluginDanaI
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.dana.keys.DanaIntKey

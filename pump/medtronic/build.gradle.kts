@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":core:utils"))
     implementation(project(":pump:common"))
     implementation(project(":pump:rileylink"))
+    implementation(libs.jetbrains.compose.ui.tooling.preview)
 
     testImplementation(project(":shared:tests"))
 
