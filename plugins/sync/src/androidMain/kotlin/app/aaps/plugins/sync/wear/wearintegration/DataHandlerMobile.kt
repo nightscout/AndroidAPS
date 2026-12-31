@@ -1133,7 +1133,8 @@ class DataHandlerMobile(
     // internal so DataHandlerMobileWearBolusTest can drive it
     internal suspend fun handleProfileSwitchSendInitialData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
         // The picker is open from now on: a menu opened it, or it asks for its data again. Not for OPEN: that is
-        // also what a watch from before the picker sends, and a picker that a tile opened closes after the choice.
+        // also what a watch from before the picker sends. A picker that a tile opened asks with REFRESH when it
+        // is new.
         if (use != EventData.ActionProfileSwitchSendInitialData.Use.OPEN) profilePickerOpenUntil = dateUtil.now() + PROFILE_PICKER_OPEN_MS
         sendProfileSwitchData(use)
     }

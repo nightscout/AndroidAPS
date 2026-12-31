@@ -100,8 +100,8 @@ private val ModifiedProfileRowBg = TempTargetColor.copy(alpha = 0.3f)
  * confirm after the dialog, so the picker has no confirm step.
  *
  * After a choice the picker closes when a tile opened it, and stays when the menu opened it (see
- * `finishAfterChoice`). Each time it shows again it asks the phone for its data, so it shows the profile that
- * runs after the switch.
+ * `finishAfterChoice`). When it is new and each time it shows again it asks the phone for its data, so it shows
+ * the profile that runs after a switch.
  *
  * The watch sends the name of the profile, not its place in the list. So a list that changed on the phone
  * after the picker opened cannot start another profile: the phone refuses a name that it does not have.
@@ -124,7 +124,7 @@ class ProfilePickerActivity : MenuListActivity() {
             return
         }
         showProfile(data.profile)
-        // The answer to the request of onShownAgain. lifecycleScope is Main and ends with the activity.
+        // The answer to requestData. lifecycleScope is Main and ends with the activity.
         rxBus.toFlow(EventData.ActionProfileSwitchOpenActivity::class)
             .collectResilient(lifecycleScope, aapsLogger, LTag.WEAR, start = CoroutineStart.UNDISPATCHED) {
                 if (it.use == Use.REFRESH) {
@@ -133,6 +133,15 @@ class ProfilePickerActivity : MenuListActivity() {
                     refreshElements()
                 }
             }
+        // Also when the picker is new. The phone counts the picker as open from this request, and sends the new
+        // profile when the pump has taken a switch that waits: a picker that a tile opened got none. And a picker
+        // that the system made again from its old intent gets the data of now.
+        requestData()
+    }
+
+    /** Asks the phone for the profile that runs and the profile list as they are now. The answer opens nothing. */
+    private fun requestData() {
+        rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis(), Use.REFRESH)))
     }
 
     /**
@@ -191,9 +200,7 @@ class ProfilePickerActivity : MenuListActivity() {
     }
 
     /** Back on the picker after a choice: the profile that runs and the profile list as they are now. */
-    override fun onShownAgain() {
-        rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis(), Use.REFRESH)))
-    }
+    override fun onShownAgain() = requestData()
 
     companion object {
 
