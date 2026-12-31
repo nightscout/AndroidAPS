@@ -7,6 +7,7 @@ import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -56,6 +57,7 @@ class NfcCommandsPluginTest : TestBaseWithProfile() {
     @Mock lateinit var sceneAutomationApi: SceneAutomationApi
     @Mock lateinit var bolusProgressData: BolusProgressData
     @Mock lateinit var sceneIconResolver: SceneIconResolver
+    @Mock lateinit var sceneSmbSwitch: SmbSwitch
 
     private val tagUid = "aabbccdd"
     private val runtimeState = NfcRuntimeState()
@@ -95,6 +97,7 @@ class NfcCommandsPluginTest : TestBaseWithProfile() {
                     activePlugin = activePlugin,
                     bolusProgressData = bolusProgressData,
                     commandQueue = commandQueue,
+                    config = config,
                     constraintChecker = constraintsChecker,
                     dateUtil = dateUtil,
                     decimalFormatter = decimalFormatter,
@@ -109,6 +112,7 @@ class NfcCommandsPluginTest : TestBaseWithProfile() {
                     runtimeState = runtimeState,
                     sceneAutomationApi = sceneAutomationApi,
                     sceneIconResolver = sceneIconResolver,
+                    smbSwitch = sceneSmbSwitch,
                     uel = uel,
                     masterActionExecutor = masterActionExecutor
                 ),
@@ -730,6 +734,56 @@ class NfcCommandsPluginTest : TestBaseWithProfile() {
         verify(configBuilder).exitApp(eq("NFC"), eq(Sources.NfcCommands), eq(true))
     }
     */
+
+    // ── SMB command ────────────────────────────────────────────────────────────
+
+    @Test
+    fun `executeCommand LOOP_SMB turns SMB on and off`() {
+        whenever(sceneSmbSwitch.inForce()).thenReturn(SmbSwitch.State(isOn = false, sceneName = null))
+        whenever(rh.gs(refNamed(SyncStrings.nfccommands_smb_now_on))).thenReturn("SMB is now on")
+        whenever(rh.gs(refNamed(SyncStrings.nfccommands_smb_now_off))).thenReturn("SMB is now off")
+
+        val on = execute(NfcCommandCode.LOOP_SMB, NfcParams(smb = true))
+        assertThat(on.success).isTrue()
+        assertThat(on.message).isEqualTo("SMB is now on")
+        verify(preferences).put(BooleanKey.ApsUseSmb, true)
+
+        val off = execute(NfcCommandCode.LOOP_SMB, NfcParams(smb = false))
+        assertThat(off.success).isTrue()
+        assertThat(off.message).isEqualTo("SMB is now off")
+        verify(preferences).put(BooleanKey.ApsUseSmb, false)
+    }
+
+    @Test
+    fun `executeCommand LOOP_SMB is refused while a scene sets SMB, and the setting stays`() {
+        whenever(sceneSmbSwitch.inForce()).thenReturn(SmbSwitch.State(isOn = true, sceneName = "Sport"))
+        whenever(rh.gs(refNamed(CoreUiStrings.scene_running_refuses_change), any())).thenReturn("Scene Sport is running")
+
+        val result = execute(NfcCommandCode.LOOP_SMB, NfcParams(smb = false))
+
+        assertThat(result.success).isFalse()
+        assertThat(result.message).isEqualTo("Scene Sport is running")
+        verify(preferences, never()).put(eq(BooleanKey.ApsUseSmb), any<Boolean>())
+    }
+
+    @Test
+    fun `executeCommand LOOP_SMB without its value is refused and does not change SMB`() {
+        whenever(rh.gs(SyncStrings.nfccommands_command_incomplete)).thenReturn("Command incomplete")
+
+        val result = execute(NfcCommandCode.LOOP_SMB, NfcParams())
+
+        assertThat(result.success).isFalse()
+        assertThat(result.message).isEqualTo("Command incomplete")
+        verify(preferences, never()).put(eq(BooleanKey.ApsUseSmb), any<Boolean>())
+    }
+
+    @Test
+    fun `LOOP_SMB is not offered on AAPSClient`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        assertThat(plugin.getAction(NfcCommandCode.LOOP_SMB).isSupported()).isFalse()
+        whenever(config.AAPSCLIENT).thenReturn(false)
+        assertThat(plugin.getAction(NfcCommandCode.LOOP_SMB).isSupported()).isTrue()
+    }
 
     // ── executeCascade tests ───────────────────────────────────────────────────
 

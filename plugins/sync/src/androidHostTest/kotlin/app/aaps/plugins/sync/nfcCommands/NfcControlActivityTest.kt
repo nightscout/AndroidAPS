@@ -58,6 +58,7 @@ class NfcControlActivityTest : TestBaseWithProfile() {
                 activePlugin = mock(),
                 bolusProgressData = mock(),
                 commandQueue = mock(),
+                config = mock(),
                 constraintChecker = mock(),
                 dateUtil = mock(),
                 decimalFormatter = mock(),
@@ -72,6 +73,7 @@ class NfcControlActivityTest : TestBaseWithProfile() {
                 runtimeState = runtimeState,
                 sceneAutomationApi = mock(),
                 sceneIconResolver = mock(),
+                smbSwitch = mock(),
                 uel = mock(),
                 masterActionExecutor = mock()
             ),

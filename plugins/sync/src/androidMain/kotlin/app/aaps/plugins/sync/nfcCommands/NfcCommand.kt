@@ -68,6 +68,11 @@ data class NfcParams(
     val rate: Double? = null,
     val profileName: String? = null,
     val sceneId: String? = null,
+    /**
+     * SMB command: turn SMB on (true) or off (false). Nullable, not defaulted: a command that lost this value is
+     * refused, it never turns SMB on or off by a value that no one chose.
+     */
+    val smb: Boolean? = null,
     /** Bolus only: also start an Eating Soon temporary target. */
     val isMeal: Boolean = false,
 

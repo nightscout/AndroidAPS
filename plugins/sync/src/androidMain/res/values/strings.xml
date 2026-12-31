@@ -387,6 +387,9 @@
     <string name="nfccommands_loop_resumed">Loop resumed</string>
     <string name="nfccommands_wrong_duration">Wrong duration</string>
     <string name="nfccommands_current_loop_mode">Current loop mode: %1$s</string>
+    <string name="nfccommands_smb_change" comment="Name of an NFC command. SMB = super micro bolus, given by the loop.">Enable/disable SMB</string>
+    <string name="nfccommands_smb_now_on" comment="Result of the NFC command. SMB = super micro bolus, given by the loop.">SMB is now on</string>
+    <string name="nfccommands_smb_now_off" comment="Result of the NFC command. SMB = super micro bolus, given by the loop.">SMB is now off</string>
     <string name="nfccommands_reconnect">Pump reconnected</string>
     <string name="nfccommands_profile_switch_created">Profile switch created</string>
     <string name="nfccommands_extended_set">Extended bolus %1$.2fU for %2$d min</string>

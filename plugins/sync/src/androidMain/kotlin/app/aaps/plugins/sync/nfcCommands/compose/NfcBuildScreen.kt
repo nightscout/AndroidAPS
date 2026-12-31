@@ -58,6 +58,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -865,6 +866,7 @@ class GenericNfcUiAction(
     var meal by mutableStateOf(false)
     var profileName by mutableStateOf("")
     var sceneId by mutableStateOf("")
+    var smb by mutableStateOf(true)
 
     // Bolus Wizard calculation toggles
     var useBg by mutableStateOf(true)
@@ -888,6 +890,7 @@ class GenericNfcUiAction(
                 ArgType.MEAL_CHECK           -> p.copy(isMeal = meal)
                 ArgType.PROFILE_NAME         -> p.copy(profileName = profileName)
                 ArgType.SCENE_ID             -> p.copy(sceneId = sceneId)
+                ArgType.SMB_STATE            -> p.copy(smb = smb)
                 ArgType.GLUCOSE_TARGET       -> p.copy(glucose = glucose)
                 ArgType.BOLUS_WIZARD_OPTIONS -> p.copy(
                     useBg = useBg, useTt = useTT, useTrend = useTrend, useIob = useIOB, useCob = useCOB
@@ -914,6 +917,7 @@ class GenericNfcUiAction(
                     ArgType.MEAL_CHECK           -> meal = params.isMeal
                     ArgType.PROFILE_NAME         -> profileName = params.profileName ?: profileName
                     ArgType.SCENE_ID             -> sceneId = params.sceneId ?: sceneId
+                    ArgType.SMB_STATE            -> smb = params.smb ?: smb
                     ArgType.GLUCOSE_TARGET       -> glucose = params.glucose ?: glucose
 
                     ArgType.BOLUS_WIZARD_OPTIONS -> {
@@ -969,6 +973,7 @@ class GenericNfcUiAction(
                         PercentInputRow(percent.toDouble(), range, step) { percent = it.toInt(); onChange() }
                     }
                     ArgType.MEAL_CHECK -> MealCheckRow(meal) { meal = it; onChange() }
+                    ArgType.SMB_STATE -> SmbStateRow(smb) { smb = it; onChange() }
                     ArgType.PROFILE_NAME -> NfcDropdown(
                         value = profileName.ifEmpty { profileNames.firstOrNull() ?: "" },
                         options = profileNames.map { it to it },
@@ -1119,6 +1124,28 @@ private fun MealCheckRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)
         Text(stringResource(SyncStrings.nfccommands_meal_bolus))
+    }
+}
+
+/** On or off for the SMB command, with the words of the scene SMB action. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SmbStateRow(on: Boolean, onValueChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        SegmentedButton(
+            selected = on,
+            onClick = { onValueChange(true) },
+            shape = SegmentedButtonDefaults.itemShape(0, 2)
+        ) {
+            Text(stringResource(CoreUiStrings.scene_action_smb_on))
+        }
+        SegmentedButton(
+            selected = !on,
+            onClick = { onValueChange(false) },
+            shape = SegmentedButtonDefaults.itemShape(1, 2)
+        ) {
+            Text(stringResource(CoreUiStrings.scene_action_smb_off))
+        }
     }
 }
 

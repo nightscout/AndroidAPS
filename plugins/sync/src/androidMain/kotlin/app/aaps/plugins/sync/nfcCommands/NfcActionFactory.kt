@@ -1,7 +1,9 @@
 package app.aaps.plugins.sync.nfcCommands
 
 import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
+import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
@@ -27,6 +29,7 @@ import app.aaps.plugins.sync.nfcCommands.actions.ExtendedCancelAction
 import app.aaps.plugins.sync.nfcCommands.actions.ExtendedSetAction
 import app.aaps.plugins.sync.nfcCommands.actions.LoopClosedAction
 import app.aaps.plugins.sync.nfcCommands.actions.LoopLgsAction
+import app.aaps.plugins.sync.nfcCommands.actions.LoopSmbAction
 import app.aaps.plugins.sync.nfcCommands.actions.LoopResumeAction
 import app.aaps.plugins.sync.nfcCommands.actions.LoopStopAction
 import app.aaps.plugins.sync.nfcCommands.actions.LoopSuspendAction
@@ -67,6 +70,7 @@ class NfcActionFactory(
     private val activePlugin: ActivePlugin,
     private val bolusProgressData: BolusProgressData,
     private val commandQueue: CommandQueue,
+    private val config: Config,
     private val constraintChecker: ConstraintsChecker,
     private val dateUtil: DateUtil,
     private val decimalFormatter: DecimalFormatter,
@@ -81,6 +85,7 @@ class NfcActionFactory(
     private val runtimeState: NfcRuntimeState,
     private val sceneAutomationApi: SceneAutomationApi,
     private val sceneIconResolver: SceneIconResolver,
+    private val smbSwitch: SmbSwitch,
     private val uel: UserEntryLogger,
     private val masterActionExecutor: MasterActionExecutor
 ) {
@@ -92,6 +97,7 @@ class NfcActionFactory(
         NfcCommandCode.LOOP_SUSPEND    -> LoopSuspendAction(aapsLogger, rh, uel, loop, profileFunction)
         NfcCommandCode.LOOP_CLOSED     -> LoopClosedAction(aapsLogger, rh, uel, loop, profileFunction)
         NfcCommandCode.LOOP_LGS        -> LoopLgsAction(aapsLogger, rh, uel, loop, profileFunction)
+        NfcCommandCode.LOOP_SMB        -> LoopSmbAction(aapsLogger, rh, uel, config, preferences, smbSwitch)
         NfcCommandCode.PUMP_CONNECT    -> PumpConnectAction(aapsLogger, rh, uel, loop, profileFunction)
         NfcCommandCode.PUMP_DISCONNECT -> PumpDisconnectAction(aapsLogger, rh, uel, loop, profileFunction)
         NfcCommandCode.BASAL_STOP      -> BasalCancelAction(aapsLogger, rh, uel, commandQueue)

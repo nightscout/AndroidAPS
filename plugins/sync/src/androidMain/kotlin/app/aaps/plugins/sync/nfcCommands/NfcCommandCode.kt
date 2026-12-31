@@ -21,6 +21,7 @@ enum class ArgType {
     PROFILE_NAME,
     SCENE_ID,
     GLUCOSE_TARGET,
+    SMB_STATE,
     BOLUS_WIZARD_OPTIONS // Special composite type for calculator toggles
 }
 
@@ -61,6 +62,7 @@ enum class NfcCommandCode(
     LOOP_SUSPEND(NfcCategory.LOOP),
     LOOP_CLOSED(NfcCategory.LOOP),
     LOOP_LGS(NfcCategory.LOOP),
+    LOOP_SMB(NfcCategory.LOOP),
     
     // Pump Control
     PUMP_CONNECT(NfcCategory.PUMP),
