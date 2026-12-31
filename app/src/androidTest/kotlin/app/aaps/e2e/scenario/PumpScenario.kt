@@ -214,15 +214,19 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
             aapsRunsBasal(BASAL_RATE) && pumpGivesBasal(BASAL_RATE)
         }
         awaitQueueIdle()
-        // A pump that is not paired yet can report that it is stopped (Equil does), and the loop then stores
-        // SUSPENDED_BY_PUMP. It ends that mode about 1 s after the last command of the pairing, and until then the queue
-        // refuses a bolus. A user is never that quick after a pairing, a test is: wait for it.
-        awaitTrue("AAPS knows that the pump runs") {
-            testGraphs.activePlugin.activePumpInternal.isSuspended() ||
-                runBlocking { testGraphs.persistenceLayer.getRunningModeActiveAt(testGraphs.dateUtil.now()) }.mode != RM.Mode.SUSPENDED_BY_PUMP
-        }
+        awaitPumpRuns()
         // No other wait: a pump writes its records by its own clock, which can be a second or two behind the phone, so a
         // record of the first command can have a time just before the first profile. AAPS must keep it.
+    }
+
+    /**
+     * A pump that is not paired yet can report that it is stopped (Equil does), and the loop then stores
+     * SUSPENDED_BY_PUMP. It ends that mode about 1 s after the last command of the pairing, or after the command that
+     * started the pump again. Until then the queue refuses a bolus. A user is never that quick, a test is: wait for it.
+     */
+    fun awaitPumpRuns() = awaitTrue("AAPS knows that the pump runs") {
+        testGraphs.activePlugin.activePumpInternal.isSuspended() ||
+            runBlocking { testGraphs.persistenceLayer.getRunningModeActiveAt(testGraphs.dateUtil.now()) }.mode != RM.Mode.SUSPENDED_BY_PUMP
     }
 
     fun unpair() = pump.unpair(this)
@@ -544,6 +548,13 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
         assertWithMessage("alarm ${kind.id}").that(activeAlerts()).doesNotContain(kind)
     }
 
+    /** The alert of [kind] is over and does not come back. A driver may end it a moment after the queue has answered. */
+    fun checkAlarmEnded(kind: AlertKind) {
+        awaitValue(RECORD_TIMEOUT) { (kind !in activeAlerts()).takeIf { it } }
+        SystemClock.sleep(ALARM_STAYS_ENDED_MS)
+        checkNoAlarm(kind)
+    }
+
     /** An alert of [kind] is active. The executor raises it once the queue has answered, so it may come a moment after that answer. */
     fun checkAlarm(kind: AlertKind = CoreAlert.BOLUS_FAILED) {
         awaitValue(RECORD_TIMEOUT) { (kind in activeAlerts()).takeIf { it } }
@@ -808,6 +819,9 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
         const val RECORD_TIMEOUT = 10_000L
         const val LINK_TIMEOUT = 30_000L
 
+        /** A late message of the pump that raises an ended alarm again comes well within this time. */
+        const val ALARM_STAYS_ENDED_MS = 1_000L
+
         /** How long another pump is the active one in [switchPumpAwayAndBack]. A real user is away longer; this only has to be more than nothing. */
         const val SWITCH_AWAY_MS = 20_000L
 
@@ -821,8 +835,8 @@ class PumpScenario(private val pump: PumpUnderTest) : AppScenario() {
         /** A command that runs at the test end: a status read that waits for its link, or a bolus to its end. */
         const val QUEUE_END_TIMEOUT = 60_000L
 
-        /** A 2 U bolus at the real speed of the slowest emulated pump, with room. */
-        const val BOLUS_TIMEOUT = 120_000L
+        /** A 2 U bolus at the real speed of the slowest emulated pump, with room. A Medtrum patch gives it in 200 s. */
+        const val BOLUS_TIMEOUT = 240_000L
 
         /** How often [readStatus] asks again when the queue dropped its read. The driver adds one read of its own, not a row of them. */
         private const val DROPPED_READ_RETRIES = 2

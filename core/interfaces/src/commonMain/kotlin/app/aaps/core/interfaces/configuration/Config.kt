@@ -78,6 +78,7 @@ enum class ExternalOptions(val filename: String) {
     EMULATE_DIACONN("emulate_diaconn"),
     EMULATE_OMNIPOD_DASH("emulate_omnipod_dash"),
     EMULATE_OMNIPOD_5("emulate_omnipod_5"),
+    EMULATE_MEDTRUM("emulate_medtrum"),
     // Critical tier — the driver resolves these to a WARNING-severity cause and auto-discards the patch.
     EMULATE_CARELEVO_LOW_BATTERY("emulate_carelevo_low_battery"),
     EMULATE_CARELEVO_OCCLUSION("emulate_carelevo_occlusion"),

@@ -812,7 +812,7 @@ How the Carelevo plugin, its 6 view models and 15 screens went to commonMain whi
   move itself then compiled for iOS at the first try.
 - **A binding container can serve other modules.** Before you delete or move a `@Provides`, grep the whole repo for its
   type. `DanaRSBindings` was the only provider of the phone's `BluetoothAdapter?`, which Equil, Medtrum and Omnipod
-  take from the graph; it moved to `ImplementationBindings`. A member-injector map entry
+  took from the graph; it moved to `ImplementationBindings` until the last of them, Medtrum, had moved. A member-injector map entry
   (`@FeatureMemberInjectors`) for a class that is no longer an Android component is dead, though: nothing asks for it.
 - **A container that moves into the registration loses its `@ContributesTo`**, or it is contributed on iOS anyway.
 - **What failed to compile, and the fix:** `ResourceHelper` → `TextResolver` (also in view models and the notifier);

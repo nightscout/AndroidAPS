@@ -314,6 +314,8 @@ medtronic_pump_history_entry|MedtronicLongNonKey|true
 medtronic_smb_boluses_delivered|MedtronicLongNonKey|true
 medtronic_std_boluses_delivered|MedtronicLongNonKey|true
 medtronic_tbrs_set|MedtronicLongNonKey|true
+medtrum_alerts_raised_at|MedtrumStringNonKey|false
+medtrum_not_settled_bolus|MedtrumLongNonKey|false
 medtrum_session_token|MedtrumLongNonKey|true
 missed_bg_readings_threshold|IntKey|true
 nextPumpDisconnectedAlarm|LocalAlertLongKey|false
@@ -429,7 +431,6 @@ pump_sync_storage_tbr_json|StringNonKey|false
 pump_time_zone_offset|MedtrumIntNonKey|true
 pump_unreachable_threshold|IntKey|true
 pump_version|DiaconnStringNonKey|true
-pump_warning_notification|MedtrumBooleanKey|true
 quick_launch_actions|StringNonKey|true
 raise_urgent_alarms_as_android_notification|BooleanKey|true
 randombg_interval_min|IntKey|true
