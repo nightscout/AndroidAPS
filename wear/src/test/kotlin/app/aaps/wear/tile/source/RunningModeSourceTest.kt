@@ -90,6 +90,8 @@ internal class RunningModeSourceTest {
         val selected = event as EventData.RunningModeSelected
         assertThat(selected.timeStamp).isEqualTo(1234L)
         assertThat(selected.index).isEqualTo(0)
+        // The action names its mode, so a newer list cannot turn the position into another mode
+        assertThat(selected.mode).isEqualTo(RunningMode.LOOP_OPEN)
     }
 
     @Test
@@ -109,6 +111,7 @@ internal class RunningModeSourceTest {
         assertThat(preSelect.stateIndex).isEqualTo(0)
         assertThat(preSelect.durations).containsExactlyElementsIn(durations).inOrder()
         assertThat(preSelect.title).isEqualTo(disconnectTitle)
+        assertThat(preSelect.mode).isEqualTo(RunningMode.PUMP_DISCONNECT)
     }
 
     @Test
@@ -124,6 +127,7 @@ internal class RunningModeSourceTest {
         assertThat(preSelect.title).isEqualTo(suspendTitle)
         assertThat(preSelect.durations).isEmpty()
         assertThat(preSelect.stateIndex).isEqualTo(0)
+        assertThat(preSelect.mode).isEqualTo(RunningMode.LOOP_USER_SUSPEND)
     }
 
     @Test

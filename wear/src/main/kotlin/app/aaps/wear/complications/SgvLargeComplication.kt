@@ -39,7 +39,8 @@ class SgvLargeComplication : ModernBaseComplicationProviderService() {
         bgData: EventData.SingleBg,
         pendingIntent: PendingIntent
     ): ShortTextComplicationData {
-        val titleText = buildCountUpText(bgData.timeStamp, "^1 ${bgData.slopeArrow}\uFE0E")
+        // No title while the watch has no reading
+        val titleText = buildCountUpTextOrNull(bgData.timeStamp, "^1 ${bgData.slopeArrow}\uFE0E")
 
         return ShortTextComplicationData.Builder(
             text = PlainComplicationText.Builder(text = bgData.sgvString).build(),

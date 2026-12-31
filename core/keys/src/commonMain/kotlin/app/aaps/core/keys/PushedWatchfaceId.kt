@@ -17,8 +17,12 @@ object PushedWatchfaceId {
     /** The simple face with the overview's BG circle, IOB, COB and what the loop does with insulin */
     const val OVERVIEW = "overview"
 
-    /** Every face, in the order the phone offers them */
-    val ALL = listOf(CWF, WFS, OVERVIEW)
+    /**
+     * Every face, in the order the phone offers them. The first one is the default of
+     * [StringKey.WearPushedWatchface]. The Custom watchface is last, because its card has the settings of
+     * the custom watchface below it.
+     */
+    val ALL = listOf(OVERVIEW, WFS, CWF)
 
     /** The faces of a wear app that does not say which faces it has: the two that existed before it did */
     private val BEFORE_KNOWN_FACES = listOf(CWF, WFS)

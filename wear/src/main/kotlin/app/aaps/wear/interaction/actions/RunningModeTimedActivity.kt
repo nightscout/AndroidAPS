@@ -60,12 +60,10 @@ class RunningModeTimedActivity : RequestDialogActivity() {
             ?: run { finish(); return }
         eventData = data
 
-        // Mode text color for the confirm page (suspend yellow / disconnect gray) - resolved from
-        // the SP-cached list by index; white when the list is stale or the entry is missing
-        val modeColor = runCatching {
-            (EventData.deserialize(sp.getString(R.string.key_running_mode_data, "")) as? EventData.RunningModeList)
-                ?.states?.getOrNull(data.stateIndex)?.state
-        }.getOrNull().let { state ->
+        // Mode text color for the confirm page (suspend yellow / disconnect gray). The action names its mode.
+        // An action from an older app does not: then the mode is read from the SP-cached list by index, and the
+        // text is white when the entry is missing
+        val modeColor = (data.mode ?: storedRunningModes(sp)?.states?.getOrNull(data.stateIndex)?.state).let { state ->
             when (state) {
                 RunningMode.LOOP_USER_SUSPEND -> LoopSuspendedColor
                 RunningMode.PUMP_DISCONNECT   -> LoopDisconnectedColor
@@ -108,7 +106,7 @@ class RunningModeTimedActivity : RequestDialogActivity() {
                                 titleColor = modeColor,
                                 duration = duration.toInt(),
                                 onConfirm = {
-                                    confirmRunningMode(data.stateIndex, duration.toInt())
+                                    confirmRunningMode(duration.toInt())
                                 },
                             )
                         }
@@ -122,13 +120,12 @@ class RunningModeTimedActivity : RequestDialogActivity() {
         }
     }
 
-    // Always use the latest timeStamp from SP so a stale tile-cached intent does not get rejected
-    // by the phone when a new RunningModeList has been issued since the tile was last rendered.
-    private fun confirmRunningMode(stateIndex: Int, duration: Int) {
-        val latestTS = runCatching {
-            (EventData.deserialize(sp.getString(R.string.key_running_mode_data, "")) as? EventData.RunningModeList)?.timeStamp
-        }.getOrNull() ?: eventData?.timeStamp ?: return
-        rxBus.send(EventWearToMobile(EventData.RunningModeSelected(latestTS, stateIndex, duration)))
+    // This screen can stay open while the phone sends a new list of running modes. The choice moves to the newest
+    // list, so the phone does not refuse it, and it keeps the mode that the wearer picked.
+    private fun confirmRunningMode(duration: Int) {
+        val data = eventData ?: return
+        val choice = EventData.RunningModeSelected(data.timeStamp, data.stateIndex, duration, data.mode)
+        rxBus.send(EventWearToMobile(choice.forNewestList(storedRunningModes(sp))))
         waitForAnswer()
     }
 }

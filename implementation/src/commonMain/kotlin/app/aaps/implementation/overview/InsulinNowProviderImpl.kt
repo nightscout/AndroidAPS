@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.overview.graph.TbrDisplayData
 import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.interfaces.overview.insulinDirection
+import app.aaps.core.interfaces.overview.wasGivenForRun
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
@@ -47,7 +48,7 @@ class InsulinNowProviderImpl(
         val loopRun = if (loop.runningMode().isClosedLoopOrLgs()) lastLoopRun(now) else null
         val smb = loopRun?.let { run ->
             // The SMB of that run: given after it, so not older than the run (with a little room for the clocks)
-            persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.amount > 0.0 && it.timestamp >= run.at - SMB_CLOCK_SLACK_MS }
+            persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.wasGivenForRun(run.at) }
         }
         return InsulinNow(
             direction = insulinDirection(insulinReq = loopRun?.result?.insulinReq, smbGiven = smb != null, tbr = if (tbrRunning) tbr.state else TbrState.NONE),
@@ -98,6 +99,3 @@ private const val FULL_PERCENT = 100
 
 /** How old the last loop run may be for the overview to go by it: two runs missed. */
 private const val LOOP_RESULT_VALID_MINUTES = 10L
-
-/** An SMB may be stamped this much before its loop run, as the clocks of a master and a client can differ. */
-private const val SMB_CLOCK_SLACK_MS = 60_000L
