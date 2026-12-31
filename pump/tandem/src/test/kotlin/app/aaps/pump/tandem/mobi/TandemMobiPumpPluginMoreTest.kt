@@ -3,7 +3,6 @@ package app.aaps.pump.tandem.mobi
 import android.content.ComponentName
 import android.content.ServiceConnection
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationAction
@@ -33,6 +32,7 @@ import app.aaps.pump.common.utils.PumpUtil
 import app.aaps.pump.common.utils.minusSeconds
 import app.aaps.pump.common.utils.now
 import app.aaps.pump.common.utils.plusSeconds
+import app.aaps.pump.tandem.TandemMobiPumpModel
 import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
@@ -356,7 +356,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
 
         runBlocking {
             verify(pumpSync, timeout(3000)).syncStopTemporaryBasalWithPumpId(
-                any(), eq(tbrPumpId(8)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()), any()
+                any(), eq(tbrPumpId(8)), eq(TandemMobiPumpModel), eq(SERIAL.toString()), any()
             )
         }
         verify(preferences, timeout(3000)).remove(TandemLongNonPreferenceKey.LastTbrId)
@@ -771,7 +771,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         statusRead()
 
         runBlocking {
-            verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(3)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()), any())
+            verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(3)), eq(TandemMobiPumpModel), eq(SERIAL.toString()), any())
         }
         assertThat(pumpStatus.currentTempBasalInternal).isNull()
         verify(preferences).remove(TandemLongNonPreferenceKey.LastTbrId)
@@ -956,8 +956,8 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         val result = deliverBolus(info)
 
         assertThat(result.success).isTrue()
-        verify(pumpSync).syncCarbsWithTimestamp(any(), eq(20.0), eq(bolusPumpId(31)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()))
-        verify(pumpSync).syncBolusWithPumpId(any(), any(), eq(BS.Type.NORMAL), eq(bolusPumpId(31)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()))
+        verify(pumpSync).syncCarbsWithTimestamp(any(), eq(20.0), eq(bolusPumpId(31)), eq(TandemMobiPumpModel), eq(SERIAL.toString()))
+        verify(pumpSync).syncBolusWithPumpId(any(), any(), eq(BS.Type.NORMAL), eq(bolusPumpId(31)), eq(TandemMobiPumpModel), eq(SERIAL.toString()))
     }
 
     @Test

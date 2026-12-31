@@ -4,7 +4,7 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TB
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.pump.tandem.TandemMobiPumpModel
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
 import app.aaps.pump.tandem.emulator.TandemPumpState
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -319,15 +319,15 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
             val tbr = persistence.syncPumpTemporaryBasal(
                 TB(
                     timestamp = oldStart, type = TB.Type.NORMAL, isAbsolute = false, rate = OLD_TEMP_BASAL_PERCENT, duration = OLD_TEMP_BASAL_MS,
-                    ids = IDs(pumpId = oldTbrPumpId, pumpType = PumpType.TANDEM_MOBI_BT, pumpSerial = serial)
+                    ids = IDs(pumpId = oldTbrPumpId, pumpType = TandemMobiPumpModel.id, pumpSerial = serial)
                 ), null
             ).inserted.single()
             // The stop of the old TBR: it ends with its own id, as the driver ends a TBR.
-            persistence.syncPumpCancelTemporaryBasalIfAny(oldStart + OLD_TEMP_BASAL_RUN_MS, oldTbrPumpId, PumpType.TANDEM_MOBI_BT, serial)
+            persistence.syncPumpCancelTemporaryBasalIfAny(oldStart + OLD_TEMP_BASAL_RUN_MS, oldTbrPumpId, TandemMobiPumpModel.id, serial)
             val bolus = persistence.syncPumpBolus(
                 BS(
                     timestamp = oldStart, amount = BOLUS, type = BS.Type.NORMAL, iCfg = ICfg("Test", insulinEndTime = INSULIN_END_MS, insulinPeakTime = INSULIN_PEAK_MS),
-                    ids = IDs(pumpId = oldBolusPumpId, pumpType = PumpType.TANDEM_MOBI_BT, pumpSerial = serial)
+                    ids = IDs(pumpId = oldBolusPumpId, pumpType = TandemMobiPumpModel.id, pumpSerial = serial)
                 ), null
             ).inserted.single()
             Pair(checkNotNull(persistence.getTemporaryBasalById(tbr.id)), bolus)

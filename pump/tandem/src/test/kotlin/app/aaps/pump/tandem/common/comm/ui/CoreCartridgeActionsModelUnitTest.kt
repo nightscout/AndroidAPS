@@ -3,7 +3,6 @@ package app.aaps.pump.tandem.common.comm.ui
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.profile.EffectiveProfile
@@ -13,6 +12,7 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.siteRotation.BodyType
+import app.aaps.pump.tandem.TandemLogSource
 import app.aaps.pump.tandem.common.database.data.DbDataHandler
 import app.aaps.pump.tandem.common.database.data.entity.TandemSiteChangeEntity
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
@@ -235,7 +235,7 @@ class CoreCartridgeActionsModelUnitTest {
         sut.selectInsulin(lyumjev)
         sut.executeInsulinProfileSwitch()
 
-        verify(profileFunction).createProfileSwitchWithNewInsulin(lyumjev, Sources.Tandem)
+        verify(profileFunction).createProfileSwitchWithNewInsulin(lyumjev, TandemLogSource)
         Unit
     }
 

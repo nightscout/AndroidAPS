@@ -2,13 +2,13 @@ package app.aaps.e2e
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.common.events.EventPumpConnectionParametersChanged
+import app.aaps.pump.tandem.TandemOptions
 import app.aaps.pump.tandem.common.comm.link.EmulatorTandemLinkFactory
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.tandem.common.keys.TandemIntPreferenceKey
@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
  */
 class TandemPumpUnderTest : PumpUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_TANDEM
+    override val emulatorOption = TandemOptions.EMULATE_TANDEM
     override val pluginName: String = TandemMobiPumpPlugin::class.java.simpleName
 
     /** A first guess with room, to be set from what a run shows: the status reads, the clock and the history. */

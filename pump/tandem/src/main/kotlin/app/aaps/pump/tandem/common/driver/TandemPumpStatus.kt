@@ -2,12 +2,12 @@ package app.aaps.pump.tandem.common.driver
 
 import androidx.compose.runtime.compositionLocalOf
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.pump.common.defs.PumpRunningState
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.pump.tandem.TandemMobiPumpModel
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.common.data.PumpStatus
 import app.aaps.pump.common.defs.BasalProfileStatus
@@ -46,7 +46,7 @@ var LocalTandemDataStore = compositionLocalOf { tandemUiDataStore }
 class TandemPumpStatus(val rxBus: RxBus,
                        val preferences: Preferences,
                        private val aapsLogger: AAPSLogger
-) : PumpStatus(PumpType.TANDEM_MOBI_BT) {
+) : PumpStatus(TandemMobiPumpModel) {
 
     companion object {
         // Safety backstop: the UI workflow latch (preventQueueExecution / preventConnect) is
@@ -172,7 +172,7 @@ class TandemPumpStatus(val rxBus: RxBus,
         reservoirRemainingUnits = 0.0
         basalProfileStatus = BasalProfileStatus.NotInitialized
         reservoirFullUnits = when {
-            pumpType == PumpType.TANDEM_MOBI_BT -> 200
+            pumpType == TandemMobiPumpModel -> 200
             else -> 300
         }
         batteryRemaining = 0

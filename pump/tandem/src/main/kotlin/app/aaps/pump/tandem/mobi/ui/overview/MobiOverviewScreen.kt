@@ -11,7 +11,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.compose.pump.PumpOverviewScreen
-import app.aaps.core.ui.R as Rco
+import app.aaps.pump.tandem.R
 
 @Composable
 fun MobiOverviewScreen(
@@ -19,7 +19,7 @@ fun MobiOverviewScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val iconRes = Rco.drawable.ic_tmobi_128
+    val iconRes = R.drawable.ic_tmobi_128
 
     PumpOverviewScreen(
         state = uiState,

@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -16,6 +15,7 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.siteRotation.BodyType
+import app.aaps.pump.tandem.TandemLogSource
 import app.aaps.pump.tandem.common.database.data.DbDataHandler
 import app.aaps.pump.tandem.common.database.data.entity.TandemSiteChangeEntity
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
@@ -213,7 +213,7 @@ class CoreCartridgeActionsModel(
                 return@launch
             }
             aapsLogger.info(TAG, "executeInsulinProfileSwitch: different insulin create switch")
-            profileFunction.createProfileSwitchWithNewInsulin(selected, Sources.Tandem)
+            profileFunction.createProfileSwitchWithNewInsulin(selected, TandemLogSource)
         }
     }
 

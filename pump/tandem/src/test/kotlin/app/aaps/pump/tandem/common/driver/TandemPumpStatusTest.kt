@@ -1,6 +1,5 @@
 package app.aaps.pump.tandem.common.driver
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
@@ -8,6 +7,7 @@ import app.aaps.pump.common.defs.BasalProfileStatus
 import app.aaps.pump.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -92,7 +92,7 @@ class TandemPumpStatusTest {
     fun `the reservoir size depends on the pump type`() {
         assertThat(status.reservoirFullUnits).isEqualTo(200)
 
-        status.pumpType = PumpType.TANDEM_T_SLIM_X2_BT
+        status.pumpType = TestTubedPump
         status.initSettings()
 
         assertThat(status.reservoirFullUnits).isEqualTo(300)

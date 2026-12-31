@@ -1,4 +1,4 @@
-package app.aaps.core.ui.compose.icons
+package app.aaps.pump.tandem.mobi.ui.icons
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor

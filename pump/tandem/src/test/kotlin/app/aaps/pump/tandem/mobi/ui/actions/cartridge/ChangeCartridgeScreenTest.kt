@@ -18,10 +18,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.aaps.core.data.model.ICfg
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.pump.common.defs.PumpRunningState
 import app.aaps.pump.tandem.R
+import app.aaps.pump.tandem.TandemLogSource
 import app.aaps.pump.tandem.common.comm.ui.TandemUIDataStore
 import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
@@ -349,7 +349,7 @@ class ChangeCartridgeScreenTest {
         compose.waitForIdle()
 
         assertThat(backCount).isEqualTo(1)
-        runBlocking { verify(models.profileFunction).createProfileSwitchWithNewInsulin(eq(lyumjev), eq(Sources.Tandem)) }
+        runBlocking { verify(models.profileFunction).createProfileSwitchWithNewInsulin(eq(lyumjev), eq(TandemLogSource)) }
     }
 
     @Test

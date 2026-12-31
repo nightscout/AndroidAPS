@@ -1,7 +1,6 @@
 package app.aaps.pump.tandem.common.comm
 
 import android.content.Context
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -12,6 +11,7 @@ import app.aaps.pump.common.data.BasalProfileDto
 import app.aaps.pump.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
 import app.aaps.pump.common.defs.BolusType
+import app.aaps.pump.tandem.TandemMobiPumpModel
 import app.aaps.pump.tandem.common.data.IDPSegmentDto
 import app.aaps.pump.tandem.common.data.PumpProfileDto
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
@@ -79,7 +79,7 @@ class TandemDataConverterTest : TestBase() {
         `when`(rh.gs(anyInt(), anyString())).thenReturn("")
         `when`(activePlugin.activeAPS).thenReturn(aps)
         `when`(tandemPumpUtil.gson).thenReturn(gson)
-        `when`(tandemPumpStatus.pumpType).thenReturn(PumpType.TANDEM_MOBI_BT)
+        `when`(tandemPumpStatus.pumpType).thenReturn(TandemMobiPumpModel)
 
     }
 

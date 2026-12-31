@@ -6,8 +6,8 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.PluginConstraints
 import app.aaps.core.interfaces.di.PumpDriver
@@ -36,11 +36,13 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
+import app.aaps.pump.tandem.TandemLogSource
+import app.aaps.pump.tandem.TandemMobiPumpModel
+import app.aaps.pump.tandem.mobi.ui.icons.IcPluginTMobi
 import kotlinx.coroutines.runBlocking
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 
-import app.aaps.core.ui.compose.icons.IcPluginTMobi
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.tandem.R
 import app.aaps.pump.common.PumpPluginAbstract
@@ -185,7 +187,7 @@ class TandemMobiPumpPlugin(
         .icon(IcPluginTMobi)
         .pluginName(TextRef.AndroidRes(R.string.tandem_name_mobi_short))
         .description(TextRef.AndroidRes(R.string.description_pump_tandem_mobi)),
-    pumpType = PumpType.TANDEM_MOBI_BT,
+    pumpType = TandemMobiPumpModel,
     rh = rh,
     aapsLogger = aapsLogger,
     commandQueue = commandQueue,
@@ -214,11 +216,13 @@ class TandemMobiPumpPlugin(
     private val versionInternal = TandemMobiPluginVersion()
     var newQuickBolusType : QuickBolusType? = null
 
+    override val logSources: List<LogSource> = listOf(TandemLogSource)
+
     private var coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
 
     override suspend fun onStart() {
-        aapsLogger.debug(LTag.PUMP, model().model + " started (Tandem Mobi) - $version - dev version: ${versionInternal.devVersion}")
+        aapsLogger.debug(LTag.PUMP, model().description + " started (Tandem Mobi) - $version - dev version: ${versionInternal.devVersion}")
         // dbDataHandler.databaseStatistics() // this is just in case we want to debug database
 
         //PumpHistoryEntryGroup.doTranslation(resourceHelper)
@@ -257,7 +261,7 @@ class TandemMobiPumpPlugin(
         }
         aapsLogger.debug(TAG, "initPumpStatusData: $pumpStatus")
 
-        pumpType = PumpType.TANDEM_MOBI_BT
+        pumpType = TandemMobiPumpModel
 
         aapsLogger.debug(LTag.PUMP, "pumpDescription: $pumpDescription")
 
@@ -287,7 +291,7 @@ class TandemMobiPumpPlugin(
             aapsLogger.debug(TAG, "initPumpStatusData: setPumpDescription maxTempAbsolute with value from settings: $preference")
         }
 
-        pumpStatus.pumpType = PumpType.TANDEM_MOBI_BT
+        pumpStatus.pumpType = TandemMobiPumpModel
     }
 
     override fun onStartScheduledPumpActions() {
@@ -710,7 +714,7 @@ class TandemMobiPumpPlugin(
         pumpSync.syncStopTemporaryBasalWithPumpId(
             timestamp = System.currentTimeMillis(),
             endPumpId = pumpId,
-            pumpType = PumpType.TANDEM_MOBI_BT,
+            pumpType = TandemMobiPumpModel,
             pumpSerial = serialNumber()
         )
         pumpStatus.currentTempBasalInternal = null
@@ -890,7 +894,7 @@ class TandemMobiPumpPlugin(
                         pumpSync.syncStopTemporaryBasalWithPumpId(
                             timestamp = System.currentTimeMillis(),
                             pumpSerial = serialNumber(),
-                            pumpType = PumpType.TANDEM_MOBI_BT,
+                            pumpType = TandemMobiPumpModel,
                             endPumpId = tandemPumpUtil.getPrefixedIdForDb(pumpEventId = tbrId, isBolus = false)
                         )
                     }
@@ -910,7 +914,7 @@ class TandemMobiPumpPlugin(
             pumpSync.syncStopTemporaryBasalWithPumpId(
                 timestamp = System.currentTimeMillis(),
                 pumpSerial = serialNumber(),
-                pumpType = PumpType.TANDEM_MOBI_BT,
+                pumpType = TandemMobiPumpModel,
                 endPumpId = tandemPumpUtil.getPrefixedIdForDb(pumpEventId = event.stopTempRateResponse.tempRateId.toLong(), isBolus = false)
             )
         }
@@ -1072,7 +1076,7 @@ class TandemMobiPumpPlugin(
             aapsLogger.debug(TAG, "  Pump Profile:     null, returning false")
             return false
         } else {
-            val profileAsString = ProfileUtil.getBasalProfilesDisplayableAsStringOfArrayV2(profile, PumpType.TANDEM_MOBI_BT)
+            val profileAsString = ProfileUtil.getBasalProfilesDisplayableAsStringOfArrayV2(profile, TandemMobiPumpModel)
             val profileDriver = ProfileUtil.getProfilesByHourToString(pumpStatus.basalsByHour)
 
             aapsLogger.debug(TAG, "AAPS Profile:     $profileAsString")
@@ -1496,7 +1500,7 @@ class TandemMobiPumpPlugin(
             timestamp = tbr.start!!,
             isAbsolute = false,
             pumpSerial = serialNumber(),
-            pumpType = PumpType.TANDEM_MOBI_BT,
+            pumpType = TandemMobiPumpModel,
             type = tbrType,
             duration = (tbr.durationMinutes * 60 * 1000).toLong(),
             rate = PumpRate(percent.toDouble()),
@@ -1596,7 +1600,7 @@ class TandemMobiPumpPlugin(
                 pumpSync.syncStopTemporaryBasalWithPumpId(
                     timestamp = System.currentTimeMillis(),
                     pumpSerial = serialNumber(),
-                    pumpType = PumpType.TANDEM_MOBI_BT,
+                    pumpType = TandemMobiPumpModel,
                     endPumpId = tandemPumpUtil.getPrefixedIdForDb(pumpEventId = controlCommandResponse.id.toLong(), isBolus = false)
                 )
             }

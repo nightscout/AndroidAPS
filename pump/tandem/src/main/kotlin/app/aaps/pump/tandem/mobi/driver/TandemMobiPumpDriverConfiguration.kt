@@ -1,7 +1,8 @@
 package app.aaps.pump.tandem.mobi.driver
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.pump.common.driver.PumpDriverConfiguration
+import app.aaps.pump.tandem.TandemMobiPumpModel
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -10,8 +11,8 @@ import dev.zacsweers.metro.SingleIn
 @Inject
 class TandemMobiPumpDriverConfiguration : PumpDriverConfiguration {
 
-    override fun getPumpType(): PumpType {
-        return PumpType.TANDEM_MOBI_BT
+    override fun getPumpType(): PumpModel {
+        return TandemMobiPumpModel
     }
 
     override var logPrefix: String = "TandemMobiPumpPlugin::"

@@ -1,6 +1,6 @@
 package app.aaps.pump.tandem.mobi.driver
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.pump.tandem.TandemMobiPumpModel
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -10,7 +10,7 @@ class TandemMobiPumpDriverConfigurationTest {
     fun `the Mobi driver has no history provider and no own database`() {
         val configuration = TandemMobiPumpDriverConfiguration()
 
-        assertThat(configuration.getPumpType()).isEqualTo(PumpType.TANDEM_MOBI_BT)
+        assertThat(configuration.getPumpType()).isEqualTo(TandemMobiPumpModel)
         assertThat(configuration.canHandleDST).isTrue()
         assertThat(configuration.hasService).isTrue()
     }

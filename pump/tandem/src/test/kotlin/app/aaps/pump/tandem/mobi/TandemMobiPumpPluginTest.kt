@@ -1,7 +1,6 @@
 package app.aaps.pump.tandem.mobi
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.notifications.AlarmSound
@@ -24,6 +23,7 @@ import app.aaps.pump.common.sync.PumpSyncStorage
 import app.aaps.pump.common.utils.PumpUtil
 import app.aaps.pump.common.utils.now
 import app.aaps.pump.common.utils.plusSeconds
+import app.aaps.pump.tandem.TandemMobiPumpModel
 import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
@@ -145,7 +145,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         assertThat(plugin.pumpStatusData).isSameInstanceAs(pumpStatus)
         assertThat(plugin.serviceClass).isNotNull()
         assertThat(plugin.version).isNotEmpty()
-        assertThat(plugin.model()).isEqualTo(PumpType.TANDEM_MOBI_BT)
+        assertThat(plugin.model()).isEqualTo(TandemMobiPumpModel)
         assertThat(plugin.getPreferenceScreenContent().items).isNotEmpty()
     }
 
@@ -379,7 +379,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
 
         plugin.getPumpStatus("test")
 
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(5)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(5)), eq(TandemMobiPumpModel), eq(SERIAL.toString()), any())
         verify(preferences).remove(TandemLongNonPreferenceKey.LastTbrId)
     }
 
@@ -515,7 +515,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         verify(preferences).put(key = TandemLongNonPreferenceKey.LastTbrId, value = 12L)
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), any(), eq(30 * 60_000L), eq(false), eq(PumpSync.TemporaryBasalType.NORMAL), eq(tbrPumpId(12)),
-            eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString())
+            eq(TandemMobiPumpModel), eq(SERIAL.toString())
         )
         verify(preferences).inc(TandemLongNonPreferenceKey.TbrsSet)
     }
@@ -529,7 +529,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         val result = plugin.setTempBasalPercent(150, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
         assertThat(result.success).isTrue()
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(3)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(3)), eq(TandemMobiPumpModel), eq(SERIAL.toString()), any())
         verify(pumpSync).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), any(), eq(tbrPumpId(4)), any(), any())
     }
 
@@ -656,7 +656,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         assertThat(result.enacted).isTrue()
         assertThat(result.isTempCancel).isTrue()
         assertThat(pumpStatus.currentTempBasalInternal).isNull()
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(6)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), eq(tbrPumpId(6)), eq(TandemMobiPumpModel), eq(SERIAL.toString()), any())
         verify(preferences).remove(TandemLongNonPreferenceKey.LastTbrId)
     }
 
@@ -729,7 +729,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.bolusDelivered).isEqualTo(1.0)
         assertThat(pumpStatus.reservoirRemainingUnits).isEqualTo(99.0)
-        verify(pumpSync).syncBolusWithPumpId(any(), any(), eq(BS.Type.NORMAL), eq(bolusPumpId(21)), eq(PumpType.TANDEM_MOBI_BT), eq(SERIAL.toString()))
+        verify(pumpSync).syncBolusWithPumpId(any(), any(), eq(BS.Type.NORMAL), eq(bolusPumpId(21)), eq(TandemMobiPumpModel), eq(SERIAL.toString()))
         verify(preferences).inc(TandemLongNonPreferenceKey.StandardBoluses)
     }
 
