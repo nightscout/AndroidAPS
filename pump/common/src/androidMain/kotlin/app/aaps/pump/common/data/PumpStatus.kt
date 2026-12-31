@@ -37,8 +37,9 @@ abstract class PumpStatus(var pumpType: PumpType) {
     var lastBolus: DetailedBolusInfo? = null
 
     // other pump settings
-    val reservoirRemainingUnitsFlow = MutableStateFlow(0.0)
-    var reservoirRemainingUnits: Double
+    // Null until the pump was read, as after an app start: that is no empty reservoir (#5768)
+    val reservoirRemainingUnitsFlow = MutableStateFlow<Double?>(null)
+    var reservoirRemainingUnits: Double?
         get() = reservoirRemainingUnitsFlow.value
         set(value) {
             reservoirRemainingUnitsFlow.value = value

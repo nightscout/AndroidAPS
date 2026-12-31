@@ -11,6 +11,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.alerts.Alerts
@@ -36,7 +37,6 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.extensions.asAnnouncement
 import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.implementation.extensions.toUeSource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -376,7 +376,7 @@ class PumpSyncImplementation(
         val result = persistenceLayer.insertPumpTherapyEventIfNewByTimestamp(
             therapyEvent = therapyEvent,
             action = Action.CAREPORTAL,
-            source = pumpType.source.toUeSource(),
+            source = pumpType.source,
             note = note,
             timestamp = timestamp,
             listValues = listOf(ValueWithUnit.Timestamp(timestamp), ValueWithUnit.TEType(type))
@@ -530,7 +530,7 @@ class PumpSyncImplementation(
         return result.updated.isNotEmpty()
     }
 
-    override suspend fun invalidateTemporaryBasal(id: Long, sources: Sources, timestamp: Long): Boolean {
+    override suspend fun invalidateTemporaryBasal(id: Long, sources: LogSource, timestamp: Long): Boolean {
         val result = persistenceLayer.invalidateTemporaryBasal(
             id = id,
             action = Action.TEMP_BASAL_REMOVED,

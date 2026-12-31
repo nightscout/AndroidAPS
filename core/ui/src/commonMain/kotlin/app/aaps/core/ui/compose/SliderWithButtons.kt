@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -243,7 +242,7 @@ fun SliderWithButtons(
 
             if (showSlider) {
                 // Non-Linear Slider
-                Slider(
+                ValueSlider(
                     value = dragValue?.let { valueToPosition(it) } ?: currentPosition,
                     onValueChange = { newPos ->
                         val newValue = positionToValue(newPos)

@@ -84,18 +84,22 @@ open class LinkIO(
 
     override fun sendAndConfirmPacket(payload: ByteArray): BleSendResult {
         aapsLogger.debug(LTag.PUMPBTCOMM, "LinkIO: Sending on $type: ${payload.toHex()}")
+        // Read before the write: NO_LINK alone does not say whether the link ended before the write or during it.
+        val state = link.state.value
+        if (state != LinkState.Up) return BleSendErrorSending("Could not write on $type: the link is $state")
         return when (val result = runBlocking { link.write(characteristic, payload, writeType, IO_TIMEOUT) }) {
             is BleResult.Ok     -> BleSendSuccess
 
             is BleResult.Failed -> when (result.failure.kind) {
-                // The phone may have sent it: the pod may have the packet.
+                // The phone may have sent it: the pod may have the packet. Also when the link ended during the write.
                 BleFailure.Kind.TIMEOUT,
-                BleFailure.Kind.REFUSED        -> BleSendErrorConfirming("Could not confirm the write on $type: ${result.failure}")
+                BleFailure.Kind.REFUSED,
+                BleFailure.Kind.NO_LINK,
+                BleFailure.Kind.BLUETOOTH_OFF  -> BleSendErrorConfirming("Could not confirm the write on $type: ${result.failure}")
 
                 // Nothing was sent.
-                BleFailure.Kind.NO_LINK,
-                BleFailure.Kind.BLUETOOTH_OFF,
                 BleFailure.Kind.NOT_AUTHORIZED,
+                BleFailure.Kind.UNKNOWN_DEVICE,
                 BleFailure.Kind.NOT_SUPPORTED  -> BleSendErrorSending("Could not write on $type: ${result.failure}")
             }
         }

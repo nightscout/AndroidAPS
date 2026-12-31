@@ -81,6 +81,7 @@
     <string name="pair_with_master_error_expired">This pairing has expired. Generate a new PIN on the master.</string>
     <string name="pair_with_master_error_network">Cannot reach Nightscout. Check the connection and try again.</string>
     <string name="pair_with_master_error_secret_store">The pairing secret could not be stored, so pairing was cancelled. Nothing was changed. Try again, and if it keeps failing, restart the app.</string>
+    <string name="pair_with_master_error_token">Nightscout does not accept the token of this phone, or it may only read. A PIN cannot repair this. On the master, add this phone with a QR code and scan it here, or enter a working token in the NSClient settings.</string>
     <string name="pair_with_master_retry">Try again</string>
     <string name="pair_with_master_already_paired_title">Already paired</string>
     <string name="pair_with_master_already_paired_master">Currently paired with master %1$s. Unpair first to enter a new PIN.</string>
@@ -113,6 +114,8 @@
     <string name="nsclient_sync_changed_master">AAPS now uses Nightscout in a new way. This phone only uploads to Nightscout. It no longer takes treatments, temp targets or profile changes that were entered in Nightscout or by other apps. To make changes from another phone, use AAPSClient with client control (NSClient settings → Remote control → Allow client control). Full synchronization takes only the data that AAPS wrote.</string>
     <string name="nsclient_sync_changed_client">AAPS now uses Nightscout in a new way. Changes made in this app reach the master only through client control. Pair this phone with the master (Manage → Pair with master), and switch on Allow client control on the master.</string>
     <string name="clientcontrol_orphan_notification">Master AAPS no longer recognises this device. Open Manage sheet → Pair with master to re-pair.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout does not accept the token of this phone, or it may only read. On the master, add this phone again with a QR code. Here, open Manage sheet → Pair with master, unpair if the phone is still paired, and scan the code. Or enter a working token in the NSClient settings.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -181,6 +184,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-BG out of range!</string>
     <string name="wear_action_tempt_max_bg_error">Max-BG out of range!</string>
     <string name="wear_action_tempt_range_error">Invalid range: Low target (%1$s) cannot be greater than High target (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">This temp target preset is no longer on the phone.</string>
     <string name="wear_wizard_settings_summary">Calculations included in the Wizard result:</string>
     <string name="wear_general_settings">General Settings</string>
     <string name="wear_custom_watchface_settings">Custom Watchface Settings</string>

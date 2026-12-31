@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Scenariu solicitat</string>
     <string name="scene_end">Sfârșit</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Omiteți</string>
-    <string name="action_treatment_confirmation">Tratament solicitat</string>
-    <string name="action_bolus_confirmation">Bolus solicitat</string>
-    <string name="action_wizard_confirmation">Calcul solicitat</string>
-    <string name="action_fill_confirmation">Umplere solicitată</string>
-    <string name="action_ecarb_confirmation">Carbohidrați solicitați</string>
-    <string name="action_profile_switch_confirmation">Schimbare profil solicitată</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Țintă [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Scăzut [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Ridicat [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Exercițiu fizic</string>
     <string name="temp_target_manual">Manual</string>
     <string name="temp_target_cancel">Anulați</string>
+    <string name="temp_target_custom">Țintă temporară personalizată</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Presetări</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Țintă: %1$s %2$s</string>
     <string name="tile_none">Nimic</string>
     <string name="tile_no_config">Nicio configurație disponibilă</string>
     <string name="wear_control_not_enabled">Comenzi Wear dezactivate</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Trimis</string>
     <string name="contacting_master">Se contactează dispozitivul principal…</string>
+    <string name="waiting_for_phone">Se așteaptă telefonul…</string>
     <string name="contacting_master_unknown">Stare necunoscută - verificați telefonul</string>
+    <string name="phone_no_answer">Telefonul nu a răspuns. Nu s-a efectuat nimic. Verificați conexiunea cu telefonul.</string>
+    <string name="phone_send_failed_request">Fără conexiune cu telefonul. Nu s-a efectuat nimic.</string>
+    <string name="phone_send_failed_confirm">Nu s-a trimis la telefon. Verificați telefonul înainte de a încerca din nou.</string>
     <string name="tile_settings">Setări panouri</string>
     <string name="loop_status_error">Eroare la actualizarea stării</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

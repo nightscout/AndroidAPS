@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class StartBondTask() : TaskBase(TaskFunc.START_BOND) {
-
-    @Inject lateinit var startBond: StartBonding
+class StartBondTask(
+    private val startBond: StartBonding
+) : TaskBase(TaskFunc.START_BOND) {
 
     fun start(mac: String): Single<Boolean> {
         prefSetMacAddress(mac)
@@ -41,6 +41,4 @@ class StartBondTask() : TaskBase(TaskFunc.START_BOND) {
         patchConfig.macAddress = mac
     }
 }
-
-
 

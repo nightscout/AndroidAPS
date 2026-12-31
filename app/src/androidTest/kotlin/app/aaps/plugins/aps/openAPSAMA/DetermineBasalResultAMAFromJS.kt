@@ -11,7 +11,6 @@ import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
 import org.mozilla.javascript.NativeObject
 
-@Inject
 class DetermineBasalResultAMAFromJS(injector: MetroMemberInjector) : APSResultObject(injector) {
 
     @Inject lateinit var dateUtil: DateUtil

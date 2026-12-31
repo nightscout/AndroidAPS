@@ -24,7 +24,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Scaffold
@@ -49,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.interfaces.navigation.ElementCategory
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsListItem
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.NumberInputRow
 import app.aaps.core.ui.compose.TonalIcon
@@ -341,7 +341,7 @@ private fun SelectedActionItem(
     dragModifier: Modifier
 ) {
     val color = resolveActionColor(item)
-    ListItem(
+    AapsListItem(
         headlineContent = {
             Text(text = item.label, color = color)
         },
@@ -405,7 +405,7 @@ private fun AvailableActionItem(
     modifier: Modifier = Modifier
 ) {
     val color = resolveActionColor(item)
-    ListItem(
+    AapsListItem(
         modifier = modifier,
         headlineContent = {
             Text(text = item.label, color = color)

@@ -8,10 +8,9 @@ import dev.zacsweers.metro.Inject
 
 @Inject
 class DanaRSPacketBolusGet24CIRCFArray(
-    private val aapsLogger: AAPSLogger
+    private val aapsLogger: AAPSLogger,
+    private val danaPump: DanaPump
 ) : DanaRSPacket() {
-
-    @Inject lateinit var danaPump: DanaPump
 
     init {
         opCode = BleEncryption.DANAR_PACKET__OPCODE_BOLUS__GET_24_CIR_CF_ARRAY

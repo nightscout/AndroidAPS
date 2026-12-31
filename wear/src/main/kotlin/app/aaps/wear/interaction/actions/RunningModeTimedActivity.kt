@@ -1,6 +1,5 @@
 package app.aaps.wear.interaction.actions
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -30,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.activity.ConfirmationActivity
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.HorizontalPageIndicator
@@ -45,10 +43,9 @@ import app.aaps.core.interfaces.rx.weardata.EventData.RunningModeList.AvailableR
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
 import app.aaps.wear.comm.DataLayerListenerServiceWear
-import app.aaps.wear.di.WearMetroActivity
 import dev.zacsweers.metro.Inject
 
-class RunningModeTimedActivity : WearMetroActivity() {
+class RunningModeTimedActivity : RequestDialogActivity() {
 
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var sp: SP
@@ -132,13 +129,7 @@ class RunningModeTimedActivity : WearMetroActivity() {
             (EventData.deserialize(sp.getString(R.string.key_running_mode_data, "")) as? EventData.RunningModeList)?.timeStamp
         }.getOrNull() ?: eventData?.timeStamp ?: return
         rxBus.send(EventWearToMobile(EventData.RunningModeSelected(latestTS, stateIndex, duration)))
-        startActivity(
-            Intent(this, ConfirmationActivity::class.java).apply {
-                putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
-                putExtra(ConfirmationActivity.EXTRA_MESSAGE, getString(R.string.action_running_mode_selected))
-            }
-        )
-        finish()
+        waitForAnswer()
     }
 }
 
@@ -175,7 +166,7 @@ private fun RunningModeConfirmScreen(title: String?, titleColor: Color, duration
             Icon(
                 painter = painterResource(R.drawable.ic_confirm),
                 contentDescription = stringResource(R.string.confirm),
-                tint = ConfirmGreen,
+                tint = confirmTint(confirmationSent),
                 modifier = Modifier.fillMaxSize()
             )
         }

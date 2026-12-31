@@ -29,6 +29,13 @@ class BackgroundActionActivity : WearMetroActivity() {
                 aapsLogger.error(LTag.WEAR, "BackgroundActionActivity.onCreate: refused action=$action")
                 return@let
             }
+            // The running scene owns the temp target and the profile, and the phone would refuse this request.
+            // The wearer goes to the scene picker, where they are changed, as on the phone.
+            if (sceneRuns(sp) && event.isOwnedByRunningScene(storedTempTargetPresets(sp), sp.getBoolean(R.string.key_temp_target_from_scene, false))) {
+                aapsLogger.info(LTag.WEAR, "BackgroundActionActivity.onCreate: a scene runs, opening the scene picker for action=$action")
+                startActivity(Intent(this, ScenePickerActivity::class.java))
+                return@let
+            }
             val fixedEvent = if (event is EventData.RunningModeSelected) {
                 // Re-read the latest timestamp from SP so a stale tile-cached action does not get
                 // rejected by the phone when a new RunningModeList has been issued since the tile rendered.
@@ -41,7 +48,12 @@ class BackgroundActionActivity : WearMetroActivity() {
             intent.extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE)?.let { message ->
                 startActivity(
                     Intent(this, ConfirmationActivity::class.java).apply {
-                        putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
+                        // "To the phone", not the green check mark: the phone did not answer yet, and nothing is
+                        // done before the wearer confirms on the next screen.
+                        putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.OPEN_ON_PHONE_ANIMATION)
+                        // Longer than PHONE_ANSWER_SLOW: the spinner of a slow answer then comes on top of the
+                        // animation. With the usual one second, the tile showed again between the two.
+                        putExtra(ConfirmationActivity.EXTRA_ANIMATION_DURATION_MILLIS, REQUESTED_ANIMATION_MS)
                         putExtra(ConfirmationActivity.EXTRA_MESSAGE, message)
                     }
                 )
@@ -52,10 +64,15 @@ class BackgroundActionActivity : WearMetroActivity() {
 
     companion object {
 
+        private const val REQUESTED_ANIMATION_MS = 2000
+
         /**
          * This activity must be exported because tiles start it, so any app on the watch can start
-         * it too. Forward only the actions that the tiles and the running mode picker send. For each
+         * it too. Forward only the actions that the tiles and the two pickers (running mode, temp target) send. For each
          * of them the phone asks the user to confirm before anything is done.
+         *
+         * An action that is added here must be added to `needsAnswerOfPhone` too. The watch drops a confirmation
+         * that it does not wait for.
          */
         internal fun isAllowed(event: EventData): Boolean = when (event) {
             is EventData.ActionQuickWizardPreCheck,

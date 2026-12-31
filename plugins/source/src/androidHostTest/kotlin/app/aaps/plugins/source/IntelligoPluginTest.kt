@@ -8,7 +8,6 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.plugins.source.keys.IntelligoLongKey
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -94,7 +93,7 @@ class IntelligoPluginTest : TestBaseWithProfile() {
             glucoseUnit = GlucoseUnit.MMOL
         )
         runTest {
-            verify(persistenceLayer).insertCgmSourceData(Sources.Intelligo, listOf(expectedGv), listOf(expectedCalibration), null)
+            verify(persistenceLayer).insertCgmSourceData(IntelligoLogSource, listOf(expectedGv), listOf(expectedCalibration), null)
         }
         verify(preferences).put(IntelligoLongKey.LastProcessedTimestamp, now - 500)
     }

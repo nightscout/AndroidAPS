@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Este emparelhamento expirou. Gere um novo PIN no telefone principal.</string>
     <string name="pair_with_master_error_network">Não é possível ligar ao Nightscout. Verifique a ligação e tente novamente.</string>
     <string name="pair_with_master_error_secret_store">Não foi possível guardar o segredo do emparelhamento, por isso o emparelhamento foi cancelado. Nada foi alterado. Tente novamente e, se continuar a falhar, reinicie a aplicação.</string>
+    <string name="pair_with_master_error_token">O Nightscout não aceita o token deste telefone, ou o token só permite leitura. Um PIN não resolve isto. No telefone principal, adicione este telefone com um código QR e leia-o aqui, ou introduza um token que funcione nas definições do NSClient.</string>
     <string name="pair_with_master_retry">Tentar novamente</string>
     <string name="pair_with_master_already_paired_title">Já emparelhado</string>
     <string name="pair_with_master_already_paired_master">Emparelhado neste momento com o telefone principal %1$s. Desemparelhe primeiro para introduzir um novo PIN.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">O AAPS usa agora o Nightscout de uma nova forma. Este telefone só envia dados para o Nightscout. Já não aceita tratamentos, alvos temporários nem alterações de perfil introduzidos no Nightscout ou por outras apps. Para fazer alterações a partir de outro telefone, use o AAPSClient com o controlo pelos clientes (definições do NSClient → Controlo remoto → Permitir controlo pelos clientes). A Sincronização completa só recebe os dados que o AAPS escreveu.</string>
     <string name="nsclient_sync_changed_client">O AAPS usa agora o Nightscout de uma nova forma. As alterações feitas nesta app só chegam ao telefone principal através do controlo pelos clientes. Emparelhe este telefone com o telefone principal (Gerir → Emparelhar com o telefone principal) e ligue Permitir controlo pelos clientes no telefone principal.</string>
     <string name="clientcontrol_orphan_notification">O AAPS do telefone principal já não reconhece este dispositivo. Abra Gerir → Emparelhar com o telefone principal para emparelhar novamente.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">O Nightscout não aceita o token deste telefone, ou o token só permite leitura. No telefone principal, adicione novamente este telefone com um código QR. Aqui, abra Gerir → Emparelhar com o telefone principal, desemparelhe o telefone se ainda estiver emparelhado e leia o código. Ou introduza um token que funcione nas definições do NSClient.</string>
     <string name="ns_client">ClienteNS</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Min-GLIC fora do alvo!</string>
     <string name="wear_action_tempt_max_bg_error">Máx-GLIC fora do alvo!</string>
     <string name="wear_action_tempt_range_error">Intervalo inválido: o alvo baixo (%1$s) não pode ser maior do que o alvo alto (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Esta predefinição de alvo temporário já não está no telefone.</string>
     <string name="wear_wizard_settings_summary">Resultado cálculos incluídos no Assistente:</string>
     <string name="wear_general_settings">Definições Gerais</string>
     <string name="wear_custom_watchface_settings">Definições da watchface personalizada</string>

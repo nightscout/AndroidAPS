@@ -55,7 +55,7 @@ class UserEntryTransactionTest {
     private fun createUserEntry(action: String): UserEntry = UserEntry(
         timestamp = System.currentTimeMillis(),
         action = UserEntry.Action.BOLUS,
-        source = UserEntry.Sources.Unknown,
+        source = "Unknown",
         note = action,
         values = emptyList()
     )

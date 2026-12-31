@@ -180,6 +180,8 @@ class OmnipodDashUnconfirmedCommandTest : TestBaseWithProfile() {
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))
         whenever(sync.expectedPumpState()).thenAnswer { PumpSync.PumpState(expectedTemp, null, null, profile, "12345") }
         whenever(sync.syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())).thenAnswer { expectedTemp = null; true }
+        whenever(sync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(true)
+        whenever(state.deliveryStoppedAt).thenReturn(null)
         whenever(manager.stopTempBasal(any())).thenAnswer {
             podAnswer().onStart { steps += "command sent" }.onCompletion { if (it == null && podTakes) delivery = DeliveryStatus.BASAL_ACTIVE }
         }

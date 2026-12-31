@@ -1,6 +1,8 @@
 package app.aaps.plugins.source.libre2
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.PermissionGroup
@@ -26,6 +28,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
+
+/** The name of this source in the user log. */
+internal val Libre2LogSource = DriverLogSource("Libre2")
 
 /**
  * BG source that reads a FreeStyle Libre 2 / Libre 2 Plus sensor directly: NFC to start the
@@ -55,6 +60,8 @@ class Libre2SourcePlugin(
     ownPreferences = Libre2IntKey.entries,
     aapsLogger = aapsLogger, rh = rh, preferences = preferences, notificationManager = notificationManager
 ), CgmDriver {
+
+    override val logSources: List<LogSource> = listOf(Libre2LogSource)
 
     override val sourceGroup = BgSourceGroup.DIRECT
 

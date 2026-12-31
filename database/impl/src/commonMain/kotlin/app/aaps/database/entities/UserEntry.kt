@@ -20,7 +20,8 @@ data class UserEntry(
     override var timestamp: Long,
     override var utcOffset: Long = defaultUtcOffset(timestamp),
     var action: Action,
-    var source: Sources,
+    /** The name of the log source. The text is kept as it is, so an entry of a driver that this build does not have stays readable. */
+    var source: String,
     var note: String,
     var values: List<@JvmSuppressWildcards ValueWithUnit>
 ) : DBEntry, DBEntryWithTime {
@@ -131,102 +132,5 @@ data class UserEntry(
         REMOTE_CONFIG_CHANGED,
         UNKNOWN
         ;
-    }
-
-    enum class Sources {
-        TreatmentDialog,
-        InsulinDialog,
-        CarbDialog,
-        WizardDialog,
-        QuickWizard,
-        ExtendedBolusDialog,
-        TTDialog,
-        ProfileSwitchDialog,
-        LoopDialog,
-        TempBasalDialog,
-        CalibrationDialog,
-        ConcentrationDialog,
-        FillDialog,
-        SiteRotationDialog,
-        BgCheck,
-        SensorInsert,
-        BatteryChange,
-        Note,
-        Exercise,
-        Question,
-        Announcement,
-        SettingsExport,
-        Actions,            //From Actions plugin
-        Automation,         //From Automation plugin
-        Autotune,           //From Autotune plugin
-        BG,                 //From BG plugin => Add One Source per BG Source for Calibration or Sensor Change
-        Aidex,
-        Dexcom,
-        DexcomG7,
-        Eversense,
-        Glimp,
-        MM640g,
-        NSClientSource,
-        PocTech,
-        Tomato,
-        Glunovo,
-        Intelligo,
-        Xdrip,
-        Insulin,            //From Insulin plugin
-        LocalProfile,       //From LocalProfile plugin
-        Loop,               //From Loop plugin
-        Maintenance,        //From Maintenance plugin
-        NSClient,           //From NSClient plugin
-        NSProfile,          //From NSProfile plugin
-        Objectives,         //From Objectives plugin
-        Pump,               //To update with one Source per pump
-        Dana,               //Only one UserEntry in Common module Dana
-        DanaR,
-        DanaRC,
-        DanaRv2,
-        DanaRS,
-        DanaI,
-        DanaI2,
-        DiaconnG8,
-        Insight,
-        Combo,
-        Medtronic,
-        Omnipod,            //No entry currently
-        OmnipodEros,
-        OmnipodDash,        //No entry currently
-        Omnipod5,
-        EOPatch2,
-        Equil,
-        Medtrum,
-        MDI,
-        VirtualPump,
-        Random,
-        SMS,                //From SMS plugin
-        Treatments,         //From Treatments plugin
-        Wear,               //From Wear plugin
-        Food,               //From Food plugin
-        ConfigBuilder,      //From ConfigBuilder Plugin
-        Overview,           //From OverViewPlugin
-        Ottai,              //From Ottai plugin
-        SyaiTag,            //From Syai Tag plugin
-        SiBionic,
-        Sino,
-        Instara,            // From Instara plugin
-        NotificationReader,
-        Scene,              //From Scene activation
-        Stats,              //From Stat Activity
-        Aaps,               // MainApp
-        BgFragment,
-        Garmin,
-        Database,           //for PersistenceLayer
-
-        Carelevo,
-        Unknown,            //if necessary
-        ;
-
-        companion object {
-
-            fun fromString(source: String?) = entries.firstOrNull { it.name == source } ?: Unknown
-        }
     }
 }

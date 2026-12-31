@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.ClientRole
@@ -16,6 +17,7 @@ import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector.Companion.P
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,11 @@ import kotlinx.coroutines.launch
  * skip — master hasn't republished yet. The next doc with our clientId arrives and dismisses
  * any noise that snuck through.
  *
+ * **The master moved to another phone:** the new one signs its docs with a key of its own, so [MasterDocVerifier] refuses
+ * them and no roster of it gets here. A refused doc is no proof (any client token may write one), so this phone asks its
+ * master with a ping ([ClientControlRoundTrip.masterAnswers]). No answer means the same notification. It does not change
+ * [authorized]: a forged doc must not be able to lock the controls.
+ *
  * **Coverage gap by design:** an uninstalled / dead master never republishes, so this detector
  * cannot signal that case. A liveness mechanism would be needed; deferred per Phase-2 scope.
  */
@@ -54,6 +61,10 @@ class OrphanDetector(
     private val rh: TextResolver,
     private val config: Config,
     private val aapsLogger: AAPSLogger,
+    masterDocVerifier: MasterDocVerifier,
+    // Deferred: the round trip reaches the plugin, which owns this.
+    private val roundTrip: () -> ClientControlRoundTrip,
+    private val dateUtil: DateUtil,
     // Plain CoroutineScope, the same object as @ApplicationScope:
     // AppCoroutineBindings.unqualifiedAppScope provides the same scope unqualified.
     private val appScope: CoroutineScope
@@ -70,6 +81,15 @@ class OrphanDetector(
             // Reset only on a (re-)pair (non-empty clientId). Unpair writes an EMPTY clientId — don't
             // optimistically mark an unpaired device authorized (it's only masked today by the paired term).
             preferences.observe(StringNonKey.NsClientControlClientId).drop(1).collect { if (it.isNotEmpty()) _authorized.value = true }
+        }
+        // One question at a time: docs refused while it waits for the answer lead to one more, not to one each.
+        if (config.AAPSCLIENT) appScope.launch {
+            masterDocVerifier.notFromTheMaster.collect {
+                runCatching { askTheMaster() }.onFailure { e ->
+                    if (e is CancellationException) throw e
+                    aapsLogger.error(LTag.NSCLIENT, "ClientControl: asking the master failed: ${e.message}", e)
+                }
+            }
         }
     }
 
@@ -114,6 +134,15 @@ class OrphanDetector(
         }
         _authorized.value = false
         aapsLogger.warn(LTag.NSCLIENT, "ClientControl: clientId=${pairing.clientId} not in master's authorizedClients — orphan")
+        notificationManager.post(NotificationId.NSCLIENT_PAIRING_ORPHAN, SyncStrings.clientcontrol_orphan_notification)
+    }
+
+    private suspend fun askTheMaster() {
+        if (pairingRepository.currentPairing() == null) return
+        // Just paired, maybe with the new master: its key comes with the first pong, and its roster follows.
+        if (dateUtil.now() < preferences.get(LongNonKey.NsClientControlPairedAt) + POST_PAIRING_GRACE_MS) return
+        if (roundTrip().masterAnswers() != false) return
+        aapsLogger.warn(LTag.NSCLIENT, "ClientControl: a settings doc is not from the known master, and that master does not answer")
         notificationManager.post(NotificationId.NSCLIENT_PAIRING_ORPHAN, SyncStrings.clientcontrol_orphan_notification)
     }
 

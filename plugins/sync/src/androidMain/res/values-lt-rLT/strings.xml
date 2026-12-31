@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Šio susiejimo galiojimas baigėsi. Pagrindiniame įrenginyje sugeneruokite naują PIN.</string>
     <string name="pair_with_master_error_network">Nepavyksta pasiekti Nightscout. Patikrinkite ryšį ir bandykite dar kartą.</string>
     <string name="pair_with_master_error_secret_store">Nepavyko išsaugoti susiejimo rakto, todėl susiejimas atšauktas. Niekas nepakeista. Bandykite dar kartą. Jei klaida kartosis, paleiskite programėlę iš naujo.</string>
+    <string name="pair_with_master_error_token">Nightscout nepriima šio telefono prieigos rakto arba raktas leidžia tik skaityti. PIN to neištaisys. Pagrindiniame įrenginyje pridėkite šį telefoną naudodami QR kodą ir nuskaitykite jį čia arba NSClient nustatymuose įveskite veikiantį prieigos raktą.</string>
     <string name="pair_with_master_retry">Bandyti dar kartą</string>
     <string name="pair_with_master_already_paired_title">Jau susieta</string>
     <string name="pair_with_master_already_paired_master">Šiuo metu susieta su pagrindiniu įrenginiu %1$s. Norėdami įvesti naują PIN, pirmiausia atsiekite.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS dabar naudoja Nightscout naujai. Šis telefonas tik įkelia duomenis į Nightscout. Jis nebepriima terapijos įrašų, laikinų tikslų ar profilio keitimų, įvestų Nightscout arba kitose programėlėse. Norėdami atlikti pakeitimus iš kito telefono, naudokite AAPSClient su kliento valdymu (NSClient nustatymai → Nuotolinis valdymas → Leisti valdyti iš kliento). Pilna sinchronizacija ima tik tuos duomenis, kuriuos įrašė AAPS.</string>
     <string name="nsclient_sync_changed_client">AAPS dabar naudoja Nightscout naujai. Šioje programėlėje atlikti pakeitimai pagrindinį įrenginį pasiekia tik per kliento valdymą. Susiekite šį telefoną su pagrindiniu įrenginiu (Valdymas → Susieti su pagrindiniu įrenginiu) ir pagrindiniame įrenginyje įjunkite „Leisti valdyti iš kliento“.</string>
     <string name="clientcontrol_orphan_notification">Pagrindinis AAPS įrenginys šio įrenginio nebeatpažįsta. Atverkite Valdymas → Susieti su pagrindiniu įrenginiu ir susiekite iš naujo.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout nepriima šio telefono prieigos rakto arba raktas leidžia tik skaityti. Pagrindiniame įrenginyje vėl pridėkite šį telefoną naudodami QR kodą. Čia atverkite Valdymas → Susieti su pagrindiniu įrenginiu, atsiekite telefoną, jei jis dar susietas, ir nuskaitykite kodą. Arba NSClient nustatymuose įveskite veikiantį prieigos raktą.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Minimali gliukozės reikšmė nepatenka į leistiną intervalą!</string>
     <string name="wear_action_tempt_max_bg_error">Maksimali gliukozės reikšmė nepatenka į leistiną intervalą!</string>
     <string name="wear_action_tempt_range_error">Netinkamas diapazonas: apatinis riba (%1$s) negali būti didesnė už viršutinę ribą (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Šio laikino tikslo ruošinio telefone nebėra.</string>
     <string name="wear_wizard_settings_summary">Skaičiavimai, įtraukiami į rezultatą:</string>
     <string name="wear_general_settings">Bendrieji nustatymai</string>
     <string name="wear_custom_watchface_settings">Pasirinktinių ciferblatų nustatymai</string>

@@ -2,7 +2,10 @@ package app.aaps.wear.watchdirect
 
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.interfaces.overview.InsulinDirection
+import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -185,6 +188,25 @@ class WatchDirectReadingsTest {
         assertThat(blank.tempTarget).isEqualTo("5.5")
         assertThat(blank.reservoirString).isEqualTo("50U")
         assertThat(blank.battery).isEqualTo("80")
+    }
+
+    @Test
+    fun `the insulin now line of the overview face goes with the old phone values`() {
+        val status = EventData.Status(
+            dataset = 0, externalStatus = "ok", iobSum = "1.20", iobDetail = "(1.0|0.2)", cob = "12g", currentBasal = "0.80U/h",
+            battery = "80", rigBattery = "60%", openApsStatus = now - 20 * 60_000L, bgi = "-0.5", batteryLevel = 1,
+            tempTarget = "5.5", tempTargetLevel = 0, reservoirString = "50U", reservoir = 50.0, reservoirLevel = 0,
+            loopMode = LoopStatusData.LoopMode.CLOSED, smbState = SmbState.ON,
+            insulinDirection = InsulinDirection.MORE, insulinRateText = "150%", insulinSmbText = "0.40 U"
+        )
+        val blank = WatchDirectReadings.withoutOldPhoneValues(status)
+        // The temp basal and the SMB of the last loop run are over long before the phone is back.
+        assertThat(blank.insulinRateText).isEmpty()
+        assertThat(blank.insulinSmbText).isEmpty()
+        assertThat(blank.insulinDirection).isEqualTo(InsulinDirection.NONE)
+        // Kept on purpose: the running mode and the SMB mark of the BG circle.
+        assertThat(blank.loopMode).isEqualTo(LoopStatusData.LoopMode.CLOSED)
+        assertThat(blank.smbState).isEqualTo(SmbState.ON)
     }
 
     @Test

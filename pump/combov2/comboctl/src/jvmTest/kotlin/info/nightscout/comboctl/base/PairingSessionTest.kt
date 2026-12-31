@@ -9,8 +9,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Collections
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class PairingSessionTest : TestBase() {
@@ -156,8 +160,26 @@ class PairingSessionTest : TestBase() {
         }
     }
 
+    private val oldLogThreshold = Logger.threshold
+    private val oldLogBackend = Logger.backend
+
+    @AfterTest
+    fun restoreLogger() {
+        Logger.threshold = oldLogThreshold
+        Logger.backend = oldLogBackend
+    }
+
     @Test
     fun verifyPairingProcess() {
+        // Users share their logs, so also the longest log must not have the PIN or a key.
+        val log = Collections.synchronizedList(mutableListOf<String>())
+        Logger.threshold = LogLevel.VERBOSE
+        Logger.backend = object : LoggerBackend {
+            override fun log(tag: String, level: LogLevel, throwable: Throwable?, message: String?) {
+                log.add("$message $throwable")
+            }
+        }
+
         // Test the pairing coroutine by feeding in data that was recorded from
         // pairing an actual Combo with Ruffy (using an nVidia SHIELD Tablet as
         // client). Check that the outgoing packets match those that Ruffy sent
@@ -461,7 +483,8 @@ class PairingSessionTest : TestBase() {
 
         val testIO = PairingTestComboIO(expectedTestSequence)
         val testPumpStateStore = TestPumpStateStore()
-        val testBluetoothDevice = TestBluetoothDevice(testIO)
+        // A phone that connects only in the second mode (#5496).
+        val testBluetoothDevice = TestBluetoothDevice(testIO).apply { workingMode = ConnectionMode.AUTHENTICATED }
         val pumpIO = PumpIO(testPumpStateStore, testBluetoothDevice, onNewDisplayFrame = {}, onPacketReceiverException = {})
 
         runBlockingWithWatchdog(40000) {
@@ -473,5 +496,25 @@ class PairingSessionTest : TestBase() {
 
         if (testIO.testErrorOccurred)
             fail("Failure in background coroutine")
+
+        // The mode that worked is stored for the next connections.
+        assertEquals(listOf(listOf(ConnectionMode.INSECURE, ConnectionMode.AUTHENTICATED)), testBluetoothDevice.requestedModes)
+        assertEquals(ConnectionMode.AUTHENTICATED, testPumpStateStore.getConnectionMode(testBluetoothDevice.address))
+
+        val logText = log.toList().joinToString("\n").lowercase()
+        val keyResponse = expectedTestSequence.first { it.packet.command == TransportLayer.Command.KEY_RESPONSE }.packet
+        val idResponse = expectedTestSequence.first { it.packet.command == TransportLayer.Command.ID_RESPONSE }.packet
+        val pumpData = testPumpStateStore.getInvariantPumpData(testBluetoothDevice.address)
+        val secrets = mapOf(
+            "PIN" to testPIN.toString(),
+            "key made from the PIN" to Cipher(generateWeakKeyFromPIN(testPIN)).toString(),
+            "encrypted keys" to keyResponse.payload.toHexString(),
+            "client-pump key" to pumpData.clientPumpCipher.toString(),
+            "pump-client key" to pumpData.pumpClientCipher.toString()
+        )
+        // The other packets are in the log, so the search below looks at the right text.
+        assertTrue(idResponse.payload.toHexString().lowercase() in logText)
+        assertTrue(TransportLayer.Command.KEY_RESPONSE.name.lowercase() in logText)
+        secrets.forEach { (name, secret) -> assertFalse(secret.lowercase() in logText, "The log has the $name") }
     }
 }

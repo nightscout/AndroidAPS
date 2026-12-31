@@ -45,8 +45,12 @@ class CentralBleDeviceManager(
         // Null where the system pairs by itself.
         val bonding = central.bonding ?: return
         val device = DeviceId(podAddress)
-        val result = runBlocking {
-            if (bonding.bondState(device).first() == BondState.NONE) null else bonding.removeBond(device)
+        val result = try {
+            runBlocking { if (bonding.bondState(device).first() == BondState.NONE) null else bonding.removeBond(device) }
+        } catch (e: BleException) {
+            // An address from another phone, for example. This phone has no bond with it.
+            aapsLogger.debug(LTag.PUMPBTCOMM, "No bond to remove: ${e.failure}")
+            null
         } ?: return
         aapsLogger.debug(LTag.PUMPBTCOMM, "Remove bond resulted $result")
     }

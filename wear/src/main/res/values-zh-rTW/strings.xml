@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">已請求場景</string>
     <string name="scene_end">結束</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">跳過</string>
-    <string name="action_treatment_confirmation">已請求治療</string>
-    <string name="action_bolus_confirmation">已請求注射</string>
-    <string name="action_wizard_confirmation">已請求計算</string>
-    <string name="action_fill_confirmation">已請求填充</string>
-    <string name="action_ecarb_confirmation">已請求碳水化合物</string>
-    <string name="action_profile_switch_confirmation">已請求設定檔切換</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">目標 [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">低值 [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">高 [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">活動</string>
     <string name="temp_target_manual">手動操作</string>
     <string name="temp_target_cancel">取消</string>
+    <string name="temp_target_custom">自訂臨時目標</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">預設</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">目標：%1$s %2$s</string>
     <string name="tile_none">無</string>
     <string name="tile_no_config">無可用配置</string>
     <string name="wear_control_not_enabled">Wear控制已停用</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">已送出</string>
     <string name="contacting_master">正在聯絡主控端…</string>
+    <string name="waiting_for_phone">正在等待手機…</string>
     <string name="contacting_master_unknown">狀態未知 — 請檢查智慧型手機</string>
+    <string name="phone_no_answer">手機沒有回應。未執行任何操作。請檢查與手機的連線。</string>
+    <string name="phone_send_failed_request">未連線到手機。未執行任何操作。</string>
+    <string name="phone_send_failed_confirm">未傳送到手機。重試之前請先檢查手機。</string>
     <string name="tile_settings">資訊方塊設定</string>
     <string name="loop_status_error">狀態載入失敗</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

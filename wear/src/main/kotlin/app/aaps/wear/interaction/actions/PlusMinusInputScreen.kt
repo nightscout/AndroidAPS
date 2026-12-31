@@ -4,14 +4,16 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -19,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +35,7 @@ import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.AnchorType
 import androidx.wear.compose.foundation.CurvedLayout
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.curvedText
 import app.aaps.core.data.format.NumberFormat
@@ -76,6 +81,15 @@ internal val ScenePurple            = Color(0xFFCE93D8)
 
 private val ButtonBg = Color.White.copy(alpha = 0.15f)
 
+/** The smallest size of a label between the − and + buttons, for a line that is too wide at its usual size. */
+private val MIN_LABEL_FONT_SIZE = 10.sp
+
+/** The smallest size of the value between the − and + buttons, for a value that is too wide at its usual size. */
+private val MIN_VALUE_FONT_SIZE = 14.sp
+
+/** The room between the edge of the screen and the − and + button of a page with two buttons. */
+private val SIMPLE_BUTTON_INSET = 2.dp
+
 // Button offsets derived from constraint circle: 70dp radius at 35° from vertical
 // x = 70 * sin(35°) ≈ 40dp,  y = 70 * cos(35°) ≈ 57dp
 private val BtnH = 40.dp
@@ -112,10 +126,18 @@ internal fun PlusMinusInputScreen(
     title: String? = null,
     /** Drawn under the label, for a small control that belongs to the value, such as a switch. */
     footer: (@Composable () -> Unit)? = null,
+    /**
+     * For a value that the caller steps by its own rule. When it is set, a step does not change [value] by a step
+     * value: the page calls this with the direction, 1 or -1, and shows [displayText]. It returns false when the
+     * value did not move.
+     */
+    onStepDirection: ((direction: Int) -> Boolean)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
     var accumulatedScroll by remember { mutableFloatStateOf(0f) }
+    // A button keeps the step function of an earlier composition, so it must find the newest callback
+    val currentOnStepDirection = rememberUpdatedState(onStepDirection)
 
     // Internal mutable state — updated immediately on every step so that
     // the captured step() function always sees the current value regardless
@@ -134,6 +156,10 @@ internal fun PlusMinusInputScreen(
     }
 
     fun step(delta: Double) {
+        currentOnStepDirection.value?.let { stepByCaller ->
+            if (stepByCaller(if (delta > 0) 1 else -1)) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            return
+        }
         val v = currentValue.value
         val newValue = (round((v + delta) * roundingFactor) / roundingFactor).coerceIn(valueRange)
         if (newValue != v) {
@@ -145,11 +171,14 @@ internal fun PlusMinusInputScreen(
 
     val displayValue = displayText ?: if (currentValue.value == 0.0 && !allowZero) "" else format.format(currentValue.value)
     val valueFontSize = if (displayText != null) 32.sp else 40.sp
+    // Between the − and + buttons the label is two short lines, and its longest line sets the size. By its full
+    // length the size changed with the value: "49 min / remaining" was large and "1 h 4 min / remaining" small.
+    val labelLength = if (simpleMode) label.lines().maxOf { it.length } else label.length
     val labelFontSize = when {
-        label.length <= 16 -> 20.sp
-        label.length <= 22 -> 16.sp
-        label.length <= 28 -> 13.sp
-        else               -> 11.sp
+        labelLength <= 16 -> 20.sp
+        labelLength <= 22 -> 16.sp
+        labelLength <= 28 -> 13.sp
+        else              -> 11.sp
     }
 
     Box(
@@ -187,25 +216,34 @@ internal fun PlusMinusInputScreen(
             }
         }
         if (simpleMode) {
+            // The two buttons have a fixed place at the two sides, and the text has all the room between them.
+            // Before, the free room was divided around the three: a wide text pushed the + button off the screen,
+            // and the buttons moved each time the text changed its width.
             Row(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = SIMPLE_BUTTON_INSET),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 StepButton(step = stepValues[0], isIncrement = false, onStep = ::step, enabled = enabled)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    // One line that gets smaller when it is too wide for the room between the buttons. A value
+                    // can be a translated word ("None" is "Ei mitään" in Finnish): with a line break only its
+                    // first part showed.
+                    BasicText(
                         text = displayValue,
-                        color = valueColor,
-                        fontSize = valueFontSize,
-                        fontWeight = FontWeight.Bold,
+                        style = LocalTextStyle.current.merge(TextStyle(color = valueColor, fontSize = valueFontSize, fontWeight = FontWeight.Bold)),
+                        softWrap = false,
                         maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = MIN_VALUE_FONT_SIZE, maxFontSize = valueFontSize, stepSize = 1.sp),
                     )
-                    Text(
+                    // The label keeps its own lines (`\n` in the string) and gets smaller when a line is too
+                    // wide for the room between the buttons. It must not wrap: one long word would break.
+                    BasicText(
                         text = label,
-                        color = WearSecondaryText,
-                        fontSize = labelFontSize,
-                        textAlign = TextAlign.Center,
+                        style = LocalTextStyle.current.merge(TextStyle(color = WearSecondaryText, fontSize = labelFontSize, textAlign = TextAlign.Center)),
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(minFontSize = MIN_LABEL_FONT_SIZE, maxFontSize = labelFontSize, stepSize = 1.sp),
                     )
                     if (hint != null) {
                         Text(
@@ -378,6 +416,9 @@ internal fun LoopStatusData.LoopMode.toTextColor(): Color = when (this) {
     LoopStatusData.LoopMode.SUPERBOLUS     -> LoopSuperbolusColor
     LoopStatusData.LoopMode.UNKNOWN        -> LoopUnknownColor
 }
+
+/** The name of the glucose unit the phone uses, as the watch shows it after a value. */
+internal fun glucoseUnitLabel(isMgdl: Boolean): String = if (isMgdl) "mg/dL" else "mmol/L"
 
 @Composable
 internal fun formatDurationMinutes(totalMinutes: Int): String = formatDurationMinutes(LocalContext.current, totalMinutes)

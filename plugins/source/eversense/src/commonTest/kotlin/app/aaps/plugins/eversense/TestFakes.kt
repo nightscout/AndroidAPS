@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlin.time.Duration
 
@@ -150,7 +151,14 @@ internal class FakeBleCentral : BleCentral {
     /** What a scan finds, before the scan's filter */
     val advertisements = mutableListOf<Advertisement>()
 
-    override fun scan(filter: ScanFilter): Flow<Advertisement> = advertisements.filter(filter::matches).asFlow()
+    /** What a scan gives, before the scan's filter: by default [advertisements], and then it ends. */
+    var scanned: () -> Flow<Advertisement> = { advertisements.asFlow() }
+    var scans = 0
+
+    override fun scan(filter: ScanFilter): Flow<Advertisement> {
+        scans++
+        return scanned().filter(filter::matches)
+    }
 
     override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> {
         connects += options

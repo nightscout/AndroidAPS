@@ -34,6 +34,15 @@ interface CommandExecutionPlatform {
     fun hasBluetoothPermission(): Boolean
 
     /**
+     * Whether the phone's Bluetooth is switched off, so no pump can be reached. False while the state is not known yet,
+     * and where there is no Bluetooth to switch on.
+     */
+    fun isBluetoothOff(): Boolean
+
+    /** Whether AAPS can switch Bluetooth on by itself, without the user. Then the Bluetooth watchdog does that. */
+    val canSwitchBluetoothOn: Boolean
+
+    /**
      * Whether this platform can turn the Bluetooth radio off and on again - the "BT watchdog" that
      * recovers a wedged adapter after a connection timeout.
      *

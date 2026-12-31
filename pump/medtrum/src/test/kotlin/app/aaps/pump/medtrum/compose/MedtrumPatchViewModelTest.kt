@@ -2,7 +2,6 @@ package app.aaps.pump.medtrum.compose
 
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -21,6 +20,7 @@ import app.aaps.core.interfaces.rx.events.EventProfileChangeRequested
 import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.medtrum.MedtrumLogSource
 import app.aaps.pump.medtrum.MedtrumPlugin
 import app.aaps.pump.medtrum.MedtrumPump
 import app.aaps.pump.medtrum.R
@@ -239,13 +239,13 @@ internal class MedtrumPatchViewModelTest {
     @Test
     fun anotherInsulin_isSwitchedBeforeThePrime() = runBlocking<Unit> {
         onTheInsulinStep(active = fiasp)
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, Sources.Medtrum)).thenReturn(true)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, MedtrumLogSource)).thenReturn(true)
         sut.selectInsulin(lyumjev)
 
         sut.advanceFromInsulin()
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(lyumjev, Sources.Medtrum) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(lyumjev, MedtrumLogSource) }
         assertThat(sut.patchStep.value).isEqualTo(PatchStep.PRIME)
     }
 
@@ -267,7 +267,7 @@ internal class MedtrumPatchViewModelTest {
         onTheInsulinStep(active = fiasp)
         whenever(profileFunction.insulinSwitchRefusal(lyumjev)).thenReturn(null)
         // A mocked suspend Boolean answers null, so the refusal is stubbed.
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, Sources.Medtrum)).thenReturn(false)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(lyumjev, MedtrumLogSource)).thenReturn(false)
         sut.selectInsulin(lyumjev)
 
         sut.advanceFromInsulin()

@@ -4,7 +4,7 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.PS
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.ValueWithUnit
 import kotlinx.coroutines.flow.StateFlow
 
@@ -99,7 +99,7 @@ interface ProfileFunction {
      */
     suspend fun createProfileSwitch(
         profileStore: ProfileStore, profileName: String, durationInMinutes: Int, percentage: Int, timeShiftInHours: Int, timestamp: Long,
-        action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>, iCfg: ICfg
+        action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>, iCfg: ICfg
     ): PS?
 
     /**
@@ -118,7 +118,7 @@ interface ProfileFunction {
      */
     suspend fun createProfileSwitch(
         durationInMinutes: Int, percentage: Int, timeShiftInHours: Int,
-        action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>, timestamp: Long = 0L
+        action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>, timestamp: Long = 0L
     ): PS?
 
     /**
@@ -154,7 +154,7 @@ interface ProfileFunction {
      * @param source Source for UserEntry logging
      * @return true if the switches were written
      */
-    suspend fun createProfileSwitchWithNewInsulin(iCfg: ICfg, source: Sources): Boolean
+    suspend fun createProfileSwitchWithNewInsulin(iCfg: ICfg, source: LogSource): Boolean
 
     /**
      * Write a new switch with the profile of [original]: its own basal, ISF, IC and targets, its percentage and
@@ -166,7 +166,7 @@ interface ProfileFunction {
      */
     suspend fun createProfileSwitchLike(
         original: PS, timestamp: Long, duration: Long, iCfg: ICfg,
-        action: Action, source: Sources, note: String? = null, listValues: List<ValueWithUnit>
+        action: Action, source: LogSource, note: String? = null, listValues: List<ValueWithUnit>
     ): PS?
 
     /** The same as [profileSwitchRefusal], for the switch [createProfileSwitchLike] would write. */

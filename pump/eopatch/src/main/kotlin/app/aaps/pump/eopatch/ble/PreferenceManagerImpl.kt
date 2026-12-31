@@ -2,7 +2,6 @@ package app.aaps.pump.eopatch.ble
 
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.eopatch.GsonHelper
 import app.aaps.pump.eopatch.code.PatchLifecycle
@@ -26,15 +25,14 @@ import io.reactivex.rxjava3.core.Observable
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
-class PreferenceManagerImpl() : PreferenceManager {
-
-    @Inject lateinit var preferences: Preferences
-    @Inject lateinit var rxBus: RxBus
-    @Inject lateinit var aapsLogger: AAPSLogger
-    @Inject lateinit var patchConfig: PatchConfig
-    @Inject lateinit var normalBasalMgr: NormalBasalManager
-    @Inject lateinit var tempBasalManager: TempBasalManager
-    @Inject lateinit var mAlarms: Alarms
+class PreferenceManagerImpl(
+    private val preferences: Preferences,
+    private val aapsLogger: AAPSLogger,
+    private val patchConfig: PatchConfig,
+    private val normalBasalMgr: NormalBasalManager,
+    private val tempBasalManager: TempBasalManager,
+    private val mAlarms: Alarms
+) : PreferenceManager {
 
     override var patchState = PatchState()
     override var bolusCurrent = BolusCurrent()

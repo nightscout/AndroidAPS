@@ -54,7 +54,7 @@ enum class NotificationId(
     UNSUPPORTED_ACTION_IN_PUMP(NORMAL, PUMP),
     WRONG_PUMP_DATA(NORMAL, PUMP),
     PUMP_SUSPENDED(NORMAL, PUMP),
-    BLUETOOTH_NOT_ENABLED(INFO, PUMP),
+    BLUETOOTH_NOT_ENABLED(IMPORTANT, PUMP),
     PATCH_NOT_ACTIVE(NORMAL, PUMP),
     PUMP_SETTINGS_FAILED(NORMAL, PUMP),
 
@@ -67,8 +67,11 @@ enum class NotificationId(
     BASAL_VALUE_BELOW_MINIMUM(NORMAL, PUMP),
 
     // Pump — Combo
-    COMBO_PUMP_ALARM(URGENT, PUMP),
-    COMBO_UNKNOWN_TBR(LOW, PUMP),
+    COMBO_CONNECTION_ERROR(URGENT, PUMP),
+
+    // The Combo cannot be reached, and another app may keep the phone's Bluetooth busy (#5767). Only a hint:
+    // the alarm for a pump that cannot be reached is a separate one.
+    COMBO_BLUETOOTH_BUSY(NORMAL, PUMP),
 
     // Pump — Medtronic
     MEDTRONIC_PUMP_ALARM(URGENT, PUMP),
@@ -125,6 +128,7 @@ enum class NotificationId(
     // Sync — Nightscout
     OLD_NS(IMPORTANT, SYNC),
     NSCLIENT_VERSION_DOES_NOT_MATCH(NORMAL, SYNC),
+    NSCLIENT_NO_WRITE_PERMISSION(NORMAL, SYNC),
     NSCLIENT_PAIRING_ORPHAN(NORMAL, SYNC),
     // Once, after the update that made a master upload only: see SyncChangeNotice
     NSCLIENT_SYNC_CHANGED(NORMAL, SYNC),
@@ -190,8 +194,8 @@ enum class NotificationId(
     // something else. Same reasons for allowMultiple.
     PLUGIN_WORK_FAILED(URGENT, SYSTEM, allowMultiple = true),
 
-    // The Combo reported an error, so the driver does not connect until the user has handled it. Its own
-    // id, so that this hint does not replace the card that names the error (COMBO_PUMP_ALARM) (#5263).
+    // The Combo reported an error, so the driver does not connect until the user has handled it. The
+    // error itself is an alert (#5263).
     COMBO_PUMP_ERROR_LOCKOUT(NORMAL, PUMP),
 
     // A scene ended, but its profile switch could not be undone, so the scene's percentage is still in force.
@@ -203,10 +207,6 @@ enum class NotificationId(
     // they would never reach the master, and the watch cannot show why.
     GARMIN_NOT_ON_CLIENT(NORMAL, SYNC),
 
-    // The Combo gave the bolus, but its history also had boluses that AAPS did not know about. Its own id,
-    // so that it does not replace the low reservoir warning of the same bolus on COMBO_PUMP_ALARM (#5379).
-    COMBO_UNKNOWN_BOLUS(URGENT, PUMP),
-
     // Desktop only: no OS key store was found (Linux without a keyring), so the keys that protect the settings
     // and the pairing secrets are plain files next to the data. IMPORTANT, not URGENT: nothing is wrong with
     // therapy, but a copy of the folder gives everything away, and the user can fix it.
@@ -216,6 +216,11 @@ enum class NotificationId(
     // pump and the queue fails them (#5440). It removes itself once the permission is back. IMPORTANT, not URGENT:
     // a bolus that fails because of it raises its own alarm.
     BLUETOOTH_PERMISSION_MISSING(IMPORTANT, PUMP),
+
+    // The settings file cannot be written, so settings and pump data are in memory only, and a restart goes back
+    // to the old ones (#5828). It removes itself once a save works. IMPORTANT, not URGENT: AAPS and the pump work
+    // until then.
+    SETTINGS_NOT_SAVED(IMPORTANT, SYSTEM),
 
     // Every alert raised through Alerts (a pump's, a CGM's, the app's own), one card each. The level is set per alert
     // from its severity.

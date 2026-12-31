@@ -165,4 +165,10 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         assertThat(result.bolusDelivered).isWithin(1e-9).of(0.2)
         verifyBlocking(persistenceLayer, never()) { insertOrUpdateBolus(any(), any(), any(), anyOrNull()) }
     }
+
+    /** It was 0 U until the plugin had started, and the automation "reservoir below" ran (#5768). */
+    @Test
+    fun `the reservoir has its fixed level before the plugin has started`() {
+        assertThat(virtualPumpPlugin.reservoirLevel.value.cU).isEqualTo(50.0)
+    }
 }

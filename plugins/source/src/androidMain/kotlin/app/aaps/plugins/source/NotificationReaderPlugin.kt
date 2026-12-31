@@ -1,6 +1,8 @@
 package app.aaps.plugins.source
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -28,6 +30,9 @@ import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 
+/** The name of this source in the user log. */
+internal val NotificationReaderLogSource = DriverLogSource("NotificationReader")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(530)
 @SingleIn(AppScope::class)
@@ -54,6 +59,8 @@ class NotificationReaderPlugin(
     ownPreferences = emptyList(),
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(NotificationReaderLogSource)
 
     @Volatile private var cachedConfig: Pair<CgmApps, PackageConfig>? = null
 

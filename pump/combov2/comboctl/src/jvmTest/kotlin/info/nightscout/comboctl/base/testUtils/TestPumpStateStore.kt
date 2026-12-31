@@ -1,6 +1,7 @@
 package info.nightscout.comboctl.base.testUtils
 
 import info.nightscout.comboctl.base.BluetoothAddress
+import info.nightscout.comboctl.base.ConnectionMode
 import info.nightscout.comboctl.base.CurrentTbrState
 import info.nightscout.comboctl.base.InvariantPumpData
 import info.nightscout.comboctl.base.NUM_NONCE_BYTES
@@ -15,7 +16,8 @@ class TestPumpStateStore : PumpStateStore {
         val invariantPumpData: InvariantPumpData,
         var currentTxNonce: Nonce,
         var currentUtcOffset: UtcOffset,
-        var currentTbrState: CurrentTbrState
+        var currentTbrState: CurrentTbrState,
+        var connectionMode: ConnectionMode = ConnectionMode.INSECURE
     )
 
     var states = mutableMapOf<BluetoothAddress, Entry>()
@@ -86,5 +88,17 @@ class TestPumpStateStore : PumpStateStore {
         if (!states.contains(pumpAddress))
             throw PumpStateDoesNotExistException(pumpAddress)
         states[pumpAddress]!!.currentTbrState = currentTbrState
+    }
+
+    override fun getConnectionMode(pumpAddress: BluetoothAddress): ConnectionMode {
+        if (!states.contains(pumpAddress))
+            throw PumpStateDoesNotExistException(pumpAddress)
+        return states[pumpAddress]!!.connectionMode
+    }
+
+    override fun setConnectionMode(pumpAddress: BluetoothAddress, connectionMode: ConnectionMode) {
+        if (!states.contains(pumpAddress))
+            throw PumpStateDoesNotExistException(pumpAddress)
+        states[pumpAddress]!!.connectionMode = connectionMode
     }
 }

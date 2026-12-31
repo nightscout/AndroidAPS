@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Este pareamento expirou. Gere um novo PIN no dispositivo principal.</string>
     <string name="pair_with_master_error_network">Não foi possível acessar o Nightscout. Verifique a conexão e tente novamente.</string>
     <string name="pair_with_master_error_secret_store">Não foi possível salvar o segredo de pareamento, então o pareamento foi cancelado. Nada foi alterado. Tente novamente e, se continuar falhando, reinicie o aplicativo.</string>
+    <string name="pair_with_master_error_token">O Nightscout não aceita o token deste telefone, ou o token só permite leitura. Um PIN não resolve isso. No dispositivo principal, adicione este telefone com um código QR e escaneie-o aqui, ou insira um token que funcione nas configurações do NSClient.</string>
     <string name="pair_with_master_retry">Tentar novamente</string>
     <string name="pair_with_master_already_paired_title">Já pareado</string>
     <string name="pair_with_master_already_paired_master">Atualmente pareado com o dispositivo principal %1$s. Desfaça o pareamento antes de inserir um novo PIN.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">O AAPS agora usa o Nightscout de uma nova forma. Este telefone apenas envia dados para o Nightscout. Ele não aceita mais tratamentos, alvos temporários nem mudanças de perfil inseridos no Nightscout ou por outros apps. Para fazer alterações a partir de outro telefone, use o AAPSClient com o controle do cliente (configurações do NSClient → Controle remoto → Permitir controle pelo cliente). A Sincronização completa recebe apenas os dados que o AAPS gravou.</string>
     <string name="nsclient_sync_changed_client">O AAPS agora usa o Nightscout de uma nova forma. As alterações feitas neste app chegam ao dispositivo principal apenas pelo controle do cliente. Pareie este telefone com o dispositivo principal (Gerenciar → Parear com o dispositivo principal) e ative Permitir controle pelo cliente no dispositivo principal.</string>
     <string name="clientcontrol_orphan_notification">O AAPS principal não reconhece mais este dispositivo. Abra a tela Gerenciar → Parear com o dispositivo principal para parear novamente.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">O Nightscout não aceita o token deste telefone, ou o token só permite leitura. No dispositivo principal, adicione este telefone novamente com um código QR. Aqui, abra a tela Gerenciar → Parear com o dispositivo principal, desfaça o pareamento se o telefone ainda estiver pareado e escaneie o código. Ou insira um token que funcione nas configurações do NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Glicemia mínima fora do alvo!</string>
     <string name="wear_action_tempt_max_bg_error">Glicemia máxima fora do intervalo!</string>
     <string name="wear_action_tempt_range_error">Intervalo inválido: o alvo baixo (%1$s) não pode ser maior que o alvo alto (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Esta predefinição de alvo temporário não está mais no telefone.</string>
     <string name="wear_wizard_settings_summary">Resultado cálculos incluídos no Assistente:</string>
     <string name="wear_general_settings">Configurações gerais</string>
     <string name="wear_custom_watchface_settings">Configurações personalizadas de Watchface</string>

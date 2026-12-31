@@ -8,7 +8,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.scenes.SceneCardState
 import app.aaps.core.interfaces.scenes.SceneChange
+import app.aaps.core.interfaces.scenes.SceneValues
 import app.aaps.ui.compose.testing.AapsScreenFixture
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule

@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Ovo uparivanje je isteklo. Napravite novi PIN na glavnom uređaju.</string>
     <string name="pair_with_master_error_network">Nightscout nije dostupan. Provjerite vezu i pokušajte ponovno.</string>
     <string name="pair_with_master_error_secret_store">Tajni ključ za uparivanje nije bilo moguće spremiti, pa je uparivanje otkazano. Ništa nije promijenjeno. Pokušajte ponovno, a ako se greška ponavlja, ponovno pokrenite aplikaciju.</string>
+    <string name="pair_with_master_error_token">Nightscout ne prihvaća token ovog telefona ili token dopušta samo čitanje. PIN to ne može popraviti. Na glavnom uređaju dodajte ovaj telefon pomoću QR koda i skenirajte ga ovdje ili unesite ispravan token u postavkama NSClienta.</string>
     <string name="pair_with_master_retry">Pokušaj ponovno</string>
     <string name="pair_with_master_already_paired_title">Već upareno</string>
     <string name="pair_with_master_already_paired_master">Trenutno upareno s glavnim uređajem %1$s. Za unos novog PIN-a najprije raskinite uparivanje.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS sada koristi Nightscout na nov način. Ovaj telefon samo prenosi podatke u Nightscout. Više ne prihvaća tretmane, privremene ciljeve ni promjene profila koji su uneseni u Nightscoutu ili iz drugih aplikacija. Za promjene s drugog telefona koristite AAPSClient s upravljanjem s klijenta (postavke NSClienta → Daljinsko upravljanje → Dopusti upravljanje s klijenta). Potpuna sinkronizacija preuzima samo podatke koje je zapisao AAPS.</string>
     <string name="nsclient_sync_changed_client">AAPS sada koristi Nightscout na nov način. Promjene napravljene u ovoj aplikaciji dolaze do glavnog uređaja samo putem upravljanja s klijenta. Uparite ovaj telefon s glavnim uređajem (Upravljanje → Upari s glavnim uređajem) i na glavnom uređaju uključite Dopusti upravljanje s klijenta.</string>
     <string name="clientcontrol_orphan_notification">Glavni AAPS više ne prepoznaje ovaj uređaj. Za ponovno uparivanje otvorite izbornik Upravljanje → Upari s glavnim uređajem.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout ne prihvaća token ovog telefona ili token dopušta samo čitanje. Na glavnom uređaju ponovno dodajte ovaj telefon pomoću QR koda. Ovdje otvorite izbornik Upravljanje → Upari s glavnim uređajem, rasparite telefon ako je još uparen i skenirajte kod. Ili unesite ispravan token u postavkama NSClienta.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Min. GUK izvan raspona!</string>
     <string name="wear_action_tempt_max_bg_error">Maks. GUK izvan raspona!</string>
     <string name="wear_action_tempt_range_error">Nevažeći raspon: donji cilj (%1$s) ne može biti veći od gornjeg cilja (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Ovaj predložak privremenog cilja više nije na telefonu.</string>
     <string name="wear_wizard_settings_summary">Izračuni uključeni u rezultat kalkulatora:</string>
     <string name="wear_general_settings">Opće postavke</string>
     <string name="wear_custom_watchface_settings">Postavke prilagođenog Watchfacea</string>

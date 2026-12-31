@@ -9,6 +9,8 @@ import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
@@ -137,6 +139,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
+/** The name of this driver in the user log. */
+internal val OmnipodDashLogSource = DriverLogSource("OmnipodDash")
+
 @SingleIn(AppScope::class)
 @Inject
 class OmnipodDashPumpPlugin(
@@ -177,6 +182,8 @@ class OmnipodDashPumpPlugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ),
     Pump, OmnipodDash, OwnDatabasePlugin, PluginConstraints, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(OmnipodDashLogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 
@@ -241,40 +248,61 @@ class OmnipodDashPumpPlugin(
         if (e is CancellationException) currentCoroutineContext().ensureActive()
     }
 
-    private suspend fun createFakeTBRWhenNoActivePod() {
+    private suspend fun createFakeTBRWhenNoActivePod(stoppedAt: Long? = podStateManager.deliveryStoppedAt) {
         if (!podStateManager.isPodRunning) {
             val expectedState = pumpSync.expectedPumpState()
             val tbr = expectedState.temporaryBasal
             if (tbr == null || tbr.rate != 0.0) {
                 aapsLogger.info(LTag.PUMP, "createFakeTBRWhenNoActivePod")
-                pumpSync.syncTemporaryBasalWithPumpId(
-                    timestamp = currentTimeMillis(),
-                    rate = PumpRate(0.0),
-                    duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
-                    isAbsolute = true,
-                    type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
-                    pumpId = currentTimeMillis(), // we don't use this, just make sure it's unique
-                    pumpType = PumpType.OMNIPOD_DASH,
-                    pumpSerial = Constants.PUMP_SERIAL_FOR_FAKE_TBR // switching the serialNumber here would need a
-                    // call to connectNewPump. If we do that, then we will have a TBR started by the "n/a" pump and
-                    // cancelled by "4241". This did not work ok.
-                )
+                // Switching the serialNumber here would need a call to connectNewPump. If we do that, then we will have a
+                // TBR started by the "n/a" pump and cancelled by "4241". This did not work ok.
+                recordNoDelivery(Constants.PUMP_SERIAL_FOR_FAKE_TBR, stoppedAt)
             }
         }
     }
 
     /**
+     * Records a "no delivery" temp basal for the whole life of a pod.
+     *
+     * The record of a pod with a fault starts when the pod stopped. That can be long before AAPS sees the fault, and AAPS
+     * would count insulin that was not given. AAPS ends the temp basal that ran at that time itself.
+     */
+    private suspend fun recordNoDelivery(pumpSerial: String, stoppedAt: Long? = podStateManager.deliveryStoppedAt) {
+        val start = stoppedAt ?: currentTimeMillis()
+        aapsLogger.info(LTag.PUMP, "Recording no delivery, pod stopped at $stoppedAt")
+        val recorded = pumpSync.syncTemporaryBasalWithPumpId(
+            timestamp = start,
+            rate = PumpRate(0.0),
+            duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
+            isAbsolute = true,
+            type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
+            pumpId = start, // we don't use this, just make sure it's unique
+            pumpType = PumpType.OMNIPOD_DASH,
+            pumpSerial = pumpSerial
+        )
+        if (recorded) forgetStopTime()
+    }
+
+    /** The stop time is used once: see the KDoc of [OmnipodDashPodStateManager.deliveryStoppedAt]. */
+    private fun forgetStopTime() {
+        if (podStateManager.deliveryStoppedAt != null) podStateManager.deliveryStoppedAt = null
+    }
+
+    /**
      * Drops the pod from AAPS: after a deactivation, and when the user discards a pod that does not answer. A removed
-     * pod gives nothing, so the 0 U/h record starts now and not at the next check, up to a minute later. The bond of
-     * the pod goes too, before the reset clears the address it needs.
+     * pod gives nothing, so the 0 U/h record starts now and not at the next check, up to a minute later. When the pod had
+     * a fault that is not in a record yet, the record starts when the pod stopped. The bond of the pod goes too, before
+     * the reset clears the address it needs.
      */
     fun removePod() {
+        // Before the reset, which clears it.
+        val stoppedAt = podStateManager.deliveryStoppedAt
         omnipodManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
         pluginScope.launch {
             try {
-                createFakeTBRWhenNoActivePod()
+                createFakeTBRWhenNoActivePod(stoppedAt)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -450,16 +478,9 @@ class OmnipodDashPumpPlugin(
             // Only a running pump suspend record is enough. A 0 % temp basal of the loop is not: it would stay in the
             // history until its planned end, for a time when the pod had already stopped. As Omnipod 5 does.
             if (tbr == null || tbr.rate != 0.0 || tbr.type != PumpSync.TemporaryBasalType.PUMP_SUSPEND) {
-                pumpSync.syncTemporaryBasalWithPumpId(
-                    timestamp = currentTimeMillis(),
-                    rate = PumpRate(0.0),
-                    duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
-                    isAbsolute = true,
-                    type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
-                    pumpId = currentTimeMillis(), // we don't use this, just make sure it's unique
-                    pumpType = PumpType.OMNIPOD_DASH,
-                    pumpSerial = serialNumber()
-                )
+                recordNoDelivery(serialNumber())
+            } else {
+                forgetStopTime()
             }
             // Through the state manager, which stores it: after an app restart the bolus must not look as running.
             if (podStateManager.lastBolus?.deliveryComplete == false) podStateManager.markLastBolusComplete()?.run {
@@ -660,9 +681,9 @@ class OmnipodDashPumpPlugin(
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
 
         // Same staleness guard as deliverTreatment: refresh the reservoir from the current pod state so a freshly
-        // activated pod (whose _reservoirLevel may still be the 0.0 init) isn't wrongly skipped.
+        // activated pod (whose _reservoirLevel may still be the 0.0 of no pod) isn't wrongly skipped.
         syncPumpFlows()
-        val availableInsulin = reservoirLevel.value.cU
+        val availableInsulin = reservoirLevel.value?.cU ?: 0.0
         if (requestedInsulinAmount > availableInsulin) {
             aapsLogger.info(LTag.PUMP, "Basal correction skipped: not enough insulin in reservoir ($requestedInsulinAmount > $availableInsulin)")
             return pumpEnactResultProvider().success(false).enacted(false).comment("Not enough insulin in reservoir")
@@ -772,8 +793,9 @@ class OmnipodDashPumpPlugin(
             )
         }
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    // Null until the stored pod state was read: that is no empty reservoir (#5768)
+    private val _reservoirLevel = MutableStateFlow<PumpInsulin?>(null)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = _reservoirLevel
 
     // Omnipod Dash doesn't report its battery level
     override val batteryLevel: StateFlow<Int?> = MutableStateFlow(null)
@@ -846,11 +868,11 @@ class OmnipodDashPumpPlugin(
             aapsLogger.info(LTag.PUMP, "Delivering treatment: $detailedBolusInfo $bolusCanceled")
             // Recompute the reservoir from the current pod state before the gate below. _reservoirLevel is otherwise
             // refreshed from another thread, after each answer of the pod, so right after a pod activation it can still
-            // be its 0.0 init and the gate would falsely reject every bolus as "not enough insulin". podStateManager is
+            // be the 0.0 of no pod and the gate would falsely reject every bolus as "not enough insulin". podStateManager is
             // the source of truth here (a full pod → pulsesRemaining null → the 75.0 fallback in syncPumpFlows).
             syncPumpFlows()
             val requestedBolusAmount = detailedBolusInfo.insulin
-            if (requestedBolusAmount > reservoirLevel.value.cU) {
+            if (requestedBolusAmount > (reservoirLevel.value?.cU ?: 0.0)) {
                 return pumpEnactResultProvider()
                     .success(false)
                     .enacted(false)

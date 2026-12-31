@@ -165,9 +165,10 @@ class MedtrumPump(
     val lastBasalRate: Double
         get() = _lastBasalRate.value
 
-    private val _reservoirFlow = MutableStateFlow(0.0)
-    val reservoirFlow: StateFlow<Double> = _reservoirFlow.asStateFlow()
-    var reservoir: Double
+    // Null until the patch was read, as after an app start: that is no empty reservoir (#5768)
+    private val _reservoirFlow = MutableStateFlow<Double?>(null)
+    val reservoirFlow: StateFlow<Double?> = _reservoirFlow.asStateFlow()
+    var reservoir: Double?
         get() = reservoirFlow.value
         set(value) {
             _reservoirFlow.value = value
@@ -774,7 +775,7 @@ class MedtrumPump(
         patchId = 0
         syncedSequenceNumber = 1
         currentSequenceNumber = 1
-        reservoir = 0.0
+        reservoir = null
         batteryVoltage_B = 0.0
         patchStartTime = 0L
     }

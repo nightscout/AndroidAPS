@@ -131,7 +131,7 @@ class NotificationPacketTest : MedtrumTestBase() {
         // Expected values
         assertThat(medtrumPump.bolusDone).isTrue()
         assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isWithin(0.01).of(0.0)
-        assertThat(medtrumPump.reservoir).isWithin(0.01).of(0.0)
+        assertThat(medtrumPump.reservoir).isNull()
     }
 
     @Test fun handleNotificationGiveWrongPatchIDInBasalDataThenNothingSaved() {
@@ -149,7 +149,7 @@ class NotificationPacketTest : MedtrumTestBase() {
         assertThat(medtrumPump.lastBasalSequence).isEqualTo(0)
         assertThat(medtrumPump.lastBasalPatchId).isEqualTo(0)
         assertThat(medtrumPump.lastBasalStartTime).isEqualTo(0)
-        assertThat(medtrumPump.reservoir).isWithin(0.01).of(0.0)
+        assertThat(medtrumPump.reservoir).isNull()
     }
 
     @Test fun handleNotificationGiveBasalOutOfRangeInBasalDataThenNothingSaved() {
@@ -167,7 +167,7 @@ class NotificationPacketTest : MedtrumTestBase() {
         assertThat(medtrumPump.lastBasalSequence).isEqualTo(0)
         assertThat(medtrumPump.lastBasalPatchId).isEqualTo(0)
         assertThat(medtrumPump.lastBasalStartTime).isEqualTo(0)
-        assertThat(medtrumPump.reservoir).isWithin(0.01).of(0.0)
+        assertThat(medtrumPump.reservoir).isNull()
     }
 
     @Test fun handleNotificationGivenReservoirOutOfRangeThenNothingSaved() {
@@ -181,7 +181,7 @@ class NotificationPacketTest : MedtrumTestBase() {
         // Expected values
         assertThat(medtrumPump.bolusDone).isTrue()
         assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isWithin(0.01).of(0.0)
-        assertThat(medtrumPump.reservoir).isWithin(0.01).of(0.0)
+        assertThat(medtrumPump.reservoir).isNull()
     }
 
     @Test fun handleNotificationGivenWrongPatchIDThenNothingSaved() {
@@ -197,6 +197,6 @@ class NotificationPacketTest : MedtrumTestBase() {
         // Expected values
         assertThat(medtrumPump.bolusDone).isTrue()
         assertThat(bolusProgressData.state.value?.delivered?.cU ?: 0.0).isWithin(0.01).of(0.0)
-        assertThat(medtrumPump.reservoir).isWithin(0.01).of(0.0)
+        assertThat(medtrumPump.reservoir).isNull()
     }
 }

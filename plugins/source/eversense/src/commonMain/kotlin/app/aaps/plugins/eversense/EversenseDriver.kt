@@ -5,12 +5,14 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.plugins.eversense.di.EversenseCentral
+import app.aaps.core.interfaces.pump.ble.BleException
 import app.aaps.core.interfaces.pump.ble.BleFailure
 import app.aaps.core.interfaces.pump.ble.BleLink
 import app.aaps.core.interfaces.pump.ble.BleResult
 import app.aaps.core.interfaces.pump.ble.ConnectOptions
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.LinkState
+import app.aaps.core.interfaces.pump.ble.ScanFilter
 import app.aaps.core.interfaces.pump.ble.WriteType
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
 import app.aaps.plugins.eversense.connection.EversenseSession
@@ -64,11 +66,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
@@ -86,7 +90,8 @@ import kotlin.time.Duration.Companion.seconds
  * The connection rules are those of the first version: a connection attempt has [ATTEMPT_DEADLINE] to become ready; a
  * lost link is tried again after 5 s, doubling up to a minute; an E3 that closed the link itself (lifted off the
  * sensor) is tried after 30 s, and three such closes in a row tell the user; a 365 that closed it (its usual cycle) is
- * waited for in the background; a link with no data for [DATA_WATCHDOG] is replaced.
+ * waited for in the background; a link with no data for [DATA_WATCHDOG] is replaced. A transmitter whose id the phone
+ * does not know is searched by its name, see [findAgain].
  */
 @SingleIn(AppScope::class)
 class EversenseDriver internal constructor(
@@ -568,6 +573,12 @@ class EversenseDriver internal constructor(
 
         /** No data for [DATA_WATCHDOG]. */
         data object Stale : LinkEnd
+
+        /** The phone did not know the stored id, and [findAgain] found the transmitter. [newId]: under another id. */
+        data class FoundAgain(val newId: Boolean) : LinkEnd
+
+        /** The phone does not know the stored id, and [findAgain] did not find the transmitter. */
+        data object NotFound : LinkEnd
     }
 
     /** Whether a link may be opened now. */
@@ -607,10 +618,12 @@ class EversenseDriver internal constructor(
                 waitForTransmitter = waitInBackground || (end is LinkEnd.Lost && end.byTransmitter && end.is365)
                 if (!waitInBackground) delay(
                     when (end) {
-                        LinkEnd.CannotOpen -> 60_000L
-                        LinkEnd.Stale      -> 0L
-                        is LinkEnd.Lost    -> if (end.byTransmitter && !end.is365) 30_000L else backoff()
-                        else               -> backoff()
+                        LinkEnd.CannotOpen    -> 60_000L
+                        LinkEnd.Stale         -> 0L
+                        is LinkEnd.Lost       -> if (end.byTransmitter && !end.is365) 30_000L else backoff()
+                        // Found under the same id: the next connect may fail at once too
+                        is LinkEnd.FoundAgain -> if (end.newId) 0L else backoff()
+                        else                  -> backoff()
                     }
                 )
             }
@@ -638,7 +651,9 @@ class EversenseDriver internal constructor(
         )
         val link = when (val connected = central.connect(DeviceId(address), options)) {
             is BleResult.Ok     -> connected.value
-            is BleResult.Failed -> return lost(connected.failure, is365 = false)
+            is BleResult.Failed ->
+                return if (connected.failure.kind == BleFailure.Kind.UNKNOWN_DEVICE) findAgain(address)
+                else lost(connected.failure, is365 = false)
         }
         // A connect that waited for the transmitter can end long after it began: the sign-in gets its full time from
         // the moment the link is up
@@ -656,6 +671,30 @@ class EversenseDriver internal constructor(
             withContext(NonCancellable) { link.close() }
             watchers.value.forEach { it.onConnectionChanged(false) }
         }
+    }
+
+    /**
+     * Searches the paired transmitter when the phone does not know its stored id ([oldAddress]), and stores the new one.
+     * Each iPhone gives a device an id of its own, so an id from another iPhone fails at once, every time.
+     *
+     * The transmitter is the one with our service and the stored name, which holds its serial number. On iOS the search
+     * has no time limit, as the pending connect of a lost link: a timer would not run in the background.
+     */
+    private suspend fun findAgain(oldAddress: String): LinkEnd {
+        val name = preferences.getString(StorageKeys.REMOTE_DEVICE_NAME, null) ?: return LinkEnd.NotFound
+        aapsLogger.warn(LTag.BGSOURCE, "The phone does not know the stored id of the transmitter -> searching it by its name")
+        val found = try {
+            withTimeoutOrNull(if (waitInBackgroundAfterLoss) Duration.INFINITE else SEARCH_TIME) {
+                central.scan(ScanFilter(services = listOf(EversenseSession.SERVICE))).firstOrNull { it.name == name }
+            }
+        } catch (e: BleException) {
+            aapsLogger.warn(LTag.BGSOURCE, "The search for the transmitter cannot run: ${e.failure}")
+            return LinkEnd.CannotOpen
+        } ?: return LinkEnd.NotFound
+        val address = found.device.value
+        if (address == oldAddress) return LinkEnd.FoundAgain(newId = false)
+        preferences.edit(commit = true) { putString(StorageKeys.REMOTE_DEVICE_KEY, address) }
+        return LinkEnd.FoundAgain(newId = true)
     }
 
     private suspend fun CoroutineScope.useLink(link: BleLink, startedAt: Long): LinkEnd {
@@ -770,6 +809,9 @@ class EversenseDriver internal constructor(
 
         /** A direct connect, as Android's own limit for one */
         val CONNECT_TIMEOUT = 30.seconds
+
+        /** One search for a transmitter whose id the phone does not know, where timers run in the background */
+        val SEARCH_TIME = 30.seconds
 
         /** A ready link with no reading or keep alive for this long is replaced */
         val DATA_WATCHDOG = 7.minutes

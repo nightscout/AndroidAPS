@@ -1,6 +1,8 @@
 package app.aaps.pump.omnipod.omnipod5.emulator
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.pump.ble.DeviceId
+import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
@@ -52,6 +54,7 @@ class O5EmulatorLinkTest {
     private val config: Config = mock()
 
     private lateinit var podState: InMemoryO5PodStateManager
+    private lateinit var central: EmulatedBleCentral
     private lateinit var pod: PodEmulatorPeripheral
     private lateinit var manager: O5BleManagerImpl
     private var sequence = 0
@@ -60,7 +63,7 @@ class O5EmulatorLinkTest {
     fun setUp() {
         podState = InMemoryO5PodStateManager()
         // The central of the app's emulator mode: its one device is the emulated pod.
-        val central = O5EmulatedPod.central(aapsLogger, config, PumpEmulators())
+        central = O5EmulatedPod.central(aapsLogger, config, PumpEmulators())
         pod = central.devices.single() as PodEmulatorPeripheral
         val radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = SCAN_DURATION)
         manager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
@@ -102,6 +105,55 @@ class O5EmulatorLinkTest {
         assertTrue(pod.setOutOfRange(false))
         events { connect(CONNECT_TIMEOUT_MS, it) }
         assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
+    }
+
+    @Test
+    fun `a pod whose address came from another phone is found again`() {
+        val address = pairAndMoveToAnotherPhone()
+
+        val events = events { connect(CONNECT_TIMEOUT_MS, it) }
+
+        assertEquals(PodEvent.Connected, events.last())
+        assertEquals(address, podState.bluetoothAddress)
+        assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
+        // The next connect needs no scan.
+        manager.disconnect(false)
+        assertTrue(events { connect(CONNECT_TIMEOUT_MS, it) }.any { it is PodEvent.BluetoothConnected && it.bluetoothAddress == address })
+    }
+
+    @Test
+    fun `a moved pod out of range is found when it is back`() {
+        val address = pairAndMoveToAnotherPhone()
+        assertTrue(pod.setOutOfRange(true))
+
+        val error = errorOf { connect(SHORT_CONNECT_TIMEOUT_MS, it) }
+        assertTrue(error is ScanException && error.message == "The paired OMNIPOD_5 pod was not found", "$error")
+        assertEquals(ADDRESS_ON_THE_OLD_PHONE, podState.bluetoothAddress)
+
+        assertTrue(pod.setOutOfRange(false))
+        events { connect(CONNECT_TIMEOUT_MS, it) }
+        assertEquals(address, podState.bluetoothAddress)
+    }
+
+    @Test
+    fun `a pod that does not have our key is not taken for ours`() {
+        pairAndMoveToAnotherPhone()
+        pod.emulator.state.ltk = ByteArray(16) { 0x55 }
+
+        assertNotNull(errorOf { connect(CONNECT_TIMEOUT_MS, it) })
+
+        assertEquals(ADDRESS_ON_THE_OLD_PHONE, podState.bluetoothAddress)
+        assertEquals(NotConnected, manager.getStatus())
+    }
+
+    /** As after a settings import on another phone: the pod runs, and its stored address means nothing here. Returns the address that works here. */
+    private fun pairAndMoveToAnotherPhone(): String {
+        events { manager.pairNewPod(it) }
+        manager.closeLink()
+        val address = requireNotNull(podState.bluetoothAddress)
+        podState.bluetoothAddress = ADDRESS_ON_THE_OLD_PHONE
+        central.isKnown = { it != DeviceId(ADDRESS_ON_THE_OLD_PHONE) }
+        return address
     }
 
     @Test
@@ -200,6 +252,7 @@ class O5EmulatorLinkTest {
     private companion object {
 
         const val NONCE = 1229869870
+        const val ADDRESS_ON_THE_OLD_PHONE = "11111111-2222-3333-4444-555555555555"
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val SHORT_CONNECT_TIMEOUT_MS = 300L
 

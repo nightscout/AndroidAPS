@@ -45,7 +45,7 @@ class ComboV2ComposeContent(
                 title = stringResource(R.string.combov2_unpair_pump_title),
                 icon = Icons.Filled.BluetoothDisabled,
                 message = stringResource(R.string.combov2_confirm_unpair_message),
-                secondMessage = stringResource(R.string.combov2_unpair_pump_summary),
+                secondMessage = stringResource(R.string.combov2_unpair_effects),
                 onConfirm = {
                     overviewViewModel.performUnpair()
                     showUnpairDialog = false

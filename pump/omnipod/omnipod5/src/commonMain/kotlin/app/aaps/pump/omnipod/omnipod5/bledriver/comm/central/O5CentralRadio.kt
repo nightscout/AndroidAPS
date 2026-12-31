@@ -60,6 +60,25 @@ class O5CentralRadio(
         }
     }
 
+    /**
+     * A paired pod advertises the id of its controller. The log does not show that id: it belongs to the certificate.
+     *
+     * @throws ScanException when no such pod was found, or the scan could not run (Bluetooth off, not allowed)
+     * @throws ScanFailFoundTooManyException when more than one was found
+     */
+    override fun scanForPairedPod(controllerId: Long): String {
+        val filter = ScanFilter(services = listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(controllerId))))
+        val pods = central.advertisementsIn(filter, scanDuration)
+            .filter { PodAdvertisement.parse(it.serviceUuids, POD_TYPE)?.pdmId == controllerId }
+            .map { FoundPod(it.device.value) }
+        aapsLogger.debug(LTag.PUMPBTCOMM, "Scan for the paired $POD_TYPE complete: ${pods.size} pod(s) of this controller found")
+        return when (pods.size) {
+            0    -> throw ScanException("The paired $POD_TYPE pod was not found")
+            1    -> pods[0].address
+            else -> throw ScanFailFoundTooManyException(pods)
+        }
+    }
+
     /** The address is the device id of Bluetooth version 2 as it is. */
     override fun createConnection(podAddress: String, controllerId: Long?): BleConnection =
         O5CentralConnection(central, DeviceId(podAddress), aapsLogger, config, podState, controllerId)

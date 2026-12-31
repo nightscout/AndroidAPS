@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Szene angefordert</string>
     <string name="scene_end">Ende</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Überspringen</string>
-    <string name="action_treatment_confirmation">Behandlung angefordert</string>
-    <string name="action_bolus_confirmation">Bolus angefordert</string>
-    <string name="action_wizard_confirmation">Berechnung angefordert</string>
-    <string name="action_fill_confirmation">Füllen angefordert</string>
-    <string name="action_ecarb_confirmation">KH angefordert</string>
-    <string name="action_profile_switch_confirmation">Profilwechsel angefordert</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Zielwert [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Niedrig [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Hoch [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Aktivität</string>
     <string name="temp_target_manual">Manuell</string>
     <string name="temp_target_cancel">Abbrechen</string>
+    <string name="temp_target_custom">Benutzerdefiniertes temporäres Ziel</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Voreinstellungen</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Ziel: %1$s %2$s</string>
     <string name="tile_none">Kein(e)</string>
     <string name="tile_no_config">Keine Konfiguration verfügbar</string>
     <string name="wear_control_not_enabled">Uhren Steuerung ausgeschaltet</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f IE</string>
     <string name="wizard_confirmation_sent">Gesendet</string>
     <string name="contacting_master">Kontaktiere Master…</string>
+    <string name="waiting_for_phone">Warte auf das Telefon…</string>
     <string name="contacting_master_unknown">Status unbekannt — Telefon überprüfen</string>
+    <string name="phone_no_answer">Das Telefon hat nicht geantwortet. Es wurde nichts ausgeführt. Überprüfe die Verbindung zum Telefon.</string>
+    <string name="phone_send_failed_request">Keine Verbindung zum Telefon. Es wurde nichts ausgeführt.</string>
+    <string name="phone_send_failed_confirm">Nicht an das Telefon gesendet. Überprüfe das Telefon, bevor du es erneut versuchst.</string>
     <string name="tile_settings">Kacheleinstellungen</string>
     <string name="loop_status_error">Status konnte nicht aktualisiert werden.</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

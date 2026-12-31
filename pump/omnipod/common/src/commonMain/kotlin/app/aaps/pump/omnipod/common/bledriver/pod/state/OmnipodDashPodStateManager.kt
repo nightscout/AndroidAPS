@@ -62,6 +62,9 @@ interface OmnipodDashPodStateManager {
     val activationTime: Long?
     var uniqueId: Long? // TODO make Int
     var bluetoothAddress: String?
+
+    /** The same pod has another address on this phone. [bluetoothAddress] itself can be set only once for a pod. */
+    fun replaceBluetoothAddress(address: String)
     var ltk: ByteArray?
     var eapAkaSequenceNumber: Long
 
@@ -83,6 +86,13 @@ interface OmnipodDashPodStateManager {
     val activeAlerts: Set<AlertType>?
     val alarmType: AlarmType?
     val pdmRef: String? // PDM-style "Ref: TT-VVVHH-IIIRR-FFF" fault reference, captured at the time the fault occurred
+
+    /**
+     * When a pod with a fault stopped its delivery, on the phone clock, see [AlarmStatusResponse.deliveryStoppedAt]. It is
+     * set once, by the answer that reports the fault. It is null again when AAPS has the "no delivery" record: a record
+     * that is written again later, for example after another pump was used, must not start in the past.
+     */
+    var deliveryStoppedAt: Long?
 
     var tempBasal: TempBasal?
     val tempBasalActive: Boolean

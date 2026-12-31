@@ -56,4 +56,23 @@ class ComboDeliveredBasalTest {
 
         values.forEachIndexed { hour, value -> assertThat(value.value).isWithin(1e-9).of(0.05 + hour * 0.01) }
     }
+
+    /** 0.35 U/h at 90 % is 314.99999... thousandths. It was cut, and the pump got 0.31. */
+    @Test
+    fun `a rate halfway between two steps goes to the higher one`() {
+        fun rateOnThePump(rate: Double, percent: Int) = delivered { rate * percent / 100 }.first().value
+
+        assertThat(rateOnThePump(0.35, 90)).isEqualTo(0.32)
+        assertThat(rateOnThePump(1.14, 75)).isEqualTo(0.86)
+        assertThat(rateOnThePump(0.7, 175)).isEqualTo(1.25)
+        assertThat(rateOnThePump(8.5, 95)).isEqualTo(8.1)
+    }
+
+    /** A division can leave an amount just under its step: 0.7 * 0.4 / 0.4 is 0.6999... It must not lose 0.1 U. */
+    @Test
+    fun `a bolus on a step reaches the pump unchanged`() {
+        for (concentration in listOf(0.4, 0.5, 1.0, 2.0))
+            for (tenths in 1..250)
+                assertWithMessage("$tenths tenths at $concentration").that((tenths / 10.0 * concentration / concentration).iuToCctlBolus()).isEqualTo(tenths)
+    }
 }

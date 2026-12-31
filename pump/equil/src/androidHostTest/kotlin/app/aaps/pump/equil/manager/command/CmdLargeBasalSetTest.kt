@@ -1,6 +1,7 @@
 package app.aaps.pump.equil.manager.command
 
 import app.aaps.pump.equil.database.EquilHistoryRecord
+import app.aaps.pump.equil.keys.EquilIntPreferenceKey
 import app.aaps.pump.equil.keys.EquilStringKey
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -47,33 +48,45 @@ class CmdLargeBasalSetTest : TestBaseWithProfile() {
 
     @Test
     fun `stepTime follows the chosen bolus speed (#5142)`() {
-        // Seconds per unit: 40 = 1.5 U/min, 20 = 3, 10 = 6, 5 = 12 U/min. Measured on a real pump.
+        // Seconds per unit: 40 = 1.5 U/min, 20 = 3 U/min.
         assertEquals(480, CmdLargeBasalSet(12.0, aapsLogger, preferences, equilManager, 40).stepTime)
         assertEquals(20, CmdLargeBasalSet(1.0, aapsLogger, preferences, equilManager, 20).stepTime)
-        assertEquals(10, CmdLargeBasalSet(1.0, aapsLogger, preferences, equilManager, 10).stepTime)
-        assertEquals(5, CmdLargeBasalSet(1.0, aapsLogger, preferences, equilManager, 5).stepTime)
         // The amount does not depend on the speed.
-        assertEquals(160, CmdLargeBasalSet(1.0, aapsLogger, preferences, equilManager, 5).step)
+        assertEquals(160, CmdLargeBasalSet(1.0, aapsLogger, preferences, equilManager, 20).step)
     }
 
     @Test
-    fun `a small fast bolus gets at least 1 second`() {
-        // 0.05 U at 12 U/min would be 0.25 s, sent as 0 s.
-        assertEquals(1, CmdLargeBasalSet(0.05, aapsLogger, preferences, equilManager, 5).stepTime)
+    fun `a small bolus gets at least 1 second`() {
+        // 0.02 U at 3 U/min would be 0.4 s. 0 s is no duration.
+        assertEquals(1, CmdLargeBasalSet(0.02, aapsLogger, preferences, equilManager, 20).stepTime)
+        assertEquals(1, CmdLargeBasalSet(0.05, aapsLogger, preferences, equilManager, 20).stepTime)
         assertEquals(2, CmdLargeBasalSet(0.05, aapsLogger, preferences, equilManager, 40).stepTime)
+    }
+
+    /**
+     * #5869: a real pump gives 3 U/min at most. It ends a faster bolus when its time is over, with only a part given, and
+     * AAPS counts the whole amount.
+     */
+    @Test
+    fun `no speed the user can choose is faster than the pump can give`() {
+        for (secondsPerUnit in EquilIntPreferenceKey.EquilBolusSpeed.entries.keys)
+            for (twentieths in 1..500) {
+                val command = CmdLargeBasalSet(twentieths / 20.0, aapsLogger, preferences, equilManager, secondsPerUnit)
+                val unitsPerMinute = command.step / 160.0 / command.stepTime * 60
+                assertTrue(unitsPerMinute <= 3.0 + 1e-9, "${command.insulin} U at $secondsPerUnit s/U is $unitsPerMinute U/min")
+            }
     }
 
     /** Found by the pump scenario tests: rounded to the nearest second, a bolus went faster than the speed setting. */
     @Test
     fun `a bolus is never faster than the speed setting`() {
-        // 0.25 U at 12 U/min is 1.25 s: 1 s would be 15 U/min.
-        assertEquals(2, CmdLargeBasalSet(0.25, aapsLogger, preferences, equilManager, 5).stepTime)
-        assertEquals(2, CmdLargeBasalSet(0.3, aapsLogger, preferences, equilManager, 5).stepTime)
-        assertEquals(3, CmdLargeBasalSet(0.45, aapsLogger, preferences, equilManager, 5).stepTime)
-        for (tenths in 1..200) {
-            val insulin = tenths / 20.0
-            val stepTime = CmdLargeBasalSet(insulin, aapsLogger, preferences, equilManager, 5).stepTime
-            assertTrue(insulin / stepTime * 60 <= 12.0 + 1e-9, "$insulin U in $stepTime s")
+        // 0.06 U at 3 U/min is 1.2 s: 1 s would be 3.6 U/min.
+        assertEquals(2, CmdLargeBasalSet(0.06, aapsLogger, preferences, equilManager, 20).stepTime)
+        assertEquals(3, CmdLargeBasalSet(0.12, aapsLogger, preferences, equilManager, 20).stepTime)
+        for (hundredths in 1..1000) {
+            val insulin = hundredths / 100.0
+            val stepTime = CmdLargeBasalSet(insulin, aapsLogger, preferences, equilManager, 20).stepTime
+            assertTrue(insulin / stepTime * 60 <= 3.0 + 1e-9, "$insulin U in $stepTime s")
         }
     }
 

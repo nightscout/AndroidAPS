@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">此配對已到期。請在主裝置上產生新的 PIN。</string>
     <string name="pair_with_master_error_network">無法連線至 Nightscout。請檢查連線後再試一次。</string>
     <string name="pair_with_master_error_secret_store">無法儲存配對金鑰，因此已取消配對。未變更任何設定。請再試一次；若仍然失敗，請重新啟動 App。</string>
+    <string name="pair_with_master_error_token">Nightscout 不接受此手機的權杖，或該權杖只有讀取權限。PIN 無法解決此問題。請在主裝置上以 QR Code 新增此手機並在此掃描，或在 NSClient 設定中輸入可用的權杖。</string>
     <string name="pair_with_master_retry">再試一次</string>
     <string name="pair_with_master_already_paired_title">已配對</string>
     <string name="pair_with_master_already_paired_master">目前已與主裝置 %1$s 配對。請先取消配對後再輸入新的 PIN。</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS 現在以新的方式使用 Nightscout。這支手機只會將資料上傳至 Nightscout，不再接收在 Nightscout 或其他應用程式中輸入的治療、臨時目標或設定檔變更。若要從另一支手機進行變更，請使用 AAPSClient 的用戶端控制（NSClient 設定 → 遠端控制 → 允許用戶端控制）。完整同步只會取得 AAPS 寫入的資料。</string>
     <string name="nsclient_sync_changed_client">AAPS 現在以新的方式使用 Nightscout。在這個應用程式中所做的變更，只有透過用戶端控制才能傳送至主機。將這支手機與主機配對（管理 → 與主機配對），並在主機上開啟「允許用戶端控制」。</string>
     <string name="clientcontrol_orphan_notification">AAPS 主裝置已無法辨識此裝置。請開啟 管理頁面 → 與主裝置配對 以重新配對。</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout 不接受此手機的權杖，或該權杖只有讀取權限。請在主裝置上以 QR Code 重新新增此手機。在此手機上開啟 管理頁面 → 與主裝置配對，若仍為配對狀態請先取消配對，然後掃描 QR Code。或在 NSClient 設定中輸入可用的權杖。</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -172,6 +175,7 @@
     <string name="wear_action_tempt_min_bg_error">最低血糖超出範圍！</string>
     <string name="wear_action_tempt_max_bg_error">最高血糖超出範圍！</string>
     <string name="wear_action_tempt_range_error">無效範圍：低目標 (%1$s) 不能大於高目標 (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">這個臨時目標預設已不在手機上。</string>
     <string name="wear_wizard_settings_summary">嚮導結果中包含的計算:</string>
     <string name="wear_general_settings">一般設定</string>
     <string name="wear_custom_watchface_settings">自訂錶盤設定</string>
