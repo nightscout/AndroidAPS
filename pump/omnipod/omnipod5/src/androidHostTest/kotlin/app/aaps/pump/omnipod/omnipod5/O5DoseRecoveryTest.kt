@@ -1949,6 +1949,97 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
     }
 
+    /**
+     * A pod that resets: each answer is its fault, with 0 pulses. The bytes are those of a real Dash pod (nightscout/Trio#1259).
+     * With [losesBolusAnswer] the pod took the bolus, its answer is lost, and it resets after that. Else it reset before the
+     * bolus. With [ackFails] AAPS cannot confirm the answer to the bolus, and the link then reports no error. [answer] can be
+     * another fault.
+     */
+    private fun podThatReset(
+        losesBolusAnswer: Boolean = false,
+        ackFails: Boolean = false,
+        answer: String = "0216020d00000000000010000003ff0000000088000000008212"
+    ) {
+        state.activationProgress = ActivationProgress.COMPLETED
+        state.updateFromDefaultStatusResponse(status(14, DeliveryStatus.BASAL_ACTIVE))
+        state.msgSequenceNumber = 4
+        val fault = answer.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
+            val command = it.getArgument<Command>(0)
+            Observable.defer {
+                state.increaseMessageSequenceNumber()
+                val sent = Observable.just<PodEvent>(PodEvent.CommandSent(command))
+                if (command is ProgramBolusCommand && losesBolusAnswer) return@defer sent.concatWith(Observable.error(IllegalStateException("Response lost")))
+                val response = AlarmStatusResponse(fault)
+                state.updateFromAlarmStatusResponse(response)
+                if (command is ProgramBolusCommand && ackFails) sent.concatWith(Observable.just(PodEvent.ResponseReceived(command, response)))
+                else sent.concatWith(Observable.error(IllegalStateException("The pod reported a fault")))
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `a bolus that a pod refuses after its reset is reported as not given`(ackFails: Boolean) = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(ackFails = ackFails)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        verifyBlocking(history) { markFailure(7L) }
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+    }
+
+    /** A fault without a reset: the pod had stopped with an empty reservoir before the bolus. The bytes are those of a real pod. */
+    @Test
+    fun `a bolus that a pod with a fault refuses is reported as not given when the ack of its answer fails`() = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(ackFails = true, answer = "0216020d0000000e079a181294000012c0040009000194c1")
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(state.countersReset).isFalse()
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(result.comment).contains(AlarmType.ALARM_EMPTY_RESERVOIR.toString())
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `a basal correction that a pod refuses after its reset is not given and makes no bolus record`(ackFails: Boolean) = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(ackFails = ackFails)
+        state.basalExpected = 0.05
+
+        val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
+        plugin.getPumpStatus("test")
+
+        assertThat(result.enacted).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        verifyBlocking(history) { markFailure(7L) }
+        verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a basal correction with a lost answer counts as given when the pod resets after it`() = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(losesBolusAnswer = true)
+        state.basalExpected = 0.05
+
+        plugin.executeCustomCommand(CommandDeliverBasalCorrection())
+        plugin.getPumpStatus("test")
+
+        assertThat(state.pendingDoseCommand).isNull()
+        verifyBlocking(history) { setTotalAmountDelivered(7L, 0.05) }
+        verifyBlocking(history, never()) { markFailure(any()) }
+        verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
+    }
+
     @Test
     fun `a suspend that a pod with a fault refuses is reported as failed`() = runBlocking<Unit> {
         podStoppedWithAFault()

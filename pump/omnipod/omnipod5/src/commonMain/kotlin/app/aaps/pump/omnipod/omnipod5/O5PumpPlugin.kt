@@ -673,6 +673,12 @@ class O5PumpPlugin(
             null
         }
 
+    /** Why the pod stopped a bolus. After a reset also that the amount AAPS counts can be more than the pod gave. */
+    private fun stoppedBolusText(): String = listOfNotNull(
+        podFaultDescription(),
+        if (podStateManager.countersReset) rh.gs(OmnipodCommonStrings.omnipod_common_bolus_counted_in_full) else null
+    ).joinToString("\n")
+
     /** Keeps a failed command failed even if saving its fault announcement also fails. */
     private fun reportPodFault(): String? {
         try {
@@ -822,6 +828,12 @@ class O5PumpPlugin(
         }
         val podSequence = podStateManager.sequenceNumberOfLastProgrammingCommand
         val sentSequence = pending.sequenceNumber
+        if (pending.type == O5PodStateManager.PendingDoseType.BOLUS && podStateManager.countersReset) {
+            if (pending.answeredWithFault == true) return settleDoseNotTaken(pending)
+            aapsLogger.info(LTag.PUMP, "O5 the pod reset with a fault, and what it gave of the bolus is not known - recording the whole amount")
+            finalizeBolus(pending, pending.requestedUnits ?: return DoseOutcome.OPEN)
+            return DoseOutcome.TAKEN
+        }
         val acceptedByPod = pending.confirmedByStatus || pending.isLastOnPod(podSequence)
 
         val confirmedByStatus = confirmedByDeliveryStatus(pending)
@@ -833,22 +845,7 @@ class O5PumpPlugin(
                     "O5 pending ${pending.type} was not received by the pod " +
                         "(sent sequence $sentSequence, pod's last programming sequence $podSequence) - recording no delivery"
                 )
-                if (pending.type == O5PodStateManager.PendingDoseType.BOLUS && pending.bolusRecordExpected) {
-                    pumpSync.syncBolusWithPumpId(
-                        timestamp = pending.startedAt,
-                        amount = PumpInsulin(0.0),
-                        type = pending.bolusType ?: BS.Type.NORMAL,
-                        pumpId = pending.historyId ?: pending.startedAt,
-                        pumpType = Omnipod5PumpModel,
-                        pumpSerial = serialNumber()
-                    )
-                }
-                pending.historyId?.let {
-                    history.markSendingFailure(it)
-                    history.markFailure(it)
-                }
-                podStateManager.pendingDoseCommand = null
-                return DoseOutcome.NOT_TAKEN
+                return settleDoseNotTaken(pending)
             }
             return DoseOutcome.OPEN
         }
@@ -886,6 +883,26 @@ class O5PumpPlugin(
             O5PodStateManager.PendingDoseType.SUSPEND            -> Unit // settled above, by the delivery status alone
         }
         return if (podStateManager.pendingDoseCommand == null) DoseOutcome.TAKEN else DoseOutcome.OPEN
+    }
+
+    /** The pod did not take the command. A bolus that AAPS has recorded already is set to 0 U. A basal correction has no record. */
+    private suspend fun settleDoseNotTaken(pending: O5PodStateManager.PendingDoseCommand): DoseOutcome {
+        if (pending.type == O5PodStateManager.PendingDoseType.BOLUS && pending.bolusRecordExpected && !pending.isBasalCorrection) {
+            pumpSync.syncBolusWithPumpId(
+                timestamp = pending.startedAt,
+                amount = PumpInsulin(0.0),
+                type = pending.bolusType ?: BS.Type.NORMAL,
+                pumpId = pending.historyId ?: pending.startedAt,
+                pumpType = Omnipod5PumpModel,
+                pumpSerial = serialNumber()
+            )
+        }
+        pending.historyId?.let {
+            history.markSendingFailure(it)
+            history.markFailure(it)
+        }
+        podStateManager.pendingDoseCommand = null
+        return DoseOutcome.NOT_TAKEN
     }
 
     /**
@@ -1530,9 +1547,11 @@ class O5PumpPlugin(
                         }
                     }
                 }) { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
+                failWhenAnsweredWithFault()
                 startedBolusResult(pendingDose, requireNotNull(commandSentAt) { "Missing bolus command send time" })
             } catch (throwable: Throwable) {
                 aapsLogger.error(LTag.PUMP, "O5 deliverTreatment error: $throwable")
+                rememberFaultAnswer()
                 val sentAt = commandSentAt
                 // Also when the user pressed Stop: the pod is read before the stop, because the stop replaces the
                 // sequence number that proves the bolus.
@@ -1565,11 +1584,12 @@ class O5PumpPlugin(
         return if (deliveredUnits != null && accepted) {
             finalizeBolus(podStateManager.pendingDoseCommand ?: pendingDose, deliveredUnits)
             // A pod in alarm that gave less than asked stopped the bolus on its own. What it gave is counted,
-            // but the bolus is not a success. A bolus given in full before the alarm still is.
-            val podStoppedBolus = podStateManager.isPodKaput &&
+            // but the bolus is not a success. A bolus given in full before the alarm still is. After a reset the pod does
+            // not say what it gave.
+            val podStoppedBolus = podStateManager.countersReset || podStateManager.isPodKaput &&
                 deliveredUnits < requestedUnits - PodConstants.POD_PULSE_BOLUS_UNITS / 2
             pumpEnactResultProvider.get().success(!podStoppedBolus).enacted(true).bolusDelivered(deliveredUnits).also {
-                if (podStoppedBolus) it.comment(podFaultDescription() ?: "")
+                if (podStoppedBolus) it.comment(stoppedBolusText())
             }
         } else {
             pumpEnactResultProvider.get().success(true).enacted(true).bolusDelivered(requestedUnits)
@@ -1629,6 +1649,8 @@ class O5PumpPlugin(
                 history.markFailure(it)
             }
         } else {
+            // No later answer of a pod that reset says more about the bolus.
+            if (podStateManager.countersReset) reconcilePendingDoseLocked()
             if (bolusCanceled) stopUnconfirmedBolus(pendingDose)
             armStatusChecker()
         }
@@ -1636,7 +1658,7 @@ class O5PumpPlugin(
         val stoppedUnits = podStateManager.lastBolusDeliveredUnits.takeIf { podStateManager.lastBolusStartTime == pendingDose.startedAt }
         if (podStateManager.pendingDoseCommand == null && stoppedUnits != null) {
             return pumpEnactResultProvider.get().success(faultDescription == null).enacted(true).bolusDelivered(stoppedUnits)
-                .comment(faultDescription ?: "")
+                .comment(stoppedBolusText())
         }
         val notKnownYet = commandMayHaveBeenSent && !bolusCanceled && faultDescription == null &&
             podStateManager.pendingDoseCommand?.startedAt == pendingDose.startedAt
@@ -1723,6 +1745,7 @@ class O5PumpPlugin(
                 reportPodFault()
                 // A pod in alarm answers every status read with its alarm page, which says how much of the bolus is
                 // left. No later read says more, so the bolus is settled from it now.
+                if (podStateManager.countersReset) return BolusCompletion(requestedUnits)
                 if (podStateManager.isPodKaput) {
                     val deliveredPulses = podStateManager.pendingDoseCommand?.deliveredBolusPulses(
                         podStateManager.sequenceNumberOfLastProgrammingCommand,
@@ -1768,6 +1791,23 @@ class O5PumpPlugin(
         val pending = podStateManager.pendingDoseCommand ?: return
         if (pending.type == O5PodStateManager.PendingDoseType.BOLUS && pending.startedAt == startedAt) {
             podStateManager.pendingDoseCommand = pending.copy(bolusRecordExpected = true)
+        }
+    }
+
+    /**
+     * Call it when a bolus command failed, before another command is sent. Only the answer to the bolus can have changed
+     * the pod status then, so a pod with a fault did not take the bolus. A later answer cannot tell that any more when the
+     * pod reset: see [O5PodStateManager.countersReset].
+     */
+    private fun rememberFaultAnswer() {
+        val pending = podStateManager.pendingDoseCommand ?: return
+        if (podStateManager.isPodKaput && !pending.confirmedByStatus) podStateManager.pendingDoseCommand = pending.copy(answeredWithFault = true)
+    }
+
+    /** The link reports a fault as an error, but not when AAPS could not confirm that it got the answer. */
+    private fun failWhenAnsweredWithFault() {
+        if (podStateManager.isPodKaput && podStateManager.pendingDoseCommand?.confirmedByStatus != true) {
+            throw IllegalStateException("The pod answered the bolus with its fault")
         }
     }
 
@@ -2558,6 +2598,7 @@ class O5PumpPlugin(
                     markBolusRecordExpected(startedAt)
                 }
             }) { bleManager.sendCommand(cmd, DefaultStatusResponse::class, it) }
+            failWhenAnsweredWithFault()
             armStatusChecker()
             val completion = waitForBolusDeliveryToComplete(
                 requestedInsulinAmount,
@@ -2575,6 +2616,7 @@ class O5PumpPlugin(
             }
         } catch (e: Exception) {
             aapsLogger.error(LTag.PUMP, "O5 basal correction delivery failed", e)
+            rememberFaultAnswer()
             if (!commandMayHaveBeenSent && podStateManager.pendingDoseCommand?.confirmedByStatus != true) {
                 podStateManager.pendingDoseCommand = null
                 historyId?.let { runBlocking { history.markSendingFailure(it); history.markFailure(it) } }
