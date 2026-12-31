@@ -459,6 +459,47 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
             )
         )
     }
+    @Test fun `a refresh gets no answer while the pump does not have the requested switch, and the data when it has`() = runTest {
+        // The wearer confirmed a switch and is back on the picker. The effective switch "Day" is from before the
+        // request. An answer now would be "Day" without its end, which looks like a switch with no end.
+        val before = runningProfile("Day", percentage = 115, timeshiftHours = 1)
+        whenever(before.timestamp).thenReturn(now - T.mins(10).msecs())
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(before)
+        whenever(persistenceLayer.getProfileSwitchActiveAt(any())).thenReturn(profileSwitch.copy(timestamp = now - 2_000L))
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+
+        val answer = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) }
+
+        assertThat(answer).isEmpty()
+
+        // The pump took the switch: the effective switch is the new profile now
+        val after = runningProfile("Night", percentage = 100, timeshiftHours = 0)
+        whenever(after.timestamp).thenReturn(now)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
+
+        val pushed = captureAll { sut.onProfileInForceChanged() }
+
+        assertThat(pushed).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = emptyList(),
+                profile = ProfileInfo(name = "Night", percentage = 100, timeshiftHours = 0, endTime = null, returnsTo = null),
+                use = EventData.ActionProfileSwitchSendInitialData.Use.REFRESH
+            )
+        )
+    }
+    @Test fun `the picker that opens gets its data also while the pump does not have the requested switch`() = runTest {
+        // Only the picker that is open can keep what it shows. A picker that opens needs an answer.
+        val before = runningProfile("Day", percentage = 115, timeshiftHours = 1)
+        whenever(before.timestamp).thenReturn(now - T.mins(10).msecs())
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(before)
+        whenever(persistenceLayer.getProfileSwitchActiveAt(any())).thenReturn(profileSwitch.copy(timestamp = now - 2_000L, duration = T.mins(30).msecs()))
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU) }
+
+        // The profile in force, without the end of the switch that the pump does not have yet
+        assertThat((sent.single() as EventData.ActionProfileSwitchOpenActivity).profile)
+            .isEqualTo(ProfileInfo(name = "Day", percentage = 115, timeshiftHours = 1, endTime = null, returnsTo = null))
+    }
     @Test fun `a change of the profile in force sends nothing when no picker asked for a refresh`() = runTest {
         // A watch from before the profile picker never asks for a refresh. It would open the dialog for this message.
         watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)

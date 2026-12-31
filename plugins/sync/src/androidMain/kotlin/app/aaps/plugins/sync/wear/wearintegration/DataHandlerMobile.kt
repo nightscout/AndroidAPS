@@ -1132,7 +1132,26 @@ class DataHandlerMobile(
         sendProfileSwitchData(use)
     }
 
+    /**
+     * True while the pump does not have the requested profile switch yet: the effective switch is then the one from
+     * before the request. [profileInfo] uses the same rule.
+     *
+     * Read from the database, not with `ProfileFunction.isProfileChangePending`. That one reads the profile cache,
+     * and the cache is cleared by another collector of the same database change as [onProfileInForceChanged], with
+     * no order between the two. It could say "pending" for the switch that the pump took a moment ago.
+     */
+    private suspend fun profileSwitchWaitsForPump(now: Long): Boolean {
+        val inForce = persistenceLayer.getEffectiveProfileSwitchActiveAt(now) ?: return false
+        val requested = persistenceLayer.getProfileSwitchActiveAt(now) ?: return false
+        return inForce.timestamp < requested.timestamp
+    }
+
     private suspend fun sendProfileSwitchData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        // No new data for the open picker while a switch is on its way to the pump. What the picker shows is right
+        // until the pump has the switch, and the new data goes out then (see onProfileInForceChanged). Data from
+        // these seconds is the profile from before the switch without its end: the wearer saw that for a moment and
+        // took it for a switch with no end.
+        if (use == EventData.ActionProfileSwitchSendInitialData.Use.REFRESH && profileSwitchWaitsForPump(dateUtil.now())) return
         val activeProfileSwitch = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
         if (activeProfileSwitch != null) { // read CPP values
             // The duration is the requested switch's: the EPS has none
@@ -1540,7 +1559,8 @@ class DataHandlerMobile(
         // The effective switch is written when the pump has the requested one, so it is the later of the two.
         // While the pump still works on a new request, the effective switch is the one from before it. The end,
         // the profile that returns and the scene mark of that request are then not those of the profile that runs:
-        // the watch showed the old name with the time of the new switch for some seconds.
+        // the watch showed the old name with the time of the new switch for some seconds. The rule is the one of
+        // profileSwitchWaitsForPump.
         val requested = persistenceLayer.getProfileSwitchActiveAt(now)?.takeIf { switch.timestamp >= it.timestamp }
         val end = requested?.takeIf { it.duration > 0 }?.end
         // The scene's profile switch id is a local id on both sides: the client resolves it by
