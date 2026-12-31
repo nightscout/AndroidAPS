@@ -12,7 +12,6 @@ import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.DosingEffect
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -198,7 +197,7 @@ class EversensePlugin(
 
     /** The upload signs in to the Eversense cloud: an E3 used without a login queues nothing. */
     /** An emulated transmitter (the `emulate_eversense` option file): its readings must never reach a real account */
-    private val emulated = config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)
+    private val emulated = config.isEnabled(EversenseOptions.EMULATE_EVERSENSE)
 
     private fun cloudUploadEnabled() = !emulated && preferences.get(EversenseBooleanKey.EversenseCloudUploadEnabled) && pairing.account.value != null
 

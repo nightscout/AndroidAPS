@@ -1,12 +1,12 @@
 package app.aaps.pump.carelevo.di
 
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.pump.carelevo.CarelevoOptions
 import app.aaps.pump.carelevo.emulator.CarelevoEmulatorPeripheral
 import app.aaps.pump.carelevo.emulator.CarelevoPumpEmulator
 import dev.zacsweers.metro.AppScope
@@ -45,7 +45,7 @@ object CarelevoBleBindings {
         aapsLogger: AAPSLogger,
         pumpEmulators: PumpEmulators
     ): BleCentral =
-        if (config.isEnabled(ExternalOptions.EMULATE_CARELEVO)) {
+        if (config.isEnabled(CarelevoOptions.EMULATE_CARELEVO)) {
             aapsLogger.debug(LTag.PUMPEMULATOR, "CareLevo emulator active - real Bluetooth is not used")
             // The same patch after a test restarts the app: it runs on, as a real one would. The radio is new.
             val emulator = pumpEmulators.getOrCreate(CarelevoPumpEmulator.KEY) {
@@ -57,12 +57,12 @@ object CarelevoBleBindings {
                     // resolves to a WARNING cause (auto-discards the patch), advisory to the ALERT cause of the
                     // same condition (a plain user-clearable alarm) - see CarelevoPumpState.activeAlarmFlags.
                     emulator.state.criticalAlarmFlags = emulator.state.criticalAlarmFlags.copy(
-                        lowBattery = config.isEnabled(ExternalOptions.EMULATE_CARELEVO_LOW_BATTERY),
-                        occlusionDetected = config.isEnabled(ExternalOptions.EMULATE_CARELEVO_OCCLUSION)
+                        lowBattery = config.isEnabled(CarelevoOptions.EMULATE_CARELEVO_LOW_BATTERY),
+                        occlusionDetected = config.isEnabled(CarelevoOptions.EMULATE_CARELEVO_OCCLUSION)
                     )
                     emulator.state.advisoryAlarmFlags = emulator.state.advisoryAlarmFlags.copy(
-                        lowBattery = config.isEnabled(ExternalOptions.EMULATE_CARELEVO_LOW_BATTERY_ALERT),
-                        outOfRangeTemperature = config.isEnabled(ExternalOptions.EMULATE_CARELEVO_INVALID_TEMPERATURE)
+                        lowBattery = config.isEnabled(CarelevoOptions.EMULATE_CARELEVO_LOW_BATTERY_ALERT),
+                        outOfRangeTemperature = config.isEnabled(CarelevoOptions.EMULATE_CARELEVO_INVALID_TEMPERATURE)
                     )
                 }
             }

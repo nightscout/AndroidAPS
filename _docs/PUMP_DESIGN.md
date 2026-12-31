@@ -20,7 +20,9 @@ device, and the iOS side and the other drivers are not built. The decisions are 
 | Its own buttons, optional | `getCustomActions` and `executeCustomAction` | Buttons in the manage sheet. The button calls the driver directly, so `executeCustomAction` only queues a `CustomCommand`; it never talks to the pump itself. No driver has one today; kept for drivers in progress. |
 | Its screen | `ComposablePluginContent`, set with `PluginDescription.composeContent` | |
 | Its ports | interfaces in its own commonMain | Platform work, implemented per platform (section 3). |
+| Its icon and pictures | in the driver's module (`IcPlugin<Pump>` in its `compose` package) | `:core:ui` has only what shared screens or several drivers use. |
 | Its emulator | `PumpEmulatorControl`, a key in `PumpEmulators`, a `<Pump>Accessors` class | Acceptance E1 to E6, the `pump-emulator-scenarios` skill. |
+| The switch for its emulator | an enum of `ExternalOption`s and an `ExternalOptionCatalogue`, bound in its registration (`@Provides @IntoSet`) | A file in `AAPS/extra`. The switch says itself that it is a pump emulator (`isPumpEmulator`): the queue then needs no Bluetooth. |
 | Its registration | `@PumpDriver` and a number key, in a binding container | Section 3. |
 | Limits of the pump | `PluginConstraints`, only when the pump has them | Maximum bolus or basal (Combo, Dana, Diaconn, Insight). |
 

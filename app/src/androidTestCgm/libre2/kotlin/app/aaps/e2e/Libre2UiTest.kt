@@ -8,7 +8,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import app.aaps.ComposeMainActivity
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
@@ -16,6 +15,7 @@ import app.aaps.core.keys.StringKey
 import app.aaps.di.EmulatedOptions
 import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
+import app.aaps.plugins.source.libre2.Libre2Options
 import app.aaps.plugins.source.libre2.Libre2SourcePlugin
 import app.aaps.plugins.source.libre2.di.Libre2Accessors
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
@@ -33,7 +33,7 @@ import java.io.File
 /**
  * An emulated FreeStyle Libre 2 on the plugin's own screen (acceptance U1, U2, U4 to U6): the wizard with its two scans,
  * the status with a value from the sensor, the driver log, the system Back, and the removal. Real NFC and Bluetooth are
- * never used, see [ExternalOptions.EMULATE_LIBRE2]: the scan steps have buttons in place of NFC. English only.
+ * never used, see [Libre2Options.EMULATE_LIBRE2]: the scan steps have buttons in place of NFC. English only.
  *
  * What the driver does with the sensor is in [Libre2ScenarioTest].
  */
@@ -53,7 +53,7 @@ class Libre2UiTest {
     fun setUp() {
         clearAppSettings(instrumentation.targetContext)
         forgetSavedEmulator()
-        EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_LIBRE2)
+        EmulatedOptions.enabled = setOf(Libre2Options.EMULATE_LIBRE2)
         listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.POST_NOTIFICATIONS).forEach {
             val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, it) }
         }

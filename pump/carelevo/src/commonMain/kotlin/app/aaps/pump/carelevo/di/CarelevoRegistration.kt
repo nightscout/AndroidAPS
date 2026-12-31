@@ -3,9 +3,11 @@ package app.aaps.pump.carelevo.di
 import androidx.lifecycle.ViewModel
 import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.defs.PumpModelCatalogue
+import app.aaps.pump.carelevo.CarelevoOptions
 import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.CarelevoPumpPlugin
 import app.aaps.pump.carelevo.common.CarelevoAlertCatalogue
@@ -31,6 +33,10 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
  */
 @BindingContainer
 object CarelevoRegistration {
+
+    @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { CarelevoOptions.entries }
 
     // Pump plugin registration — @MetroIntKey range 1000–1200, see AppRootGraph for the overview
     @Provides

@@ -1,12 +1,13 @@
 package app.aaps.pump.carelevo.di
 
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BondState
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.pump.carelevo.CarelevoOptions
 import app.aaps.pump.carelevo.emulator.CarelevoEmulatorPeripheral
 import app.aaps.pump.carelevo.emulator.CarelevoPumpEmulator
 import com.google.common.truth.Truth.assertThat
@@ -26,7 +27,7 @@ internal class CarelevoBleBindingsTest {
     private val phone: BleCentral = mock()
     private val aapsLogger: AAPSLogger = mock()
 
-    private fun config(vararg enabled: ExternalOptions): Config = mock<Config>().also { config ->
+    private fun config(vararg enabled: ExternalOption): Config = mock<Config>().also { config ->
         whenever(config.isEnabled(any())).thenAnswer { it.arguments[0] in enabled }
     }
 
@@ -42,7 +43,7 @@ internal class CarelevoBleBindingsTest {
 
     @Test
     fun `with the marker file the driver gets the emulated patch and no alarm`() {
-        val central = CarelevoBleBindings.provideCarelevoCentral(config(ExternalOptions.EMULATE_CARELEVO), phone, aapsLogger, PumpEmulators())
+        val central = CarelevoBleBindings.provideCarelevoCentral(config(CarelevoOptions.EMULATE_CARELEVO), phone, aapsLogger, PumpEmulators())
 
         val state = peripheralOf(central).emulator.state
         assertThat(state.criticalAlarmFlags.lowBattery).isFalse()
@@ -54,7 +55,7 @@ internal class CarelevoBleBindingsTest {
     /** The emulated patch was always bonded: the pairing bonds only a patch that is not. */
     @Test
     fun `the emulated patch is bonded`() = runBlocking {
-        val central = CarelevoBleBindings.provideCarelevoCentral(config(ExternalOptions.EMULATE_CARELEVO), phone, aapsLogger, PumpEmulators())
+        val central = CarelevoBleBindings.provideCarelevoCentral(config(CarelevoOptions.EMULATE_CARELEVO), phone, aapsLogger, PumpEmulators())
 
         assertThat(central.bonding!!.bondState(peripheralOf(central).device).first()).isEqualTo(BondState.BONDED)
     }
@@ -63,11 +64,11 @@ internal class CarelevoBleBindingsTest {
     @Test
     fun `the alarm marker files set the alarm flags of the emulated patch`() {
         val config = config(
-            ExternalOptions.EMULATE_CARELEVO,
-            ExternalOptions.EMULATE_CARELEVO_LOW_BATTERY,
-            ExternalOptions.EMULATE_CARELEVO_OCCLUSION,
-            ExternalOptions.EMULATE_CARELEVO_LOW_BATTERY_ALERT,
-            ExternalOptions.EMULATE_CARELEVO_INVALID_TEMPERATURE
+            CarelevoOptions.EMULATE_CARELEVO,
+            CarelevoOptions.EMULATE_CARELEVO_LOW_BATTERY,
+            CarelevoOptions.EMULATE_CARELEVO_OCCLUSION,
+            CarelevoOptions.EMULATE_CARELEVO_LOW_BATTERY_ALERT,
+            CarelevoOptions.EMULATE_CARELEVO_INVALID_TEMPERATURE
         )
 
         val central = CarelevoBleBindings.provideCarelevoCentral(config, phone, aapsLogger, PumpEmulators())
@@ -83,7 +84,7 @@ internal class CarelevoBleBindingsTest {
     @Test
     fun `a second graph on the same emulators gets the same patch and a new radio`() {
         val emulators = PumpEmulators()
-        val config = config(ExternalOptions.EMULATE_CARELEVO)
+        val config = config(CarelevoOptions.EMULATE_CARELEVO)
 
         val first = CarelevoBleBindings.provideCarelevoCentral(config, phone, aapsLogger, emulators)
         val second = CarelevoBleBindings.provideCarelevoCentral(config, phone, aapsLogger, emulators)

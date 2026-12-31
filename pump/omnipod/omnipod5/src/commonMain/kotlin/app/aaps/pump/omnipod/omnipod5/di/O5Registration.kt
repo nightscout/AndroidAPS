@@ -2,10 +2,12 @@ package app.aaps.pump.omnipod.omnipod5.di
 
 import androidx.lifecycle.ViewModel
 import app.aaps.core.data.pump.defs.PumpModel
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.defs.PumpModelCatalogue
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Options
 import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
 import app.aaps.pump.omnipod.omnipod5.ui.O5CredentialImportViewModel
 import app.aaps.pump.omnipod.omnipod5.ui.compose.O5OverviewViewModel
@@ -28,6 +30,10 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
  */
 @BindingContainer(includes = [O5RadioBindings::class, O5AlertBindings::class])
 object O5Registration {
+
+    @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { Omnipod5Options.entries }
 
     // Pump plugin registration - @IntKey range 1000-1200, see AppRootGraph for the overview
     @Provides

@@ -69,10 +69,12 @@ way, and no driver is added to them.
   the driver records the change itself. `PatchPumpInterfaceTest` in `:app` checks the type and the interface against
   each other.
 - **D13 The driver defines its pump in its own module.** The pump with its limits (`PumpModel`), its catalogue
-  (`PumpModelCatalogue`), its names in the user log (`LogSourceOwner.logSources`), its settings and its alert kinds are
-  in the driver's module. A new driver adds nothing to a shared list such as `PumpType`, `Sources` or the keys in
-  `:core:keys`. As `EquilPumpModel` and `EquilRegistration`. `PumpLimitsRecordTest` in `:app` checks that the list of
-  all pumps has the pump of each driver, and that no two pumps share an id.
+  (`PumpModelCatalogue`), its names in the user log (`LogSourceOwner.logSources`), its settings, its alert kinds, its
+  icon and pictures, and the switch for its emulator (`ExternalOptionCatalogue`) are in the driver's module. A new driver
+  adds nothing to a shared list such as `PumpType`, `Sources`, `ExternalOptions` or the keys in `:core:keys`, and no
+  icon to `:core:ui`. As `EquilPumpModel`, `EquilOptions` and `EquilRegistration`. `PumpLimitsRecordTest` in `:app`
+  checks that the list of all pumps has the pump of each driver, and that no two pumps share an id.
+  `ExternalOptionFilesTest` checks that no two switches share a file.
 
 ## A. Pump alerts (checked in review)
 

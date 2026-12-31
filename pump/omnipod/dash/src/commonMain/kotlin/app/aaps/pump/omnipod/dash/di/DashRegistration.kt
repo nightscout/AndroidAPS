@@ -2,9 +2,11 @@ package app.aaps.pump.omnipod.dash.di
 
 import androidx.lifecycle.ViewModel
 import app.aaps.core.data.pump.defs.PumpModel
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.defs.PumpModelCatalogue
+import app.aaps.pump.omnipod.dash.OmnipodDashOptions
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import app.aaps.pump.omnipod.dash.ui.compose.DashOverviewViewModel
@@ -27,6 +29,10 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
  */
 @BindingContainer(includes = [OmnipodDashBindings::class, OmnipodDashAlertBindings::class])
 object DashRegistration {
+
+    @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { OmnipodDashOptions.entries }
 
     // Pump plugin registration - @IntKey range 1000-1200, see AppRootGraph for the overview
     @Provides

@@ -1,6 +1,5 @@
 package app.aaps.e2e
 
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.di.testGraphs
 import app.aaps.e2e.ScreenDriver.Companion.COMMAND_TIMEOUT
 import app.aaps.e2e.scenario.PumpScenario
@@ -9,6 +8,7 @@ import app.aaps.e2e.ui.AbstractPumpUiTest
 import app.aaps.e2e.ui.PumpScreens
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danar.DanaROptions
 import app.aaps.pump.danar.emulator.EmulatorRfcommTransport
 import app.aaps.testcategories.ShardB
 
@@ -17,7 +17,7 @@ import app.aaps.testcategories.ShardB
 @ShardB
 class DanaRUiTest : AbstractPumpUiTest() {
 
-    override fun pumpUnderTest(): PumpUnderTest = DanaRPumpUnderTest(ExternalOptions.EMULATE_DANA_R_V2, "DanaRv2Plugin")
+    override fun pumpUnderTest(): PumpUnderTest = DanaRPumpUnderTest(DanaROptions.EMULATE_DANA_R_V2, "DanaRv2Plugin")
     override fun screens(): PumpScreens = DanaRScreens
 }
 

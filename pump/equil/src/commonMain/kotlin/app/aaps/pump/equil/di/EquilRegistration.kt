@@ -2,9 +2,11 @@ package app.aaps.pump.equil.di
 
 import androidx.lifecycle.ViewModel
 import app.aaps.core.data.pump.defs.PumpModel
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.defs.PumpModelCatalogue
+import app.aaps.pump.equil.EquilOptions
 import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.compose.EquilHistoryViewModel
@@ -26,6 +28,10 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
  */
 @BindingContainer(includes = [EquilTransportBindings::class, EquilAlertBindings::class])
 object EquilRegistration {
+
+    @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { EquilOptions.entries }
 
     // Pump plugin registration - @IntKey range 1000-1200, see AppRootGraph for the overview
     @Provides

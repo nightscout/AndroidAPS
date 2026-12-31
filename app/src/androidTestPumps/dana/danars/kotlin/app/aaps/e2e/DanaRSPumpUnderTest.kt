@@ -1,11 +1,11 @@
 package app.aaps.e2e
 
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.danars.DanaRSOptions
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.compose.DanaRSOverviewViewModel
 import app.aaps.pump.danars.compose.DanaRSPairWizardViewModel
@@ -20,7 +20,7 @@ import app.aaps.pump.danars.emulator.PumpEmulator
  */
 class DanaRSPumpUnderTest : PumpUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_DANA_BLE5
+    override val emulatorOption = DanaRSOptions.EMULATE_DANA_BLE5
     override val pluginName: String = DanaRSPlugin::class.java.simpleName
 
     /** A first guess with room, set from what a run shows. */

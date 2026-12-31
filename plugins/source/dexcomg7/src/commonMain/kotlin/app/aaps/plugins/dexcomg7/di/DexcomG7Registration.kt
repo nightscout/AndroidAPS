@@ -2,8 +2,10 @@ package app.aaps.plugins.dexcomg7.di
 
 import androidx.lifecycle.ViewModel
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.plugins.dexcomg7.DexcomG7AlertCatalogue
+import app.aaps.plugins.dexcomg7.DexcomG7Options
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StartViewModel
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusViewModel
@@ -24,6 +26,10 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
  */
 @BindingContainer
 object DexcomG7Registration {
+
+    @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { DexcomG7Options.entries }
 
     @Provides
     @IntoMap

@@ -13,7 +13,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.AnnotatedString
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.PendingPatchChange
@@ -25,6 +24,7 @@ import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
+import app.aaps.pump.carelevo.CarelevoOptions
 import app.aaps.pump.carelevo.R
 import app.aaps.pump.carelevo.common.CarelevoAlarmNotifier
 import app.aaps.pump.carelevo.common.MutableEventFlow
@@ -95,7 +95,7 @@ class CarelevoComposeContentTest {
 
     /** Not emulating by default — the emulator path skips the BLE pre-check. */
     private val config = mock<AapsConfig> {
-        on { isEnabled(ExternalOptions.EMULATE_CARELEVO) } doReturn false
+        on { isEnabled(CarelevoOptions.EMULATE_CARELEVO) } doReturn false
     }
 
     /** Mocked so the screen's snackbar calls are verifiable without depending on snackbar animation/timing. */

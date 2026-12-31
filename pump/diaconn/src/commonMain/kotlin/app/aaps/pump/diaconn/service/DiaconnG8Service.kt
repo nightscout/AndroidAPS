@@ -5,7 +5,6 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -33,6 +32,7 @@ import app.aaps.pump.diaconn.DiaconnG8Plugin
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnG8PumpModel
 import app.aaps.pump.diaconn.DiaconnLogStart
+import app.aaps.pump.diaconn.DiaconnOptions
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.DiaconnTempBasalSync
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
@@ -623,7 +623,7 @@ class DiaconnG8Service {
     /** Uploads the pump log to the Diaconn cloud, when the user turned it on. */
     private fun uploadToCloud(pumpLastNum: Int, pumpWrappingCount: Int) {
         // Never from the emulator: it sent the log of an emulated pump to the Diaconn cloud, under the identity of a real one.
-        if (preferences.get(DiaconnBooleanKey.SendLogsToCloud) && !config.isEnabled(ExternalOptions.EMULATE_DIACONN)) {
+        if (preferences.get(DiaconnBooleanKey.SendLogsToCloud) && !config.isEnabled(DiaconnOptions.EMULATE_DIACONN)) {
             sleepBlocking(1000)
             try {
                 // getting last uploaded log number

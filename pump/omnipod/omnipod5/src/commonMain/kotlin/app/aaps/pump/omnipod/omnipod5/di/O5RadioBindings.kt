@@ -1,7 +1,6 @@
 package app.aaps.pump.omnipod.omnipod5.di
 
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
@@ -12,6 +11,7 @@ import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Options
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5Radio
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
@@ -50,7 +50,7 @@ object O5RadioBindings {
         pumpEmulators: PumpEmulators,
         phone: BleCentral
     ): BleCentral {
-        if (!config.isEnabled(ExternalOptions.EMULATE_OMNIPOD_5)) return phone
+        if (!config.isEnabled(Omnipod5Options.EMULATE_OMNIPOD_5)) return phone
         aapsLogger.debug(LTag.PUMPEMULATOR, "Omnipod 5 emulator active - real Bluetooth is not used")
         return O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
     }

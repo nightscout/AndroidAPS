@@ -10,7 +10,6 @@ import app.aaps.plugins.source.libre2.emulator.EmulatedLibre2Tag
 import app.aaps.plugins.source.libre2.emulator.Libre2Emulator
 import app.aaps.plugins.source.libre2.keys.Libre2IntKey
 import app.aaps.core.data.model.TE
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmAlarm
 import app.aaps.core.interfaces.source.emulator.EmulatedCgmRequest
@@ -19,6 +18,7 @@ import app.aaps.e2e.scenario.AbstractCgmScenarioTest
 import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.CgmScenario
 import app.aaps.e2e.scenario.CgmUnderTest
+import app.aaps.plugins.source.libre2.Libre2Options
 import app.aaps.testcategories.AppRestart
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.runBlocking
@@ -195,7 +195,7 @@ class Libre2ScenarioTest : AbstractCgmScenarioTest() {
 
 private class Libre2UnderTest : CgmUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_LIBRE2
+    override val emulatorOption = Libre2Options.EMULATE_LIBRE2
     override val pluginName = "Libre2SourcePlugin"
     override val alertSource = Libre2AlertKind.SOURCE
     override val readingInterval: Duration = 1.minutes
