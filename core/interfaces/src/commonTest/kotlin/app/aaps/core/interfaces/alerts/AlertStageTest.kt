@@ -54,6 +54,33 @@ class AlertStageTest {
         assertEquals(null, fallingFromHigh.onSidesOf(high).low)
     }
 
+    private val falling = AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(4150, 0))
+    private val predictedLow = AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(5930, 0))
+
+    /** The master has the prediction before a client has it: the user dismissed the fall there and saw no predicted low. */
+    @Test
+    fun aDismissedFallOnAnotherPhoneAnswersThePredictedLowHere() {
+        assertEquals(predictedLow, falling.answerOn(predictedLow))
+        assertEquals(falling, falling.answerOn(falling))
+        // On one phone the predicted low is news: there the user sees it
+        assertFalse(falling.covers(predictedLow))
+        // The high that it comes down from stays as it was answered
+        val from180 = falling.copy(high = AlertStage.Depth(2000, 180))
+        assertEquals(from180.copy(low = predictedLow.low), from180.answerOn(predictedLow.copy(high = AlertStage.Depth(2000, 250))))
+    }
+
+    @Test
+    fun aDismissedFallDoesNotAnswerALowThatIsThereNorAnAlarm() {
+        assertEquals(null, falling.answerOn(low.copy(severity = AlertSeverity.WARNING)))
+        assertEquals(null, falling.answerOn(urgentLow))
+        assertEquals(null, falling.answerOn(predictedLow.copy(severity = AlertSeverity.CRITICAL)))
+        // A faster fall and a prediction below a lower limit are worse
+        assertEquals(null, falling.answerOn(falling.copy(low = AlertStage.Depth(4300, 0))))
+        assertEquals(null, predictedLow.answerOn(predictedLow.copy(low = AlertStage.Depth(5940, 0))))
+        // Rising fast is on the other side
+        assertEquals(null, AlertStage(AlertSeverity.WARNING, high = AlertStage.Depth(1150, 0)).answerOn(predictedLow))
+    }
+
     private fun alert(stage: AlertStage?, raisedAt: Long = 1_000L) =
         Alert(kind = BgAlert.LOW, key = "glucose", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Low"), raisedAt = raisedAt, stage = stage)
 

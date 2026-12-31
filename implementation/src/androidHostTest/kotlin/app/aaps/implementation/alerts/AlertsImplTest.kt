@@ -2969,6 +2969,70 @@ class AlertsImplTest : TestBase() {
         assertRings()
     }
 
+    private val fallingStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(4150, 0))
+    private val predictedLowStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(5930, 0))
+    private val risingStage = AlertStage(AlertSeverity.CRITICAL, high = AlertStage.Depth(1150, 0))
+
+    /** Falling fast dismissed on a client, while the master has the prediction already: the master rang on (2026-12-31). */
+    @Test
+    fun `a Dismiss of falling fast on another phone quiets the predicted low here, also at the next reading`() {
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage))
+        assertRings()
+
+        sut.applySharedSilence(dismissedElsewhere(stage = fallingStage))
+        assertDismissed()
+
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage, text = "the next reading"))
+        assertDismissed()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(30))
+
+        // A low that is there now is news
+        sut.raise(bgLow())
+        assertRings()
+    }
+
+    @Test
+    fun `a waiting Dismiss of falling fast holds for a predicted low, also at the next reading`() {
+        sut.applySharedSilence(dismissedElsewhere(stage = fallingStage))
+
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage))
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage, text = "the next reading"))
+
+        assertDismissed()
+    }
+
+    /** On this phone the user sees the predicted low come after the fall: it is worse, and rings. */
+    @Test
+    fun `falling fast dismissed on this phone does not quiet a predicted low that comes later`() {
+        sut.raise(bg(BgAlert.FALLING_FAST, fallingStage))
+        sut.dismiss(BgAlert.SOURCE, "low")
+        assertDismissed()
+
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage))
+
+        assertRings()
+    }
+
+    /** High is Off on this client. Its Dismiss of rising fast goes to the master with the high, and this phone keeps its own. */
+    @Test
+    fun `a Dismiss tells the other phones also what makes no sound here`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        sut.raise(
+            Alert(
+                kind = BgAlert.RISING_FAST, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Rising fast"), raisedAt = 500L,
+                stage = risingStage, sharedStage = highStage
+            )
+        )
+
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        assertThat(link.sent.single().stage).isEqualTo(highStage)
+        assertDismissed()
+        // Answered here was the rise
+        sut.raise(bgHigh())
+        assertRings()
+    }
+
     @Test
     fun `a Dismiss of a worse alarm on another phone holds here, and also when it gets as bad`() {
         sut.raise(bgLow())

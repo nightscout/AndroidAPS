@@ -223,7 +223,7 @@ abstract class AbstractOmnipodUiTest : AbstractPumpUiTest() {
         val STOP_PERCENTS = listOf(90, 95, 85)
 
         /** The label above the silence lengths on the alarm screen, and the shortest length. */
-        const val SILENCE_FOR = "Silence for"
+        const val SILENCE_FOR = "Silence this phone for"
         const val SILENCE_15_MIN = "15 min"
 
         /** How long an alarm screen may take to open, or to close after it was answered. */

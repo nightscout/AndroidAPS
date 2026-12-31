@@ -405,6 +405,10 @@ class BgAlarmsImpl(
      * by the user's choice or a pause, is in the text, but it must not decide whether the others ring. One that is off here is
      * not there at all. With nothing that rings, the silent ones make a quiet card.
      *
+     * A Dismiss is for the other phones too, where a high that is silent or off here may ring. It is for the glucose that the
+     * user looked at, so it takes such a high with it ([Alert.sharedStage], 2026-12-31): with rising fast alone, the master
+     * rang on. Not a low that is silent or off here: a low that is there rings on until somebody answers it as one.
+     *
      * @return the alert, or null when there is none
      */
     private fun show(data: Data): Alert? {
@@ -428,7 +432,8 @@ class BgAlarmsImpl(
             // A high may wait an hour, but not when a low is there too
             silenceMinutes = parts.minOf { it.level.kind.silenceMinutes },
             breakThroughDnd = parts.any { it.level.breakThroughDnd },
-            stage = stageOf(parts.map { it.level })
+            stage = stageOf(parts.map { it.level }),
+            sharedStage = stageOf((parts + current.values.filter { it.level.direction == BgDirection.HIGH }).map { it.level })
         ).also { alerts.raise(it) }
     }
 
@@ -443,7 +448,7 @@ class BgAlarmsImpl(
      * Which alarm [level] is, and how strong. Of a level only which one: how far BG is, is its [reach]. So a high at a higher
      * threshold is worse than a persistent high at a lower one, though persistent high is the more serious of the two.
      */
-    private fun seriousness(level: Level): Int = level.kind.seriousness * 1000 + when (level.type) {
+    private fun seriousness(level: Level): Int = level.kind.seriousness * AlertStage.KIND_STEP + when (level.type) {
         BgRuleType.LEVEL, BgRuleType.PERSISTENT_HIGH -> 0
         BgRuleType.RATE                              -> (level.thresholdMgdl * 100).roundToInt().coerceIn(0, 999)
         BgRuleType.PREDICTED_LOW                     -> (1000 - level.thresholdMgdl).roundToInt().coerceIn(0, 999)
