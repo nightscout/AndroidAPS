@@ -2,6 +2,8 @@ package app.aaps.implementation.maintenance
 
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
@@ -50,6 +52,7 @@ class KeepAliveRunner(
     private val aapsLogger: AAPSLogger,
     private val fabricPrivacy: FabricPrivacy,
     private val localAlertUtils: LocalAlertUtils,
+    private val alerts: Alerts,
     private val config: Config,
     private val iobCobCalculator: IobCobCalculator,
     private val loop: Loop,
@@ -175,17 +178,16 @@ class KeepAliveRunner(
             localAlertUtils.checkPumpUnreachableAlarm(lastConnection, isStatusOutdated, runningMode == RM.Mode.DISCONNECTED_PUMP)
         }
         if (!isStatusOutdated) unansweredReads = 0
+        val isProfileInPump = runningProfile != null && pump.isThisProfileSet(requestedProfile) && requestedProfile.isAppliedAs(runningProfile) && !fromAnotherSwitch
+        // A write failed, but the pump has the profile all the same: the answer was lost, or a new patch got the basal
+        // with its activation. No write follows then, so nothing else ends the alarm. A driver that has not read its
+        // pump yet answers that the profile is set, and that says nothing.
+        if (isProfileInPump && pump.isInitialized()) CoreAlert.PROFILE_UPDATE_FAILED.resolve(alerts)
         if (runningMode == RM.Mode.DISCONNECTED_PUMP) {
             // do nothing if pump is disconnected
         } else if (
             runningProfile == null ||
-            (
-                (!pump.isThisProfileSet(requestedProfile) ||
-                    !requestedProfile.isAppliedAs(runningProfile) ||
-                    fromAnotherSwitch
-                    )
-                    && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE)
-                )
+            (!isProfileInPump && !commandQueue.isRunning(Command.CommandType.BASAL_PROFILE))
         ) {
             rxBus.send(EventProfileChangeRequested())
         } else if (isStatusOutdated && !pump.isBusy()) {
