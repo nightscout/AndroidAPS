@@ -450,7 +450,7 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         val after = runningProfile("Night", percentage = 120, timeshiftHours = 0)
         whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
 
-        val sent = captureAll { sut.onProfileInForceChanged() }
+        val sent = captureAll { sut.onProfileSwitchChanged() }
 
         assertThat(sent).containsExactly(
             EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 120, duration = 0, profiles = emptyList(),
@@ -477,7 +477,7 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         whenever(after.timestamp).thenReturn(now)
         whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
 
-        val pushed = captureAll { sut.onProfileInForceChanged() }
+        val pushed = captureAll { sut.onProfileSwitchChanged() }
 
         assertThat(pushed).containsExactly(
             EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = emptyList(),
@@ -500,19 +500,31 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         assertThat((sent.single() as EventData.ActionProfileSwitchOpenActivity).profile)
             .isEqualTo(ProfileInfo(name = "Day", percentage = 115, timeshiftHours = 1, endTime = null, returnsTo = null))
     }
-    @Test fun `a change of the profile in force sends nothing when no picker asked for a refresh`() = runTest {
-        // A watch from before the profile picker never asks for a refresh. It would open the dialog for this message.
-        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)
+    @Test fun `a change of the profile in force sends nothing to a watch that asked as a watch without the picker does`() = runTest {
+        // OPEN is what a watch from before the profile picker sends. It would open the dialog for this message.
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN)
 
-        val sent = captureAll { sut.onProfileInForceChanged() }
+        val sent = captureAll { sut.onProfileSwitchChanged() }
 
         assertThat(sent).isEmpty()
+    }
+    @Test fun `a picker that the menu opened gets the new data without a refresh request first`() = runTest {
+        // A switch waits for the pump when the picker opens. The picker asks for a refresh only when it shows again,
+        // so without this it kept the profile from before the switch.
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)
+        val after = runningProfile("Night", percentage = 100, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
+
+        val sent = captureAll { sut.onProfileSwitchChanged() }
+
+        assertThat((sent.single() as EventData.ActionProfileSwitchOpenActivity).profile?.name).isEqualTo("Night")
+        assertThat((sent.single() as EventData.ActionProfileSwitchOpenActivity).use).isEqualTo(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
     }
     @Test fun `a change of the profile in force sends nothing when the refresh was five minutes ago`() = runTest {
         watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
         whenever(dateUtil.now()).thenReturn(now + T.mins(5).msecs())
 
-        val sent = captureAll { sut.onProfileInForceChanged() }
+        val sent = captureAll { sut.onProfileSwitchChanged() }
 
         assertThat(sent).isEmpty()
     }

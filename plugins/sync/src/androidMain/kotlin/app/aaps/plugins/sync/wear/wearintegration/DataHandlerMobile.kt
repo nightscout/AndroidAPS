@@ -1115,20 +1115,26 @@ class DataHandlerMobile(
     @Volatile private var profilePickerOpenUntil = 0L
 
     /**
-     * The profile in force changed: the pump took a profile switch, or a temporary switch ended. A profile picker
-     * that is open on the watch gets the new data, so it does not show the profile from before the switch.
+     * A profile switch changed in the database: the requested one, or the effective one, which is written when the
+     * pump took a switch or a temporary switch ended. A profile picker that is open on the watch gets the new
+     * data, so it does not show the profile from before the switch.
      *
      * The picker asks for its data when the wearer comes back to it, and that is some seconds before the pump has
-     * the new profile. Only a watch that asked with `Use.REFRESH` gets this message. A watch from before the
-     * profile picker does not know that use, and it would open the profile switch dialog.
+     * the new profile. The requested switch counts too: an AAPSClient phone stores the effective switch a moment
+     * before the requested one, which holds the end of a temporary switch.
+     *
+     * Only a watch with the profile picker gets this message, see [handleProfileSwitchSendInitialData]. A watch
+     * from before the picker would open the profile switch dialog for it.
      */
-    suspend fun onProfileInForceChanged() {
+    suspend fun onProfileSwitchChanged() {
         if (dateUtil.now() < profilePickerOpenUntil) sendProfileSwitchData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
     }
 
     // internal so DataHandlerMobileWearBolusTest can drive it
     internal suspend fun handleProfileSwitchSendInitialData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
-        if (use == EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) profilePickerOpenUntil = dateUtil.now() + PROFILE_PICKER_OPEN_MS
+        // The picker is open from now on: a menu opened it, or it asks for its data again. Not for OPEN: that is
+        // also what a watch from before the picker sends, and a picker that a tile opened closes after the choice.
+        if (use != EventData.ActionProfileSwitchSendInitialData.Use.OPEN) profilePickerOpenUntil = dateUtil.now() + PROFILE_PICKER_OPEN_MS
         sendProfileSwitchData(use)
     }
 
@@ -1137,7 +1143,7 @@ class DataHandlerMobile(
      * before the request. [profileInfo] uses the same rule.
      *
      * Read from the database, not with `ProfileFunction.isProfileChangePending`. That one reads the profile cache,
-     * and the cache is cleared by another collector of the same database change as [onProfileInForceChanged], with
+     * and the cache is cleared by another collector of the same database change as [onProfileSwitchChanged], with
      * no order between the two. It could say "pending" for the switch that the pump took a moment ago.
      */
     private suspend fun profileSwitchWaitsForPump(now: Long): Boolean {
@@ -1148,7 +1154,7 @@ class DataHandlerMobile(
 
     private suspend fun sendProfileSwitchData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
         // No new data for the open picker while a switch is on its way to the pump. What the picker shows is right
-        // until the pump has the switch, and the new data goes out then (see onProfileInForceChanged). Data from
+        // until the pump has the switch, and the new data goes out then (see onProfileSwitchChanged). Data from
         // these seconds is the profile from before the switch without its end: the wearer saw that for a moment and
         // took it for a switch with no end.
         if (use == EventData.ActionProfileSwitchSendInitialData.Use.REFRESH && profileSwitchWaitsForPump(dateUtil.now())) return
@@ -1185,7 +1191,7 @@ class DataHandlerMobile(
         contacting()
         shipPrepared(
             // With a name the master switches to that profile of its store, and refuses a name it does not have.
-            // Without one it changes the profile that runs now.
+            // Without one it changes its last switch that has no end, as for a watch without the profile picker.
             batchExecutor.prepare(listOf(BatchAction.ProfileSwitch(command.percentage, command.timeShift, command.duration, profileName = command.profileName)), Sources.Wear, label),
             label
         ) { EventData.ActionProfileSwitchConfirmed(it) }

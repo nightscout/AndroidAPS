@@ -22,29 +22,34 @@ import app.aaps.core.interfaces.R as InterfacesR
  *
  * @param name the name of the profile, as the phone has it in its profile list
  * @param runsNow true for the profile that runs now
+ * @param stored true when the profile is in the profile list of the phone. Only the profile that runs can be
+ * missing there: it was deleted or renamed after the switch.
  */
-internal data class ProfileChoice(val name: String, val runsNow: Boolean) {
+internal data class ProfileChoice(val name: String, val runsNow: Boolean, val stored: Boolean = true) {
 
     /**
-     * The name that the watch sends to the phone, or null for the profile that runs now.
+     * The name that the watch sends to the phone, or null for a profile that the phone does not have in its list.
      *
-     * Without a name the phone changes the profile that runs, as it did before the picker. With a name it takes
-     * the profile of that name from the profile list. For the profile that runs, that could start edits of the
-     * list that the user did not activate yet, only because the wearer changed a percentage.
+     * The profile that runs goes with its name too. Without a name the phone changes its last profile switch that
+     * has no end. While a temporary switch to another profile runs, that is not the profile that runs: the wearer
+     * changed "Night", the confirmation said "Night", and the phone made a switch to "Day".
+     *
+     * Without a name for the profile that is not in the list, the phone does what it did before the picker, and
+     * tells the wearer when it cannot.
      */
-    val nameForPhone: String? get() = if (runsNow) null else name
+    val nameForPhone: String? get() = if (stored) name else null
 }
 
 /**
  * The rows of the profile picker: the profile that runs now first, then the other stored profiles in the order
  * of the phone. The profile that runs is the first row also when it is not in the list (it was deleted or renamed
- * after the switch), so the wearer can still change its percentage and timeshift.
+ * after the switch).
  *
  * @param profiles the names the phone sent. An older phone sends none.
  * @param activeProfile the name of the profile that runs now, or null when the phone did not send it
  */
 internal fun profileChoices(profiles: List<String>, activeProfile: String?): List<ProfileChoice> = buildList {
-    if (activeProfile != null) add(ProfileChoice(activeProfile, runsNow = true))
+    if (activeProfile != null) add(ProfileChoice(activeProfile, runsNow = true, stored = activeProfile in profiles))
     profiles.filter { it != activeProfile }.forEach { add(ProfileChoice(it, runsNow = false)) }
 }
 
@@ -179,7 +184,7 @@ class ProfilePickerActivity : MenuListActivity() {
         val data = data ?: return
         val choice = choices.firstOrNull { it.name == position } ?: return
         startActivity(
-            if (choice.runsNow) ProfileSwitchActivity.intent(this, data.percentage, data.timeShift, profileName = null)
+            if (choice.runsNow) ProfileSwitchActivity.intent(this, data.percentage, data.timeShift, profileName = choice.nameForPhone)
             else ProfileSwitchActivity.intent(this, PERCENTAGE_OF_NEW_PROFILE, TIMESHIFT_OF_NEW_PROFILE, profileName = choice.nameForPhone)
         )
         finishAfterChoice()

@@ -155,8 +155,10 @@ sealed class EventData : Event() {
     }
 
     /**
-     * [profileName] came later. It names the profile of the phone's profile list that the wearer picked. Null is the
-     * profile that runs now, which is what a watch without the profile picker asks for.
+     * [profileName] came later. It names the profile of the phone's profile list that the wearer picked. Without a
+     * name the phone changes its last profile switch that has no end, which is what a watch without the profile
+     * picker asks for. That is not the profile that runs while a temporary switch to another profile runs, so the
+     * picker sends the name for the profile that runs too.
      */
     @Serializable
     data class ActionProfileSwitchPreCheck(val timeShift: Int, val percentage: Int, val duration: Int, val profileName: String? = null) : EventData()

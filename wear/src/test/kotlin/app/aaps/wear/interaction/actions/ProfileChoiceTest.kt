@@ -36,17 +36,28 @@ class ProfileChoiceTest {
     fun `a running profile that is not in the list is the first row`() {
         // It was deleted or renamed after the switch. The wearer can still change its percentage.
         assertThat(profileChoices(listOf("Day", "Night"), activeProfile = "Old")).containsExactly(
-            ProfileChoice("Old", runsNow = true),
+            ProfileChoice("Old", runsNow = true, stored = false),
             ProfileChoice("Day", runsNow = false),
             ProfileChoice("Night", runsNow = false)
         ).inOrder()
     }
 
     @Test
-    fun `the profile that runs is sent without a name, another profile with its name`() {
-        // No name = change the profile that runs, as before the picker. A name = take that profile from the list.
-        assertThat(ProfileChoice("Night", runsNow = true).nameForPhone).isNull()
-        assertThat(ProfileChoice("Day", runsNow = false).nameForPhone).isEqualTo("Day")
+    fun `each profile of the list is sent with its name, also the one that runs`() {
+        // Without a name the phone changes its last switch with no end. While "Night" runs for an hour on top of
+        // "Day", that is "Day": the wearer changed the percentage of "Night" and got a switch to "Day".
+        val rows = profileChoices(listOf("Day", "Night"), activeProfile = "Night")
+
+        assertThat(rows.map { it.nameForPhone }).containsExactly("Night", "Day").inOrder()
+    }
+
+    @Test
+    fun `a running profile that is not in the list is sent without a name`() {
+        // The phone has no profile of that name to take. Without a name it does what it did before the picker.
+        val rows = profileChoices(listOf("Day"), activeProfile = "Old")
+
+        assertThat(rows.first().nameForPhone).isNull()
+        assertThat(rows.last().nameForPhone).isEqualTo("Day")
     }
 
     @Test

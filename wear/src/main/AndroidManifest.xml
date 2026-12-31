@@ -1139,7 +1139,7 @@
             android:theme="@style/WearAppCompatDark" />
         <activity
             android:name=".interaction.actions.ProfileSwitchActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/status_profile_switch"
             android:taskAffinity=""
             android:theme="@style/WearAppCompatDark" />

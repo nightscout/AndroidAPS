@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Watch
 import app.aaps.core.data.model.EPS
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.plugin.PluginType
@@ -195,10 +196,13 @@ class WearPlugin(
         scenes.activeFlow
             .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.sendActiveSceneState(it) }
         // The profile picker of the watch shows the profile in force. The pump takes a profile switch some seconds
-        // after the wearer confirmed it, and the picker that is open gets the new profile then.
+        // after the wearer confirmed it, and the picker that is open gets the new profile then. The requested switch
+        // too: an AAPSClient phone stores it a moment after the effective one, and it holds the end of the switch.
+        // No drop(1): observeChanges has no emission on collection start, so that dropped the first real change.
         persistenceLayer.observeChanges<EPS>()
-            .drop(1) // the initial emission on collection start
-            .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.onProfileInForceChanged() }
+            .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.onProfileSwitchChanged() }
+        persistenceLayer.observeChanges<PS>()
+            .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.onProfileSwitchChanged() }
         rxBus.toFlow(EventWearUpdateTiles::class)
             .collectResilient(newScope, aapsLogger, LTag.WEAR, start = CoroutineStart.UNDISPATCHED) { dataHandlerMobile.sendUserActions() }
         rxBus.toFlow(EventWearUpdateGui::class)
