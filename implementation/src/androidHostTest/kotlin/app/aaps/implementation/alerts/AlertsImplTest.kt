@@ -2,7 +2,7 @@ package app.aaps.implementation.alerts
 
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
@@ -224,7 +224,7 @@ class AlertsImplTest : TestBase() {
         // A booking is raised only after the app start
         whenever(config.appInitialized).thenReturn(true)
         whenever(activePlugin.activePump).thenReturn(pump)
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         whenever(pump.serialNumber()).thenReturn("serial")
         // The phone that runs the loop; a client is the exception, set in its own test
         whenever(config.APS).thenReturn(true)
@@ -302,7 +302,7 @@ class AlertsImplTest : TestBase() {
         scope.runCurrent()
 
         verifyBlocking(pumpSync) {
-            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.ANNOUNCEMENT), anyOrNull(), anyOrNull(), eq(PumpType.GENERIC_AAPS), eq("serial"))
+            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.ANNOUNCEMENT), anyOrNull(), anyOrNull(), eq(GenericPump), eq("serial"))
         }
         verifyNoAppAnnouncement()
     }
@@ -366,7 +366,7 @@ class AlertsImplTest : TestBase() {
 
         val note = argumentCaptor<String>()
         verifyBlocking(pumpSync) {
-            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.NOTE), note.capture(), anyOrNull(), eq(PumpType.GENERIC_AAPS), eq("serial"))
+            insertTherapyEventIfNewWithTimestamp(eq(500L), eq(TE.Type.NOTE), note.capture(), anyOrNull(), eq(GenericPump), eq("serial"))
         }
         assertThat(note.firstValue).isNotEmpty()
         verifyBlocking(pumpSync, never()) {

@@ -1,7 +1,6 @@
 package app.aaps.core.objects.interfaces.pump.defs
 
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.pump.defs.TempBasalLimits
 import app.aaps.core.interfaces.pump.defs.fillFor
@@ -54,8 +53,8 @@ class PumpDescriptionTest {
 
     /** The loop still suggests rates for MDI, and the safety checks round and cap them by these values. */
     @Test fun withoutTempBasalsTheRatesAreStillRoundedAndCapped() {
-        assertThat(PumpType.MDI.limits.tempBasal).isNull()
-        with(PumpDescription().fillFor(PumpType.MDI)) {
+        val withoutTempBasal = SentPumpModel(TestTubedPump).copy(limits = TestTubedPump.limits.copy(tempBasal = null))
+        with(PumpDescription().fillFor(withoutTempBasal)) {
             assertThat(isTempBasalCapable).isFalse()
             assertThat(tempBasalStyle).isEqualTo(PumpDescription.ABSOLUTE)
             assertThat(tempAbsoluteStep).isEqualTo(1.0)
@@ -63,9 +62,9 @@ class PumpDescriptionTest {
         }
     }
 
-    @Test fun theMaxExtendedBolusComesFromThePumpType() {
+    @Test fun theMaxExtendedBolusComesFromThePumpModel() {
         assertThat(PumpDescription().fillFor(TestPatchPump).extendedBolusMaxAmount).isEqualTo(25.0)
-        // A pump type without a limit of its own.
+        // A pump without a limit of its own.
         assertThat(PumpDescription().fillFor(TestTubedPump).extendedBolusMaxAmount).isEqualTo(Double.MAX_VALUE)
         assertThat(PumpDescription().fillFor(withoutExtendedBolus).extendedBolusMaxAmount).isEqualTo(Double.MAX_VALUE)
     }

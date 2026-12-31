@@ -3,7 +3,7 @@ package app.aaps.plugins.sync.xdrip.extensions
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.utils.DateUtil
@@ -51,7 +51,7 @@ class ExtendedBolusExtensionTest : TestBase() {
 
     @Test
     fun toRealJson_includesPumpIdsWhenPresent() {
-        val ids = IDs(pumpId = 11L, endId = 22L, pumpType = PumpType.USER.id, pumpSerial = "SER", nightscoutId = "NS")
+        val ids = IDs(pumpId = 11L, endId = 22L, pumpType = PumpModelId.USER, pumpSerial = "SER", nightscoutId = "NS")
         val json = eb(ids = ids).toRealJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("pumpId")).isEqualTo(11L)
         assertThat(json.getLong("endId")).isEqualTo(22L)

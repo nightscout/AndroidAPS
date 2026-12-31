@@ -49,8 +49,8 @@ wrapper around the active pump), the unreachable alarm, the loop.
 ### Rules
 
 - **A pump is defined in the module of its driver**, for example `EquilPumpModel`. Shared code names no pump. The
-  shared `PumpType` has only the pumps that no driver supports, for the virtual pump, and the old names that saved
-  records need. Do not add a new one there.
+  pumps that no driver supports are in the module of the virtual pump (`PumpWithoutDriver`). When one of them gets a
+  driver, the driver defines it with the same id and name, and the entry of the virtual pump goes.
 - **The id and the name of a pump never change.** The id stands in every saved treatment, and the name is what a master
   sends to a client of version 4.0. A second driver for the same pump uses the same id.
 - **A client needs no driver for the pump of its master.** The master sends its `PumpModel` with the limits

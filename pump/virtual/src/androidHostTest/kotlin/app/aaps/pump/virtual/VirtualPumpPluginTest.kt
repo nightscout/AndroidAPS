@@ -2,9 +2,9 @@ package app.aaps.pump.virtual
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpModelId
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
@@ -53,7 +53,7 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
     fun prepareMocks() {
         virtualPumpPlugin = VirtualPumpPlugin(
             aapsLogger, rxBus, generatedTextResolver(), preferences,
-            commandQueue, pumpSync, config, dateUtil, persistenceLayer, { pumpEnactResultProvider() }, ch, profileFunction, bolusProgressData, testScope, mock(), testPumpModels()
+            commandQueue, pumpSync, config, dateUtil, persistenceLayer, { pumpEnactResultProvider() }, ch, profileFunction, bolusProgressData, testScope, mock(), testPumpModels(*PumpWithoutDriver.entries.toTypedArray())
         )
     }
 
@@ -74,14 +74,14 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
     fun refreshConfiguration() {
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
-        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
+        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpWithoutDriver.ACCU_CHEK_SPIRIT)
+        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(PumpWithoutDriver.ACCU_CHEK_SPIRIT)
     }
 
     /** The safety checks test for exactly one temp basal style. Percent and absolute together matched none of them. */
     @Test
     fun `before the configuration is read the description is the generic virtual pump`() {
-        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(PumpType.GENERIC_AAPS)
+        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(GenericPump)
         assertThat(virtualPumpPlugin.pumpDescription.tempBasalStyle).isEqualTo(PumpDescription.PERCENT)
     }
 
@@ -91,7 +91,7 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         val typeList = virtualPumpPlugin.getPreferenceScreenContent().items.filterIsInstance<StringKeyWithEntries>().single()
 
         assertThat(typeList.entries.keys).containsNoneOf("USER", "CACHE")
-        assertThat(typeList.entries.keys).contains(PumpType.GENERIC_AAPS.description)
+        assertThat(typeList.entries.keys).contains(GenericPump.description)
     }
 
     /** A client may have no driver for the pump of its master. */
@@ -114,7 +114,7 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("no such pump")
         virtualPumpPlugin.refreshConfiguration()
 
-        assertThat(virtualPumpPlugin.model()).isEqualTo(PumpType.GENERIC_AAPS)
+        assertThat(virtualPumpPlugin.model()).isEqualTo(GenericPump)
         verify(preferences, never()).get(StringNonKey.MasterPumpModel)
     }
 
@@ -124,7 +124,7 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         virtualPumpPlugin.refreshConfiguration()
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
+        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpWithoutDriver.ACCU_CHEK_SPIRIT)
     }
 
     @Test

@@ -3,8 +3,8 @@ package app.aaps.ui.compose.overview.statusLights
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
@@ -739,7 +739,7 @@ internal class StatusViewModelTest {
         val pump = mock<PumpWithConcentration>()
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.pumpDescription).thenReturn(PumpDescription())
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         whenever(pump.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(pump.reservoirLevel).thenReturn(reservoir)
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(any())).doSuspendableAnswer { awaitCancellation() }
@@ -921,7 +921,7 @@ internal class StatusViewModelTest {
         val pump = mock<PumpWithConcentration>()
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.pumpDescription).thenReturn(PumpDescription())
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         whenever(pump.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(pump.reservoirLevel).thenReturn(reservoir)
         val bgSource = mock<BgSource>()

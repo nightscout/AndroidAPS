@@ -3,7 +3,7 @@ package app.aaps.plugins.sync.xdrip.extensions
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -52,7 +52,7 @@ class RunningModeExtensionTest : TestBase() {
     fun includesReasonsAndIds() {
         val json = rm(
             RM.Mode.SUSPENDED_BY_PUMP, reasons = "pump suspended",
-            ids = IDs(pumpId = 5L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
+            ids = IDs(pumpId = 5L, pumpType = PumpModelId.USER, pumpSerial = "S", nightscoutId = "N")
         ).toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getString("reasons")).isEqualTo("pump suspended")
         assertThat(json.getLong("pumpId")).isEqualTo(5L)

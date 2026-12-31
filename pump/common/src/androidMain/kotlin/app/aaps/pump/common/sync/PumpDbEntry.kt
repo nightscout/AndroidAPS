@@ -1,8 +1,8 @@
 package app.aaps.pump.common.sync
 
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpModel
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
 
@@ -78,7 +78,7 @@ data class PumpDbEntryTBR(
         durationInSeconds: Int,
         tbrType: PumpSync.TemporaryBasalType
     ) : this(
-        0, 0, PumpType.GENERIC_AAPS, "", null,
+        0, 0, GenericPump, "", null,
         rate, isAbsolute, durationInSeconds, tbrType
     )
 

@@ -3,7 +3,7 @@ package app.aaps.plugins.sync.xdrip.extensions
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.utils.DateUtil
@@ -55,7 +55,7 @@ class TemporaryBasalExtensionTest : TestBase() {
 
     @Test
     fun includesPumpIds() {
-        val ids = IDs(pumpId = 7L, endId = 8L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
+        val ids = IDs(pumpId = 7L, endId = 8L, pumpType = PumpModelId.USER, pumpSerial = "S", nightscoutId = "N")
         val json = tb(isAbsolute = true, rate = 1.5, ids = ids).toJson(isAdd = true, profile = profile, dateUtil = dateUtil)!!
         assertThat(json.getLong("pumpId")).isEqualTo(7L)
         assertThat(json.getLong("endId")).isEqualTo(8L)

@@ -2,7 +2,7 @@ package app.aaps.database.persistence.converters
 
 import app.aaps.core.data.model.DS
 import app.aaps.core.data.model.IDs
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.database.entities.DeviceStatus
 import app.aaps.database.entities.embedments.InterfaceIDs
 import kotlin.test.Test
@@ -14,7 +14,7 @@ internal class DeviceStatusExtensionTest {
         IDs(
             nightscoutSystemId = "nsSystem",
             nightscoutId = "nsId",
-            pumpType = PumpType.GENERIC_AAPS.id,
+            pumpType = GenericPump.id,
             pumpSerial = "serial-123",
             temporaryId = 10L,
             pumpId = 20L,
@@ -74,7 +74,7 @@ internal class DeviceStatusExtensionTest {
         val back = original.toDb().fromDb()
 
         assertEquals(domainIds(), back.ids)
-        assertEquals(PumpType.GENERIC_AAPS.id, back.ids.pumpType)
+        assertEquals(GenericPump.id, back.ids.pumpType)
         assertEquals("nsId", back.ids.nightscoutId)
         assertEquals(20L, back.ids.pumpId)
     }

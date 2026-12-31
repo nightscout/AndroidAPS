@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 
 import app.aaps.core.data.model.BS;
 import app.aaps.core.data.model.TE;
-import app.aaps.core.data.pump.defs.PumpType;
 import app.aaps.core.data.time.T;
 import app.aaps.core.interfaces.insulin.ConcentrationHelper;
 import app.aaps.core.interfaces.logging.AAPSLogger;
@@ -726,23 +725,6 @@ public class AapsOmnipodErosManager {
         detailedBolusInfo.setPumpSerial(serialNumber());
         detailedBolusInfo.setBolusPumpId(addSuccessToHistory(detailedBolusInfo.getTimestamp(), PodHistoryEntryType.SET_BOLUS, detailedBolusInfo.getInsulin() + ";" + detailedBolusInfo.getCarbs()));
 
-        if (detailedBolusInfo.getCarbs() > 0 && detailedBolusInfo.getCarbsTimestamp() != null) {
-            // split out a separate carbs record without a pumpId
-            runSuspend(
-                    (scope, continuation) -> pumpSync.syncCarbsWithTimestamp(
-                            detailedBolusInfo.getCarbsTimestamp(),
-                            detailedBolusInfo.getCarbs(),
-                            null,
-                            PumpType.USER,
-                            serialNumber(),
-                            continuation
-                    )
-            );
-
-            // remove carbs from bolusInfo to not trigger any unwanted code paths in
-            // TreatmentsPlugin.addToHistoryTreatment() method
-            detailedBolusInfo.setCarbs(0);
-        }
         runSuspend(
                 (scope, continuation) -> pumpSync.syncBolusWithPumpId(
                         detailedBolusInfo.getTimestamp(),
