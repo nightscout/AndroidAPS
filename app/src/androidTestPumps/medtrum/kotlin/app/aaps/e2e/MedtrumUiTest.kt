@@ -74,7 +74,9 @@ class MedtrumUiTest : AbstractPumpUiTest() {
             screen.assertVisibleContains("This patch cannot be activated", COMMAND_TIMEOUT)
             screen.assertVisibleContains("Patch fault")
             screen.clickButton("OK")
-            screen.waitForExactOrThrow(MedtrumScreens.unpairedMark, COMMAND_TIMEOUT)
+            // The dead patch is still on the base: the overview names its fault and offers the change.
+            screen.waitForExactOrThrow("Change Patch", COMMAND_TIMEOUT)
+            screen.assertVisibleContains("Patch fault")
             scenario.checkLinkClosed()
             scenario.awaitQueueIdle()
             assertWithMessage("alerts").that(alertCards()).isEmpty()
@@ -97,7 +99,7 @@ class MedtrumUiTest : AbstractPumpUiTest() {
     private companion object {
 
         const val PUMP_MANAGEMENT = "Pump"
-        const val SILENCE_FOR = "Silence for"
+        const val SILENCE_FOR = "Silence this phone for"
         const val RESET = "Reset alarms"
     }
 }
