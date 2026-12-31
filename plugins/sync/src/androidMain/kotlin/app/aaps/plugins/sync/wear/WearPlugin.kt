@@ -263,14 +263,18 @@ class WearPlugin(
         // master's new devicestatus lands). Event is only sent on AAPSCLIENT; processedDeviceStatusData is
         // updated synchronously before it fires, so the resend reads the new predictions.
         forward(rxBus.toFlow(EventNsClientStatusUpdated::class), "EventNsClientStatusUpdated")
-        // Push status to watch quickly when a TT changes, without waiting for the loop's 10s debounce
-        forward(persistenceLayer.observeChanges<TT>().drop(1), "TempTargetChange") // drop: the initial emission on collection start
+        // Push status to watch quickly when a TT changes, without waiting for the loop's 10s debounce.
+        // No drop(1) on the two database flows: observeChanges has no emission on collection start, so drop(1)
+        // took the first real change after the app started. compensateForClockSkew: on an AAPSClient phone a
+        // row of the master can have a time some seconds after the clock of this phone, and the status that is
+        // built now does not have it yet. The change comes again when that time is over.
+        forward(persistenceLayer.observeChanges<TT>().compensateForClockSkew(config, dateUtil), "TempTargetChange")
         // The "time to eat" timer: the watch draws its end and rings at it, so a start, stop or +5 min goes out at once
         forward(eatReminder.state.drop(1), "EatReminderChange") // drop: the current state on collection start
         // Push status to watch quickly when the running mode changes on the phone, so the
         // running-mode complication and tile do not wait for the next loop run. A wear-side
         // change already refreshes through handleRunningModeConfirmed.
-        forward(persistenceLayer.observeChanges<RM>().drop(1), "RunningModeChange")
+        forward(persistenceLayer.observeChanges<RM>().compensateForClockSkew(config, dateUtil), "RunningModeChange")
         // The overview watchface draws the SMB mark from the switch in force. Nothing else sends when only the switch
         // changes, so the mark was wrong until the next BG
         forward(smbSwitch.observe().map { it.isOn }.distinctUntilChanged().drop(1), "SmbSwitchChange") // drop: the current state on collection start
