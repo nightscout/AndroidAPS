@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +45,6 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.Text
@@ -258,8 +258,11 @@ abstract class MenuListActivity : WearMetroActivity() {
 
 private val MenuItemBg = Color.White.copy(alpha = 0.15f)
 
-/** The room above the title of a header with more lines (`subtitleMoreLines`), as a part of the screen height. */
+/** The room above a fixed title, as a part of the screen height. */
 private const val HEADER_TOP_ROOM = 0.09f
+
+/** The room below the last row of a list with a fixed title, as a part of the screen height. */
+private const val LIST_BOTTOM_ROOM = 0.4f
 
 @Composable
 private fun MenuListScreen(
@@ -274,51 +277,45 @@ private fun MenuListScreen(
     scrollToTopRequests: Int,
     onAction: (String) -> Unit
 ) {
-    val listState = rememberScalingLazyListState()
+    // The list starts at its top: the header is its first item
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     // To the top without an animation: the list is under another screen when the request comes, and it must be
     // at its top when the wearer sees it again
     LaunchedEffect(scrollToTopRequests) {
         if (scrollToTopRequests > 0) listState.scrollToItem(0)
     }
-    // A header with more lines is higher than the room that the list has above its first row. The list starts
-    // with its first row in the centre, so the top of such a header, with the title, was above the screen. And
-    // when such a header got shorter while the list was open, the rows went up and the title with them. So the
-    // list goes to its top when a header with more lines shows, changes its height or goes away.
-    val headerLines = if (subtitle == null) 0 else 1 + (if (subtitleSecondary != null) 1 else 0) + subtitleMoreLines.size
-    val highHeader = subtitleMoreLines.isNotEmpty()
-    var hadHighHeader by remember { mutableStateOf(false) }
-    LaunchedEffect(headerLines) {
-        if (highHeader || hadHighHeader) listState.scrollToItem(0)
-        hadHighHeader = highHeader
-    }
+    val screenHeight = LocalConfiguration.current.screenHeightDp
     Box(modifier = Modifier.fillMaxSize()) {
         ScalingLazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            // No auto-centering: it keeps the first row in the centre and puts as much room above the header as
+            // that needs. So the title was at another height in each list, and in a picker it moved up and down
+            // with each line that came or went under it, which the wearer saw as a jump of the screen. The header
+            // has its own room above the title, so the title is at one distance from the top in all lists, and
+            // the rows follow under it.
+            autoCentering = null,
+            // Without auto-centering the last row needs room below it to come up from the bottom edge
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = (screenHeight * LIST_BOTTOM_ROOM).dp)
         ) {
             item {
-                // One item for title + subtitle lines, so the list's auto-centering still targets
-                // the first real menu row. With a subtitle the header is rendered compactly WITHOUT
-                // ListHeader: its min-height and padding would both open a large gap under the title
-                // and push the title above the top edge. Menus without subtitle keep the standard
-                // ListHeader so their look does not change.
-                if (subtitle == null) {
-                    ListHeader { MenuTitle(title, titleIcon) }
-                } else {
-                    // Horizontal padding is on us here: ListHeader would have supplied it, and the
-                    // screen is round - text at the top edge needs room or it runs outside the circle.
-                    // Room at the top only for a header with more lines: the list then has no room of its own
-                    // above the header, and the title would start at the edge, where the circle is too narrow
-                    // for it. A shorter header must not get it: the list has room above it already, and more
-                    // room lets the wearer pull the list down from its top.
-                    val topRoom = if (subtitleMoreLines.isEmpty()) 0.dp else (LocalConfiguration.current.screenHeightDp * HEADER_TOP_ROOM).dp
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = topRoom)
-                    ) {
-                        MenuTitle(title, titleIcon)
+                // One item for the title and the lines under it. No ListHeader: its min-height and padding would
+                // put the title at another height than the room below gives it.
+                // Horizontal padding is on us here: ListHeader would have supplied it, and the screen is round -
+                // text at the top edge needs room or it runs outside the circle. The room at the top is for the
+                // title: at the edge the circle is too narrow for it. The room at the bottom is for a title with
+                // no line under it, so the first row does not touch it.
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp, end = 16.dp, top = (screenHeight * HEADER_TOP_ROOM).dp,
+                            bottom = if (subtitle == null) 8.dp else 0.dp
+                        )
+                ) {
+                    MenuTitle(title, titleIcon)
+                    if (subtitle != null) {
                         Text(
                             text = subtitle,
                             color = subtitleColor ?: Color.White.copy(alpha = 0.6f),
