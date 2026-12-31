@@ -4,7 +4,6 @@ import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -16,6 +15,7 @@ import app.aaps.core.interfaces.pump.rfcomm.RfcommSocket
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danar.DanaRPlugin
@@ -134,10 +134,10 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
     }
 
     private fun tempBasal(start: Long, endId: Long? = null, serial: String = SERIAL) =
-        TB(timestamp = start, type = TB.Type.NORMAL, isAbsolute = false, rate = 50.0, duration = 1308L, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R, pumpSerial = serial, endId = endId))
+        TB(timestamp = start, type = TB.Type.NORMAL, isAbsolute = false, rate = 50.0, duration = 1308L, ids = IDs(pumpId = start, pumpType = DanaPumpModel.DANA_R.id, pumpSerial = serial, endId = endId))
 
     private fun extendedBolus(start: Long, endId: Long? = null, serial: String = SERIAL) =
-        EB(timestamp = start, duration = 1308L, amount = 0.001, ids = IDs(pumpId = start, pumpType = PumpType.DANA_R, pumpSerial = serial, endId = endId))
+        EB(timestamp = start, duration = 1308L, amount = 0.001, ids = IDs(pumpId = start, pumpType = DanaPumpModel.DANA_R.id, pumpSerial = serial, endId = endId))
 
     /** The pump runs a temp basal and an extended bolus, AAPS runs neither. Returns the starts (and pump ids) it stores. */
     private suspend fun storedStarts(pumpStart: Long): List<Long> {
@@ -145,7 +145,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         `when`(dateUtil.now()).thenReturn(PUMP_START + 60_000L)
         `when`(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, null, SERIAL))
         `when`(activePlugin.activePump).thenReturn(activePump)
-        `when`(activePump.model()).thenReturn(PumpType.DANA_R)
+        `when`(activePump.model()).thenReturn(DanaPumpModel.DANA_R)
         `when`(activePump.serialNumber()).thenReturn(SERIAL)
         danaPump.tempBasalPercent = 50
         danaPump.tempBasalStart = pumpStart
@@ -266,7 +266,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         danaPump.tempBasalDuration = 1800000L // 30 minutes in milliseconds
         `when`(dateUtil.now()).thenReturn(1500000L) // Within the temp basal range
         `when`(activePlugin.activePump).thenReturn(activePump)
-        `when`(activePump.model()).thenReturn(PumpType.DANA_R)
+        `when`(activePump.model()).thenReturn(DanaPumpModel.DANA_R)
         `when`(activePump.serialNumber()).thenReturn("TEST123")
 
         testService.doSanityCheck()
@@ -289,7 +289,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         danaPump.tempBasalDuration = 1800000L // 30 minutes in milliseconds
         `when`(dateUtil.now()).thenReturn(1500000L) // Within the temp basal range
         `when`(activePlugin.activePump).thenReturn(activePump)
-        `when`(activePump.model()).thenReturn(PumpType.DANA_R)
+        `when`(activePump.model()).thenReturn(DanaPumpModel.DANA_R)
         `when`(activePump.serialNumber()).thenReturn("TEST123")
 
         testService.doSanityCheck()
@@ -316,7 +316,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         // Ensure pump shows no temp basal (tempBasalStart = 0 by default)
         danaPump.isTempBasalInProgress = false
         `when`(activePlugin.activePump).thenReturn(activePump)
-        `when`(activePump.model()).thenReturn(PumpType.DANA_R)
+        `when`(activePump.model()).thenReturn(DanaPumpModel.DANA_R)
         `when`(activePump.serialNumber()).thenReturn("TEST123")
 
         testService.doSanityCheck()
@@ -347,7 +347,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         danaPump.extendedBolusAbsoluteRate = 2.0 // Different rate to trigger mismatch
 
         `when`(activePlugin.activePump).thenReturn(activePump)
-        `when`(activePump.model()).thenReturn(PumpType.DANA_R)
+        `when`(activePump.model()).thenReturn(DanaPumpModel.DANA_R)
         `when`(activePump.serialNumber()).thenReturn("TEST123")
         `when`(activePump.isFakingTempsByExtendedBoluses).thenReturn(false)
 
@@ -371,7 +371,7 @@ class AbstractDanaRExecutionServiceTest : TestBaseWithProfile() {
         danaPump.extendedBolusAmount = 1.0
         danaPump.extendedBolusDuration = 1800000L
         `when`(activePlugin.activePump).thenReturn(activePump)
-        `when`(activePump.model()).thenReturn(PumpType.DANA_R)
+        `when`(activePump.model()).thenReturn(DanaPumpModel.DANA_R)
         `when`(activePump.serialNumber()).thenReturn("TEST123")
 
         testService.doSanityCheck()

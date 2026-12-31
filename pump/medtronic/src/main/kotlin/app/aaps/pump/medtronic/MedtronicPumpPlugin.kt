@@ -7,10 +7,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -44,7 +41,6 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginMedtronic
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.utils.DateTimeUtil
 import app.aaps.pump.common.PumpPluginAbstract
@@ -73,6 +69,7 @@ import app.aaps.pump.common.sync.PumpSyncStorage
 import app.aaps.pump.common.utils.ProfileUtil
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryEntry
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryResult
+import app.aaps.pump.medtronic.compose.IcPluginMedtronic
 import app.aaps.pump.medtronic.compose.MedtronicComposeContent
 import app.aaps.pump.medtronic.data.MedtronicHistoryData
 import app.aaps.pump.medtronic.data.dto.BasalProfile
@@ -116,9 +113,6 @@ import java.util.GregorianCalendar
 import java.util.Locale
 import kotlin.math.abs
 import dev.zacsweers.metro.IntKey as MetroIntKey
-
-/** The name of this driver in the user log. */
-internal val MedtronicLogSource = DriverLogSource("Medtronic")
 
 /**
  * Created by andy on 23.04.18.
@@ -168,7 +162,7 @@ class MedtronicPumpPlugin(
     ownPreferences = RileylinkBooleanPreferenceKey.entries + RileyLinkDoubleKey.entries + RileyLinkLongKey.entries + RileyLinkStringKey.entries +
         RileyLinkStringPreferenceKey.entries + MedtronicBooleanPreferenceKey.entries + MedtronicIntPreferenceKey.entries +
         MedtronicLongNonKey.entries + MedtronicStringPreferenceKey.entries,
-    PumpType.MEDTRONIC_522_722,  // we default to most basic model, correct model from config is loaded later
+    MedtronicPumpModel.MEDTRONIC_522_722,  // we default to most basic model, correct model from config is loaded later
     rh = rh,
     aapsLogger = aapsLogger,
     preferences = preferences,
@@ -891,7 +885,7 @@ class MedtronicPumpPlugin(
         if (medtronicPumpStatus.basalProfileStatus !== BasalProfileStatus.NotInitialized
             && medtronicHistoryData.hasBasalProfileChanged()
         ) {
-            medtronicHistoryData.processLastBasalProfileChange(pumpDescription.pumpType, medtronicPumpStatus)
+            medtronicHistoryData.processLastBasalProfileChange(pumpType, medtronicPumpStatus)
         }
         val previousState = pumpState
         if (medtronicHistoryData.isPumpSuspended()) {
@@ -1075,14 +1069,6 @@ class MedtronicPumpPlugin(
             pumpEnactResultProvider().success(true).enacted(true) //
                 .isTempCancel(true)
         }
-    }
-
-    override fun manufacturer(): ManufacturerType {
-        return ManufacturerType.Medtronic
-    }
-
-    override fun model(): PumpType {
-        return pumpDescription.pumpType
     }
 
     override fun serialNumber(): String {

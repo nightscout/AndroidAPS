@@ -2,7 +2,6 @@ package app.aaps.e2e
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
@@ -10,6 +9,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.medtrum.MedtrumOptions
 import app.aaps.pump.medtrum.MedtrumPlugin
 import app.aaps.pump.medtrum.code.PatchStep
 import app.aaps.pump.medtrum.compose.MedtrumOverviewViewModel
@@ -25,7 +25,7 @@ import app.aaps.pump.medtrum.emulator.MedtrumPumpEmulator
  */
 class MedtrumPumpUnderTest : PumpUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_MEDTRUM
+    override val emulatorOption = MedtrumOptions.EMULATE_MEDTRUM
     override val pluginName: String = MedtrumPlugin::class.java.simpleName
 
     /** The login with its model and time, the status, the subscribe, and the records since the last read. */

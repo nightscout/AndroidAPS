@@ -1,7 +1,7 @@
 package app.aaps.pump.medtronic.comm
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.utils.pump.ByteUtil
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.MedtronicTestBase
 import app.aaps.pump.medtronic.data.dto.BatteryStatusDTO
 import app.aaps.pump.medtronic.defs.MedtronicDeviceType
@@ -239,7 +239,7 @@ class MedtronicConverterUTest : MedtronicTestBase() {
 
     @Test
     fun `test decodeBasalProfile with valid data`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
         val data = ByteUtil.createByteArrayFromString(
             "32 00 00 " +  // Entry 1: rate=0x0032, start=00:00
             "2C 00 0C " +  // Entry 2: rate=0x002C, start=06:00
@@ -254,7 +254,7 @@ class MedtronicConverterUTest : MedtronicTestBase() {
 
     @Test
     fun `test decodeBasalProfile with invalid data returns null`() {
-        val pumpType = PumpType.MEDTRONIC_522_722
+        val pumpType = MedtronicPumpModel.MEDTRONIC_522_722
         // Create invalid data with time interval that would cause exception (99 = 49.5 hours, invalid)
         val data = ByteUtil.createByteArrayFromString(
             "32 00 63 " +  // rate=0x0032, start=0x63 (99 intervals = invalid time)

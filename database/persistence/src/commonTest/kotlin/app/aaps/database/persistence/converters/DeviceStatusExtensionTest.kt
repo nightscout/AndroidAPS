@@ -14,7 +14,7 @@ internal class DeviceStatusExtensionTest {
         IDs(
             nightscoutSystemId = "nsSystem",
             nightscoutId = "nsId",
-            pumpType = PumpType.GENERIC_AAPS,
+            pumpType = PumpType.GENERIC_AAPS.id,
             pumpSerial = "serial-123",
             temporaryId = 10L,
             pumpId = 20L,
@@ -26,7 +26,7 @@ internal class DeviceStatusExtensionTest {
         InterfaceIDs(
             nightscoutSystemId = "nsSystem",
             nightscoutId = "nsId",
-            pumpType = InterfaceIDs.PumpType.GENERIC_AAPS,
+            pumpType = "GENERIC_AAPS",
             pumpSerial = "serial-123",
             temporaryId = 10L,
             pumpId = 20L,
@@ -74,7 +74,7 @@ internal class DeviceStatusExtensionTest {
         val back = original.toDb().fromDb()
 
         assertEquals(domainIds(), back.ids)
-        assertEquals(PumpType.GENERIC_AAPS, back.ids.pumpType)
+        assertEquals(PumpType.GENERIC_AAPS.id, back.ids.pumpType)
         assertEquals("nsId", back.ids.nightscoutId)
         assertEquals(20L, back.ids.pumpId)
     }

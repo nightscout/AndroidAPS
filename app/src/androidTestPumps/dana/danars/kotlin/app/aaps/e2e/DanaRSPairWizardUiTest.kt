@@ -15,7 +15,6 @@ import app.aaps.ComposeMainActivity
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.PairingStep
 import app.aaps.core.keys.BooleanComposedKey
@@ -27,6 +26,7 @@ import app.aaps.di.EmulatedOptions
 import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.DanaRSOptions
 import app.aaps.pump.danars.di.DanaRSAccessors
 import app.aaps.testcategories.ShardB
 import com.google.common.truth.Truth.assertThat
@@ -84,7 +84,7 @@ class DanaRSPairWizardUiTest {
     @Before
     fun setUp() {
         clearAllSharedPrefs()
-        EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_DANA_BLE5)
+        EmulatedOptions.enabled = setOf(DanaRSOptions.EMULATE_DANA_BLE5)
 
         instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_CONNECT)
         val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }

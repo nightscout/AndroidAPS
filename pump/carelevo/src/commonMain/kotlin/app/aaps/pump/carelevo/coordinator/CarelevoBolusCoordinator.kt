@@ -1,7 +1,6 @@
 package app.aaps.pump.carelevo.coordinator
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
@@ -21,6 +20,7 @@ import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.CarelevoStrings
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
 import app.aaps.pump.carelevo.ble.commands.BolusCancelCommand
@@ -268,7 +268,7 @@ class CarelevoBolusCoordinator(
                         duration = T.mins(durationInMinutes.toLong()).msecs(),
                         isEmulatingTB = false,
                         pumpId = now,
-                        pumpType = PumpType.CAREMEDI_CARELEVO,
+                        pumpType = CarelevoPumpModel,
                         pumpSerial = serialNumber
                     )
                 }
@@ -334,7 +334,7 @@ class CarelevoBolusCoordinator(
         val ended = pumpSync.syncStopExtendedBolusWithPumpId(
             timestamp = now,
             endPumpId = now,
-            pumpType = PumpType.CAREMEDI_CARELEVO,
+            pumpType = CarelevoPumpModel,
             pumpSerial = serialNumber
         )
         if (!ended) return
@@ -391,14 +391,14 @@ class CarelevoBolusCoordinator(
                             duration = now - startPumpId,
                             isEmulatingTB = false,
                             pumpId = startPumpId,
-                            pumpType = PumpType.CAREMEDI_CARELEVO,
+                            pumpType = CarelevoPumpModel,
                             pumpSerial = serialNumber
                         )
                     } else {
                         pumpSync.syncStopExtendedBolusWithPumpId(
                             timestamp = now,
                             endPumpId = now,
-                            pumpType = PumpType.CAREMEDI_CARELEVO,
+                            pumpType = CarelevoPumpModel,
                             pumpSerial = serialNumber
                         )
                     }
@@ -552,7 +552,7 @@ class CarelevoBolusCoordinator(
         if (!startImmeBolusInfusionUseCase.persistImmeBolusStarted(actionId, insulin, 0, immeBolusPumpId, immeBolusType, bolusTotalBefore))
             aapsLogger.error(LTag.PUMPCOMM, "newBle.deliverTreatment persist of the unanswered start failed")
         runBlocking {
-            pumpSync.syncBolusWithPumpId(immeBolusPumpId, PumpInsulin(insulin), immeBolusType, immeBolusPumpId, PumpType.CAREMEDI_CARELEVO, serialNumber)
+            pumpSync.syncBolusWithPumpId(immeBolusPumpId, PumpInsulin(insulin), immeBolusType, immeBolusPumpId, CarelevoPumpModel, serialNumber)
         }
         _lastBolusTime.value = immeBolusPumpId
         _lastBolusAmount.value = PumpInsulin(insulin)
@@ -634,7 +634,7 @@ class CarelevoBolusCoordinator(
                     PumpInsulin(delivered),
                     detailedInfo.bolusType,
                     immeBolusPumpId,
-                    PumpType.CAREMEDI_CARELEVO,
+                    CarelevoPumpModel,
                     serialNumber
                 )
             }
@@ -684,7 +684,7 @@ class CarelevoBolusCoordinator(
         aapsLogger.warn(LTag.PUMPCOMM, "newBle.deliverTreatment the patch stopped the bolus before=$bolusTotalBefore after=$bolusTotalAfter delivered=$delivered of $requested")
         // The same pump id as the record of the whole dose, so that record is corrected, also to 0 U.
         runBlocking {
-            pumpSync.syncBolusWithPumpId(detailedInfo.timestamp, PumpInsulin(delivered), detailedInfo.bolusType, immeBolusPumpId, PumpType.CAREMEDI_CARELEVO, serialNumber)
+            pumpSync.syncBolusWithPumpId(detailedInfo.timestamp, PumpInsulin(delivered), detailedInfo.bolusType, immeBolusPumpId, CarelevoPumpModel, serialNumber)
         }
         _lastBolusAmount.value = PumpInsulin(delivered)
         val text = rh.gs(
@@ -745,7 +745,7 @@ class CarelevoBolusCoordinator(
         // 0 U only when the patch totals say so: then a record of the whole dose, made for a start that got no answer,
         // is set to what was really given.
         val added = (amount > 0.0 || fromPatch != null) && runBlocking {
-            pumpSync.syncBolusWithPumpId(pumpId, PumpInsulin(amount), type, pumpId, PumpType.CAREMEDI_CARELEVO, serialNumber)
+            pumpSync.syncBolusWithPumpId(pumpId, PumpInsulin(amount), type, pumpId, CarelevoPumpModel, serialNumber)
         }
         aapsLogger.warn(LTag.PUMPCOMM, "newBle.leftoverBolus volume=$volume amount=$amount fromPatch=${fromPatch != null} running=$running added=$added pumpId=$pumpId")
         if (running) return LeftoverBolus.RUNNING
@@ -827,7 +827,7 @@ class CarelevoBolusCoordinator(
                                 PumpInsulin(infusedAmount),
                                 immeBolusType,
                                 immeBolusPumpId,
-                                PumpType.CAREMEDI_CARELEVO,
+                                CarelevoPumpModel,
                                 serialNumber
                             )
                         }
@@ -919,7 +919,7 @@ class CarelevoBolusCoordinator(
                         PumpInsulin(detailedInfo.insulin),
                         detailedInfo.bolusType,
                         immeBolusPumpId,
-                        PumpType.CAREMEDI_CARELEVO,
+                        CarelevoPumpModel,
                         serialNumber
                     )
                 }
@@ -981,7 +981,7 @@ class CarelevoBolusCoordinator(
         SetBolusProgramResult.ABNORMAL_TEMP      -> rh.gs(CarelevoStrings.alarm_feat_title_warning_invalid_temperature)
         SetBolusProgramResult.PUMP_ERROR         -> rh.gs(CarelevoStrings.alarm_feat_title_warning_patch_error)
         SetBolusProgramResult.EXCEED_LIMIT       ->
-            if (remains < PumpType.CAREMEDI_CARELEVO.bolusSize()) rh.gs(CarelevoStrings.carelevo_bolus_rejected_exceed_limit_none)
+            if (remains < CarelevoPumpModel.limits.bolus.step) rh.gs(CarelevoStrings.carelevo_bolus_rejected_exceed_limit_none)
             else rh.gs(CarelevoStrings.carelevo_bolus_rejected_exceed_limit, rh.gs(CarelevoStrings.common_label_unit_value_dose_with_space, decimalFormatter.to2Decimal(remains)))
 
         else                                     -> rh.gs(CarelevoStrings.alarm_feat_msg_check_patch_connect)

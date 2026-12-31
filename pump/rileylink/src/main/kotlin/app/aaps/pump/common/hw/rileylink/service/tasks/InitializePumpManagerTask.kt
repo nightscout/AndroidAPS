@@ -1,9 +1,9 @@
 package app.aaps.pump.common.hw.rileylink.service.tasks
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.pump.OmnipodEros
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.common.hw.rileylink.RileyLinkConst
@@ -39,7 +39,7 @@ class InitializePumpManagerTask(
         } else lastGoodFrequency = rileyLinkServiceData.lastGoodFrequency ?: 0.0
 
         val rileyLinkCommunicationManager = pumpDevice?.rileyLinkService?.deviceCommunicationManager
-        if (activePlugin.activePumpInternal.manufacturer() === ManufacturerType.Medtronic) {
+        if (activePlugin.activePumpInternal !is OmnipodEros) { // Medtronic: a RileyLink has no third pump
             if (lastGoodFrequency > 0.0 && rileyLinkCommunicationManager?.isValidFrequency(lastGoodFrequency) == true) {
                 rileyLinkServiceData.setServiceState(RileyLinkServiceState.RileyLinkReady)
                 aapsLogger.info(LTag.PUMPBTCOMM, "Setting radio frequency to $lastGoodFrequency MHz")

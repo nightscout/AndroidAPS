@@ -1,7 +1,6 @@
 package app.aaps.pump.medtrum
 
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
@@ -10,6 +9,7 @@ import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.pump.medtrum.comm.enums.BasalType
 import app.aaps.pump.medtrum.comm.enums.ModelType
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyLong
@@ -26,6 +26,13 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 class MedtrumPumpTest : MedtrumTestBase() {
+
+    /** The type decides the limits: 25 U/h and 200 U, or 30 U/h and 300 U. */
+    @Test fun theReportedModelDecidesThePumpType() {
+        val types = mapOf(80 to MedtrumPumpModel.MEDTRUM_NANO, 88 to MedtrumPumpModel.MEDTRUM_NANO, 98 to MedtrumPumpModel.MEDTRUM_300U)
+        for (deviceType in -1..120)
+            assertWithMessage("device type $deviceType").that(medtrumPump.pumpType(ModelType.fromValue(deviceType))).isEqualTo(types[deviceType] ?: MedtrumPumpModel.MEDTRUM_UNTESTED)
+    }
 
     @Test fun buildMedtrumProfileArrayGivenProfileWhenValuesSetThenReturnCorrectByteArray() {
         // Inputs
@@ -190,7 +197,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = true,
             type = temporaryBasalInfo.type,
             pumpId = basalStartTime,
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
 
@@ -290,7 +297,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = true,
             type = null,
             pumpId = basalStartTime,
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
 
@@ -354,7 +361,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
         type = PumpSync.TemporaryBasalType.NORMAL,
         id = 1L,
         pumpId = sentStart,
-        pumpType = PumpType.MEDTRUM_300U,
+        pumpType = MedtrumPumpModel.MEDTRUM_300U.id,
         pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
     )
 
@@ -380,7 +387,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
         )
 
     private suspend fun verifyRemoved(pumpId: Long) =
-        verify(pumpSync).invalidateTemporaryBasalWithPumpId(pumpId, PumpType.MEDTRUM_300U, medtrumPump.pumpSN.toString(radix = 16))
+        verify(pumpSync).invalidateTemporaryBasalWithPumpId(pumpId, MedtrumPumpModel.MEDTRUM_300U.id, medtrumPump.pumpSN.toString(radix = 16))
 
     private suspend fun verifyNothingRemoved() =
         verify(pumpSync, never()).invalidateTemporaryBasalWithPumpId(anyLong(), any(), any())
@@ -458,7 +465,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = true,
             type = type,
             pumpId = start,
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
     }
@@ -549,7 +556,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = false,
             type = temporaryBasalInfo.type,
             pumpId = basalStartTime,
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
 
@@ -598,7 +605,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             pumpId = basalStartTime,
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
 
@@ -695,7 +702,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             pumpId = basalStartTime,
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
 
@@ -740,7 +747,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             pumpId = dateUtil.now(),
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
 
@@ -784,7 +791,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
         verify(pumpSync).syncStopTemporaryBasalWithPumpId(
             timestamp = basalStartTime + 250,
             endPumpId = basalStartTime + 250,
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
 
@@ -902,7 +909,7 @@ class MedtrumPumpTest : MedtrumTestBase() {
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             pumpId = dateUtil.now(),
-            pumpType = PumpType.MEDTRUM_300U,
+            pumpType = MedtrumPumpModel.MEDTRUM_300U,
             pumpSerial = medtrumPump.pumpSN.toString(radix = 16)
         )
     }

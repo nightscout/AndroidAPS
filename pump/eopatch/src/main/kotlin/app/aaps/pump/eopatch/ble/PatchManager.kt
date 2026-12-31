@@ -2,7 +2,6 @@ package app.aaps.pump.eopatch.ble
 
 import android.content.Context
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AlarmSound
@@ -21,6 +20,7 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.R
 import app.aaps.pump.eopatch.RxAction
 import app.aaps.pump.eopatch.alarm.AlarmCode
@@ -160,7 +160,7 @@ class PatchManager(
                             TE.Type.CANNULA_CHANGE,
                             null,
                             null,
-                            PumpType.EOFLOW_EOPATCH2,
+                            EopatchPumpModel,
                             patchConfig.patchSerialNumber
                         )
                         pumpSync.insertTherapyEventIfNewWithTimestamp(
@@ -168,7 +168,7 @@ class PatchManager(
                             TE.Type.INSULIN_CHANGE,
                             null,
                             null,
-                            PumpType.EOFLOW_EOPATCH2,
+                            EopatchPumpModel,
                             patchConfig.patchSerialNumber
                         )
                     }
@@ -195,7 +195,7 @@ class PatchManager(
                     PumpInsulin(detailedBolusInfo.insulin),
                     detailedBolusInfo.bolusType,
                     dateUtil.now(),
-                    PumpType.EOFLOW_EOPATCH2,
+                    EopatchPumpModel,
                     patchConfig.patchSerialNumber
                 )
             }

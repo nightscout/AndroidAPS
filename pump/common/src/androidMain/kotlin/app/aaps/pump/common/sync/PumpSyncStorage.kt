@@ -1,7 +1,7 @@
 package app.aaps.pump.common.sync
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.defs.PumpModels
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import dev.zacsweers.metro.AppScope
@@ -36,6 +37,7 @@ import kotlinx.serialization.json.Json
 class PumpSyncStorage(
     val pumpSync: PumpSync,
     val preferences: Preferences,
+    private val pumpModels: PumpModels,
     val aapsLogger: AAPSLogger
 ) {
 
@@ -62,12 +64,12 @@ class PumpSyncStorage(
 
     private fun readBoluses(): MutableList<PumpDbEntryBolus> =
         decode(StringNonKey.PumpCommonBolusStorage) { text ->
-            json.decodeFromString<List<StoredBolus>>(text).map { it.toEntry() }
+            json.decodeFromString<List<StoredBolus>>(text).map { it.toEntry(pumpModel(it.pumpType)) }
         }
 
     private fun readTbrs(): MutableList<PumpDbEntryTBR> =
         decode(StringNonKey.PumpCommonTbrStorage) { text ->
-            json.decodeFromString<List<StoredTbr>>(text).map { it.toEntry() }
+            json.decodeFromString<List<StoredTbr>>(text).map { it.toEntry(pumpModel(it.pumpType)) }
         }
 
     /**
@@ -83,6 +85,10 @@ class PumpSyncStorage(
                 mutableListOf()
             }
     }
+
+    /** An entry of a pump that this build does not have is unreadable, like any other broken entry. */
+    private fun pumpModel(id: String): PumpModel =
+        pumpModels.all.firstOrNull { it.id.name == id } ?: error("no pump $id")
 
     private fun writeBoluses(entries: List<PumpDbEntryBolus>) {
         if (entries.isEmpty()) preferences.remove(StringNonKey.PumpCommonBolusStorage)
@@ -231,23 +237,23 @@ private data class StoredTbr(
 )
 
 private fun PumpDbEntryBolus.toStored() = StoredBolus(
-    temporaryId = temporaryId, date = date, pumpType = pumpType.name, serialNumber = serialNumber,
+    temporaryId = temporaryId, date = date, pumpType = pumpType.id.name, serialNumber = serialNumber,
     pumpId = pumpId, insulin = insulin, carbs = carbs, bolusType = bolusType.name
 )
 
-private fun StoredBolus.toEntry() = PumpDbEntryBolus(
-    temporaryId = temporaryId, date = date, pumpType = PumpType.valueOf(pumpType), serialNumber = serialNumber,
+private fun StoredBolus.toEntry(pumpModel: PumpModel) = PumpDbEntryBolus(
+    temporaryId = temporaryId, date = date, pumpType = pumpModel, serialNumber = serialNumber,
     pumpId = pumpId, insulin = insulin, carbs = carbs, bolusType = BS.Type.valueOf(bolusType)
 )
 
 private fun PumpDbEntryTBR.toStored() = StoredTbr(
-    temporaryId = temporaryId, date = date, pumpType = pumpType.name, serialNumber = serialNumber,
+    temporaryId = temporaryId, date = date, pumpType = pumpType.id.name, serialNumber = serialNumber,
     pumpId = pumpId, rate = rate, isAbsolute = isAbsolute, durationInSeconds = durationInSeconds,
     tbrType = tbrType.name
 )
 
-private fun StoredTbr.toEntry() = PumpDbEntryTBR(
-    temporaryId = temporaryId, date = date, pumpType = PumpType.valueOf(pumpType), serialNumber = serialNumber,
+private fun StoredTbr.toEntry(pumpModel: PumpModel) = PumpDbEntryTBR(
+    temporaryId = temporaryId, date = date, pumpType = pumpModel, serialNumber = serialNumber,
     pumpId = pumpId, rate = rate, isAbsolute = isAbsolute, durationInSeconds = durationInSeconds,
     tbrType = PumpSync.TemporaryBasalType.valueOf(tbrType)
 )

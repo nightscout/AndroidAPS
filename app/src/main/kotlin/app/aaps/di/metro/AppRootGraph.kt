@@ -73,6 +73,7 @@ import app.aaps.core.interfaces.pump.PumpStatusProvider
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
+import app.aaps.core.interfaces.pump.defs.PumpModels
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.receivers.ReceiverStatusStore
@@ -447,6 +448,7 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val tddCalculator: TddCalculator
     val tirCalculator: TirCalculator
     val dexcomTirCalculator: DexcomTirCalculator
+    val pumpModels: PumpModels
     val pumpSync: PumpSync
     val iconsProvider: IconsProvider
     val insulinManager: InsulinManager

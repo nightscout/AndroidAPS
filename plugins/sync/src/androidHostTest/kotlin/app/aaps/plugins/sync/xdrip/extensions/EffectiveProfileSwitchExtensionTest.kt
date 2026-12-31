@@ -4,7 +4,7 @@ import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -44,7 +44,7 @@ internal class EffectiveProfileSwitchExtensionTest : TestBaseWithProfile() {
 
     @Test
     fun includesPumpIdsAndNightscoutId() {
-        val json = eps(IDs(pumpId = 11000, pumpType = PumpType.DANA_I, pumpSerial = "bbbb", nightscoutId = "N"))
+        val json = eps(IDs(pumpId = 11000, pumpType = PumpModelId("DANA_I"), pumpSerial = "bbbb", nightscoutId = "N"))
             .toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("pumpId")).isEqualTo(11000)
         assertThat(json.getString("pumpType")).isEqualTo("DANA_I")

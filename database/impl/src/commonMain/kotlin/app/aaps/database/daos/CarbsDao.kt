@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Query
 import app.aaps.database.entities.Carbs
 import app.aaps.database.entities.TABLE_CARBS
-import app.aaps.database.entities.embedments.InterfaceIDs
 
 @Dao
 internal interface CarbsDao : TraceableDao<Carbs> {
@@ -31,7 +30,7 @@ internal interface CarbsDao : TraceableDao<Carbs> {
     suspend fun findByTimestamp(timestamp: Long): Carbs?
 
     @Query("SELECT * FROM $TABLE_CARBS WHERE (pumpId = :pumpId) AND (pumpType = :pumpType) AND (pumpSerial = :pumpSerial) AND (+referenceId IS NULL)")
-    suspend fun findByPumpIds(pumpId: Long, pumpType: InterfaceIDs.PumpType, pumpSerial: String): Carbs?
+    suspend fun findByPumpIds(pumpId: Long, pumpType: String, pumpSerial: String): Carbs?
 
     @Query("SELECT * FROM $TABLE_CARBS WHERE isValid = 1 AND +referenceId IS NULL ORDER BY id DESC LIMIT 1")
     suspend fun getLastCarbsRecord(): Carbs?

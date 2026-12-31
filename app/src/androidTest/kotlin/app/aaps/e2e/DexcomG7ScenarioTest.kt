@@ -1,7 +1,6 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.SensorSlot
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.di.testGraphs
@@ -10,6 +9,7 @@ import app.aaps.e2e.scenario.CgmScenario
 import app.aaps.e2e.scenario.CgmUnderTest
 import app.aaps.plugins.dexcomg7.DexcomG7AlertKind
 import app.aaps.plugins.dexcomg7.DexcomG7AlertRaiser
+import app.aaps.plugins.dexcomg7.DexcomG7Options
 import app.aaps.plugins.dexcomg7.DexcomG7Strings
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StartViewModel
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusActions
@@ -70,7 +70,7 @@ class DexcomG7ScenarioTest : AbstractCgmScenarioTest() {
 
 private class DexcomG7UnderTest : CgmUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_DEXCOM_G7
+    override val emulatorOption = DexcomG7Options.EMULATE_DEXCOM_G7
     override val pluginName = "DexcomG7Plugin"
     override val alertSource = DexcomG7AlertKind.SOURCE
 

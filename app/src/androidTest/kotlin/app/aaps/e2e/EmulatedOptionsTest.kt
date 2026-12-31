@@ -5,6 +5,8 @@ import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.di.EmulatedOptions
 import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
+import app.aaps.pump.danars.DanaRSOptions
+import app.aaps.pump.equil.EquilOptions
 import app.aaps.testcategories.ShardB
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -27,7 +29,7 @@ class EmulatedOptionsTest {
 
     @Before
     fun setUp() {
-        EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_DANA_RS_V3)
+        EmulatedOptions.enabled = setOf(DanaRSOptions.EMULATE_DANA_RS_V3)
     }
 
     @After
@@ -38,7 +40,7 @@ class EmulatedOptionsTest {
     @Test
     fun optionsNotAskedForStayOff() {
         // No AAPS directory is granted in the test process, so the real file lookup finds nothing.
-        assertThat(testGraphs.config.isEnabled(ExternalOptions.EMULATE_EQUIL)).isFalse()
+        assertThat(testGraphs.config.isEnabled(EquilOptions.EMULATE_EQUIL)).isFalse()
         assertThat(testGraphs.config.isEnabled(ExternalOptions.ENGINEERING_MODE)).isFalse()
     }
 }

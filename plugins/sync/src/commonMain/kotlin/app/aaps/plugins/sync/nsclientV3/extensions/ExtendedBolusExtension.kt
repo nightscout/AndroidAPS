@@ -2,7 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.IDs
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.nssdk.localmodel.treatment.EventType
@@ -18,7 +18,7 @@ fun NSExtendedBolus.toExtendedBolus(): EB =
         amount = enteredinsulin,
         duration = duration,
         isEmulatingTempBasal = isEmulatingTempBasal == true,
-        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpType.fromString(pumpType), pumpSerial = pumpSerial, endId = endId)
+        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpModelId.of(pumpType), pumpSerial = pumpSerial, endId = endId)
     )
 
 fun EB.toNSExtendedBolus(profile: Profile, convertToTemporaryBasal: Boolean = true): NSTreatment =

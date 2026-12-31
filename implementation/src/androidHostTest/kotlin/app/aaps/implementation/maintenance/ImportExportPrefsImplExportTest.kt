@@ -64,7 +64,7 @@ class ImportExportPrefsImplExportTest : TestBaseWithProfile() {
     @BeforeEach
     fun setUp() {
         sut = ImportExportPrefsImpl(
-            aapsLogger, rh, sp, preferences, config, persistenceLayer, rxBus, exportPasswordDataStore, encryptedPrefsFormat,
+            aapsLogger, rh, sp, preferences, config, persistenceLayer, exportPasswordDataStore, encryptedPrefsFormat,
             prefFileList, dateUtil, uiInteraction, context, dataInbox, activePlugin, cloudStorageManager,
             userEntryPresentationHelper, storage, cryptoUtil, applier
         )

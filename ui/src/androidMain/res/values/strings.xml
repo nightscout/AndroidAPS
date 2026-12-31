@@ -401,15 +401,6 @@
 
 <string name="eversense_calibration_in_progress" comment="%1$s=countdown timer, e.g. 14:32. Example: Calibration in progress (14:32)">Calibration in progress (%1$s)</string>
 
-
-
-<string name="eversense_calibration_not_connected">Not connected — reconnecting to the transmitter…</string>
-
-<string name="eversense_calibration_send_failed">Calibration failed — check the transmitter connection and try again</string>
-
-
-    <string name="eversense_calibration_rapid_change_warning">Glucose is changing rapidly. Calibration during a rapid rise or fall may be unreliable. Follow the Eversense calibration guidance. You can still submit this value.</string>
-
     <!-- Alert kinds: Ring, Silent or Off for each kind of alert, on this phone -->
     <string name="alert_kinds_title">Alert kinds</string>
     <string name="alert_kinds_entry_summary">BG alarm levels, and the sound of each alert and how it rings on this phone</string>
@@ -436,6 +427,7 @@
     <string name="alert_level_alarm_or_warning" comment="The level of an alert kind or group in the alert settings: some of its alerts are alarms (ring until answered), some are warnings (one sound)">Alarm or warning</string>
     <string name="alert_level_warning_or_info" comment="The level of an alert kind or group in the alert settings: some of its alerts are warnings (one sound), some are info (a card only)">Warning or info</string>
     <string name="alert_group_its_alerts" comment="Button in a group of the alert settings: shows or hides the list of the alerts in the group, each with its level. %1$d=how many alerts, for example: 12">Its alerts (%1$d)</string>
+    <string name="alarm_dismiss_every_phone" comment="Button on the alarm screen of a glucose alarm. The alarm goes away on every paired phone, not only on this one. Below it are the buttons that silence only this phone.">Dismiss on every phone</string>
     <string name="alarm_button_every_phone" comment="Read aloud after the word Dismiss on the button of a glucose alarm: the alarm goes away on every paired phone, not only on this one. On the screen it is a small picture of a phone">On every phone</string>
     <string name="alarm_pause_all_bg" comment="Button on the alarm screen of a glucose alarm: pauses every glucose alarm on this phone for a time (cards only, no sound), except urgent low. The same pause as on the BG alarms screen. %1$s=how long, for example: 1 h">Pause all BG alarms for %1$s</string>
     <string name="alert_kind_sound" comment="Label before the sound an alert kind plays on this phone">Sound</string>

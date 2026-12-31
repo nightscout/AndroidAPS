@@ -6,11 +6,9 @@ import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.configuration.Config
@@ -51,7 +49,6 @@ import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
-import app.aaps.core.ui.compose.icons.IcPluginCombo
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -77,6 +74,7 @@ import info.nightscout.comboctl.parser.BatteryState
 import info.nightscout.comboctl.parser.ReservoirState
 import info.nightscout.pump.combov2.alerts.ComboAlerts
 import info.nightscout.pump.combov2.compose.ComboV2ComposeContent
+import info.nightscout.pump.combov2.compose.IcPluginCombo
 import info.nightscout.pump.combov2.keys.ComboBooleanKey
 import info.nightscout.pump.combov2.keys.ComboBooleanNonKey
 import info.nightscout.pump.combov2.keys.ComboIntKey
@@ -127,9 +125,6 @@ import info.nightscout.comboctl.base.Logger as ComboCtlLogger
 import info.nightscout.comboctl.base.Tbr as ComboCtlTbr
 import info.nightscout.comboctl.main.Pump as ComboCtlPump
 import info.nightscout.comboctl.main.PumpManager as ComboCtlPumpManager
-
-/** The name of this driver in the user log. */
-internal val ComboLogSource = DriverLogSource("Combo")
 
 internal const val PUMP_ERROR_TIMEOUT_INTERVAL_MSECS = 1000L * 60 * 5
 
@@ -351,7 +346,7 @@ class ComboV2Plugin(
 
     init {
         ComboCtlLogger.backend = AAPSComboCtlLogger(aapsLogger)
-        _pumpDescription.fillFor(PumpType.ACCU_CHEK_COMBO)
+        _pumpDescription.fillFor(ComboPumpModel)
     }
 
     override suspend fun onStart() {
@@ -968,7 +963,7 @@ class ComboV2Plugin(
                             timestamp = System.currentTimeMillis(),
                             type = TE.Type.INSULIN_CHANGE,
                             pumpId = null,
-                            pumpType = PumpType.ACCU_CHEK_COMBO,
+                            pumpType = ComboPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -995,7 +990,7 @@ class ComboV2Plugin(
                             timestamp = System.currentTimeMillis(),
                             type = TE.Type.PUMP_BATTERY_CHANGE,
                             pumpId = null,
-                            pumpType = PumpType.ACCU_CHEK_COMBO,
+                            pumpType = ComboPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -1454,9 +1449,7 @@ class ComboV2Plugin(
         }
     }
 
-    override fun manufacturer() = ManufacturerType.Roche
-
-    override fun model() = PumpType.ACCU_CHEK_COMBO
+    override fun model(): PumpModel = ComboPumpModel
 
     override fun serialNumber(): String {
         val bluetoothAddress = getBluetoothAddress()
@@ -1516,7 +1509,7 @@ class ComboV2Plugin(
                     basalAmount = 0.0,
                     totalAmount = totalDailyAmount.cctlBasalToIU(),
                     pumpId = null,
-                    pumpType = PumpType.ACCU_CHEK_COMBO,
+                    pumpType = ComboPumpModel,
                     pumpSerial = serialNumber()
                 )
             }
@@ -2089,7 +2082,7 @@ class ComboV2Plugin(
                         PumpInsulin(event.bolusAmount.cctlBolusToIU()),
                         BS.Type.NORMAL,
                         event.bolusId,
-                        PumpType.ACCU_CHEK_COMBO,
+                        ComboPumpModel,
                         serialNumber()
                     )
                 }
@@ -2107,7 +2100,7 @@ class ComboV2Plugin(
                         PumpInsulin(event.bolusAmount.cctlBolusToIU()),
                         bolusType,
                         event.bolusId,
-                        PumpType.ACCU_CHEK_COMBO,
+                        ComboPumpModel,
                         serialNumber()
                     )
                 }
@@ -2121,7 +2114,7 @@ class ComboV2Plugin(
                         event.totalDurationMinutes.toLong() * 60 * 1000,
                         false,
                         event.bolusId,
-                        PumpType.ACCU_CHEK_COMBO,
+                        ComboPumpModel,
                         serialNumber()
                     )
                 }
@@ -2132,7 +2125,7 @@ class ComboV2Plugin(
                     pumpSync.syncStopExtendedBolusWithPumpId(
                         event.timestamp.toEpochMilliseconds(),
                         event.bolusId,
-                        PumpType.ACCU_CHEK_COMBO,
+                        ComboPumpModel,
                         serialNumber()
                     )
                 }
@@ -2150,7 +2143,7 @@ class ComboV2Plugin(
                         PumpInsulin(event.immediateBolusAmount.cctlBolusToIU()),
                         BS.Type.NORMAL,
                         event.bolusId,
-                        PumpType.ACCU_CHEK_COMBO,
+                        ComboPumpModel,
                         serialNumber()
                     )
                     if (extendedAmount > 0)
@@ -2160,7 +2153,7 @@ class ComboV2Plugin(
                             event.totalDurationMinutes.toLong() * 60 * 1000,
                             false,
                             event.bolusId,
-                            PumpType.ACCU_CHEK_COMBO,
+                            ComboPumpModel,
                             serialNumber()
                         )
                 }
@@ -2171,7 +2164,7 @@ class ComboV2Plugin(
                     pumpSync.syncStopExtendedBolusWithPumpId(
                         event.timestamp.toEpochMilliseconds(),
                         event.bolusId,
-                        PumpType.ACCU_CHEK_COMBO,
+                        ComboPumpModel,
                         serialNumber()
                     )
                 }
@@ -2195,7 +2188,7 @@ class ComboV2Plugin(
                         isAbsolute = false,
                         type = tbrType,
                         pumpId = tbrStartTimestampInMs,
-                        pumpType = PumpType.ACCU_CHEK_COMBO,
+                        pumpType = ComboPumpModel,
                         pumpSerial = serialNumber()
                     )
                 }
@@ -2208,7 +2201,7 @@ class ComboV2Plugin(
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         timestamp = tbrEndTimestampInMs,
                         endPumpId = tbrEndTimestampInMs,
-                        pumpType = PumpType.ACCU_CHEK_COMBO,
+                        pumpType = ComboPumpModel,
                         pumpSerial = serialNumber()
                     )
                 }

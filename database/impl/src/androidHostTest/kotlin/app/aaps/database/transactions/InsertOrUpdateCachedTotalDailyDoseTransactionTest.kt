@@ -30,7 +30,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
     fun `inserts new TDD when not found by timestamp`() = runTest {
         val tdd = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.CACHE)).thenReturn(null)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PUMP_TYPE_CACHE)).thenReturn(null)
 
         val transaction = InsertOrUpdateCachedTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -50,7 +50,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(timestamp = 1000L, basalAmount = 12.0, bolusAmount = 15.0)
         val existing = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.CACHE)).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PUMP_TYPE_CACHE)).thenReturn(existing)
 
         val transaction = InsertOrUpdateCachedTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -70,7 +70,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 20.0)
         val existing = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.CACHE)).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PUMP_TYPE_CACHE)).thenReturn(existing)
 
         val transaction = InsertOrUpdateCachedTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -87,7 +87,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, totalAmount = 30.0)
         val existing = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, totalAmount = 25.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.CACHE)).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PUMP_TYPE_CACHE)).thenReturn(existing)
 
         val transaction = InsertOrUpdateCachedTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -104,7 +104,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, carbs = 200.0)
         val existing = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, carbs = 150.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.CACHE)).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PUMP_TYPE_CACHE)).thenReturn(existing)
 
         val transaction = InsertOrUpdateCachedTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -121,7 +121,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, totalAmount = 25.0, carbs = 150.0)
         val existing = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, totalAmount = 25.0, carbs = 150.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.CACHE)).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PUMP_TYPE_CACHE)).thenReturn(existing)
 
         val transaction = InsertOrUpdateCachedTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -140,7 +140,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(timestamp = 1000L, basalAmount = 12.0, bolusAmount = 18.0, totalAmount = 30.0, carbs = 200.0)
         val existing = createTotalDailyDose(timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, totalAmount = 25.0, carbs = 150.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.CACHE)).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PUMP_TYPE_CACHE)).thenReturn(existing)
 
         val transaction = InsertOrUpdateCachedTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -167,6 +167,6 @@ class InsertOrUpdateCachedTotalDailyDoseTransactionTest {
         bolusAmount = bolusAmount,
         totalAmount = totalAmount,
         carbs = carbs,
-        interfaceIDs_backing = InterfaceIDs(pumpType = InterfaceIDs.PumpType.CACHE)
+        interfaceIDs_backing = InterfaceIDs(pumpType = InterfaceIDs.PUMP_TYPE_CACHE)
     )
 }

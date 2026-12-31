@@ -18,8 +18,8 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.ui.compose.icons.IcGenericIcon
-import app.aaps.core.ui.compose.icons.IcPluginCarelevo
-import app.aaps.core.ui.compose.icons.IcPluginEversense
+import app.aaps.core.ui.compose.icons.IcPluginNsClientBg
+import app.aaps.core.ui.compose.icons.IcPluginVirtualPump
 import app.aaps.core.ui.compose.navigation.color
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -88,7 +88,7 @@ internal class UserEntryPresentationHelperImplTest {
     @Test
     fun `an entry of a driver has the icon and the colour of its plugin`() {
         val withoutLogSource = mock<PluginBase>()
-        val plugins = arrayListOf(withoutLogSource, plugin(PluginType.PUMP, IcPluginCarelevo, "Family", "Pump"), plugin(PluginType.BGSOURCE, IcPluginEversense, "Cgm"))
+        val plugins = arrayListOf(withoutLogSource, plugin(PluginType.PUMP, IcPluginVirtualPump, "Family", "Pump"), plugin(PluginType.BGSOURCE, IcPluginNsClientBg, "Cgm"))
         whenever(activePlugin.getPluginsList()).thenReturn(plugins)
         lateinit var colors: List<Color>
         lateinit var expected: List<Color>
@@ -100,7 +100,7 @@ internal class UserEntryPresentationHelperImplTest {
         }
         compose.waitForIdle()
 
-        assertThat(listOf("Family", "Pump", "Cgm").map { sut.icon(DriverLogSource(it)) }).containsExactly(IcPluginCarelevo, IcPluginCarelevo, IcPluginEversense).inOrder()
+        assertThat(listOf("Family", "Pump", "Cgm").map { sut.icon(DriverLogSource(it)) }).containsExactly(IcPluginVirtualPump, IcPluginVirtualPump, IcPluginNsClientBg).inOrder()
         assertThat(colors).isEqualTo(expected)
     }
 

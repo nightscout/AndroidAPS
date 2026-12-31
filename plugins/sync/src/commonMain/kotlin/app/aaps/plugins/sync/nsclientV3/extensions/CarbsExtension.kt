@@ -2,7 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.IDs
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.nssdk.localmodel.treatment.EventType
@@ -17,7 +17,7 @@ fun NSCarbs.toCarbs(): CA =
         amount = min(carbs, HardLimits.MAX_CARBS.toDouble()),
         notes = notes,
         duration = min(duration ?: 0L, T.hours(HardLimits.MAX_CARBS_DURATION_HOURS).msecs()),
-        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpType.fromString(pumpType), pumpSerial = pumpSerial, endId = endId)
+        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpModelId.of(pumpType), pumpSerial = pumpSerial, endId = endId)
     )
 
 fun CA.toNSCarbs(): NSCarbs =

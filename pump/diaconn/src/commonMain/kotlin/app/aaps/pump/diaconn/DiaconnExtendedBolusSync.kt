@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpRate
@@ -38,12 +37,12 @@ object DiaconnExtendedBolusSync {
                 duration = logStart.duration,
                 isEmulatingTB = false,
                 pumpId = logStart.timestamp,
-                pumpType = PumpType.DIACONN_G8,
+                pumpType = DiaconnG8PumpModel,
                 pumpSerial = serial
             )
         }
         if (pumpRuns || recorded == null) return
         aapsLogger.debug(LTag.PUMP, "AAPS has an extended bolus the pump does not run, ending it now")
-        pumpSync.syncStopExtendedBolusWithPumpId(timestamp = now, endPumpId = now, pumpType = PumpType.DIACONN_G8, pumpSerial = serial)
+        pumpSync.syncStopExtendedBolusWithPumpId(timestamp = now, endPumpId = now, pumpType = DiaconnG8PumpModel, pumpSerial = serial)
     }
 }

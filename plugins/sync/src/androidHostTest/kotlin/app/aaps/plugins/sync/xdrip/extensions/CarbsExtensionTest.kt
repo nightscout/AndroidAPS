@@ -42,7 +42,7 @@ class CarbsExtensionTest : TestBase() {
 
     @Test
     fun includesDurationAndIdsWhenPresent() {
-        val ids = IDs(pumpId = 3L, pumpType = PumpType.USER, pumpSerial = "S", nightscoutId = "N")
+        val ids = IDs(pumpId = 3L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
         val json = carbs(20.0, duration = 3_600_000L, ids = ids).toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("duration")).isEqualTo(3_600_000L)
         assertThat(json.getLong("pumpId")).isEqualTo(3L)

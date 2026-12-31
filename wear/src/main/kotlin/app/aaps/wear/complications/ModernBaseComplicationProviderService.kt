@@ -288,6 +288,13 @@ abstract class ModernBaseComplicationProviderService : ComplicationDataSourceSer
             .build()
 
     /**
+     * [buildCountUpText], or null while the watch has no reading. The stored reading then has the time stamp 0, and
+     * a count from it shows the time from 1970 ("20699d").
+     */
+    fun buildCountUpTextOrNull(timeStamp: Long, text: String, displayAsNow: Boolean = true): TimeDifferenceComplicationText? =
+        if (timeStamp == 0L) null else buildCountUpText(timeStamp, text, displayAsNow)
+
+    /**
      * Return canonical name for this provider (used for registration).
      *
      * The canonical name uniquely identifies this complication provider to the

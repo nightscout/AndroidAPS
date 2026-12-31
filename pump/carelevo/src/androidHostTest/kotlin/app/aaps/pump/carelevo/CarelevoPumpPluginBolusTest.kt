@@ -1,7 +1,6 @@
 package app.aaps.pump.carelevo
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -603,7 +602,7 @@ class CarelevoPumpPluginBolusTest : CarelevoPumpPluginTestBase() {
 
         runBlocking { plugin.getPumpStatus("test") }
 
-        verifyBlocking(pumpSync) { syncStopExtendedBolusWithPumpId(START_PUMP_ID, START_PUMP_ID, PumpType.CAREMEDI_CARELEVO, "CARELEVO-TEST-001") }
+        verifyBlocking(pumpSync) { syncStopExtendedBolusWithPumpId(START_PUMP_ID, START_PUMP_ID, CarelevoPumpModel, "CARELEVO-TEST-001") }
         verify(cancelExtendBolusInfusionUseCase).persistExtendBolusCancelled()
     }
 

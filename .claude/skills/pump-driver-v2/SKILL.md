@@ -374,6 +374,11 @@ real pump:
    (`BLECommonServiceTest`).
 5. Move them together (`8d058db1b1`). Register the driver per platform: `DanaRSRegistration`, included by
    `DanaRSAndroidRegistration` and later by `DanaRSIosRegistration`.
+   The registration also gives the pump models and the emulator switch of the driver (D13), as `EquilRegistration` does: a
+   `PumpModelCatalogue` with `XxxPumpModel.entries` and an `ExternalOptionCatalogue` with `XxxOptions.entries`. A catalogue
+   that registers itself with `@ContributesIntoSet` from commonMain puts the pump into the list of each platform, also of
+   one that has no driver for it. Look for this after a merge, too: Medtrum had it from `dev41` (2026-12-31). When the
+   limits of a pump change on purpose, change `app/src/testFull/resources/pump-limits.txt` in the same commit.
 6. The history database in shared code: Room for every target, suspend DAO calls (`5a90da2ee0`). Check on the real
    pump that the old records are still there after the update. When the database is in the driver's own module, as
    Diaconn's is (Dana's is in `:pump:dana:common`), it moves before step 5: the packets and the service that use its

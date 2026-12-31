@@ -75,8 +75,8 @@ follows the `pump-driver-v2` skill.
 
 1. **Read the current driver against the protocol.** List each message, what the driver expects of it, and the bugs
    you can see. Fix nothing yet: each bug gets a scenario first, so the fix is proven.
-2. **Hook points on Android.** The driver talks through the shared BLE transport, with its own binding, and the build
-   flag picks the emulator in place of the radio. `<Pump>Accessors` lets the tests reach the transport and the plugin.
+2. **Hook points on Android.** The driver talks through the shared BLE transport, with its own binding, and a switch
+   picks the emulator in place of the radio. The driver defines the switch in its own module, as `EquilOptions`. `<Pump>Accessors` lets the tests reach the transport and the plugin.
    A vendor cloud is off while the pump is emulated. No test code goes into the driver.
 3. **First capture on a real pump**, with the current driver and its logging on: a status read, a bolus, a stop by the
    user, a temp basal and its cancel, an extended bolus, a profile write, a history read, a saved setting. For each,

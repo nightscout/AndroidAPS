@@ -6,7 +6,7 @@ package app.aaps.pump.carelevo.config
 /**
  * Insulin fill limits of the patch reservoir. Single source of truth for the wizard's amount
  * picker AND the user-facing range texts — must stay consistent with
- * `PumpType.CAREMEDI_CARELEVO.maxReservoirReading` (300) in `core:data`.
+ * `maxReservoirReading` (300) of [app.aaps.pump.carelevo.CarelevoPumpModel].
  */
 class FillConfig {
     companion object {

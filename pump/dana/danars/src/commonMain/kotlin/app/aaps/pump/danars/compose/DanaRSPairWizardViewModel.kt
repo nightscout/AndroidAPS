@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -28,6 +27,7 @@ import app.aaps.core.utils.hexStringToByteArray
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.DanaRSOptions
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.di.DanaRSCentral
 import app.aaps.pump.danars.services.BLEComm
@@ -398,7 +398,7 @@ class DanaRSPairWizardViewModel(
     }
 
     val isEmulating: Boolean
-        get() = config.isEnabled(ExternalOptions.EMULATE_DANA_RS_V1) || config.isEnabled(ExternalOptions.EMULATE_DANA_RS_V3) || config.isEnabled(ExternalOptions.EMULATE_DANA_BLE5)
+        get() = config.isEnabled(DanaRSOptions.EMULATE_DANA_RS_V1) || config.isEnabled(DanaRSOptions.EMULATE_DANA_RS_V3) || config.isEnabled(DanaRSOptions.EMULATE_DANA_BLE5)
 
     override fun onCleared() {
         super.onCleared()

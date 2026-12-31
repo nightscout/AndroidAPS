@@ -902,6 +902,38 @@ class BgAlarmsImplTest : TestBase() {
         assertThat(alerts.resolved).containsExactly(BgAlarmsImpl.KEY_GLUCOSE)
     }
 
+    /** Rising fast above the high limit, dismissed on a client where High makes no sound: the master rang on (2026-12-31). */
+    @Test
+    fun `a high that is silent or off here goes with a Dismiss to the other phones`() {
+        ruleList.value = listOf(high(180.0).copy(severity = AlertSeverity.CRITICAL), rate(BgDirection.HIGH, 1.5))
+        line(first = 210.0, perStep = 10.0, count = 7)
+        for (choice in listOf(AlertChoice.SILENT, AlertChoice.OFF)) {
+            alerts.choices.value = mapOf(BgAlert.HIGH.id to choice)
+
+            evaluate()
+
+            assertThat(alarm().kind).isEqualTo(BgAlert.RISING_FAST)
+            // What decides whether it rings again here
+            assertThat(alarm().stage).isEqualTo(AlertStage(AlertSeverity.WARNING, high = AlertStage.Depth(1150, 0)))
+            assertThat(alarm().sharedStage).isEqualTo(AlertStage(AlertSeverity.CRITICAL, high = AlertStage.Depth(2000, 180)))
+        }
+    }
+
+    /** The user of this phone did not see that low, so the other phones ring on for it. */
+    @Test
+    fun `a low that is silent or off here does not go with a Dismiss to the other phones`() {
+        ruleList.value = listOf(low(80.0), rate(BgDirection.LOW, 1.5))
+        line(first = 138.0, perStep = -10.0, count = 7)
+        for (choice in listOf(AlertChoice.SILENT, AlertChoice.OFF)) {
+            alerts.choices.value = mapOf(BgAlert.LOW.id to choice)
+
+            evaluate()
+
+            assertThat(alarm().sharedStage).isEqualTo(alarm().stage)
+            assertThat(alarm().sharedStage!!.low).isEqualTo(AlertStage.Depth(4150, 0))
+        }
+    }
+
     @Test
     fun `with every kind silent or paused the alarm is the most serious one`() {
         ruleList.value = listOf(low(80.0), rate(BgDirection.LOW, 1.5))

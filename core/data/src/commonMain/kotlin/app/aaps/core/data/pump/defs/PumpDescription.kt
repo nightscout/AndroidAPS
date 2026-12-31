@@ -2,7 +2,7 @@ package app.aaps.core.data.pump.defs
 
 class PumpDescription {
 
-    var pumpType = PumpType.GENERIC_AAPS
+    var pumpType: PumpModel = PumpType.GENERIC_AAPS
     var isBolusCapable = false
     var bolusStep = 0.0
     var isExtendedBolusCapable = true
@@ -29,7 +29,6 @@ class PumpDescription {
     //var storesCarbInfo = false
     var is30minBasalRatesCapable = false
     var supportsTDDs = false
-    var needsManualTDDLoad = false
     var hasCustomUnreachableAlertCheck = false
     var isPatchPump = false
     var maxReservoirReading = 50
@@ -64,7 +63,6 @@ class PumpDescription {
         isBatteryReplaceable = true
         //storesCarbInfo = false
         supportsTDDs = false
-        needsManualTDDLoad = true
         hasCustomUnreachableAlertCheck = false
         useHardwareLink = false
         extendedBolusMinAmount = extendedBolusStep
@@ -100,7 +98,6 @@ class PumpDescription {
             //it.storesCarbInfo = this.storesCarbInfo
             it.is30minBasalRatesCapable = this.is30minBasalRatesCapable
             it.supportsTDDs = this.supportsTDDs
-            it.needsManualTDDLoad = this.needsManualTDDLoad
             it.hasCustomUnreachableAlertCheck = this.hasCustomUnreachableAlertCheck
             it.isPatchPump = this.isPatchPump
             it.maxReservoirReading = this.maxReservoirReading

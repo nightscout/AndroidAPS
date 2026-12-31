@@ -13,7 +13,7 @@ import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.model.data.TargetBlock
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -152,7 +152,7 @@ class AutotuneIobGoldenTest : TestBaseWithProfile() {
     private suspend fun stubHistory(from: Long, to: Long) {
         val h = T.hours(1).msecs()
         val m = T.mins(1).msecs()
-        val pumpIds = IDs(pumpType = PumpType.DANA_I, pumpSerial = "DI12345", pumpId = 4321L, nightscoutId = "ns_pump")
+        val pumpIds = IDs(pumpType = PumpModelId("DANA_I"), pumpSerial = "DI12345", pumpId = 4321L, nightscoutId = "ns_pump")
 
         // Every 20 minutes, newest first, as the database answers.
         val glucose = (0..72).map { i ->

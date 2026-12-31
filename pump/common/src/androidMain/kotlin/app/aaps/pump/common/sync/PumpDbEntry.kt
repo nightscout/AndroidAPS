@@ -1,6 +1,7 @@
 package app.aaps.pump.common.sync
 
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
@@ -9,7 +10,7 @@ interface PumpDbEntry {
 
     var temporaryId: Long
     var date: Long
-    var pumpType: PumpType
+    var pumpType: PumpModel
     var serialNumber: String
     var pumpId: Long?
 }
@@ -17,7 +18,7 @@ interface PumpDbEntry {
 data class PumpDbEntryBolus(
     override var temporaryId: Long,
     override var date: Long,
-    override var pumpType: PumpType,
+    override var pumpType: PumpModel,
     override var serialNumber: String,
     override var pumpId: Long? = null,
     var insulin: Double,
@@ -28,7 +29,7 @@ data class PumpDbEntryBolus(
     constructor(
         temporaryId: Long,
         date: Long,
-        pumpType: PumpType,
+        pumpType: PumpModel,
         serialNumber: String,
         detailedBolusInfo: DetailedBolusInfo
     ) : this(
@@ -43,7 +44,7 @@ data class PumpDbEntryBolus(
 data class PumpDbEntryCarbs(
     var date: Long,
     var carbs: Double,
-    var pumpType: PumpType,
+    var pumpType: PumpModel,
     var serialNumber: String,
     var pumpId: Long? = null
 ) {
@@ -62,7 +63,7 @@ data class PumpDbEntryCarbs(
 data class PumpDbEntryTBR(
     override var temporaryId: Long,
     override var date: Long,
-    override var pumpType: PumpType,
+    override var pumpType: PumpModel,
     override var serialNumber: String,
     override var pumpId: Long? = null,
     var rate: Double,
@@ -84,7 +85,7 @@ data class PumpDbEntryTBR(
     constructor(
         temporaryId: Long,
         date: Long,
-        pumpType: PumpType,
+        pumpType: PumpModel,
         serialNumber: String,
         entry: PumpDbEntryTBR,
         pumpId: Long?

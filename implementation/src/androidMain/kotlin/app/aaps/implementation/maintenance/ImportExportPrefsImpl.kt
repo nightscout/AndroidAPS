@@ -34,7 +34,6 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.protection.ExportPasswordDataStore
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.events.EventDiaconnG8PumpLogReset
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.rx.weardata.CwfData
 import app.aaps.core.interfaces.rx.weardata.CwfMetadataKey
@@ -100,7 +99,6 @@ class ImportExportPrefsImpl(
     private val preferences: Preferences,
     private val config: Config,
     private val persistenceLayer: PersistenceLayer,
-    private val rxBus: RxBus,
     private val exportPasswordDataStore: ExportPasswordDataStore,
     private val encryptedPrefsFormat: EncryptedPrefsFormat,
     private val prefFileList: FileListProvider,
@@ -587,7 +585,6 @@ class ImportExportPrefsImpl(
         applier.preview(prefs, keepPumpSettings)
 
     override fun prepareImportedSettings() {
-        rxBus.send(EventDiaconnG8PumpLogReset())
         preferences.put(BooleanNonKey.GeneralSetupWizardProcessed, true)
     }
 

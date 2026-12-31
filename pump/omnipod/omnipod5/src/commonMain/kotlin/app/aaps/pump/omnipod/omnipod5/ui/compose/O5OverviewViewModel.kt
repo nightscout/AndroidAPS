@@ -13,7 +13,6 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.format.NumberFormat
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -43,6 +42,7 @@ import app.aaps.pump.omnipod.common.ui.compose.podExpiryRows
 import app.aaps.pump.omnipod.common.ui.podFaultTextOrNull
 import app.aaps.pump.omnipod.common.util.timeZoneShortName
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.expiry
@@ -221,7 +221,7 @@ class O5OverviewViewModel(
 
             val basalText = if (podStateManager.basalProgram != null && !podStateManager.deliverySuspended) {
                 ch.basalRateString(
-                    rate = PumpRate(PumpType.OMNIPOD_5.determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(nowMillis(), podStateManager.timeZoneOffset))),
+                    rate = PumpRate(Omnipod5PumpModel.determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(nowMillis(), podStateManager.timeZoneOffset))),
                     isAbsolute = true
                 )
             } else PLACEHOLDER
@@ -403,13 +403,13 @@ class O5OverviewViewModel(
         val pending = podStateManager.pendingDoseCommand
         if (pending != null && pending.type == O5PodStateManager.PendingDoseType.BOLUS) {
             val requested = pending.requestedUnits ?: return null to StatusLevel.NORMAL
-            var text = ch.insulinAmountAgoString(PumpInsulin(PumpType.OMNIPOD_5.determineCorrectBolusSize(requested)), pending.startedAt)
+            var text = ch.insulinAmountAgoString(PumpInsulin(Omnipod5PumpModel.determineCorrectBolusSize(requested)), pending.startedAt)
             text += " (${rh.gs(OmnipodCommonStrings.omnipod_common_uncertain)})"
             return text to StatusLevel.CRITICAL
         }
         val startTime = podStateManager.lastBolusStartTime ?: return null to StatusLevel.NORMAL
         val bolusSize = podStateManager.lastBolusDeliveredUnits ?: podStateManager.lastBolusRequestedUnits ?: return null to StatusLevel.NORMAL
-        val text = ch.insulinAmountAgoString(PumpInsulin(PumpType.OMNIPOD_5.determineCorrectBolusSize(bolusSize)), startTime)
+        val text = ch.insulinAmountAgoString(PumpInsulin(Omnipod5PumpModel.determineCorrectBolusSize(bolusSize)), startTime)
         val level = if (podStateManager.lastBolusDeliveredUnits == null) StatusLevel.WARNING else StatusLevel.NORMAL
         return text to level
     }

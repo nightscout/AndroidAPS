@@ -1,6 +1,5 @@
 package app.aaps.pump.carelevo
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.queue.CustomCommand
@@ -302,7 +301,7 @@ class CarelevoPumpPluginMoreTest : CarelevoPumpPluginTestBase() {
 
     @Test
     fun `pumpDescription should be filled for the Carelevo pump type`() {
-        assertThat(plugin.pumpDescription.pumpType).isEqualTo(PumpType.CAREMEDI_CARELEVO)
+        assertThat(plugin.pumpDescription.pumpType).isEqualTo(CarelevoPumpModel)
     }
 
     @Test

@@ -1,7 +1,7 @@
 package app.aaps.e2e
 
 import androidx.lifecycle.ViewModel
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
@@ -9,6 +9,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.dana.compose.DanaOverviewViewModel
+import app.aaps.pump.danar.DanaROptions
 import app.aaps.pump.danar.compose.DanaRPairWizardViewModel
 import app.aaps.pump.danar.compose.PairWizardStep
 import app.aaps.pump.danar.di.DanaRAccessors
@@ -23,7 +24,7 @@ import app.aaps.pump.danar.emulator.EmulatorRfcommTransport
  * `connectNewPump` and status read the wizard does.
  */
 class DanaRPumpUnderTest(
-    override val emulatorOption: ExternalOptions,
+    override val emulatorOption: ExternalOption,
     override val pluginName: String
 ) : PumpUnderTest {
 
@@ -34,9 +35,9 @@ class DanaRPumpUnderTest(
 
     private val pump: Pump
         get() = when (emulatorOption) {
-            ExternalOptions.EMULATE_DANA_R        -> accessors.danaRPlugin
-            ExternalOptions.EMULATE_DANA_R_KOREAN -> accessors.danaRKoreanPlugin
-            else                                  -> accessors.danaRv2Plugin
+            DanaROptions.EMULATE_DANA_R        -> accessors.danaRPlugin
+            DanaROptions.EMULATE_DANA_R_KOREAN -> accessors.danaRKoreanPlugin
+            else                               -> accessors.danaRv2Plugin
         }
 
     override fun control(): PumpEmulatorControl =

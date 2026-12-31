@@ -1,9 +1,9 @@
 package app.aaps.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.danar.DanaROptions
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DanaRv2ScenarioTest : AbstractDanaRScenarioTest() {
 
-    override fun pumpUnderTest(): PumpUnderTest = DanaRPumpUnderTest(ExternalOptions.EMULATE_DANA_R_V2, "DanaRv2Plugin")
+    override fun pumpUnderTest(): PumpUnderTest = DanaRPumpUnderTest(DanaROptions.EMULATE_DANA_R_V2, "DanaRv2Plugin")
 
     /**
      * The Korean driver finds a pump that is not Korean at the start of the link and switches to the DanaR driver, not to

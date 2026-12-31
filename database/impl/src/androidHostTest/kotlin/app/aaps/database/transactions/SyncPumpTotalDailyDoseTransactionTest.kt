@@ -28,8 +28,8 @@ class SyncPumpTotalDailyDoseTransactionTest {
     fun `inserts new TDD when not found by pump id or timestamp`() = runTest {
         val tdd = createTotalDailyDose(pumpId = 100L, timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0)
 
-        whenever(totalDailyDoseDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(totalDailyDoseDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(null)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, "DANA_I", "ABC123")).thenReturn(null)
 
         val transaction = SyncPumpTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -46,7 +46,7 @@ class SyncPumpTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(pumpId = 100L, timestamp = 1000L, basalAmount = 12.0, bolusAmount = 18.0, totalAmount = 30.0)
         val existing = createTotalDailyDose(pumpId = 100L, timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, totalAmount = 25.0)
 
-        whenever(totalDailyDoseDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -66,7 +66,7 @@ class SyncPumpTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(pumpId = null, timestamp = 1000L, basalAmount = 12.0, bolusAmount = 18.0)
         val existing = createTotalDailyDose(pumpId = 50L, timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0)
 
-        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpTimestamp(1000L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -85,7 +85,7 @@ class SyncPumpTotalDailyDoseTransactionTest {
         val tdd = createTotalDailyDose(pumpId = 100L, timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, carbs = 200.0)
         val existing = createTotalDailyDose(pumpId = 100L, timestamp = 1000L, basalAmount = 10.0, bolusAmount = 15.0, carbs = 150.0)
 
-        whenever(totalDailyDoseDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(totalDailyDoseDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpTotalDailyDoseTransaction(tdd)
         transaction.database = database
@@ -110,7 +110,7 @@ class SyncPumpTotalDailyDoseTransactionTest {
         carbs = carbs,
         interfaceIDs_backing = InterfaceIDs(
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         )
     )

@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -14,6 +13,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
@@ -138,7 +138,7 @@ class DanaRPluginTest : TestBaseWithProfile() {
             danaRPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 })
             val order = inOrder(preferences, pumpSync)
             order.verify(preferences).put(eq(DanaStringNonKey.BolusInProgress), any<String>())
-            order.verify(pumpSync).syncBolusWithPumpId(any(), any(), anyOrNull(), any(), eq(PumpType.DANA_R), any())
+            order.verify(pumpSync).syncBolusWithPumpId(any(), any(), anyOrNull(), any(), eq(DanaPumpModel.DANA_R), any())
             order.verify(preferences).remove(DanaStringNonKey.BolusInProgress)
         }
     }
@@ -197,7 +197,7 @@ class DanaRPluginTest : TestBaseWithProfile() {
         // connect() used to copy the starting 0.1 of DanaPump in, before anything was read.
         danaRPlugin.connect("test")
 
-        assertThat(danaRPlugin.pumpDescription.pumpType).isEqualTo(PumpType.DANA_R)
+        assertThat(danaRPlugin.pumpDescription.pumpType).isEqualTo(DanaPumpModel.DANA_R)
         assertThat(danaRPlugin.pumpDescription.bolusStep).isEqualTo(0.05)
         assertThat(danaRPlugin.pumpDescription.basalStep).isEqualTo(0.01)
     }
