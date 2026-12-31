@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.MidnightTime
+import app.aaps.core.interfaces.utils.secondsOfDayInRange
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.extensions.valueToUnits
@@ -88,9 +89,8 @@ class QuickWizardEntry(
     }
 
     fun isActive(): Boolean {
-        val now = time.secondsFromMidnight()
-        val inTimeRange = if (validTo() >= validFrom()) now in validFrom()..validTo()
-        else now >= validFrom() || now <= validTo() // wraps midnight
+        // The same rule as the QuickWizard tile and the Treatments list of the watch
+        val inTimeRange = secondsOfDayInRange(time.secondsFromMidnight(), validFrom(), validTo())
         if (!inTimeRange || !forDevice(DEVICE_PHONE)) return false
         val timeRangeSeconds = if (validTo() >= validFrom()) validTo() - validFrom()
         else (86400 - validFrom()) + validTo()
