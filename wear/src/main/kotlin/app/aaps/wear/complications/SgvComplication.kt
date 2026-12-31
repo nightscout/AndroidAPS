@@ -48,8 +48,8 @@ open class SgvComplication : ModernBaseComplicationProviderService() {
     ): ShortTextComplicationData {
         val mainText = bgData.sgvString + bgData.slopeArrow
 
-        // Title: auto-updating time + delta (e.g., "5m +0.1")
-        val titleText = buildCountUpText(bgData.timeStamp, "^1 ${bgData.delta}")
+        // Title: auto-updating time + delta (e.g., "5m +0.1"). No title while the watch has no reading.
+        val titleText = buildCountUpTextOrNull(bgData.timeStamp, "^1 ${bgData.delta}")
 
         return ShortTextComplicationData.Builder(
             text = PlainComplicationText.Builder(text = mainText).build(),
