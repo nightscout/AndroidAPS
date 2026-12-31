@@ -628,10 +628,10 @@ class PodEmulator(
     /**
      * Brings the pod up to the present: the pulses of the bolus, of the basal and of the temp basal, and their ends.
      *
-     * A running pod stops at 80 hours, in minute 4800, with the fault "pump expired": as a real Dash pod did (firmware
-     * 4.10.0, 2026-12-12), and a real Omnipod 5 pod (firmware 12.0.2, 2026-11-05, public report in pull request 2545 of
-     * LoopKit Loop). Another real Omnipod 5 pod had a fault before its 80 hours. It kept its first fault, and its minutes
-     * went on.
+     * A running pod stops at 80 hours, in minute 4800, with the fault "pump expired": as two real Dash pods did (firmware
+     * 4.10.0, 2026-12-12, and 11.7.0, 2026-11-22), and a real Omnipod 5 pod (firmware 12.0.2, 2026-11-05). The last two
+     * are from public reports in pull request 2545 of LoopKit Loop. Another real Omnipod 5 pod had a fault before its 80
+     * hours. It kept its first fault, and its minutes went on.
      */
     private fun settle() {
         val s = state
@@ -647,7 +647,7 @@ class PodEmulator(
                 settleBasal(at)
                 fault(ALARM_OCCLUDED, at)
             } else {
-                // NOT AS A REAL POD: real pods counted 45 or 46 pulses after the first priming step and 55 or 56 after
+                // NOT AS A REAL POD: real pods counted 44 to 46 pulses after the first priming step and 10 more after
                 // the cannula step, not 52 and 62 as here. See `endBolus`.
                 val before = s.reservoirPulses
                 val given = give(due - bolus.givenPulses)
@@ -845,7 +845,8 @@ class PodEmulator(
             // counted fewer, and the number does not follow the kind of pod: 46 on a Dash pod (firmware 4.10.0,
             // 2026-12-08, see `RealDashPodResponseTest`) and on an Omnipod 5 pod (9.0.4, 2026-12-12); 45 on a Dash
             // pod (11.7.0, 2026-12-12) and on three Omnipod 5 pods (12.0.2, 2026-11-27, 7.5.1, 2026-12-13, and 9.0.2,
-            // 2026-12-25). The 10 pulses of the cannula step were all counted on each of them. UNVERIFIED: why.
+            // 2026-12-25), and 44 on another Dash pod (11.7.0, 2026-11-22). The pulses of the cannula step were all counted on
+            // each of them. UNVERIFIED: why.
             if (bolus.givenPulses >= bolus.pulses) {
                 s.podStatus = if (s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE) EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED
                 else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME
@@ -919,11 +920,13 @@ class PodEmulator(
     /**
      * The 24 byte status with the fault, as `AlarmStatusResponse` reads it.
      *
-     * Compared with the answers of real pods: Dash pods that stopped at 80 hours and empty (firmware 4.10.0, 2026-12-12 and
-     * 2026-12-24, `RealDashPodResponseTest`), an empty Omnipod 5 pod (2026-12-28), and an Omnipod 5 pod that stopped at 80
-     * hours (firmware 12.0.2, 2026-11-05). For the same state the bytes are the same, but not these three:
+     * Compared with the answers of real pods: Dash pods that stopped at 80 hours and empty (firmware 4.10.0, 2026-12-12
+     * and 2026-12-24, `RealDashPodResponseTest`), another Dash pod at 80 hours (11.7.0, 2026-11-22), an empty Omnipod 5
+     * pod (2026-12-28), and an Omnipod 5 pod that stopped at 80 hours (firmware 12.0.2, 2026-11-05). For the same state
+     * the bytes are the same, but not these three:
      * - Byte 21 is 0 here, as on those Dash pods and on the Omnipod 5 pods with fault 0x31 (firmware 7.5.1) and at 80 hours.
-     *   The empty Omnipod 5 pod had 1.
+     *   The empty Omnipod 5 pod had 1. In the answer to the deactivation, a Dash pod (firmware 11.7.0) had 0x55 and an
+     *   Omnipod 5 pod (firmware 12.0.2) had 0x0d, and both had 0 in their answers before it.
      * - The last two bytes have a value that differs for each pod. The drivers do not use it. Here it is that of the empty
      *   Dash pod. The two bytes change places at each answer, as on all pods that answered more than once.
      *

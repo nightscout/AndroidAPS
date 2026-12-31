@@ -682,6 +682,28 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `a Dash pod that stopped at 80 hours answers a status read and the deactivation as a real one`() {
+        // The real pod of 2026-11-22 (firmware 11.7.0), see `PodEmulator.settle`. The last 2 bytes differ for each pod.
+        activate()
+        val state = emulator.state
+        state.basalTimer = null
+        clock = state.activatedAt + 4800 * MINUTE
+        state.reservoirPulses = 380
+        state.totalPulses = 2361
+        state.activeAlerts = 0
+        state.alertFiresAt.fill(0)
+        state.lastProgrammingSequence = 2
+
+        val toStatus = send(statusCommand()) as AlarmStatusResponse
+        assertEquals("0216020d0000000209391c12c0017c12c00000090000", toStatus.encoded.copyOf(22).toHexString())
+
+        sequence = 11
+        val toDeactivation = send(deactivate()) as AlarmStatusResponse
+        // Byte 21 is not as on that pod: see `PodEmulator.alarmStatus`.
+        assertEquals("0216020f0000000b09391c12c0017c12c000000900", toDeactivation.encoded.copyOf(21).toHexString())
+    }
+
+    @Test
     fun `an Omnipod 5 pod stops at 80 hours with the answer of a real one`() {
         // The real pod of 2026-11-05 (firmware 12.0.2), see `PodEmulator.settle`. The last 2 bytes differ for each pod.
         emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
