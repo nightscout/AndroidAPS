@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.pump.PumpStatusProvider
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.receivers.ReceiverStatusStore
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.objects.runningMode.RunningModeGuard
@@ -33,6 +34,9 @@ import org.mockito.kotlin.whenever
  *
  * The bucketed table holds 24 h plus the longest DIA; every watch surface draws at most 6 h. The whole
  * table went out on every resend, about one per BG, so the cut is what this locks in.
+ *
+ * The same entries hold the BG text that the watch prints. The last tests lock in that this text comes from the
+ * known unit, mg/dL (issue #5911).
  */
 class DataHandlerMobileGraphDataTest : TestBaseWithProfile() {
 
@@ -108,5 +112,39 @@ class DataHandlerMobileGraphDataTest : TestBaseWithProfile() {
         whenever(ads.getBucketedDataTableCopy()).thenReturn(null)
 
         assertThat(sut.buildGraphData()).isNull()
+    }
+
+    /** The one entry the watch gets for a reading that the calibration moved from [sensor] to [calibrated], both in mg/dL. */
+    private suspend fun entryOf(sensor: Double, calibrated: Double): EventData.SingleBg {
+        val table = mutableListOf(InMemoryGlucoseValue(timestamp = dateUtil.now(), value = sensor, calibrated = calibrated))
+        whenever(ads.getBucketedDataTableCopy()).thenReturn(table)
+        return sut.buildGraphData()!!.entries.single()
+    }
+
+    // Issue #5911: the BG text was made with a function that takes a value below 36 as mmol/L. A calibrated
+    // reading can be below 36 mg/dL, and the watch then showed 30 mg/dL as 540.
+    @Test fun `a calibrated reading of 30 mg per dl goes to the watch as 30`() = runTest {
+        val entry = entryOf(sensor = 45.0, calibrated = 30.0)
+
+        assertThat(entry.sgvString).isEqualTo("30")
+        assertThat(entry.sgv).isEqualTo(30.0)
+        assertThat(entry.glucoseUnits).isEqualTo(GlucoseUnit.MGDL.asText)
+    }
+
+    @Test fun `a calibrated reading of 30 mg per dl goes to the watch as 1_7 when the app shows mmol per l`() = runTest {
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MMOL)
+
+        val entry = entryOf(sensor = 45.0, calibrated = 30.0)
+
+        assertThat(entry.sgvString.replace(",", ".")).isEqualTo("1.7")
+        assertThat(entry.glucoseUnits).isEqualTo(GlucoseUnit.MMOL.asText)
+    }
+
+    @Test fun `a reading in the usual range has the same text as before`() = runTest {
+        assertThat(entryOf(sensor = 180.0, calibrated = 180.0).sgvString).isEqualTo("180")
+
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MMOL)
+
+        assertThat(entryOf(sensor = 180.0, calibrated = 180.0).sgvString.replace(",", ".")).isEqualTo("10.0")
     }
 }

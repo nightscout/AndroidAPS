@@ -1880,7 +1880,9 @@ class DataHandlerMobile(
         EventData.SingleBg(
             dataset = 0,
             timeStamp = glucoseValue.timestamp,
-            sgvString = profileUtil.stringInCurrentUnitsDetect(glucoseValue.recalculated),
+            // `recalculated` is always in mg/dL. A function that finds the unit from the size of the value took a
+            // calibrated reading below 36 mg/dL as mmol/L, and the watch showed 30 mg/dL as 540.
+            sgvString = profileUtil.fromMgdlToStringInUnits(glucoseValue.recalculated, units),
             glucoseUnits = units.asText,
             slopeArrow = slopeArrow,
             delta = glucoseStatus?.let { deltaString(it.delta, it.delta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
