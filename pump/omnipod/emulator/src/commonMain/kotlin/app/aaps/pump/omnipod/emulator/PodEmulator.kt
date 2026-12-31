@@ -167,7 +167,8 @@ class PodEmulator(
 
     /**
      * The pod has an alert or a fault. An Omnipod 5 pod then advertises another status, see
-     * `BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION`. UNVERIFIED: that a paired pod does it for an alert too.
+     * `BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION`. A real paired pod did it for a fault: a blockage
+     * (firmware 9.0.2, 2026-12-31). UNVERIFIED: that a paired pod does it for an alert too.
      */
     fun wantsAttention(): Boolean = lock.withLock {
         settle()

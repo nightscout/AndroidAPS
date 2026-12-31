@@ -40,8 +40,8 @@ object BluetoothServiceUuids {
 
     /**
      * The last byte of the O5 advertisement UUID of a pod that has something to report. Seen on a paired pod that stopped
-     * at 80 hours (public report in pull request 2545 of LoopKit Loop), and on a new pod with an active alert (pull
-     * request 204 of loopandlearn OmnipodKit).
+     * with a blockage (firmware 9.0.2, 2026-12-31), on a paired pod that stopped at 80 hours (public report in pull request
+     * 2545 of LoopKit Loop), and on a new pod with an active alert (pull request 204 of loopandlearn OmnipodKit).
      */
     const val O5_ADVERTISEMENT_STATUS_ATTENTION = 2
 
