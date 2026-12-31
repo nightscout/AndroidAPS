@@ -401,15 +401,6 @@
 
 <string name="eversense_calibration_in_progress" comment="%1$s=countdown timer, e.g. 14:32. Example: Calibration in progress (14:32)">Calibration in progress (%1$s)</string>
 
-
-
-<string name="eversense_calibration_not_connected">Not connected — reconnecting to the transmitter…</string>
-
-<string name="eversense_calibration_send_failed">Calibration failed — check the transmitter connection and try again</string>
-
-
-    <string name="eversense_calibration_rapid_change_warning">Glucose is changing rapidly. Calibration during a rapid rise or fall may be unreliable. Follow the Eversense calibration guidance. You can still submit this value.</string>
-
     <!-- Alert kinds: Ring, Silent or Off for each kind of alert, on this phone -->
     <string name="alert_kinds_title">Alert kinds</string>
     <string name="alert_kinds_entry_summary">BG alarm levels, and the sound of each alert and how it rings on this phone</string>
