@@ -114,16 +114,35 @@ class PodEmulatorPeripheralTest {
     }
 
     @Test
-    fun `an Omnipod 5 pod with a fault or an alert advertises that it wants attention`() = runBlocking {
+    fun `an Omnipod 5 pod with a fault advertises that it wants attention`() = runBlocking {
         val pod = pod(PodType.OMNIPOD_5)
-        val state = pod.peripheral.emulator.state
 
-        state.activeAlerts = 0x80
+        pod.peripheral.emulator.state.alarmType = 0x14
+
         assertThat(pod.scan()!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe02")
-        state.activeAlerts = 0
+    }
+
+    /** As a real one that was filled 12 hours before (pull request 204 of loopandlearn OmnipodKit). Its alert of slot 7 was active. */
+    @Test
+    fun `a new Omnipod 5 pod that waited too long for its activation advertises the normal status`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+
+        assertThat(pod.peripheral.emulator.waitTooLongWithActivation()).isTrue()
+
+        assertThat(pod.peripheral.emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED)
+        assertThat(pod.peripheral.emulator.state.activeAlerts).isEqualTo(0x80)
         assertThat(pod.scan()!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe00")
-        state.alarmType = 0x14
-        assertThat(pod.scan()!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0afffffffe02")
+    }
+
+    /** As a real one with its expiration alert (public report in pull request 2545 of LoopKit Loop). */
+    @Test
+    fun `a paired Omnipod 5 pod with only an alert advertises the normal status`() = runBlocking {
+        val pod = pod(PodType.OMNIPOD_5)
+        pod.peripheral.emulator.paired(ByteArray(16), podId = 0x1093L, controllerId = 0x1092L)
+
+        pod.peripheral.emulator.state.activeAlerts = 0x80
+
+        assertThat(pod.scan(pod.o5Filter(0x1092L))!!.serviceUuids.single().value).isEqualTo("ce1f923d-c539-48ea-7300-0a0000109200")
     }
 
     /** As a real one: it stopped with no contact, and the next scan found it with status 2. */

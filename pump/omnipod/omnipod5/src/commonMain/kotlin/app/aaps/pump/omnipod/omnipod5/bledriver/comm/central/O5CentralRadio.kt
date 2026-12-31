@@ -78,7 +78,7 @@ class O5CentralRadio(
         }
     }
 
-    /** A pod with this id, also when it has an alert or a fault: the last byte of its advertised id then differs. */
+    /** A pod with this id and any status, such as a pod with a fault: the last byte of its advertised id then differs. */
     private fun filterFor(controllerId: Long) =
         ScanFilter(services = BluetoothServiceUuids.o5AdvertisementUuidsForPdmId(controllerId).map { BleUuid.of(it) })
 
