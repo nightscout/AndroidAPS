@@ -30,6 +30,7 @@ import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.RunningModeList.AvailableRunningMode
+import app.aaps.core.interfaces.rx.weardata.ProfileInfo
 import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
@@ -398,10 +399,14 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         val running = runningProfile("Day", percentage = 110, timeshiftHours = 1)
         whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(running)
 
-        val sent = captureAll { sut.handleProfileSwitchSendInitialData() }
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU) }
 
         assertThat(sent).containsExactly(
-            EventData.ActionProfileSwitchOpenActivity(timeShift = 1, percentage = 110, duration = 0, profiles = listOf("Day", "Night"), activeProfile = "Day")
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 1, percentage = 110, duration = 0, profiles = listOf("Day", "Night"),
+                profile = ProfileInfo(name = "Day", percentage = 110, timeshiftHours = 1, endTime = null, returnsTo = null),
+                // Back to the watch, which then knows what to do with the answer
+                use = EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU
+            )
         )
     }
     @Test fun `profile switch request without a profile store still answers with the profile that runs`() = runTest {
@@ -409,11 +414,28 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         val running = runningProfile("Day", percentage = 100, timeshiftHours = 0)
         whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(running)
 
-        val sent = captureAll { sut.handleProfileSwitchSendInitialData() }
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN) }
 
         assertThat(sent).containsExactly(
-            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = emptyList(), activeProfile = "Day")
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = emptyList(),
+                profile = ProfileInfo(name = "Day", percentage = 100, timeshiftHours = 0, endTime = null, returnsTo = null)
+            )
         )
+    }
+    @Test fun `profile switch request without a running profile answers with an error`() = runTest {
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(null)
+
+        val sent = capturedConfirm { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN) }
+
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+    }
+    @Test fun `a refresh of the open picker without a running profile sends nothing`() = runTest {
+        // The picker asked by itself, so the wearer must not get an error screen for it
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(null)
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) }
+
+        assertThat(sent).isEmpty()
     }
     // --- Running mode (unified onto the shared negotiate → prepareBatch/confirm + applyRunningMode path) ---
     /** Negotiate the available modes and return the master-issued nonce + the wear-tile list (to pick an index). */

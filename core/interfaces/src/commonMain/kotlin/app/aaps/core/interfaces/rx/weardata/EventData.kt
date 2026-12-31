@@ -130,8 +130,29 @@ sealed class EventData : Event() {
     @Serializable
     data class ActionFillPresetPreCheck(val button: Int) : EventData()
 
+    /**
+     * The watch asks for the data of the profile switch. The answer is [ActionProfileSwitchOpenActivity].
+     *
+     * [use] came later. The phone sends it back with its answer, because an answer does not say which request it
+     * is for. An older phone sends none back, and the watch then opens the picker or the dialog as before.
+     */
     @Serializable
-    data class ActionProfileSwitchSendInitialData(val timeStamp: Long) : EventData()
+    data class ActionProfileSwitchSendInitialData(val timeStamp: Long, val use: Use = Use.OPEN) : EventData() {
+
+        /** What the watch does with the answer. Keep new values at the END, see [ActionTempTargetPreCheck]. */
+        @Serializable
+        enum class Use {
+
+            /** The watch opens the profile picker or the dialog. A tile asks so, and a watch without this field. */
+            OPEN,
+
+            /** As [OPEN], but a menu asked: the picker then stays open after the wearer chose a profile. */
+            OPEN_FROM_MENU,
+
+            /** The profile picker is open and asks for its data again. The watch opens nothing for the answer. */
+            REFRESH
+        }
+    }
 
     /**
      * [profileName] came later. It names the profile of the phone's profile list that the wearer picked. Null is the
@@ -696,8 +717,13 @@ sealed class EventData : Event() {
         val duration: Int,
         /** The names of the stored profiles, in the order of the phone. An older phone sends none. */
         val profiles: List<String> = emptyList(),
-        /** The name of the profile that runs now, without its percentage and timeshift. An older phone sends none. */
-        val activeProfile: String? = null
+        /**
+         * The profile that runs now, as the Loop Status screen shows it: its name, how long a temporary switch still
+         * runs and the profile that returns after it. The profile picker shows the same. An older phone sends none.
+         */
+        val profile: ProfileInfo? = null,
+        /** The [ActionProfileSwitchSendInitialData.use] of the request that this answers. */
+        val use: ActionProfileSwitchSendInitialData.Use = ActionProfileSwitchSendInitialData.Use.OPEN
     ) : EventData()
 
     @Serializable

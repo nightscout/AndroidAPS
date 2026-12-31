@@ -87,6 +87,12 @@ abstract class MenuListActivity : WearMetroActivity() {
     /** Optional small icon after [subtitleSecondary] (e.g. the scene icon when a scene set the mode); null hides it */
     protected var subtitleSecondaryIcon by mutableStateOf<Int?>(null)
 
+    /**
+     * More lines in secondary gray under [subtitleSecondary], one text per line (e.g. the time a temporary profile
+     * switch still runs, and the profile that returns after it). They show only with a [subtitle].
+     */
+    protected var subtitleMoreLines by mutableStateOf<List<String>>(emptyList())
+
     protected abstract fun provideElements(): List<MenuItem>
     protected abstract fun doAction(position: String)
     protected open fun provideTitleIcon(): Int? = null
@@ -197,6 +203,7 @@ abstract class MenuListActivity : WearMetroActivity() {
                     subtitleColor = subtitleColor,
                     subtitleSecondary = subtitleSecondary,
                     subtitleSecondaryIcon = subtitleSecondaryIcon,
+                    subtitleMoreLines = subtitleMoreLines,
                     elements = elements,
                     scrollToTopRequests = scrollToTopRequests,
                     onAction = { doAction(it) }
@@ -226,6 +233,9 @@ abstract class MenuListActivity : WearMetroActivity() {
      *
      * [dividerAbove] draws a thin line above the row: the row is the first of a new group, for example the scenes
      * that can start, under the rows for the scene that runs.
+     *
+     * [background] is the colour of the row in place of the grey of the list. It marks the row that is in use
+     * now, for example the profile that runs. Null is the grey.
      */
     class MenuItem(
         val actionIcon: Int,
@@ -234,7 +244,8 @@ abstract class MenuListActivity : WearMetroActivity() {
         val iconTint: Int? = null,
         val secondaryLabel: String? = null,
         val key: String = actionItem,
-        val dividerAbove: Boolean = false
+        val dividerAbove: Boolean = false,
+        val background: Color? = null
     )
 
     companion object {
@@ -254,6 +265,7 @@ private fun MenuListScreen(
     subtitleColor: Color?,
     subtitleSecondary: String?,
     subtitleSecondaryIcon: Int?,
+    subtitleMoreLines: List<String>,
     elements: List<MenuListActivity.MenuItem>,
     scrollToTopRequests: Int,
     onAction: (String) -> Unit
@@ -318,6 +330,15 @@ private fun MenuListScreen(
                                 }
                             }
                         }
+                        subtitleMoreLines.forEach { line ->
+                            Text(
+                                text = line,
+                                color = Color.White.copy(alpha = 0.6f),
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -354,7 +375,7 @@ private fun MenuRow(item: MenuListActivity.MenuItem, onAction: (String) -> Unit)
         onClick = { onAction(item.key) },
         modifier = Modifier.fillMaxWidth(),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MenuItemBg,
+            containerColor = item.background ?: MenuItemBg,
             contentColor = Color.White
         ),
         label = { Text(item.actionItem) },

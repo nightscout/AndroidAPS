@@ -90,7 +90,7 @@ private val TempTargetBg           = Color(0x1AF4D700)
 private val SceneBg                = Color(0x1ACE93D8)
 // Profile: teal, deliberately far from the scene purple above it - two purples side by side on a
 // small screen read as the same thing
-private val ProfileAccentColor     = Color(0xFF26A69A)
+internal val ProfileAccentColor    = Color(0xFF26A69A)
 private val ProfileBg              = Color(0x1A26A69A)
 private val SensitivityAccentColor = Color(0xFFEC407A)
 private val AutosensTargetBg       = Color(0x1A77DD77)

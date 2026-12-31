@@ -1,6 +1,8 @@
 package app.aaps.wear.interaction.actions
 
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.rx.weardata.EventData.ActionProfileSwitchSendInitialData.Use
+import app.aaps.core.interfaces.rx.weardata.ProfileInfo
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -8,14 +10,25 @@ import org.junit.jupiter.api.Test
 class ProfileChoiceTest {
 
     private fun answer(profiles: List<String>, activeProfile: String?) =
-        EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = profiles, activeProfile = activeProfile)
+        EventData.ActionProfileSwitchOpenActivity(
+            timeShift = 0, percentage = 100, duration = 0, profiles = profiles,
+            profile = activeProfile?.let { ProfileInfo(name = it, percentage = 100, timeshiftHours = 0, endTime = null, returnsTo = null) }
+        )
 
     @Test
-    fun `the profiles keep the order of the phone and the one that runs is marked`() {
+    fun `the profile that runs is the first row and the others keep the order of the phone`() {
         assertThat(profileChoices(listOf("Day", "Night", "Sick"), activeProfile = "Night")).containsExactly(
-            ProfileChoice("Day", runsNow = false),
             ProfileChoice("Night", runsNow = true),
+            ProfileChoice("Day", runsNow = false),
             ProfileChoice("Sick", runsNow = false)
+        ).inOrder()
+    }
+
+    @Test
+    fun `without a profile that runs the list is the one of the phone`() {
+        assertThat(profileChoices(listOf("Day", "Night"), activeProfile = null)).containsExactly(
+            ProfileChoice("Day", runsNow = false),
+            ProfileChoice("Night", runsNow = false)
         ).inOrder()
     }
 
@@ -61,8 +74,7 @@ class ProfileChoiceTest {
         // An answer without the two new fields is what an older phone sends
         val fromOlderPhone = EventData.ActionProfileSwitchOpenActivity(timeShift = 1, percentage = 110, duration = 0).serialize()
 
-        assertThat(fromOlderPhone).doesNotContain("profiles")
-        assertThat(fromOlderPhone).doesNotContain("activeProfile")
+        assertThat(fromOlderPhone).doesNotContain("\"profile")
         assertThat(EventData.deserialize(fromOlderPhone)).isEqualTo(EventData.ActionProfileSwitchOpenActivity(timeShift = 1, percentage = 110, duration = 0))
     }
 
@@ -72,5 +84,65 @@ class ProfileChoiceTest {
 
         assertThat(fromOlderWatch).doesNotContain("profileName")
         assertThat((EventData.deserialize(fromOlderWatch) as EventData.ActionProfileSwitchPreCheck).profileName).isNull()
+    }
+
+    @Test
+    fun `a request of an older watch and an answer of an older phone open the picker or the dialog`() {
+        // Neither has the field that says what the watch does with the answer
+        val fromOlderWatch = EventData.ActionProfileSwitchSendInitialData(timeStamp = 1L).serialize()
+        val fromOlderPhone = EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0).serialize()
+
+        assertThat(fromOlderWatch).doesNotContain("\"use\"")
+        assertThat((EventData.deserialize(fromOlderWatch) as EventData.ActionProfileSwitchSendInitialData).use).isEqualTo(Use.OPEN)
+        assertThat((EventData.deserialize(fromOlderPhone) as EventData.ActionProfileSwitchOpenActivity).use).isEqualTo(Use.OPEN)
+    }
+
+    @Test
+    fun `the use of a request comes through both formats`() {
+        val refresh = EventData.ActionProfileSwitchSendInitialData(timeStamp = 1L, use = Use.REFRESH)
+        val answer = EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = listOf("Day"), use = Use.OPEN_FROM_MENU)
+
+        assertThat(EventData.deserialize(refresh.serialize())).isEqualTo(refresh)
+        assertThat(EventData.deserializeByte(refresh.serializeByte())).isEqualTo(refresh)
+        assertThat(EventData.deserialize(answer.serialize())).isEqualTo(answer)
+        assertThat(EventData.deserializeByte(answer.serializeByte())).isEqualTo(answer)
+    }
+
+    private fun running(percentage: Int = 100, timeshiftHours: Int = 0, endTime: Long? = null) =
+        ProfileInfo(name = "Day", percentage = percentage, timeshiftHours = timeshiftHours, endTime = endTime, returnsTo = null)
+
+    @Test
+    fun `a profile that runs as it is stored is not modified`() {
+        // No header then: the row of the profile says all
+        assertThat(running().isModified()).isFalse()
+    }
+
+    @Test
+    fun `a percentage, a timeshift and an end each make the profile modified`() {
+        // The rule of the yellow profile chip of the phone
+        assertThat(running(percentage = 110).isModified()).isTrue()
+        assertThat(running(timeshiftHours = -1).isModified()).isTrue()
+        assertThat(running(endTime = 1_700_000_000_000L).isModified()).isTrue()
+    }
+
+    private val start = 1_700_000_000_000L
+
+    private fun switchUntil(endTime: Long?) = ProfileInfo(name = "Night", percentage = 110, timeshiftHours = 0, endTime = endTime, returnsTo = "Day")
+
+    @Test
+    fun `a temporary switch shows the minutes it still runs`() {
+        assertThat(switchUntil(start + 59 * 60_000L).minutesLeft(start)).isEqualTo(59)
+    }
+
+    @Test
+    fun `a switch with no end has no time left to show`() {
+        assertThat(switchUntil(null).minutesLeft(start)).isNull()
+    }
+
+    @Test
+    fun `a switch whose end is over has no time left to show`() {
+        // The phone has put the next profile in force by then
+        assertThat(switchUntil(start - 1).minutesLeft(start)).isNull()
+        assertThat(switchUntil(start + 30_000L).minutesLeft(start)).isNull()
     }
 }

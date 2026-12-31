@@ -310,7 +310,7 @@ class DataHandlerMobile(
         onControlEvent<EventData.RunningModeSelected> { handleRunningModeSelected(it) }
         onControlEvent<EventData.RunningModeConfirmed> { handleRunningModeConfirmed(it) }
         onEvent<EventData.ActionTddStatus> { handleTddStatus() }
-        onEvent<EventData.ActionProfileSwitchSendInitialData> { handleProfileSwitchSendInitialData() }
+        onEvent<EventData.ActionProfileSwitchSendInitialData> { handleProfileSwitchSendInitialData(it.use) }
         onControlEvent<EventData.ActionProfileSwitchPreCheck> { handleProfileSwitchPreCheck(it) }
         onControlEvent<EventData.ActionProfileSwitchConfirmed> {
             // Commit the parked profile switch through the role-transparent relay (MASTER → local applyProfileSwitch;
@@ -1105,7 +1105,7 @@ class DataHandlerMobile(
     }
 
     // internal so DataHandlerMobileWearBolusTest can drive it
-    internal suspend fun handleProfileSwitchSendInitialData() {
+    internal suspend fun handleProfileSwitchSendInitialData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
         val activeProfileSwitch = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
         if (activeProfileSwitch != null) { // read CPP values
             // The duration is the requested switch's: the EPS has none
@@ -1118,14 +1118,16 @@ class DataHandlerMobile(
                     // For the profile picker of the watch. The watch sends back the name that the wearer picked,
                     // and the master finds the profile by that name, so a list that is old by then does no harm.
                     profiles = profileRepository.profile.value?.getProfileList()?.map { it.toString() } ?: emptyList(),
-                    activeProfile = activeProfileSwitch.originalProfileName
+                    // The same data as the profile card of Loop Status, so the header of the picker shows the same
+                    profile = profileInfo(dateUtil.now(), activeSceneSync.getActiveState()?.scopedRecords),
+                    // Back to the watch: it says what the watch does with this answer
+                    use = use
                 )
             )
-        } else {
+        } else if (use != EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) {
+            // The picker that is open asked by itself, so the wearer gets no error for it
             sendError(rh.gs(SyncStrings.no_active_profile))
-            return
         }
-
     }
 
     // internal + suspend so DataHandlerMobileWearBolusTest can drive it; routes through the role-transparent relay.

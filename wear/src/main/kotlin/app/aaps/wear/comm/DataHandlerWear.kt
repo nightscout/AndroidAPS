@@ -67,6 +67,7 @@ import app.aaps.wear.interaction.actions.ProfilePickerActivity
 import app.aaps.wear.interaction.actions.ProfileSwitchActivity
 import app.aaps.wear.interaction.actions.offersChoice
 import app.aaps.wear.interaction.menus.PreferenceMenuActivity
+import app.aaps.wear.interaction.utils.MenuListActivity
 import app.aaps.wear.tile.ActionsTileService
 import app.aaps.wear.tile.BgGraphTileService
 import app.aaps.wear.tile.QuickWizardTileService
@@ -262,12 +263,18 @@ class DataHandlerWear(
             context.startActivity(Intent(context, target).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
         }
         onEvent<EventData.ActionProfileSwitchOpenActivity> { event ->
+            // New data for the picker that is open. The picker takes it from the bus itself. A second picker here
+            // could open on top of the confirmation of the phone.
+            if (event.use == EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) return@onEvent
             phoneAnswerWait.answered()
             ContactingMasterActivity.dismiss()
             // With more than one profile the wearer picks the profile first. With one profile, or with an older
             // phone that sends no list, the dialog opens directly for the profile that runs now.
             val intent =
-                if (event.offersChoice()) Intent(context, ProfilePickerActivity::class.java).putExtra(ProfilePickerActivity.EXTRA_DATA, event.serialize())
+                if (event.offersChoice()) Intent(context, ProfilePickerActivity::class.java)
+                    .putExtra(ProfilePickerActivity.EXTRA_DATA, event.serialize())
+                    // A picker that a menu opened stays open after a choice, as the other pickers do
+                    .putExtra(MenuListActivity.EXTRA_OPENED_FROM_MENU, event.use == EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)
                 else ProfileSwitchActivity.intent(context, event.percentage, event.timeShift, profileName = null)
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }

@@ -40,7 +40,12 @@ class ManageMenuActivity : MenuListActivity() {
             // the scene picker, where the profile percentage of the scene is changed, as on the phone.
             getString(R.string.status_profile_switch)    ->
                 if (sceneRuns(sp)) openPicker(ScenePickerActivity::class.java)
-                else rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis())))
+                // The answer of the phone opens the profile picker. The phone sends the use back with it.
+                else rxBus.send(
+                    EventWearToMobile(
+                        EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis(), EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)
+                    )
+                )
 
             getString(R.string.label_running_mode_title) -> openPicker(RunningModePickerActivity::class.java)
             getString(R.string.menu_prime_fill)          -> startActivity(Intent(this, FillMenuActivity::class.java))
