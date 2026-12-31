@@ -321,6 +321,8 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
 - A driver may take the time of a pump record, in whole seconds, as its id (the Diaconn G8 does). A real pump's own
   timing keeps two records of one kind out of one second; an emulator at FAST speed does not, and AAPS then takes two
   records for one. Keep the FAST time of such an action at 1 s or more.
+  The Medtrum driver does this too. Its scenario passed on many runs and then failed, when two temp basals began in one
+  second: AAPS had no record of the second one. Its emulator now answers a start when the second of that start is over.
 - The queue's idle check passes in the gap when a driver queues a follow-up (a history read) from a launched coroutine
   after its command ends. The check then misses the record the read stores, now and then, in CI only. The driver queues
   it before the command ends: `launch(start = CoroutineStart.UNDISPATCHED)` adds it at once.

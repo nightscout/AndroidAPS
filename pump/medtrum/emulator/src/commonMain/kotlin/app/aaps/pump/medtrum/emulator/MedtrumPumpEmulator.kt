@@ -99,7 +99,7 @@ class MedtrumPumpEmulator(val state: MedtrumPatchState = MedtrumPatchState.newBa
         val answer = byteArrayOf(code) + result.code.toByteArray(2) + result.data
         val lost = take(lostAnswers, command) || (code == CommandType.ACTIVATE.code && lostActivationAnswer).also { if (it) lostActivationAnswer = false }
         if (lost) log("the answer to ${command ?: "command $code"} is lost")
-        val answerMessage = if (lost) emptyList() else listOf(Message(isAnswer = true, answer, answerDelayMs(code)))
+        val answerMessage = if (lost) emptyList() else listOf(Message(isAnswer = true, answer, answerDelayMs(code, now)))
         // Seen on the real patch: it says that it is active before it answers the activation, 2.6 s and 3.9 s after it. A base
         // that refuses a login says why before its answer.
         val own = after.map { Message(isAnswer = false, it, if (code == CommandType.ACTIVATE.code) activeReportMs() else 0, beforeSubscribe = code == CommandType.AUTH_REQ.code) }
@@ -194,8 +194,9 @@ class MedtrumPumpEmulator(val state: MedtrumPatchState = MedtrumPatchState.newBa
     }
 
     /** The seconds of the patch clock since 2014, or since the base was attached when nobody has set it. */
-    private fun clockSeconds(now: Long): Long =
-        if (state.clockSet) (now + state.clockOffsetMs - PUMP_EPOCH_MS) / 1000 else (now - state.attachedAtMs) / 1000
+    private fun clockSeconds(now: Long): Long = clockMs(now) / 1000
+
+    private fun clockMs(now: Long): Long = if (state.clockSet) now + state.clockOffsetMs - PUMP_EPOCH_MS else now - state.attachedAtMs
 
     /** The whole status: the state, which fields follow, and the fields. The driver gets it once on each link. */
     private fun status(now: Long): ByteArray {
@@ -722,7 +723,12 @@ class MedtrumPumpEmulator(val state: MedtrumPatchState = MedtrumPatchState.newBa
         json.encodeToString(state).encodeToByteArray()
     }
 
-    private fun answerDelayMs(code: Byte): Long = when {
+    /**
+     * At the FAST speed, a temp basal gets its answer when the second in which it started is over. The driver knows a temp basal
+     * by that second, and the test sends the next one sooner than the loop does.
+     */
+    private fun answerDelayMs(code: Byte, now: Long): Long = when {
+        speed == EmulatorSpeed.FAST && code == CommandType.SET_TEMP_BASAL.code -> 1000 - clockMs(now) % 1000
         speed == EmulatorSpeed.FAST            -> FAST_ANSWER_MS
         code == CommandType.ACTIVATE.code      -> ACTIVATE_ANSWER_MS
         code == CommandType.CANCEL_BOLUS.code  -> CANCEL_BOLUS_ANSWER_MS

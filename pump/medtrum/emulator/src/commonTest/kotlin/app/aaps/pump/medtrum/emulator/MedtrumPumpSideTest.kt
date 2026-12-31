@@ -143,6 +143,19 @@ class MedtrumPumpSideTest {
         assertNull(pump.state().tempBasal)
     }
 
+    /** The driver takes the second of the start as the id of a temp basal. With one id for two, AAPS had only the first (2026-12-31). */
+    @Test
+    fun twoTempBasalsNeverStartInOneSecond() {
+        phone.activate()
+
+        val starts = List(4) {
+            assertNotNull(phone.send(24, 6, 30, 0, 30, 0))
+            assertNotNull(patch.basal).startSeconds.also { assertNotNull(phone.send(25)) }
+        }
+
+        assertEquals(starts.distinct(), starts)
+    }
+
     @Test
     fun aTempBasalEndsAtItsEnd() {
         phone.activate()
