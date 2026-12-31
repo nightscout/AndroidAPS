@@ -158,6 +158,11 @@ Alerts keep their three severities: CRITICAL, WARNING, INFO. The list of cards h
   - Where Dismiss is for every phone, its button has the small phone badge that the settings have after a shared setting
     (the user's idea, 2026-12-17): on the alarm screen and on the card in the list. The buttons of an Android notification
     take text only, so they have no badge. `Alerts.dismissesEverywhere` has the rule, the same one that sends the Dismiss.
+  - **On the alarm screen the words say it too** (2026-12-31): "Dismiss on every phone", and "Silence this phone for" above
+    the lengths. In two nights the user tapped the length 1 h on a client and thought that the master would stop as well. Without
+    the other phones the button is only "Dismiss".
+  - The user entry and the log tell which answer it was: Dismiss is `ERROR_DIALOG_OK`, a silence and the pause are
+    `ERROR_DIALOG_MUTE`, and the note has the alarm and the text of the button. All three were `ERROR_DIALOG_OK`.
   - Dismiss is for the other phones only for a BG alarm, because only those ring on more than one phone. A pump's alert
     rings on the master, and a client has the announcement of it: two things, each answered on its own phone.
   - A protected kind (urgent low) keeps its quiet card after Dismiss, on every phone. It is quiet for 30 minutes at most.
@@ -601,6 +606,17 @@ of its own: `ClientTokenNotice`, when the Nightscout token of a client does not 
   - The message has the stage of the alarm that was dismissed in place of its time (decision 22). It holds on a phone
     where the alarm is not worse, and had begun by then: up to 6 minutes later, because the phones may raise it one
     reading apart. A phone with a worse alarm rings on: the user has not seen that one.
+  - **Two alarms that only look worse** (2026-12-31). The master rang on after a Dismiss on a client in both cases, and the
+    client did not show it:
+    - Falling fast dismissed, and the other phone has a predicted low. A client gets the prediction after the master, so the
+      user could not see it. The Dismiss of the fall is for both (`AlertStage.answerOn`). The price: a predicted low that
+      nobody has seen is quiet for up to 30 minutes. Not when it is an Alarm and the fall was a Warning.
+    - Rising fast dismissed, and High makes no sound on this phone (Silent, Off or paused), so it is not in its stage. The Dismiss
+      takes the high that is there with it (`Alert.sharedStage`). This phone still compares its own stage, or the silent high
+      would make it ring.
+    - A low that is there, an urgent low, and a rule further past the range still ring. So does a low that makes no sound
+      on the phone of the Dismiss.
+    - The first is a rule of the phone that gets the Dismiss, the second of the phone that sends it: both need this version.
   - Each phone uses a Dismiss once. The master sends its list again with every status document, and an old Dismiss must
     not quiet an alarm that got worse and rang since.
   - **Without network** (2026-12-17; on two phones a Dismiss given offline was lost, and the other one rang on). A client
