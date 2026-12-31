@@ -209,6 +209,8 @@ class MedtrumConnection(
         disconnect(from)
         val job = lock.withLock { linkJob } ?: return
         withContext(NonCancellable) { withTimeoutOrNull(CLOSE_LIMIT) { job.cancelAndJoin() } }
+        // A job is over a moment before its end handler runs, and the join does not wait for that
+        if (job.isCompleted) linkEnded(job)
     }
 
     /** Brings the link up again in the middle of a command. False when that did not work in [limit]. */
