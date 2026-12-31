@@ -1275,6 +1275,9 @@ class DataHandlerMobile(
     internal suspend fun handleRunningModeSelected(action: EventData.RunningModeSelected) {
         if (action.timeStamp != lastAuthorizedRunningModeChangeTS) return sendError(rh.gs(SyncStrings.wear_action_loop_state_unauthorized))
         val newState = lastRunningModes?.elementAtOrNull(action.index) ?: return sendError(rh.gs(SyncStrings.wear_action_loop_state_invalid))
+        // The watch names the mode that the wearer picked. Another mode at this position means a choice from an
+        // old list: the wearer must not get a confirmation for a mode that they did not pick.
+        if (action.mode != null && action.mode != newState.state) return sendError(rh.gs(SyncStrings.wear_action_loop_state_unauthorized))
         val mode = newState.state.toRmMode() ?: return sendError(rh.gs(SyncStrings.wear_action_loop_state_invalid))
         // Park + author the confirmation on the MASTER via BatchExecutor (which re-validates the transition + caps the
         // duration). MASTER → local prepareBatch; CLIENT → signed BatchPrepare so the MASTER applies the mode change
