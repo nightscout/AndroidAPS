@@ -48,6 +48,7 @@ import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.SensitivityOverview
+import app.aaps.core.interfaces.overview.wasGivenForRun
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.Profile
@@ -134,6 +135,7 @@ import java.util.LinkedList
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 // Quiet-period that closes a Wear-event batch. Long enough to absorb a Data Layer reconnect-flush,
 // short enough that live data stays effectively real-time.
@@ -552,6 +554,11 @@ class DataHandlerMobile(
                 constrainedRate == -1.0 && constrainedDuration == -1
             }
 
+            // The percentage is a share of the profile basal, as in the "insulin now" field of the Overview
+            // watchface that opens this screen: the two must show the same number. The base rate of the
+            // pump can be another one, and stands in only without a profile.
+            val basalForPercent = profile?.getBasal(dateUtil.now()) ?: ch.fromPump(activePlugin.activePump.baseBasalRate)
+
             // Determine what to display
             val (displayRate, displayDuration, displayPercent) = if (isLetTempRun) {
                 // Get currently running temp basal from database
@@ -559,21 +566,12 @@ class DataHandlerMobile(
 
                 if (currentTbr != null) {
                     // Calculate absolute rate
-                    val rate = if (currentTbr.isAbsolute) {
-                        currentTbr.rate
-                    } else if (profile != null) {
-                        // Percent-based TBR - convert to absolute
-                        profile.getBasal(dateUtil.now()) * currentTbr.rate / 100.0
-                    } else {
-                        currentTbr.rate
-                    }
+                    val rate = currentTbr.absoluteRateForWatch(dateUtil.now(), profile) ?: currentTbr.rate
 
                     // Calculate remaining duration
                     val remainingMin = ((currentTbr.end - dateUtil.now()) / 60000).toInt()
 
-                    val percentValue = if (ch.fromPump(activePlugin.activePump.baseBasalRate) > 0) {
-                        ((rate / ch.fromPump(activePlugin.activePump.baseBasalRate)) * 100).toInt()
-                    } else 0
+                    val percentValue = percentOfBasalForWatch(rate, basalForPercent) ?: 0
 
                     aapsLogger.debug(LTag.WEAR, "Let temp run - rate: $rate U/h ($percentValue%), remaining: $remainingMin min")
 
@@ -583,22 +581,30 @@ class DataHandlerMobile(
                     Triple(null, null, null)
                 }
             } else {
-                // Normal case - show the new requested values
-                val percentValue = if (result.usePercent) {
-                    result.percent
-                } else if (ch.fromPump(activePlugin.activePump.baseBasalRate) > 0) {
-                    ((constrainedRate / ch.fromPump(activePlugin.activePump.baseBasalRate)) * 100).toInt()
+                // Normal case - show the new requested values, or the temp basal that runs now when it is
+                // the answer to this request: the pump can round the rate (0.68 U/h became 0.65 U/h).
+                // AAPS knows that the pump took the request. A request that waits for the user in open
+                // loop, or that the pump refused, shows as the request. AAPSClient cannot know it, and
+                // shows the temp basal that runs.
+                val pumpTookRequest = !config.APS || loop.lastRun?.tbrSetByPump?.success == true
+                val runningRate = if (pumpTookRequest) {
+                    persistenceLayer.getTemporaryBasalActiveAt(dateUtil.now())?.absoluteRateForWatch(dateUtil.now(), profile)
                 } else null
 
-                // For AAPSClient, use current TBR rate if available, otherwise use constrained rate
-                val finalRate = if (!config.APS) {
-                    val currentTbr = persistenceLayer.getTemporaryBasalActiveAt(dateUtil.now())
-                    currentTbr?.rate ?: constrainedRate
-                } else {
-                    constrainedRate
-                }
+                val (finalRate, percentValue) = rateAndPercentForWatch(
+                    runningRate = runningRate,
+                    requestedRate = constrainedRate,
+                    requestedPercent = if (result.usePercent) result.percent else null,
+                    baseBasal = basalForPercent
+                )
 
                 Triple(finalRate, constrainedDuration, percentValue)
+            }
+
+            // The SMB that the pump gave for this run, by the rule of the "insulin now" field, so the two show
+            // the same SMB. Without one, the SMB that the loop asked for: it can still be on its way to the pump.
+            val givenSmb = lastRunTimestamp?.takeIf { it > 0 }?.let { runAt ->
+                persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.wasGivenForRun(runAt) }
             }
 
             OapsResultInfo(
@@ -608,7 +614,7 @@ class DataHandlerMobile(
                 ratePercent = displayPercent,
                 duration = displayDuration,
                 reason = result.reason,
-                smbAmount = result.smb
+                smbAmount = givenSmb?.amount ?: result.smb
             )
         }
 
@@ -2123,6 +2129,38 @@ class DataHandlerMobile(
  */
 internal fun RM.endTimeForWatch(): Long? =
     if (isTemporary() && duration < T.days(30).msecs()) timestamp + duration else null
+
+/**
+ * Rate of a temp basal in U/h for the Loop Status screen of the watch, or null when it is not known.
+ * A percent temp basal holds the percentage in `rate` (150 for 150 %), and only the profile can turn
+ * that into U/h. A master whose pump uses percent temp basals uploads the percentage, so a client
+ * stores a percentage too.
+ */
+internal fun TB.absoluteRateForWatch(time: Long, profile: Profile?): Double? = when {
+    isAbsolute      -> rate
+    profile != null -> convertedToAbsolute(time, profile)
+    else            -> null
+}
+
+/**
+ * How many percent of the base basal rate a rate is, or null when the base rate is not known.
+ * Rounded and not cut, as on the phone: 1.25 U/h of 0.30 U/h is 417 % there, and was 416 % on the watch.
+ */
+internal fun percentOfBasalForWatch(rate: Double, baseBasal: Double): Int? =
+    if (baseBasal > 0) (rate / baseBasal * 100).roundToInt() else null
+
+/**
+ * The rate and its percentage for the Loop Status screen of the watch, when the loop asked for a temp basal.
+ *
+ * [runningRate] is the rate of the temp basal that runs now, when the watch must show that one. The
+ * percentage must then be the percentage of that rate. The percentage of the request does not fit it
+ * when the pump, or the user, set a temp basal other than the one the loop asked for.
+ *
+ * @param requestedPercent the percentage of the request when the loop works in percent, else null
+ */
+internal fun rateAndPercentForWatch(runningRate: Double?, requestedRate: Double, requestedPercent: Int?, baseBasal: Double): Pair<Double, Int?> =
+    if (runningRate != null) runningRate to percentOfBasalForWatch(runningRate, baseBasal)
+    else requestedRate to (requestedPercent ?: percentOfBasalForWatch(requestedRate, baseBasal))
 
 /**
  * The most the pump can measure, as the range of the watch's reservoir bar, or -1 when it is not known
