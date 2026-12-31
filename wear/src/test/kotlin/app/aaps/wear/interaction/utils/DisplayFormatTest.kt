@@ -92,6 +92,13 @@ class DisplayFormatTest : WearTestBase() {
         assertThat(displayFormat.detailedIob(status(iobSum = "-8.1U", iobDetail = "(|-8,1)"), 0)).isEqualTo(Pair.create("-8.1U", "-- -8"))
     }
 
+    // Issue #5912: a negative basal part between -1 and 0 that must be rounded was shown as a positive number
+    @Test fun detailedIobKeepsTheMinusOfASmallNegativeBasalPart() {
+        assertThat(displayFormat.detailedIob(status(iobSum = "0.33", iobDetail = "(1.20|-0.87)"), 0)).isEqualTo(Pair.create(".33", "1.2 -.9"))
+        // This one fitted before too: the zero at the end goes and nothing is rounded
+        assertThat(displayFormat.detailedIob(status(iobSum = "0.90", iobDetail = "(1.20|-0.30)"), 0)).isEqualTo(Pair.create(".90", "1.2 -.3"))
+    }
+
     @Test fun detailedCobSplitsCurrentAndFuture() {
         assertThat(displayFormat.detailedCob(status(cob = "0g"), 0)).isEqualTo(Pair.create("0g", ""))
         assertThat(displayFormat.detailedCob(status(cob = "50g"), 0)).isEqualTo(Pair.create("50g", ""))
