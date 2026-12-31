@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.interfaces.protection.PasswordCheck
-import app.aaps.core.interfaces.protection.PasswordRequest
 import app.aaps.core.ui.compose.stringResource
 
 /**
@@ -22,32 +21,13 @@ import app.aaps.core.ui.compose.stringResource
 fun PasswordCheckHost(passwordCheck: PasswordCheck) {
     val request by passwordCheck.request.collectAsStateWithLifecycle()
 
-    when (val current = request) {
-        null                        -> Unit
-
-        is PasswordRequest.Query    ->
-            QueryPasswordDialog(
-                title = stringResource(current.label),
-                pinInput = current.pinInput,
-                onConfirm = current.onConfirm,
-                onCancel = current.onCancel
-            )
-
-        is PasswordRequest.Set      ->
-            SetPasswordDialog(
-                title = stringResource(current.label),
-                pinInput = current.pinInput,
-                onConfirm = current.onConfirm,
-                onCancel = current.onCancel
-            )
-
-        is PasswordRequest.QueryAny ->
-            QueryAnyPasswordDialog(
-                title = stringResource(current.label),
-                passwordExplanation = current.explanation?.let { stringResource(it) },
-                passwordWarning = current.warning?.let { stringResource(it) },
-                onConfirm = current.onConfirm,
-                onCancel = current.onCancel
-            )
+    request?.let { current ->
+        QueryPasswordDialog(
+            title = stringResource(current.label),
+            pinInput = current.pinInput,
+            errorMessage = current.error?.let { stringResource(it) },
+            onConfirm = current.onConfirm,
+            onCancel = current.onCancel
+        )
     }
 }

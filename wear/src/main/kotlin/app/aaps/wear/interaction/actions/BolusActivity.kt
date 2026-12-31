@@ -1,6 +1,5 @@
 package app.aaps.wear.interaction.actions
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -29,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.activity.ConfirmationActivity
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.HorizontalPageIndicator
@@ -44,11 +42,10 @@ import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.wear.R
-import app.aaps.wear.di.WearMetroActivity
 import dev.zacsweers.metro.Inject
 import kotlin.math.roundToInt
 
-class BolusActivity : WearMetroActivity() {
+class BolusActivity : RequestDialogActivity() {
 
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var preferences: Preferences
@@ -102,13 +99,7 @@ class BolusActivity : WearMetroActivity() {
 
     private fun confirmBolus(insulin: Double) {
         rxBus.send(EventWearToMobile(ActionBolusPreCheck(insulin, 0)))
-        startActivity(
-            Intent(this, ConfirmationActivity::class.java).apply {
-                putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
-                putExtra(ConfirmationActivity.EXTRA_MESSAGE, getString(R.string.action_bolus_confirmation))
-            }
-        )
-        finish()
+        waitForAnswer()
     }
 }
 
@@ -146,7 +137,7 @@ private fun BolusConfirmScreen(insulin: Double, onConfirm: () -> Unit) {
             Icon(
                 painter = painterResource(R.drawable.ic_confirm),
                 contentDescription = stringResource(R.string.confirm),
-                tint = ConfirmGreen,
+                tint = confirmTint(confirmationSent),
                 modifier = Modifier.fillMaxSize()
             )
         }

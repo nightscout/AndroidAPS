@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.actions.CustomAction
 import app.aaps.core.interfaces.pump.actions.CustomActionType
 import app.aaps.core.interfaces.queue.CustomCommand
+import app.aaps.core.interfaces.userEntry.LogSourceOwner
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 
@@ -17,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
  *
  * Created by mike on 04.06.2016.
  */
-interface Pump {
+interface Pump : LogSourceOwner {
 
     /**
      * Whether the pump has been set up by the user and is ready for connection attempts.

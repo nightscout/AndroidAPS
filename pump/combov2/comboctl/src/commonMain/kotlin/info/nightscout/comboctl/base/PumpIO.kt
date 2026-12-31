@@ -363,7 +363,9 @@ class PumpIO(
 
                 // Connecting to Bluetooth may block. This runs it with an
                 // IO dispatcher, and lets a cancellation stop it.
-                connectBTDeviceStoppableByCancel()
+                // It is not known yet which mode this phone needs, so try them in turn (#5496).
+                val connectionMode = connectBTDeviceStoppableByCancel(listOf(ConnectionMode.INSECURE, ConnectionMode.AUTHENTICATED))
+                logger(LogLevel.INFO) { "Connection mode of this pump: $connectionMode" }
 
                 _connectionState.value = ConnectionState.CONNECTED
 
@@ -404,10 +406,10 @@ class PumpIO(
                     // thrown by the callback.
                     val pin = onPairingPIN(bluetoothDevice.address, previousPINAttemptFailed)
 
-                    logger(LogLevel.DEBUG) { "Provided PIN: $pin" }
+                    // The PIN and the key made from it stay out of the log, because users share their logs
+                    logger(LogLevel.DEBUG) { "Got a PIN" }
 
                     val weakCipher = Cipher(generateWeakKeyFromPIN(pin))
-                    logger(LogLevel.DEBUG) { "Generated weak cipher key ${weakCipher.key.toHexString()} out of pairing PIN" }
 
                     if (keyResponsePacket.verifyAuthentication(weakCipher)) {
                         logger(LogLevel.DEBUG) { "KEY_RESPONSE packet verified" }
@@ -459,6 +461,7 @@ class PumpIO(
                     currentSystemUtcOffset,
                     CurrentTbrState.NoTbrOngoing
                 )
+                pumpStateStore.setConnectionMode(bluetoothDevice.address, connectionMode)
 
                 val firstTxNonce = Nonce(
                     byteArrayListOfInts(
@@ -697,12 +700,13 @@ class PumpIO(
             // establishing a connection isn't working and the user should consider
             // re-pairing the pump instead.
             var regularConnectionRequestAccepted = false
+            val connectionMode = pumpStateStore.getConnectionMode(bluetoothDevice.address)
             for (regularConnectionAttemptNr in 0 until PumpIOConstants.MAX_NUM_REGULAR_CONNECTION_ATTEMPTS) {
                 // Suspend the coroutine until Bluetooth is connected.
                 // Do this in a separate coroutine with an IO dispatcher
                 // since the connection setup may block.
                 withContext(bluetoothDevice.ioDispatcher) {
-                    bluetoothDevice.connect()
+                    bluetoothDevice.connect(listOf(connectionMode))
                 }
 
                 connectProgressReporter?.setCurrentProgressStage(BasicProgressStage.PerformingConnectionHandshake)
@@ -2126,8 +2130,8 @@ class PumpIO(
      * [BluetoothDevice.disconnect] is called. That closes the socket, so the blocked connect
      * fails right away and does not try again.
      */
-    private suspend fun connectBTDeviceStoppableByCancel() = coroutineScope {
-        val connecting = async(bluetoothDevice.ioDispatcher) { bluetoothDevice.connect() }
+    private suspend fun connectBTDeviceStoppableByCancel(modes: List<ConnectionMode>): ConnectionMode = coroutineScope {
+        val connecting = async(bluetoothDevice.ioDispatcher) { bluetoothDevice.connect(modes) }
         try {
             connecting.await()
         } catch (e: CancellationException) {

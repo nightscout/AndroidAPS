@@ -7,7 +7,6 @@ import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.receivers.Intents
@@ -109,7 +108,7 @@ class AidexWorkerTest : TestBaseWithProfile() {
             trendArrow = TrendArrow.FLAT,
             sourceSensor = SourceSensor.AIDEX
         )
-        verify(persistenceLayer).insertCgmSourceData(Sources.Aidex, listOf(expectedGv), emptyList(), null)
+        verify(persistenceLayer).insertCgmSourceData(AidexLogSource, listOf(expectedGv), emptyList(), null)
         verify(rxBusMock).send(any<EventRefreshOverview>())
     }
 
@@ -130,7 +129,7 @@ class AidexWorkerTest : TestBaseWithProfile() {
             trendArrow = TrendArrow.FLAT,
             sourceSensor = SourceSensor.AIDEX
         )
-        verify(persistenceLayer).insertCgmSourceData(Sources.Aidex, listOf(expectedGv), emptyList(), null)
+        verify(persistenceLayer).insertCgmSourceData(AidexLogSource, listOf(expectedGv), emptyList(), null)
     }
 
     @Test
@@ -182,7 +181,7 @@ class AidexWorkerTest : TestBaseWithProfile() {
         reMockInput(inputDataOf())
         worker.doWork()
         assertThat(aidexPlugin.hasSensorError()).isFalse()
-        verify(persistenceLayer).insertCgmSourceData(eq(Sources.Aidex), any(), any(), anyOrNull())
+        verify(persistenceLayer).insertCgmSourceData(eq(AidexLogSource), any(), any(), anyOrNull())
     }
 
     @Test

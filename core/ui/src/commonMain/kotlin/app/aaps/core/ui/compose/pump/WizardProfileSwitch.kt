@@ -2,7 +2,7 @@ package app.aaps.core.ui.compose.pump
 
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileStore
@@ -29,7 +29,7 @@ suspend fun activateProfileFromGate(
     profileStore: ProfileStore,
     profileName: String,
     iCfg: ICfg,
-    source: Sources,
+    source: LogSource,
     timestamp: Long
 ): Boolean {
     val created = profileFunction.createProfileSwitch(
@@ -55,7 +55,7 @@ suspend fun activateProfileFromGate(
  * Switches the running profile to the insulin [iCfg] the user chose in the wizard. When the switch is
  * refused, says why and returns false. The previous insulin is then still in use.
  */
-suspend fun switchToWizardInsulin(profileFunction: ProfileFunction, rh: TextResolver, rxBus: RxBus, iCfg: ICfg, source: Sources): Boolean {
+suspend fun switchToWizardInsulin(profileFunction: ProfileFunction, rh: TextResolver, rxBus: RxBus, iCfg: ICfg, source: LogSource): Boolean {
     if (profileFunction.createProfileSwitchWithNewInsulin(iCfg, source)) return true
     val message = profileFunction.insulinSwitchRefusal(iCfg)?.let { rh.gs(CoreUiStrings.insulin_not_switched_reason, it) }
         ?: rh.gs(CoreUiStrings.insulin_activation_failed)

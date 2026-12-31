@@ -176,7 +176,7 @@ class LoopTest : AapsInstrumentedTest() {
         glucoseValues += GV(timestamp = now - 2 * 60000, value = 130.0, raw = 0.0, noise = null, trendArrow = TrendArrow.FORTY_FIVE_UP, sourceSensor = SourceSensor.RANDOM)
         glucoseValues += GV(timestamp = now - 1 * 60000, value = 140.0, raw = 0.0, noise = null, trendArrow = TrendArrow.FORTY_FIVE_UP, sourceSensor = SourceSensor.RANDOM)
         glucoseValues += GV(timestamp = now - 0 * 60000, value = 150.0, raw = 0.0, noise = null, trendArrow = TrendArrow.FORTY_FIVE_UP, sourceSensor = SourceSensor.RANDOM)
-        assertThat(persistenceLayer.insertCgmSourceData(Sources.Random, glucoseValues, emptyList(), null).inserted.size).isEqualTo(6)
+        assertThat(persistenceLayer.insertCgmSourceData(Sources.BG, glucoseValues, emptyList(), null).inserted.size).isEqualTo(6)
 
         // GV insertion triggers calculation via observeChanges(GV) → scheduleHistoryDataChange (5s debounce)
         // The IOB/COB autosens phase may exit early ("No bucketed data") so EventAutosensCalculationFinished

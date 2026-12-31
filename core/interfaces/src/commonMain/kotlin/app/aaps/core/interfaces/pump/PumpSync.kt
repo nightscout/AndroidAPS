@@ -6,7 +6,7 @@ import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.resources.TextResolver
@@ -461,7 +461,7 @@ interface PumpSync {
      * @param timestamp caller
      * @return true if running record is found and invalidated
      **/
-    suspend fun invalidateTemporaryBasal(id: Long, sources: Sources, timestamp: Long): Boolean
+    suspend fun invalidateTemporaryBasal(id: Long, sources: LogSource, timestamp: Long): Boolean
 
     /**
      * Invalidate of temporary basals that failed to start

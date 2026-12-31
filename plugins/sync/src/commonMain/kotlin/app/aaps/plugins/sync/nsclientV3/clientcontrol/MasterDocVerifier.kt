@@ -15,6 +15,10 @@ import app.aaps.plugins.sync.nsclientV3.nsClientBaseUrl
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,6 +33,9 @@ import kotlinx.serialization.json.longOrNull
  * only when its signature fits and it is not older than the last one taken (an older one is a replay: a genuine doc put
  * back by somebody else). Without a key (a phone set up by hand that only reads Nightscout, or the moments before the
  * first pong) a doc is taken as before.
+ *
+ * A doc that the known master did not sign can also mean that the master moved to another phone, which has a key of its
+ * own. Only [notFromTheMaster] says so: the doc itself proves nothing, since a client token may write to `settings` too.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -37,6 +44,11 @@ class MasterDocVerifier(
     private val nsClientRepository: NSClientRepository,
     private val aapsLogger: AAPSLogger
 ) {
+
+    private val _notFromTheMaster = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Emits when a doc was refused because the known master did not sign it. [OrphanDetector] then asks the master. */
+    val notFromTheMaster: SharedFlow<Unit> = _notFromTheMaster.asSharedFlow()
 
     /** The configuration in a doc. [signedAt] is the master's time of signing; null for a doc taken without a key. */
     class Opened(val configuration: NSRunningConfiguration, val signedAt: Long?)
@@ -51,8 +63,8 @@ class MasterDocVerifier(
                 ?: doc.toString().toRunningConfiguration()?.let { Opened(it, null) }
         }
         val signature = (doc[SIGNATURE] as? JsonPrimitive)?.contentOrNull
-        if (signedText == null || signature == null) return refuse(identifier, "not signed by the master")
-        if (!MasterDocSigning.verify(key, identifier, signedText, signature)) return refuse(identifier, "signature is not the master's")
+        if (signedText == null || signature == null) return refuseForeign(identifier, "not signed by the master")
+        if (!MasterDocSigning.verify(key, identifier, signedText, signature)) return refuseForeign(identifier, "signature is not the master's")
         val opened = opened(signedText) ?: return refuse(identifier, "signed, but not readable")
         val mark = markFor(identifier) ?: return opened
         val signedAt = opened.signedAt ?: return refuse(identifier, "no signing time")
@@ -95,6 +107,11 @@ class MasterDocVerifier(
         SettingsIdentifiers.COLD  -> LongNonKey.NsClientControlColdSignedAt
         SettingsIdentifiers.STATE -> LongNonKey.NsClientControlHotSignedAt
         else                      -> null
+    }
+
+    private fun refuseForeign(identifier: String, why: String): Opened? {
+        _notFromTheMaster.tryEmit(Unit)
+        return refuse(identifier, why)
     }
 
     private fun refuse(identifier: String, why: String): Opened? {

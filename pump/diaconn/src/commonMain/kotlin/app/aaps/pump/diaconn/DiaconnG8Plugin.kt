@@ -5,6 +5,8 @@ import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
@@ -68,6 +70,9 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 
+/** The name of this driver in the user log. */
+internal val DiaconnG8LogSource = DriverLogSource("DiaconnG8")
+
 @SingleIn(AppScope::class)
 @Inject
 class DiaconnG8Plugin(
@@ -105,6 +110,8 @@ class DiaconnG8Plugin(
         DiaconnIntNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, Diaconn, PumpPluginConstraints, OwnDatabasePlugin {
+
+    override val logSources: List<LogSource> = listOf(DiaconnG8LogSource)
 
     private var scope: CoroutineScope? = null
     private var diaconnG8Service: DiaconnG8Service? = null
@@ -297,7 +304,7 @@ class DiaconnG8Plugin(
     override val lastDataTime: StateFlow<Long> = diaconnG8Pump.lastConnectionFlow
     override val lastBolusTime: StateFlow<Long?> = diaconnG8Pump.lastBolusTimeFlow
     override val lastBolusAmount: StateFlow<PumpInsulin?> = diaconnG8Pump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
-    override val reservoirLevel: StateFlow<PumpInsulin> = diaconnG8Pump.systemRemainInsulinFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = diaconnG8Pump.systemRemainInsulinFlow.mapState { it?.let(::PumpInsulin) }
     override val batteryLevel: StateFlow<Int?> = diaconnG8Pump.systemRemainBatteryFlow
 
     override val baseBasalRate: PumpRate get() = PumpRate(diaconnG8Pump.baseAmount)

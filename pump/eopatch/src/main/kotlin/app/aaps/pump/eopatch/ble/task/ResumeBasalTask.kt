@@ -19,10 +19,9 @@ import io.reactivex.rxjava3.functions.Function
 class ResumeBasalTask(
     val alarmRegistry: IAlarmRegistry,
     val startNormalBasalTask: StartNormalBasalTask,
-    val patchStateManager: PatchStateManager
+    val patchStateManager: PatchStateManager,
+    private val basalResume: BasalResume
 ) : TaskBase(TaskFunc.RESUME_BASAL) {
-
-    @Inject lateinit var basalResume: BasalResume
 
     @Synchronized fun resume(): Single<out BaseResponse> {
         if (patchConfig.needSetBasalSchedule) {

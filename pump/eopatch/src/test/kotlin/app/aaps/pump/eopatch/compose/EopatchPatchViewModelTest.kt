@@ -2,7 +2,6 @@ package app.aaps.pump.eopatch.compose
 
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -16,6 +15,7 @@ import app.aaps.core.interfaces.rx.events.Event
 import app.aaps.core.interfaces.rx.events.EventShowDialog
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.eopatch.EOPatch2LogSource
 import app.aaps.pump.eopatch.R
 import app.aaps.pump.eopatch.RxAction
 import app.aaps.pump.eopatch.alarm.IAlarmRegistry
@@ -142,14 +142,14 @@ internal class EopatchPatchViewModelTest {
     @Test
     fun `a successful activation applies the chosen insulin`() = runBlocking<Unit> {
         val chosen = ICfg("Lyumjev", peak = 45, dia = 7.0, concentration = 1.0)
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, Sources.EOPatch2)).thenReturn(true)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, EOPatch2LogSource)).thenReturn(true)
         whenever(patchManager.patchActivation(any())).thenReturn(Single.just(true))
         sut.selectInsulin(chosen)
 
         sut.startActivation()
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, Sources.EOPatch2) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, EOPatch2LogSource) }
         assertThat(sut.patchStep.value).isEqualTo(PatchStep.COMPLETE)
     }
 
@@ -169,14 +169,14 @@ internal class EopatchPatchViewModelTest {
         val chosen = ICfg("Lyumjev", peak = 45, dia = 7.0, concentration = 1.0)
         whenever(rh.gs(any<TextRef>())).thenReturn("The insulin was not switched.")
         // A mocked suspend Boolean answers null, so the refusal is stubbed.
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, Sources.EOPatch2)).thenReturn(false)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, EOPatch2LogSource)).thenReturn(false)
         sut.selectInsulin(chosen)
 
         sut.executeInsulinProfileSwitch()
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertThat(dialogMessage()).isEqualTo("The insulin was not switched.")
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, Sources.EOPatch2) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, EOPatch2LogSource) }
     }
 
     @Test

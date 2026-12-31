@@ -18,11 +18,11 @@ import io.reactivex.rxjava3.functions.Predicate
 
 @SingleIn(AppScope::class)
 @Inject
-class SelfTestTask() : TaskBase(TaskFunc.SELF_TEST) {
-
-    @Inject lateinit var temperatureGet: GetTemperature
-    @Inject lateinit var batteryLevelGetBeforePriming: GetVoltageLevelB4Priming
-    @Inject lateinit var getGlobalTime: GetGlobalTime
+class SelfTestTask(
+    private val temperatureGet: GetTemperature,
+    private val batteryLevelGetBeforePriming: GetVoltageLevelB4Priming,
+    private val getGlobalTime: GetGlobalTime
+) : TaskBase(TaskFunc.SELF_TEST) {
 
     fun start(): Single<PatchSelfTestResult> {
         val tasks: Single<PatchSelfTestResult> = Single.concat<PatchSelfTestResult>(

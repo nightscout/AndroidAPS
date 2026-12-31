@@ -1,6 +1,5 @@
 package app.aaps.wear.interaction.actions
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -34,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.activity.ConfirmationActivity
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.HorizontalPageIndicator
@@ -51,14 +49,13 @@ import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.wear.R
-import app.aaps.wear.di.WearMetroActivity
 import dev.zacsweers.metro.Inject
 
 /** The carb time page: the phone wizard's range and step. */
 private val CARB_TIME_RANGE = -60.0..60.0
 private const val CARB_TIME_STEP = 5.0
 
-class WizardActivity : WearMetroActivity() {
+class WizardActivity : RequestDialogActivity() {
 
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var preferences: Preferences
@@ -173,13 +170,7 @@ class WizardActivity : WearMetroActivity() {
 
     private fun confirmWizard(carbs: Int, percentage: Int, carbsType: CarbsType, carbTime: Int, alarm: Boolean) {
         rxBus.send(EventWearToMobile(ActionWizardPreCheck(carbs, percentage, carbsType, carbTime, alarm && carbTime > 0)))
-        startActivity(
-            Intent(this, ConfirmationActivity::class.java).apply {
-                putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
-                putExtra(ConfirmationActivity.EXTRA_MESSAGE, getString(R.string.action_wizard_confirmation))
-            }
-        )
-        finish()
+        waitForAnswer()
     }
 }
 
@@ -335,7 +326,7 @@ private fun WizardConfirmScreen(carbs: Int, carbsType: CarbsType?, carbTime: Int
             Icon(
                 painter = painterResource(R.drawable.ic_confirm),
                 contentDescription = stringResource(R.string.confirm),
-                tint = ConfirmGreen,
+                tint = confirmTint(confirmationSent),
                 modifier = Modifier.fillMaxSize()
             )
         }

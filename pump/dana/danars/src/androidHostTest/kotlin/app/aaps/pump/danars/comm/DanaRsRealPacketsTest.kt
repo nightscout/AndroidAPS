@@ -152,7 +152,7 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
     /** The clock of a Dana-i2 is UTC, with the zone as a whole hour: 16:03:49 UTC in Prague (+1). */
     @Test
     fun thePumpTimeInUtcAndItsZone() {
-        val packet = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil).also { it.danaPump = danaPump }
+        val packet = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil, danaPump)
 
         packet.handleMessage(real("B2 78 1A 0C  01 10 03 31  01"))
 
@@ -168,7 +168,7 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
     @Test
     fun thePumpClockAndZoneSet() {
         val set = DanaRSPacketOptionSetPumpUTCAndTimeZone(aapsLogger, dateUtil).with(Instant.parse("2026-12-04T12:15:34Z").toEpochMilli(), 1)
-        val read = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil).also { it.danaPump = danaPump }
+        val read = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil, danaPump)
 
         assertThat(set.getRequestParams()).isEqualTo(real("1A 0C 04 0C  0F 22 01"))
         set.handleMessage(real("B2 79 00"))
@@ -214,7 +214,7 @@ class DanaRsRealPacketsTest : DanaRSTestBase() {
     /** 2026-12-02: ratio 8 g/U, but 6 g/U from 07:00 to 10:00, and sensitivity 10 mmol/L/U for every hour. */
     @Test
     fun theCarbRatiosAndSensitivitiesOfTheDay() {
-        val packet = DanaRSPacketBolusGet24CIRCFArray(aapsLogger).also { it.danaPump = danaPump }
+        val packet = DanaRSPacketBolusGet24CIRCFArray(aapsLogger, danaPump)
 
         packet.handleMessage(
             real(

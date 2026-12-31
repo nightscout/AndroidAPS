@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,8 +34,11 @@ import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.interfaces.scenes.SceneCardState
 import app.aaps.core.interfaces.scenes.SceneChange
+import app.aaps.core.interfaces.scenes.SceneDraft
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.AapsListItem
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.LocalClientRole
 import app.aaps.core.ui.compose.StepButtons
@@ -90,7 +92,7 @@ internal fun SceneCard(
     if (card.ongoing) {
         var expanded by rememberSaveable { mutableStateOf(false) }
         Column(modifier = modifier.fillMaxWidth()) {
-            ListItem(
+            AapsListItem(
                 headlineContent = { Text(text = card.name, color = sceneColor) },
                 supportingContent = {
                     Text(text = card.disabledReason ?: stringResource(CoreUiStrings.scene_ongoing_summary), color = MaterialTheme.colorScheme.onSurfaceVariant)

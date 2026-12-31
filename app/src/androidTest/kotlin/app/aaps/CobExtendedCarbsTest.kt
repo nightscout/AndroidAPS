@@ -186,7 +186,7 @@ class CobExtendedCarbsTest : AapsInstrumentedTest() {
                 sourceSensor = SourceSensor.RANDOM
             )
         }
-        val insertResult = persistenceLayer.insertCgmSourceData(Sources.Random, glucoseValues, emptyList(), null)
+        val insertResult = persistenceLayer.insertCgmSourceData(Sources.BG, glucoseValues, emptyList(), null)
         aapsLogger.info(LTag.CORE, "Inserted ${insertResult.inserted.size} BG readings")
     }
 
@@ -240,7 +240,7 @@ class CobExtendedCarbsTest : AapsInstrumentedTest() {
                 sourceSensor = SourceSensor.RANDOM
             )
         )
-        persistenceLayer.insertCgmSourceData(Sources.Random, newBg, emptyList(), null)
+        persistenceLayer.insertCgmSourceData(Sources.BG, newBg, emptyList(), null)
         assertThat(rxHelper.waitFor(EventAutosensCalculationFinished::class, maxSeconds = 60, comment = "autosens").first).isTrue()
         waits.awaitCalculationFinished("autosens settle")
     }

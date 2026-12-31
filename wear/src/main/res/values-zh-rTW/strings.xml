@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">已請求場景</string>
     <string name="scene_end">結束</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">跳過</string>
-    <string name="action_treatment_confirmation">已請求治療</string>
-    <string name="action_bolus_confirmation">已請求注射</string>
-    <string name="action_wizard_confirmation">已請求計算</string>
-    <string name="action_fill_confirmation">已請求填充</string>
-    <string name="action_ecarb_confirmation">已請求碳水化合物</string>
-    <string name="action_profile_switch_confirmation">已請求設定檔切換</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">目標 [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">低值 [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">高 [%s]</string>
@@ -327,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">已送出</string>
     <string name="contacting_master">正在聯絡主控端…</string>
+    <string name="waiting_for_phone">正在等待手機…</string>
     <string name="contacting_master_unknown">狀態未知 — 請檢查智慧型手機</string>
+    <string name="phone_no_answer">手機沒有回應。未執行任何操作。請檢查與手機的連線。</string>
+    <string name="phone_send_failed_request">未連線到手機。未執行任何操作。</string>
+    <string name="phone_send_failed_confirm">未傳送到手機。重試之前請先檢查手機。</string>
     <string name="tile_settings">資訊方塊設定</string>
     <string name="loop_status_error">狀態載入失敗</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

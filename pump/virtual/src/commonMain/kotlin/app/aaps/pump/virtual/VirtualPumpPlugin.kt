@@ -7,6 +7,8 @@ import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -28,6 +30,7 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.VirtualPump
+import app.aaps.core.interfaces.pump.mapState
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
@@ -63,6 +66,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Clock
+
+/** The name of this driver in the user log. */
+internal val VirtualPumpLogSource = DriverLogSource("VirtualPump")
 
 /*
  * Built AND registered by the graph, from common code.
@@ -132,6 +138,8 @@ open class VirtualPumpPlugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, VirtualPump {
 
+    override val logSources: List<LogSource> = listOf(VirtualPumpLogSource)
+
     private var scope: CoroutineScope? = null
 
     private val _batteryPercentFlow = MutableStateFlow(50)
@@ -167,7 +175,6 @@ open class VirtualPumpPlugin(
         scope = newScope
         preferences.observe(StringKey.VirtualPumpType).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { refreshConfiguration() }
         batteryPercentFlow.collectResilient(newScope, aapsLogger, LTag.PUMP) { _batteryLevel.value = it }
-        reservoirInUnitsFlow.collectResilient(newScope, aapsLogger, LTag.PUMP) { _reservoirLevel.value = PumpInsulin(it.toDouble()) }
         refreshConfiguration()
     }
 
@@ -212,8 +219,7 @@ open class VirtualPumpPlugin(
 
     override fun isThisProfileSet(profile: PumpProfile): Boolean = runBlocking { pumpSync.expectedPumpState() }.profile?.isEqual(profile) == true
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    override val reservoirLevel: StateFlow<PumpInsulin> = reservoirInUnitsFlow.mapState { PumpInsulin(it.toDouble()) }
 
     private val _batteryLevel = MutableStateFlow<Int?>(null)
     override val batteryLevel: StateFlow<Int?> = _batteryLevel

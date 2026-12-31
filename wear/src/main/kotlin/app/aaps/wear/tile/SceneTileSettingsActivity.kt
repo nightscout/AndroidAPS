@@ -48,7 +48,13 @@ private fun SceneTileSettingsScreen(sp: SP, liveOptions: List<TileSettingOption>
         stringResource(R.string.tile_scene_3),
         stringResource(R.string.tile_scene_4)
     )
-    val baseOptions = listOf(TileSettingOption(SceneSource.SLOT_AUTO, stringResource(R.string.tile_scene_auto))) +
+    // After Automatic: the two buttons that are no scene of the phone's list. "Ongoing" opens the dialog that starts
+    // the Ongoing scene, and "Scenes" opens the picker with all scenes.
+    val baseOptions = listOf(
+        TileSettingOption(SceneSource.SLOT_AUTO, stringResource(R.string.tile_scene_auto)),
+        TileSettingOption(SceneSource.SLOT_ONGOING, stringResource(R.string.scene_ongoing)),
+        TileSettingOption(SceneSource.SLOT_PICKER, stringResource(R.string.menu_scenes))
+    ) +
         liveOptions +
         TileSettingOption(SceneSource.SLOT_NONE, stringResource(R.string.tile_none))
     val unavailableLabel = stringResource(R.string.tile_scene_unavailable)

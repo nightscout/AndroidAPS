@@ -194,6 +194,7 @@
     <string name="profileswitch4_internet">Om veranderingen in het Nightscout-profiel te activeren, heeft de AAPS-telefoon een actieve internetverbinding nodig.</string>
     <string name="profileswitch4_sufficient">Een profiel bewerken is voldoende om eventuele wijzigingen door te voeren.</string>
     <string name="profileswitch4_multi">Er kunnen meerdere profielen worden ingesteld en geselecteerd om rekening te houden met veranderende omstandigheden (bijvoorbeeld hormonale veranderingen, ploegendiensten en een ander leefritme op weekdagen dan in het weekend).</string>
+    <string name="blank"></string>
     <string name="other_medication_label">Andere medicijnen. Lees de verklaring hieronder en vink het vakje aan om de verklaring te accepteren.</string>
     <string name="other_medication_text">AAPS verlaagt de basaalstanden of onderbreekt de insulinetoediening om de bloedglucose te verhogen. Geneesmiddelen uit de groep van SGLT2-remmers (gliflozinen) kunnen een stijging van de bloedglucose tegengaan. Hierdoor kan een gevaarlijk insulinetekort ontstaan dat leidt tot DKA (diabetische ketoacidose).\nVeelvoorkomende merknamen zijn: Invokana®, Forxiga®, Jardiance®, Steglatro®, Suglat®, Apleway®, Deberza®, Synjardy®, Vokanamet® en Xigduo®.\n\nIk verklaar dat ik dergelijke medicijnen niet zal gebruiken wanneer ik AAPS gebruik, of dat ik de loop zal deactiveren voordat ik met deze medicijnen start.</string>
     <string name="concentration_feature_label">Beheer van insulineconcentratie</string>

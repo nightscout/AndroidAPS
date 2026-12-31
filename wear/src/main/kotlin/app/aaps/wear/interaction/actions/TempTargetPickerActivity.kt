@@ -91,16 +91,23 @@ internal fun TempTargetChoice.toCommand(): ActionTempTargetPreCheck? = when (thi
 
 /**
  * Picker with the temp targets the wearer can start. A tap on a temp target complication opens it (see
- * `ComplicationAction.TEMP_TARGET`), and so do "Temp Target" in the main menu, "Temp Target" on the actions tile
- * and the "Presets" button of the temp target tile.
+ * `ComplicationAction.TEMP_TARGET`), and so do "Temp Target" in the Manage list of the menu,
+ * "Temp Target" on the actions tile and the "Presets" button of the temp target tile.
  *
  * The header shows the target in use now. The rows are the phone's presets in the phone's order, a custom temp
  * target ([TempTargetActivity]) and, while a temp target runs, Cancel. A row sends its command through
  * [BackgroundActionActivity], as the temp target tile does. The phone asks the wearer to confirm on the watch,
  * so the picker has no confirm step.
  *
+ * While a scene runs, the scene owns the temp target. The picker still opens, because a Hypo temp target is allowed
+ * then. Each other row opens the scene picker and sends nothing: [BackgroundActionActivity] and
+ * [TempTargetActivity] decide that, see `isOwnedByRunningScene`.
+ *
  * On open it shows what the watch has stored. It also asks the phone for the presets and the status, and shows
  * them when the answer comes.
+ *
+ * After a choice the picker closes when a complication or a tile opened it, and stays when the menu opened it
+ * (see `finishAfterChoice`).
  */
 class TempTargetPickerActivity : MenuListActivity() {
 
@@ -116,6 +123,7 @@ class TempTargetPickerActivity : MenuListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTitle(R.string.loop_status_temp_target)
         super.onCreate(savedInstanceState)
+        if (closedWhileWearControlIsOff()) return
         // Built from the event directly: reading SP here could race with the SP write of DataHandlerWear for
         // the same event. lifecycleScope is Main and ends with the activity.
         rxBus.toFlow(EventData.TempTargetPresetList::class)
@@ -216,7 +224,12 @@ class TempTargetPickerActivity : MenuListActivity() {
                 putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, getString(R.string.action_tempt_confirmation))
             }
         startActivity(intent)
-        finish()
+        finishAfterChoice()
+    }
+
+    /** Back on the picker after a choice: the presets and the target in use as they are now. */
+    override fun onShownAgain() {
+        rxBus.send(EventWearToMobile(EventData.TempTargetPresetRequest(System.currentTimeMillis())))
     }
 
     private companion object {

@@ -68,7 +68,7 @@ fun ActivateStep(
 
     ActivateStepContent(
         state = state,
-        reservoirLevel = viewModel.medtrumPump.reservoir,
+        reservoirLevel = viewModel.medtrumPump.reservoir ?: 0.0,
         stoppedReason = if (pumpState.isSuspendedByPump()) stringResource(pumpState.label) else null,
         onComplete = { viewModel.moveToPostActivationStep() },
         onCancel = onCancel

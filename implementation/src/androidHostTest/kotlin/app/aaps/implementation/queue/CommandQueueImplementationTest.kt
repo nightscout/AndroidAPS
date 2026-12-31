@@ -576,6 +576,8 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         val started = AtomicBoolean(false)
         whenever(config.appInitialized).thenAnswer { started.get() }
         testPumpPlugin.connected = false
+        // The queue keeps the link, so the check of the connection below cannot come after the disconnect
+        testPumpPlugin.lingerSeconds = 30
         lateinit var executor: CommandExecutor
         commandQueue = CommandQueueImplementation(
             aapsLogger, rxBus, text, constraintChecker, profileFunction, activePlugin, config, dateUtil,

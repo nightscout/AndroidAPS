@@ -647,7 +647,11 @@ class NSAndroidClientImpl(
                 lastServerModified = eTag,
                 values = response.body()?.result.toNotNull()
             )
-        } else if (response.code in 400..499)
+        } else if (response.code == 401 || response.code == 403)
+            // Apart from the other errors: the pairing with a PIN starts with this call, and its user must learn that the
+            // token is the reason.
+            throw NotAllowedNightscoutException(response.errorBody() ?: response.message())
+        else if (response.code in 400..499)
             throw InvalidParameterNightscoutException(response.errorBody() ?: response.message())
         else
             throw UnsuccessfulNightscoutException("Unsuccessful")

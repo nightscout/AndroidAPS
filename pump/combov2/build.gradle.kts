@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.metro)
     id("android-module-dependencies")
     id("test-module-dependencies")
+    id("compose-test-module-dependencies")
     id("jacoco-module-dependencies")
 }
 
@@ -19,6 +20,8 @@ dependencies {
     implementation(project(":core:objects"))
     implementation(project(":core:ui"))
     implementation(project(":pump:combov2:comboctl"))
+
+    testImplementation(project(":shared:tests"))
 
     api(libs.kotlinx.datetime)
     implementation(libs.jetbrains.compose.ui.tooling.preview)

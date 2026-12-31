@@ -64,7 +64,11 @@ class WikiSearchRepository(
      * chosen language is the app's language in the system (Android 13 and newer), which Android also
      * keeps the default locale on, so [Locale.current] is the app language. It is the phone language
      * when none was chosen, and always on Android 12.
+     *
+     * Compose warns that a screen does not hear of a change of [Locale.current]. This is not a screen: it reads the
+     * language again for each search.
      */
+    @Suppress("DEPRECATION")
     private fun appLanguage(): String = TextRefValueRegistry.locale ?: Locale.current.toLanguageTag()
 
     companion object {

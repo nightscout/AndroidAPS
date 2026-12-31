@@ -84,7 +84,10 @@ import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.scenes.SceneActions
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
+import app.aaps.core.interfaces.scenes.SceneCardSource
+import app.aaps.core.interfaces.scenes.SceneCardState
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.tempTargets.ttDurationMinutes
 import app.aaps.core.interfaces.tempTargets.ttPresets
 import app.aaps.core.interfaces.tempTargets.ttTargetMgdl
@@ -181,19 +184,19 @@ class DataHandlerMobile(
     // masterActionExecutor stays on the wear path for Fill ONLY (no relay command for Fill).
     private val batchExecutor: BatchExecutor,
     private val wizardExecutor: WizardExecutor,
+    private val automation: Automation,
+    private val scenes: SceneAutomationApi,
+    private val sceneActions: SceneActions,
+    private val sceneCardSource: SceneCardSource,
+    private val activeSceneSync: ActiveSceneSync,
+    private val sceneChainResolver: SceneChainResolver,
+    private val sensitivityOverview: SensitivityOverview,
+    private val eatReminder: EatReminder,
+    private val clientControlDispatcher: ClientControlActionDispatcher,
+    private val insulinNowProvider: InsulinNowProvider,
+    private val overviewDataCache: OverviewDataCache,
+    private val smbSwitch: SmbSwitch
 ) {
-
-    @Inject lateinit var automation: Automation
-    @Inject lateinit var scenes: SceneAutomationApi
-    @Inject lateinit var sceneActions: SceneActions
-    @Inject lateinit var activeSceneSync: ActiveSceneSync
-    @Inject lateinit var sceneChainResolver: SceneChainResolver
-    @Inject lateinit var sensitivityOverview: SensitivityOverview
-    @Inject lateinit var eatReminder: EatReminder
-    @Inject lateinit var clientControlDispatcher: ClientControlActionDispatcher
-    @Inject lateinit var insulinNowProvider: InsulinNowProvider
-    @Inject lateinit var overviewDataCache: OverviewDataCache
-    @Inject lateinit var smbSwitch: SmbSwitch
 
     // App lifetime: this is a @Singleton that subscribes in init and
     // never tears down. Dispatchers.IO because that is what the io scheduler gave these handlers, and
@@ -411,6 +414,19 @@ class DataHandlerMobile(
             if (rejectIfNotReady()) return@onControlEvent
             // The master re-derives the follow-up itself and falls back to a plain stop if it is gone
             onCommitResult(sceneActions.stop(triggerChain = it.triggerChain))
+        }
+        onControlEvent<EventData.ActionSceneChangePreCheck> {
+            if (rejectIfNotReady()) return@onControlEvent
+            handleSceneChangePreCheck(it)
+        }
+        onControlEvent<EventData.ActionSceneChangeConfirmed> {
+            if (rejectIfNotReady()) return@onControlEvent
+            handleSceneChangeConfirmed(it)
+        }
+        // A scene screen of the watch opened: it shows the scenes and the values as they are now
+        onEvent<EventData.SceneStateRequest> {
+            sendScenes()
+            sendActiveSceneState(scenes.hasSceneToStop())
         }
         onEventSync<EventData.SnoozeAlert> { uiInteraction.stopAlarm("Muted from wear") }
         // Not gated by the wear control switch, like the mute above: they only answer an alarm
@@ -831,6 +847,26 @@ class DataHandlerMobile(
         }
     }
 
+    /**
+     * A change of the running scene from the watch, or with no scene running the start of the Ongoing scene. The
+     * master checks it and writes the confirmation, as for a change from the scenes sheet of the phone.
+     */
+    // internal (not private) so DataHandlerMobileSceneTest can drive it without RxBus scaffolding.
+    internal suspend fun handleSceneChangePreCheck(command: EventData.ActionSceneChangePreCheck) {
+        val change = SceneChange(endsAt = command.endsAt, profilePercentage = command.profilePercentage, targetMgdl = command.targetMgdl, smb = command.smb)
+        contacting()
+        shipPrepared(sceneActions.prepareChange(change), rh.gs(CoreUiStrings.scenes)) { id -> EventData.ActionSceneChangeConfirmed(id) }
+    }
+
+    // internal (not private) so DataHandlerMobileSceneTest can drive it without RxBus scaffolding.
+    internal suspend fun handleSceneChangeConfirmed(command: EventData.ActionSceneChangeConfirmed) {
+        val progress = sceneActions.commitChange(command.id)
+        onCommitResult(progress)
+        // A change starts no scene and ends none, so the push that follows `scenes.activeFlow` does not come for it.
+        // The watch gets the new values here.
+        if (progress is ActionProgress.Applied) sendActiveSceneState(scenes.hasSceneToStop())
+    }
+
     // internal (not private) so DataHandlerMobileSceneTest can drive it without RxBus scaffolding.
     internal suspend fun handleSceneStopPreCheck(command: EventData.ActionSceneStopPreCheck) {
         // Build confirm locally — no master round-trip needed before showing "End active scene".
@@ -862,7 +898,7 @@ class DataHandlerMobile(
                 message = "",
                 returnCommand = EventData.ActionSceneStopConfirmed(triggerChain = triggerChain),
                 lines = lines,
-                deferConfirm = config.AAPSCLIENT
+                deferConfirm = true
             )
         )
     }
@@ -978,8 +1014,10 @@ class DataHandlerMobile(
     /**
      * Relay a role-transparent PREPARE ([BatchExecutor]/[WizardExecutor]) result to the watch: a [ActionProgress.Prepared]
      * becomes the master-authored confirmation lines screen (carrying only the parked [returnCommand] bolusId); any
-     * failure becomes a [sendError]. [title] is the watch's curved header. On a CLIENT the confirm is marked
-     * [EventData.ConfirmAction.deferConfirm] so the watch waits for the master's real commit terminal (no false "sent").
+     * failure becomes a [sendError]. [title] is the watch's curved header. The confirm is marked
+     * [EventData.ConfirmAction.deferConfirm] so the watch waits for the real commit terminal (no false "sent").
+     * This is the same on a master and on a CLIENT: the message of the watch can get lost on its way to the phone
+     * too, and then the watch must not show a success.
      */
     private fun shipPrepared(progress: ActionProgress, title: String, returnCommand: (bolusId: Long) -> EventData) {
         when (progress) {
@@ -988,7 +1026,7 @@ class DataHandlerMobile(
                     title, message = "",
                     returnCommand = returnCommand(progress.id),
                     lines = progress.lines.map { EventData.ConfirmActionLine(it.role.name, it.text) },
-                    deferConfirm = config.AAPSCLIENT,
+                    deferConfirm = true,
                     wizardDetail = progress.wizardDetail,
                 )
             )
@@ -998,15 +1036,17 @@ class DataHandlerMobile(
     }
 
     /**
-     * Map a role-transparent COMMIT result: [ActionProgress.Applied] runs [onApplied] and — on a CLIENT — tells the
-     * watch to show its (deferred) success animation via [EventData.RemoteDelivered]; any failure → [sendError].
-     * On a master the watch already showed success locally on ✓ (the confirm wasn't deferred), so no RemoteDelivered.
+     * Map a role-transparent COMMIT result: [ActionProgress.Applied] runs [onApplied] and tells the watch to show
+     * its (deferred) success animation via [EventData.RemoteDelivered]; any failure → [sendError].
+     *
+     * On a master, Applied means that the phone took the command. A bolus is given after that: a pump failure comes
+     * later as the delivery alarm, not through this answer.
      */
     private fun onCommitResult(progress: ActionProgress, onApplied: () -> Unit = {}) {
         when (progress) {
             is ActionProgress.Applied -> {
                 onApplied()
-                if (config.AAPSCLIENT) sendToWear(EventData.RemoteDelivered)
+                sendToWear(EventData.RemoteDelivered)
             }
 
             else                      -> sendError(relayReason(progress))
@@ -1413,6 +1453,9 @@ class DataHandlerMobile(
      * follow-up can start, and the Loop Status card. [active] comes from the caller so this agrees
      * with `scenes.activeFlow`, which is wider than "running": an expired scene whose banner is
      * still up can be ended too, and then carries its name but no follow-up.
+     *
+     * The card goes with it: the values a change from the watch starts from. It is the card of the scenes sheet,
+     * from the same [SceneCardSource]. With no scene running it is the card of the Ongoing scene.
      */
     suspend fun sendActiveSceneState(active: Boolean) {
         val state = if (active) activeSceneSync.getActiveState() else null
@@ -1421,10 +1464,21 @@ class DataHandlerMobile(
                 active = active,
                 sceneName = state?.scene?.name,
                 endTime = state?.endsAt,
-                chainTargetName = state?.let { chainTargetOf(it) }?.name
+                chainTargetName = state?.let { chainTargetOf(it) }?.name,
+                card = sceneCardSource.card()?.toWear()
             )
         )
     }
+
+    private fun SceneCardState.toWear(): EventData.ActiveSceneState.SceneCard =
+        EventData.ActiveSceneState.SceneCard(
+            ongoing = ongoing,
+            endsAt = base.endsAt,
+            percentage = base.percentage,
+            targetMgdl = base.targetMgdl,
+            smb = base.smb,
+            startTargetMgdl = startTargetMgdl
+        )
 
     /**
      * The profile in force for Loop Status, or null when none is set.
@@ -1458,8 +1512,17 @@ class DataHandlerMobile(
     /** The active scene for Loop Status, or null; same source and same follow-up rule as [sendActiveSceneState] */
     private suspend fun activeSceneInfo(): ActiveSceneInfo? =
         activeSceneSync.getActiveState()?.takeIf { scenes.hasSceneToStop() }?.let { state ->
-            ActiveSceneInfo(name = state.scene.name, endTime = state.endsAt, chainTargetName = chainTargetOf(state)?.name)
+            ActiveSceneInfo(name = state.scene.name, endTime = state.endsAt, chainTargetName = chainTargetOf(state)?.name, smb = sceneSmbChange())
         }
+
+    /**
+     * SMB as the running scene sets it, when that is not what the user's own SMB setting says. Null when no scene
+     * runs, when the scene does not set SMB, and when it sets what the setting already says: Loop Status on the
+     * watch then has no SMB row. The scene's word comes from [SmbSwitch], the one answer to "is SMB switched on".
+     */
+    // internal (not private) so DataHandlerMobileSceneTest can drive it without the rest of the loop status.
+    internal fun sceneSmbChange(): Boolean? =
+        smbSwitch.inForce().takeIf { it.sceneName != null && it.isOn != preferences.get(BooleanKey.ApsUseSmb) }?.isOn
 
     private suspend fun sendTreatments() {
         val now = System.currentTimeMillis()

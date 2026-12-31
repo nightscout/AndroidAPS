@@ -59,6 +59,7 @@ import app.aaps.wear.R
 import app.aaps.wear.comm.DataLayerListenerServiceWear
 import app.aaps.wear.comm.IntentCancelNotification
 import app.aaps.wear.comm.IntentWearToMobile
+import app.aaps.wear.comm.PHONE_ANSWER_SLOW
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -71,12 +72,16 @@ import kotlinx.serialization.json.Json
  * Page 0 shows either the master-authored [ConfirmationLine] rows (role + already-localized text, rendered
  * verbatim) under an optional curved [title], or — for errors / non-migrated activities — a plain text
  * message. Page 1 is the confirm page: a single ✓ that fires [confirm] once. An error with no lines collapses
- * to a single (message-only) page.
+ * to a single (message-only) page. A screen that only shows data (Pump status, TDD) comes without an action
+ * and also has one page: there is nothing that a ✓ can send. See [acceptPageCount].
  *
- * deferConfirm → spinner contract: when [deferConfirm] is set the commit is a CLIENT→master round-trip, so ✓
- * must NOT flash a local success animation. Instead it shows the [ContactingMasterActivity] spinner and waits
+ * deferConfirm → spinner contract: when [deferConfirm] is set the phone answers the ✓ (on a master when it took
+ * the command, on a CLIENT after the round-trip to its master), so ✓ must NOT flash a local success animation.
+ * Instead this screen stays up, with the ✓ off, and waits
  * for the real terminal (a [app.aaps.core.interfaces.rx.weardata.EventData.RemoteDelivered] success or an error
- * [app.aaps.core.interfaces.rx.weardata.EventData.ConfirmAction]), both of which dismiss the spinner.
+ * [app.aaps.core.interfaces.rx.weardata.EventData.ConfirmAction]). A fast answer comes while the screen is still
+ * up, so the wearer sees no spinner. After [PHONE_ANSWER_SLOW], or when the screen goes away, the
+ * [ContactingMasterActivity] spinner takes over the wait.
  *
  * Dismiss behaviour: non-wizard flows finish immediately on [onPause] (screen off / navigated away); wizard flows
  * instead start a 30s grace-period job so a brief wrist-down doesn't destroy the result — cancelled by [onResume].
@@ -90,6 +95,10 @@ class AcceptActivity : AppCompatActivity() {
     private var isWizardFlow = false
     private var screenOffJob: Job? = null
 
+    /** True after the ✓ while this screen stays up and waits for the phone's answer. Change it only in [waitLock]. */
+    @Volatile private var waitsForPhone = false
+    private var slowAnswerJob: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // This confirm/error screen IS the resolved terminal of any in-flight prepare round-trip → dismiss its spinner.
@@ -98,7 +107,7 @@ class AcceptActivity : AppCompatActivity() {
         val extras = intent.extras
         val message = extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE, "") ?: ""
         actionKey = extras?.getString(DataLayerListenerServiceWear.KEY_ACTION_DATA, "") ?: ""
-        // CLIENT relay: the commit is a master round-trip → don't flash local success on ✓; show the spinner + wait.
+        // The phone answers the ✓ → don't flash local success on ✓; show the spinner + wait.
         deferConfirm = extras?.getBoolean(DataLayerListenerServiceWear.KEY_DEFER_CONFIRM, false) ?: false
 
         // Master-authored confirmation rows (role name + text), rendered verbatim. Non-empty for bolus / eCarbs.
@@ -136,7 +145,8 @@ class AcceptActivity : AppCompatActivity() {
         setContent {
             MaterialTheme {
                 // Wizard flows (wizardDetail != null): page 0 = calculation result, page 1 = confirm.
-                // Non-wizard flows: page 0 = lines, page 1 = confirm (or 1 page for error with no lines).
+                // Non-wizard flows: page 0 = lines, page 1 = confirm (or 1 page for error with no lines, and for a
+                // screen without an action).
                 // Hoisted above the pager pages so a page recomposition (e.g. swiping back to page 0) can never
                 // reset it and re-enable a second ✓ tap after the first already fired.
                 var confirmationSent by remember { mutableStateOf(false) }
@@ -147,7 +157,8 @@ class AcceptActivity : AppCompatActivity() {
                 val adjustedTotal = wizardDetail?.let { (it.unclampedInsulin + correctionU).coerceAtLeast(0.0) }
                 // Swipe to confirm is only meaningful when there is insulin or carbs to deliver.
                 val canConfirm = adjustedTotal == null || adjustedTotal > 0.0 || (wizardDetail.carbs > 0)
-                val pagerState = rememberPagerState(pageCount = { if (isError && !hasLines) 1 else if (canConfirm) 2 else 1 })
+                val pageCount = acceptPageCount(hasAction = actionKey.isNotEmpty(), isError = isError, hasLines = hasLines, canConfirm = canConfirm)
+                val pagerState = rememberPagerState(pageCount = { pageCount })
 
                 if (wizardDetail == null) LaunchedEffect(Unit) {
                     delay(60_000)
@@ -248,7 +259,8 @@ class AcceptActivity : AppCompatActivity() {
                             )
                         }
                     }
-                    if (!isError) HorizontalPageIndicator(
+                    // One page needs no page dots: they would tell the wearer that there is a second page
+                    if (!isError && pageCount > 1) HorizontalPageIndicator(
                         pagerState = pagerState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -261,6 +273,9 @@ class AcceptActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        // The screen goes away during the wait after the ✓ (screen off, another screen on top): the spinner goes on
+        showSpinnerAndClose()
+        if (isFinishing) return
         if (isWizardFlow) {
             screenOffJob?.cancel()
             screenOffJob = lifecycleScope.launch {
@@ -290,24 +305,100 @@ class AcceptActivity : AppCompatActivity() {
         val key = if (correctionU != 0.0 && wizardBolusId != null)
             EventData.ActionWizardConfirmed(wizardBolusId!!, correctionU).serialize()
         else actionKey
-        if (key.isNotEmpty()) startService(IntentWearToMobile(this, key))
-        startForegroundService(IntentCancelNotification(this))
-        if (deferConfirm) {
-            // CLIENT relay: the commit is a master round-trip in flight — do NOT show a (false) success animation.
-            // Show the "contacting master" spinner; the real terminal arrives as RemoteDelivered (→ success) or an
-            // error ConfirmAction, both of which dismiss the spinner.
-            ContactingMasterActivity.show(this)
-        } else {
-            startActivity(
-                Intent(this, ConfirmationActivity::class.java).apply {
-                    putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
-                    putExtra(ConfirmationActivity.EXTRA_MESSAGE, getString(R.string.wizard_confirmation_sent))
-                }
-            )
+        // Before the send: the answer must find this screen, also when it comes at once
+        if (deferConfirm) synchronized(waitLock) {
+            waitsForPhone = true
+            waiting = this
         }
+        if (key.isNotEmpty()) startService(IntentWearToMobile(this, key))
+        // Only the answer to the open loop suggestion removes the notification of that suggestion
+        if (answersOpenLoopSuggestion(key)) startForegroundService(IntentCancelNotification(this))
+        if (deferConfirm) {
+            // The ✓ is on its way to the phone (and, on a CLIENT, on to the master) — do NOT show a (false) success
+            // animation. The real terminal arrives as RemoteDelivered (→ success) or an error ConfirmAction. This
+            // screen stays up for a moment, with the ✓ off: a fast answer then needs no spinner in between, and the
+            // wearer does not see an empty moment after the tap. [phoneAnswered] closes the screen.
+            slowAnswerJob = lifecycleScope.launch {
+                delay(PHONE_ANSWER_SLOW)
+                showSpinnerAndClose()
+            }
+            return
+        }
+        startActivity(
+            Intent(this, ConfirmationActivity::class.java).apply {
+                putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
+                putExtra(ConfirmationActivity.EXTRA_MESSAGE, getString(R.string.wizard_confirmation_sent))
+            }
+        )
         finish()
     }
+
+    /**
+     * Ends the wait of this screen after its ✓ and gives it to the [ContactingMasterActivity] spinner, which has the
+     * time limit. Does nothing when the screen does not wait, also when the answer came at this moment.
+     */
+    private fun showSpinnerAndClose() {
+        // In the lock: an answer that comes now must dismiss the spinner after it is shown, not before
+        synchronized(waitLock) {
+            if (!waitsForPhone) return
+            waitsForPhone = false
+            if (waiting === this) waiting = null
+            ContactingMasterActivity.show(this)
+        }
+        slowAnswerJob?.cancel()
+        finish()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        synchronized(waitLock) { if (waiting === this) waiting = null }
+    }
+
+    companion object {
+
+        private val waitLock = Any()
+
+        /** The screen that stays up after its ✓ and waits for the phone's answer, or null. */
+        private var waiting: AcceptActivity? = null
+
+        /** True while a confirm screen stays up after its ✓ and waits for the phone's answer. */
+        fun waitsForPhone(): Boolean = synchronized(waitLock) { waiting != null }
+
+        /**
+         * The phone answered a ✓: closes the confirm screen that waits for that answer. The caller then shows the
+         * success or the error. Does nothing when no screen waits, so it is safe to call for every answer.
+         */
+        fun phoneAnswered() {
+            val activity = synchronized(waitLock) {
+                waiting?.also {
+                    it.waitsForPhone = false
+                    waiting = null
+                }
+            } ?: return
+            activity.runOnUiThread {
+                activity.slowAnswerJob?.cancel()
+                activity.finish()
+            }
+        }
+    }
 }
+
+/**
+ * The number of pages of the screen: the message page, and the ✓ page when there is something to confirm.
+ *
+ * The ✓ page is there only when the screen has an action that the ✓ can send ([hasAction]). A screen that only
+ * shows data, an error without lines, and a wizard result with nothing to deliver ([canConfirm] is false) have
+ * the message page alone.
+ */
+internal fun acceptPageCount(hasAction: Boolean, isError: Boolean, hasLines: Boolean, canConfirm: Boolean): Int =
+    if (!hasAction || (isError && !hasLines) || !canConfirm) 1 else 2
+
+/**
+ * True when [actionKey] is the wearer's answer to an open loop suggestion. Only this answer removes the
+ * notification of the suggestion from the watch: the ✓ of another action does not answer the suggestion.
+ */
+internal fun answersOpenLoopSuggestion(actionKey: String): Boolean =
+    actionKey.isNotEmpty() && EventData.deserialize(actionKey) is EventData.OpenLoopRequestConfirmed
 
 @Composable
 private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: Int?, eCarbs: Int, onConfirm: () -> Unit) {
@@ -340,7 +431,8 @@ private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: In
             Icon(
                 painter = painterResource(R.drawable.ic_confirm),
                 contentDescription = stringResource(R.string.confirm),
-                tint = ConfirmGreen,
+                // Dimmed after the tap: the screen can stay up for a moment while the watch waits for the phone
+                tint = confirmTint(tapped = !enabled),
                 modifier = Modifier.fillMaxSize(),
             )
         }

@@ -1,9 +1,8 @@
-package app.aaps.ui.compose.scenesSheet
+package app.aaps.core.interfaces.scenes
 
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.time.T
-import app.aaps.core.interfaces.scenes.SceneChange
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

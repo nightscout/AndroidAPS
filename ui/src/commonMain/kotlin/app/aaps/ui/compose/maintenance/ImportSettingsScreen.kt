@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -35,16 +35,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.interfaces.maintenance.ImportDecryptResult
@@ -56,11 +57,13 @@ import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.AapsTopAppBar
 import app.aaps.core.ui.compose.ImportSummaryItem
+import app.aaps.core.ui.compose.PasswordTextField
 import app.aaps.core.ui.compose.bottomBarSafeArea
 import app.aaps.core.ui.compose.clearFocusOnTap
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.dialogs.OkDialog
 import app.aaps.core.ui.compose.stringResource
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun ImportSettingsScreen(
@@ -537,18 +540,11 @@ internal fun ImportReviewContent(
             // as a shortcut for "importing your own backup". No local master pw → skip straight
             // to the decryption password field below.)
             if (!state.needsDecryptionPassword) {
-                OutlinedTextField(
-                    value = state.masterPassword,
-                    onValueChange = onMasterPasswordChanged,
-                    label = { Text(stringResource(CoreUiStrings.import_master_password)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    isError = state.passwordFieldError,
-                    supportingText = if (state.passwordFieldError) {
-                        { Text(stringResource(CoreUiStrings.import_wrong_password)) }
-                    } else null,
-                    singleLine = true,
+                ReviewPasswordField(
+                    initialPassword = state.masterPassword,
+                    onPasswordChanged = onMasterPasswordChanged,
+                    label = stringResource(CoreUiStrings.import_master_password),
+                    wrongPassword = state.passwordFieldError,
                     enabled = !state.isProcessing && state.decryptResult == null
                 )
 
@@ -587,18 +583,11 @@ internal fun ImportReviewContent(
                         color = AapsTheme.generalColors.statusWarning
                     )
 
-                    OutlinedTextField(
-                        value = state.decryptionPassword,
-                        onValueChange = onDecryptionPasswordChanged,
-                        label = { Text(stringResource(CoreUiStrings.import_decryption_password)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        isError = state.decryptResult is ImportDecryptResult.WrongPassword,
-                        supportingText = if (state.decryptResult is ImportDecryptResult.WrongPassword) {
-                            { Text(stringResource(CoreUiStrings.import_wrong_password)) }
-                        } else null,
-                        singleLine = true,
+                    ReviewPasswordField(
+                        initialPassword = state.decryptionPassword,
+                        onPasswordChanged = onDecryptionPasswordChanged,
+                        label = stringResource(CoreUiStrings.import_decryption_password),
+                        wrongPassword = state.decryptResult is ImportDecryptResult.WrongPassword,
                         enabled = !state.isProcessing
                     )
 
@@ -730,6 +719,32 @@ internal fun ImportReviewContent(
             }
         }
     }
+}
+
+/**
+ * A password on the review step. The field owns the text and tells the view model each change. [initialPassword], what
+ * the view model holds, is read only when the field is first shown, as after a screen rotation.
+ */
+@Composable
+private fun ReviewPasswordField(
+    initialPassword: String,
+    onPasswordChanged: (String) -> Unit,
+    label: String,
+    wrongPassword: Boolean,
+    enabled: Boolean
+) {
+    val password = remember { TextFieldState(initialPassword) }
+    val currentOnPasswordChanged by rememberUpdatedState(onPasswordChanged)
+    LaunchedEffect(password) {
+        // The first value is the initial one, not a change.
+        snapshotFlow { password.text.toString() }.drop(1).collect { currentOnPasswordChanged(it) }
+    }
+    PasswordTextField(
+        state = password,
+        label = label,
+        enabled = enabled,
+        errorText = if (wrongPassword) stringResource(CoreUiStrings.import_wrong_password) else null
+    )
 }
 
 @Composable

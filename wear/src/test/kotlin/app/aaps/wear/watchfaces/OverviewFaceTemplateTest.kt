@@ -34,6 +34,16 @@ class OverviewFaceTemplateTest {
     }
 
     @Test
+    fun `the screen that a tap on the time opens is an exported activity of the wear app`() {
+        // The face names the activity as text, and the face is another package than the wear app. An activity that
+        // is renamed, moved or not exported any more leaves a tap on the time that does nothing.
+        val target = elements(template, "Launch").single().getAttribute("target").substringAfter("/")
+        val activity = elements(manifest, "activity").single { it.getAttribute("android:name").let { name -> if (name.startsWith(".")) "app.aaps.wear$name" else name } == target }
+
+        assertThat(activity.getAttribute("android:exported")).isEqualTo("true")
+    }
+
+    @Test
     fun `the face is as wide as the wear app takes it to be`() {
         assertThat(template.documentElement.getAttribute("width").toFloat()).isEqualTo(OverviewFace.WIDTH)
     }
@@ -81,6 +91,26 @@ class OverviewFaceTemplateTest {
         listOf("SideLeft", "SideRight").forEach { name ->
             assertThat(forms).contains(slot(name).getAttribute("supportedTypes").split(" ").first())
         }
+    }
+
+    @Test
+    fun `the tap area of a side bar is a box beside the circle slot`() {
+        // A side slot covers the whole face, so only its tap area keeps the taps on the BG circle and on the
+        // running mode with their own slots. The box is as wide as the free room beside the circle, and no wider.
+        val circle = slot("GlucoseCircle")
+        val circleLeft = circle.getAttribute("x").toFloat()
+        val circleRight = circleLeft + circle.getAttribute("width").toFloat()
+        val left = elements(slot("SideLeft"), "BoundingRoundBox").single()
+        val right = elements(slot("SideRight"), "BoundingRoundBox").single()
+        val width = left.getAttribute("width").toFloat()
+
+        assertThat(left.getAttribute("x").toFloat()).isEqualTo(0f)
+        assertThat(width).isLessThan(circleLeft)
+        // The same box on the other side
+        assertThat(right.getAttribute("width").toFloat()).isEqualTo(width)
+        assertThat(right.getAttribute("x").toFloat()).isGreaterThan(circleRight)
+        assertThat(right.getAttribute("x").toFloat() + width).isEqualTo(OverviewFace.WIDTH)
+        listOf("y", "height", "cornerRadius").forEach { assertThat(right.getAttribute(it)).isEqualTo(left.getAttribute(it)) }
     }
 
     @Test

@@ -8,16 +8,11 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.aaps.core.interfaces.rx.events.EventWearToMobile
-import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.ActionResendData
 import app.aaps.core.keys.BooleanKey
 import app.aaps.wear.BuildConfig
 import app.aaps.wear.R
-import app.aaps.wear.interaction.actions.ECarbActivity
-import app.aaps.wear.interaction.actions.RunningModePickerActivity
-import app.aaps.wear.interaction.actions.TempTargetPickerActivity
-import app.aaps.wear.interaction.actions.TreatmentActivity
-import app.aaps.wear.interaction.actions.WizardActivity
+import app.aaps.wear.interaction.actions.ScenePickerActivity
 import app.aaps.wear.interaction.activities.BgGraphActivity
 import app.aaps.wear.interaction.activities.LoopStatusActivity
 import app.aaps.wear.interaction.utils.MenuListActivity
@@ -60,20 +55,18 @@ class MainMenuActivity : MenuListActivity() {
                 add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
                 add(MenuItem(R.drawable.ic_sync, getString(R.string.menu_resync)))
             } else {
+                // What the wearer does comes first, in the three groups of the phone's bottom bar: Treatments,
+                // Scenes and Manage. Then what the wearer reads, and the settings last.
+                // The calculator, eCarbs and the treatment dialog are in one list, see TreatmentMenuActivity.
+                add(MenuItem(R.drawable.ic_treatments, getString(R.string.menu_treatments)))
+                add(MenuItem(R.drawable.ic_scene_purple, getString(R.string.menu_scenes)))
+                // Temp target, profile switch, running mode and prime/fill are in one list, see ManageMenuActivity
+                add(MenuItem(R.drawable.ic_manage, getString(R.string.menu_manage)))
                 add(MenuItem(R.drawable.ic_loop_closed, getString(R.string.loop_status)))
-                if (sp.getBoolean(R.string.key_show_wizard, true))
-                    add(MenuItem(R.drawable.ic_calculator, getString(R.string.menu_wizard)))
-                add(MenuItem(R.drawable.ic_carbs_orange, getString(R.string.menu_ecarb)))
-                add(MenuItem(R.drawable.ic_bolus_carbs, getString(R.string.menu_treatment)))
-                add(MenuItem(R.drawable.ic_temptarget_flat, getString(R.string.loop_status_temp_target)))
-                add(MenuItem(R.drawable.ic_profile_switch, getString(R.string.status_profile_switch)))
-                // Running mode + BG graph: only path to these for watchfaces without tiles/complications
-                add(MenuItem(R.drawable.ic_loop_closed_white, getString(R.string.label_running_mode_title)))
+                // Only path to the BG graph for watchfaces without tiles/complications
                 add(MenuItem(R.drawable.ic_bg_graph, getString(R.string.menu_bg_graph)))
-                add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
                 add(MenuItem(R.drawable.ic_status, getString(R.string.menu_status)))
-                if (sp.getBoolean(R.string.key_prime_fill, false))
-                    add(MenuItem(R.drawable.ic_canula, getString(R.string.menu_prime_fill)))
+                add(MenuItem(R.drawable.ic_settings, getString(R.string.menu_settings)))
             }
             // Bottom of the menu: only present on Wear OS 6+ (where CWF and the other code-based
             // faces cannot run) and only while the pushed face is not installed. Since each app
@@ -94,19 +87,15 @@ class MainMenuActivity : MenuListActivity() {
 
     override fun doAction(position: String) {
         when (position) {
-            getString(R.string.loop_status)             -> startActivity(Intent(this, LoopStatusActivity::class.java))
-            getString(R.string.label_running_mode_title) -> startActivity(Intent(this, RunningModePickerActivity::class.java))
-            getString(R.string.menu_bg_graph)           -> startActivity(Intent(this, BgGraphActivity::class.java))
-            getString(R.string.menu_wizard)             -> startActivity(Intent(this, WizardActivity::class.java))
-            getString(R.string.menu_ecarb)              -> startActivity(Intent(this, ECarbActivity::class.java))
-            getString(R.string.menu_treatment)          -> startActivity(Intent(this, TreatmentActivity::class.java))
-            getString(R.string.loop_status_temp_target) -> startActivity(Intent(this, TempTargetPickerActivity::class.java))
-            getString(R.string.status_profile_switch)   -> rxBus.send(EventWearToMobile(EventData.ActionProfileSwitchSendInitialData(System.currentTimeMillis())))
-            getString(R.string.menu_settings)           -> startActivity(Intent(this, PreferenceMenuActivity::class.java))
-            getString(R.string.menu_status)             -> startActivity(Intent(this, StatusMenuActivity::class.java))
-            getString(R.string.menu_prime_fill)         -> startActivity(Intent(this, FillMenuActivity::class.java))
-            getString(R.string.menu_resync)             -> rxBus.send(EventWearToMobile(ActionResendData("Re-Sync")))
-            getString(R.string.menu_install_watchface)  -> installWatchFace()
+            getString(R.string.loop_status)            -> startActivity(Intent(this, LoopStatusActivity::class.java))
+            getString(R.string.menu_bg_graph)          -> startActivity(Intent(this, BgGraphActivity::class.java))
+            getString(R.string.menu_treatments)        -> startActivity(Intent(this, TreatmentMenuActivity::class.java))
+            getString(R.string.menu_scenes)            -> openPicker(ScenePickerActivity::class.java)
+            getString(R.string.menu_manage)            -> startActivity(Intent(this, ManageMenuActivity::class.java))
+            getString(R.string.menu_settings)          -> startActivity(Intent(this, PreferenceMenuActivity::class.java))
+            getString(R.string.menu_status)            -> startActivity(Intent(this, StatusMenuActivity::class.java))
+            getString(R.string.menu_resync)            -> rxBus.send(EventWearToMobile(ActionResendData("Re-Sync")))
+            getString(R.string.menu_install_watchface) -> installWatchFace()
         }
     }
 

@@ -512,7 +512,8 @@ class PodEmulatorTest {
         assertEquals(PodStatus.ALARM, fault.podStatus)
         assertEquals(AlarmType.ALARM_OCCLUDED, fault.alarmType)
         assertEquals(DeliveryStatus.SUSPENDED, fault.deliveryStatus)
-        assertTrue(fault.occlusionAlarm)
+        assertFalse(fault.occlusionAlarm)
+        assertFalse(fault.immediateBolusWhenAlarmOccurred)
         assertNull(emulator.snapshot(linkUp = false).tempBasal)
         // A pod with a fault takes no bolus.
         assertTrue(send(bolus(0.5)) is AlarmStatusResponse)
@@ -528,6 +529,8 @@ class PodEmulatorTest {
 
         val fault = send(statusCommand()) as AlarmStatusResponse
         assertEquals(AlarmType.ALARM_OCCLUDED, fault.alarmType)
+        assertTrue(fault.immediateBolusWhenAlarmOccurred)
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, fault.podStatusWhenAlarmOccurred)
         assertEquals(30, fault.bolusPulsesRemaining.toInt())
         assertEquals(0.5, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
     }
@@ -540,33 +543,37 @@ class PodEmulatorTest {
     }
 
     @Test
-    fun `a Dash pod gives 80 more pulses after it reports 0 and then stops with the fault empty reservoir`() {
-        clock = nextHalfHour() - 62_000 // the activation takes 62 s
-        activate()
-        emulator.state.reservoirPulses = 20
-        val start = clock
-        send(basal(1000)) // a pulse each 18 s
-        val before = emulator.state.totalPulses
+    fun `a pod gives 80 more pulses after it reports 0 and then stops with the fault empty reservoir`() {
+        // As a real Dash pod. A real Omnipod 5 pod did the same with 51 pulses: see `EmulatedPodState.PULSES_AFTER_ZERO`.
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            emulator = PodEmulator(now = { clock }, productId = productId)
+            clock = nextHalfHour() - 62_000 // the activation takes 62 s
+            activate()
+            emulator.state.reservoirPulses = 20
+            val start = clock
+            send(basal(1000)) // a pulse each 18 s
+            val before = emulator.state.totalPulses
 
-        clock = start + 20 * 18_000
-        val zero = status()
-        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, zero.podStatus)
-        assertEquals(DeliveryStatus.BASAL_ACTIVE, zero.deliveryStatus)
-        assertEquals(0, zero.reservoirPulsesRemaining.toInt())
-        assertEquals(before + 99, pulsesAt(start + 30 * MINUTE - 1))
+            clock = start + 20 * 18_000
+            val zero = status()
+            assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, zero.podStatus)
+            assertEquals(DeliveryStatus.BASAL_ACTIVE, zero.deliveryStatus)
+            assertEquals(0, zero.reservoirPulsesRemaining.toInt())
+            assertEquals(before + 99, pulsesAt(start + 30 * MINUTE - 1))
 
-        clock = start + 45 * MINUTE
-        val fault = send(statusCommand()) as AlarmStatusResponse
-        assertEquals(AlarmType.ALARM_EMPTY_RESERVOIR, fault.alarmType)
-        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, fault.podStatusWhenAlarmOccurred)
-        assertEquals(before + 100, fault.totalPulsesDelivered.toInt())
-        assertEquals(0, fault.reservoirPulsesRemaining.toInt())
-        // The pod says when it stopped, not when AAPS asked.
-        assertEquals(15, fault.minutesSinceActivation - fault.alarmTime)
+            clock = start + 45 * MINUTE
+            val fault = send(statusCommand()) as AlarmStatusResponse
+            assertEquals(AlarmType.ALARM_EMPTY_RESERVOIR, fault.alarmType)
+            assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, fault.podStatusWhenAlarmOccurred)
+            assertEquals(before + 100, fault.totalPulsesDelivered.toInt())
+            assertEquals(0, fault.reservoirPulsesRemaining.toInt())
+            // The pod says when it stopped, not when AAPS asked.
+            assertEquals(15, fault.minutesSinceActivation - fault.alarmTime)
+        }
     }
 
     @Test
-    fun `a bolus that empties a Dash pod counts the pulses it gave`() {
+    fun `a bolus that empties the pod counts the pulses it gave`() {
         activate()
         emulator.state.reservoirPulses = 0
         emulator.state.pulsesAfterZero = 10
@@ -580,22 +587,9 @@ class PodEmulatorTest {
     }
 
     @Test
-    fun `an Omnipod 5 pod gives nothing more after it reports 0`() {
-        // Not measured on a real pod: see `PodEmulator.give`.
-        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
-        activate()
-        emulator.state.reservoirPulses = 2
-        val before = emulator.state.totalPulses
-        clock += 60 * MINUTE
-
-        assertEquals(before + 2, status().totalPulsesDelivered.toInt())
-        assertEquals(DeliveryStatus.BASAL_ACTIVE, status().deliveryStatus)
-    }
-
-    @Test
     fun `an empty Dash pod answers a bolus and the deactivation as a real one`() {
         // The answers of the real pod of 2026-12-24 (firmware 4.10.0, `RealDashPodResponseTest`). AAPS did not know of the
-        // fault when it sent the bolus. The last 3 bytes are not as on a real pod: see `PodEmulator.raise`.
+        // fault when it sent the bolus.
         activate()
         val state = emulator.state
         state.totalPulses = 2212
@@ -606,13 +600,185 @@ class PodEmulatorTest {
 
         clock += 12 * MINUTE
         val toBolus = send(bolus(0.5)) as AlarmStatusResponse
-        assertEquals("0216020d0000000008a41812a4000012b004000900", toBolus.encoded.copyOf(21).toHexString())
+        assertEquals("0216020d0000000008a41812a4000012b00400090000cb07", toBolus.encoded.toHexString())
         assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
 
         clock += 4 * MINUTE
         sequence = 14
         val toDeactivation = send(deactivate()) as AlarmStatusResponse
-        assertEquals("0216020f0000000e08a41812a4000012b404000900", toDeactivation.encoded.copyOf(21).toHexString())
+        assertEquals("0216020f0000000e08a41812a4000012b4040009000007cb", toDeactivation.encoded.toHexString())
+    }
+
+    @Test
+    fun `an empty Omnipod 5 pod answers as a real one`() {
+        // The answer of the real pod of 2026-12-28 to a temp basal cancel. The last 3 bytes are not as on that pod: see
+        // `PodEmulator.alarmStatus`.
+        emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
+        activate()
+        val state = emulator.state
+        state.totalPulses = 1946
+        state.activeAlerts = AlertType.EXPIRATION_IMMINENT.value.toInt()
+        state.lastProgrammingSequence = 14
+        state.activatedAt = clock - 4756 * MINUTE
+        assertTrue(emulator.raise(EmulatedAlarm.EMPTY_RESERVOIR))
+
+        clock += 44 * MINUTE
+        val answer = send(stop(StopDeliveryCommand.DeliveryType.TEMP_BASAL)) as AlarmStatusResponse
+
+        // It is minute 4800 now, and the pod keeps its first fault.
+        assertEquals("0216020d0000000e079a181294000012c004000900", answer.encoded.copyOf(21).toHexString())
+    }
+
+    @Test
+    fun `a pod stops at 80 hours with the answer of a real Dash pod`() {
+        // The real pod of 2026-12-12 (firmware 4.10.0, `RealDashPodResponseTest`). The last 2 bytes differ for each pod.
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            emulator = PodEmulator(now = { clock }, productId = productId)
+            activate()
+            val state = emulator.state
+            state.basalTimer = null
+            val end = state.activatedAt + 4800 * MINUTE
+            clock = end - 1
+            state.reservoirPulses = 116
+            state.totalPulses = 3522
+            state.activeAlerts = AlertType.EXPIRATION_IMMINENT.value.toInt() or (AlertType.EXPIRATION.value.toInt() and 0xff)
+            state.lastProgrammingSequence = 14
+            assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, status().podStatus)
+
+            clock = end + 3 * MINUTE
+            val fault = send(stop(StopDeliveryCommand.DeliveryType.TEMP_BASAL)) as AlarmStatusResponse
+
+            assertEquals(AlarmType.ALARM_PUMP_EXPIRED, fault.alarmType)
+            assertEquals("0216020d0000000e0dc21c12c0007412c38400090000", fault.encoded.copyOf(22).toHexString())
+        }
+    }
+
+    @Test
+    fun `a pod gives no basal and no bolus after 80 hours`() {
+        activate()
+        val state = emulator.state
+        state.basalTimer = null // else the basal empties the pod before
+        clock = state.activatedAt + 4799 * MINUTE + 50_000
+        send(basal(1000)) // a pulse each 18 s
+        val before = state.totalPulses
+        send(bolus(2.0)) // 40 pulses, one each 2 s: 5 before the end
+
+        clock += 60 * MINUTE
+        val fault = send(statusCommand()) as AlarmStatusResponse
+
+        assertEquals(4800, fault.alarmTime.toInt())
+        assertEquals(35, fault.bolusPulsesRemaining.toInt())
+        assertTrue(fault.immediateBolusWhenAlarmOccurred)
+        assertTrue(fault.totalPulsesDelivered - before in 5..6) // with the basal pulse that can come in these 10 s
+    }
+
+    @Test
+    fun `the low reservoir alert comes with the pulse that reaches its limit`() {
+        activate()
+        send(lowReservoirAlert(units = 46)) // 920 pulses
+        emulator.state.basalTimer = null
+        emulator.state.reservoirPulses = 930
+        val start = clock
+        send(bolus(2.0)) // a pulse each 2 s
+        clock = start + 19_999
+        assertEquals(emptySet(), status().activeAlerts)
+        clock = start + 20_000
+        assertEquals(setOf(AlertType.LOW_RESERVOIR), status().activeAlerts)
+        assertEquals(920, emulator.state.reservoirPulses)
+        val slot = AlertType.LOW_RESERVOIR.index.toInt()
+        assertEquals(((start + 20_000 - emulator.state.activatedAt) / MINUTE).toInt(), emulator.state.alertMinutes[slot])
+
+        // A silence ends it and clears its minute, and it does not come back with less insulin.
+        send(silence(AlertType.LOW_RESERVOIR))
+        clock += 10 * MINUTE
+        assertEquals(emptySet(), status().activeAlerts)
+        assertEquals(0, emulator.state.alertMinutes[slot])
+    }
+
+    @Test
+    fun `a low reservoir alert set under its limit comes in the status after its command`() {
+        // As the real Omnipod 5 pod of 2026-12-27: 836 pulses left, limit 920.
+        activate()
+        emulator.state.reservoirPulses = 836
+        val minute = ((clock - emulator.state.activatedAt) / MINUTE).toInt()
+
+        assertEquals(emptySet(), (send(lowReservoirAlert(units = 46)) as DefaultStatusResponse).activeAlerts)
+        clock += MINUTE
+        assertEquals(setOf(AlertType.LOW_RESERVOIR), status().activeAlerts)
+        assertEquals(minute, emulator.state.alertMinutes[AlertType.LOW_RESERVOIR.index.toInt()])
+
+        send(silence(AlertType.LOW_RESERVOIR))
+        assertEquals(emptySet(), status().activeAlerts)
+        send(lowReservoirAlert(units = 46))
+        assertEquals(setOf(AlertType.LOW_RESERVOIR), status().activeAlerts)
+        send(lowReservoirAlert(units = 46, enabled = false))
+        assertEquals(emptySet(), status().activeAlerts)
+    }
+
+    @Test
+    fun `an alert that ends by itself keeps its minute and a silenced one does not`() {
+        // As the real Omnipod 5 pod of 2026-12-27 and 2026-12-28, in status page 1.
+        activate()
+        val from = ((clock - emulator.state.activatedAt) / MINUTE).toInt()
+        send(expiryAlerts(reminder = 10, expiration = 20, expirationDuration = 30, imminent = 60))
+        clock += 11 * MINUTE
+        assertEquals(from + 10, emulator.state.also { status() }.alertMinutes[AlertType.USER_SET_EXPIRATION.index.toInt()])
+        send(silence(AlertType.USER_SET_EXPIRATION))
+        clock += 50 * MINUTE
+
+        assertEquals(setOf(AlertType.EXPIRATION_IMMINENT), status().activeAlerts)
+        val minutes = emulator.state.alertMinutes
+        assertEquals(0, minutes[AlertType.USER_SET_EXPIRATION.index.toInt()])
+        assertEquals(from + 20, minutes[AlertType.EXPIRATION.index.toInt()])
+        assertEquals(from + 60, minutes[AlertType.EXPIRATION_IMMINENT.index.toInt()])
+    }
+
+    @Test
+    fun `a pod that waited too long answers as a real one`() {
+        // The answers of a real Dash pod that woke up about 9 hours before (2026-12-26). It got its id in command 2. The last
+        // 2 bytes of the alarm status differ for each pod.
+        assertTrue(emulator.waitTooLongWithActivation(minutes = 539))
+        val version = send(GetVersionCommand.Builder().setSequenceNumber(next()).setUniqueId(GetVersionCommand.DEFAULT_UNIQUE_ID).build()) as VersionResponse
+        assertEquals(PodStatus.LUMP_OF_COAL, version.podStatus)
+        sequence = 2
+        assertEquals(PodStatus.LUMP_OF_COAL, (send(setUniqueId()) as SetUniqueIdResponse).podStatus)
+        assertFalse(emulator.waitTooLongWithActivation())
+
+        val toAlerts = send(expirationAlert(enabled = true, minutes = 5)) as AlarmStatusResponse
+        assertEquals("0216020e00000002000000000003ff021b8000000000", toAlerts.encoded.copyOf(22).toHexString())
+        val toPriming = send(bolus(52 * 0.05, PRIME_RATE)) as AlarmStatusResponse
+        assertEquals("0216020e00000002000000000003ff021b8000000000", toPriming.encoded.copyOf(22).toHexString())
+
+        clock += 46 * MINUTE
+        assertEquals("1d0e00001000400927ff", status().encoded.toHexString())
+    }
+
+    @Test
+    fun `the activation takes too long when its timer ends before the pod runs`() {
+        send(setUniqueId())
+        send(expirationAlert(enabled = true, minutes = 5)) // and a duration of 55 minutes
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 60 * MINUTE - 1
+        assertEquals(PodStatus.CLUTCH_DRIVE_ENGAGED, status().podStatus)
+        clock += 1
+        val late = status()
+        assertEquals(PodStatus.LUMP_OF_COAL, late.podStatus)
+        assertEquals(DeliveryStatus.SUSPENDED, late.deliveryStatus)
+        assertEquals(setOf(AlertType.EXPIRATION), late.activeAlerts)
+        assertTrue(send(basal(50)) is AlarmStatusResponse)
+
+        val answer = send(deactivate()) as AlarmStatusResponse
+        assertEquals(PodStatus.DEACTIVATED, answer.podStatus)
+        assertEquals(AlarmType.NONE, answer.alarmType)
+    }
+
+    @Test
+    fun `a running pod does not wait for its activation`() {
+        activate()
+        assertFalse(emulator.waitTooLongWithActivation())
+        send(expiryAlerts(reminder = 10, expiration = 20, expirationDuration = 30, imminent = 60))
+        clock += 55 * MINUTE
+        assertEquals(PodStatus.RUNNING_BELOW_MIN_VOLUME, status().podStatus)
     }
 
     @Test
@@ -709,6 +875,57 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `a bolus while another one runs stops the pod with a fault`() {
+        // From a field report of a real Dash pod (LoopKit/pod#38). UNVERIFIED for an Omnipod 5 pod.
+        for (productId in listOf(PodEmulator.PRODUCT_ID_DASH, PodEmulator.PRODUCT_ID_OMNIPOD_5)) {
+            emulator = PodEmulator(now = { clock }, productId = productId)
+            activate()
+            send(bolus(2.0))
+            clock += 20_000
+            val before = status()
+
+            val fault = send(bolus(1.0)) as AlarmStatusResponse
+
+            assertEquals(PodStatus.ALARM, fault.podStatus)
+            assertEquals(AlarmType.ALARM_ILLEGAL_PUMP_STATE, fault.alarmType)
+            assertEquals(DeliveryStatus.SUSPENDED, fault.deliveryStatus)
+            assertTrue(fault.immediateBolusWhenAlarmOccurred)
+            assertTrue(before.bolusPulsesRemaining > 0)
+            assertEquals(before.bolusPulsesRemaining, fault.bolusPulsesRemaining)
+            assertEquals(before.totalPulsesDelivered, fault.totalPulsesDelivered)
+            // The command that made the fault is not the last programming command the pod took.
+            assertEquals(before.sequenceNumberOfLastProgrammingCommand, fault.sequenceNumberOfLastProgrammingCommand)
+            // Only the pulses of the first bolus that were given.
+            assertEquals(2.0 - before.bolusPulsesRemaining * 0.05, emulator.snapshot(linkUp = false).boluses.single(), 0.0001)
+        }
+    }
+
+    @Test
+    fun `a bolus during the cannula step stops the pod with a fault`() {
+        send(setUniqueId())
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 52_000
+        send(basal(50))
+        send(bolus(52 * 0.05, PRIME_RATE))
+        clock += 15_000
+
+        val fault = send(bolus(52 * 0.05, PRIME_RATE)) as AlarmStatusResponse
+
+        // The numbers of the real Dash pod: 15 s into a bolus of 52 pulses, 37 pulses not given.
+        assertEquals(AlarmType.ALARM_ILLEGAL_PUMP_STATE, fault.alarmType)
+        assertEquals(37, fault.bolusPulsesRemaining.toInt())
+        assertTrue(emulator.snapshot(linkUp = false).boluses.isEmpty())
+    }
+
+    @Test
+    fun `a pod takes a bolus after the one before has ended`() {
+        activate()
+        send(bolus(1.0))
+        clock += 60_000
+        assertEquals(DeliveryStatus.BOLUS_AND_BASAL_ACTIVE, (send(bolus(0.5)) as DefaultStatusResponse).deliveryStatus)
+    }
+
+    @Test
     fun `a Dash pod refuses a temp basal while another one runs`() {
         // UNVERIFIED: not sent to a real Dash pod. An Omnipod 5 pod stops with a fault, see above.
         activate()
@@ -800,6 +1017,17 @@ class PodEmulatorTest {
                 AlertConfiguration(
                     AlertType.EXPIRATION, enabled = enabled, durationInMinutes = 55, autoOff = false,
                     AlertTrigger.TimerTrigger(minutes), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX5
+                )
+            )
+        ).build()
+
+    private fun lowReservoirAlert(units: Int, enabled: Boolean = true) = ProgramAlertsCommand.Builder()
+        .setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
+        .setAlertConfigurations(
+            listOf(
+                AlertConfiguration(
+                    AlertType.LOW_RESERVOIR, enabled = enabled, durationInMinutes = 0, autoOff = false,
+                    AlertTrigger.ReservoirVolumeTrigger((units * 10).toShort()), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX
                 )
             )
         ).build()

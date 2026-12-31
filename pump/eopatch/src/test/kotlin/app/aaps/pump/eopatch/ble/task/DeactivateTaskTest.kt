@@ -48,7 +48,7 @@ class DeactivateTaskTest {
     @BeforeEach
     fun setUp() {
         val schedulers = mock<AapsSchedulers>().also { whenever(it.io).thenReturn(Schedulers.trampoline()) }
-        sut = DeactivateTask(mock<StopBasalTask>(), mock<TempBasalManager>(), schedulers, pumpSync, rxBus)
+        sut = DeactivateTask(mock<StopBasalTask>(), mock<TempBasalManager>(), schedulers, pumpSync, rxBus, deactivation)
         sut.aapsLogger = mock<AAPSLogger>()
         sut.pm = pm
         sut.normalBasalManager = mock<NormalBasalManager>()
@@ -59,7 +59,6 @@ class DeactivateTaskTest {
         }
         sut.taskQueue = mock<TaskQueue>().also { whenever(it.isReady2(any())).thenReturn(Observable.just(TaskFunc.DEACTIVATE)) }
         sut.patch = mock<IBleDevice>()
-        sut.deactivation = deactivation
         whenever(pm.bolusCurrent).thenReturn(mock<BolusCurrent>())
         runBlocking {
             whenever(pumpSync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(true)

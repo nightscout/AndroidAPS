@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.activity.ConfirmationActivity
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.HorizontalPageIndicator
@@ -43,16 +42,23 @@ import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData.ActionTempTargetPreCheck
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
-import app.aaps.wear.di.WearMetroActivity
 import dev.zacsweers.metro.Inject
 
-class TempTargetActivity : WearMetroActivity() {
+class TempTargetActivity : RequestDialogActivity() {
 
     @Inject lateinit var rxBus: RxBus
     @Inject lateinit var sp: SP
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // The running scene owns the temp target, and the phone would refuse the one of this dialog. The wearer
+        // goes to the scene picker, where the target of the scene is changed, as on the phone.
+        if (sceneRuns(sp)) {
+            startActivity(Intent(this, ScenePickerActivity::class.java))
+            finish()
+            return
+        }
 
         val isMGDL = sp.getBoolean(R.string.key_units_mgdl, true)
         val isSingleTarget = sp.getBoolean(R.string.key_single_target, true)
@@ -141,13 +147,7 @@ class TempTargetActivity : WearMetroActivity() {
 
     private fun confirmTempTarget(isMGDL: Boolean, duration: Int, low: Double, high: Double) {
         rxBus.send(EventWearToMobile(ActionTempTargetPreCheck(ActionTempTargetPreCheck.TempTargetCommand.MANUAL, isMGDL, duration, low, high)))
-        startActivity(
-            Intent(this, ConfirmationActivity::class.java).apply {
-                putExtra(ConfirmationActivity.EXTRA_ANIMATION_TYPE, ConfirmationActivity.SUCCESS_ANIMATION)
-                putExtra(ConfirmationActivity.EXTRA_MESSAGE, getString(R.string.action_tempt_confirmation))
-            }
-        )
-        finish()
+        waitForAnswer()
     }
 }
 
@@ -195,7 +195,7 @@ private fun TempTargetRequestScreen(
             Icon(
                 painter = painterResource(R.drawable.ic_confirm),
                 contentDescription = stringResource(R.string.confirm),
-                tint = ConfirmGreen,
+                tint = confirmTint(confirmationSent),
                 modifier = Modifier.fillMaxSize()
             )
         }

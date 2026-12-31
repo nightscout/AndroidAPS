@@ -14,7 +14,8 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -58,6 +59,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.abs
 
+/** The name of this source in the user log. */
+internal val DexcomLogSource = DriverLogSource("Dexcom")
+
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(440)
 @SingleIn(AppScope::class)
@@ -88,6 +92,8 @@ class DexcomPlugin(
     preferences = preferences,
     notificationManager = notificationManager
 ), BgSource, DexcomBoyda {
+
+    override val logSources: List<LogSource> = listOf(DexcomLogSource)
 
     init {
         if (!config.AAPSCLIENT) {
@@ -248,14 +254,14 @@ class DexcomPlugin(
             sensorStartTime?.let {
                 if (abs(it - now) > T.months(1).msecs() || it > now) sensorStartTime = null
             }
-            val result = persistenceLayer.insertCgmSourceData(Sources.Dexcom, glucoseValues, calibrations, sensorStartTime)
+            val result = persistenceLayer.insertCgmSourceData(DexcomLogSource, glucoseValues, calibrations, sensorStartTime)
             // G6 calibration bug workaround (2 additional GVs are created within 1 minute)
             for (i in result.inserted.indices) {
                 if (sourceSensor == SourceSensor.DEXCOM_G6) {
                     if (i < result.inserted.size - 1) {
                         if (abs(result.inserted[i].timestamp - result.inserted[i + 1].timestamp) < T.mins(1).msecs()) {
-                            persistenceLayer.invalidateGlucoseValue(result.inserted[i].id, Action.BG_REMOVED, Sources.Dexcom, note = null, listValues = listOf())
-                            persistenceLayer.invalidateGlucoseValue(result.inserted[i + 1].id, Action.BG_REMOVED, Sources.Dexcom, note = null, listValues = listOf())
+                            persistenceLayer.invalidateGlucoseValue(result.inserted[i].id, Action.BG_REMOVED, DexcomLogSource, note = null, listValues = listOf())
+                            persistenceLayer.invalidateGlucoseValue(result.inserted[i + 1].id, Action.BG_REMOVED, DexcomLogSource, note = null, listValues = listOf())
                             result.inserted.removeAt(i + 1)
                             result.inserted.removeAt(i)
                             continue

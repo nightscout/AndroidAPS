@@ -14,16 +14,19 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.ui.R
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.LocalPreferences
 import app.aaps.core.ui.compose.LocalProfileUtil
@@ -32,7 +35,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.aaps.core.interfaces.configuration.Config as AppConfig
@@ -77,6 +82,38 @@ class MorePreferenceComponentsTest {
             )
         }
         compose.onRoot().assertIsDisplayed()
+    }
+
+    /** A message at the bottom of the screen can be behind the keyboard, so the reason is in the dialog. */
+    @Test
+    fun aWrongMasterPasswordIsToldInTheDialog() {
+        val context = RuntimeEnvironment.getApplication()
+        val wrongPassword = context.getString(R.string.wrongpassword)
+        val messages = mutableListOf<String>()
+        whenever(prefs.get(StringKey.ProtectionMasterPassword)).thenReturn("right")
+        render {
+            // PreviewTheme has preferences of its own, without a password.
+            CompositionLocalProvider(LocalPreferences provides prefs) {
+                AdaptiveMasterPasswordPreferenceItem(
+                    checkPassword = { entered, stored -> entered == stored },
+                    hashPassword = { it },
+                    onShowMessage = { messages += it }
+                )
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.password_set)).performClick()
+        compose.onNodeWithText(wrongPassword).assertDoesNotExist()
+
+        compose.onNode(hasSetTextAction()).performTextInput("wrong")
+        compose.onNodeWithText(context.getString(R.string.ok)).performClick()
+
+        compose.onNodeWithText(wrongPassword).assertIsDisplayed()
+        assertThat(messages).isEmpty()
+
+        // Opened again, it starts without the old reason.
+        compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
+        compose.onNodeWithText(context.getString(R.string.password_set)).performClick()
+        compose.onNodeWithText(wrongPassword).assertDoesNotExist()
     }
 
     @Test
