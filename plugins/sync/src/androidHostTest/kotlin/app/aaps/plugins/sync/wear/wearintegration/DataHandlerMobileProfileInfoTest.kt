@@ -117,6 +117,19 @@ class DataHandlerMobileProfileInfoTest : TestBaseWithProfile() {
             .isEqualTo(ProfileInfo(name = "Night", percentage = 120, timeshiftHours = -2, endTime = start + duration, returnsTo = "Default", fromScene = false))
     }
 
+    @Test
+    fun `a requested switch that the pump does not have yet adds nothing to the profile in force`() = runTest {
+        // The effective switch is from before the request: the pump still works on the new one. The watch showed
+        // the old name with the end of the new switch in these seconds.
+        val switch = effectiveSwitch("Default")
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(now)).thenReturn(switch)
+        val requested = requestedSwitch(id = 42L, start = now - 5_000L, durationMs = T.mins(10).msecs())
+        whenever(persistenceLayer.getProfileSwitchActiveAt(now)).thenReturn(requested)
+
+        assertThat(sut.profileInfo(now, ActiveSceneState.ScopedRecords(psId = 42L)))
+            .isEqualTo(ProfileInfo(name = "Default", percentage = 100, timeshiftHours = 0, endTime = null, returnsTo = null, fromScene = false))
+    }
+
     /**
      * The mark compares the scene's profile switch id with the switch in force now, not with the
      * link stored on the effective switch: on a client that link is the master's id from

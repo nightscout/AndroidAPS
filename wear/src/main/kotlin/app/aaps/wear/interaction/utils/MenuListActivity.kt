@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -257,6 +258,9 @@ abstract class MenuListActivity : WearMetroActivity() {
 
 private val MenuItemBg = Color.White.copy(alpha = 0.15f)
 
+/** The room above the title of a header with more lines (`subtitleMoreLines`), as a part of the screen height. */
+private const val HEADER_TOP_ROOM = 0.09f
+
 @Composable
 private fun MenuListScreen(
     title: String,
@@ -291,12 +295,17 @@ private fun MenuListScreen(
                     ListHeader { MenuTitle(title, titleIcon) }
                 } else {
                     // Horizontal padding is on us here: ListHeader would have supplied it, and the
-                    // screen is round - text at the top edge needs room or it runs outside the circle
+                    // screen is round - text at the top edge needs room or it runs outside the circle.
+                    // Room at the top only for a header with more lines: the list then has no room of its own
+                    // above the header, and the title would start at the edge, where the circle is too narrow
+                    // for it. A shorter header must not get it: the list has room above it already, and more
+                    // room lets the wearer pull the list down from its top.
+                    val topRoom = if (subtitleMoreLines.isEmpty()) 0.dp else (LocalConfiguration.current.screenHeightDp * HEADER_TOP_ROOM).dp
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = topRoom)
                     ) {
                         MenuTitle(title, titleIcon)
                         Text(

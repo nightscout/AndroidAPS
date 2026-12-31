@@ -437,6 +437,44 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
 
         assertThat(sent).isEmpty()
     }
+    /** The watch asks as [use] while the profile "Day" is in force. */
+    private suspend fun watchAsksForProfileData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+        val before = runningProfile("Day", percentage = 100, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(before)
+        captureAll { sut.handleProfileSwitchSendInitialData(use) }
+    }
+    @Test fun `after a refresh of the open picker a change of the profile in force sends the new data`() = runTest {
+        // The picker asks when the wearer comes back to it. The pump takes the switch some seconds later.
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+        val after = runningProfile("Night", percentage = 120, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
+
+        val sent = captureAll { sut.onProfileInForceChanged() }
+
+        assertThat(sent).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 120, duration = 0, profiles = emptyList(),
+                profile = ProfileInfo(name = "Night", percentage = 120, timeshiftHours = 0, endTime = null, returnsTo = null),
+                use = EventData.ActionProfileSwitchSendInitialData.Use.REFRESH
+            )
+        )
+    }
+    @Test fun `a change of the profile in force sends nothing when no picker asked for a refresh`() = runTest {
+        // A watch from before the profile picker never asks for a refresh. It would open the dialog for this message.
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)
+
+        val sent = captureAll { sut.onProfileInForceChanged() }
+
+        assertThat(sent).isEmpty()
+    }
+    @Test fun `a change of the profile in force sends nothing when the refresh was five minutes ago`() = runTest {
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+        whenever(dateUtil.now()).thenReturn(now + T.mins(5).msecs())
+
+        val sent = captureAll { sut.onProfileInForceChanged() }
+
+        assertThat(sent).isEmpty()
+    }
     // --- Running mode (unified onto the shared negotiate → prepareBatch/confirm + applyRunningMode path) ---
     /** Negotiate the available modes and return the master-issued nonce + the wear-tile list (to pick an index). */
     private suspend fun negotiateRunningModes(allowed: List<RM.Mode>): EventData.RunningModeList {

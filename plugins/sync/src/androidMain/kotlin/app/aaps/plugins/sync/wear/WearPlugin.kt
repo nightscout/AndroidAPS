@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Watch
+import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.plugin.PluginType
@@ -193,6 +194,11 @@ class WearPlugin(
         // Push active-scene flag to wear so the tile can swap between scene list and STOP button
         scenes.activeFlow
             .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.sendActiveSceneState(it) }
+        // The profile picker of the watch shows the profile in force. The pump takes a profile switch some seconds
+        // after the wearer confirmed it, and the picker that is open gets the new profile then.
+        persistenceLayer.observeChanges<EPS>()
+            .drop(1) // the initial emission on collection start
+            .collectResilient(newScope, aapsLogger, LTag.WEAR) { dataHandlerMobile.onProfileInForceChanged() }
         rxBus.toFlow(EventWearUpdateTiles::class)
             .collectResilient(newScope, aapsLogger, LTag.WEAR, start = CoroutineStart.UNDISPATCHED) { dataHandlerMobile.sendUserActions() }
         rxBus.toFlow(EventWearUpdateGui::class)

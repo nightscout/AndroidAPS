@@ -149,6 +149,13 @@ private const val HEALTH_EVENT_QUIET_PERIOD_MS = 500L
  */
 private const val WEAR_GRAPH_HOURS = 6L
 
+/**
+ * How long the profile picker of the watch counts as open after it asked for its data again. In this time the
+ * phone sends the data by itself when the profile in force changes. The pump takes a profile switch in some
+ * seconds, and a pump that is hard to reach in some minutes.
+ */
+private const val PROFILE_PICKER_OPEN_MS = 5 * 60_000L
+
 @SingleIn(AppScope::class)
 @Inject
 class DataHandlerMobile(
@@ -1104,8 +1111,28 @@ class DataHandlerMobile(
         )
     }
 
+    /** Until this time the profile picker of the watch counts as open, see [PROFILE_PICKER_OPEN_MS]. */
+    @Volatile private var profilePickerOpenUntil = 0L
+
+    /**
+     * The profile in force changed: the pump took a profile switch, or a temporary switch ended. A profile picker
+     * that is open on the watch gets the new data, so it does not show the profile from before the switch.
+     *
+     * The picker asks for its data when the wearer comes back to it, and that is some seconds before the pump has
+     * the new profile. Only a watch that asked with `Use.REFRESH` gets this message. A watch from before the
+     * profile picker does not know that use, and it would open the profile switch dialog.
+     */
+    suspend fun onProfileInForceChanged() {
+        if (dateUtil.now() < profilePickerOpenUntil) sendProfileSwitchData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+    }
+
     // internal so DataHandlerMobileWearBolusTest can drive it
     internal suspend fun handleProfileSwitchSendInitialData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        if (use == EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) profilePickerOpenUntil = dateUtil.now() + PROFILE_PICKER_OPEN_MS
+        sendProfileSwitchData(use)
+    }
+
+    private suspend fun sendProfileSwitchData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
         val activeProfileSwitch = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
         if (activeProfileSwitch != null) { // read CPP values
             // The duration is the requested switch's: the EPS has none
@@ -1503,11 +1530,18 @@ class DataHandlerMobile(
      * switch is in force one millisecond after that, the same rule the phone's profile management
      * uses. A switch the active scene made is marked, so the watch can show the scene's icon beside it.
      *
+     * A requested switch that the pump does not have yet gives none of these: the profile in force is
+     * still the one from before it.
+     *
      * internal so DataHandlerMobileProfileInfoTest can drive it without the whole status builder.
      */
     internal suspend fun profileInfo(now: Long, sceneRecords: ActiveSceneState.ScopedRecords?): ProfileInfo? {
         val switch = persistenceLayer.getEffectiveProfileSwitchActiveAt(now) ?: return null
-        val requested = persistenceLayer.getProfileSwitchActiveAt(now)
+        // The effective switch is written when the pump has the requested one, so it is the later of the two.
+        // While the pump still works on a new request, the effective switch is the one from before it. The end,
+        // the profile that returns and the scene mark of that request are then not those of the profile that runs:
+        // the watch showed the old name with the time of the new switch for some seconds.
+        val requested = persistenceLayer.getProfileSwitchActiveAt(now)?.takeIf { switch.timestamp >= it.timestamp }
         val end = requested?.takeIf { it.duration > 0 }?.end
         // The scene's profile switch id is a local id on both sides: the client resolves it by
         // Nightscout id. The link stored on the effective switch is not: a client gets the master's
