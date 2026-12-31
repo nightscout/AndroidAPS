@@ -2,6 +2,7 @@
 <resources>
     <string name="authorizationfailed">Authorization failed</string>
     <string name="select">Select</string>
+    <string name="settings_not_saved">AAPS cannot save its settings and pump data. If AAPS or the phone restarts now, the last changes are lost, for example a new patch. Check the free storage of the phone. This message goes away when saving works again.</string>
     <string name="settings_unreadable_title">AAPS settings cannot be read</string>
     <string name="settings_unreadable_key_explanation">Your settings on this phone are encrypted with a key that Android keeps for AAPS, and that key does not open them any more. This can happen after the key store of the phone was reset.</string>
     <string name="settings_unreadable_keystore_explanation">The key store of the phone did not answer, so AAPS could not open its settings.</string>

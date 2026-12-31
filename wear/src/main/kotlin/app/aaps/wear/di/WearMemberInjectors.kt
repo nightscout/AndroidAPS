@@ -52,7 +52,10 @@ import app.aaps.wear.interaction.actions.ProfileSwitchActivity
 import app.aaps.wear.interaction.actions.QuickSnoozeActivity
 import app.aaps.wear.interaction.actions.RunningModePickerActivity
 import app.aaps.wear.interaction.actions.RunningModeTimedActivity
+import app.aaps.wear.interaction.actions.SceneChangeActivity
+import app.aaps.wear.interaction.actions.ScenePickerActivity
 import app.aaps.wear.interaction.actions.TempTargetActivity
+import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.interaction.actions.TreatmentActivity
 import app.aaps.wear.interaction.actions.WizardActivity
 import app.aaps.wear.interaction.activities.BgGraphActivity
@@ -62,7 +65,9 @@ import app.aaps.wear.watchdirect.WatchDirectActivity
 import app.aaps.wear.watchdirect.WatchLowAlarmReceiver
 import app.aaps.wear.interaction.menus.FillMenuActivity
 import app.aaps.wear.interaction.menus.MainMenuActivity
+import app.aaps.wear.interaction.menus.ManageMenuActivity
 import app.aaps.wear.interaction.menus.PreferenceMenuActivity
+import app.aaps.wear.interaction.menus.TreatmentMenuActivity
 import app.aaps.wear.interaction.menus.StatusMenuActivity
 import app.aaps.wear.interaction.menus.TileMenuActivity
 import app.aaps.wear.tile.ActionsTileService
@@ -435,6 +440,36 @@ object WearMemberInjectors {
     @IntoMap
     @ClassKey(RunningModePickerActivity::class)
     fun bindRunningModePickerActivity(injector: MembersInjector<RunningModePickerActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(TempTargetPickerActivity::class)
+    fun bindTempTargetPickerActivity(injector: MembersInjector<TempTargetPickerActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(ScenePickerActivity::class)
+    fun bindScenePickerActivity(injector: MembersInjector<ScenePickerActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(SceneChangeActivity::class)
+    fun bindSceneChangeActivity(injector: MembersInjector<SceneChangeActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(TreatmentMenuActivity::class)
+    fun bindTreatmentMenuActivity(injector: MembersInjector<TreatmentMenuActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(ManageMenuActivity::class)
+    fun bindManageMenuActivity(injector: MembersInjector<ManageMenuActivity>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

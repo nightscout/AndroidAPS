@@ -2,7 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.RM
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.core.nssdk.localmodel.treatment.EventType
 import app.aaps.core.nssdk.localmodel.treatment.NSOfflineEvent
@@ -16,7 +16,7 @@ fun NSOfflineEvent.toRunningMode(): RM =
         mode = mode.toMode(),
         autoForced = autoForced,
         reasons = reasons,
-        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpType.fromString(pumpType), pumpSerial = pumpSerial, endId = endId)
+        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpModelId.of(pumpType), pumpSerial = pumpSerial, endId = endId)
     )
 
 fun NSOfflineEvent.Mode?.toMode(): RM.Mode =

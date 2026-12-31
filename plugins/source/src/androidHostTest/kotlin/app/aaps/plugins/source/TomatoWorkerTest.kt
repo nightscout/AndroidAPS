@@ -6,7 +6,6 @@ import androidx.work.workDataOf
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.test.runTest
@@ -67,7 +66,7 @@ class TomatoWorkerTest : TestBaseWithProfile() {
                 trendArrow = TrendArrow.NONE,
                 sourceSensor = SourceSensor.LIBRE_1
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.Tomato, listOf(expectedGv), emptyList(), null)
+            verify(persistenceLayer).insertCgmSourceData(TomatoLogSource, listOf(expectedGv), emptyList(), null)
         }
     }
 }

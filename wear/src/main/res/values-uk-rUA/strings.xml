@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Запит на сцену</string>
     <string name="scene_end">Завершити</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Пропустити</string>
-    <string name="action_treatment_confirmation">Запит терапії</string>
-    <string name="action_bolus_confirmation">Запит болюсу</string>
-    <string name="action_wizard_confirmation">Запитано розрахунок</string>
-    <string name="action_fill_confirmation">Запит заповнення</string>
-    <string name="action_ecarb_confirmation">Запит вуглеводів</string>
-    <string name="action_profile_switch_confirmation">Запит перемикання профілю</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Ціль [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Нижня [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Верхня [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Активність</string>
     <string name="temp_target_manual">Вручну</string>
     <string name="temp_target_cancel">Скасувати</string>
+    <string name="temp_target_custom">Власна тимчасова ціль</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Шаблони</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Ціль: %1$s %2$s</string>
     <string name="tile_none">Немає</string>
     <string name="tile_no_config">Немає доступної конфігурації</string>
     <string name="wear_control_not_enabled">Елементи керування Wear вимкнено</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f Од</string>
     <string name="wizard_confirmation_sent">Надіслано</string>
     <string name="contacting_master">Звʼязок з основним телефоном…</string>
+    <string name="waiting_for_phone">Очікування телефону…</string>
     <string name="contacting_master_unknown">Стан невідомий — перевірте телефон</string>
+    <string name="phone_no_answer">Телефон не відповів. Нічого не виконано. Перевірте зв’язок із телефоном.</string>
+    <string name="phone_send_failed_request">Немає зв’язку з телефоном. Нічого не виконано.</string>
+    <string name="phone_send_failed_confirm">Не надіслано на телефон. Перевірте телефон, перш ніж спробувати знову.</string>
     <string name="tile_settings">Налаштування плиток</string>
     <string name="loop_status_error">Не вдалося завантажити статус</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

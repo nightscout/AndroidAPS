@@ -8,7 +8,6 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -30,6 +29,7 @@ import app.aaps.core.ui.compose.pump.activateProfileFromGate
 import app.aaps.core.ui.compose.pump.switchToWizardInsulin
 import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
+import app.aaps.pump.medtrum.MedtrumLogSource
 import app.aaps.pump.medtrum.MedtrumPlugin
 import app.aaps.pump.medtrum.MedtrumPump
 import app.aaps.pump.medtrum.R
@@ -541,7 +541,7 @@ class MedtrumPatchViewModel(
         val iCfg = insulinManager.insulins.firstOrNull() ?: return
         scope.launch {
             // A refused switch says why and keeps the gate on screen.
-            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, Sources.Medtrum, System.currentTimeMillis())) {
+            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, MedtrumLogSource, System.currentTimeMillis())) {
                 val nextStep = if (medtrumPump.pumpSN == 0L) PatchStep.BLE_SCAN else PatchStep.PREPARE_PATCH
                 aapsLogger.info(LTag.PUMP, "ProfileGate: profile activated, advancing to $nextStep")
                 moveStep(nextStep)
@@ -672,7 +672,7 @@ class MedtrumPatchViewModel(
             // produced an EffectiveProfileSwitch — and is not refreshed across activation sessions.
             val activeLabel = insulinManager.insulins.labelOfInsulin(profileFunction.getProfile()?.iCfg)
             if (selected != null && selected.insulinLabel != activeLabel &&
-                !switchToWizardInsulin(profileFunction, rh, rxBus, selected, Sources.Medtrum)
+                !switchToWizardInsulin(profileFunction, rh, rxBus, selected, MedtrumLogSource)
             ) return@launch
             moveStep(PatchStep.PRIME)
         }

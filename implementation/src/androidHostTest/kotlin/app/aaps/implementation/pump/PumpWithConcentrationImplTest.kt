@@ -3,8 +3,10 @@ package app.aaps.implementation.pump
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.pump.defs.DoseStep
+import app.aaps.core.data.pump.defs.DoseSteps
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.interfaces.constraints.Constraint
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -26,6 +28,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.implementation.ImplementationStrings
 import app.aaps.shared.tests.TestBase
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +63,7 @@ class PumpWithConcentrationImplTest : TestBase() {
         runBlocking { whenever(profileFunction.isConcentrationChangePending()).thenReturn(false) }
         // The concentration boundary floors the converted cU to the pump's native step, so the driver needs a
         // pumpDescription. The pumpDescription-scaling tests below re-stub this with their own description.
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.DANA_RS))
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(TestTubedPump))
         // The driver's step is the interface default, which reads the description above. A plain mock would
         // answer 0.0 and floor every bolus to nothing.
         whenever(pump.bolusStepSize(any())).thenCallRealMethod()
@@ -175,7 +178,7 @@ class PumpWithConcentrationImplTest : TestBase() {
 
     /** A Dana RS set to 0.1 U in its doctor menu. Its pump type says 0.05 U, so 1.55 U went to the pump and was refused. */
     private fun pumpReportingStep(step: Double) {
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.DANA_RS).also { it.bolusStep = step })
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(TestTubedPump).also { it.bolusStep = step })
     }
 
     @Test
@@ -211,13 +214,15 @@ class PumpWithConcentrationImplTest : TestBase() {
     }
 
     /**
-     * A pump type with a step per amount: the amount is converted to pump units BEFORE the table is read.
+     * A pump with a step per amount: the amount is converted to pump units BEFORE the table is read.
      * The interface default, reading the already scaled description, would read the table with insulin units.
      */
     @Test
     fun `bolusStepSize reads the step table with the amount in pump units`() = runBlocking<Unit> {
         setupConcentration(2.0)
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.ACCU_CHEK_INSIGHT_VIRTUAL))
+        val steps = DoseSteps(0.05, listOf(DoseStep(0.0, 2.0, 0.05), DoseStep(2.0, 5.0, 0.1), DoseStep(5.0, 10.0, 0.2), DoseStep(10.0, null, 0.5)))
+        val model = SentPumpModel(TestTubedPump).copy(limits = TestTubedPump.limits.copy(bolus = steps))
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(model))
 
         // The table: 0.05 below 2, 0.1 below 5, 0.2 below 10, then 0.5. The amounts are picked so that the
         // amount in insulin units would land in another band than the amount in pump units.
@@ -233,7 +238,7 @@ class PumpWithConcentrationImplTest : TestBase() {
     @Test
     fun `steps in insulin units carry no float tail`() = runBlocking<Unit> {
         setupConcentration(0.2)
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.DANA_RS))
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(TestTubedPump))
 
         assertThat(sut.bolusStepSize(1.0)).isEqualTo(0.01)
         assertThat(sut.pumpDescription.bolusStep).isEqualTo(0.01)

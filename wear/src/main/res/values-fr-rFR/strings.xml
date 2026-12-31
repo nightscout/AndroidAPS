@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Scenario demandé</string>
     <string name="scene_end">Fin</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Ignorer</string>
-    <string name="action_treatment_confirmation">Traitement demandé</string>
-    <string name="action_bolus_confirmation">Bolus demandé</string>
-    <string name="action_wizard_confirmation">Calcul demandé</string>
-    <string name="action_fill_confirmation">Remplissage demandé</string>
-    <string name="action_ecarb_confirmation">Glucides requis</string>
-    <string name="action_profile_switch_confirmation">Changement de profil demandé</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Cible [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Bas [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Haut [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Activité</string>
     <string name="temp_target_manual">Manuel</string>
     <string name="temp_target_cancel">Annuler</string>
+    <string name="temp_target_custom">Cible Temp. personnalisée</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Préréglages</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Cible : %1$s %2$s</string>
     <string name="tile_none">Aucun</string>
     <string name="tile_no_config">Aucune configuration disponible</string>
     <string name="wear_control_not_enabled">Contrôles Wear désactivés</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Envoyé</string>
     <string name="contacting_master">Connexion au maître…</string>
+    <string name="waiting_for_phone">En attente du téléphone…</string>
     <string name="contacting_master_unknown">État inconnu — vérifier le téléphone</string>
+    <string name="phone_no_answer">Le téléphone n\'a pas répondu. Rien n\'a été fait. Vérifiez la connexion au téléphone.</string>
+    <string name="phone_send_failed_request">Pas de connexion au téléphone. Rien n\'a été fait.</string>
+    <string name="phone_send_failed_confirm">Non envoyé au téléphone. Vérifiez le téléphone avant de réessayer.</string>
     <string name="tile_settings">Paramètres des tuiles</string>
     <string name="loop_status_error">Impossible de charger l\'état</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

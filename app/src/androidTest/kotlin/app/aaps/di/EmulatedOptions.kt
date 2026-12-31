@@ -1,9 +1,9 @@
 package app.aaps.di
 
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 
 /**
- * Which [ExternalOptions] an instrumented test wants reported as enabled.
+ * Which [ExternalOption]s an instrumented test wants reported as enabled.
  * In production these are toggled by dropping a marker file into the AAPS "extra" directory, which
  * `ConfigImpl.isEnabled` looks up via `FileListProvider.ensureExtraDirExists()`. That path is
  * unreachable in-process: it resolves a SAF *tree* URI (`DocumentFile.fromTreeUri`) taken from the
@@ -13,5 +13,5 @@ import app.aaps.core.interfaces.configuration.ExternalOptions
  */
 object EmulatedOptions {
 
-    @Volatile var enabled: Set<ExternalOptions> = emptySet()
+    @Volatile var enabled: Set<ExternalOption> = emptySet()
 }

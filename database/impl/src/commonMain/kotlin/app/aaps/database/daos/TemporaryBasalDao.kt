@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Query
 import app.aaps.database.entities.TABLE_TEMPORARY_BASALS
 import app.aaps.database.entities.TemporaryBasal
-import app.aaps.database.entities.embedments.InterfaceIDs
 
 @Dao
 internal interface TemporaryBasalDao : TraceableDao<TemporaryBasal> {
@@ -31,16 +30,16 @@ internal interface TemporaryBasalDao : TraceableDao<TemporaryBasal> {
     suspend fun findByTimestamp(timestamp: Long): TemporaryBasal?
 
     @Query("SELECT * FROM $TABLE_TEMPORARY_BASALS WHERE (pumpId = :pumpId) AND (pumpType = :pumpType) AND (pumpSerial = :pumpSerial) AND (referenceId IS NULL)")
-    suspend fun findByPumpIds(pumpId: Long, pumpType: InterfaceIDs.PumpType, pumpSerial: String): TemporaryBasal?
+    suspend fun findByPumpIds(pumpId: Long, pumpType: String, pumpSerial: String): TemporaryBasal?
 
     @Query("SELECT * FROM $TABLE_TEMPORARY_BASALS WHERE endId = :endPumpId AND pumpType = :pumpType AND pumpSerial = :pumpSerial AND (referenceId IS NULL)")
-    suspend fun findByPumpEndIds(endPumpId: Long, pumpType: InterfaceIDs.PumpType, pumpSerial: String): TemporaryBasal?
+    suspend fun findByPumpEndIds(endPumpId: Long, pumpType: String, pumpSerial: String): TemporaryBasal?
 
     @Query("SELECT * FROM $TABLE_TEMPORARY_BASALS WHERE (nightscoutId = :nsId) AND (referenceId IS NULL)")
     suspend fun findByNSId(nsId: String): TemporaryBasal?
 
     @Query("SELECT * FROM $TABLE_TEMPORARY_BASALS WHERE (temporaryId = :temporaryId) AND (pumpType = :pumpType) AND (pumpSerial = :pumpSerial) AND (+referenceId IS NULL)")
-    suspend fun findByPumpTempIds(temporaryId: Long, pumpType: InterfaceIDs.PumpType, pumpSerial: String): TemporaryBasal?
+    suspend fun findByPumpTempIds(temporaryId: Long, pumpType: String, pumpSerial: String): TemporaryBasal?
 
     /** Set by AAPS and not found in the pump history yet: they have only a temporary id. */
     @Query("SELECT * FROM $TABLE_TEMPORARY_BASALS WHERE (temporaryId IS NOT NULL) AND (pumpId IS NULL) AND (isValid = 1) AND (referenceId IS NULL)")

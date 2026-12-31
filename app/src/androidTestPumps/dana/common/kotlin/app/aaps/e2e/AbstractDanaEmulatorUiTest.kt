@@ -15,7 +15,7 @@ import androidx.work.WorkManager
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.interfaces.pump.VirtualPump
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.keys.BooleanKey
@@ -70,7 +70,7 @@ abstract class AbstractDanaEmulatorUiTest {
 
 
     /** Seeds the transport/pairing/active-pump/maxDaily/history state for [variant] on the concrete pump. */
-    protected abstract fun seedPairedPump(variant: ExternalOptions)
+    protected abstract fun seedPairedPump(variant: ExternalOption)
 
     /** Disconnects and unbinds the concrete pump before the graph dies. */
     protected abstract fun tearDownPump()
@@ -95,7 +95,7 @@ abstract class AbstractDanaEmulatorUiTest {
      * subclass's `seedPairedPump`). It starts the driver too, so a test that needs no screen can go on
      * with [initializePumpThroughQueue].
      */
-    protected fun bringUp(variant: ExternalOptions) {
+    protected fun bringUp(variant: ExternalOption) {
         EmulatedOptions.enabled = setOf(variant)
 
         // BLEComm.connect gates on this before it ever reaches the transport.

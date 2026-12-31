@@ -192,7 +192,7 @@ class DanaRsPacketTimeParityTest : DanaRSTestBase() {
     fun thePumpUtcClockIsReadAsBefore() {
         inEveryZone { zone ->
             for (local in locals(zone)) {
-                val packet = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil).also { it.danaPump = danaPump }
+                val packet = DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil, danaPump)
                 assertSame(
                     "$zone $local get pump UTC time",
                     outcome { DateTime(local.year, local.month, local.day, local.hour, local.minute, local.second, DateTimeZone.UTC).millis },

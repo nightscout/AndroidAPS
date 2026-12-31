@@ -1,7 +1,7 @@
 package app.aaps.pump.medtronic.comm
 
 import android.os.SystemClock
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.ActivePlugin
@@ -541,7 +541,7 @@ class MedtronicCommunicationManager(
     private inline fun <reified T> sendAndGetResponseWithCheck(
         commandType: MedtronicCommandType,
         bodyData: ByteArray? = null,
-        decode: (pumpType: PumpType, commandType: MedtronicCommandType, rawContent: ByteArray) -> T
+        decode: (pumpType: PumpModel, commandType: MedtronicCommandType, rawContent: ByteArray) -> T
     ): T? {
         aapsLogger.debug(LTag.PUMPCOMM, "getDataFromPump: $commandType")
         for (retries in 0 until MAX_COMMAND_TRIES) {

@@ -489,6 +489,123 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
         verify(commandQueue, never()).readStatus(any())
     }
 
+    // ---- checkPump: reads that take minutes to fail -------------------------------------------------
+
+    /** The time of the app. The tests below move it on, as a read that waits for the pump does. */
+    private var clock = now
+
+    /** The pump was last read 40 minutes ago, and each read takes 2 minutes. [answers] says if the pump answers it. */
+    private suspend fun slowReads(answers: () -> Boolean = { false }) {
+        pumpStatusOutdated()
+        testPumpPlugin.lastData = now - T.mins(40).msecs()
+        whenever(dateUtil.now()).thenAnswer { clock }
+        whenever(commandQueue.readStatus(any())).doSuspendableAnswer {
+            clock += T.mins(2).msecs()
+            if (answers()) testPumpPlugin.lastData = clock
+            mock()
+        }
+    }
+
+    /** The next pass comes 5 minutes after the end of the last one, so the reads are asked for every 7 minutes. */
+    private suspend fun nextPass() {
+        clock += T.mins(5).msecs()
+        runner.checkPump()
+    }
+
+    @Test
+    fun `reads that take minutes to fail do not keep the pump unreachable alarm silent`() = runTest {
+        runner = createRunner()
+        slowReads()
+
+        runner.checkPump()
+        verify(localAlertUtils, never()).checkPumpUnreachableAlarm(any(), any(), any())
+
+        nextPass()
+        verify(localAlertUtils).checkPumpUnreachableAlarm(now - T.mins(40).msecs(), true, false)
+    }
+
+    @Test
+    fun `one unanswered read after a long sleep does not check the pump unreachable alarm`() = runTest {
+        runner = createRunner()
+        slowReads()
+        runner.lastReadStatus = now - T.hours(3).msecs()
+
+        runner.checkPump()
+
+        verify(localAlertUtils, never()).checkPumpUnreachableAlarm(any(), any(), any())
+    }
+
+    @Test
+    fun `a read refused as a duplicate says nothing about the pump`() = runTest {
+        runner = createRunner()
+        slowReads()
+        whenever(commandQueue.statusInQueue()).thenReturn(true)
+
+        runner.checkPump()
+        nextPass()
+        nextPass()
+
+        verify(localAlertUtils, never()).checkPumpUnreachableAlarm(any(), any(), any())
+    }
+
+    @Test
+    fun `the pump unreachable alarm is checked once in a pass`() = runTest {
+        runner = createRunner()
+        slowReads()
+
+        runner.checkPump()
+        clock += T.mins(3).msecs()
+        runner.checkPump()
+
+        verify(localAlertUtils, times(1)).checkPumpUnreachableAlarm(any(), any(), any())
+    }
+
+    @Test
+    fun `an answered read ends the pump unreachable alarm at once`() = runTest {
+        runner = createRunner()
+        var inReach = false
+        slowReads { inReach }
+        runner.checkPump()
+        nextPass()
+
+        inReach = true
+        nextPass()
+
+        verify(localAlertUtils).checkPumpUnreachableAlarm(clock, false, false)
+    }
+
+    @Test
+    fun `a pump reached by another command ends the pump unreachable alarm in the next pass`() = runTest {
+        runner = createRunner()
+        slowReads()
+        runner.checkPump()
+        nextPass()
+
+        clock += T.mins(3).msecs()
+        val reached = clock
+        testPumpPlugin.lastData = reached
+        nextPass()
+        nextPass()
+
+        // Once: the passes after it have nothing to end
+        verify(localAlertUtils, times(1)).checkPumpUnreachableAlarm(reached, false, false)
+    }
+
+    @Test
+    fun `a pump disconnected while the read waits is not reported as unreachable`() = runTest {
+        runner = createRunner()
+        slowReads()
+        runner.checkPump()
+        whenever(commandQueue.readStatus(any())).doSuspendableAnswer {
+            whenever(loop.runningMode()).thenReturn(RM.Mode.DISCONNECTED_PUMP)
+            mock()
+        }
+
+        nextPass()
+
+        verify(localAlertUtils).checkPumpUnreachableAlarm(now - T.mins(40).msecs(), true, true)
+    }
+
     // ---- checkAPS ---------------------------------------------------------------------------------
 
     @Test

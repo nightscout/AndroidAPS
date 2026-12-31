@@ -29,7 +29,7 @@ class SyncPumpTemporaryBasalTransactionTest {
     fun `inserts new temporary basal when not found by pump ids`() = runTest {
         val tb = createTemporaryBasal(pumpId = 100L, timestamp = 1000L, rate = 1.5, duration = 60_000L)
 
-        whenever(temporaryBasalDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAtLegacy(1000L)).thenReturn(null)
 
         val transaction = SyncPumpTemporaryBasalTransaction(tb, null)
@@ -46,7 +46,7 @@ class SyncPumpTemporaryBasalTransactionTest {
         val tb = createTemporaryBasal(pumpId = 100L, timestamp = 2000L, rate = 2.0, duration = 30_000L)
         val existing = createTemporaryBasal(pumpId = 100L, timestamp = 1000L, rate = 1.5, duration = 60_000L)
 
-        whenever(temporaryBasalDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(temporaryBasalDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpTemporaryBasalTransaction(tb, null)
         transaction.database = database
@@ -65,7 +65,7 @@ class SyncPumpTemporaryBasalTransactionTest {
         val tb = createTemporaryBasal(pumpId = 100L, timestamp = 1000L, rate = 1.5, duration = 60_000L)
         val existing = createTemporaryBasal(pumpId = 100L, timestamp = 1000L, rate = 1.5, duration = 60_000L)
 
-        whenever(temporaryBasalDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(temporaryBasalDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpTemporaryBasalTransaction(tb, null)
         transaction.database = database
@@ -80,7 +80,7 @@ class SyncPumpTemporaryBasalTransactionTest {
         val tb = createTemporaryBasal(pumpId = 100L, timestamp = 5000L, rate = 2.0, duration = 30_000L)
         val running = createTemporaryBasal(pumpId = 50L, timestamp = 1000L, rate = 1.5, duration = 60_000L)
 
-        whenever(temporaryBasalDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAtLegacy(5000L)).thenReturn(running)
 
         val transaction = SyncPumpTemporaryBasalTransaction(tb, null)
@@ -98,7 +98,7 @@ class SyncPumpTemporaryBasalTransactionTest {
         val tb = createTemporaryBasal(pumpId = 100L, timestamp = 1000L, rate = 2.0, duration = 30_000L)
         val running = createTemporaryBasal(pumpId = 50L, timestamp = 1000L, rate = 1.5, duration = 60_000L)
 
-        whenever(temporaryBasalDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAtLegacy(1000L)).thenReturn(running)
 
         val transaction = SyncPumpTemporaryBasalTransaction(tb, null)
@@ -114,7 +114,7 @@ class SyncPumpTemporaryBasalTransactionTest {
         val tb = createTemporaryBasal(pumpId = 100L, timestamp = 1000L, rate = 1.5, duration = 60_000L, type = TemporaryBasal.Type.NORMAL)
         val existing = createTemporaryBasal(pumpId = 100L, timestamp = 1000L, rate = 1.5, duration = 60_000L, type = TemporaryBasal.Type.NORMAL)
 
-        whenever(temporaryBasalDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(temporaryBasalDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpTemporaryBasalTransaction(tb, TemporaryBasal.Type.EMULATED_PUMP_SUSPEND)
         transaction.database = database
@@ -138,7 +138,7 @@ class SyncPumpTemporaryBasalTransactionTest {
         isAbsolute = true,
         interfaceIDs_backing = InterfaceIDs(
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         )
     )

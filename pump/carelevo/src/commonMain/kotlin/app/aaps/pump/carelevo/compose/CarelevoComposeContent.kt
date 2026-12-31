@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
@@ -28,6 +27,7 @@ import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.pump.carelevo.CarelevoOptions
 import app.aaps.pump.carelevo.CarelevoStrings
 import app.aaps.pump.carelevo.common.CarelevoAlarmNotifier
 import app.aaps.pump.carelevo.compose.alarm.CarelevoAlarmHost
@@ -50,7 +50,7 @@ class CarelevoComposeContent(
      * The emulated patch has no radio behind it, so the real BLE readiness check would fail the
      * activation flow before it starts. Mirrors `DanaRSPairWizardViewModel.isEmulating`.
      */
-    private val isEmulating: Boolean get() = config.isEnabled(ExternalOptions.EMULATE_CARELEVO)
+    private val isEmulating: Boolean get() = config.isEnabled(CarelevoOptions.EMULATE_CARELEVO)
 
     @Composable
     override fun Render(

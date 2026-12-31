@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Ghép đôi này đã hết hạn. Hãy tạo mã PIN mới trên thiết bị chính.</string>
     <string name="pair_with_master_error_network">Không thể kết nối đến Nightscout. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="pair_with_master_error_secret_store">Không thể lưu thông tin bảo mật ghép đôi nên quá trình ghép đôi đã bị hủy. Không có thay đổi nào được thực hiện. Hãy thử lại, nếu vẫn không thành công, hãy khởi động lại ứng dụng.</string>
+    <string name="pair_with_master_error_token">Nightscout không chấp nhận token của điện thoại này, hoặc token chỉ có quyền đọc. Mã PIN không thể khắc phục điều này. Trên thiết bị chính, hãy thêm điện thoại này bằng mã QR và quét mã tại đây, hoặc nhập một token hoạt động được trong cài đặt NSClient.</string>
     <string name="pair_with_master_retry">Thử lại</string>
     <string name="pair_with_master_already_paired_title">Đã được kích hoạt</string>
     <string name="pair_with_master_already_paired_master">Hiện đang được ghép đôi với thiết bị chính %1$s. Hãy hủy ghép đôi trước khi nhập mã PIN mới.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">AAPS hiện sử dụng Nightscout theo cách mới. Điện thoại này chỉ tải dữ liệu lên Nightscout. Điện thoại không còn nhận các mục điều trị, mục tiêu tạm thời hoặc chuyển đổi cấu hình được nhập trong Nightscout hay bởi ứng dụng khác. Để thực hiện thay đổi từ điện thoại khác, hãy dùng AAPSClient với tính năng Điều khiển từ thiết bị khách (Cài đặt NSClient → Điều khiển từ xa → Cho phép thiết bị phụ điều khiển). Đồng bộ toàn bộ chỉ lấy dữ liệu do AAPS ghi.</string>
     <string name="nsclient_sync_changed_client">AAPS hiện sử dụng Nightscout theo cách mới. Các thay đổi trong ứng dụng này chỉ đến được thiết bị chính thông qua tính năng Điều khiển từ thiết bị khách. Hãy ghép đôi điện thoại này với thiết bị chính (Quản lý → Ghép đôi với thiết bị chính) và bật Cho phép thiết bị phụ điều khiển trên thiết bị chính.</string>
     <string name="clientcontrol_orphan_notification">Thiết bị chính AAPS không còn nhận diện thiết bị này. Mở Quản lý → Ghép đôi với thiết bị chính để ghép đôi lại.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout không chấp nhận token của điện thoại này, hoặc token chỉ có quyền đọc. Trên thiết bị chính, hãy thêm lại điện thoại này bằng mã QR. Tại đây, mở Quản lý → Ghép đôi với thiết bị chính, hủy ghép đôi nếu điện thoại vẫn đang được ghép đôi, rồi quét mã. Hoặc nhập một token hoạt động được trong cài đặt NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>

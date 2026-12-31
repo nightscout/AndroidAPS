@@ -78,16 +78,35 @@ internal class WatchFacePushHelperTest {
     }
 
     /** An SP that hands back the default it is asked for, like the real one */
-    private fun spWithDefaults(): SP = mock<SP>().also {
-        whenever(it.getString(any<String>(), any())).thenAnswer { call -> call.arguments[1] }
+    private fun spWithDefaults(): SP = spWith()
+
+    /** An SP that holds [stored] and hands back the default it is asked for when a key is not there */
+    private fun spWith(vararg stored: Pair<String, String>): SP = mock<SP>().also {
+        val values = stored.toMap()
+        whenever(it.getString(any<String>(), any())).thenAnswer { call -> values[call.arguments[0]] ?: call.arguments[1] }
     }
+
+    /** A watch that pushed a face before: the token of that face is stored */
+    private fun spOfWatchWithFace(vararg stored: Pair<String, String>): SP = spWith(SYNCED_FACE to "token-of-the-pushed-face", *stored)
 
     private fun sut(sp: SP): WatchFacePushHelper =
         WatchFacePushHelper(RuntimeEnvironment.getApplication(), sp, rxBus, aapsLogger)
 
     @Test
-    fun `the selected face is the Custom watchface until the phone chooses`() {
-        assertThat(sut(spWithDefaults()).selectedFace).isEqualTo(PushedFace.CWF)
+    fun `a new watch has the Overview watchface until the phone chooses`() {
+        assertThat(sut(spWithDefaults()).selectedFace).isEqualTo(PushedFace.OVERVIEW)
+    }
+
+    @Test
+    fun `a watch that pushed a face before and holds no choice has the Custom watchface`() {
+        // The Custom watchface was the default, and a choice was stored only when it was another face
+        assertThat(sut(spOfWatchWithFace()).selectedFace).isEqualTo(PushedFace.CWF)
+    }
+
+    @Test
+    fun `a stored choice wins on a new watch and on a watch that pushed a face before`() {
+        assertThat(sut(spWith(SELECTED_FACE to PushedWatchfaceId.WFS)).selectedFace).isEqualTo(PushedFace.WFS)
+        assertThat(sut(spOfWatchWithFace(SELECTED_FACE to PushedWatchfaceId.OVERVIEW)).selectedFace).isEqualTo(PushedFace.OVERVIEW)
     }
 
     @Test
@@ -110,8 +129,57 @@ internal class WatchFacePushHelperTest {
 
     @Test
     fun `selecting the face already selected changes nothing`() {
+        // A new watch and the default of the phone: no second install when the phone answers late
+        val newWatch = spWithDefaults()
+        assertThat(sut(newWatch).selectFace(PushedWatchfaceId.OVERVIEW)).isFalse()
+        verify(newWatch, never()).putString(any<String>(), any())
+
+        val watchWithFace = spOfWatchWithFace()
+        assertThat(sut(watchWithFace).selectFace(PushedWatchfaceId.CWF)).isFalse()
+        verify(watchWithFace, never()).putString(any<String>(), any())
+    }
+
+    @Test
+    fun `the Custom watchface from the phone is a change on a new watch`() {
         val sp = spWithDefaults()
-        assertThat(sut(sp).selectFace(PushedWatchfaceId.CWF)).isFalse()
+        assertThat(sut(sp).selectFace(PushedWatchfaceId.CWF)).isTrue()
+        verify(sp).putString(SELECTED_FACE, PushedWatchfaceId.CWF)
+    }
+
+    @Test
+    fun `the Overview watchface from the phone is a change on a watch that holds the Custom watchface`() {
+        val sp = spOfWatchWithFace()
+        assertThat(sut(sp).selectFace(PushedWatchfaceId.OVERVIEW)).isTrue()
+        verify(sp).putString(SELECTED_FACE, PushedWatchfaceId.OVERVIEW)
+    }
+
+    // The first push makes a new watch a watch with a face. Without the stored choice its face would then
+    // read as the Custom watchface, and the next start would replace the Overview watchface.
+    @Test
+    fun `an install stores the Overview watchface as the choice of a new watch`() {
+        val sp = spWithDefaults()
+        sut(sp).keepFaceBeforeChoice()
+        verify(sp).putString(SELECTED_FACE, PushedWatchfaceId.OVERVIEW)
+    }
+
+    @Test
+    fun `an install stores the Custom watchface as the choice of a watch that pushed a face before`() {
+        val sp = spOfWatchWithFace()
+        sut(sp).keepFaceBeforeChoice()
+        verify(sp).putString(SELECTED_FACE, PushedWatchfaceId.CWF)
+    }
+
+    @Test
+    fun `an install does not replace a stored choice`() {
+        val sp = spOfWatchWithFace(SELECTED_FACE to PushedWatchfaceId.WFS)
+        sut(sp).keepFaceBeforeChoice()
         verify(sp, never()).putString(any<String>(), any())
+    }
+
+    private companion object {
+
+        /** The names `WatchFacePushHelper` stores under: the choice, and the token of the face it pushed last */
+        const val SELECTED_FACE = "wfpush_selected_face"
+        const val SYNCED_FACE = "wfpush_synced_face"
     }
 }

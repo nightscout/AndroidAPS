@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 
 import app.aaps.core.data.model.BS;
 import app.aaps.core.data.model.TE;
-import app.aaps.core.data.pump.defs.PumpType;
 import app.aaps.core.data.time.T;
 import app.aaps.core.interfaces.insulin.ConcentrationHelper;
 import app.aaps.core.interfaces.logging.AAPSLogger;
@@ -29,7 +28,7 @@ import app.aaps.core.interfaces.pump.PumpEnactResult;
 import app.aaps.core.interfaces.pump.PumpInsulin;
 import app.aaps.core.interfaces.pump.PumpRate;
 import app.aaps.core.interfaces.pump.PumpSync;
-import app.aaps.core.interfaces.pump.defs.PumpTypeExtensionKt;
+import app.aaps.core.interfaces.pump.defs.PumpModelExtensionKt;
 import app.aaps.core.interfaces.resources.ResourceHelper;
 import app.aaps.core.interfaces.rx.bus.RxBus;
 import app.aaps.core.interfaces.rx.events.Event;
@@ -41,6 +40,7 @@ import app.aaps.pump.common.defs.TempBasalPair;
 import app.aaps.pump.common.hw.rileylink.keys.RileylinkBooleanPreferenceKey;
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType;
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey;
+import app.aaps.pump.omnipod.eros.OmnipodErosPumpModel;
 import app.aaps.pump.omnipod.eros.R;
 import app.aaps.pump.omnipod.eros.definition.PodHistoryEntryType;
 import app.aaps.pump.omnipod.eros.driver.communication.message.response.StatusResponse;
@@ -170,7 +170,7 @@ public class AapsOmnipodErosManager {
         Profile.ProfileValue[] basalValues = profile.getBasalValues();
         List<BasalScheduleEntry> entries = new ArrayList<>();
         for (Profile.ProfileValue basalValue : basalValues) {
-            entries.add(new BasalScheduleEntry(PumpTypeExtensionKt.determineCorrectBasalSize(PumpType.OMNIPOD_EROS, basalValue.getValue()),
+            entries.add(new BasalScheduleEntry(PumpModelExtensionKt.determineCorrectBasalSize(OmnipodErosPumpModel.INSTANCE, basalValue.getValue()),
                     Duration.standardSeconds(basalValue.getTimeAsSeconds())));
         }
 
@@ -393,7 +393,7 @@ public class AapsOmnipodErosManager {
 
         Date bolusStarted;
         try {
-            bolusCommandResult = executeCommand(() -> delegate.bolus(PumpTypeExtensionKt.determineCorrectBolusSize(PumpType.OMNIPOD_EROS, detailedBolusInfo.getInsulin()), beepsEnabled, beepsEnabled,
+            bolusCommandResult = executeCommand(() -> delegate.bolus(PumpModelExtensionKt.determineCorrectBolusSize(OmnipodErosPumpModel.INSTANCE, detailedBolusInfo.getInsulin()), beepsEnabled, beepsEnabled,
                     detailedBolusInfo.getBolusType() == BS.Type.SMB ? null :
                             (estimatedUnitsDelivered, percentage) -> {
                                 bolusProgressData.updateProgress(new PumpInsulin(estimatedUnitsDelivered));
@@ -416,7 +416,6 @@ public class AapsOmnipodErosManager {
         }
 
         detailedBolusInfo.setTimestamp(bolusStarted.getTime());
-        detailedBolusInfo.setPumpType(PumpType.OMNIPOD_EROS);
         detailedBolusInfo.setPumpSerial(serialNumber());
 
         // Store the current bolus for in case the app crashes, gets killed, the phone dies or whatever before the bolus finishes
@@ -503,7 +502,7 @@ public class AapsOmnipodErosManager {
     @NonNull public PumpEnactResult setTemporaryBasal(@NonNull TempBasalPair tempBasalPair) {
         boolean beepsEnabled = isTbrBeepsEnabled();
         try {
-            executeCommand(() -> delegate.setTemporaryBasal(PumpTypeExtensionKt.determineCorrectBasalSize(PumpType.OMNIPOD_EROS, tempBasalPair.getInsulinRate()),
+            executeCommand(() -> delegate.setTemporaryBasal(PumpModelExtensionKt.determineCorrectBasalSize(OmnipodErosPumpModel.INSTANCE, tempBasalPair.getInsulinRate()),
                     Duration.standardMinutes(tempBasalPair.getDurationMinutes()), beepsEnabled, beepsEnabled));
         } catch (CommandFailedAfterChangingDeliveryStatusException ex) {
             String errorMessage = translateException(ex.getCause());
@@ -546,7 +545,7 @@ public class AapsOmnipodErosManager {
 
         return pumpEnactResultProvider.get()
                 .duration(tempBasalPair.getDurationMinutes())
-                .absolute(PumpTypeExtensionKt.determineCorrectBasalSize(PumpType.OMNIPOD_EROS, tempBasalPair.getInsulinRate()))
+                .absolute(PumpModelExtensionKt.determineCorrectBasalSize(OmnipodErosPumpModel.INSTANCE, tempBasalPair.getInsulinRate()))
                 .success(true).enacted(true);
     }
 
@@ -570,7 +569,7 @@ public class AapsOmnipodErosManager {
                 (scope, continuation) -> pumpSync.syncStopTemporaryBasalWithPumpId(
                         System.currentTimeMillis(),
                         pumpId,
-                        PumpType.OMNIPOD_EROS,
+                        OmnipodErosPumpModel.INSTANCE,
                         serialNumber(),
                         false,
                         continuation
@@ -723,34 +722,16 @@ public class AapsOmnipodErosManager {
         DetailedBolusInfo detailedBolusInfo = originalDetailedBolusInfo.copy();
 
         detailedBolusInfo.setBolusTimestamp(detailedBolusInfo.getTimestamp());
-        detailedBolusInfo.setPumpType(PumpType.OMNIPOD_EROS);
         detailedBolusInfo.setPumpSerial(serialNumber());
         detailedBolusInfo.setBolusPumpId(addSuccessToHistory(detailedBolusInfo.getTimestamp(), PodHistoryEntryType.SET_BOLUS, detailedBolusInfo.getInsulin() + ";" + detailedBolusInfo.getCarbs()));
 
-        if (detailedBolusInfo.getCarbs() > 0 && detailedBolusInfo.getCarbsTimestamp() != null) {
-            // split out a separate carbs record without a pumpId
-            runSuspend(
-                    (scope, continuation) -> pumpSync.syncCarbsWithTimestamp(
-                            detailedBolusInfo.getCarbsTimestamp(),
-                            detailedBolusInfo.getCarbs(),
-                            null,
-                            PumpType.USER,
-                            serialNumber(),
-                            continuation
-                    )
-            );
-
-            // remove carbs from bolusInfo to not trigger any unwanted code paths in
-            // TreatmentsPlugin.addToHistoryTreatment() method
-            detailedBolusInfo.setCarbs(0);
-        }
         runSuspend(
                 (scope, continuation) -> pumpSync.syncBolusWithPumpId(
                         detailedBolusInfo.getTimestamp(),
                         new PumpInsulin(detailedBolusInfo.getInsulin()),
                         detailedBolusInfo.getBolusType(),
                         detailedBolusInfo.getBolusPumpId(),
-                        detailedBolusInfo.getPumpType(),
+                        OmnipodErosPumpModel.INSTANCE,
                         serialNumber(),
                         continuation
                 )
@@ -775,7 +756,7 @@ public class AapsOmnipodErosManager {
                             true,
                             PumpSync.TemporaryBasalType.EMULATED_PUMP_SUSPEND,
                             pumpId,
-                            PumpType.OMNIPOD_EROS,
+                            OmnipodErosPumpModel.INSTANCE,
                             state.getSerialNumber(),
                             continuation
                     )
@@ -792,7 +773,7 @@ public class AapsOmnipodErosManager {
                     (scope, continuation) -> pumpSync.syncStopTemporaryBasalWithPumpId(
                             System.currentTimeMillis(),
                             pumpId,
-                            PumpType.OMNIPOD_EROS,
+                            OmnipodErosPumpModel.INSTANCE,
                             serialNumber(),
                             false,
                             continuation
@@ -825,7 +806,7 @@ public class AapsOmnipodErosManager {
                 (scope, continuation) -> pumpSync.syncStopTemporaryBasalWithPumpId(
                         time,
                         pumpId,
-                        PumpType.OMNIPOD_EROS,
+                        OmnipodErosPumpModel.INSTANCE,
                         serialNumber(),
                         false,
                         continuation
@@ -864,7 +845,7 @@ public class AapsOmnipodErosManager {
                                 true,
                                 PumpSync.TemporaryBasalType.NORMAL,
                                 pumpId,
-                                PumpType.OMNIPOD_EROS,
+                                OmnipodErosPumpModel.INSTANCE,
                                 serialNumber(),
                                 continuation
                         )
@@ -882,7 +863,7 @@ public class AapsOmnipodErosManager {
                         true,
                         PumpSync.TemporaryBasalType.NORMAL,
                         pumpId,
-                        PumpType.OMNIPOD_EROS,
+                        OmnipodErosPumpModel.INSTANCE,
                         serialNumber(),
                         continuation
                 )
@@ -1045,7 +1026,7 @@ public class AapsOmnipodErosManager {
     private void uploadCareportalEvent(long date, TE.Type event) {
         runSuspend(
                 (scope, continuation) -> pumpSync.insertTherapyEventIfNewWithTimestamp(
-                        date, event, null, null, PumpType.OMNIPOD_EROS,
+                        date, event, null, null, OmnipodErosPumpModel.INSTANCE,
                         Integer.toString(podStateManager.getAddress()), continuation
                 )
         );

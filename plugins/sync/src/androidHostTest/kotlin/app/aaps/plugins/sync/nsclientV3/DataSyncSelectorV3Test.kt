@@ -6,6 +6,7 @@ import app.aaps.core.data.model.FD
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.nsclient.StoreDataForDb
@@ -54,13 +55,17 @@ class DataSyncSelectorV3Test : TestBaseWithProfile() {
 
         class NSClientSourcePlugin : NSClientSource, BgSource {
 
+            override val logSources: List<LogSource> = emptyList()
             override fun isEnabled(): Boolean = true
             override fun showMasterSensorState(state: CgmSensorState) = Unit
         }
 
         val nsClientSourcePlugin = NSClientSourcePlugin()
 
-        class AnotherSourcePlugin : BgSource
+        class AnotherSourcePlugin : BgSource {
+
+            override val logSources: List<LogSource> = emptyList()
+        }
 
         val anotherSourcePlugin = AnotherSourcePlugin()
 

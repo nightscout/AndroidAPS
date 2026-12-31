@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Retire o bloqueio de segurança. Coloque a bomba no corpo. Prima o botão da agulha.</string>
     <string name="activating_pump">A ativar a bomba e a definir a taxa basal inicial. Aguarde.</string>
     <string name="activating_complete">Novo patch ativado. Restam %.2f unidades.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">O patch está ativo, mas parou a administração de insulina: %1$s. Procure a causa, por exemplo uma definição de insulina máxima demasiado baixa. Depois prima «%2$s» no ecrã Medtrum.</string>
     <string name="can_export_settings">Pode exportar as definições para poder recuperar esta sessão do patch mais tarde.</string>
     <string name="press_OK_to_return">Prima <b>OK</b> para voltar ao ecrã principal.</string>
     <string name="deactivate_sure">Tem a certeza de que quer desativar o patch atual?</string>

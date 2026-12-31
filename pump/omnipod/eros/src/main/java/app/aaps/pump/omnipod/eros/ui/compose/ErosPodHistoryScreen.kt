@@ -34,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.Profile.ProfileValue
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -45,6 +44,7 @@ import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
 import app.aaps.pump.common.defs.TempBasalPair
+import app.aaps.pump.omnipod.eros.OmnipodErosPumpModel
 import app.aaps.pump.omnipod.eros.R
 import app.aaps.pump.omnipod.eros.definition.PodHistoryEntryType
 import app.aaps.pump.omnipod.eros.history.database.ErosHistoryRecordEntity
@@ -233,7 +233,7 @@ private fun formatErosValue(
             record.data?.let {
                 try {
                     val profileValues = aapsOmnipodUtil.gsonInstance.fromJson(it, Array<ProfileValue>::class.java)
-                    profileUtil.getBasalProfilesDisplayable(profileValues, PumpType.OMNIPOD_EROS)
+                    profileUtil.getBasalProfilesDisplayable(profileValues, OmnipodErosPumpModel)
                 } catch (_: Exception) {
                     ""
                 }

@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Scene anmodet</string>
     <string name="scene_end">Afslut</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Spring over</string>
-    <string name="action_treatment_confirmation">Behandling anmodet</string>
-    <string name="action_bolus_confirmation">Bolus anmodet</string>
-    <string name="action_wizard_confirmation">Beregning anmodet</string>
-    <string name="action_fill_confirmation">Fyldning anmodet</string>
-    <string name="action_ecarb_confirmation">Kulhydrater anmodet</string>
-    <string name="action_profile_switch_confirmation">Profilskift anmodet</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Mål [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Nedre [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Øvre [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Aktivitet</string>
     <string name="temp_target_manual">Manuel</string>
     <string name="temp_target_cancel">Annuller</string>
+    <string name="temp_target_custom">Brugerdefineret midlertidigt mål</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Forvalg</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Målværdi: %1$s %2$s</string>
     <string name="tile_none">Ingen</string>
     <string name="tile_no_config">Ingen konfiguration tilgængelig</string>
     <string name="wear_control_not_enabled">Wear kontrol deaktiveret</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f IE</string>
     <string name="wizard_confirmation_sent">Sendt</string>
     <string name="contacting_master">Kontakter hovedenhed…</string>
+    <string name="waiting_for_phone">Venter på telefonen…</string>
     <string name="contacting_master_unknown">Status ukendt — tjek telefonen</string>
+    <string name="phone_no_answer">Telefonen svarede ikke. Intet blev udført. Tjek forbindelsen til telefonen.</string>
+    <string name="phone_send_failed_request">Ingen forbindelse til telefonen. Intet blev udført.</string>
+    <string name="phone_send_failed_confirm">Ikke sendt til telefonen. Tjek telefonen, før du prøver igen.</string>
     <string name="tile_settings">Feltindstillinger</string>
     <string name="loop_status_error">Kunne ikke indlæse status</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

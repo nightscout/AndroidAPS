@@ -1,10 +1,10 @@
 package app.aaps.pump.common.data
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.common.utils.minusSeconds
 import app.aaps.pump.common.utils.plusMinutes
 import app.aaps.pump.common.utils.plusSeconds
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.datetime.LocalDateTime
 import org.joda.time.DateTime
@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 internal class PumpStatusTest {
 
     /** [PumpStatus] is abstract only for [errorInfo], so a bare subclass is enough to exercise it. */
-    private class TestPumpStatus : PumpStatus(PumpType.MEDTRONIC_522_722) {
+    private class TestPumpStatus : PumpStatus(TestTubedPump) {
 
         override val errorInfo: String? = null
         var fragmentUpdates = 0
@@ -91,14 +91,14 @@ internal class PumpStatusTest {
         val fresh = TestPumpStatus()
 
         assertThat(fresh.lastConnection).isEqualTo(0L)
-        assertThat(fresh.reservoirRemainingUnits).isEqualTo(0.0)
+        assertThat(fresh.reservoirRemainingUnits).isNull()
         assertThat(fresh.batteryRemaining).isNull()
         assertThat(fresh.lastBolusTime).isNull()
         assertThat(fresh.lastBolusAmount).isNull()
     }
 
     @Test fun `the pump type is carried on the status`() {
-        assertThat(sut.pumpType).isEqualTo(PumpType.MEDTRONIC_522_722)
+        assertThat(sut.pumpType).isEqualTo(TestTubedPump)
     }
 
     // ---- PumpTimeDifferenceDto ---------------------------------------------------------------

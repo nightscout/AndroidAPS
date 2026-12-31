@@ -12,13 +12,17 @@
 
     <Scene backgroundColor="#ff000000">
 
-        <!-- Time, also in ambient mode -->
-        <DigitalClock x="75" y="12" width="300" height="58">
-            <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
-                x="0" y="0" width="300" height="58">
-                <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
-            </TimeText>
-        </DigitalClock>
+        <!-- Time, also in ambient mode. A tap on it opens the scene picker of the wear app: the face has no free
+             complication slot for that, and a group can start an app without one. -->
+        <Group name="Time" x="75" y="12" width="300" height="58">
+            <Launch target="AAPS_WEAR_APP_ID/app.aaps.wear.interaction.actions.ScenePickerActivity" />
+            <DigitalClock x="0" y="0" width="300" height="58">
+                <TimeText align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE"
+                    x="0" y="0" width="300" height="58">
+                    <Font color="#ffffffff" family="SYNC_TO_DEVICE" size="48" slant="NORMAL" weight="MEDIUM" />
+                </TimeText>
+            </DigitalClock>
+        </Group>
 
         <!-- The circle picture. Tapping it opens the BG graph. -->
         <ComplicationSlot
@@ -101,12 +105,41 @@
                     </Default>
                 </Condition>
                 </Group>
-                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading. -->
+                <!-- In both modes: the age of the reading, as the watch counts it. Not before the first reading.
+                     A long age, as "15 min. siden", has a smaller font: the first rule that is true is used.
+                     The rules for the length are in a group of their own, with the usual size as their default.
+                     In one list with "hasAge" a Galaxy Watch5 showed no age at all after the face was loaded
+                     with a short age: it then took no rule. So a rule that is not ready gives the usual size. -->
                 <Condition>
                     <Expressions>
                         <Expression name="hasAge"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
                     </Expressions>
                     <Compare expression="hasAge">
+                <Group name="age" x="0" y="0" width="260" height="260">
+                <Condition>
+                    <Expressions>
+                        <Expression name="ageOver11"><![CDATA[textLength([COMPLICATION.TITLE]) > 11]]></Expression>
+                        <Expression name="ageOver9"><![CDATA[textLength([COMPLICATION.TITLE]) > 9]]></Expression>
+                    </Expressions>
+                    <Compare expression="ageOver11">
+                <PartText x="40" y="171" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="23" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Compare expression="ageOver9">
+                <PartText x="40" y="171" width="180" height="34">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="26" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                    </Compare>
+                    <Default>
                 <PartText x="40" y="171" width="180" height="34">
                     <Text align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" size="29" weight="NORMAL" slant="NORMAL" color="#ffcac4d0">
@@ -114,6 +147,9 @@
                         </Font>
                     </Text>
                 </PartText>
+                    </Default>
+                </Condition>
+                </Group>
                     </Compare>
                 </Condition>
             </Complication>
@@ -420,7 +456,7 @@
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.UploaderBatteryComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="217.5" endAngle="326.5" />
+            <BoundingRoundBox x="0" y="70" width="94" height="300" cornerRadius="47" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">
                     <Arc centerX="225" centerY="225" width="415" height="415" startAngle="259" endAngle="291">
@@ -538,7 +574,7 @@
             x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <DefaultProviderPolicy primaryProvider="AAPS_WEAR_APP_ID/app.aaps.wear.complications.ReservoirComplication" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingArc centerX="225" centerY="225" width="450" height="450" thickness="56" startAngle="33.5" endAngle="142.5" />
+            <BoundingRoundBox x="356" y="70" width="94" height="300" cornerRadius="47" />
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="450" height="450">
                     <Arc centerX="225" centerY="225" width="415" height="415" startAngle="69" endAngle="101">

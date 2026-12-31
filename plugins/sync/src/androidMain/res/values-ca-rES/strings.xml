@@ -78,6 +78,7 @@
     <string name="pair_with_master_error_expired">Aquest emparellament ha caducat. Genereu un PIN nou al dispositiu principal.</string>
     <string name="pair_with_master_error_network">No es pot connectar amb Nightscout. Comproveu la connexió i torneu-ho a provar.</string>
     <string name="pair_with_master_error_secret_store">No s\'ha pogut desar el secret d\'emparellament, així que s\'ha cancel·lat l\'emparellament. No s\'ha canviat res. Torneu-ho a provar i, si continua fallant, reinicieu l\'aplicació.</string>
+    <string name="pair_with_master_error_token">Nightscout no accepta el token d\'aquest telèfon, o el token només permet llegir. Un PIN no ho pot arreglar. Al telèfon principal, afegiu aquest telèfon amb un codi QR i escanegeu-lo aquí, o introduïu un token que funcioni a la configuració de NSClient.</string>
     <string name="pair_with_master_retry">Tornar-ho a provar</string>
     <string name="pair_with_master_already_paired_title">Ja emparellat</string>
     <string name="pair_with_master_already_paired_master">Actualment emparellat amb el principal %1$s. Desemparelleu primer per introduir un PIN nou.</string>
@@ -108,6 +109,8 @@
     <string name="nsclient_sync_changed_master">Ara AAPS fa servir Nightscout d\'una manera nova. Aquest telèfon només envia dades a Nightscout. Ja no agafa els tractaments, els objectius temporals ni els canvis de perfil introduïts a Nightscout o per altres aplicacions. Per fer canvis des d\'un altre telèfon, feu servir AAPSClient amb el control des de clients (Configuració de NSClient → Control remot → Permetre el control des dels clients). La sincronització completa només agafa les dades que ha escrit AAPS.</string>
     <string name="nsclient_sync_changed_client">Ara AAPS fa servir Nightscout d\'una manera nova. Els canvis fets en aquesta aplicació només arriben al dispositiu principal a través del control des de clients. Emparelleu aquest telèfon amb el dispositiu principal (Gestionar → Emparellar amb el dispositiu principal) i activeu Permetre el control des dels clients al dispositiu principal.</string>
     <string name="clientcontrol_orphan_notification">L\'AAPS principal ja no reconeix aquest dispositiu. Obriu el full Gestionar → Emparellar amb el principal per tornar a emparellar-lo.</string>
+    <!-- On a client: its Nightscout token was deleted, or it may not write -->
+    <string name="clientcontrol_token_notification">Nightscout no accepta el token d\'aquest telèfon, o el token només permet llegir. Al telèfon principal, torneu a afegir aquest telèfon amb un codi QR. Aquí, obriu el full Gestionar → Emparellar amb el principal, desemparelleu el telèfon si encara està emparellat i escanegeu el codi. O introduïu un token que funcioni a la configuració de NSClient.</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>
@@ -171,6 +174,7 @@
     <string name="wear_action_tempt_min_bg_error">Glucèmia mínima fora de rang!</string>
     <string name="wear_action_tempt_max_bg_error">Glucèmia màxima fora de rang!</string>
     <string name="wear_action_tempt_range_error">Rang no vàlid: l\'objectiu baix (%1$s) no pot ser més gran que l\'objectiu alt (%2$s)</string>
+    <string name="wear_action_tempt_preset_error">Aquest objectiu temporal predefinit ja no és al telèfon.</string>
     <string name="wear_wizard_settings_summary">Càlculs inclosos al resultat de l\'assistent:</string>
     <string name="wear_general_settings">Configuració general</string>
     <string name="wear_custom_watchface_settings">Configuració del watchface personalitzat</string>

@@ -28,8 +28,6 @@
     <string name="equil_bolus_speed_summary">Brži bolus može dovesti do više alarma za začepljenje.</string>
     <string name="equil_bolus_speed_1_5" comment="Bolus speed choice: 1.5 units of insulin per minute">1,5 J/min (standardno)</string>
     <string name="equil_bolus_speed_3" comment="Bolus speed choice: 3 units of insulin per minute">3 J/min</string>
-    <string name="equil_bolus_speed_6" comment="Bolus speed choice: 6 units of insulin per minute">6 J/min</string>
-    <string name="equil_bolus_speed_12" comment="Bolus speed choice: 12 units of insulin per minute">12 J/min</string>
     <string name="equil_tone_mode_mute">Bez zvuka</string>
     <string name="equil_tone_mode_shake">Samo vibracija</string>
     <string name="equil_tone_mode_tone">Samo zvuk</string>

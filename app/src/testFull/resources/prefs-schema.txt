@@ -134,6 +134,7 @@ carelevo_temp_basal_infusion_info|CarelevoStringNonKey|false
 carelevo_user_setting_info|CarelevoStringNonKey|false
 categorize_uam_as_basal|BooleanKey|true
 cgm_app_catalog|StringNonKey|false
+combov2-authenticated-connection|ComboBooleanNonKey|true
 combov2-bt-address-key|ComboStringNonKey|true
 combov2-cp-cipher-key|ComboStringNonKey|true
 combov2-key-response-address-key|ComboIntNonKey|true
@@ -149,6 +150,7 @@ combov2_automatic_battery_entry|ComboBooleanKey|true
 combov2_automatic_reservoir_entry|ComboBooleanKey|true
 combov2_bt_discovery_duration|ComboIntKey|true
 combov2_verbose_logging|ComboBooleanKey|true
+combov2_wrong_basal_profile_since|ComboLongNonKey|false
 communication_http_port|GarminIntKey|true
 communication_http|GarminBooleanKey|true
 compose_graphconfig|StringNonKey|true
@@ -302,6 +304,7 @@ maintenance_logs_amount|IntKey|true
 maintenance_logs_email|StringKey|true
 master_calibration_mode|StringNonKey|false
 master_password|StringKey|true
+master_pump_model|StringNonKey|false
 master_reads_sensor|BooleanNonKey|false
 medtronic_first_pump_use|MedtronicLongNonKey|true
 medtronic_lastGoodPumpCommunicationTime|MedtronicLongNonKey|true

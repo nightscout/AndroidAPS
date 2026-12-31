@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -32,7 +32,9 @@ import app.aaps.core.interfaces.utils.Round.floorTo
 import app.aaps.core.interfaces.utils.Round.roundTo
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
@@ -96,6 +98,8 @@ class DanaRPlugin(
     pumpEnactResultProvider,
     danaAlerts
 ) {
+
+    override val logSources: List<LogSource> = listOf(DanaLogSources.Dana, DanaLogSources.DanaR)
 
     private val mConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceDisconnected(name: ComponentName) {
@@ -195,7 +199,7 @@ class DanaRPlugin(
                 PumpInsulin(detailedBolusInfo.insulin),
                 detailedBolusInfo.bolusType,
                 dateUtil.now(),
-                PumpType.DANA_R,
+                DanaPumpModel.DANA_R,
                 serialNumber()
             )
         if (detailedBolusInfo.carbs > 0)
@@ -203,7 +207,7 @@ class DanaRPlugin(
                 detailedBolusInfo.carbsTimestamp ?: detailedBolusInfo.timestamp,
                 detailedBolusInfo.carbs,
                 null,
-                PumpType.DANA_R,
+                DanaPumpModel.DANA_R,
                 serialNumber()
             )
         return result
@@ -333,9 +337,7 @@ class DanaRPlugin(
         return result
     }
 
-    override fun model(): PumpType {
-        return PumpType.DANA_R
-    }
+    override fun model(): DanaPumpModel = DanaPumpModel.DANA_R
 
     private suspend fun cancelRealTempBasal(): PumpEnactResult {
         val result = pumpEnactResultProvider()

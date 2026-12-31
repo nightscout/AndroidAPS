@@ -13,9 +13,9 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class SetLowReservoirTask() : TaskBase(TaskFunc.LOW_RESERVOIR) {
-
-    @Inject lateinit var setLowReservoirAndExpireAlert: SetLowReservoirLevelAndExpireAlert
+class SetLowReservoirTask(
+    private val setLowReservoirAndExpireAlert: SetLowReservoirLevelAndExpireAlert
+) : TaskBase(TaskFunc.LOW_RESERVOIR) {
 
     fun set(doseUnit: Int, hours: Int): Single<PatchBooleanResponse> {
         return isReady()

@@ -2,11 +2,16 @@ package app.aaps.ui.compose.maintenance
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import app.aaps.core.interfaces.maintenance.PrefsFile
 import app.aaps.core.interfaces.rx.bus.RxBus
 import com.google.common.truth.Truth.assertThat
@@ -65,5 +70,31 @@ class ImportReviewContentTest {
         compose.onNodeWithText(titleLabel).assertIsDisplayed()
         compose.onNodeWithContentDescription(closeLabel).performClick()
         assertThat(back).isTrue()
+    }
+
+    @Test
+    fun theTypedPasswordReachesTheViewModelAndIsUsed() {
+        var state by mutableStateOf(ImportStep.Review(file = PrefsFile(name = "backup.json", content = "", metadata = emptyMap()), fileSource = ImportSource.LOCAL))
+        var used: String? = null
+        compose.setContent {
+            MaterialTheme {
+                ImportReviewContent(
+                    state = state,
+                    rxBus = rxBus,
+                    onMasterPasswordChanged = { state = state.copy(masterPassword = it) },
+                    onDecryptionPasswordChanged = {},
+                    onDecrypt = { used = state.masterPassword },
+                    onImport = {},
+                    onReplacePumpSettingsChanged = {},
+                    onBack = {}
+                )
+            }
+        }
+
+        compose.onNode(hasSetTextAction()).performTextInput("se")
+        compose.onNode(hasSetTextAction()).performTextInput("cret")
+        compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(CoreUiR.string.import_decrypt_review)).performClick()
+
+        assertThat(used).isEqualTo("secret")
     }
 }

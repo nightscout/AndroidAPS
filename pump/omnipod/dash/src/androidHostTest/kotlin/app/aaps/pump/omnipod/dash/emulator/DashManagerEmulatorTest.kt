@@ -1,13 +1,24 @@
 package app.aaps.pump.omnipod.dash.emulator
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.protection.ProtectionCheck
+import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.PumpEnactResult
+import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
+import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.ui.compose.pump.BleReadyCheck
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlerts
 import app.aaps.pump.omnipod.common.bledriver.comm.DashBleManager
 import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleDeviceManager
 import app.aaps.pump.omnipod.common.bledriver.comm.central.DashCentralConnectionFactory
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
@@ -15,11 +26,15 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManagerImpl
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
+import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManagerImpl
+import app.aaps.pump.omnipod.dash.history.DashHistory
+import app.aaps.pump.omnipod.dash.history.database.HistoryRecordDao
 import app.aaps.pump.omnipod.emulator.EmulatedPodState
 import app.aaps.pump.omnipod.emulator.PodEmulator
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.shared.tests.TestBase
+import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +43,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
@@ -67,6 +83,7 @@ class DashManagerEmulatorTest : TestBase() {
     private lateinit var central: EmulatedBleCentral
     private lateinit var pod: PodEmulatorPeripheral
     private lateinit var podState: OmnipodDashPodStateManagerImpl
+    private lateinit var bleManager: DashBleManager
     private lateinit var manager: OmnipodDashManagerImpl
 
     @BeforeEach
@@ -89,15 +106,7 @@ class DashManagerEmulatorTest : TestBase() {
             central.add(pod)
         }
         central.add(pod)
-        podState = OmnipodDashPodStateManagerImpl(aapsLogger, rxBus, preferences)
-        val bleManager = DashBleManager(
-            aapsLogger, podState, config,
-            DashCentralConnectionFactory(central, aapsLogger, config, podState),
-            // The real scan listens for 5 s.
-            CentralBleDeviceManager(central, aapsLogger, scanDuration = 200.milliseconds)
-        )
-        manager = OmnipodDashManagerImpl(aapsLogger, podState, bleManager)
-        manager.wait = { waitByTestClock(it) }
+        startDriver()
         ticker = thread(name = "test clock") {
             while (ticking) {
                 clockMs.addAndGet(TICK_MS)
@@ -106,8 +115,23 @@ class DashManagerEmulatorTest : TestBase() {
         }
     }
 
+    /** The driver as at an app start: the pod state comes from the stored text. */
+    private fun startDriver() {
+        podState = OmnipodDashPodStateManagerImpl(aapsLogger, rxBus, preferences)
+        bleManager = DashBleManager(
+            aapsLogger, podState, config,
+            DashCentralConnectionFactory(central, aapsLogger, config, podState),
+            // The real scan listens for 5 s.
+            CentralBleDeviceManager(central, aapsLogger, scanDuration = 200.milliseconds)
+        )
+        manager = OmnipodDashManagerImpl(aapsLogger, podState, bleManager)
+        manager.wait = { waitByTestClock(it) }
+    }
+
     @AfterEach
-    fun tearDown() {
+    fun tearDown() = stopClock()
+
+    private fun stopClock() {
         ticking = false
         ticker.join(5_000)
     }
@@ -161,6 +185,36 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(podState.deliveryStatus).isEqualTo(DeliveryStatus.BASAL_ACTIVE)
     }
 
+    /** A fault between the two parts. The first command of the second part, the basal program, gets the fault as its answer. */
+    @Test
+    fun `a pod with a fault stops the second part of the activation at its first answer`() {
+        manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
+        emulator.state.alarmType = AlarmType.ALARM_OCCLUDED.value.toInt()
+        emulator.state.podStatus = EmulatedPodState.STATUS_ALARM
+        val commands = pod.state().commands
+        val waits = recordWaits()
+
+        assertThrows<IllegalStateException> {
+            manager.activatePodPart2(BASAL_PROGRAM, EXPIRATION_REMINDER_HOURS, EXPIRATION_ALARM_HOURS).runToEnd()
+        }
+
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(podState.alarmType).isEqualTo(AlarmType.ALARM_OCCLUDED)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.PHASE_1_COMPLETED)
+        assertThat(pod.state().commands).isEqualTo(commands + 1)
+        assertThat(waits).isEmpty()
+    }
+
+    /** The waits of the manager from now on. */
+    private fun recordWaits(): List<Duration> {
+        val waits = mutableListOf<Duration>()
+        manager.wait = {
+            waits.add(it)
+            waitByTestClock(it)
+        }
+        return waits
+    }
+
     /** One running pod for what a pod does in its life, in the order a user meets it, and at the end its deactivation. */
     @Test
     fun `a running pod gives a bolus and a temp basal, is stopped and started, and is deactivated`() {
@@ -196,7 +250,110 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
         assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
     }
+
+    /**
+     * From the answer of the pod to the record in AAPS: the pod stops with a fault while AAPS has no contact with it, and
+     * the first status read comes 45 minutes later. The record of "no delivery" starts when the pod stopped.
+     */
+    @Test
+    fun `the no delivery record of a fault found late starts when the pod stopped`() = runBlocking<Unit> {
+        activate()
+        stopClock()
+        val records = mutableListOf<Long>()
+        val sync = pumpSyncThatKeepsTheRecord(records)
+        assertThat(pod.raise(EmulatedAlarm.OCCLUSION)).isTrue()
+        clockMs.addAndGet(MINUTES_WITHOUT_CONTACT * MINUTE_MS)
+        restartDriverWithLastAnswer(minutesAgo = MINUTES_WITHOUT_CONTACT + 5)
+        val plugin = plugin(sync)
+
+        val before = System.currentTimeMillis()
+        plugin.getPumpStatus("test")
+        val after = System.currentTimeMillis()
+
+        assertThat(podState.alarmType).isEqualTo(AlarmType.ALARM_OCCLUDED)
+        // The pod counts whole minutes. The driver takes the latest possible time, so the record is up to a minute late.
+        val offset = (MINUTES_WITHOUT_CONTACT - 1) * MINUTE_MS
+        assertThat(records).hasSize(1)
+        assertThat(records.single()).isIn(Range.closed(before - offset, after - offset))
+
+        // The next answer has the same fault, and gives no new record.
+        plugin.getPumpStatus("test")
+        assertThat(records).hasSize(1)
+    }
+
+    /** An app start with a pod state whose last answer is [minutesAgo] minutes old. */
+    private fun restartDriverWithLastAnswer(minutesAgo: Long) {
+        bleManager.disconnect(true)
+        val lastAnswer = Regex("\"lastUpdatedSystem\":\\d+")
+        val text = checkNotNull(stored)
+        check(lastAnswer.containsMatchIn(text)) { "The stored pod state has no time of the last answer" }
+        stored = text.replace(lastAnswer, "\"lastUpdatedSystem\":${System.currentTimeMillis() - minutesAgo * MINUTE_MS}")
+        startDriver()
+    }
+
+    /** Adds the start of each temp basal record to [records], and reports it as running from then on. */
+    private suspend fun pumpSyncThatKeepsTheRecord(records: MutableList<Long>): PumpSync = mock<PumpSync>().also { sync ->
+        whenever(sync.expectedPumpState()).thenAnswer {
+            val running = records.lastOrNull()?.let {
+                PumpSync.PumpState.TemporaryBasal(it, 4_800 * MINUTE_MS, 0.0, true, PumpSync.TemporaryBasalType.PUMP_SUSPEND, 1, it)
+            }
+            PumpSync.PumpState(running, null, null, null, "test")
+        }
+        whenever(sync.syncTemporaryBasalWithPumpId(any(), any(), any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), any(), any(), any()))
+            .thenAnswer { records.add(it.getArgument(0)) }
+    }
+
+    private fun plugin(pumpSync: PumpSync) = OmnipodDashPumpPlugin(
+        aapsLogger = aapsLogger,
+        rh = mock<ResourceHelper>(),
+        preferences = preferences,
+        commandQueue = mock<CommandQueue>(),
+        omnipodManager = manager,
+        podStateManager = podState,
+        history = mock<DashHistory>(),
+        pumpSync = pumpSync,
+        rxBus = rxBus,
+        omnipodAlerts = mock<OmnipodAlerts>(),
+        notificationManager = mock<NotificationManager>(),
+        pumpEnactResultProvider = { mock<PumpEnactResult>() },
+        bolusProgressData = mock<BolusProgressData>(),
+        historyRecordDao = mock<HistoryRecordDao>(),
+        protectionCheck = mock<ProtectionCheck>(),
+        bleReadyCheck = mock<BleReadyCheck>(),
+        central = central
+    )
+
+    /**
+     * The pod refuses the alert settings and the priming with an alarm status that has no fault code, as a real pod did
+     * (see `PodEmulator.exceedActivationTime`). The user must get the pod status, and not a pod that looks primed. The driver
+     * stops at the first of these answers: it sends no priming and does not wait for it.
+     */
+    @Test
+    fun `the activation of a pod that waited too long fails with its status, and the pod is deactivated`() {
+        assertThat(emulator.waitTooLongWithActivation()).isTrue()
+        val waits = recordWaits()
+
+        assertThrows<IllegalStateException> {
+            manager.activatePodPart1(AlertTrigger.ReservoirVolumeTrigger(LOW_RESERVOIR_MICRO_LITERS)).runToEnd()
+        }
+
+        assertThat(podState.podStatus).isEqualTo(PodStatus.LUMP_OF_COAL)
+        assertThat(podState.alarmType).isEqualTo(AlarmType.NONE)
+        // The last step the pod took. The refused alert settings were the third and last command.
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.SET_UNIQUE_ID)
+        assertThat(pod.state().commands).isEqualTo(3)
+        assertThat(waits).isEmpty()
+        assertThat(emulator.state.totalPulses).isEqualTo(0)
+
+        manager.deactivatePod().runToEnd()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
+    }
+
     private companion object {
+
+        const val MINUTE_MS = 60_000L
+        const val MINUTES_WITHOUT_CONTACT = 45L
 
         /** How far the test clock moves in each step, and how long a step takes: about 500 times faster than real. */
         const val TICK_MS = 2_500L

@@ -2,8 +2,6 @@ package app.aaps.pump.eopatch
 
 import android.Manifest
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BlePreCheck
@@ -60,13 +58,8 @@ class EopatchPumpPluginTest : EopatchTestBase() {
     }
 
     @Test
-    fun `manufacturer should return Eoflow`() {
-        assertThat(plugin.manufacturer()).isEqualTo(ManufacturerType.Eoflow)
-    }
-
-    @Test
     fun `model should return EOFLOW_EOPATCH2`() {
-        assertThat(plugin.model()).isEqualTo(PumpType.EOFLOW_EOPATCH2)
+        assertThat(plugin.model()).isEqualTo(EopatchPumpModel)
     }
 
     @Test
@@ -183,23 +176,8 @@ class EopatchPumpPluginTest : EopatchTestBase() {
     }
 
     @Test
-    fun `reservoirLevel should return 0 when not activated`() {
-        patchConfig.lifecycleEvent = PatchLifecycleEvent.createShutdown()
-
-        assertThat(plugin.reservoirLevel.value.cU).isWithin(0.001).of(0.0)
-    }
-
-    @Test
-    fun `reservoirLevel should return patch state value when activated`() {
-        patchConfig.lifecycleEvent = PatchLifecycleEvent.createActivated()
-        val patchState = app.aaps.pump.eopatch.vo.PatchState()
-        // Create bytes with remainedInsulin = 50.0f
-        val bytes = ByteArray(20)
-        patchState.update(bytes, System.currentTimeMillis())
-        whenever(eopatchPreferenceManager.patchState).thenReturn(patchState)
-
-        // Just verify it returns a value (actual implementation uses patch state)
-        assertThat(plugin.reservoirLevel.value.cU).isAtLeast(0.0)
+    fun `the reservoir is not known before the stored patch state was read`() {
+        assertThat(plugin.reservoirLevel.value).isNull()
     }
 
     @Test

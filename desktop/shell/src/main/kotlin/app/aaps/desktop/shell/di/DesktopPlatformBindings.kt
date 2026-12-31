@@ -1,6 +1,7 @@
 package app.aaps.desktop.shell.di
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.L
@@ -70,7 +71,7 @@ object DesktopPlatformBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun config(): Config = DesktopClientConfig()
+    fun config(optionCatalogues: Set<ExternalOptionCatalogue>): Config = DesktopClientConfig(optionCatalogues = optionCatalogues)
 
     /**
      * The calculation executor, deferred so the graph accepts the runner cycle - see

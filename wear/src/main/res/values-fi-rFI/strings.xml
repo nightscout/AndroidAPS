@@ -100,12 +100,6 @@
     <string name="action_scene_confirmation">Tilannetta pyydetty</string>
     <string name="scene_end">Lopeta</string>
     <string name="scene_skip" comment="Scene tile button: end the active scene and start its follow-up scene. The follow-up's name is shown under it.">Ohita</string>
-    <string name="action_treatment_confirmation">Hoitoa pyydetty</string>
-    <string name="action_bolus_confirmation">Bolusta pyydetty</string>
-    <string name="action_wizard_confirmation">Laskentaa pyydetty</string>
-    <string name="action_fill_confirmation">Täyttöä pyydetty</string>
-    <string name="action_ecarb_confirmation">Hiilihydraatteja pyydetty</string>
-    <string name="action_profile_switch_confirmation">Profiilin vaihtoa pyydetty</string>
     <string name="action_target_unit" comment="In temp target menu, single target value">Tavoite [%s]</string>
     <string name="action_low_unit" comment="In temp target menu, lower value from range">Alempi [%s]</string>
     <string name="action_high_unit" comment="In temp target menu, higher value from range">Ylempi [%s]</string>
@@ -204,6 +198,10 @@
     <string name="temp_target_activity">Aktiivisuus</string>
     <string name="temp_target_manual">Manuaalinen</string>
     <string name="temp_target_cancel">Peruuta</string>
+    <string name="temp_target_custom">Mukautettu tilapäinen tavoite</string>
+    <string name="temp_target_tile_presets" comment="Short text of a button on the temp target tile. The button opens the list of all temp target presets. Keep it short, the button is small.">Esiasetukset</string>
+    <string name="temp_target_preset_detail" comment="One line under the name of a temp target preset. %1$s=target, %2$s=duration. Example: 4.5 · 45 min">%1$s · %2$s</string>
+    <string name="temp_target_picker_target" comment="The target in use now, also when it is a temp target. %1$s=target or target range, %2$s=glucose unit. Example: Target: 5.5 mmol/L">Tavoite: %1$s %2$s</string>
     <string name="tile_none">Ei mitään</string>
     <string name="tile_no_config">Asetuksia ei ole saatavilla</string>
     <string name="wear_control_not_enabled">Kellon ohjaus ei käytössä</string>
@@ -323,7 +321,11 @@
     <string name="quick_wizard_tile_insulin" comment="QuickWizard tile sub-label, fixed insulin amount. %1$.2f=units. Example: 1.50 U">%1$.2f U</string>
     <string name="wizard_confirmation_sent">Lähetetty</string>
     <string name="contacting_master">Yhdistetään masteriin…</string>
+    <string name="waiting_for_phone">Odotetaan puhelinta…</string>
     <string name="contacting_master_unknown">Tila tuntematon — tarkista puhelin</string>
+    <string name="phone_no_answer">Puhelin ei vastannut. Mitään ei tehty. Tarkista yhteys puhelimeen.</string>
+    <string name="phone_send_failed_request">Ei yhteyttä puhelimeen. Mitään ei tehty.</string>
+    <string name="phone_send_failed_confirm">Ei lähetetty puhelimeen. Tarkista puhelin ennen kuin yrität uudelleen.</string>
     <string name="tile_settings">Ruutujen asetukset</string>
     <string name="loop_status_error">Tilan lataus epäonnistui</string>
     <string name="loop_status_duration_until" comment="%1$s=formatted duration e.g. 2 h 5 min, %2$s=end time. Example: 2 h 5 min (14:35)">%1$s (%2$s)</string>

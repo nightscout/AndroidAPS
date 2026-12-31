@@ -4,6 +4,8 @@ import android.os.Build
 import app.aaps.BuildConfig
 import app.aaps.R
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOption
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.interfaces.maintenance.FileListProvider
@@ -32,7 +34,8 @@ import kotlinx.coroutines.flow.update
 @Inject
 class ConfigImpl(
     private val fileListProvider: () -> FileListProvider,
-    private val externalOptionsOverride: ExternalOptionsOverride
+    private val externalOptionsOverride: ExternalOptionsOverride,
+    private val optionCatalogues: Set<ExternalOptionCatalogue>
 ) : Config {
 
     override val SUPPORTED_NS_VERSION = 150009 // 15.0.9
@@ -113,13 +116,15 @@ class ConfigImpl(
     override fun isEngineeringModeOrRelease(): Boolean = if (!APS) true else isEngineeringMode() || !isDev()
     override fun isEngineeringMode(): Boolean = isEnabled(ExternalOptions.ENGINEERING_MODE)
     override fun isDev(): Boolean = (VERSION.contains("-") || VERSION.matches(Regex(".*[a-zA-Z]+.*"))) && !VERSION.contains("-beta") && !VERSION.contains("-rc")
+    override val externalOptions: List<ExternalOption> by lazy { optionCatalogues.flatMap { it.options() } }
+
     // The override is read first and never cached. The instrumented tests change which options they
     // want between tests, so a cached answer from the first one would stick for the whole run. The file
     // lookup below stays cached - that really is fixed for the life of the process.
-    override fun isEnabled(option: ExternalOptions): Boolean =
+    override fun isEnabled(option: ExternalOption): Boolean =
         option in externalOptionsOverride.enabled() || option.filename in markerFiles()
 
-    override fun useOnce(option: ExternalOptions): Boolean {
+    override fun useOnce(option: ExternalOption): Boolean {
         if (option in externalOptionsOverride.enabled()) return true
         val file = fileListProvider().ensureExtraDirExists()?.findFile(option.filename) ?: return false
         // isEnabled reads the names kept since app start: it must not keep saying yes once the file is gone.

@@ -11,7 +11,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -33,6 +32,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewStateBuilder
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.compose.pump.tickerFlow
+import app.aaps.pump.medtrum.MedtrumLogSource
 import app.aaps.pump.medtrum.MedtrumPlugin
 import app.aaps.pump.medtrum.MedtrumPump
 import app.aaps.pump.medtrum.R
@@ -114,7 +114,7 @@ class MedtrumOverviewViewModel(
         val pumpState = values[1] as MedtrumPumpState
         val basalType = values[2] as BasalType
         val tempBasalRate = values[3] as Double
-        val reservoir = values[4] as Double
+        val reservoir = values[4] as Double?
         val batteryVoltage = values[5] as Double
         val bolusDelivered = values[6] as Double
         val lastBolusTime = values[7] as Long?
@@ -165,7 +165,7 @@ class MedtrumOverviewViewModel(
 
     fun performUnpair() {
         aapsLogger.debug(LTag.PUMP, "performUnpair")
-        uel.log(Action.CLEAR_PAIRING_KEYS, Sources.Medtrum)
+        uel.log(Action.CLEAR_PAIRING_KEYS, MedtrumLogSource)
         medtrumPlugin.getService()?.disconnect("Unpair")
         preferences.put(MedtrumStringNonKey.SnInput, "0")
         medtrumPump.patchPrimed = false
@@ -200,7 +200,7 @@ class MedtrumOverviewViewModel(
         tempBasalRate: Double?,
         tempBasalStartTime: Long,
         tempBasalDuration: Int,
-        reservoir: Double,
+        reservoir: Double?,
         batteryVoltage: Double,
         bolusDelivered: Double,
         lastBolusTime: Long?,
@@ -243,7 +243,7 @@ class MedtrumOverviewViewModel(
         val batteryText = if (batteryVoltage > 0.0) String.format(Locale.getDefault(), "%.2f V", batteryVoltage) else null
 
         // Reservoir
-        val reservoirText = if (reservoir > 0.0) ch.insulinAmountString(PumpInsulin(reservoir)) else null
+        val reservoirText = if (reservoir != null && reservoir > 0.0) ch.insulinAmountString(PumpInsulin(reservoir)) else null
 
         // Common rows from builder
         val commonRows = stateBuilder.buildCommonRows(

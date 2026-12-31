@@ -21,6 +21,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.SoftwareVersion
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.bledriver.pod.response.AlarmStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
@@ -116,6 +117,11 @@ class OmnipodDashPodStateManagerImpl(
                 throw IllegalStateException("Trying to set Bluetooth Address to $bluetoothAddress, but it is already set to ${podState.bluetoothAddress}")
             }
         }
+
+    override fun replaceBluetoothAddress(address: String) {
+        podState.bluetoothAddress = address
+        store()
+    }
 
     override var connectionAttempts: Int
         get() = lock.withLock { podState.connectionAttempts }
@@ -400,6 +406,13 @@ class OmnipodDashPodStateManagerImpl(
         // Correction triggers when: -0.10U < drift <= -0.025U and no zero-TBR (unless recent bolus)
         return true
     }
+
+    override var deliveryStoppedAt: Long?
+        get() = podState.deliveryStoppedAt
+        set(value) {
+            podState.deliveryStoppedAt = value
+            store()
+        }
 
     override var lastBasalCorrectionTime: Long?
         get() = podState.lastBasalCorrectionTime
@@ -842,9 +855,10 @@ class OmnipodDashPodStateManagerImpl(
         lock.withLock {
             // A pod with a fault gives no insulin any more. After AAPS has stored the fault, the basal that the pod should
             // give does not grow. Else the basal drift shows a shortfall that grows with the profile basal for as long as
-            // the pod stays connected. The answer that reports the fault still adds the basal up to that answer, as AAPS
-            // also counts the basal until it sees the fault: in updatePodState, podState.podStatus is then still the one
-            // of the answer before. No basal correction is given on such a pod (needsBasalCorrection).
+            // the pod stays connected. The answer that reports the fault still adds the basal up to that answer: in
+            // updatePodState, podState.podStatus is then still the one of the answer before. So the drift can show basal
+            // that the pod did not give after its fault. It is only shown: no basal correction is given on such a pod
+            // (needsBasalCorrection), and the "no delivery" record of AAPS starts at the fault (deliveryStoppedAt).
             if (isPodKaput) return
             val start = podState.basalExpectedUpdatedAt ?: podState.lastUpdatedSystem
             val end = maxOf(start, now)
@@ -952,7 +966,11 @@ class OmnipodDashPodStateManagerImpl(
 
     override fun updateFromAlarmStatusResponse(response: AlarmStatusResponse) {
         logger.info(LTag.PUMPCOMM, "Received AlarmStatusResponse: $response")
-        
+
+        // Before the update, which changes the time of the last answer. Only the first answer with the fault counts.
+        if (!podState.alarmType.isFault()) {
+            podState.deliveryStoppedAt = response.deliveryStoppedAt(podState.lastUpdatedSystem, nowMillis())
+        }
         logBasalTracking {
             updatePodState(
                 response.deliveryStatus,
@@ -965,8 +983,9 @@ class OmnipodDashPodStateManagerImpl(
                 response.bolusPulsesRemaining
             )
             // A faulted pod answers every later command with this same fault response, so only latch the
-            // first one: its VV byte snapshot is the one a real PDM captures, later ones drift.
-            if (podState.alarmType == null) {
+            // first one: its VV byte snapshot is the one a real PDM captures, later ones drift. An alarm status with no
+            // fault in it does not count as the first one.
+            if (!podState.alarmType.isFault()) {
                 podState.alarmType = response.alarmType
                 podState.pdmRef = response.pdmRef
             }
@@ -1094,6 +1113,7 @@ class OmnipodDashPodStateManagerImpl(
         @Serializable(with = AlertSetOrNull::class) var activeAlerts: Set<AlertType>? = null,
         var alarmType: AlarmType? = null,
         var pdmRef: String? = null,
+        var deliveryStoppedAt: Long? = null,
 
         @Serializable(with = BasalProgramOrNull::class) var basalProgram: BasalProgram? = null,
         @Serializable(with = TempBasalOrNull::class) var tempBasal: OmnipodDashPodStateManager.TempBasal? = null,

@@ -1,5 +1,8 @@
 package app.aaps.ui.search
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -64,6 +67,9 @@ class SearchViewModel(
 
     private val _uiState = MutableStateFlow(SearchUiState(history = loadHistory()))
     val uiState: StateFlow<SearchUiState> = _uiState
+
+    /** The text of the search field. The screen writes what the user types into it and reports it to [onQueryChanged]. */
+    val queryField = TextFieldState()
 
     private val _searchQuery = MutableStateFlow("")
 
@@ -195,6 +201,7 @@ class SearchViewModel(
         // Rebuild on open so element visibility (pairing, pump type, advanced filtering …) is fresh for
         // this search session — cheap (lazy rebuild on the next query) and closes the prior never-invalidated gap.
         searchIndexBuilder.invalidateIndex()
+        queryField.clearText()
         _uiState.update { it.copy(isSearchActive = true, query = "", results = emptyList(), wikiResults = emptyList()) }
         _searchQuery.value = ""
     }
@@ -203,12 +210,19 @@ class SearchViewModel(
      * Called when search mode is deactivated (back pressed or close tapped).
      */
     fun onSearchModeDeactivated() {
+        queryField.clearText()
         _uiState.update { it.copy(isSearchActive = false, query = "", results = emptyList(), wikiResults = emptyList()) }
         _searchQuery.value = ""
     }
 
+    /** Called when a recent search is tapped: shows its text in the field and searches for it. */
+    fun onHistorySelected(query: String) {
+        queryField.setTextAndPlaceCursorAtEnd(query)
+        onQueryChanged(query)
+    }
+
     /**
-     * Called when user types in the search field.
+     * Called when the text of the search field has changed. It never writes into the field: the user may be typing on.
      */
     fun onQueryChanged(query: String) {
         _uiState.update { it.copy(query = query) }
@@ -219,6 +233,7 @@ class SearchViewModel(
      * Clears the current search query but keeps search mode active.
      */
     fun clearQuery() {
+        queryField.clearText()
         _uiState.update { it.copy(query = "", results = emptyList(), wikiResults = emptyList()) }
         _searchQuery.value = ""
     }

@@ -52,6 +52,10 @@ import platform.CoreBluetooth.CBCharacteristicPropertyWrite
 import platform.CoreBluetooth.CBCharacteristicPropertyWriteWithoutResponse
 import platform.CoreBluetooth.CBCharacteristicWriteWithResponse
 import platform.CoreBluetooth.CBCharacteristicWriteWithoutResponse
+import platform.CoreBluetooth.CBErrorConnectionTimeout
+import platform.CoreBluetooth.CBErrorDomain
+import platform.CoreBluetooth.CBErrorNotConnected
+import platform.CoreBluetooth.CBErrorPeripheralDisconnected
 import platform.CoreBluetooth.CBManagerState
 import platform.CoreBluetooth.CBManagerStatePoweredOff
 import platform.CoreBluetooth.CBManagerStatePoweredOn
@@ -169,7 +173,7 @@ class IosBleCentral(
     override suspend fun connect(device: DeviceId, options: ConnectOptions): BleResult<BleLink> {
         unavailable()?.let { return BleResult.Failed(it) }
         val peripheral = peripheralOf(device)
-            ?: return BleResult.Failed(BleFailure(BleFailure.Kind.NOT_SUPPORTED, message = "iOS does not know ${device.value}: scan for it first"))
+            ?: return BleResult.Failed(BleFailure(BleFailure.Kind.UNKNOWN_DEVICE, message = "iOS does not know ${device.value}: scan for it first"))
         // A delegate call names only the peripheral. The end of the last link must come first, or it reaches this one.
         val key = peripheral.identifier.UUIDString
         withTimeoutOrNull(OLD_LINK_WAIT) { connections.first { key !in it } }
@@ -310,7 +314,7 @@ class IosBleCentral(
             val link = link
             if (link != null) link.lost(failure)
             else {
-                val early = failure.copy(kind = if (failure.kind == BleFailure.Kind.BLUETOOTH_OFF) failure.kind else BleFailure.Kind.REFUSED)
+                val early = connectFailureOf(failure)
                 lostBeforeTheLink = early
                 connected.complete(early)
                 discovered.complete(early)
@@ -319,7 +323,7 @@ class IosBleCentral(
 
         fun didDiscoverServices(error: NSError?) {
             if (error != null) {
-                discovered.complete(failureOf(error))
+                discovered.complete(failureOf(error)?.let(::connectFailureOf))
                 return
             }
             val services = peripheral.services.orEmpty().filterIsInstance<CBService>()
@@ -329,7 +333,7 @@ class IosBleCentral(
         }
 
         fun didDiscoverCharacteristics(error: NSError?) {
-            if (error != null) discovered.complete(failureOf(error))
+            if (error != null) discovered.complete(failureOf(error)?.let(::connectFailureOf))
             else if (--servicesLeft == 0) discovered.complete(null)
         }
 
@@ -477,7 +481,27 @@ private fun idOf(characteristic: CBCharacteristic): CharacteristicId? {
     return CharacteristicId(service.UUID.toBleUuid(), characteristic.UUID.toBleUuid())
 }
 
-private fun failureOf(error: NSError?): BleFailure? = error?.let { BleFailure(BleFailure.Kind.REFUSED, it.code.toInt(), it.localizedDescription) }
+/**
+ * What an error of CoreBluetooth means for the operation it ends, null with no error.
+ *
+ * The numbers of the two error domains overlap: 7 is "the device disconnected" in `CBErrorDomain` and "invalid offset",
+ * an answer of the device, in `CBATTErrorDomain`. So the domain decides, and it is in the message for the log. A lost
+ * link is [BleFailure.Kind.NO_LINK]: as REFUSED, a driver could take it for a device that no longer knows its pairing.
+ */
+internal fun failureOf(error: NSError?): BleFailure? = error?.let {
+    val lostLink = it.domain == CBErrorDomain && it.code in LOST_LINK_CODES
+    BleFailure(if (lostLink) BleFailure.Kind.NO_LINK else BleFailure.Kind.REFUSED, it.code.toInt(), "${it.domain} ${it.localizedDescription}")
+}
+
+/**
+ * [failure] as the result of a connect. No link was there yet to lose, so a connect that ends early is
+ * [BleFailure.Kind.REFUSED], also when it ends in the discovery. Only "Bluetooth is off" keeps its own kind.
+ */
+internal fun connectFailureOf(failure: BleFailure): BleFailure =
+    if (failure.kind == BleFailure.Kind.BLUETOOTH_OFF) failure else failure.copy(kind = BleFailure.Kind.REFUSED)
+
+/** The codes of `CBErrorDomain` that say the link is gone. */
+private val LOST_LINK_CODES = setOf(CBErrorNotConnected, CBErrorConnectionTimeout, CBErrorPeripheralDisconnected)
 
 /** CoreBluetooth wants its calls on the queue it calls back on: the main queue here. */
 private fun onMain(block: () -> Unit) {

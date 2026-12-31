@@ -18,6 +18,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.time.TimeMark
 
 /**
  * The phone's settings store, opened once, as the first thing the app does. The counterpart of desktop's
@@ -65,6 +66,9 @@ object AndroidStorage {
 
     /** Told about a save that failed after the start. Set by `MainApp` once its logger exists. */
     @Volatile var onSaveFailure: (Throwable) -> Unit = {}
+
+    /** When the saves began to fail, or null while they work. See [EncryptedKeyValueStore.saveFailingSince]. */
+    val saveFailingSince: TimeMark? get() = (opened?.store as? EncryptedKeyValueStore)?.saveFailingSince
 
     /** Why the settings could not be opened, or null when they were (or have not been opened yet). */
     val failure: Exception? get() = opened?.failure

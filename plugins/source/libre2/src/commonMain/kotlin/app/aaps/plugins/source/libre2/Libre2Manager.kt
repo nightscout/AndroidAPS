@@ -2,7 +2,6 @@ package app.aaps.plugins.source.libre2
 
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
@@ -831,7 +830,7 @@ class Libre2Manager(
                     noise = null, sourceSensor = SourceSensor.LIBRE_2
                 )
             }
-            persistenceLayer.insertCgmSourceData(Sources.BG, values, emptyList(), insertion)
+            persistenceLayer.insertCgmSourceData(Libre2LogSource, values, emptyList(), insertion)
             // Only now: after a failed write the next value takes over, with the sensor change.
             if (decision is Libre2StoringSensor.Decision.Switch) {
                 Libre2Log.i("$SESSION: [${maskSerial(sensor.serial)}] now stores the values, before [${maskSerial(decision.previous)}]")

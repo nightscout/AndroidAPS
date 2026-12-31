@@ -43,7 +43,6 @@ import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.SelectableListToolbar
 import app.aaps.core.ui.compose.ToolbarConfig
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
-import app.aaps.core.ui.compose.icons.IcPluginEversense
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.rememberSafeUriHandler
 import app.aaps.core.ui.compose.navigation.LocalPluginNavigationRequest

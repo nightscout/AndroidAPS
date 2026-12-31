@@ -1,6 +1,5 @@
 package app.aaps.wear.interaction.actions
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.toArgb
@@ -12,7 +11,6 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.RunningModeList.AvailableRunningMode.RunningMode
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
 import app.aaps.wear.R
-import app.aaps.wear.comm.DataLayerListenerServiceWear
 import app.aaps.wear.data.ComplicationDataRepository
 import app.aaps.wear.interaction.utils.MenuListActivity
 import app.aaps.wear.tile.Action
@@ -33,6 +31,9 @@ import kotlinx.coroutines.launch
  *
  * Works standalone: on open it shows the SP-cached list, asks the phone for a fresh
  * [EventData.RunningModeList] and refreshes the rows when the answer arrives.
+ *
+ * After a choice the picker closes when the complication opened it, and stays when the menu opened
+ * it (see `finishAfterChoice`).
  */
 class RunningModePickerActivity : MenuListActivity() {
 
@@ -47,6 +48,7 @@ class RunningModePickerActivity : MenuListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTitle(R.string.label_running_mode_title)
         super.onCreate(savedInstanceState)
+        if (closedWhileWearControlIsOff()) return
         // Refresh the rows when a fresh list arrives. Built from the event payload directly -
         // reading SP here could race with DataHandlerWear's SP write for the same event.
         // lifecycleScope is Main and dies with the activity.
@@ -118,11 +120,14 @@ class RunningModePickerActivity : MenuListActivity() {
 
     override fun doAction(position: String) {
         val row = rows.firstOrNull { it.label == position } ?: return
-        val intent = Intent(this, Class.forName(row.action.activityClass))
-        row.action.action?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_ACTION, it.serialize()) }
-        row.action.message?.let { intent.putExtra(DataLayerListenerServiceWear.KEY_MESSAGE, it) }
-        startActivity(intent)
-        finish()
+        open(row.action)
+        finishAfterChoice()
+    }
+
+    /** Back on the picker after a choice: the modes the wearer can choose now, and the mode in use. */
+    override fun onShownAgain() {
+        rxBus.send(EventWearToMobile(EventData.RunningModeRequest(System.currentTimeMillis())))
+        updateSubtitle()
     }
 
     /** Same colors as the tile icons (suspend icon is red; LoopSuspendedColor yellow is only for text). */

@@ -1,6 +1,5 @@
 package app.aaps.pump.carelevo.coordinator
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.BolusProgressState
@@ -11,6 +10,7 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
 import app.aaps.pump.carelevo.ble.commands.BolusCancelCommand
 import app.aaps.pump.carelevo.ble.commands.BolusCancelResponse
@@ -319,7 +319,7 @@ internal class CarelevoBolusCoordinatorTest {
         assertThat(result.success).isTrue()
         val rate = argumentCaptor<PumpRate>()
         verifyBlocking(pumpSync) {
-            syncExtendedBolusWithPumpId(eq(start), rate.capture(), eq(159_464L), eq(false), eq(start), eq(PumpType.CAREMEDI_CARELEVO), eq(serial))
+            syncExtendedBolusWithPumpId(eq(start), rate.capture(), eq(159_464L), eq(false), eq(start), eq(CarelevoPumpModel), eq(serial))
         }
         assertThat(rate.firstValue.cU).isEqualTo(0.2)
         verifyBlocking(pumpSync, never()) { syncStopExtendedBolusWithPumpId(any(), any(), any(), any()) }
@@ -353,7 +353,7 @@ internal class CarelevoBolusCoordinatorTest {
 
         verify(startExtendBolusInfusionUseCase).persistExtendBolusStarted(eq(1.0), any(), eq(30), eq(1_000_000L))
         verifyBlocking(pumpSync) {
-            syncExtendedBolusWithPumpId(eq(1_000_000L), any(), any(), eq(false), eq(1_000_000L), eq(PumpType.CAREMEDI_CARELEVO), eq(serial))
+            syncExtendedBolusWithPumpId(eq(1_000_000L), any(), any(), eq(false), eq(1_000_000L), eq(CarelevoPumpModel), eq(serial))
         }
     }
 

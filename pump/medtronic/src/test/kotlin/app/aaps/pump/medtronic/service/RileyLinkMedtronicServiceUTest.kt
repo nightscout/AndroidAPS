@@ -1,6 +1,5 @@
 package app.aaps.pump.medtronic.service
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.PumpSync
@@ -17,6 +16,7 @@ import app.aaps.pump.common.hw.rileylink.service.tasks.ResetRileyLinkConfigurati
 import app.aaps.pump.common.hw.rileylink.service.tasks.ServiceTaskExecutor
 import app.aaps.pump.common.hw.rileylink.service.tasks.WakeAndTuneTask
 import app.aaps.pump.common.sync.PumpSyncStorage
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.MedtronicPumpPlugin
 import app.aaps.pump.medtronic.R
 import app.aaps.pump.medtronic.comm.MedtronicCommunicationManager
@@ -111,7 +111,7 @@ class RileyLinkMedtronicServiceUTest : TestBaseWithProfile() {
         assertThat(result).isTrue()
         assertThat(medtronicPumpStatus.errorDescription).isEqualTo("-")
         assertThat(medtronicPumpStatus.serialNumber).isEqualTo("123456")
-        assertThat(medtronicPumpStatus.pumpType).isEqualTo(PumpType.MEDTRONIC_522_722)
+        assertThat(medtronicPumpStatus.pumpType).isEqualTo(MedtronicPumpModel.MEDTRONIC_522_722)
         assertThat(medtronicPumpStatus.medtronicDeviceType).isEqualTo(MedtronicDeviceType.Medtronic_522)
         assertThat(medtronicPumpStatus.maxBolus).isEqualTo(10.0)
         assertThat(medtronicPumpStatus.maxBasal).isEqualTo(5.0)
@@ -141,7 +141,7 @@ class RileyLinkMedtronicServiceUTest : TestBaseWithProfile() {
         service.verifyConfiguration(forceRileyLinkAddressRenewal = false)
         service.verifyConfiguration(forceRileyLinkAddressRenewal = false)
 
-        assertThat(plugin.pumpDescription.pumpType).isEqualTo(PumpType.MEDTRONIC_523_723_REVEL)
+        assertThat(plugin.pumpDescription.pumpType).isEqualTo(MedtronicPumpModel.MEDTRONIC_523_723_REVEL)
         assertThat(plugin.pumpDescription.maxTempAbsolute).isEqualTo(5.0)
     }
 
@@ -270,16 +270,16 @@ class RileyLinkMedtronicServiceUTest : TestBaseWithProfile() {
         setupValidConfiguration()
 
         val pumpTypes = listOf(
-            "512" to PumpType.MEDTRONIC_512_712,
-            "712" to PumpType.MEDTRONIC_512_712,
-            "515" to PumpType.MEDTRONIC_515_715,
-            "715" to PumpType.MEDTRONIC_515_715,
-            "522" to PumpType.MEDTRONIC_522_722,
-            "722" to PumpType.MEDTRONIC_522_722,
-            "523" to PumpType.MEDTRONIC_523_723_REVEL,
-            "723" to PumpType.MEDTRONIC_523_723_REVEL,
-            "554" to PumpType.MEDTRONIC_554_754_VEO,
-            "754" to PumpType.MEDTRONIC_554_754_VEO
+            "512" to MedtronicPumpModel.MEDTRONIC_512_712,
+            "712" to MedtronicPumpModel.MEDTRONIC_512_712,
+            "515" to MedtronicPumpModel.MEDTRONIC_515_715,
+            "715" to MedtronicPumpModel.MEDTRONIC_515_715,
+            "522" to MedtronicPumpModel.MEDTRONIC_522_722,
+            "722" to MedtronicPumpModel.MEDTRONIC_522_722,
+            "523" to MedtronicPumpModel.MEDTRONIC_523_723_REVEL,
+            "723" to MedtronicPumpModel.MEDTRONIC_523_723_REVEL,
+            "554" to MedtronicPumpModel.MEDTRONIC_554_754_VEO,
+            "754" to MedtronicPumpModel.MEDTRONIC_554_754_VEO
         )
 
         for ((pumpTypeCode, expectedPumpType) in pumpTypes) {
@@ -386,7 +386,7 @@ class RileyLinkMedtronicServiceUTest : TestBaseWithProfile() {
         val result = service.verifyConfiguration(forceRileyLinkAddressRenewal = false)
 
         assertThat(result).isTrue()
-        assertThat(medtronicPumpStatus.pumpType).isEqualTo(PumpType.MEDTRONIC_522_722)
+        assertThat(medtronicPumpStatus.pumpType).isEqualTo(MedtronicPumpModel.MEDTRONIC_522_722)
     }
 
     @Test

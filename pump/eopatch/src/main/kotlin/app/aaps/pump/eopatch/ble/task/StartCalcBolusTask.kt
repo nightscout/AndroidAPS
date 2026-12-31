@@ -14,9 +14,9 @@ import io.reactivex.rxjava3.functions.Function
 
 @SingleIn(AppScope::class)
 @Inject
-class StartCalcBolusTask() : BolusTask(TaskFunc.START_CALC_BOLUS) {
-
-    @Inject lateinit var nowBolusStart: BolusStart
+class StartCalcBolusTask(
+    private val nowBolusStart: BolusStart
+) : BolusTask(TaskFunc.START_CALC_BOLUS) {
 
     fun start(detailedBolusInfo: DetailedBolusInfo): Single<out BolusResponse> {
         return isReady().concatMapSingle(Function { startBolusImpl(detailedBolusInfo.insulin.toFloat()) })

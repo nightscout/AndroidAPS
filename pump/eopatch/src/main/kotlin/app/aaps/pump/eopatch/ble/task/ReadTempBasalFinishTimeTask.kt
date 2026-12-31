@@ -14,10 +14,10 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class ReadTempBasalFinishTimeTask() : TaskBase(TaskFunc.READ_TEMP_BASAL_FINISH_TIME) {
-
-    @Inject lateinit var tempBasalFinishTimeGet: TempBasalFinishTimeGet
-    @Inject lateinit var tempBasalManager: TempBasalManager
+class ReadTempBasalFinishTimeTask(
+    private val tempBasalFinishTimeGet: TempBasalFinishTimeGet,
+    private val tempBasalManager: TempBasalManager
+) : TaskBase(TaskFunc.READ_TEMP_BASAL_FINISH_TIME) {
 
     fun read(): Single<TempBasalFinishTimeResponse> {
         return isReady()

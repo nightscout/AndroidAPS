@@ -5,13 +5,13 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.DosingEffect
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -33,7 +33,6 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
-import app.aaps.core.ui.compose.icons.IcPluginEversense
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.eversense.alerts.EversenseAlertKind
 import app.aaps.plugins.eversense.callbacks.EversenseWatcher
@@ -55,6 +54,7 @@ import app.aaps.plugins.eversense.pairing.EversensePairing
 import app.aaps.plugins.eversense.storage.EversenseStore
 import app.aaps.plugins.eversense.storage.edit
 import app.aaps.plugins.eversense.ui.EversenseComposeContent
+import app.aaps.plugins.eversense.ui.IcPluginEversense
 import app.aaps.plugins.eversense.util.DmsHttpClient
 import app.aaps.plugins.eversense.util.EversenseHttpE3Util
 import app.aaps.plugins.eversense.util.StorageKeys
@@ -91,6 +91,9 @@ import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
+/** The name of this source in the user log. */
+internal val EversenseLogSource = DriverLogSource("Eversense")
+
 // Registered as a BG source in EversenseRegistration, which each platform with the Eversense driver includes
 @SingleIn(AppScope::class)
 @Inject
@@ -119,6 +122,8 @@ class EversensePlugin(
     ownPreferences = EversenseBooleanKey.entries + EversenseRuntimeKey.entries + UploadNow,
     aapsLogger, rh, preferences, config, notificationManager
 ), CgmDriver, EversenseWatcher {
+
+    override val logSources: List<LogSource> = listOf(EversenseLogSource)
 
     private val eversense get() = eversenseProvider()
 
@@ -192,7 +197,7 @@ class EversensePlugin(
 
     /** The upload signs in to the Eversense cloud: an E3 used without a login queues nothing. */
     /** An emulated transmitter (the `emulate_eversense` option file): its readings must never reach a real account */
-    private val emulated = config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)
+    private val emulated = config.isEnabled(EversenseOptions.EMULATE_EVERSENSE)
 
     private fun cloudUploadEnabled() = !emulated && preferences.get(EversenseBooleanKey.EversenseCloudUploadEnabled) && pairing.account.value != null
 
@@ -349,7 +354,7 @@ class EversensePlugin(
         // A BG check at the time of sending, as a source that reports its calibrations stores them: it shows on the
         // graph and in the treatments, and syncs to Nightscout. Before, only the user entry log had it.
         persistenceLayer.insertCgmSourceData(
-            Sources.Eversense, emptyList(), listOf(PersistenceLayer.Calibration(dateUtil.now(), value.toDouble(), GlucoseUnit.MGDL)), null
+            EversenseLogSource, emptyList(), listOf(PersistenceLayer.Calibration(dateUtil.now(), value.toDouble(), GlucoseUnit.MGDL)), null
         )
         eversense.triggerFullSync(force = true)
         // Drives the home-screen "Calibration in progress" countdown banner.
@@ -421,7 +426,7 @@ class EversensePlugin(
         // E365 is unaffected and retains the original sync behavior.
         if (state.insertionDate > 0 && eversense.is365()) {
             running.scope.launch {
-                persistenceLayer.insertCgmSourceData(Sources.Eversense, emptyList(), emptyList(), state.insertionDate)
+                persistenceLayer.insertCgmSourceData(EversenseLogSource, emptyList(), emptyList(), state.insertionDate)
                 aapsLogger.debug(LTag.BGSOURCE) { "Updated SENSOR_CHANGE event to insertionDate: ${state.insertionDate}" }
             }
         }
@@ -636,7 +641,7 @@ class EversensePlugin(
             // As in onStateChanged: only a 365 gives a stable insertion time. Each new E3 value would add a sensor change.
             val insertionDate = state.insertionDate.takeIf { it > 0 && type == EversenseType.EVERSENSE_365 }
             if (glucoseValues.isNotEmpty()) {
-                val result = persistenceLayer.insertCgmSourceData(Sources.Eversense, glucoseValues, emptyList(), insertionDate)
+                val result = persistenceLayer.insertCgmSourceData(EversenseLogSource, glucoseValues, emptyList(), insertionDate)
                 aapsLogger.debug(LTag.BGSOURCE) { "CGM insert complete — inserted: ${result.inserted}, updated: ${result.updated}" }
             }
 

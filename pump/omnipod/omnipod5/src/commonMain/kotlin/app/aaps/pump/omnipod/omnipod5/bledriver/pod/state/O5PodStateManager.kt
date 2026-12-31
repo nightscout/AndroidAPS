@@ -290,6 +290,14 @@ interface O5PodStateManager {
     /** Pod-clock minutes-since-activation timestamp of when the alarm occurred (not a
      *  wall-clock time - the pod has no wall clock of its own). */
     val alarmTime: Short?
+
+    /**
+     * When a pod with a fault stopped its delivery, on the phone clock, see
+     * [app.aaps.pump.omnipod.common.bledriver.pod.state.deliveryStoppedAt]. It is set once, by the answer that reports the
+     * fault. It is null again when AAPS has the "no delivery" record: a record that is written again later, for example
+     * after another pump was used, must not start in the past.
+     */
+    var deliveryStoppedAt: Long?
     val occlusionAlarm: Boolean?
     val podStatusWhenAlarmOccurred: PodStatus?
     val rssi: Short?

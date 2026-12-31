@@ -48,6 +48,13 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
+/**
+ * The age of a reading in whole minutes, or null while the watch has no reading. The stored reading then has the
+ * time stamp 0, and an age from it is the time from 1970.
+ */
+internal fun readingAgeMinutes(timeStamp: Long, now: Long): Long? =
+    if (timeStamp == 0L) null else (now - timeStamp) / 60_000
+
 class BgGraphTileService : TileService() {
 
     @Inject lateinit var complicationDataRepository: ComplicationDataRepository
@@ -83,7 +90,11 @@ class BgGraphTileService : TileService() {
                 .collect { data ->
                     renderAndCache(data)
                     resourceVersion.set(System.currentTimeMillis())
-                    getUpdater(this@BgGraphTileService)
+                    // The app's context, not this service: the updater binds to the system with the context
+                    // it gets. Bound through the service, the binding went when the system ended the service
+                    // just after the request. The updater then unbound a binding that was gone, and the
+                    // "Service not registered" it threw ended the whole wear app.
+                    getUpdater(applicationContext)
                         .requestUpdate(BgGraphTileService::class.java)
                 }
         }
@@ -222,8 +233,7 @@ class BgGraphTileService : TileService() {
         val bgData = data.bgData
         val statusData = data.statusData
         val now = System.currentTimeMillis()
-        val ageMs = now - bgData.timeStamp
-        val ageMin = ageMs / 60_000
+        val ageMin = readingAgeMinutes(bgData.timeStamp, now)
         val hourUnit = getString(R.string.hour_short)
         val minUnit = getString(R.string.minute_short)
         val insulinUnit = getString(R.string.insulin_unit_short)
@@ -245,9 +255,10 @@ class BgGraphTileService : TileService() {
             else -> android.graphics.Color.rgb(0, 255, 0)
         }
         val ageArgb = when {
-            ageMs / 60_000 < 4  -> android.graphics.Color.rgb(0, 255, 0)
-            ageMs / 60_000 < 10 -> android.graphics.Color.rgb(255, 152, 0)
-            else                -> android.graphics.Color.rgb(255, 0, 0)
+            ageMin == null -> android.graphics.Color.rgb(170, 170, 170)
+            ageMin < 4     -> android.graphics.Color.rgb(0, 255, 0)
+            ageMin < 10    -> android.graphics.Color.rgb(255, 152, 0)
+            else           -> android.graphics.Color.rgb(255, 0, 0)
         }
         val secondaryArgb = android.graphics.Color.rgb(170, 170, 170)
         val iobArgb   = android.graphics.Color.rgb(103, 223, 232)
@@ -319,7 +330,9 @@ class BgGraphTileService : TileService() {
         canvas.drawText(bgValueText, rowStartX, bgBaseY, bgPaint)
         canvas.drawText(arrowText, rowStartX + valueWidth, bgBaseY - (bgSizePx - arrowSizePx) * 0.3f, arrowPaint)
         canvas.drawText(bgData.delta, rowStartX + bgTextWidth + gapPx, bgBaseY - bgSizePx * 0.45f, smPaint)
-        canvas.drawText("${ageMin}$minUnit", rowStartX + bgTextWidth + gapPx, bgBaseY - bgSizePx * 0.45f + smSizePx * 1.5f, agePaint)
+        // No age while the watch has no reading
+        if (ageMin != null)
+            canvas.drawText("${ageMin}$minUnit", rowStartX + bgTextWidth + gapPx, bgBaseY - bgSizePx * 0.45f + smSizePx * 1.5f, agePaint)
 
         val statsY = bgBaseY + smSizePx * 1.2f + 4 * density + statSizePx
         val statGapPx = 8 * density

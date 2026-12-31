@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Odstraňte bezpečnostní zámek. Připojte pumpu k tělu. Stiskněte tlačítko jehly.</string>
     <string name="activating_pump">Aktivace Pacthe a nastavení počátečního bazálu. Počkejte prosím.</string>
     <string name="activating_complete">Nový patch aktivován. Zbývá %.2f jednotek.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">Patch je aktivní, ale zastavil podávání inzulínu: %1$s. Najděte příčinu, například příliš nízké nastavení maxima inzulínu. Potom na obrazovce Medtrum stiskněte „%2$s“.</string>
     <string name="can_export_settings">Můžete exportovat nastavení, abyste mohli později obnovit tuto relaci pumpy.</string>
     <string name="press_OK_to_return">Stiskněte <b>OK</b> pro návrat na hlavní obrazovku.</string>
     <string name="deactivate_sure">Opravdu chcete deaktivovat současný patch?</string>

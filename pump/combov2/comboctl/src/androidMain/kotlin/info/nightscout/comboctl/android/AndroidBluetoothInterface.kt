@@ -5,18 +5,23 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import info.nightscout.comboctl.base.BluetoothAddress
 import info.nightscout.comboctl.base.BluetoothDevice
 import info.nightscout.comboctl.base.BluetoothException
 import info.nightscout.comboctl.base.BluetoothInterface
 import info.nightscout.comboctl.base.BluetoothNotAvailableException
 import info.nightscout.comboctl.base.BluetoothNotEnabledException
+import info.nightscout.comboctl.base.DiscoveryEnd
 import info.nightscout.comboctl.base.LogLevel
 import info.nightscout.comboctl.base.Logger
 import info.nightscout.comboctl.base.toBluetoothAddress
 import java.io.IOException
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import android.bluetooth.BluetoothAdapter as SystemBluetoothAdapter
 import android.bluetooth.BluetoothDevice as SystemBluetoothDevice
 import android.bluetooth.BluetoothManager as SystemBluetoothManager
@@ -78,12 +83,11 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
     // we can only use the second instance.
     private val previouslyDiscoveredDevices = mutableMapOf<BluetoothAddress, SystemBluetoothDevice?>()
 
-    // Set to a non-null value if discovery timeouts or if it is
-    // manually stopped via stopDiscovery().
-    private var discoveryStoppedReason: BluetoothInterface.DiscoveryStoppedReason? = null
-    // Set to true once a device is found. Used in onDiscoveryFinished()
-    // to suppress a discoveryStopped callback invocation.
-    private var foundDevice = false
+    // Tells when the search ends if no pump is found. It counts from discoveryStart.
+    @Volatile private var discoveryEnd: DiscoveryEnd? = null
+    @Volatile private var discoveryStart = TimeSource.Monotonic.markNow()
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val discoveryEndCheck = Runnable { checkDiscoveryEnd() }
 
     // Invoked if discovery stops for any reason other than that
     // a device was found.
@@ -178,8 +182,6 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
         check(!discoveryStarted) { "Discovery already started" }
 
         previouslyDiscoveredDevices.clear()
-        foundDevice = false
-        discoveryStoppedReason = null
 
         // The Combo communicates over RFCOMM using the SDP Serial Port Profile.
         // We use an insecure socket, which means that it lacks an authenticated
@@ -234,7 +236,6 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
         val intentFilter = IntentFilter()
         intentFilter.addAction(SystemBluetoothDevice.ACTION_ACL_CONNECTED)
         intentFilter.addAction(SystemBluetoothDevice.ACTION_PAIRING_REQUEST)
-        intentFilter.addAction(SystemBluetoothAdapter.ACTION_DISCOVERY_FINISHED)
         intentFilter.addAction(SystemBluetoothAdapter.ACTION_SCAN_MODE_CHANGED)
 
         discoveryBroadcastReceiver = object : BroadcastReceiver() {
@@ -244,14 +245,16 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
                 when (intent.action) {
                     SystemBluetoothDevice.ACTION_ACL_CONNECTED -> onAclConnected(intent, onFoundNewPairedDevice)
                     SystemBluetoothDevice.ACTION_PAIRING_REQUEST -> onPairingRequest(intent, btPairingPin)
-                    SystemBluetoothAdapter.ACTION_DISCOVERY_FINISHED -> onDiscoveryFinished()
                     SystemBluetoothAdapter.ACTION_SCAN_MODE_CHANGED -> onScanModeChanged(intent)
                     else -> Unit
                 }
             }
         }
 
+        discoveryStart = TimeSource.Monotonic.markNow()
+        discoveryEnd = DiscoveryEnd(discoveryDuration.seconds)
         androidContext.registerReceiver(discoveryBroadcastReceiver, intentFilter)
+        mainHandler.post(discoveryEndCheck)
 
         logger(LogLevel.DEBUG) { "Starting activity for making this Android device discoverable" }
 
@@ -280,7 +283,6 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
     }
 
     override fun stopDiscovery() {
-        discoveryStoppedReason = BluetoothInterface.DiscoveryStoppedReason.MANUALLY_STOPPED
         stopDiscoveryInternal()
     }
 
@@ -331,6 +333,7 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
             androidContext.unregisterReceiver(discoveryBroadcastReceiver)
             discoveryBroadcastReceiver = null
         }
+        mainHandler.removeCallbacks(discoveryEndCheck)
 
         runIfScanPermissionGranted(androidContext) {
             @SuppressLint("MissingPermission")
@@ -411,6 +414,7 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
                 "Device with address $comboctlBtAddress discovered for the first time; " +
                         "need to \"discover\" it again to be able to announce its discovery"
             }
+            if (deviceFilterCallback(comboctlBtAddress)) discoveryEnd?.onPumpSeen()
             return
         } else {
             previouslyDiscoveredDevices[comboctlBtAddress] = null
@@ -438,7 +442,6 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
             // BluetoothInterface.startDiscovery()
             // documentation requires.
             if (deviceFilterCallback(comboctlBtAddress)) {
-                foundDevice = true
                 stopDiscoveryInternal()
                 foundNewPairedDevice(comboctlBtAddress)
             }
@@ -593,20 +596,6 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
         logger(LogLevel.INFO) { "Established Bluetooth pairing with Combo pump with address $androidBtAddressString" }
     }
 
-    private fun onDiscoveryFinished() {
-        logger(LogLevel.DEBUG) { "Discovery finished" }
-
-        // If a device was found, foundNewPairedDevice is called,
-        // which implicitly announces that discovery stopped.
-        if (!foundDevice) {
-            // discoveryStoppedReason is set to a non-NULL value only
-            // if stopDiscovery() is called. If the discovery timeout
-            // is reached, we get to this point, but the value of
-            // discoveryStoppedReason  is still null.
-            discoveryStopped(discoveryStoppedReason ?: BluetoothInterface.DiscoveryStoppedReason.DISCOVERY_TIMEOUT)
-        }
-    }
-
     private fun onScanModeChanged(intent: Intent) {
         // Only using EXTRA_SCAN_MODE here, since EXTRA_PREVIOUS_SCAN_MODE never
         // seems to be populated. See: https://stackoverflow.com/a/30935424/560774
@@ -620,22 +609,26 @@ class AndroidBluetoothInterface(private val androidContext: Context) : Bluetooth
 
         logger(LogLevel.DEBUG) { "Scan mode changed to $currentScanMode" }
 
-        // Since EXTRA_PREVIOUS_SCAN_MODE is not available, we have to use a trick
-        // to make sure we detect a discovery timeout. If there's a broadcast
-        // receiver, we must have been discoverable so far. And if the EXTRA_SCAN_MODE
-        // field indicates that we aren't discoverable right now, it follows that
-        // we used to be discoverable but no longer are.
-        if ((discoveryBroadcastReceiver != null) &&
-            (currentScanMode != SystemBluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE)
-        ) {
-            logger(LogLevel.INFO) { "We are no longer discoverable" }
-            // Only proceed if the discovery timed out. This happens if no device was
-            // found and discoveryStoppedReason wasn't set. (see stopDiscovery()
-            // for an example where discoveryStoppedReason is set prior to stopping.)
-            if (!foundDevice && (discoveryStoppedReason == null)) {
-                discoveryStoppedReason = BluetoothInterface.DiscoveryStoppedReason.DISCOVERY_TIMEOUT
-                onDiscoveryFinished()
-            }
+        // This change alone does not end the search, see DiscoveryEnd.
+        discoveryEnd?.onScanMode(
+            discoverable = currentScanMode == SystemBluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE,
+            now = discoveryStart.elapsedNow()
+        )
+        checkDiscoveryEnd()
+    }
+
+    // Runs on the main thread, as the broadcast receiver does.
+    private fun checkDiscoveryEnd() {
+        mainHandler.removeCallbacks(discoveryEndCheck)
+        // The search is over already: the pump was found, or the user has stopped it.
+        if (discoveryBroadcastReceiver == null) return
+        val rest = (discoveryEnd ?: return).endsAt - discoveryStart.elapsedNow()
+        if (rest.isPositive()) {
+            mainHandler.postDelayed(discoveryEndCheck, rest.inWholeMilliseconds + 1)
+        } else {
+            logger(LogLevel.INFO) { "No pump found, the search is over" }
+            discoveryEnd = null
+            discoveryStopped(BluetoothInterface.DiscoveryStoppedReason.DISCOVERY_TIMEOUT)
         }
     }
 }

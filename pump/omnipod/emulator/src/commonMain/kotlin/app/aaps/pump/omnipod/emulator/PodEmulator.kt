@@ -79,14 +79,8 @@ class PodEmulator(
      * fault from then on. A low reservoir is only an alert bit in the status. A pod reports no battery, and it cannot be
      * "stopped too long" without the controller.
      *
-     * The fault answer was compared with that of a real Dash pod which stopped at its 80 hours (firmware 4.10.0,
-     * 2026-12-12, in `RealDashPodResponseTest`): for the same state, the first 21 bytes are the same. NOT AS A REAL POD,
-     * the last three bytes: the real pod had 00 in byte 21 and 09 22 in bytes 22 and 23; here byte 21 repeats the pod
-     * status at the alarm and the last two are 0. The same holds for the fault answer of a real Dash pod with an empty
-     * reservoir (firmware 4.10.0, 2026-12-24, in the same test); there the last two bytes changed from one answer to
-     * the next. UNVERIFIED: the bytes of a blockage, and every fault answer of an Omnipod 5 pod.
-     *
-     * A Dash pod also raises the empty reservoir by itself: see [give].
+     * See [alarmStatus] for the bytes of the fault answer. The pod also raises the low reservoir and the empty reservoir by
+     * itself: see [fireLowReservoirAt] and [give].
      */
     fun raise(alarm: EmulatedAlarm): Boolean = lock.withLock {
         settle()
@@ -102,13 +96,18 @@ class PodEmulator(
             EmulatedAlarm.LOW_RESERVOIR   -> {
                 state.activeAlerts = state.activeAlerts or ALERT_LOW_RESERVOIR
                 state.alertMinutes[ALERT_LOW_RESERVOIR_SLOT] = minutesSince(now())
+                // The same alert does not come a second time from the reservoir.
+                state.lowReservoirPulses = null
             }
             else                          -> return@withLock false
         }
         true
     }
 
-    /** UNVERIFIED: that a blockage during a bolus is reported as the fault "occluded", with the bolus cut at that pulse. */
+    /**
+     * A blockage during a bolus: the fault "occluded", with the pulses that were not given. As in a public fault report of a
+     * real Dash pod (firmware 4.10.0, LoopKit/Loop#1932): fault 0x14, 7 bolus pulses left. UNVERIFIED for an Omnipod 5 pod.
+     */
     fun stopNextBolusAt(units: Double): Boolean = lock.withLock {
         nextBolusFaultAtPulses = (units / PULSE_UNITS).roundToInt()
         true
@@ -127,6 +126,18 @@ class PodEmulator(
      */
     fun loseNextPairingKey(): Boolean = lock.withLock {
         nextPairingKeyLost = true
+        true
+    }
+
+    /**
+     * Makes the activation of this pod too late, as if it woke up [minutes] minutes ago and was not used. See
+     * [exceedActivationTime]. Returns false for a pod that runs, has a fault or is deactivated.
+     */
+    fun waitTooLongWithActivation(minutes: Int = ACTIVATION_LIMIT_MINUTES): Boolean = lock.withLock {
+        settle()
+        if (!activating()) return@withLock false
+        state.activatedAt = now() - minutes * MINUTE_MS
+        exceedActivationTime()
         true
     }
 
@@ -225,9 +236,14 @@ class PodEmulator(
         // An Omnipod 5 (firmware 12.0.2) returned this NAK on an alarm status read after deactivation on 2026-11-27.
         if (s.podStatus == EmulatedPodState.STATUS_DEACTIVATED) return nak(NAK_ILLEGAL_COMMAND_STATE)
         if (s.faulted && first.type != CMD_DEACTIVATE) return alarmStatus()
+        if (s.podStatus == EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED && first.type !in TAKEN_AFTER_ACTIVATION_TIME) return alarmStatus()
         when (first.type) {
             CMD_GET_VERSION    -> return versionAnswer(first.body)
-            CMD_SET_UNIQUE_ID  -> return setUniqueId(first.body)
+            CMD_SET_UNIQUE_ID  -> {
+                // The next status of a real Dash pod had the number of this command (2026-12-26).
+                s.lastProgrammingSequence = sequence
+                return setUniqueId(first.body)
+            }
             CMD_GET_STATUS     -> return when (first.body.firstOrNull()?.toInt()) {
                 STATUS_PAGE_DEFAULT -> defaultStatus()
                 STATUS_PAGE_ALARM   -> alarmStatus()
@@ -242,7 +258,14 @@ class PodEmulator(
             CMD_PROGRAM_INSULIN -> {
                 val program = blocks.getOrNull(1) ?: return nak(NAK_ILLEGAL_PARAM)
                 when (program.type) {
-                    CMD_PROGRAM_BOLUS      -> if (!startBolus(program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
+                    CMD_PROGRAM_BOLUS      -> {
+                        if (s.bolus != null) {
+                            // See startBolus: the pod stops for good, and does not take the number of this command.
+                            fault(ALARM_ILLEGAL_PUMP_STATE, now())
+                            return alarmStatus()
+                        }
+                        if (!startBolus(program.body)) return nak(NAK_ILLEGAL_COMMAND_STATE)
+                    }
                     CMD_PROGRAM_TEMP_BASAL -> {
                         if (s.tempBasal != null && productId == PRODUCT_ID_OMNIPOD_5) {
                             // See startTempBasal: the pod stops for good. The number of the last programming command
@@ -267,13 +290,18 @@ class PodEmulator(
                 // for and kept the other (firmware 4.10.0, 2026-12-11, RealDashPodResponseTest).
                 val mask = first.body.getOrNull(NONCE_SIZE)?.toInt() ?: 0
                 s.activeAlerts = s.activeAlerts and mask.inv() and 0xff
+                // A real Omnipod 5 pod set the minute of a silenced slot back to 0 (2026-12-27, seen two times). An alert that
+                // ended by itself kept its minute (2026-12-28). UNVERIFIED for a Dash pod: its driver does not ask for them.
+                for (slot in s.alertMinutes.indices) if (mask and (1 shl slot) != 0) s.alertMinutes[slot] = 0
             }
 
             CMD_PROGRAM_ALERTS -> programAlerts(first.body)
             CMD_PROGRAM_BEEPS  -> s.beepCommands++
             CMD_DEACTIVATE     -> {
+                // UNVERIFIED: the answer of a pod whose activation took too long.
+                val withAlarmStatus = s.faulted || s.podStatus == EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED
                 deactivate()
-                if (s.faulted) {
+                if (withAlarmStatus) {
                     s.lastProgrammingSequence = sequence
                     return alarmStatus()
                 }
@@ -294,7 +322,8 @@ class PodEmulator(
      * Keeps what the controller programs for each alert slot. After the nonce come 6 bytes for each alert, as
      * `AlertConfiguration` in the driver writes them: the slot in the high 4 bits of the first byte, bit 3 for "on",
      * bit 2 for a trigger on the reservoir, bit 0 and the second byte for the duration in minutes, and the trigger in
-     * bytes 2 and 3. Only the timers of [TIMER_SLOTS] fire by themselves: see [settleAlerts].
+     * bytes 2 and 3. The timers of [TIMER_SLOTS] and the low reservoir alert fire by themselves: see [settleAlerts] and
+     * [fireLowReservoirAt].
      */
     private fun programAlerts(body: ByteArray) {
         var at = NONCE_SIZE
@@ -310,6 +339,12 @@ class PodEmulator(
                     val fires = if (state.alertEnabled[slot] && first and 0x04 == 0) now() + state.alertTrigger[slot] * MINUTE_MS else 0
                     state.alertFiresAt[slot] = fires
                     state.alertEndsAt[slot] = if (fires != 0L && duration != 0) fires + duration * MINUTE_MS else 0
+                } else if (slot == ALERT_LOW_RESERVOIR_SLOT) {
+                    state.activeAlerts = state.activeAlerts and ALERT_LOW_RESERVOIR.inv()
+                    state.alertFiresAt[slot] = 0
+                    state.lowReservoirPulses =
+                        if (state.alertEnabled[slot] && first and 0x04 != 0) state.alertTrigger[slot] * PULSES_PER_TENTH_UNIT else null
+                    fireLowReservoirAt(now())
                 }
             }
             at += ALERT_SIZE
@@ -341,8 +376,11 @@ class PodEmulator(
     private fun setUniqueId(body: ByteArray): ByteArray {
         val s = state
         if (body.size >= 4) s.uniqueId = BigEndianByteBuffer.wrap(body, 0, 4).getInt()
-        s.activatedAt = now()
-        s.podStatus = EmulatedPodState.STATUS_UID_SET
+        // A pod that waited too long takes its id, but keeps its status and its minutes: see [exceedActivationTime].
+        if (s.podStatus != EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED) {
+            s.activatedAt = now()
+            s.podStatus = EmulatedPodState.STATUS_UID_SET
+        }
         // 011B 1388 10 08 34 0A 50 040A00 010300 04 03 <lot> <sequence> <id>, as in SetUniqueIdResponseTest.
         return BigEndianByteBuffer.allocate(SET_UNIQUE_ID_ANSWER_SIZE)
             .put(0x01.toByte()).put(0x1b.toByte())
@@ -372,8 +410,13 @@ class PodEmulator(
 
     /**
      * A bolus: tenth pulses and the time between two tenth pulses. Before the pod runs, this is one of the two priming
-     * steps. UNVERIFIED: that a pod which gives a bolus refuses another one, and with which NAK code. The driver never
-     * sends one then.
+     * steps.
+     *
+     * A pod that gives a bolus does not refuse another one: it stops for good with fault 0x31. A field report of a real Dash
+     * pod says so (LoopKit/pod#38). The other bolus came 15 s into the bolus of the cannula step. The alarm status kept the
+     * number of the command before, and said that 37 pulses of the running bolus were not given. The caller does that.
+     * UNVERIFIED for an Omnipod 5 pod, but one did the same for a second temp basal: see [startTempBasal]. The drivers never
+     * send a bolus then.
      */
     private fun startBolus(body: ByteArray): Boolean {
         val s = state
@@ -509,14 +552,22 @@ class PodEmulator(
         s.podStatus = EmulatedPodState.STATUS_DEACTIVATED
         s.alertFiresAt.fill(0)
         s.alertEndsAt.fill(0)
+        s.lowReservoirPulses = null
     }
 
     // ---- Time ----------------------------------------------------------------------------------------------------
 
-    /** Brings the pod up to the present: the pulses of the bolus, of the basal and of the temp basal, and their ends. */
+    /**
+     * Brings the pod up to the present: the pulses of the bolus, of the basal and of the temp basal, and their ends.
+     *
+     * A running pod stops at 80 hours, in minute 4800, with the fault "pump expired": as a real Dash pod did (firmware
+     * 4.10.0, 2026-12-12). UNVERIFIED for an Omnipod 5 pod: the real pod that went past 80 hours had a fault before it. That
+     * pod kept its first fault, and its minutes went on.
+     */
     private fun settle() {
         val s = state
-        val nowMs = now()
+        val endOfLife = if (s.running && s.activatedAt != 0L) s.activatedAt + POD_LIFE_HOURS * MINUTES_PER_HOUR * MINUTE_MS else Long.MAX_VALUE
+        val nowMs = min(now(), endOfLife)
         s.bolus?.let { bolus ->
             val due = min(bolus.pulses.toLong(), (nowMs - bolus.startedAt) / bolus.pulseMs.coerceAtLeast(1)).toInt()
             val faultAt = bolus.faultAtPulses
@@ -529,7 +580,11 @@ class PodEmulator(
             } else {
                 // NOT AS A REAL POD: real pods counted 45 or 46 pulses after the first priming step and 55 or 56 after
                 // the cannula step, not 52 and 62 as here. See `endBolus`.
+                val before = s.reservoirPulses
                 val given = give(due - bolus.givenPulses)
+                s.lowReservoirPulses?.let { limit ->
+                    fireLowReservoirAt(bolus.startedAt + (bolus.givenPulses + (before - limit).coerceAtLeast(0)) * bolus.pulseMs)
+                }
                 if (isEmpty()) {
                     bolus.givenPulses += given
                     fault(ALARM_EMPTY_RESERVOIR, bolus.startedAt + bolus.givenPulses * bolus.pulseMs)
@@ -539,7 +594,54 @@ class PodEmulator(
         }
         settleBasal(nowMs)
         settleRunningStatus()
+        if (nowMs == endOfLife) fault(ALARM_PUMP_EXPIRED, endOfLife)
         settleAlerts()
+    }
+
+    /** The pod is on its way from its box to its first basal: it does not run yet, and nothing stopped it. */
+    private fun activating(): Boolean =
+        !state.running && !state.faulted &&
+            state.podStatus != EmulatedPodState.STATUS_DEACTIVATED && state.podStatus != EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED
+
+    /**
+     * The activation took too long, and the pod cannot be used any more.
+     *
+     * As a real Dash pod that woke up 9 hours before its activation (firmware 11.7.0, Bluetooth firmware 1.6.0, 2026-12-26,
+     * log from olorinmaia): it answers the version command, the unique id command and a status read as before, with this pod
+     * status. It takes no alert setting and no bolus. It answers them
+     * with the alarm status, which has no fault code. The alert of slot 7 is active, also when the driver did not program it.
+     *
+     * UNVERIFIED: when it starts. Here it starts when the timer of slot 7 ends before the pod runs (the driver sets it to
+     * 5 minutes and then 55), and with [waitTooLongWithActivation]. A real pod also has a limit before it is paired.
+     * UNVERIFIED too: the deactivation of such a pod, and everything of it for an Omnipod 5 pod.
+     */
+    private fun exceedActivationTime() {
+        val s = state
+        s.podStatus = EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED
+        s.activeAlerts = s.activeAlerts or (1 shl EXPIRATION_SLOT)
+        s.bolus = null
+        s.basalTimer = null
+        s.alertFiresAt.fill(0)
+        s.alertEndsAt.fill(0)
+        s.lowReservoirPulses = null
+    }
+
+    /**
+     * Lets the low reservoir alert fire when the reservoir is at its limit. [at] is the phone time of the pulse or of the
+     * alert command.
+     *
+     * As real pods did: a Dash pod (2026-12-20 and 2026-12-21) and an Omnipod 5 pod (2026-12-26) raised it by themselves.
+     * The Omnipod 5 pod got the alert again when less was left than its limit (2026-12-27). The answer to that command did
+     * not have the alert, the next status had it, and its minute was that of the command. After a silence it did not come
+     * back until a new alert command. "At its limit" is exact: with a limit of 920 pulses, the Omnipod 5 pod had no alert at
+     * 921 pulses and had it at 920. So here it goes through [EmulatedPodState.alertFiresAt], as the timers do.
+     */
+    private fun fireLowReservoirAt(at: Long) {
+        val s = state
+        val limit = s.lowReservoirPulses ?: return
+        if (s.reservoirPulses > limit) return
+        s.lowReservoirPulses = null
+        s.alertFiresAt[ALERT_LOW_RESERVOIR_SLOT] = at
     }
 
     private fun settleRunningStatus() {
@@ -560,13 +662,15 @@ class PodEmulator(
      * - The expiration alert had a duration of 420 minutes. It was active in minute 4738 and not in minute 4739. The
      *   alerts with duration 0 stay until they are silenced.
      *
-     * A pod with a fault fires no new alert here. UNVERIFIED for an Omnipod 5 pod: the exact minute. That these alerts
-     * come was seen there on 2026-12-22 and 2026-12-23 (firmware 9.0.4).
+     * An Omnipod 5 pod did the same (2026-12-27 and 2026-12-28). It got the triggers 1420 (duration 420) and 1840 in pod
+     * minute 2900. The first alert came in minute 4320. In minute 4740 it ended and the second one came.
+     *
+     * A pod with a fault fires no new alert here.
      */
     private fun settleAlerts() {
         val s = state
         val until = if (s.faulted) s.activatedAt + s.alarmMinutes * MINUTE_MS else now()
-        for (slot in TIMER_SLOTS) {
+        for (slot in s.alertFiresAt.indices) {
             val fires = s.alertFiresAt[slot]
             if (fires != 0L && until >= fires) {
                 s.activeAlerts = s.activeAlerts or (1 shl slot)
@@ -577,6 +681,10 @@ class PodEmulator(
             if (ends != 0L && until >= ends) {
                 s.activeAlerts = s.activeAlerts and (1 shl slot).inv()
                 s.alertEndsAt[slot] = 0
+                if (slot == EXPIRATION_SLOT && activating()) {
+                    exceedActivationTime()
+                    return
+                }
             }
         }
     }
@@ -601,8 +709,12 @@ class PodEmulator(
      * So the basal that AAPS counts and the basal the pod gives can differ by up to one pulse after a temp basal change.
      *
      * NOT AS A REAL POD: the clock of the real Dash pod ran about 6.5 s per hour slow against the phone (0.18 %): its
-     * minute count and its basal pulses moved later by that much. Here the pod keeps the phone's time.
-     * UNVERIFIED for an Omnipod 5 pod: the basal timer. Only the temp basal was seen there.
+     * minute count and its basal pulses moved later by that much. A real Omnipod 5 pod was about 1.1 s per hour slow
+     * (2026-12-25 to 2026-12-28). Here the pod keeps the phone's time.
+     *
+     * The basal timer of a real Omnipod 5 pod works the same (firmware 9.0.2, 2026-12-25, 0.20 U/h). The first basal pulse
+     * came at the tenth tenth pulse after the basal program. After a temp basal was cancelled between two pulses, the next basal pulse came at
+     * the time of the basal timer.
      */
     private fun settleBasal(until: Long) {
         val s = state
@@ -625,6 +737,7 @@ class PodEmulator(
                 temp != null && tempEndAt == at -> s.tempBasal = null
                 basal != null                 -> if (basal.tick() && temp == null && !s.suspended) give(1)
             }
+            fireLowReservoirAt(at / US_PER_MS)
             if (isEmpty()) {
                 fault(ALARM_EMPTY_RESERVOIR, at / US_PER_MS)
                 return
@@ -635,25 +748,25 @@ class PodEmulator(
     /**
      * Gives [pulses], or what the pod still has. Returns the pulses given.
      *
-     * A Dash pod goes on after it reports an empty reservoir, until [EmulatedPodState.pulsesAfterZero] are given too. Then
+     * The pod goes on after it reports an empty reservoir, until [EmulatedPodState.pulsesAfterZero] are given too. Then
      * it stops with the fault "empty reservoir": see [isEmpty]. That the fault comes with the last pulse, and not with
      * the first pulse it cannot give, is a choice: the pod reports only the minute of the fault.
-     * NOT MEASURED for an Omnipod 5 pod: here it gives nothing more after 0, and raises no fault by itself.
+     * Seen on a real Dash pod (2026-12-24) and on a real Omnipod 5 pod (2026-12-28).
      */
     private fun give(pulses: Int): Int {
         if (pulses <= 0) return 0
         val s = state
         val reported = min(pulses, s.reservoirPulses)
-        val afterZero = if (productId == PRODUCT_ID_DASH) min(pulses - reported, s.pulsesAfterZero) else 0
+        val afterZero = min(pulses - reported, s.pulsesAfterZero)
         s.reservoirPulses -= reported
         s.pulsesAfterZero -= afterZero
         s.totalPulses += reported + afterZero
         return reported + afterZero
     }
 
-    /** A Dash pod that runs and has no pulse left, also not after the 0 it reports. */
+    /** The pod runs and has no pulse left, also not after the 0 it reports. */
     private fun isEmpty(): Boolean =
-        productId == PRODUCT_ID_DASH && state.running && state.reservoirPulses == 0 && state.pulsesAfterZero == 0
+        state.running && state.reservoirPulses == 0 && state.pulsesAfterZero == 0
 
     private fun endBolus(bolus: RunningPodBolus) {
         val s = state
@@ -662,8 +775,8 @@ class PodEmulator(
             // Not as a real pod: here all 52 pulses of the first priming step are counted in the total. A real pod
             // counted fewer, and the number does not follow the kind of pod: 46 on a Dash pod (firmware 4.10.0,
             // 2026-12-08, see `RealDashPodResponseTest`) and on an Omnipod 5 pod (9.0.4, 2026-12-12); 45 on a Dash
-            // pod (11.7.0, 2026-12-12) and on two Omnipod 5 pods (12.0.2, 2026-11-27, and 7.5.1, 2026-12-13). The 10
-            // pulses of the cannula step were all counted on each of them. UNVERIFIED: why.
+            // pod (11.7.0, 2026-12-12) and on three Omnipod 5 pods (12.0.2, 2026-11-27, 7.5.1, 2026-12-13, and 9.0.2,
+            // 2026-12-25). The 10 pulses of the cannula step were all counted on each of them. UNVERIFIED: why.
             if (bolus.givenPulses >= bolus.pulses) {
                 s.podStatus = if (s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE) EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED
                 else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME
@@ -677,7 +790,12 @@ class PodEmulator(
     private fun fault(alarmType: Int, at: Long) {
         val s = state
         if (s.faulted) return
-        s.bolus?.let { endBolus(it) }
+        s.bolusAtAlarm = s.bolus?.priming == false
+        s.bolus?.let {
+            endBolus(it)
+            // Also for a priming step: see [startBolus].
+            s.bolusPulsesNotDelivered = it.pulses - it.givenPulses
+        }
         s.tempBasal = null
         settleRunningStatus()
         s.podStatusAtAlarm = s.podStatus
@@ -697,7 +815,8 @@ class PodEmulator(
         val s = state
         val bolus = s.bolus
         return when {
-            s.faulted || s.podStatus == EmulatedPodState.STATUS_DEACTIVATED -> DELIVERY_SUSPENDED
+            s.faulted || s.podStatus == EmulatedPodState.STATUS_DEACTIVATED ||
+                s.podStatus == EmulatedPodState.STATUS_ACTIVATION_TIME_EXCEEDED -> DELIVERY_SUSPENDED
             bolus != null && bolus.priming && s.podStatus != EmulatedPodState.STATUS_PRIMING -> DELIVERY_PRIMING
             bolus != null && s.tempBasal != null                             -> DELIVERY_BOLUS_AND_TEMP_BASAL
             bolus != null                                                    -> DELIVERY_BOLUS_AND_BASAL
@@ -728,9 +847,24 @@ class PodEmulator(
             .array()
     }
 
-    /** The 24 byte status with the fault, as `AlarmStatusResponse` reads it. */
+    /**
+     * The 24 byte status with the fault, as `AlarmStatusResponse` reads it.
+     *
+     * Compared with the answers of real pods: Dash pods that stopped at 80 hours and empty (firmware 4.10.0, 2026-12-12 and
+     * 2026-12-24, `RealDashPodResponseTest`), and an empty Omnipod 5 pod (2026-12-28). For the same state the bytes are the
+     * same, but not these three:
+     * - Byte 21 is 0 here, as on those Dash pods and on an Omnipod 5 pod with fault 0x31 (firmware 7.5.1). The empty
+     *   Omnipod 5 pod had 1.
+     * - The last two bytes have a value that differs for each pod. The drivers do not use it. Here it is that of the empty
+     *   Dash pod. The two bytes change places at each answer, as on all pods that answered more than once.
+     *
+     * Byte 18 is 0 also for a blockage, and bit 0x10 of byte 19 says that a bolus ran when the fault came. Both come from
+     * public fault reports of Dash pods. UNVERIFIED for an Omnipod 5 pod: a fault during a bolus, and a blockage.
+     */
     private fun alarmStatus(): ByteArray {
         val s = state
+        val last = if (s.alarmStatusSwapped) ALARM_STATUS_END_SWAPPED else ALARM_STATUS_END
+        s.alarmStatusSwapped = !s.alarmStatusSwapped
         return BigEndianByteBuffer.allocate(ALARM_STATUS_SIZE)
             .put(0x02.toByte()).put((ALARM_STATUS_SIZE - 2).toByte()).put(STATUS_PAGE_ALARM.toByte())
             .put(s.podStatus.toByte())
@@ -743,17 +877,18 @@ class PodEmulator(
             .putShort(reportedReservoir().toShort())
             .putShort(minutesSince(now()).toShort())
             .put(s.activeAlerts.toByte())
-            .put((if (s.alarmType == ALARM_OCCLUDED) 1 else 0).toByte())
-            .put(s.podStatusAtAlarm.toByte())
+            .put(0.toByte())
+            .put((s.podStatusAtAlarm or (if (s.bolusAtAlarm) BOLUS_AT_ALARM else 0)).toByte())
             .put(0.toByte()) // rssi and gain
-            .put(s.podStatusAtAlarm.toByte())
-            .putShort(0.toShort())
+            .put(0.toByte())
+            .putShort(last.toShort())
             .array()
     }
 
     /**
      * Status page 1, as `PodInfoTriggeredAlertsResponse` reads it: for each of the 8 alert slots the pod minute at which
-     * it fired, or 0. UNVERIFIED: the word before the slots. Only the Omnipod 5 driver asks for this page.
+     * it fired, or 0. The word before the slots was 0 on a real Omnipod 5 pod (2026-12-27). Only the Omnipod 5 driver asks
+     * for this page.
      */
     private fun triggeredAlerts(): ByteArray {
         val buffer = BigEndianByteBuffer.allocate(TRIGGERED_ALERTS_SIZE)
@@ -786,8 +921,9 @@ class PodEmulator(
 
     /**
      * The answer with the pod id, the sequence number and length, and a CRC. The number is that of the command plus one,
-     * as seen on real pods (see `Session.validateSequenceNumber`). UNVERIFIED: the CRC. The CRC of a real Dash pod is
-     * not the one of the driver (see `Session.validateCrc`), and the Dash driver does not check it.
+     * as seen on real pods (see `Session.validateSequenceNumber`). The CRC is the one the driver uses, as on real Omnipod 5
+     * pods (see `Session.validateCrc`). NOT AS A REAL POD for Dash: the CRC of a real Dash pod is another one, which is not
+     * known, and the Dash driver does not check it.
      */
     private fun envelope(podId: Int, sequence: Int, answer: ByteArray): ByteArray {
         val body = BigEndianByteBuffer.allocate(HEADER_SIZE + answer.size)
@@ -868,11 +1004,18 @@ class PodEmulator(
         // `AlarmType`, `AlertType` and `NakErrorType` in the driver.
         private const val ALARM_OCCLUDED = 0x14
         private const val ALARM_EMPTY_RESERVOIR = 0x18
+        private const val ALARM_PUMP_EXPIRED = 0x1c
         private const val ALARM_ILLEGAL_PUMP_STATE = 0x31
         private const val ALERT_LOW_RESERVOIR = 0x10
         private const val ALERT_LOW_RESERVOIR_SLOT = 4
+        private const val EXPIRATION_SLOT = 7
+
         /** The slots of the expiry alerts: EXPIRATION_IMMINENT, USER_SET_EXPIRATION and EXPIRATION. */
-        private val TIMER_SLOTS = intArrayOf(2, 3, 7)
+        private val TIMER_SLOTS = intArrayOf(2, 3, EXPIRATION_SLOT)
+
+        /** The commands a pod still takes when its activation took too long. */
+        private val TAKEN_AFTER_ACTIVATION_TIME = setOf(CMD_GET_VERSION, CMD_SET_UNIQUE_ID, CMD_GET_STATUS, CMD_DEACTIVATE)
+        private const val ACTIVATION_LIMIT_MINUTES = 120
         private const val NAK_ILLEGAL_PARAM = 0x07
         private const val NAK_ILLEGAL_COMMAND_STATE = 0x13
 
@@ -886,6 +1029,10 @@ class PodEmulator(
         private const val PULSE_RATE: Byte = 0x10
         private const val PRIME_PULSE_RATE: Byte = 0x08
         private const val POD_LIFE_HOURS: Byte = 0x50
+        private const val MINUTES_PER_HOUR = 60
+
+        /** A trigger of the low reservoir alert is in tenths of a unit. */
+        private const val PULSES_PER_TENTH_UNIT = 2
         private const val NO_ID = -1
 
         private const val HEADER_SIZE = 6
@@ -901,6 +1048,11 @@ class PodEmulator(
         private const val ACTIVATION_TIME_SIZE = 19
         private const val RESERVOIR_ABOVE_50 = 0x3ff
         private const val MAX_MINUTES = 0x1fff
+
+        // See [alarmStatus].
+        private const val BOLUS_AT_ALARM = 0x10
+        private const val ALARM_STATUS_END = 0xcb07
+        private const val ALARM_STATUS_END_SWAPPED = 0x07cb
 
         /** In the body of a 0x1a block: after the nonce (4), the delivery type (1) and the checksum (2). */
         private const val SLOT_COUNT_OFFSET = 7

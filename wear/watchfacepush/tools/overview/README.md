@@ -16,6 +16,10 @@ woke. The face writes the age itself, in both modes, from a count that the watch
 (`GlucoseCircleAmbientComplication` sends it as its title). The picture keeps the room of that line
 free, and its lines do not move with what they hold.
 
+The system writes the count in the language of the watch, and its length is not the same in each
+language: "15m ago" in English, "15 m siden" in Norwegian, "15 min. siden" in Danish. A long age has a
+smaller font, so it stays clear of the ring (`AGE_SMALLER` in the tool).
+
 On the always-on screen the face also writes the reading itself, in white, and the wear app sends the
 ring as a picture without the reading: the same ring, trend mark, running-mode arrow, SMB mark and
 delta (`GlucoseCircleAmbientComplication`). It is a long text complication with a small image. A short
@@ -83,6 +87,10 @@ under it. With a temp target the time that is left is over the bar, and the bar 
 time, so it empties to the end of the temp target.
 
 Watch Face Format allows 8 complication slots in a face, and this face uses all 8.
+
+A tap on the time opens the scene picker of the wear app. It uses no slot: a `Group` can hold a `Launch`
+with the activity as `package/class`, and the time is in such a group. The activity must be exported,
+because the face is another package than the wear app (`OverviewFaceTemplateTest`).
 
 The face uses Watch Face Format 2; `src/overview/AndroidManifest.xml` sets that for this face only.
 

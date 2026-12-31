@@ -1,9 +1,14 @@
 package app.aaps.pump.carelevo.di
 
 import androidx.lifecycle.ViewModel
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.plugin.PluginBase
+import app.aaps.core.interfaces.pump.defs.PumpModelCatalogue
+import app.aaps.pump.carelevo.CarelevoOptions
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.CarelevoPumpPlugin
 import app.aaps.pump.carelevo.common.CarelevoAlertCatalogue
 import app.aaps.pump.carelevo.presentation.viewmodel.CarelevoAlarmViewModel
@@ -20,7 +25,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metro.IntKey as MetroIntKey
 
 /**
- * What makes Carelevo appear in the app: the pump plugin and the ViewModels of its screens.
+ * What makes Carelevo appear in the app: the pump plugin and its pump model, and the ViewModels of its screens.
  *
  * It is not contributed by itself. A platform includes it once it has implemented `CarelevoAppForeground` and
  * the shared `BleReadyCheck` and binds `Alerts` (Android: `CarelevoAndroidRegistration`). A platform without them has
@@ -28,6 +33,10 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
  */
 @BindingContainer
 object CarelevoRegistration {
+
+    @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { CarelevoOptions.entries }
 
     // Pump plugin registration — @MetroIntKey range 1000–1200, see AppRootGraph for the overview
     @Provides
@@ -40,6 +49,12 @@ object CarelevoRegistration {
     @Provides
     @IntoSet
     fun alertKinds(catalogue: CarelevoAlertCatalogue): AlertKindCatalogue = catalogue
+
+    @Provides
+    @IntoSet
+    fun pumpModels(): PumpModelCatalogue = object : PumpModelCatalogue {
+        override val models: List<PumpModel> = listOf(CarelevoPumpModel)
+    }
 
     @Provides
     @IntoMap

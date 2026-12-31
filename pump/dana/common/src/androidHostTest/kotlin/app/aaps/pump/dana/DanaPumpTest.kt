@@ -1,10 +1,10 @@
 package app.aaps.pump.dana
 
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -40,6 +40,27 @@ class DanaPumpTest : TestBaseWithProfile() {
         assertThat(sut.modelFriendlyName()).contains("DanaRS")
     }
 
+    /** The type decides the limits. The pump reports its hardware model, and for 0x03 the protocol tells the DanaR from the DanaRv2. */
+    @Test
+    fun theReportedModelDecidesThePumpType() {
+        val types = mapOf(
+            0x01 to DanaPumpModel.DANA_R_KOREAN, 0x05 to DanaPumpModel.DANA_RS, 0x06 to DanaPumpModel.DANA_RS_KOREAN, 0x07 to DanaPumpModel.DANA_I, 0x09 to DanaPumpModel.DANA_I,
+            0x0A to DanaPumpModel.DANA_I, 0x0B to DanaPumpModel.DANA_I2, 0x0C to DanaPumpModel.DANA_I2,
+            // Not read yet, and models that nobody has seen.
+            0x00 to DanaPumpModel.DANA_RS, 0x02 to DanaPumpModel.DANA_RS, 0x04 to DanaPumpModel.DANA_RS, 0x08 to DanaPumpModel.DANA_RS, 0x0D to DanaPumpModel.DANA_RS
+        )
+        for ((model, type) in types) {
+            sut.hwModel = model
+            assertWithMessage("model $model").that(sut.pumpType()).isEqualTo(type)
+        }
+
+        sut.hwModel = 0x03
+        for ((protocol, type) in mapOf(0x00 to DanaPumpModel.DANA_R, 0x01 to DanaPumpModel.DANA_R, 0x02 to DanaPumpModel.DANA_RV2, 0x03 to DanaPumpModel.DANA_R)) {
+            sut.protocol = protocol
+            assertWithMessage("protocol $protocol").that(sut.pumpType()).isEqualTo(type)
+        }
+    }
+
     /** The next read reads all again, and the records of a read that runs now still belong to this pump. */
     @Test
     fun readAllAgainKeepsWhatIdentifiesThePump() {
@@ -64,7 +85,7 @@ class DanaPumpTest : TestBaseWithProfile() {
         sut.basalStep = 0.1
     }
 
-    private fun descriptionWithReadSteps(): PumpDescription = sut.applyReadSteps(PumpDescription().fillFor(PumpType.DANA_RS))
+    private fun descriptionWithReadSteps(): PumpDescription = sut.applyReadSteps(PumpDescription().fillFor(DanaPumpModel.DANA_RS))
 
     @Test
     fun theStepsThePumpReportedGoIntoTheDescription() {
@@ -107,5 +128,17 @@ class DanaPumpTest : TestBaseWithProfile() {
 
         assertThat(descriptionWithReadSteps().bolusStep).isEqualTo(0.05)
         assertThat(descriptionWithReadSteps().basalStep).isEqualTo(0.01)
+    }
+
+    /** After an app start a 0 here ran the automation "reservoir below" with a full reservoir (#5768). */
+    @Test
+    fun aReservoirThatWasNotReadIsNotKnown() {
+        assertThat(sut.reservoirRemainingUnits).isNull()
+
+        sut.reservoirRemainingUnits = 0.0
+        assertThat(sut.reservoirRemainingUnitsFlow.value).isEqualTo(0.0)
+
+        sut.reset()
+        assertThat(sut.reservoirRemainingUnits).isNull()
     }
 }

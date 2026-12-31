@@ -13,9 +13,9 @@ import java.util.concurrent.TimeUnit
 
 @SingleIn(AppScope::class)
 @Inject
-class StopTempBasalTask() : TaskBase(TaskFunc.STOP_TEMP_BASAL) {
-
-    @Inject lateinit var tempBasalScheduleStop: TempBasalScheduleStop
+class StopTempBasalTask(
+    private val tempBasalScheduleStop: TempBasalScheduleStop
+) : TaskBase(TaskFunc.STOP_TEMP_BASAL) {
 
     fun stop(): Single<PatchBooleanResponse> {
         return isReady().concatMapSingle<PatchBooleanResponse>(Function { stopJob() }).firstOrError()

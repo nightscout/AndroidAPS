@@ -1,7 +1,7 @@
 package app.aaps.pump.danars.di
 
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -10,6 +10,7 @@ import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.DanaRSOptions
 import app.aaps.pump.danars.emulator.DanaRsEmulatorPeripheral
 import app.aaps.pump.danars.emulator.DanaRsPumpSide
 import app.aaps.pump.danars.emulator.NotificationPumpDisplay
@@ -17,6 +18,7 @@ import app.aaps.pump.danars.emulator.PumpEmulator
 import app.aaps.pump.danars.encryption.EncryptionType
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
@@ -47,6 +49,10 @@ class DanaRsEmulation(val pumpSide: DanaRsPumpSide?, aapsLogger: AAPSLogger) {
 object DanaRSTransportBindings {
 
     @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { DanaRSOptions.entries }
+
+    @Provides
     @SingleIn(AppScope::class)
     fun provideEmulation(
         config: Config,
@@ -56,10 +62,10 @@ object DanaRSTransportBindings {
         pumpEmulators: PumpEmulators
     ): DanaRsEmulation {
         val encryptionType = when {
-            config.isEnabled(ExternalOptions.EMULATE_DANA_RS_V1) -> EncryptionType.ENCRYPTION_DEFAULT
-            config.isEnabled(ExternalOptions.EMULATE_DANA_RS_V3) -> EncryptionType.ENCRYPTION_RSv3
-            config.isEnabled(ExternalOptions.EMULATE_DANA_BLE5)  -> EncryptionType.ENCRYPTION_BLE5
-            else                                                 -> return DanaRsEmulation(null, aapsLogger)
+            config.isEnabled(DanaRSOptions.EMULATE_DANA_RS_V1) -> EncryptionType.ENCRYPTION_DEFAULT
+            config.isEnabled(DanaRSOptions.EMULATE_DANA_RS_V3) -> EncryptionType.ENCRYPTION_RSv3
+            config.isEnabled(DanaRSOptions.EMULATE_DANA_BLE5)  -> EncryptionType.ENCRYPTION_BLE5
+            else                                               -> return DanaRsEmulation(null, aapsLogger)
         }
         aapsLogger.debug(LTag.PUMPEMULATOR, "Dana RS emulator active ($encryptionType) - real Bluetooth is not used")
         return DanaRsEmulation(
@@ -81,7 +87,7 @@ object DanaRSTransportBindings {
                     name
                 },
                 forgetDeviceName = { preferences.remove(DanaStringNonKey.EmulatorDeviceName) }
-            ).also { it.pumpState.rejectTempBasal = config.isEnabled(ExternalOptions.EMULATE_DANA_RS_REJECT_TBR) },
+            ).also { it.pumpState.rejectTempBasal = config.isEnabled(DanaRSOptions.EMULATE_DANA_RS_REJECT_TBR) },
             aapsLogger
         )
     }

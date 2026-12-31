@@ -13,8 +13,9 @@ import info.nightscout.comboctl.base.testUtils.TestPumpStateStore
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.UtcOffset
 import kotlin.test.Test
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Instant
 
 // Every connection gets a new Pump. A bolus that a history read found must still stop the
 // bolus that waits in the queue when that connection was dropped first (#5377).
@@ -23,6 +24,7 @@ class PumpManagerNewBolusSeenTest {
     private val device = TestBluetoothDevice(TestComboIO())
     private val address = device.address
     private val pumpStateStore = TestPumpStateStore()
+    private val seenAt = Instant.parse("2026-12-29T22:30:00Z")
 
     private val bluetoothInterface = object : BluetoothInterface {
         override var onDeviceUnpaired: (deviceAddress: BluetoothAddress) -> Unit = { }
@@ -62,11 +64,11 @@ class PumpManagerNewBolusSeenTest {
             pair()
 
             val first = pumpManager.acquirePump(address)
-            assertFalse(first.newBolusSeen)
-            first.newBolusSeen = true
+            assertNull(first.newBolusSeenAt)
+            first.newBolusSeenAt = seenAt
             pumpManager.releasePump(address)
 
-            assertTrue(pumpManager.acquirePump(address).newBolusSeen)
+            assertEquals(seenAt, pumpManager.acquirePump(address).newBolusSeenAt)
         }
     }
 
@@ -75,13 +77,13 @@ class PumpManagerNewBolusSeenTest {
         runBlocking {
             pair()
 
-            pumpManager.acquirePump(address).newBolusSeen = true
+            pumpManager.acquirePump(address).newBolusSeenAt = seenAt
             pumpManager.releasePump(address)
             // deliverBolus() cleared it in this connection
-            pumpManager.acquirePump(address).newBolusSeen = false
+            pumpManager.acquirePump(address).newBolusSeenAt = null
             pumpManager.releasePump(address)
 
-            assertFalse(pumpManager.acquirePump(address).newBolusSeen)
+            assertNull(pumpManager.acquirePump(address).newBolusSeenAt)
         }
     }
 
@@ -90,13 +92,13 @@ class PumpManagerNewBolusSeenTest {
         runBlocking {
             pair()
 
-            pumpManager.acquirePump(address).newBolusSeen = true
+            pumpManager.acquirePump(address).newBolusSeenAt = seenAt
             // Pump.unpair() deletes the state before the pump is released
             pumpStateStore.deletePumpState(address)
             pumpManager.releasePump(address)
             pair()
 
-            assertFalse(pumpManager.acquirePump(address).newBolusSeen)
+            assertNull(pumpManager.acquirePump(address).newBolusSeenAt)
         }
     }
 }

@@ -6,7 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
@@ -15,6 +15,7 @@ import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.DanaRSOptions
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.di.DanaRSAccessors
 import app.aaps.pump.danars.emulator.DanaRsPumpSide
@@ -69,7 +70,7 @@ class DanaRsEmulatorPumpTest {
      * `config.isEnabled` once, when the graph first constructs it. the test rule builds a fresh
      * component per test method, so each test gets its own pump.
      */
-    private fun bringUpPump(variant: ExternalOptions) {
+    private fun bringUpPump(variant: ExternalOption) {
         EmulatedOptions.enabled = setOf(variant)
 
         // BLEComm.connect gates on BLUETOOTH_CONNECT before it ever reaches the transport, so an
@@ -117,9 +118,9 @@ class DanaRsEmulatorPumpTest {
      * emulator confirms it and returns the key — so the pairing path itself gets exercised, which
      * is the interesting half of that variant.
      */
-    private fun seedPairingFor(variant: ExternalOptions) {
+    private fun seedPairingFor(variant: ExternalOption) {
         when (variant) {
-            ExternalOptions.EMULATE_DANA_BLE5  -> {
+            DanaRSOptions.EMULATE_DANA_BLE5  -> {
                 preferences.put(DanaStringComposedKey.Ble5PairingKey, DEVICE_NAME, value = BLE5_PAIRING_KEY)
                 // Pump side of the same key — a mismatch fails the handshake rather than the assertion.
                 emulator.pumpState.ble5PairingKey = BLE5_PAIRING_KEY
@@ -128,7 +129,7 @@ class DanaRsEmulatorPumpTest {
             // Encrypted with these, so app and pump must agree or every later packet is garbage.
             // Seeding them is also what skips the PIN screen (BLEComm.sendV3PairingInformation
             // launches EnterPinActivity when either key is missing, which no test can answer).
-            ExternalOptions.EMULATE_DANA_RS_V3 -> {
+            DanaRSOptions.EMULATE_DANA_RS_V3 -> {
                 val encoder = Base64.getEncoder()
                 val state = emulator.pumpState
                 preferences.put(
@@ -190,15 +191,15 @@ class DanaRsEmulatorPumpTest {
 
     @Test
     fun connect_completesV1HandshakeAgainstEmulator() {
-        assertConnects(ExternalOptions.EMULATE_DANA_RS_V1)
+        assertConnects(DanaRSOptions.EMULATE_DANA_RS_V1)
     }
 
     @Test
     fun connect_completesV3HandshakeAgainstEmulator() {
-        assertConnects(ExternalOptions.EMULATE_DANA_RS_V3)
+        assertConnects(DanaRSOptions.EMULATE_DANA_RS_V3)
     }
 
-    private fun assertConnects(variant: ExternalOptions) {
+    private fun assertConnects(variant: ExternalOption) {
         bringUpPump(variant)
         assertThat(serviceBound).isTrue()
         assertThat(connect()).isTrue()
@@ -224,7 +225,7 @@ class DanaRsEmulatorPumpTest {
      */
     @Test
     fun pumpCommands_reachTheEmulator() {
-        bringUpPump(ExternalOptions.EMULATE_DANA_BLE5)
+        bringUpPump(DanaRSOptions.EMULATE_DANA_BLE5)
         assertThat(connect()).isTrue()
         val pump = emulator.pumpState
 

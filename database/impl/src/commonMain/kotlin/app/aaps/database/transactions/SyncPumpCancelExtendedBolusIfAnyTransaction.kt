@@ -1,7 +1,6 @@
 package app.aaps.database.transactions
 
 import app.aaps.database.entities.ExtendedBolus
-import app.aaps.database.entities.embedments.InterfaceIDs
 import app.aaps.database.entities.interfaces.end
 
 /**
@@ -10,7 +9,7 @@ import app.aaps.database.entities.interfaces.end
  * its length and insulin.
  */
 class SyncPumpCancelExtendedBolusIfAnyTransaction(
-    private val timestamp: Long, private val endPumpId: Long?, private val pumpType: InterfaceIDs.PumpType, private val pumpSerial: String
+    private val timestamp: Long, private val endPumpId: Long?, private val pumpType: String, private val pumpSerial: String
 ) : Transaction<SyncPumpCancelExtendedBolusIfAnyTransaction.TransactionResult>() {
 
     override suspend fun run(): TransactionResult {

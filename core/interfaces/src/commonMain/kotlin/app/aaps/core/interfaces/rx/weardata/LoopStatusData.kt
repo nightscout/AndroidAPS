@@ -98,10 +98,14 @@ data class OapsResultInfo(
  * @param endTime when it ends, epoch ms; null for an indefinite scene
  * @param chainTargetName the follow-up scene that starts when it ends, null when none is
  *   configured or the phone cannot run it
+ * @param smb SMB as the running scene sets it, only when that is not what the user's own SMB setting says. Null
+ *   when the scene leaves SMB as it is, and from an older phone: the watch then shows no SMB row. Defaulted and
+ *   last, so an older peer decodes without it.
  */
 @Serializable
 data class ActiveSceneInfo(
     val name: String,
     val endTime: Long?,
-    val chainTargetName: String?
+    val chainTargetName: String?,
+    val smb: Boolean? = null
 )

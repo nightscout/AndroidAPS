@@ -2,7 +2,6 @@ package app.aaps.e2e
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
@@ -11,6 +10,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.equil.EquilOptions
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.compose.EquilWizardStep
 import app.aaps.pump.equil.compose.EquilWizardViewModel
@@ -26,7 +26,7 @@ import app.aaps.pump.equil.keys.EquilIntPreferenceKey
  */
 class EquilPumpUnderTest : PumpUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_EQUIL
+    override val emulatorOption = EquilOptions.EMULATE_EQUIL
     override val pluginName: String = EquilPumpPlugin::class.java.simpleName
 
     /** A first guess with room, set from what a run shows. */
@@ -35,7 +35,7 @@ class EquilPumpUnderTest : PumpUnderTest {
     /**
      * The driver works out a stopped bolus from the times and rounds it up to the 0.05 U step. When the stop got no
      * answer, the times come from the pump log, which has whole seconds: up to 2 s more of the bolus speed. At the
-     * standard 1.5 U/min that is 0.1 U, at the 12 U/min of the fast runs 0.45 U.
+     * standard 1.5 U/min that is 0.1 U, at the 3 U/min of the fast runs 0.15 U.
      */
     override val bolusOvercount: Double
         get() = 2.0 / testGraphs.preferences.get(EquilIntPreferenceKey.EquilBolusSpeed) + BOLUS_STEP
@@ -52,8 +52,8 @@ class EquilPumpUnderTest : PumpUnderTest {
 
     override fun pair(scenario: PumpScenario) {
         // The pump takes the bolus time in each bolus command. A user setting, so the fast runs use its fastest value.
-        val speed = if (scenario.speed == EmulatorSpeed.FAST) FAST_SECONDS_PER_UNIT else EquilIntPreferenceKey.EquilBolusSpeed.defaultValue
-        testGraphs.preferences.put(EquilIntPreferenceKey.EquilBolusSpeed, speed)
+        val key = EquilIntPreferenceKey.EquilBolusSpeed
+        testGraphs.preferences.put(key, if (scenario.speed == EmulatorSpeed.FAST) key.min else key.defaultValue)
         withWizard(scenario, EquilWorkflow.PAIR) { wizard ->
             fun awaitStep(step: EquilWizardStep, timeoutMs: Long = AppScenario.STEP_TIMEOUT) =
                 scenario.awaitTrue("the wizard is at $step (it is at ${wizard.wizardStep.value})", timeoutMs) { wizard.wizardStep.value == step }
@@ -117,9 +117,6 @@ class EquilPumpUnderTest : PumpUnderTest {
     }
 
     private companion object {
-
-        /** The fastest bolus speed of the setting: 12 U/min, tested on a real pump. */
-        const val FAST_SECONDS_PER_UNIT = 5
 
         /** The driver rounds a stopped bolus up to this step. */
         const val BOLUS_STEP = 0.05

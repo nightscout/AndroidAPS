@@ -17,6 +17,7 @@ import app.aaps.wear.comm.ForegroundStart
 import app.aaps.wear.complications.circle.GlucoseCircleUpdater
 import app.aaps.wear.complications.cwf.CwfComplicationUpdater
 import app.aaps.wear.di.WearGraph
+import app.aaps.wear.eatreminder.EatReminderWatch
 import app.aaps.wear.events.EventWearPreferenceChange
 import app.aaps.wear.watchdirect.WatchDirect
 import app.aaps.wear.watchfaces.WatchFacePushHelper
@@ -49,6 +50,7 @@ class WearApp : Application(), MetroMemberInjector {
     @Inject lateinit var cwfComplicationUpdater: CwfComplicationUpdater
     @Inject lateinit var watchDirect: WatchDirect
     @Inject lateinit var glucoseCircleUpdater: GlucoseCircleUpdater
+    @Inject lateinit var eatReminderWatch: EatReminderWatch
 
     /**
      * Held in a field on purpose: `SharedPreferences` keeps its change listeners in a
@@ -80,6 +82,8 @@ class WearApp : Application(), MetroMemberInjector {
         watchDirect.start()
         // Keeps the pictures of the overview face up to date: the "min ago" in the BG circle and the insulin now line
         glucoseCircleUpdater.start()
+        // A reboot of the watch deletes the alarm of a running "time to eat" timer, but not its stored end time
+        eatReminderWatch.restore()
         PreferenceManager.getDefaultSharedPreferences(this).registerOnSharedPreferenceChangeListener(preferenceChangeListener)
         ForegroundStart.startService(this, Intent(this, DataLayerListenerServiceWear::class.java), aapsLogger)
     }

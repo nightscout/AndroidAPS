@@ -3,7 +3,7 @@ package app.aaps.implementation.extensions
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.implementation.pump.isOlderThan
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -28,7 +28,7 @@ class TherapyEventExtensionKtTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "b"
             )
         )

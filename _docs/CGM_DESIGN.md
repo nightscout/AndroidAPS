@@ -41,7 +41,7 @@ A CGM driver also has, as a pump driver does:
 |---|---|
 | Its screen | `ComposablePluginContent`: the status in the pumps' layout (`PumpOverviewScreen`: banner, value rows, picture, buttons at the bottom), the pairing wizard and its other steps (Eversense: the placement guide) as routes of the same screen. No Activity of its own. |
 | Its registration | A binding container per platform that has the ports (Eversense: `EversenseAndroidRegistration`, `EversenseIosRegistration`). The desktop has none. |
-| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file (Eversense: `emulate_eversense`, Dexcom G7: `emulate_dexcom_g7`). What does not go over Bluetooth has it behind a port of the driver (Libre 2: the NFC scan, `emulate_libre2`). Section 7. |
+| Its emulator | An emulated transmitter on `EmulatedBleCentral`, switched on by an option file that the driver defines in its own module, with an `ExternalOptionCatalogue` (Eversense: `emulate_eversense`, Dexcom G7: `emulate_dexcom_g7`). What does not go over Bluetooth has it behind a port of the driver (Libre 2: the NFC scan, `emulate_libre2`). Section 7. |
 
 ### What a source uses
 

@@ -2,7 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.IDs
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.nssdk.localmodel.treatment.NSExtendedBolus
 import app.aaps.core.nssdk.localmodel.treatment.NSTemporaryBasal
 import app.aaps.core.nssdk.mapper.convertToRemoteAndBack
@@ -25,7 +25,7 @@ internal class ExtendedBolusExtensionKtTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -43,7 +43,7 @@ internal class ExtendedBolusExtensionKtTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )

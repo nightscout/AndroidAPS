@@ -1,6 +1,5 @@
 package app.aaps.e2e
 
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
@@ -8,6 +7,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
 import app.aaps.pump.diaconn.DiaconnG8Plugin
+import app.aaps.pump.diaconn.DiaconnOptions
 import app.aaps.pump.diaconn.compose.DiaconnOverviewViewModel
 import app.aaps.pump.diaconn.compose.DiaconnPairStep
 import app.aaps.pump.diaconn.compose.DiaconnPairWizardViewModel
@@ -23,7 +23,7 @@ import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
  */
 class DiaconnPumpUnderTest : PumpUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_DIACONN
+    override val emulatorOption = DiaconnOptions.EMULATE_DIACONN
     override val pluginName: String = DiaconnG8Plugin::class.java.simpleName
 
     /** A first guess with room, set from what a run shows: eight reads, the clock, the log status and its pages. */

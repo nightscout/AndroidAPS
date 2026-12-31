@@ -7,7 +7,7 @@ fun InterfaceIDs.fromDb(): IDs =
     IDs(
         nightscoutSystemId = this.nightscoutSystemId,
         nightscoutId = this.nightscoutId,
-        pumpType = this.pumpType?.fromDb(),
+        pumpType = this.pumpType?.let { pumpModelIdFromDb(it) },
         pumpSerial = this.pumpSerial,
         temporaryId = this.temporaryId,
         pumpId = this.pumpId,

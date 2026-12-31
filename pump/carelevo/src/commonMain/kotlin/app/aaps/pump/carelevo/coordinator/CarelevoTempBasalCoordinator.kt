@@ -1,6 +1,5 @@
 package app.aaps.pump.carelevo.coordinator
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -8,6 +7,7 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
 import app.aaps.pump.carelevo.ble.commands.InfusionInfoResponse
 import app.aaps.pump.carelevo.ble.commands.TempBasalCancelCommand
@@ -83,7 +83,7 @@ class CarelevoTempBasalCoordinator(
         val ended = pumpSync.syncStopTemporaryBasalWithPumpId(
             timestamp = now,
             endPumpId = now,
-            pumpType = PumpType.CAREMEDI_CARELEVO,
+            pumpType = CarelevoPumpModel,
             pumpSerial = serialNumber
         )
         if (!ended) return
@@ -146,7 +146,7 @@ class CarelevoTempBasalCoordinator(
                         isAbsolute = true,
                         type = tbrType,
                         pumpId = dateUtil.now(),
-                        pumpType = PumpType.CAREMEDI_CARELEVO,
+                        pumpType = CarelevoPumpModel,
                         pumpSerial = serialNumber
                     )
                 }
@@ -207,7 +207,7 @@ class CarelevoTempBasalCoordinator(
                         isAbsolute = false,
                         type = tbrType,
                         pumpId = dateUtil.now(),
-                        pumpType = PumpType.CAREMEDI_CARELEVO,
+                        pumpType = CarelevoPumpModel,
                         pumpSerial = serialNumber
                     )
                 }
@@ -259,7 +259,7 @@ class CarelevoTempBasalCoordinator(
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         timestamp = dateUtil.now(),
                         endPumpId = dateUtil.now(),
-                        pumpType = PumpType.CAREMEDI_CARELEVO,
+                        pumpType = CarelevoPumpModel,
                         pumpSerial = serialNumber
                     )
                 }

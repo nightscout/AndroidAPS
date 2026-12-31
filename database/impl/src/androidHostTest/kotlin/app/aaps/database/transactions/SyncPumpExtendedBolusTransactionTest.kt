@@ -29,7 +29,7 @@ class SyncPumpExtendedBolusTransactionTest {
     fun `inserts new extended bolus when not found by pump ids`() = runTest {
         val eb = createExtendedBolus(pumpId = 100L, timestamp = 1000L, amount = 5.0, duration = 60_000L)
 
-        whenever(extendedBolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(extendedBolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(extendedBolusDao.getExtendedBolusActiveAtLegacy(1000L)).thenReturn(null)
 
         val transaction = SyncPumpExtendedBolusTransaction(eb)
@@ -46,7 +46,7 @@ class SyncPumpExtendedBolusTransactionTest {
         val eb = createExtendedBolus(pumpId = 100L, timestamp = 2000L, amount = 7.0, duration = 30_000L)
         val existing = createExtendedBolus(pumpId = 100L, timestamp = 1000L, amount = 5.0, duration = 60_000L)
 
-        whenever(extendedBolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(extendedBolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpExtendedBolusTransaction(eb)
         transaction.database = database
@@ -65,7 +65,7 @@ class SyncPumpExtendedBolusTransactionTest {
         val eb = createExtendedBolus(pumpId = 100L, timestamp = 1000L, amount = 5.0, duration = 60_000L)
         val existing = createExtendedBolus(pumpId = 100L, timestamp = 1000L, amount = 5.0, duration = 60_000L)
 
-        whenever(extendedBolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(extendedBolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpExtendedBolusTransaction(eb)
         transaction.database = database
@@ -80,7 +80,7 @@ class SyncPumpExtendedBolusTransactionTest {
         val eb = createExtendedBolus(pumpId = 100L, timestamp = 2000L, amount = 7.0, duration = 30_000L)
         val existing = createExtendedBolus(pumpId = 100L, timestamp = 1000L, amount = 5.0, duration = 60_000L, endId = 200L)
 
-        whenever(extendedBolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(extendedBolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpExtendedBolusTransaction(eb)
         transaction.database = database
@@ -95,7 +95,7 @@ class SyncPumpExtendedBolusTransactionTest {
         val eb = createExtendedBolus(pumpId = 100L, timestamp = 31_000L, amount = 5.0, duration = 60_000L)
         val running = createExtendedBolus(pumpId = 50L, timestamp = 1000L, amount = 6.0, duration = 60_000L)
 
-        whenever(extendedBolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(extendedBolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(extendedBolusDao.getExtendedBolusActiveAtLegacy(31_000L)).thenReturn(running)
 
         val transaction = SyncPumpExtendedBolusTransaction(eb)
@@ -123,7 +123,7 @@ class SyncPumpExtendedBolusTransactionTest {
         isEmulatingTempBasal = false,
         interfaceIDs_backing = InterfaceIDs(
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123",
             endId = endId
         )

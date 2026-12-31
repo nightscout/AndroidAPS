@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpRate
@@ -55,12 +54,12 @@ object DiaconnTempBasalSync {
                 isAbsolute = true,
                 type = PumpSync.TemporaryBasalType.NORMAL,
                 pumpId = start,
-                pumpType = PumpType.DIACONN_G8,
+                pumpType = DiaconnG8PumpModel,
                 pumpSerial = serial
             )
         } else if (!pumpRuns && recorded != null) {
             aapsLogger.debug(LTag.PUMP, "AAPS has a temp basal the pump does not run, ending it now")
-            pumpSync.syncStopTemporaryBasalWithPumpId(timestamp = now, endPumpId = now, pumpType = PumpType.DIACONN_G8, pumpSerial = serial)
+            pumpSync.syncStopTemporaryBasalWithPumpId(timestamp = now, endPumpId = now, pumpType = DiaconnG8PumpModel, pumpSerial = serial)
         }
     }
 
@@ -77,7 +76,7 @@ object DiaconnTempBasalSync {
             isAbsolute = true,
             type = null,
             pumpId = logStart.timestamp,
-            pumpType = PumpType.DIACONN_G8,
+            pumpType = DiaconnG8PumpModel,
             pumpSerial = serial
         )
         return pumpSync.expectedPumpState().temporaryBasal != null

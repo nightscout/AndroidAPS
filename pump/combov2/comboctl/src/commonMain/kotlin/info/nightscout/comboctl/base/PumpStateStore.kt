@@ -310,6 +310,19 @@ interface PumpStateStore {
      *         due to an error that occurred in the underlying implementation.
      */
     fun setCurrentTbrState(pumpAddress: BluetoothAddress, currentTbrState: CurrentTbrState)
+
+    /**
+     * Returns the mode that connected to the pump when it was paired.
+     *
+     * [ConnectionMode.INSECURE] for a pump that was paired before the mode was stored: there was no
+     * other mode then.
+     */
+    fun getConnectionMode(pumpAddress: BluetoothAddress): ConnectionMode
+
+    /**
+     * Stores the mode that connected to the pump. Called once, during the pairing.
+     */
+    fun setConnectionMode(pumpAddress: BluetoothAddress, connectionMode: ConnectionMode)
 }
 
 /**

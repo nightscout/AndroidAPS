@@ -11,7 +11,6 @@ import androidx.test.uiautomator.Until
 import app.aaps.ComposeMainActivity
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
@@ -19,6 +18,7 @@ import app.aaps.core.keys.StringKey
 import app.aaps.di.EmulatedOptions
 import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
+import app.aaps.plugins.dexcomg7.DexcomG7Options
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Emulated Dexcom G7 sensors through the start wizard, on the plugin's screen: one in use and a new one as the pre-soak
  * next to it, and a wrong code. Then what AAPS stored, and what the overview shows. Real Bluetooth is never used, see
- * [ExternalOptions.EMULATE_DEXCOM_G7]. English only.
+ * [DexcomG7Options.EMULATE_DEXCOM_G7]. English only.
  *
  * The switch to the pre-soak is not here: it needs six readings, and a sensor takes one every five minutes.
  */
@@ -52,7 +52,7 @@ class DexcomG7UiTest {
     @Before
     fun setUp() {
         clearAppSettings(instrumentation.targetContext)
-        EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_DEXCOM_G7)
+        EmulatedOptions.enabled = setOf(DexcomG7Options.EMULATE_DEXCOM_G7)
         listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.POST_NOTIFICATIONS).forEach {
             val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, it) }
         }

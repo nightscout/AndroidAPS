@@ -9,7 +9,9 @@ package app.aaps.core.interfaces.scenes
  * - [NotPaired]: this device has no master pairing. Recoverable by the user — they need to
  *   complete the pairing flow before remote control can work.
  * - [PublishFailed]: NS upload failed (no client, HTTP error, exception). Transient — retry
- *   when connectivity recovers. [reason] is for logs / dialog detail.
+ *   when connectivity recovers. [PublishFailed.reason] is for logs / dialog detail. With
+ *   [PublishFailed.tokenRefused] it is not transient: Nightscout does not accept this phone's token, or
+ *   the token may not write, so every retry fails until the phone gets another one.
  *
  * Boolean was the original return type; collapsing the three cases into a single `false` hid
  * the not-paired case from the user, who would otherwise tap the action forever wondering
@@ -21,5 +23,5 @@ sealed class ClientControlSendResult {
 
     data object NotPaired : ClientControlSendResult()
 
-    data class PublishFailed(val reason: String? = null) : ClientControlSendResult()
+    data class PublishFailed(val reason: String? = null, val tokenRefused: Boolean = false) : ClientControlSendResult()
 }

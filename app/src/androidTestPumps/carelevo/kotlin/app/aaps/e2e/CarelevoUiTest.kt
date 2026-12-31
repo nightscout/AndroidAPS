@@ -69,7 +69,7 @@ class CarelevoUiTest : AbstractPumpUiTest() {
     private companion object {
 
         const val PUMP_MANAGEMENT = "Pump"
-        const val SILENCE_FOR = "Silence for"
+        const val SILENCE_FOR = "Silence this phone for"
         const val THIRTY_MIN = "30 min"
         const val DEACTIVATE = "Deactivate Patch"
     }

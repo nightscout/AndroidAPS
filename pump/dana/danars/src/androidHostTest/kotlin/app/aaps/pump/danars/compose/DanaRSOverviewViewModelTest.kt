@@ -3,7 +3,6 @@ package app.aaps.pump.danars.compose
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -31,6 +30,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.StatusBanner
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.events.EventDanaRNewStatus
@@ -188,7 +188,7 @@ internal class DanaRSOverviewViewModelTest {
 
         createViewModel().performUnpair()
 
-        verify(uel).log(Action.CLEAR_PAIRING_KEYS, Sources.Dana)
+        verify(uel).log(Action.CLEAR_PAIRING_KEYS, DanaLogSources.Dana)
         verify(danaRSPlugin).clearPairing()
         verify(preferences).remove(DanaStringNonKey.MacAddress)
         verify(preferences).remove(DanaStringNonKey.RsName)

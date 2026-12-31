@@ -7,7 +7,6 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.profile.ProfileFunction
@@ -28,6 +27,7 @@ import app.aaps.core.ui.compose.pump.PumpOverviewStateBuilder
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.core.ui.compose.pump.tickerFlow
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.R
 import app.aaps.pump.eopatch.ble.IPatchManager
 import app.aaps.pump.eopatch.ble.PatchManagerExecutor
@@ -220,7 +220,7 @@ class EopatchOverviewViewModel(
                                            isAbsolute = true,
                                            type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
                                            pumpId = dateUtil.now(),
-                                           pumpType = PumpType.EOFLOW_EOPATCH2,
+                                           pumpType = EopatchPumpModel,
                                            pumpSerial = patchConfigData.patchSerialNumber
                                        )
                                        _events.tryEmit(EopatchOverviewEvent.ShowToast(R.string.string_suspended_insulin_delivery_message))
@@ -245,7 +245,7 @@ class EopatchOverviewViewModel(
                                        pumpSync.syncStopTemporaryBasalWithPumpId(
                                            timestamp = dateUtil.now(),
                                            endPumpId = dateUtil.now(),
-                                           pumpType = PumpType.EOFLOW_EOPATCH2,
+                                           pumpType = EopatchPumpModel,
                                            pumpSerial = patchConfigData.patchSerialNumber
                                        )
                                        _events.tryEmit(EopatchOverviewEvent.ShowToast(R.string.string_resumed_insulin_delivery_message))

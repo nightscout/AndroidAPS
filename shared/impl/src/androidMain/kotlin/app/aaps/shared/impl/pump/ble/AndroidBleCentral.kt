@@ -303,7 +303,7 @@ class AndroidBleCentral(
         }
 
     private fun <T> notAnAddress(device: DeviceId): BleResult<T> =
-        BleResult.Failed(BleFailure(BleFailure.Kind.NOT_SUPPORTED, message = "not a Bluetooth address: ${device.value}"))
+        BleResult.Failed(BleFailure(BleFailure.Kind.UNKNOWN_DEVICE, message = "not a Bluetooth address: ${device.value}"))
 
     private fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -650,7 +650,7 @@ class AndroidBleCentral(
 
         /** The state now, then every event of the system, also one that repeats the state. */
         private fun bondEvents(device: DeviceId): Flow<BondState> = callbackFlow {
-            val remote = remote(device) ?: throw BleException(BleFailure(BleFailure.Kind.NOT_SUPPORTED, message = "not a Bluetooth address: ${device.value}"))
+            val remote = remote(device) ?: throw BleException(BleFailure(BleFailure.Kind.UNKNOWN_DEVICE, message = "not a Bluetooth address: ${device.value}"))
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     val changed = deviceOf(intent) ?: return
