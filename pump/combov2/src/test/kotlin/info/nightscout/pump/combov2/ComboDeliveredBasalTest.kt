@@ -1,7 +1,6 @@
 package info.nightscout.pump.combov2
 
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.defs.fillFor
 import com.google.common.truth.Truth.assertThat
@@ -41,7 +40,7 @@ class ComboDeliveredBasalTest {
     /** Below 0.05 U/h the Combo takes only 0 or 0.05: 0.01 - 0.024 U/h became no basal at all. The minimum refuses them. */
     @Test
     fun `no rate from the Combo minimum up becomes zero`() {
-        val minimum = PumpDescription().fillFor(PumpType.ACCU_CHEK_COMBO).basalMinimumRate
+        val minimum = PumpDescription().fillFor(ComboPumpModel).basalMinimumRate
         assertThat(minimum).isEqualTo(0.05)
 
         for (thousandths in 50..300) {
@@ -55,5 +54,24 @@ class ComboDeliveredBasalTest {
         val values = delivered { hour -> 0.05 + hour * 0.01 }
 
         values.forEachIndexed { hour, value -> assertThat(value.value).isWithin(1e-9).of(0.05 + hour * 0.01) }
+    }
+
+    /** 0.35 U/h at 90 % is 314.99999... thousandths. It was cut, and the pump got 0.31. */
+    @Test
+    fun `a rate halfway between two steps goes to the higher one`() {
+        fun rateOnThePump(rate: Double, percent: Int) = delivered { rate * percent / 100 }.first().value
+
+        assertThat(rateOnThePump(0.35, 90)).isEqualTo(0.32)
+        assertThat(rateOnThePump(1.14, 75)).isEqualTo(0.86)
+        assertThat(rateOnThePump(0.7, 175)).isEqualTo(1.25)
+        assertThat(rateOnThePump(8.5, 95)).isEqualTo(8.1)
+    }
+
+    /** A division can leave an amount just under its step: 0.7 * 0.4 / 0.4 is 0.6999... It must not lose 0.1 U. */
+    @Test
+    fun `a bolus on a step reaches the pump unchanged`() {
+        for (concentration in listOf(0.4, 0.5, 1.0, 2.0))
+            for (tenths in 1..250)
+                assertWithMessage("$tenths tenths at $concentration").that((tenths / 10.0 * concentration / concentration).iuToCctlBolus()).isEqualTo(tenths)
     }
 }

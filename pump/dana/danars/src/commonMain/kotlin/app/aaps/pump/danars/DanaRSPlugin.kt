@@ -1,10 +1,9 @@
 package app.aaps.pump.danars
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
@@ -39,13 +38,15 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
+import app.aaps.pump.dana.compose.IcPluginDanaI
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.dana.keys.DanaIntKey
@@ -110,6 +111,8 @@ class DanaRSPlugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, Dana, PumpPluginConstraints, OwnDatabasePlugin {
 
+    override val logSources: List<LogSource> = listOf(DanaLogSources.Dana, DanaLogSources.DanaRS, DanaLogSources.DanaI, DanaLogSources.DanaI2)
+
     private var danaRSService: DanaRSService? = null
     private var mDeviceAddress = ""
     var mDeviceName = ""
@@ -119,7 +122,7 @@ class DanaRSPlugin(
     override val batteryLevel: StateFlow<Int?> = danaPump.batteryRemainingFlow
 
     override val lastBolusAmount: StateFlow<PumpInsulin?> = danaPump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
-    override val reservoirLevel: StateFlow<PumpInsulin> = danaPump.reservoirRemainingUnitsFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = danaPump.reservoirRemainingUnitsFlow.mapState { it?.let(::PumpInsulin) }
 
     private var scope: CoroutineScope? = null
 
@@ -590,8 +593,7 @@ class DanaRSPlugin(
         }
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Sooil
-    override fun model(): PumpType = danaPump.pumpType()
+    override fun model(): DanaPumpModel = danaPump.pumpType()
     override fun serialNumber(): String = danaPump.serialNumber
 
     override fun pumpSpecificShortStatus(veryShort: Boolean): String {

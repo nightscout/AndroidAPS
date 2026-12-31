@@ -32,7 +32,7 @@ class SyncBolusWithTempIdTransactionTest {
         val bolus = createBolus(tempId = 500L, pumpId = 100L, amount = 7.0, timestamp = 2000L)
         val existing = createBolus(tempId = 500L, pumpId = null, amount = 5.0, timestamp = 1000L)
 
-        whenever(bolusDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(bolusDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncBolusWithTempIdTransaction(bolus, null)
         transaction.database = database
@@ -50,7 +50,7 @@ class SyncBolusWithTempIdTransactionTest {
     fun `does not update when not found by temp id`() = runTest {
         val bolus = createBolus(tempId = 500L, pumpId = 100L, amount = 7.0, timestamp = 2000L)
 
-        whenever(bolusDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(bolusDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(null)
 
         val transaction = SyncBolusWithTempIdTransaction(bolus, null)
         transaction.database = database
@@ -66,7 +66,7 @@ class SyncBolusWithTempIdTransactionTest {
         val bolus = createBolus(tempId = 500L, pumpId = 100L, amount = 5.0, timestamp = 1000L, type = Bolus.Type.NORMAL)
         val existing = createBolus(tempId = 500L, pumpId = null, amount = 5.0, timestamp = 1000L, type = Bolus.Type.NORMAL)
 
-        whenever(bolusDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(bolusDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncBolusWithTempIdTransaction(bolus, Bolus.Type.SMB)
         transaction.database = database
@@ -89,7 +89,7 @@ class SyncBolusWithTempIdTransactionTest {
         interfaceIDs_backing = InterfaceIDs(
             temporaryId = tempId,
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         ),
         insulinConfiguration = InsulinConfiguration("some", 600000L, 60000L, 1.0)

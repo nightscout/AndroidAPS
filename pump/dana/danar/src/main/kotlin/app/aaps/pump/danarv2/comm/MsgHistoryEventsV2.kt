@@ -1,6 +1,5 @@
 package app.aaps.pump.danarv2.comm
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.LTag
@@ -9,6 +8,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.pump.dana.DanaPump
 import app.aaps.core.interfaces.pump.PumpSuspendSync
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.R
 import app.aaps.pump.danar.comm.MessageBase
 import kotlinx.coroutines.runBlocking
@@ -88,7 +88,7 @@ class MsgHistoryEventsV2(
                         isAbsolute = false,
                         type = temporaryBasalInfo?.type,
                         pumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -104,7 +104,7 @@ class MsgHistoryEventsV2(
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         timestamp = datetime,
                         endPumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -119,7 +119,7 @@ class MsgHistoryEventsV2(
                         duration = T.mins(param2.toLong()).msecs(),
                         isEmulatingTB = false,
                         pumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -136,7 +136,7 @@ class MsgHistoryEventsV2(
                     pumpSync.syncStopExtendedBolusWithPumpId(
                         timestamp = datetime,
                         endPumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -156,7 +156,7 @@ class MsgHistoryEventsV2(
                         amount = PumpInsulin(param1 / 100.0),
                         type = detailedBolusInfo?.bolusType,
                         pumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -180,7 +180,7 @@ class MsgHistoryEventsV2(
                         amount = PumpInsulin(param1 / 100.0),
                         type = detailedBolusInfo?.bolusType,
                         pumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -204,7 +204,7 @@ class MsgHistoryEventsV2(
                         duration = T.mins(param2.toLong()).msecs(),
                         isEmulatingTB = false,
                         pumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -221,7 +221,7 @@ class MsgHistoryEventsV2(
                     pumpSync.syncStopExtendedBolusWithPumpId(
                         timestamp = datetime,
                         endPumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }
@@ -238,7 +238,7 @@ class MsgHistoryEventsV2(
                     LTag.PUMPBTCOMM,
                     "EVENT SUSPEND_ON (" + recordCode + ") " + dateUtil.dateAndTimeString(datetime) + " (" + datetime + ")"
                 )
-                runBlocking { PumpSuspendSync.started(pumpSync, datetime, datetime, PumpType.DANA_RV2, danaPump.serialNumber) }
+                runBlocking { PumpSuspendSync.started(pumpSync, datetime, datetime, DanaPumpModel.DANA_RV2, danaPump.serialNumber) }
                 status = "SUSPEND_ON " + dateUtil.timeString(datetime)
             }
 
@@ -247,7 +247,7 @@ class MsgHistoryEventsV2(
                     LTag.PUMPBTCOMM,
                     "EVENT SUSPEND_OFF (" + recordCode + ") " + dateUtil.dateAndTimeString(datetime) + " (" + datetime + ")"
                 )
-                runBlocking { PumpSuspendSync.ended(pumpSync, datetime, datetime, PumpType.DANA_RV2, danaPump.serialNumber) }
+                runBlocking { PumpSuspendSync.ended(pumpSync, datetime, datetime, DanaPumpModel.DANA_RV2, danaPump.serialNumber) }
                 status = "SUSPEND_OFF " + dateUtil.timeString(datetime)
             }
 
@@ -281,7 +281,7 @@ class MsgHistoryEventsV2(
                         timestamp = datetime,
                         amount = param1.toDouble(),
                         pumpId = datetime,
-                        pumpType = PumpType.DANA_RV2,
+                        pumpType = DanaPumpModel.DANA_RV2,
                         pumpSerial = danaPump.serialNumber
                     )
                 }

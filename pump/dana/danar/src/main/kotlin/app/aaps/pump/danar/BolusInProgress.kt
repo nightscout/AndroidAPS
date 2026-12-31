@@ -1,13 +1,13 @@
 package app.aaps.pump.danar
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -52,7 +52,7 @@ class BolusInProgress(
      * last bolus is this one. When it is not (a newer bolus given on the pump, or a start the pump never took), the
      * whole amount stays: that never counts less than was given.
      */
-    suspend fun recordFromPump(lastBolusTime: Long?, lastBolusAmount: Double?, pumpType: PumpType, serial: String) {
+    suspend fun recordFromPump(lastBolusTime: Long?, lastBolusAmount: Double?, pumpType: DanaPumpModel, serial: String) {
         val saved = read() ?: return
         val ended = dateUtil.now() >= saved.end
         // The pump gives the time in whole minutes, so the bolus may show up to a minute before its start.
@@ -72,7 +72,7 @@ class BolusInProgress(
     }
 
     /** Korean DanaR, after a status read. Its status has no last bolus, and the pump goes on without the app, so the whole amount counts. */
-    suspend fun recordWhole(pumpType: PumpType, serial: String) {
+    suspend fun recordWhole(pumpType: DanaPumpModel, serial: String) {
         val saved = read() ?: return
         aapsLogger.debug(LTag.PUMP, "Bolus of a killed app, started ${dateUtil.dateAndTimeAndSecondsString(saved.start)}: all ${saved.insulin} U, the pump cannot tell what it gave")
         record(saved, saved.insulin, pumpType, serial)
@@ -80,7 +80,7 @@ class BolusInProgress(
     }
 
     /** The same pump id each time, so a second call corrects the record instead of adding one. */
-    private suspend fun record(saved: Saved, amount: Double, pumpType: PumpType, serial: String) {
+    private suspend fun record(saved: Saved, amount: Double, pumpType: DanaPumpModel, serial: String) {
         pumpSync.syncBolusWithPumpId(saved.start, PumpInsulin(amount), saved.type, saved.start, pumpType, serial)
     }
 

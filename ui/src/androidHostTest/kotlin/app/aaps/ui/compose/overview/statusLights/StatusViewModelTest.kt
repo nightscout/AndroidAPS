@@ -4,6 +4,8 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -493,6 +495,7 @@ internal class StatusViewModelTest {
     fun `a client shows the second sensor of the master and offers the switch`() {
         val sensor = CgmSecondSensor(CgmSecondSensor.Phase.READY, switchedByUser = true, switchOffer = SwitchOffer.NORMAL)
         val source = object : BgSource {
+            override val logSources: List<LogSource> = emptyList()
             override val sensorState = MutableStateFlow(CgmSensorState(secondSensor = sensor))
         }
         whenever(activePlugin.activeBgSource).thenReturn(source)
@@ -736,6 +739,7 @@ internal class StatusViewModelTest {
         val pump = mock<PumpWithConcentration>()
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.pumpDescription).thenReturn(PumpDescription())
+        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
         whenever(pump.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(pump.reservoirLevel).thenReturn(reservoir)
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(any())).doSuspendableAnswer { awaitCancellation() }
@@ -758,12 +762,14 @@ internal class StatusViewModelTest {
 
     private class PlainBgSource : BgSource {
 
+        override val logSources: List<LogSource> = emptyList()
         override val sensorBatteryLevel = -1
     }
 
     /** A CGM driver that tells about its sensors. */
     private class FakeCgmSource : BgSource {
 
+        override val logSources: List<LogSource> = emptyList()
         override val sensorBatteryLevel = -1
         override val sensorState = MutableStateFlow(CgmSensorState())
 
@@ -915,6 +921,7 @@ internal class StatusViewModelTest {
         val pump = mock<PumpWithConcentration>()
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.pumpDescription).thenReturn(PumpDescription())
+        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
         whenever(pump.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(pump.reservoirLevel).thenReturn(reservoir)
         val bgSource = mock<BgSource>()

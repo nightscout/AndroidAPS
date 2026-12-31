@@ -3,7 +3,6 @@ package app.aaps.pump.equil.compose
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -31,6 +30,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.pump.equil.EquilConst
+import app.aaps.pump.equil.EquilLogSource
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.database.EquilHistoryRecordDao
@@ -178,14 +178,14 @@ internal class EquilWizardViewModelTest {
         val chosen = ICfg("Lyumjev", peak = 45, dia = 7.0, concentration = 1.0)
         whenever(rh.gs(any<TextRef>())).thenReturn("The insulin was not switched.")
         // A mocked suspend Boolean answers null, so the refusal is stubbed.
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, Sources.Equil)).thenReturn(false)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, EquilLogSource)).thenReturn(false)
         sut.selectInsulin(chosen)
 
         sut.executeInsulinProfileSwitch()
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertThat(dialogMessage()).isEqualTo("The insulin was not switched.")
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, Sources.Equil) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, EquilLogSource) }
     }
 
     @Test
@@ -697,7 +697,7 @@ internal class EquilWizardViewModelTest {
         sut.executeInsulinProfileSwitch()
         mainDispatcher.scheduler.advanceUntilIdle()
 
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(fiasp, Sources.Equil) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(fiasp, EquilLogSource) }
     }
 
     @Test

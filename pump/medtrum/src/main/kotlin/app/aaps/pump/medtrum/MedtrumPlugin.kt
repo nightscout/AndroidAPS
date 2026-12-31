@@ -6,11 +6,10 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -46,9 +45,9 @@ import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.withEntriesProvider
-import app.aaps.core.ui.compose.icons.IcPluginMedtrum
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.medtrum.comm.enums.MedtrumPumpState
+import app.aaps.pump.medtrum.compose.IcPluginMedtrum
 import app.aaps.pump.medtrum.compose.MedtrumComposeContent
 import app.aaps.pump.medtrum.keys.MedtrumBooleanKey
 import app.aaps.pump.medtrum.keys.MedtrumBooleanNonKey
@@ -114,6 +113,8 @@ class MedtrumPlugin(
         MedtrumLongNonKey.entries + MedtrumStringNonKey.entries + MedtrumDoubleNonKey.entries + MedtrumBooleanNonKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, Medtrum, PatchPump {
+
+    override val logSources: List<LogSource> = listOf(MedtrumLogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 
@@ -292,7 +293,7 @@ class MedtrumPlugin(
     override val lastBolusTime: StateFlow<Long?> = medtrumPump.lastBolusTimeFlow
     override val lastBolusAmount: StateFlow<PumpInsulin?> = medtrumPump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
     override val baseBasalRate: PumpRate get() = PumpRate(medtrumPump.baseBasalRate)
-    override val reservoirLevel: StateFlow<PumpInsulin> = medtrumPump.reservoirFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = medtrumPump.reservoirFlow.mapState { it?.let(::PumpInsulin) }
     override val batteryLevel: StateFlow<Int?> = medtrumPump.batteryFlow
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
@@ -383,8 +384,7 @@ class MedtrumPlugin(
         return pumpEnactResultProvider()
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Medtrum
-    override fun model(): PumpType = medtrumPump.pumpType()
+    override fun model(): MedtrumPumpModel = medtrumPump.pumpType()
     override fun serialNumber(): String = medtrumPump.pumpSNFromSP.toString(radix = 16).uppercase()
     override val pumpDescription: PumpDescription get() = PumpDescription().fillFor(medtrumPump.pumpType())
     override val isFakingTempsByExtendedBoluses: Boolean = false
@@ -479,12 +479,12 @@ class MedtrumPlugin(
     private fun getAlarmEntriesForPumpType(): Map<String, TextRef> {
         // For NANO and 300U pumps, only Beep and Silent options are available
         return when (medtrumPump.pumpType()) {
-            PumpType.MEDTRUM_NANO, PumpType.MEDTRUM_300U -> mapOf(
+            MedtrumPumpModel.MEDTRUM_NANO, MedtrumPumpModel.MEDTRUM_300U -> mapOf(
                 "6" to TextRef.AndroidRes(R.string.alarm_setting_beep),
                 "7" to TextRef.AndroidRes(R.string.alarm_setting_silent)
             )
 
-            else                                         -> mapOf(
+            else                                                         -> mapOf(
                 "0" to TextRef.AndroidRes(R.string.alarm_setting_light_vibrate_beep),
                 "1" to TextRef.AndroidRes(R.string.alarm_setting_light_vibrate),
                 "2" to TextRef.AndroidRes(R.string.alarm_setting_light_beep),

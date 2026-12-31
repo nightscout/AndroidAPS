@@ -4,9 +4,10 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.resources.TextResolver
@@ -46,12 +47,12 @@ interface PumpSync {
 
     /**
      *  Verify if current pump type and SN is properly registered
-     *  @param type current PumpType
+     *  @param type current [PumpModel]
      *  @param serialNumber current serial number
      *
      *  @return true if type and SN match to last call of connectNewPump
      */
-    fun verifyPumpIdentification(type: PumpType, serialNumber: String): Boolean
+    fun verifyPumpIdentification(type: PumpModel, serialNumber: String): Boolean
 
     /*
      *   GENERAL STATUS
@@ -89,7 +90,7 @@ interface PumpSync {
             val id: Long,
             val pumpId: Long?,
             // used only to cancel TBR on pump change
-            val pumpType: PumpType = PumpType.USER,
+            val pumpType: PumpModelId = PumpModelId.USER,
             val pumpSerial: String = ""
         ) {
 
@@ -125,7 +126,7 @@ interface PumpSync {
             val amount: Double,
             val rate: Double,
             // used only to cancel EB on pump change
-            val pumpType: PumpType = PumpType.USER,
+            val pumpType: PumpModelId = PumpModelId.USER,
             val pumpSerial: String = ""
         ) {
 
@@ -155,7 +156,7 @@ interface PumpSync {
     /**
      * Create bolus with temporary id
      *
-     * Search for combination of  temporaryId, PumpType, pumpSerial
+     * Search for combination of  temporaryId, pump model, pumpSerial
      *
      * If db record doesn't exist, new record is created.
      * If exists false is returned and data is ignored
@@ -170,16 +171,16 @@ interface PumpSync {
      * @param amount        amount of insulin
      * @param temporaryId   temporary id generated when pump id in not know yet
      * @param type          type of bolus (NORMAL, SMB, PRIME)
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
-    suspend fun addBolusWithTempId(timestamp: Long, amount: PumpInsulin, temporaryId: Long, type: BS.Type, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun addBolusWithTempId(timestamp: Long, amount: PumpInsulin, temporaryId: Long, type: BS.Type, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Synchronization of boluses with temporary id
      *
-     * Search for combination of  temporaryId, PumpType, pumpSerial
+     * Search for combination of  temporaryId, pump model, pumpSerial
      *
      * If db record doesn't exist data is ignored and false returned.
      * If exists, amount and timestamp is updated, type and pumpId only if provided
@@ -194,16 +195,16 @@ interface PumpSync {
      * @param temporaryId   temporary id generated when pump id in not know yet
      * @param type          type of bolus (NORMAL, SMB, PRIME)
      * @param pumpId        pump id from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if record is successfully updated
      **/
-    suspend fun syncBolusWithTempId(timestamp: Long, amount: PumpInsulin, temporaryId: Long, type: BS.Type?, pumpId: Long?, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun syncBolusWithTempId(timestamp: Long, amount: PumpInsulin, temporaryId: Long, type: BS.Type?, pumpId: Long?, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Synchronization of boluses
      *
-     * Search for combination of pumpId, PumpType, pumpSerial
+     * Search for combination of pumpId, pump model, pumpSerial
      *
      * If db record doesn't exist, new record is created.
      * If exists, amount, type (if provided) and timestamp is updated
@@ -213,11 +214,11 @@ interface PumpSync {
      * @param amount        amount of insulin
      * @param type          type of bolus (NORMAL, SMB, PRIME)
      * @param pumpId        pump id from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
-    suspend fun syncBolusWithPumpId(timestamp: Long, amount: PumpInsulin, type: BS.Type?, pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun syncBolusWithPumpId(timestamp: Long, amount: PumpInsulin, type: BS.Type?, pumpId: Long, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Synchronization of carbs
@@ -231,11 +232,11 @@ interface PumpSync {
      * @param timestamp     timestamp of event from pump history
      * @param amount        amount of carbs
      * @param pumpId        pump id from history if coming form pump history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
-    suspend fun syncCarbsWithTimestamp(timestamp: Long, amount: Double, pumpId: Long?, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun syncCarbsWithTimestamp(timestamp: Long, amount: Double, pumpId: Long?, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /*
      *   THERAPY EVENTS
@@ -254,11 +255,11 @@ interface PumpSync {
      * @param type          type like CANNULA_CHANGE, INSULIN_CHANGE
      * @param note          note
      * @param pumpId        pump id from history if available
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
-    suspend fun insertTherapyEventIfNewWithTimestamp(timestamp: Long, type: TE.Type, note: String? = null, pumpId: Long? = null, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun insertTherapyEventIfNewWithTimestamp(timestamp: Long, type: TE.Type, note: String? = null, pumpId: Long? = null, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Synchronization of FINGER_STICK_BG_VALUE events
@@ -274,11 +275,11 @@ interface PumpSync {
      * @param glucoseUnit   glucose unit
      * @param note          note
      * @param pumpId        pump id from history if available
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
-    suspend fun insertFingerBgIfNewWithTimestamp(timestamp: Long, glucose: Double, glucoseUnit: GlucoseUnit, note: String? = null, pumpId: Long? = null, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun insertFingerBgIfNewWithTimestamp(timestamp: Long, glucose: Double, glucoseUnit: GlucoseUnit, note: String? = null, pumpId: Long? = null, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Create an announcement
@@ -292,10 +293,10 @@ interface PumpSync {
      *
      * @param error         error message
      * @param pumpId        pump id from history if available
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      **/
-    suspend fun insertAnnouncement(error: String, pumpId: Long? = null, pumpType: PumpType, pumpSerial: String)
+    suspend fun insertAnnouncement(error: String, pumpId: Long? = null, pumpType: PumpModel, pumpSerial: String)
 
     /*
      *   TEMPORARY BASALS
@@ -326,7 +327,7 @@ interface PumpSync {
     /**
      * Synchronization of temporary basals
      *
-     * Search for combination of pumpId, PumpType, pumpSerial
+     * Search for combination of pumpId, pump model, pumpSerial
      *
      * If exists, timestamp, duration, rate and type (if provided) is updated
      * If db record doesn't exist, new record is created.
@@ -350,12 +351,12 @@ interface PumpSync {
      * @param isAbsolute    is TBR in U/h or % ?
      * @param type          type of TBR, from request sent to the driver
      * @param pumpId        pump id from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
 
-    suspend fun syncTemporaryBasalWithPumpId(timestamp: Long, rate: PumpRate, duration: Long, isAbsolute: Boolean, type: TemporaryBasalType?, pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun syncTemporaryBasalWithPumpId(timestamp: Long, rate: PumpRate, duration: Long, isAbsolute: Boolean, type: TemporaryBasalType?, pumpId: Long, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Synchronization of temporary basals end event
@@ -376,17 +377,17 @@ interface PumpSync {
      *
      * @param timestamp     timestamp of event from pump history
      * @param endPumpId     pump id of ending event from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @param ignorePumpIds if true data is not checked for valid pump
      * @return true if running record is found and ended by changing duration
      **/
-    suspend fun syncStopTemporaryBasalWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String, ignorePumpIds: Boolean = false): Boolean
+    suspend fun syncStopTemporaryBasalWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpModel, pumpSerial: String, ignorePumpIds: Boolean = false): Boolean
 
     /**
      * Create temporary basal with temporary id
      *
-     * Search for combination of  temporaryId, PumpType, pumpSerial
+     * Search for combination of  temporaryId, pump model, pumpSerial
      *
      * If db record doesn't exist, new record is created.
      * If exists false is returned and data is ignored
@@ -403,19 +404,19 @@ interface PumpSync {
      * @param isAbsolute    is TBR in U/h or % ?
      * @param tempId        pump id from history
      * @param type          type of TBR, from request sent to the driver
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      *
      * see [app.aaps.database.impl.transactions.InsertTemporaryBasalWithTempIdTransaction]
      **/
 
-    suspend fun addTemporaryBasalWithTempId(timestamp: Long, rate: PumpRate, duration: Long, isAbsolute: Boolean, tempId: Long, type: TemporaryBasalType, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun addTemporaryBasalWithTempId(timestamp: Long, rate: PumpRate, duration: Long, isAbsolute: Boolean, tempId: Long, type: TemporaryBasalType, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Synchronization of temporary basal with temporary id
      *
-     * Search for combination of  temporaryId, PumpType, pumpSerial
+     * Search for combination of  temporaryId, pump model, pumpSerial
      *
      * If db record doesn't exist data is ignored and false returned.
      * If exists, data is updated, type and pumpId only if provided
@@ -432,7 +433,7 @@ interface PumpSync {
      * @param temporaryId   temporary id generated when pump id in not know yet
      * @param type          type of TBR, from request sent to the driver
      * @param pumpId        pump id from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if record is successfully updated
      **/
@@ -444,7 +445,7 @@ interface PumpSync {
         temporaryId: Long,
         type: TemporaryBasalType?,
         pumpId: Long?,
-        pumpType: PumpType,
+        pumpType: PumpModel,
         pumpSerial: String
     ): Boolean
 
@@ -461,7 +462,7 @@ interface PumpSync {
      * @param timestamp caller
      * @return true if running record is found and invalidated
      **/
-    suspend fun invalidateTemporaryBasal(id: Long, sources: Sources, timestamp: Long): Boolean
+    suspend fun invalidateTemporaryBasal(id: Long, sources: LogSource, timestamp: Long): Boolean
 
     /**
      * Invalidate of temporary basals that failed to start
@@ -471,12 +472,12 @@ interface PumpSync {
      *
      *
      * @param pumpId        pumpId of temporary basal
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if running record is found and invalidated
      **/
 
-    suspend fun invalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun invalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpModelId, pumpSerial: String): Boolean
 
     /**
      * Invalidate of temporary basals that failed to start
@@ -494,7 +495,7 @@ interface PumpSync {
     /**
      * Synchronization of extended bolus
      *
-     * Search for combination of pumpId, PumpType, pumpSerial
+     * Search for combination of pumpId, pump model, pumpSerial
      *
      * If exists and endId is null (ie. has not been cut off), timestamp, duration, amount is updated
      * If overlap another running EB, running is cut off and new record is created
@@ -507,12 +508,12 @@ interface PumpSync {
      * @param rate        EB total amount in U
      * @param duration      duration in milliseconds
      * @param pumpId        pump id from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
 
-    suspend fun syncExtendedBolusWithPumpId(timestamp: Long, rate: PumpRate, duration: Long, isEmulatingTB: Boolean, pumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun syncExtendedBolusWithPumpId(timestamp: Long, rate: PumpRate, duration: Long, isEmulatingTB: Boolean, pumpId: Long, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Synchronization of extended bolus end event
@@ -533,11 +534,11 @@ interface PumpSync {
      *
      * @param timestamp     timestamp of event from pump history
      * @param endPumpId     pump id of ending event from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if running record is found and ended by changing duration
      **/
-    suspend fun syncStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun syncStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /*
     *   TOTAL DAILY DOSE
@@ -561,12 +562,12 @@ interface PumpSync {
      * @param basalAmount   basal part
      * @param totalAmount   if > 0, this value is used as total. Otherwise it's calculated as basal + bolus
      * @param pumpId        pump id from history
-     * @param pumpType      pump type like PumpType.ACCU_CHEK_COMBO
+     * @param pumpType      model of the pump
      * @param pumpSerial    pump serial number
      * @return true if new record is created
      **/
 
-    suspend fun createOrUpdateTotalDailyDose(timestamp: Long, bolusAmount: Double, basalAmount: Double, totalAmount: Double, pumpId: Long?, pumpType: PumpType, pumpSerial: String): Boolean
+    suspend fun createOrUpdateTotalDailyDose(timestamp: Long, bolusAmount: Double, basalAmount: Double, totalAmount: Double, pumpId: Long?, pumpType: PumpModel, pumpSerial: String): Boolean
 
     /**
      * Check if a Profile is Running at time

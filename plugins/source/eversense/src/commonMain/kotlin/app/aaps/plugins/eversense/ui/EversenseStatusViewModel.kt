@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.interfaces.alerts.DosingEffect
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.source.SensorLifetime
@@ -17,6 +16,7 @@ import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.StatusBanner
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseDriver.ConnectionState
+import app.aaps.plugins.eversense.EversenseOptions
 import app.aaps.plugins.eversense.EversensePlugin.Companion.BATTERY_LOW_PERCENT
 import app.aaps.plugins.eversense.EversenseStrings
 import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
@@ -67,7 +67,7 @@ class EversenseStatusViewModel(
         val lastCloudUpload: String = NO_VALUE
     )
 
-    private val emulated = config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)
+    private val emulated = config.isEnabled(EversenseOptions.EMULATE_EVERSENSE)
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()

@@ -15,10 +15,9 @@ import java.util.concurrent.TimeUnit
 @SingleIn(AppScope::class)
 @Inject
 class FetchAlarmTask(
-    private val alarmRegistry: IAlarmRegistry
+    private val alarmRegistry: IAlarmRegistry,
+    private val alarmAlertErrorCodeGet: GetErrorCodes
 ) : TaskBase(TaskFunc.FETCH_ALARM) {
-
-    @Inject lateinit var alarmAlertErrorCodeGet: GetErrorCodes
 
     fun getPatchAlarm(): Single<AeCodeResponse> {
         return isReady()

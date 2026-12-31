@@ -3,11 +3,11 @@ package app.aaps.pump.omnipod.omnipod5
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
@@ -48,7 +48,6 @@ import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.keys.interfaces.withCompose
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ComposeScreenContent
-import app.aaps.core.ui.compose.icons.IcPluginOmnipod
 import app.aaps.core.ui.compose.metroViewModel
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
@@ -105,6 +104,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandResumeDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
+import app.aaps.pump.omnipod.common.ui.compose.IcPluginOmnipod
 import app.aaps.pump.omnipod.common.util.OmnipodTimeChange
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.common.util.logDecimals
@@ -163,8 +163,7 @@ private fun (() -> PumpEnactResult).get(): PumpEnactResult = invoke()
  * (see [O5BleManager], [O5PodStateManager]) to AAPS's dosing/control surface.
  *
  * Runs O5 as a manual pod under AAPS's control, identical capabilities to Omnipod Dash -
- * the pod's own onboard automated-delivery mode is never engaged (mirrors
- * [PumpType.OMNIPOD_DASH]'s capability fields).
+ * the pod's own onboard automated-delivery mode is never engaged (see [Omnipod5PumpModel]).
  *
  * Every dose-affecting command (bolus, temp basal, basal program) records a
  * [O5PodStateManager.pendingDoseCommand] marker *before* sending, and clears it only once
@@ -228,6 +227,8 @@ class O5PumpPlugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, OwnDatabasePlugin, PluginConstraints, PatchPump {
 
+    override val logSources: List<LogSource> = listOf(Omnipod5LogSource)
+
     internal val pendingPatchChange = PendingPatchChange()
 
     override fun requestPatchChange() = pendingPatchChange.request()
@@ -284,7 +285,7 @@ class O5PumpPlugin(
         /** Bolus pulse interval in eighths of a second (2 seconds). */
         private const val BOLUS_DELAY_BETWEEN_PULSES_EIGHTH_SECONDS: Byte = 16
 
-        private val pumpDescription = PumpDescription().fillFor(PumpType.OMNIPOD_5)
+        private val pumpDescription = PumpDescription().fillFor(Omnipod5PumpModel)
     }
 
     /**
@@ -365,6 +366,7 @@ class O5PumpPlugin(
      */
     fun removeDiscardedPod() {
         val podSerial = serialNumber()
+        val stoppedAt = podStateManager.deliveryStoppedAt
         bleManager.removeBond()
         podStateManager.reset()
         omnipodAlerts.podRemoved()
@@ -372,7 +374,7 @@ class O5PumpPlugin(
         syncPumpFlows()
         pluginScope.launch {
             try {
-                recordNoDelivery(pumpSync.expectedPumpState(), podSerial)
+                recordNoDelivery(pumpSync.expectedPumpState(), podSerial, stoppedAt)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -386,31 +388,42 @@ class O5PumpPlugin(
      * lifetime, unless one is already running. A zero temp basal of another type (for example a
      * 30 minute one from the loop) is replaced, because it would end while the pod still delivers
      * nothing.
+     *
+     * The record of a pod with a fault starts when the pod stopped. That can be long before AAPS sees the fault, and AAPS
+     * would count insulin that was not given. AAPS ends the temp basal that ran at that time itself.
+     *
+     * @param stoppedAt when the pod stopped, null for now. A caller that resets the pod state reads it before the reset.
      */
-    private suspend fun recordNoDelivery(expectedState: PumpSync.PumpState, pumpSerial: String) {
+    private suspend fun recordNoDelivery(expectedState: PumpSync.PumpState, pumpSerial: String, stoppedAt: Long? = podStateManager.deliveryStoppedAt) {
         val tbr = expectedState.temporaryBasal
-        if (tbr != null && tbr.rate == 0.0 && tbr.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND) return
-        aapsLogger.info(LTag.PUMP, "O5 recording zero delivery temp basal, serial=$pumpSerial")
-        syncZeroTempBasal(pumpSerial)
+        val alreadyRecorded = tbr != null && tbr.rate == 0.0 && tbr.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND
+        if (!alreadyRecorded) aapsLogger.info(LTag.PUMP, "O5 recording zero delivery temp basal, serial=$pumpSerial, pod stopped at $stoppedAt")
+        val recorded = alreadyRecorded || syncZeroTempBasal(pumpSerial, stoppedAt ?: nowMillis())
+        // Used once: see the KDoc of deliveryStoppedAt.
+        if (recorded && podStateManager.deliveryStoppedAt != null) podStateManager.deliveryStoppedAt = null
     }
 
-    /** @param now the start of the record. A suspend that is confirmed late gives the time it was sent. */
-    private suspend fun syncZeroTempBasal(pumpSerial: String, now: Long = nowMillis()) {
-        pumpSync.syncTemporaryBasalWithPumpId(
+    /**
+     * @param now the start of the record. A suspend that is confirmed late gives the time it was sent.
+     * @return true when AAPS has a new record
+     */
+    private suspend fun syncZeroTempBasal(pumpSerial: String, now: Long): Boolean {
+        val recorded = pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = now,
             rate = PumpRate(0.0),
             duration = T.mins(PodConstants.MAX_POD_LIFETIME.inWholeMinutes).msecs(),
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             pumpId = now, // not used for anything, only has to be unique
-            pumpType = PumpType.OMNIPOD_5,
+            pumpType = Omnipod5PumpModel,
             pumpSerial = pumpSerial
         )
         // With no pod the record is for AAPS only. In the pod state it would be taken as a temp basal of the next pod.
-        if (podStateManager.podId == null) return
+        if (podStateManager.podId == null) return recorded
         podStateManager.activeTempBasalStartTime = now
         podStateManager.activeTempBasalRate = 0.0
         podStateManager.activeTempBasalDurationMinutes = PodConstants.MAX_POD_LIFETIME.inWholeMinutes.toShort()
+        return recorded
     }
 
     /**
@@ -826,7 +839,7 @@ class O5PumpPlugin(
                         amount = PumpInsulin(0.0),
                         type = pending.bolusType ?: BS.Type.NORMAL,
                         pumpId = pending.historyId ?: pending.startedAt,
-                        pumpType = PumpType.OMNIPOD_5,
+                        pumpType = Omnipod5PumpModel,
                         pumpSerial = serialNumber()
                     )
                 }
@@ -898,9 +911,14 @@ class O5PumpPlugin(
      * Settles a suspend whose answer was lost. The delivery status alone decides it: the pod is stopped or it is not.
      * Nothing else stops or starts the pod while this record waits, because a waiting record blocks every dose
      * command. The sequence number could not say more: it comes in the same answer as the status.
+     *
+     * A pod with a fault is the exception. It stopped by itself and refuses the suspend, but it also reports "stopped". For
+     * such a pod only the sequence number counts, as for a cancel in [confirmedByDeliveryStatus].
      */
-    private suspend fun settlePendingSuspend(pending: O5PodStateManager.PendingDoseCommand, status: DeliveryStatus): DoseOutcome =
-        if (status.suspended()) {
+    private suspend fun settlePendingSuspend(pending: O5PodStateManager.PendingDoseCommand, status: DeliveryStatus): DoseOutcome {
+        val taken = status.suspended() &&
+            (!podStateManager.isPodKaput || pending.isLastOnPod(podStateManager.sequenceNumberOfLastProgrammingCommand))
+        return if (taken) {
             aapsLogger.info(LTag.PUMP, "O5 pending suspend was received by the pod - recording the stopped delivery")
             onSuspendConfirmed(pending)
             DoseOutcome.TAKEN
@@ -913,6 +931,7 @@ class O5PumpPlugin(
             podStateManager.pendingDoseCommand = null
             DoseOutcome.NOT_TAKEN
         }
+    }
 
     /**
      * The pod confirmed that all delivery is stopped: in its answer to the suspend, or in a later status read. The
@@ -986,7 +1005,7 @@ class O5PumpPlugin(
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.NORMAL,
             pumpId = now,
-            pumpType = PumpType.OMNIPOD_5,
+            pumpType = Omnipod5PumpModel,
             pumpSerial = serialNumber()
         )
     }
@@ -1007,7 +1026,7 @@ class O5PumpPlugin(
             isAbsolute = true,
             type = pending.tempBasalType ?: PumpSync.TemporaryBasalType.NORMAL,
             pumpId = pending.historyId ?: pending.startedAt,
-            pumpType = PumpType.OMNIPOD_5,
+            pumpType = Omnipod5PumpModel,
             pumpSerial = serialNumber()
         )
         podStateManager.activeTempBasalStartTime = pending.startedAt.takeIf { running }
@@ -1023,7 +1042,7 @@ class O5PumpPlugin(
         val stopped = pumpSync.syncStopTemporaryBasalWithPumpId(
             timestamp = timestamp,
             endPumpId = endPumpId,
-            pumpType = PumpType.OMNIPOD_5,
+            pumpType = Omnipod5PumpModel,
             pumpSerial = serialNumber()
         )
         aapsLogger.info(LTag.PUMP, "O5 syncStopTemporaryBasalWithPumpId ret=$stopped endPumpId=$endPumpId")
@@ -1121,13 +1140,17 @@ class O5PumpPlugin(
      * bolusing" is not evidence a bolus happened, so [O5PodStateManager.PendingDoseType.BOLUS]
      * uses a running bolus as confirmation. Scheduled basal alone cannot prove a new
      * basal program, since the old program may still be running.
+     *
+     * "No temp basal runs" is no proof of a cancel when the pod stopped by itself, with a fault: then no temp basal runs
+     * in any case. A real pod that ran empty refused the cancel, and the cancel was reported as done (2026-12-28). For
+     * such a pod only the sequence number counts.
      */
     private fun confirmedByDeliveryStatus(pending: O5PodStateManager.PendingDoseCommand): Boolean {
         val status = podStateManager.deliveryStatus ?: return false
         return when (pending.type) {
             O5PodStateManager.PendingDoseType.BOLUS             -> status.bolusDeliveringActive()
             O5PodStateManager.PendingDoseType.TEMP_BASAL_START  -> status.tempBasalActive()
-            O5PodStateManager.PendingDoseType.TEMP_BASAL_CANCEL -> !status.tempBasalActive()
+            O5PodStateManager.PendingDoseType.TEMP_BASAL_CANCEL -> !status.tempBasalActive() && !podStateManager.isPodKaput
             O5PodStateManager.PendingDoseType.BASAL_PROGRAM     -> false
             O5PodStateManager.PendingDoseType.SUSPEND           -> status.suspended()
         }
@@ -1233,7 +1256,7 @@ class O5PumpPlugin(
             return pumpEnactResultProvider.get().success(true).enacted(false)
         }
         if (!pendingDoseResolved()) return unresolvedDoseResult()
-        val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
+        val basalProgram = mapProfileToBasalProgram(profile, Omnipod5PumpModel)
         val historyId = history.createRecord(
             commandType = historyType,
             initialResult = InitialResult.NOT_SENT,
@@ -1297,7 +1320,7 @@ class O5PumpPlugin(
         // and suspended, with the same result. Same as Dash.
         if (podStateManager.isPodKaput) return true
         if (podStateManager.deliverySuspended) return false
-        return mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5) == podStateManager.basalProgram
+        return mapProfileToBasalProgram(profile, Omnipod5PumpModel) == podStateManager.basalProgram
     }
 
     /** The confirmed basal program as hourly rates, including the pod's 0.05 U/h rounding. */
@@ -1324,8 +1347,9 @@ class O5PumpPlugin(
             return PumpRate(rate)
         }
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    // Null until the stored pod state was read: that is no empty reservoir (#5768)
+    private val _reservoirLevel = MutableStateFlow<PumpInsulin?>(null)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = _reservoirLevel
 
     override val batteryLevel: StateFlow<Int?> = MutableStateFlow(null)
 
@@ -1368,7 +1392,7 @@ class O5PumpPlugin(
             val serial = serialNumber()
             pluginScope.launch {
                 try {
-                    pumpSync.insertAnnouncement(error = text, pumpId = nowMillis(), pumpType = PumpType.OMNIPOD_5, pumpSerial = serial)
+                    pumpSync.insertAnnouncement(error = text, pumpId = nowMillis(), pumpType = Omnipod5PumpModel, pumpSerial = serial)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1433,7 +1457,7 @@ class O5PumpPlugin(
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
                     .comment(rh.gs(Omnipod5Strings.omnipod_5_error_bolus_too_small))
             }
-            if (requestedUnits > reservoirLevel.value.cU) {
+            if (requestedUnits > (reservoirLevel.value?.cU ?: 0.0)) {
                 return pumpEnactResultProvider.get().success(false).enacted(false).bolusDelivered(0.0)
                     .comment(rh.gs(Omnipod5Strings.omnipod_5_error_not_enough_insulin))
             }
@@ -1500,7 +1524,7 @@ class O5PumpPlugin(
                                 amount = PumpInsulin(requestedUnits),
                                 type = detailedBolusInfo.bolusType,
                                 pumpId = pendingDose.historyId ?: startedAt,
-                                pumpType = PumpType.OMNIPOD_5,
+                                pumpType = Omnipod5PumpModel,
                                 pumpSerial = serialNumber()
                             )
                         }
@@ -1771,7 +1795,7 @@ class O5PumpPlugin(
                 amount = PumpInsulin(finalUnits),
                 type = pending.bolusType ?: BS.Type.NORMAL,
                 pumpId = pending.historyId ?: pending.startedAt,
-                pumpType = PumpType.OMNIPOD_5,
+                pumpType = Omnipod5PumpModel,
                 pumpSerial = serialNumber()
             )
         }
@@ -1992,8 +2016,7 @@ class O5PumpPlugin(
             .comment(rh.gs(Omnipod5Strings.omnipod_5_error_extended_bolus_not_supported))
 
     override val pumpDescription: PumpDescription = Companion.pumpDescription
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Insulet
-    override fun model(): PumpType = pumpDescription.pumpType
+    override fun model(): PumpModel = Omnipod5PumpModel
     override fun serialNumber(): String = podStateManager.podId?.toString() ?: UNPAIRED_SERIAL
     override val isFakingTempsByExtendedBoluses: Boolean = false
 
@@ -2108,6 +2131,7 @@ class O5PumpPlugin(
                 aapsLogger.info(LTag.PUMP, "O5 the pod answered the deactivation with its alarm status: it is deactivated")
             }
             val podSerial = serialNumber()
+            val stoppedAt = podStateManager.deliveryStoppedAt
             bleManager.removeBond()
             podStateManager.reset()
             runBlocking { history.recordSuccess(OmnipodCommandType.DEACTIVATE_POD) }
@@ -2115,7 +2139,7 @@ class O5PumpPlugin(
             // What the overview shows of the pod (the reservoir, the last bolus) goes with the pod.
             syncPumpFlows()
             try {
-                runBlocking { recordNoDelivery(pumpSync.expectedPumpState(), podSerial) }
+                runBlocking { recordNoDelivery(pumpSync.expectedPumpState(), podSerial, stoppedAt) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2483,7 +2507,7 @@ class O5PumpPlugin(
 
         val requestedInsulinAmount = PodConstants.POD_PULSE_BOLUS_UNITS
         syncPumpFlows()
-        if (requestedInsulinAmount > reservoirLevel.value.cU) {
+        if (requestedInsulinAmount > (reservoirLevel.value?.cU ?: 0.0)) {
             aapsLogger.info(LTag.PUMP, "O5 basal correction skipped: not enough insulin in reservoir")
             return pumpEnactResultProvider.get().success(false).enacted(false)
         }

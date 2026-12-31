@@ -1,6 +1,6 @@
 package app.aaps.pump.medtronic.comm
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.utils.StringUtil
@@ -29,7 +29,7 @@ class MedtronicConverter(
     private val medtronicUtil: MedtronicUtil
 ) {
 
-    fun decodeBasalProfile(pumpType: PumpType, rawContent: ByteArray): BasalProfile? {
+    fun decodeBasalProfile(pumpType: PumpModel, rawContent: ByteArray): BasalProfile? {
         val basalProfile = BasalProfile(aapsLogger, rawContent)
         return if (basalProfile.verify(pumpType)) basalProfile else null
     }

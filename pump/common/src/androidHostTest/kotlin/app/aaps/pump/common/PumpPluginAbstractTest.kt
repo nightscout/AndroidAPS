@@ -3,6 +3,7 @@ package app.aaps.pump.common
 import android.content.Context
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -70,6 +71,7 @@ internal class PumpPluginAbstractTest {
         notificationManager = mock()
     ) {
 
+        override val logSources: List<LogSource> = emptyList()
         override fun initPumpStatusData() {}
         override fun onStartScheduledPumpActions() {}
         override val serviceClass: Class<*>? = null
@@ -144,9 +146,12 @@ internal class PumpPluginAbstractTest {
     @Test fun `the reservoir flow carries the status value as insulin`() {
         val sut = pump()
 
+        // Not read yet is not an empty reservoir (#5768)
+        assertThat(sut.reservoirLevel.value).isNull()
+
         status.reservoirRemainingUnits = 123.5
 
-        assertThat(sut.reservoirLevel.value.cU).isEqualTo(123.5)
+        assertThat(sut.reservoirLevel.value?.cU).isEqualTo(123.5)
     }
 
     @Test fun `the battery flow passes the status value straight through`() {
@@ -202,6 +207,5 @@ internal class PumpPluginAbstractTest {
         val sut = pump()
 
         assertThat(sut.model()).isEqualTo(PumpType.GENERIC_AAPS)
-        assertThat(sut.manufacturer()).isEqualTo(PumpType.GENERIC_AAPS.manufacturer())
     }
 }

@@ -14,7 +14,7 @@ class InsertOrUpdateCachedTotalDailyDoseTransaction(
         val result = TransactionResult()
         var current: TotalDailyDose? = null
         // search by timestamp
-        current = database.totalDailyDoseDao.findByPumpTimestamp(tdd.timestamp, InterfaceIDs.PumpType.CACHE)
+        current = database.totalDailyDoseDao.findByPumpTimestamp(tdd.timestamp, InterfaceIDs.PUMP_TYPE_CACHE)
         if (current == null) {
             database.totalDailyDoseDao.insertNewEntry(tdd)
             result.inserted.add(tdd)

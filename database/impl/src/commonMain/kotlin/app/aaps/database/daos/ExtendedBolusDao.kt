@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Query
 import app.aaps.database.entities.ExtendedBolus
 import app.aaps.database.entities.TABLE_EXTENDED_BOLUSES
-import app.aaps.database.entities.embedments.InterfaceIDs
 
 @Dao
 internal interface ExtendedBolusDao : TraceableDao<ExtendedBolus> {
@@ -31,10 +30,10 @@ internal interface ExtendedBolusDao : TraceableDao<ExtendedBolus> {
     suspend fun findByNSId(nsId: String): ExtendedBolus?
 
     @Query("SELECT * FROM $TABLE_EXTENDED_BOLUSES WHERE (pumpId = :pumpId) AND (pumpType = :pumpType) AND (pumpSerial = :pumpSerial) AND (referenceId IS NULL)")
-    suspend fun findByPumpIds(pumpId: Long, pumpType: InterfaceIDs.PumpType, pumpSerial: String): ExtendedBolus?
+    suspend fun findByPumpIds(pumpId: Long, pumpType: String, pumpSerial: String): ExtendedBolus?
 
     @Query("SELECT * FROM $TABLE_EXTENDED_BOLUSES WHERE (endId = :endPumpId) AND (pumpType = :pumpType) AND (pumpSerial = :pumpSerial) AND (referenceId IS NULL)")
-    suspend fun findByPumpEndIds(endPumpId: Long, pumpType: InterfaceIDs.PumpType, pumpSerial: String): ExtendedBolus?
+    suspend fun findByPumpEndIds(endPumpId: Long, pumpType: String, pumpSerial: String): ExtendedBolus?
 
     @Query("SELECT * FROM $TABLE_EXTENDED_BOLUSES WHERE (+timestamp <= :timestamp) AND ((timestamp + duration) > :timestamp) AND (+referenceId IS NULL) AND (isValid = 1) ORDER BY timestamp DESC LIMIT 1")
     suspend fun getExtendedBolusActiveAtLegacy(timestamp: Long): ExtendedBolus?

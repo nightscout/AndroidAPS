@@ -7,7 +7,6 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.utils.receivers.DataInbox
@@ -112,7 +111,7 @@ class DexcomWorkerTest : TestBaseWithProfile() {
                 value = 150.0,
                 glucoseUnit = GlucoseUnit.MGDL
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.Dexcom, listOf(expectedGv), listOf(calibration), timestamp * 1000)
+            verify(persistenceLayer).insertCgmSourceData(DexcomLogSource, listOf(expectedGv), listOf(calibration), timestamp * 1000)
         }
     }
 
@@ -153,7 +152,7 @@ class DexcomWorkerTest : TestBaseWithProfile() {
                 trendArrow = TrendArrow.FORTY_FIVE_DOWN,
                 sourceSensor = SourceSensor.DEXCOM_G7
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.Dexcom, listOf(expectedGv), emptyList(), null)
+            verify(persistenceLayer).insertCgmSourceData(DexcomLogSource, listOf(expectedGv), emptyList(), null)
         }
     }
 
@@ -187,7 +186,7 @@ class DexcomWorkerTest : TestBaseWithProfile() {
                 trendArrow = TrendArrow.FORTY_FIVE_DOWN,
                 sourceSensor = SourceSensor.DEXCOM_UNKNOWN
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.Dexcom, listOf(expectedGv), emptyList(), null)
+            verify(persistenceLayer).insertCgmSourceData(DexcomLogSource, listOf(expectedGv), emptyList(), null)
         }
     }
 

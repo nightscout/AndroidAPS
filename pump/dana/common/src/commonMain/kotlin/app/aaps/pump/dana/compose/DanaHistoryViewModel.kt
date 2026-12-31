@@ -3,7 +3,6 @@ package app.aaps.pump.dana.compose
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -19,6 +18,7 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.pump.PumpHistoryType
 import app.aaps.core.ui.compose.pump.PumpHistoryUiState
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryRecord
@@ -50,8 +50,8 @@ class DanaHistoryViewModel(
 
     init {
         val pump = activePlugin.activePump
-        val isKorean = pump.pumpDescription.pumpType == PumpType.DANA_R_KOREAN
-        val isRS = pump.pumpDescription.pumpType in setOf(PumpType.DANA_RS, PumpType.DANA_I, PumpType.DANA_I2)
+        val isKorean = pump.pumpDescription.pumpType == DanaPumpModel.DANA_R_KOREAN
+        val isRS = pump.pumpDescription.pumpType in setOf(DanaPumpModel.DANA_RS, DanaPumpModel.DANA_I, DanaPumpModel.DANA_I2)
 
         val types = buildList {
             add(PumpHistoryType(RecordTypes.RECORD_TYPE_ALARM, rh.gs(DanaStrings.danar_history_alarm)))

@@ -3,6 +3,7 @@ package app.aaps.plugins.automation.triggers
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.plugins.automation.asJsonObject
 import app.aaps.plugins.automation.elements.Comparator
+import app.aaps.shared.tests.TestPatchPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -44,8 +45,8 @@ class TriggerPumpBatteryLevelTest : TriggerTestBase() {
         val t: TriggerPumpBatteryLevel = TriggerPumpBatteryLevel(triggerDeps).setValue(6.0).comparator(Comparator.Compare.IS_EQUAL)
         assertThat(t.shouldRun()).isTrue()
 
-        // A type without a level, as a virtual pump that emulates Eros: its made-up level is not used.
-        whenever(pumpPluginWithConcentration.model()).thenReturn(PumpType.OMNIPOD_EROS)
+        // A pump without a level, as a virtual pump that emulates Eros: its made-up level is not used.
+        whenever(pumpPluginWithConcentration.model()).thenReturn(TestPatchPump)
         assertThat(t.shouldRun()).isFalse()
 
         // The Eros driver with the RileyLink level turned on.
@@ -53,7 +54,7 @@ class TriggerPumpBatteryLevelTest : TriggerTestBase() {
         assertThat(t.shouldRun()).isTrue()
 
         doCallRealMethod().whenever(pumpPluginWithConcentration).reportsBatteryLevel()
-        whenever(pumpPluginWithConcentration.model()).thenReturn(PumpType.OMNIPOD_DASH)
+        whenever(pumpPluginWithConcentration.model()).thenReturn(TestPatchPump)
         whenever(pumpPluginWithConcentration.batteryLevel).thenReturn(MutableStateFlow(0))
         assertThat(t.shouldRun()).isFalse()
     }

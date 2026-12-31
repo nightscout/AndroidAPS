@@ -3,7 +3,9 @@ package app.aaps.pump.virtual
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -13,13 +15,17 @@ import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.StringKeyWithEntries
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.generatedTextResolver
+import app.aaps.shared.tests.testPumpModels
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -29,6 +35,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
@@ -46,7 +53,7 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
     fun prepareMocks() {
         virtualPumpPlugin = VirtualPumpPlugin(
             aapsLogger, rxBus, generatedTextResolver(), preferences,
-            commandQueue, pumpSync, config, dateUtil, persistenceLayer, { pumpEnactResultProvider() }, ch, profileFunction, bolusProgressData, testScope, mock()
+            commandQueue, pumpSync, config, dateUtil, persistenceLayer, { pumpEnactResultProvider() }, ch, profileFunction, bolusProgressData, testScope, mock(), testPumpModels()
         )
     }
 
@@ -65,10 +72,10 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
 
     @Test
     fun refreshConfiguration() {
-        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Combo")
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_COMBO)
-        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(PumpType.ACCU_CHEK_COMBO)
+        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
+        assertThat(virtualPumpPlugin.pumpDescription.pumpType).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
     }
 
     /** The safety checks test for exactly one temp basal style. Percent and absolute together matched none of them. */
@@ -87,13 +94,37 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         assertThat(typeList.entries.keys).contains(PumpType.GENERIC_AAPS.description)
     }
 
+    /** A client may have no driver for the pump of its master. */
+    @Test
+    fun `on a client the pump is the one that the master sent`() {
+        val newPump = SentPumpModel(PumpModelId("NEW_PUMP"), "New pump", "NewPump", TestPatchPump.limits)
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("New pump")
+        whenever(preferences.get(StringNonKey.MasterPumpModel)).thenReturn(Json.encodeToString(SentPumpModel.serializer(), newPump))
+
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        virtualPumpPlugin.refreshConfiguration()
+
+        assertThat(virtualPumpPlugin.model()).isEqualTo(newPump)
+        assertThat(virtualPumpPlugin.pumpDescription.maxReservoirReading).isEqualTo(TestPatchPump.limits.maxReservoirReading)
+    }
+
+    /** What a client got before it became a master again must not decide the pump that the user chose. */
+    @Test
+    fun `on a master the choice of the user decides`() {
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("no such pump")
+        virtualPumpPlugin.refreshConfiguration()
+
+        assertThat(virtualPumpPlugin.model()).isEqualTo(PumpType.GENERIC_AAPS)
+        verify(preferences, never()).get(StringNonKey.MasterPumpModel)
+    }
+
     @Test
     fun refreshConfigurationTwice() {
-        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Combo")
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Combo")
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Accu-Chek Spirit")
         virtualPumpPlugin.refreshConfiguration()
-        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_COMBO)
+        assertThat(virtualPumpPlugin.pumpTypeFlow.value).isEqualTo(PumpType.ACCU_CHEK_SPIRIT)
     }
 
     @Test
@@ -164,5 +195,11 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.bolusDelivered).isWithin(1e-9).of(0.2)
         verifyBlocking(persistenceLayer, never()) { insertOrUpdateBolus(any(), any(), any(), anyOrNull()) }
+    }
+
+    /** It was 0 U until the plugin had started, and the automation "reservoir below" ran (#5768). */
+    @Test
+    fun `the reservoir has its fixed level before the plugin has started`() {
+        assertThat(virtualPumpPlugin.reservoirLevel.value.cU).isEqualTo(50.0)
     }
 }

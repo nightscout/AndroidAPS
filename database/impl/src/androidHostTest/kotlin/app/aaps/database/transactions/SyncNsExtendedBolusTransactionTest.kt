@@ -134,7 +134,7 @@ class SyncNsExtendedBolusTransactionTest {
     @Test
     fun `updates nsId when composite key matches but nsId not in DB`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
         val nsId = "ns-123"
 
@@ -188,7 +188,7 @@ class SyncNsExtendedBolusTransactionTest {
             duration = 60_000L,
             amount = 5.0,
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "DANA-ABC"
         )
 
@@ -199,14 +199,14 @@ class SyncNsExtendedBolusTransactionTest {
             duration = 60_000L,
             amount = 3.0,
             pumpId = pumpId,  // SAME pumpId
-            pumpType = InterfaceIDs.PumpType.MEDTRONIC_522_722,  // DIFFERENT type
+            pumpType = "MEDTRONIC_522_722",  // DIFFERENT type
             pumpSerial = "MEDTRONIC-XYZ"
         )
 
         whenever(extendedBolusDao.findByNSId("ns-1")).thenReturn(null)
         whenever(extendedBolusDao.findByNSId("ns-2")).thenReturn(null)
-        whenever(extendedBolusDao.findByPumpIds(pumpId, InterfaceIDs.PumpType.DANA_I, "DANA-ABC")).thenReturn(null)
-        whenever(extendedBolusDao.findByPumpIds(pumpId, InterfaceIDs.PumpType.MEDTRONIC_522_722, "MEDTRONIC-XYZ")).thenReturn(null)
+        whenever(extendedBolusDao.findByPumpIds(pumpId, "DANA_I", "DANA-ABC")).thenReturn(null)
+        whenever(extendedBolusDao.findByPumpIds(pumpId, "MEDTRONIC_522_722", "MEDTRONIC-XYZ")).thenReturn(null)
         whenever(extendedBolusDao.getExtendedBolusActiveAt(1000L)).thenReturn(null)
         whenever(extendedBolusDao.getExtendedBolusActiveAt(2000L)).thenReturn(null)
 
@@ -223,7 +223,7 @@ class SyncNsExtendedBolusTransactionTest {
     @Test
     fun `ignores duplicate NS record when composite key has different nsId`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
 
         val existing = createExtendedBolus(
@@ -317,7 +317,7 @@ class SyncNsExtendedBolusTransactionTest {
         amount: Double,
         isValid: Boolean = true,
         pumpId: Long? = null,
-        pumpType: InterfaceIDs.PumpType? = null,
+        pumpType: String? = null,
         pumpSerial: String? = null
     ): ExtendedBolus = ExtendedBolus(
         timestamp = timestamp,

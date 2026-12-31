@@ -9,12 +9,12 @@ import android.widget.TextView
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.plugins.source.NotificationReaderLogSource
 import app.aaps.plugins.source.NotificationReaderPlugin
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
@@ -95,7 +95,7 @@ class NotificationCollectorService : NotificationListenerService() {
                     trendArrow = trendArrow(now, value),
                     sourceSensor = result.sourceSensor
                 )
-                persistenceLayer.insertCgmSourceData(Sources.NotificationReader, listOf(gv), emptyList(), null)
+                persistenceLayer.insertCgmSourceData(NotificationReaderLogSource, listOf(gv), emptyList(), null)
             } catch (e: Exception) {
                 aapsLogger.error(LTag.BGSOURCE, "Error inserting glucose data", e)
             }

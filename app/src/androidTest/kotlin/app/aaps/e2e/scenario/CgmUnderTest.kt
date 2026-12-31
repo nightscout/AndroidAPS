@@ -1,7 +1,7 @@
 package app.aaps.e2e.scenario
 
 import android.content.Context
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -15,7 +15,7 @@ import kotlin.time.Duration.Companion.minutes
 interface CgmUnderTest {
 
     /** Selects the emulator. It is read when the app graph is built. */
-    val emulatorOption: ExternalOptions
+    val emulatorOption: ExternalOption
 
     /** The plugin's class name, as the config builder stores the active BG source. */
     val pluginName: String

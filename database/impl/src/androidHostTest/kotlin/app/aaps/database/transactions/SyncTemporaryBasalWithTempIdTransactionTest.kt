@@ -31,7 +31,7 @@ class SyncTemporaryBasalWithTempIdTransactionTest {
         val tb = createTemporaryBasal(tempId = 500L, pumpId = 100L, rate = 2.0, duration = 30_000L, timestamp = 2000L)
         val existing = createTemporaryBasal(tempId = 500L, pumpId = null, rate = 1.5, duration = 60_000L, timestamp = 1000L)
 
-        whenever(temporaryBasalDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(temporaryBasalDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncTemporaryBasalWithTempIdTransaction(tb, null)
         transaction.database = database
@@ -51,7 +51,7 @@ class SyncTemporaryBasalWithTempIdTransactionTest {
     fun `does not update when not found by temp id`() = runTest {
         val tb = createTemporaryBasal(tempId = 500L, pumpId = 100L, rate = 2.0, duration = 30_000L, timestamp = 2000L)
 
-        whenever(temporaryBasalDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(null)
 
         val transaction = SyncTemporaryBasalWithTempIdTransaction(tb, null)
         transaction.database = database
@@ -67,7 +67,7 @@ class SyncTemporaryBasalWithTempIdTransactionTest {
         val tb = createTemporaryBasal(tempId = 500L, pumpId = 100L, rate = 1.5, duration = 60_000L, timestamp = 1000L, type = TemporaryBasal.Type.NORMAL)
         val existing = createTemporaryBasal(tempId = 500L, pumpId = null, rate = 1.5, duration = 60_000L, timestamp = 1000L, type = TemporaryBasal.Type.NORMAL)
 
-        whenever(temporaryBasalDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(temporaryBasalDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncTemporaryBasalWithTempIdTransaction(tb, TemporaryBasal.Type.EMULATED_PUMP_SUSPEND)
         transaction.database = database
@@ -93,7 +93,7 @@ class SyncTemporaryBasalWithTempIdTransactionTest {
         interfaceIDs_backing = InterfaceIDs(
             temporaryId = tempId,
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         )
     )

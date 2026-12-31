@@ -55,7 +55,7 @@ class TemporaryBasalExtensionTest : TestBase() {
 
     @Test
     fun includesPumpIds() {
-        val ids = IDs(pumpId = 7L, endId = 8L, pumpType = PumpType.USER, pumpSerial = "S", nightscoutId = "N")
+        val ids = IDs(pumpId = 7L, endId = 8L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
         val json = tb(isAbsolute = true, rate = 1.5, ids = ids).toJson(isAdd = true, profile = profile, dateUtil = dateUtil)!!
         assertThat(json.getLong("pumpId")).isEqualTo(7L)
         assertThat(json.getLong("endId")).isEqualTo(8L)

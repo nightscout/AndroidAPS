@@ -1,6 +1,5 @@
 package app.aaps.pump.danars.emulator
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.configuration.ConfigBuilder
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -24,6 +23,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringComposedNonPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
@@ -224,17 +224,13 @@ class DanaRSServiceIntegrationTest : TestBase() {
         danaRSService.danaRSPacketBolusGetBolusOption = { DanaRSPacketBolusGetBolusOption(aapsLogger, notificationManager, danaPump) }
         danaRSService.danaRSPacketBasalGetBasalRate = { DanaRSPacketBasalGetBasalRate(aapsLogger, notificationManager, danaPump) }
         danaRSService.danaRSPacketBolusGetCalculationInformation = { DanaRSPacketBolusGetCalculationInformation(aapsLogger, danaPump) }
-        danaRSService.danaRSPacketBolusGet24CIRCFArray = {
-            DanaRSPacketBolusGet24CIRCFArray(aapsLogger).also { it.danaPump = danaPump }
-        }
+        danaRSService.danaRSPacketBolusGet24CIRCFArray = { DanaRSPacketBolusGet24CIRCFArray(aapsLogger, danaPump) }
         danaRSService.danaRSPacketBolusGetCIRCFArray = { DanaRSPacketBolusGetCIRCFArray(aapsLogger, danaPump) }
         danaRSService.danaRSPacketOptionGetUserOption = { DanaRSPacketOptionGetUserOption(aapsLogger, danaPump) }
         danaRSService.danaRSPacketGeneralInitialScreenInformation = { DanaRSPacketGeneralInitialScreenInformation(aapsLogger, danaPump, danaAlerts) }
         danaRSService.danaRSPacketBolusGetStepBolusInformation = { DanaRSPacketBolusGetStepBolusInformation(aapsLogger, dateUtil, danaPump) }
         danaRSService.danaRSPacketOptionGetPumpTime = { DanaRSPacketOptionGetPumpTime(aapsLogger, dateUtil, danaPump) }
-        danaRSService.danaRSPacketOptionGetPumpUTCAndTimeZone = {
-            DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil).also { it.danaPump = danaPump }
-        }
+        danaRSService.danaRSPacketOptionGetPumpUTCAndTimeZone = { DanaRSPacketOptionGetPumpUTCAndTimeZone(aapsLogger, dateUtil, danaPump) }
         danaRSService.danaRSPacketOptionSetPumpTime = { DanaRSPacketOptionSetPumpTime(aapsLogger, dateUtil) }
         danaRSService.danaRSPacketOptionSetPumpUTCAndTimeZone = { DanaRSPacketOptionSetPumpUTCAndTimeZone(aapsLogger, dateUtil) }
         danaRSService.danaRSPacketOptionSetUserOption = { DanaRSPacketOptionSetUserOption(aapsLogger, danaPump) }
@@ -275,7 +271,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val tbr = PumpSync.PumpState.TemporaryBasal(
             timestamp = now, duration = duration, rate = rate,
             isAbsolute = false, type = PumpSync.TemporaryBasalType.NORMAL,
-            id = 1L, pumpId = null, pumpType = PumpType.DANA_RS, pumpSerial = "test"
+            id = 1L, pumpId = null, pumpType = DanaPumpModel.DANA_RS.id, pumpSerial = "test"
         )
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(tbr, null, null, null, "test")) }
         return tbr
@@ -285,7 +281,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val now = System.currentTimeMillis()
         val eb = PumpSync.PumpState.ExtendedBolus(
             timestamp = now, duration = duration, amount = amount, rate = amount * 3600_000 / duration,
-            pumpType = PumpType.DANA_RS, pumpSerial = "test"
+            pumpType = DanaPumpModel.DANA_RS.id, pumpSerial = "test"
         )
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, eb, null, null, "test")) }
         return eb
@@ -613,11 +609,11 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val tbr = PumpSync.PumpState.TemporaryBasal(
             timestamp = now - 600_000, duration = 3600_000, rate = 150.0,
             isAbsolute = false, type = PumpSync.TemporaryBasalType.NORMAL,
-            id = 1L, pumpId = null, pumpType = PumpType.DANA_RS, pumpSerial = "test"
+            id = 1L, pumpId = null, pumpType = DanaPumpModel.DANA_RS.id, pumpSerial = "test"
         )
         val eb = PumpSync.PumpState.ExtendedBolus(
             timestamp = now - 300_000, duration = 1800_000, amount = 2.0, rate = 4.0,
-            pumpType = PumpType.DANA_RS, pumpSerial = "test"
+            pumpType = DanaPumpModel.DANA_RS.id, pumpSerial = "test"
         )
         val stateWithTbrAndEb = PumpSync.PumpState(tbr, eb, null, null, "test")
         whenever(pumpSync.expectedPumpState()).thenReturn(stateWithTbrAndEb)
@@ -722,7 +718,7 @@ class DanaRSServiceIntegrationTest : TestBase() {
         val tbr = PumpSync.PumpState.TemporaryBasal(
             timestamp = now, duration = 3600_000, rate = 150.0,
             isAbsolute = false, type = PumpSync.TemporaryBasalType.NORMAL,
-            id = 1L, pumpId = null, pumpType = PumpType.DANA_RS, pumpSerial = "test"
+            id = 1L, pumpId = null, pumpType = DanaPumpModel.DANA_RS.id, pumpSerial = "test"
         )
         val stateWithTbr = PumpSync.PumpState(tbr, null, null, null, "test")
         whenever(pumpSync.expectedPumpState()).thenReturn(stateWithTbr)

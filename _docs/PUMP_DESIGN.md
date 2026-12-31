@@ -14,11 +14,15 @@ device, and the iOS side and the other drivers are not built. The decisions are 
 | What | How | Notes |
 |---|---|---|
 | `Pump` | extend `PumpPluginBase` | `PumpPluginBase` adds the plugin, its preferences and the command queue. `PumpPluginAbstract` in `pump/common` is Android only; a driver in shared code cannot use it. |
+| Its pump, with its limits | one `PumpModel` per pump model, in the driver's module | The steps and limits, the name, the id for the saved treatments and the name in the user log. `Pump.model()` returns it. `PumpLimits` has no default values, so the compiler names what is missing. |
+| Its pumps in the list of all pumps | a `PumpModelCatalogue`, bound in its registration (`@Provides @IntoSet`) | The virtual pump offers the pumps of this list, and a client of an older master finds the pump in it by its name. |
 | Its own pump steps | `CustomCommand` classes | Clear an alarm, the steps of an activation. The queue runs them through `Pump.executeCustomCommand`, on the queue's thread. |
 | Its own buttons, optional | `getCustomActions` and `executeCustomAction` | Buttons in the manage sheet. The button calls the driver directly, so `executeCustomAction` only queues a `CustomCommand`; it never talks to the pump itself. No driver has one today; kept for drivers in progress. |
 | Its screen | `ComposablePluginContent`, set with `PluginDescription.composeContent` | |
 | Its ports | interfaces in its own commonMain | Platform work, implemented per platform (section 3). |
+| Its icon and pictures | in the driver's module (`IcPlugin<Pump>` in its `compose` package) | `:core:ui` has only what shared screens or several drivers use. |
 | Its emulator | `PumpEmulatorControl`, a key in `PumpEmulators`, a `<Pump>Accessors` class | Acceptance E1 to E6, the `pump-emulator-scenarios` skill. |
+| The switch for its emulator | an enum of `ExternalOption`s and an `ExternalOptionCatalogue`, bound in its registration (`@Provides @IntoSet`) | A file in `AAPS/extra`. The switch says itself that it is a pump emulator (`isPumpEmulator`): the queue then needs no Bluetooth. |
 | Its registration | `@PumpDriver` and a number key, in a binding container | Section 3. |
 | Limits of the pump | `PluginConstraints`, only when the pump has them | Maximum bolus or basal (Combo, Dana, Diaconn, Insight). |
 
@@ -44,19 +48,27 @@ wrapper around the active pump), the unreachable alarm, the loop.
 
 ### Rules
 
+- **A pump is defined in the module of its driver**, for example `EquilPumpModel`. Shared code names no pump. The
+  shared `PumpType` has only the pumps that no driver supports, for the virtual pump, and the old names that saved
+  records need. Do not add a new one there.
+- **The id and the name of a pump never change.** The id stands in every saved treatment, and the name is what a master
+  sends to a client of version 4.0. A second driver for the same pump uses the same id.
+- **A client needs no driver for the pump of its master.** The master sends its `PumpModel` with the limits
+  (`SentPumpModel` in the settings document), and the client works with these. What core needs to know about a pump
+  belongs in `PumpLimits`, or a client does not get it.
 - **No new core interface for one pump.** `Dana`, `Medtrum`, `Insight`, `Diaconn`, `OmnipodDash`, `OmnipodEros` and
   `VirtualPump` let core call into one driver. A new driver uses a `CustomCommand` instead.
 - **A value the driver does not have is null** (reservoir, battery), never a number made up to fill the field.
 - **A driver setting that core reads stays a member of `Pump`, not of `PumpDescription`.** `PumpDescription` is filled
-  from the `PumpType` (`fillFor`). A client does that with the master's type for its virtual pump, and the
-  concentration wrapper works on a copy. A user setting kept there would come from the type, not from the setting. This
+  from the `PumpModel` (`fillFor`). A client does that with the master's model for its virtual pump, and the
+  concentration wrapper works on a copy. A user setting kept there would come from the model, not from the setting. This
   holds for `isFakingTempsByExtendedBoluses` (DanaR and Insight settings, sent to clients), `setNeutralTempAtFullHour`
   (Medtronic) and `isBatteryChangeLoggingEnabled` (Diaconn, Eros).
-- **The virtual pump behaves like the type it emulates**, on a client too. Whatever core decides from the type must
-  give the right answer for a virtual pump that has the type and nothing else.
-- **The battery level is shown only when `Pump.reportsBatteryLevel()`.** By default the `PumpType` says it
-  (`supportBatteryLevel`): the virtual pump always reports 50 %, and Combo reports 0, 25 or 100 from a battery state,
-  and neither is a real level. A driver with a level its type does not have overrides it (Eros, with the RileyLink
+- **The virtual pump behaves like the pump it emulates**, on a client too. Whatever core decides from the model must
+  give the right answer for a virtual pump that has the model and nothing else.
+- **The battery level is shown only when `Pump.reportsBatteryLevel()`.** By default the `PumpModel` says it
+  (`PumpLimits.reportsBatteryLevel`): the virtual pump always reports 50 %, and Combo reports 0, 25 or 100 from a battery state,
+  and neither is a real level. A driver with a level its model does not have overrides it (Eros, with the RileyLink
   level turned on). Core does not name a pump for this.
 
 ## 2. Pump alerts
@@ -255,7 +267,7 @@ classes of its alarms (a grade, a tier) are an input to this, not a replacement 
 | Omnipod Dash, Omnipod 5 | Done 2026-12-09, tested on real pods of both kinds 2026-12-11 to 2026-12-17 (`OmnipodAlerts` and `OmnipodAlertKind` in `:pump:omnipod:common`, one list for both drivers). A pod fault (`AlarmType`, in 5 groups by `PdmFaultCategory`) has stopped the pod for good: NOW, a condition until the pod is removed, no action. Its title and text are the words of the user's own device (the Dash PDM, the Omnipod 5 app), with the PDM Ref code. The pod's alert slots (`AlertType`) are conditions while the pod reports them; their action silences only their own slots on the pod. Sorted by the rule above: low reservoir, pod expires and pod shuts off soon are SOON, the reminder the user set is ACTION, a slot AAPS does not know is NOW. The driver raises "delivery suspended" (no profile write, time change or pod change running), "delivery not confirmed" (a dose command whose result is not known, ended by the status read that settles it), "time difference" (the pod time could not be set) and, Omnipod 5 only, "certificate missing" (a settings import brought the pod to a phone without its certificate), all NOW. "Delivery suspended" follows what the pod reports, not the driver's own flag: the user cannot stop a pod, so a stop that lasts is always a step that failed. If a stop button is ever shown to the user, look at this rule again. No new pod alert while a pod change runs; a fault first found then is written to the history once. The fault and suspended cards, the error dialog and the sound settings are deleted. |
 | Omnipod Eros | Not done. Pod fault, active pod alerts and uncertain delivery raise. Acknowledge alerts becomes the action. Automatic acknowledge stays. |
 | Insight | The alert service, alert screen, channel and vibration go. Alerts raise with Confirm as the action; snooze sends the snooze to the pump too. |
-| Combo | `notifyAboutComboAlert` raises: errors CRITICAL, warnings WARNING. The automatic CHECK press for warnings stays. |
+| Combo | Done 2026-12-29 (`ComboAlerts`). What the pump shows on its alert screen is an event the answer ends, with no action: the user confirms an error on the pump. The driver still confirms the warnings W1, W2, W3, W6, W7 and W8 on the pump by itself (the automatic CHECK press), and raises only W1 and W2 of them. Sorted by the rule above: every error is NOW, because the Combo stops its insulin at each one; low reservoir (W1), low battery (W2) and the other warnings are SOON. The driver raises "wrong basal profile" (the pump runs another profile than profile 1, and the loop is off; a condition), NOW, "unknown temp basal" (it ran without AAPS and was stopped), SOON, and "unknown bolus" (found in the pump history), ACTION. The Bluetooth, connection, suspended and lockout cards stay plain cards. |
 | DanaRS, DanaR | Done 2026-12-01: one list of kinds for every Dana driver (`DanaAlertKind` in `:pump:dana:common`), raised by `DanaAlerts`. AAPS reacts only to what the pump sends, and the user confirms an alarm on the pump: the pump's alarms (Notify 0x03, the "PUMP" answer to the pump check, DanaR `MsgError`) are events the answer ends, with no action. The bolus block, a large time difference and the daily limit near are conditions while the status shows them. Sorted by the rule above: what stops the insulin or gives less than set (basal compare), and what is not known to be harmless (basal max, daily max, the Dana-i2 pump check error), is NOW; low battery, low reservoir and the daily limit near are SOON; the BG check and missed bolus reminders are ACTION. |
 | Diaconn | Done 2026-12-06 (`DiaconnAlerts`, not yet tested on a real G8): the three report packets (injection blocked 0xD8, battery 0xD7, insulin lack 0xD9) are events the answer ends, with no action, as for the Dana pumps. Sorted by the rule above, with the report's fields as input: an injection block is NOW; a battery or insulin report is SOON while the pump gives insulin, NOW when it says it stopped or the grade is critical. A large time difference (NOW) and the daily limit near (SOON) are conditions while the status read finds them. |
 | Medtronic | The one `runAlarm` raises. The configuration cards stay plain cards. |

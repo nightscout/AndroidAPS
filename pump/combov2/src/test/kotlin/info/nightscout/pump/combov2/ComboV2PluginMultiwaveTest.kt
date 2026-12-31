@@ -1,7 +1,6 @@
 package info.nightscout.pump.combov2
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
@@ -50,7 +49,8 @@ class ComboV2PluginMultiwaveTest {
             config = mock(),
             pumpEnactResultProvider = { mock() },
             bolusProgressData = mock(),
-            concentrationHelper = mock()
+            concentrationHelper = mock(),
+            comboAlerts = mock()
         )
     }
 
@@ -62,12 +62,12 @@ class ComboV2PluginMultiwaveTest {
         )
 
         val bolus = argumentCaptor<PumpInsulin>()
-        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(1_000_000L), bolus.capture(), eq(BS.Type.NORMAL), eq(7L), eq(PumpType.ACCU_CHEK_COMBO), eq("serial")) }
+        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(1_000_000L), bolus.capture(), eq(BS.Type.NORMAL), eq(7L), eq(ComboPumpModel), eq("serial")) }
         assertThat(bolus.firstValue.cU).isEqualTo(1.0)
 
         val extended = argumentCaptor<PumpRate>()
         verifyBlocking(pumpSync) {
-            syncExtendedBolusWithPumpId(eq(1_000_000L), extended.capture(), eq(60 * 60_000L), eq(false), eq(7L), eq(PumpType.ACCU_CHEK_COMBO), eq("serial"))
+            syncExtendedBolusWithPumpId(eq(1_000_000L), extended.capture(), eq(60 * 60_000L), eq(false), eq(7L), eq(ComboPumpModel), eq("serial"))
         }
         // The extended bolus holds the rest only: the total includes the immediate part
         assertThat(extended.firstValue.cU).isEqualTo(2.0)
@@ -80,7 +80,7 @@ class ComboV2PluginMultiwaveTest {
         )
 
         val bolus = argumentCaptor<PumpInsulin>()
-        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(1_000_000L), bolus.capture(), eq(BS.Type.NORMAL), eq(8L), eq(PumpType.ACCU_CHEK_COMBO), eq("serial")) }
+        verifyBlocking(pumpSync) { syncBolusWithPumpId(eq(1_000_000L), bolus.capture(), eq(BS.Type.NORMAL), eq(8L), eq(ComboPumpModel), eq("serial")) }
         verifyNoMoreInteractions(pumpSync)
     }
 
@@ -92,7 +92,7 @@ class ComboV2PluginMultiwaveTest {
             Pump.Event.MultiwaveBolusEnded(bolusId = 9, timestamp = end, totalBolusAmount = 30, immediateBolusAmount = 10, totalDurationMinutes = 60)
         )
 
-        verifyBlocking(pumpSync) { syncStopExtendedBolusWithPumpId(eq(2_000_000L), eq(9L), eq(PumpType.ACCU_CHEK_COMBO), eq("serial")) }
+        verifyBlocking(pumpSync) { syncStopExtendedBolusWithPumpId(eq(2_000_000L), eq(9L), eq(ComboPumpModel), eq("serial")) }
         verifyNoMoreInteractions(pumpSync)
     }
 }

@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -133,6 +135,7 @@ fun PairWithMasterScreen(
 
                 is PairWithMasterViewModel.UiState.Error         -> ErrorContent(
                     reason = s.reason,
+                    onScanQr = onScanQr?.takeIf { qrScannerAvailable },
                     onRetry = viewModel::resumePinEntry,
                     onCancel = onNavigateBack
                 )
@@ -277,8 +280,9 @@ private fun ConfirmPairingDialog(
 }
 
 @Composable
-private fun ErrorContent(
+internal fun ErrorContent(
     reason: PairWithMasterViewModel.ErrorReason,
+    onScanQr: (() -> Unit)?,
     onRetry: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -288,10 +292,13 @@ private fun ErrorContent(
         PairWithMasterViewModel.ErrorReason.OfferExpired       -> stringResource(SyncStrings.pair_with_master_error_expired)
         PairWithMasterViewModel.ErrorReason.NetworkUnavailable -> stringResource(SyncStrings.pair_with_master_error_network)
         PairWithMasterViewModel.ErrorReason.SecretStoreFailed  -> stringResource(SyncStrings.pair_with_master_error_secret_store)
+        PairWithMasterViewModel.ErrorReason.TokenNotUsable     -> stringResource(SyncStrings.pair_with_master_error_token)
     }
     Column(
+        // The text about the token is long: with a large font it does not fit on a small screen.
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(AapsSpacing.xxLarge),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -307,14 +314,25 @@ private fun ErrorContent(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = AapsSpacing.medium)
         )
-        Button(
-            onClick = onRetry,
-            modifier = Modifier
-                .padding(top = AapsSpacing.large)
-                .fillMaxWidth()
-        ) {
-            Text(stringResource(SyncStrings.pair_with_master_retry))
+        // The master's QR code brings a new token too, which a PIN cannot do.
+        val scanQr = onScanQr?.takeIf { reason == PairWithMasterViewModel.ErrorReason.TokenNotUsable }
+        scanQr?.let {
+            Button(
+                onClick = it,
+                modifier = Modifier
+                    .padding(top = AapsSpacing.large)
+                    .fillMaxWidth()
+            ) {
+                Text(stringResource(SyncStrings.client_setup_scan_button))
+            }
         }
+        val retryModifier = Modifier
+            .padding(top = if (scanQr == null) AapsSpacing.large else AapsSpacing.medium)
+            .fillMaxWidth()
+        if (scanQr == null)
+            Button(onClick = onRetry, modifier = retryModifier) { Text(stringResource(SyncStrings.pair_with_master_retry)) }
+        else
+            OutlinedButton(onClick = onRetry, modifier = retryModifier) { Text(stringResource(SyncStrings.pair_with_master_retry)) }
         TextButton(
             onClick = onCancel,
             modifier = Modifier.fillMaxWidth()

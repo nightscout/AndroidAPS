@@ -32,6 +32,7 @@ dependencies {
     testImplementation(project(":shared:tests"))
 
     implementation(libs.com.google.android.material)
+    implementation(libs.jetbrains.compose.ui.tooling.preview)
     api(libs.androidx.room.runtime)
 
     ksp(libs.androidx.room.compiler)

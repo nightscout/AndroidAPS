@@ -1,9 +1,10 @@
 package app.aaps.core.interfaces.source
 
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.userEntry.LogSourceOwner
 import kotlinx.coroutines.flow.StateFlow
 
-interface BgSource {
+interface BgSource : LogSourceOwner {
 
     /**
      *  Sensor battery level in %

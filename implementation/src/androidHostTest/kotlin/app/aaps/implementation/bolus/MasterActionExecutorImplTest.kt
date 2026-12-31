@@ -14,7 +14,6 @@ import app.aaps.core.data.model.SceneLifecycle
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -60,6 +59,7 @@ import app.aaps.core.objects.wizard.QuickWizardEntry
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.implementation.queue.SmbPauseImpl
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -528,7 +528,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         whenever(runningModeGuard.rejectionMessage(any())).thenReturn(null)
         stubPassthroughConstraints()
         whenever(constraintsChecker.applyBolusConstraints(any())).thenReturn(ConstraintObject(delivered, aapsLogger))
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.DANA_RS).also { it.bolusStep = 0.1 }
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestTubedPump).also { it.bolusStep = 0.1 }
         val bolus = BatchAction.Bolus(insulin = requested, carbs = 0, carbsTimeOffsetMinutes = 0, carbsDurationHours = 0, recordOnly = false, notes = "", timestamp = 0L, iCfg = null)
         return create().prepareBatch(listOf(bolus)) as MasterActionExecutor.PrepareResult.Preview
     }
@@ -544,7 +544,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         whenever(profileFunction.getProfileName()).thenReturn("Test")
         whenever(constraintsChecker.applyCarbsConstraints(any())).thenAnswer { it.getArgument<Constraint<Int>>(0) }
         whenever(constraintsChecker.getMaxBolusAllowed()).thenReturn(ConstraintObject(10.0, aapsLogger))
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.DANA_RS).also { it.bolusStep = 0.1 }
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestTubedPump).also { it.bolusStep = 0.1 }
         val entry = mock<QuickWizardEntry>()
         whenever(quickWizard.get("g")).thenReturn(entry)
         whenever(entry.carbs()).thenReturn(20)
@@ -633,7 +633,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
         whenever(profileFunction.getProfileName()).thenReturn("Test")
         whenever(constraintsChecker.applyCarbsConstraints(any())).thenAnswer { it.getArgument<Constraint<Int>>(0) }
         whenever(constraintsChecker.getMaxBolusAllowed()).thenReturn(ConstraintObject(12.0, aapsLogger))
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.DANA_RS).also { it.bolusStep = 0.1 }
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestTubedPump).also { it.bolusStep = 0.1 }
         val bw = mock<BolusWizard>()
         whenever(bolusWizardProvider.invoke()).thenReturn(bw)
         whenever(
@@ -805,7 +805,7 @@ class MasterActionExecutorImplTest : TestBaseWithProfile() {
     @Test
     fun prepareBatch_recordOnlyDose_isShownWithTwoDecimals() = runTest {
         stubPassthroughConstraints()
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.DANA_RS).also { it.bolusStep = 0.1 }
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestTubedPump).also { it.bolusStep = 0.1 }
         val bolus = BatchAction.Bolus(
             insulin = 1.33, carbs = 0, carbsTimeOffsetMinutes = 0, carbsDurationHours = 0, recordOnly = true, notes = "", timestamp = 0L,
             iCfg = ICfg("Pen", 75, 6.0, 1.0)

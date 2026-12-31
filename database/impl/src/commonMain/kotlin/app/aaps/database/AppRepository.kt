@@ -389,7 +389,7 @@ class AppRepository internal constructor(
         }
     }
 
-    suspend fun clearCachedTddData(from: Long) = database.totalDailyDoseDao.deleteNewerThan(from, InterfaceIDs.PumpType.CACHE)
+    suspend fun clearCachedTddData(from: Long) = database.totalDailyDoseDao.deleteNewerThan(from, InterfaceIDs.PUMP_TYPE_CACHE)
 
     //BG READINGS -- only valid records
     suspend fun compatGetBgReadingsDataFromTime(timestamp: Long, ascending: Boolean): List<GlucoseValue> =
@@ -500,8 +500,8 @@ class AppRepository internal constructor(
     suspend fun getUserEntryDataFromTime(timestamp: Long): List<UserEntry> =
         database.userEntryDao.getUserEntryDataFromTime(timestamp)
 
-    suspend fun getUserEntryFilteredDataFromTime(timestamp: Long): List<UserEntry> =
-        database.userEntryDao.getUserEntryFilteredDataFromTime(UserEntry.Sources.Loop, timestamp)
+    suspend fun getUserEntryFilteredDataFromTime(excludeSource: String, timestamp: Long): List<UserEntry> =
+        database.userEntryDao.getUserEntryFilteredDataFromTime(excludeSource, timestamp)
 
     suspend fun insert(word: UserEntry) {
         database.userEntryDao.insert(word)
@@ -998,7 +998,7 @@ class AppRepository internal constructor(
         database.totalDailyDoseDao.getLastTotalDailyDoses(count).reversedIf(!ascending)
 
     suspend fun getCalculatedTotalDailyDose(timestamp: Long): TotalDailyDose? =
-        database.totalDailyDoseDao.findByTimestamp(timestamp, InterfaceIDs.PumpType.CACHE)
+        database.totalDailyDoseDao.findByTimestamp(timestamp, InterfaceIDs.PUMP_TYPE_CACHE)
 
 // HEART RATES
 

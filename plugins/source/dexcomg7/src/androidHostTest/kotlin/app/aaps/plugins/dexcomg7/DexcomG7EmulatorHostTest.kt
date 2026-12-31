@@ -2,7 +2,6 @@ package app.aaps.plugins.dexcomg7
 
 import android.content.Context
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.plugins.dexcomg7.driver.G7CgmDrivers
 import app.aaps.plugins.dexcomg7.driver.identity.G7Gs1ApplicatorParser
@@ -34,7 +33,7 @@ class DexcomG7EmulatorHostTest : TestBase() {
 
     @Test
     fun `emulated sensors use files of their own, have certificates and no watch link`() {
-        whenever(config.isEnabled(ExternalOptions.EMULATE_DEXCOM_G7)).thenReturn(true)
+        whenever(config.isEnabled(DexcomG7Options.EMULATE_DEXCOM_G7)).thenReturn(true)
         val host = host()
 
         host.slotStore(null).saveIdentity(G7SensorIdentity(pin = "1001"))
@@ -51,7 +50,7 @@ class DexcomG7EmulatorHostTest : TestBase() {
     /** In place of an applicator: the start wizard offers one of each kind. */
     @Test
     fun `one emulated sensor of each kind can be started, with the code of its applicator`() {
-        whenever(config.isEnabled(ExternalOptions.EMULATE_DEXCOM_G7)).thenReturn(true)
+        whenever(config.isEnabled(DexcomG7Options.EMULATE_DEXCOM_G7)).thenReturn(true)
 
         val sensors = host().emulatedSensors()
 

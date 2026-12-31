@@ -1,12 +1,12 @@
 package app.aaps.pump.eopatch.ble.task
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.alarm.IAlarmRegistry
 import app.aaps.pump.eopatch.ble.PreferenceManager
 import app.aaps.pump.eopatch.core.api.BasalPause
@@ -45,7 +45,7 @@ class PauseBasalTaskTest {
 
     @BeforeEach
     fun setUp() {
-        sut = PauseBasalTask(mock<IAlarmRegistry>(), commandQueue, pumpSync, mock<UserEntryLogger>(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        sut = PauseBasalTask(mock<IAlarmRegistry>(), commandQueue, pumpSync, mock<UserEntryLogger>(), CoroutineScope(SupervisorJob() + Dispatchers.Default), basalPause)
         sut.aapsLogger = mock<AAPSLogger>()
         sut.pm = mock<PreferenceManager>().also { pm ->
             whenever(pm.patchState).thenReturn(mock<PatchState>())   // not paused yet
@@ -54,7 +54,6 @@ class PauseBasalTaskTest {
         sut.normalBasalManager = mock<NormalBasalManager>().also { whenever(it.isSuspended()).thenReturn(true) }
         sut.patchConfig = mock<PatchConfig>()
         sut.taskQueue = mock<TaskQueue>().also { whenever(it.isReady(any())).thenReturn(Observable.just(TaskFunc.PAUSE_BASAL)) }
-        sut.basalPause = basalPause
         whenever(basalPause.pause(any())).thenReturn(Single.just(PatchBooleanResponse(true)))
         runBlocking {
             whenever(commandQueue.cancelTempBasal(any(), any())).thenReturn(mock<PumpEnactResult>())
@@ -65,7 +64,7 @@ class PauseBasalTaskTest {
     private fun aTempBasalRuns() = runBlocking {
         val tbr = PumpSync.PumpState.TemporaryBasal(
             timestamp = 0L, duration = 30 * 60_000L, rate = 1.65, isAbsolute = true, type = PumpSync.TemporaryBasalType.NORMAL,
-            id = 1L, pumpId = 1L, pumpType = PumpType.EOFLOW_EOPATCH2, pumpSerial = "JP100019950"
+            id = 1L, pumpId = 1L, pumpType = EopatchPumpModel.id, pumpSerial = "JP100019950"
         )
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(tbr, null, null, null, "JP100019950"))
     }

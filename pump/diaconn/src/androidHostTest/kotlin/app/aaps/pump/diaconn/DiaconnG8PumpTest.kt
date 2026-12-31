@@ -198,4 +198,13 @@ fun extendedBolusAbsoluteRateTest() {
     sut.extendedBolusAbsoluteRate = 2.0
     assertThat(sut.extendedBolusAmount).isWithin(0.01).of(2.0)
 }
+
+    /** After an app start a 0 here ran the automation "reservoir below" with a full reservoir (#5768). */
+    @Test
+    fun aReservoirThatWasNotReadIsNotKnown() {
+        assertThat(sut.systemRemainInsulin).isNull()
+
+        sut.systemRemainInsulin = 0.0
+        assertThat(sut.systemRemainInsulinFlow.value).isEqualTo(0.0)
+    }
 }

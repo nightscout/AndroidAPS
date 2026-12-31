@@ -1,12 +1,8 @@
 package app.aaps.implementation.protection
 
-import app.aaps.core.interfaces.protection.ExportPasswordDataStore
 import app.aaps.core.interfaces.protection.PasswordCheck
 import app.aaps.core.interfaces.protection.PasswordHasher
 import app.aaps.core.interfaces.protection.PasswordRequest
-import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
@@ -18,6 +14,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Publishes the prompt; `PasswordCheckHost` draws it.
@@ -36,22 +33,14 @@ import kotlinx.coroutines.flow.asStateFlow
 @Inject
 class PasswordCheckImpl(
     private val preferences: Preferences,
-    private val passwordHasher: PasswordHasher,
-    private val rxBus: RxBus,
-    private val rh: TextResolver
+    private val passwordHasher: PasswordHasher
 ) : PasswordCheck {
-
-    @Inject lateinit var exportPasswordDataStore: ExportPasswordDataStore
 
     private val _request = MutableStateFlow<PasswordRequest?>(null)
     override val request: StateFlow<PasswordRequest?> = _request.asStateFlow()
 
     private fun dismiss() {
         _request.value = null
-    }
-
-    private fun snack(message: TextRef, type: EventShowSnackbar.Type) {
-        rxBus.send(EventShowSnackbar(rh.gs(message), type))
     }
 
     override fun queryPassword(
@@ -68,7 +57,7 @@ class PasswordCheckImpl(
             return
         }
 
-        _request.value = PasswordRequest.Query(
+        _request.value = PasswordRequest(
             label = label,
             pinInput = pinInput,
             onConfirm = { enteredPassword ->
@@ -78,81 +67,10 @@ class PasswordCheckImpl(
                 } else {
                     // Deliberately does NOT dismiss: a wrong password leaves the prompt up so the
                     // user can try again, exactly as before.
-                    snack(if (pinInput) CoreUiStrings.wrongpin else CoreUiStrings.wrongpassword, EventShowSnackbar.Type.Error)
+                    val error = if (pinInput) CoreUiStrings.wrongpin else CoreUiStrings.wrongpassword
+                    _request.update { it?.copy(error = error) }
                     fail?.invoke()
                 }
-            },
-            onCancel = {
-                dismiss()
-                cancel?.invoke()
-            }
-        )
-    }
-
-    override fun setPassword(
-        label: TextRef,
-        preference: StringPreferenceKey,
-        ok: ((String) -> Unit)?,
-        cancel: (() -> Unit)?,
-        clear: (() -> Unit)?,
-        pinInput: Boolean
-    ) {
-        _request.value = PasswordRequest.Set(
-            label = label,
-            pinInput = pinInput,
-            onConfirm = { enteredPassword, enteredPassword2 ->
-                when {
-                    enteredPassword != enteredPassword2 -> {
-                        // Mismatch keeps the prompt open so the entries can be corrected.
-                        snack(if (pinInput) CoreUiStrings.pin_dont_match else CoreUiStrings.passwords_dont_match, EventShowSnackbar.Type.Error)
-                    }
-
-                    enteredPassword.isNotEmpty()        -> {
-                        preferences.put(preference, passwordHasher.hashPassword(enteredPassword))
-                        exportPasswordDataStore.clearPasswordDataStore()
-                        snack(if (pinInput) CoreUiStrings.pin_set else CoreUiStrings.password_set, EventShowSnackbar.Type.Success)
-                        dismiss()
-                        ok?.invoke(enteredPassword)
-                    }
-
-                    // Empty entry means "clear it", but only if there was one to clear.
-                    preferences.getIfExists(preference) != null -> {
-                        preferences.remove(preference)
-                        snack(if (pinInput) CoreUiStrings.pin_cleared else CoreUiStrings.password_cleared, EventShowSnackbar.Type.Success)
-                        dismiss()
-                        clear?.invoke()
-                    }
-
-                    else                                -> {
-                        snack(if (pinInput) CoreUiStrings.pin_not_changed else CoreUiStrings.password_not_changed, EventShowSnackbar.Type.Warning)
-                        dismiss()
-                        cancel?.invoke()
-                    }
-                }
-            },
-            onCancel = {
-                snack(if (pinInput) CoreUiStrings.pin_not_changed else CoreUiStrings.password_not_changed, EventShowSnackbar.Type.Info)
-                dismiss()
-                cancel?.invoke()
-            }
-        )
-    }
-
-    override fun queryAnyPassword(
-        label: TextRef,
-        preference: StringPreferenceKey,
-        passwordExplanation: TextRef?,
-        passwordWarning: TextRef?,
-        ok: ((String) -> Unit)?,
-        cancel: (() -> Unit)?
-    ) {
-        _request.value = PasswordRequest.QueryAny(
-            label = label,
-            explanation = passwordExplanation,
-            warning = passwordWarning,
-            onConfirm = { enteredPassword ->
-                dismiss()
-                ok?.invoke(enteredPassword)
             },
             onCancel = {
                 dismiss()

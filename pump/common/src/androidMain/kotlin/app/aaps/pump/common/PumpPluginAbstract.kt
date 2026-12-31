@@ -3,8 +3,8 @@ package app.aaps.pump.common
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.PluginConstraints
@@ -63,7 +63,7 @@ import kotlin.time.Duration.Companion.seconds
 abstract class PumpPluginAbstract protected constructor(
     pluginDescription: PluginDescription,
     ownPreferences: List<NonPreferenceKey> = emptyList(),
-    pumpType: PumpType,
+    pumpType: PumpModel,
     rh: ResourceHelper,
     aapsLogger: AAPSLogger,
     preferences: Preferences,
@@ -105,7 +105,7 @@ abstract class PumpPluginAbstract protected constructor(
     protected var isRefresh = false
     protected val statusRefreshMap: MutableMap<PumpDataRefreshType?, Long?> = mutableMapOf()
 
-    var pumpType: PumpType = PumpType.GENERIC_AAPS
+    var pumpType: PumpModel = PumpType.GENERIC_AAPS
         set(value) {
             field = value
             pumpDescription.fillFor(value)
@@ -139,7 +139,7 @@ abstract class PumpPluginAbstract protected constructor(
     }
 
     override suspend fun onStop() {
-        aapsLogger.debug(LTag.PUMP, model().model + " onStop()")
+        aapsLogger.debug(LTag.PUMP, model().description + " onStop()")
         if (hasService()) {
             serviceConnection?.let { serviceConnection ->
                 context.unbindService(serviceConnection)
@@ -215,7 +215,7 @@ abstract class PumpPluginAbstract protected constructor(
 
     override val lastBolusTime: StateFlow<Long?> by lazy { pumpStatusData.lastBolusTimeFlow.mapState { it?.time } }
 
-    override val reservoirLevel: StateFlow<PumpInsulin> by lazy { pumpStatusData.reservoirRemainingUnitsFlow.mapState(::PumpInsulin) }
+    override val reservoirLevel: StateFlow<PumpInsulin?> by lazy { pumpStatusData.reservoirRemainingUnitsFlow.mapState { it?.let(::PumpInsulin) } }
 
     override val batteryLevel: StateFlow<Int?> by lazy { pumpStatusData.batteryRemainingFlow }
 
@@ -324,8 +324,7 @@ abstract class PumpPluginAbstract protected constructor(
         rxBus.send(EventCustomActionsChanged())
     }
 
-    override fun manufacturer(): ManufacturerType = pumpType.manufacturer()
-    override fun model(): PumpType = pumpType
+    override fun model(): PumpModel = pumpType
     override fun canHandleDST(): Boolean = pumpDriverConfigurationInternal.canHandleDST
 
     protected abstract fun deliverBolus(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult

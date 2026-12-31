@@ -3,7 +3,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.PS
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.nssdk.localmodel.treatment.EventType
 import app.aaps.core.nssdk.localmodel.treatment.NSProfileSwitch
 import app.aaps.core.nssdk.mapper.convertToRemoteAndBack
@@ -43,7 +43,7 @@ internal class ProfileSwitchExtensionKtTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -70,7 +70,7 @@ internal class ProfileSwitchExtensionKtTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -88,7 +88,7 @@ internal class ProfileSwitchExtensionKtTest : TestBaseWithProfile() {
         eventType = EventType.PROFILE_SWITCH,
         pumpId = 11000,
         endId = null,
-        pumpType = PumpType.DANA_I.name,
+        pumpType = "DANA_I",
         pumpSerial = "bbbb",
         profileJson = profileJson,
         profile = "SomeProfile",

@@ -267,6 +267,11 @@ class EventDataTest {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
+        // With the mode that the wearer picked
+        EventData.RunningModeSelected(1, 2, 60, EventData.RunningModeList.AvailableRunningMode.RunningMode.LOOP_USER_SUSPEND).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
         EventData.RunningModeConfirmed(1234567890L).let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
@@ -304,6 +309,38 @@ class EventDataTest {
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }
         EventData.ActiveSceneState(active = true, sceneName = "Sleep", endTime = 1_000L, chainTargetName = "Wake up").let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        // A change of the scene from the watch: the card it starts from, with and without the values that can be absent
+        EventData.ActiveSceneState(
+            active = true, sceneName = "Sleep", endTime = 1_000L,
+            card = EventData.ActiveSceneState.SceneCard(ongoing = false, endsAt = 1_000L, percentage = 80, targetMgdl = 140.0, smb = false, startTargetMgdl = 100.0)
+        ).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        EventData.ActiveSceneState(
+            active = false,
+            card = EventData.ActiveSceneState.SceneCard(ongoing = true, percentage = 100, smb = true, startTargetMgdl = 100.0)
+        ).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        EventData.ActionSceneChangePreCheck(endsAt = 2_000L, profilePercentage = 90, targetMgdl = 120.0, smb = true).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        // Only one value changes: the other values stay absent
+        EventData.ActionSceneChangePreCheck(smb = false).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        EventData.ActionSceneChangeConfirmed(42L).let {
+            assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
+            assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
+        }
+        EventData.SceneStateRequest(1).let {
             assertThat(EventData.deserializeByte(it.serializeByte())).isEqualTo(it)
             assertThat(EventData.deserialize(it.serialize())).isEqualTo(it)
         }

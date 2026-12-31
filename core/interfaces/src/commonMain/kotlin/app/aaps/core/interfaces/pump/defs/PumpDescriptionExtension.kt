@@ -1,48 +1,52 @@
 package app.aaps.core.interfaces.pump.defs
 
-import app.aaps.core.data.pump.defs.Capability
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpTempBasalType
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
+import app.aaps.core.data.pump.defs.TempBasalLimits
 
-fun PumpDescription.fillFor(pumpType: PumpType): PumpDescription {
+fun PumpDescription.fillFor(model: PumpModel): PumpDescription {
     resetSettings()
-    this.pumpType = pumpType
-    val pumpCapability = pumpType.pumpCapability() ?: return this
-    isBolusCapable = pumpCapability.hasCapability(Capability.Bolus)
-    bolusStep = pumpType.bolusSize()
-    isExtendedBolusCapable = pumpCapability.hasCapability(Capability.ExtendedBolus)
-    pumpType.extendedBolusSettings()?.step?.let { extendedBolusStep = it }
-    pumpType.extendedBolusSettings()?.durationStep?.let { extendedBolusDurationStep = it.toDouble() }
-    pumpType.extendedBolusSettings()?.maxDuration?.let { extendedBolusMaxDuration = it.toDouble() }
-    isTempBasalCapable = pumpCapability.hasCapability(Capability.TempBasal)
-    if (pumpType.pumpTempBasalType() == PumpTempBasalType.Percent) {
-        tempBasalStyle = PumpDescription.PERCENT
-        pumpType.tbrSettings()?.maxDose?.let { maxTempPercent = it.toInt() }
-        pumpType.tbrSettings()?.step?.let { tempPercentStep = it.toInt() }
-    } else {
-        tempBasalStyle = PumpDescription.ABSOLUTE
-        pumpType.tbrSettings()?.maxDose?.let { maxTempAbsolute = it }
-        pumpType.tbrSettings()?.step?.let { tempAbsoluteStep = it }
+    pumpType = model
+    val limits = model.limits
+    bolusStep = limits.bolus.step
+    isExtendedBolusCapable = limits.extendedBolus != null
+    limits.extendedBolus?.let {
+        extendedBolusStep = it.step
+        extendedBolusDurationStep = it.durationStep.toDouble()
+        extendedBolusMaxDuration = it.maxDuration.toDouble()
+        extendedBolusMinAmount = it.min
+        extendedBolusMaxAmount = it.max ?: Double.MAX_VALUE
     }
-    pumpType.tbrSettings()?.durationStep?.let { tempDurationStep = it }
-    pumpType.tbrSettings()?.maxDuration?.let { tempMaxDuration = it }
-    tempDurationStep15mAllowed = pumpType.specialBasalDurations().contains(Capability.BasalRate_Duration15minAllowed)
-    tempDurationStep30mAllowed = pumpType.specialBasalDurations().contains(Capability.BasalRate_Duration30minAllowed)
-    isSetBasalProfileCapable = pumpCapability.hasCapability(Capability.BasalProfileSet)
-    basalStep = pumpType.baseBasalStep()
-    basalMinimumRate = pumpType.baseBasalMinValue()
-    isRefillingCapable = pumpCapability.hasCapability(Capability.Refill)
-    isBatteryReplaceable = pumpCapability.hasCapability(Capability.ReplaceBattery)
-    supportsTDDs = pumpCapability.hasCapability(Capability.TDD)
-    needsManualTDDLoad = pumpCapability.hasCapability(Capability.ManualTDDLoad)
-    is30minBasalRatesCapable = pumpCapability.hasCapability(Capability.BasalRate30min)
-    hasCustomUnreachableAlertCheck = pumpType.hasCustomUnreachableAlertCheck
-    isPatchPump = pumpType.isPatchPump()
-    maxReservoirReading = pumpType.maxReservoirReading()
-    useHardwareLink = pumpType.useHardwareLink
-    pumpType.extendedBolusSettings()?.minDose?.let { extendedBolusMinAmount = it }
-    pumpType.extendedBolusSettings()?.maxDose?.let { extendedBolusMaxAmount = it }
+    // Without temp basals (MDI) the loop still suggests rates, and the safety checks round and cap them by these values.
+    val tempBasal = limits.tempBasal ?: TempBasalLimits.Absolute(step = 1.0, max = 500.0, durationStep = 15, maxDuration = 24 * 60, takes15Minutes = true, takes30Minutes = true)
+    isTempBasalCapable = limits.tempBasal != null
+    when (tempBasal) {
+        is TempBasalLimits.Percent  -> {
+            tempBasalStyle = PumpDescription.PERCENT
+            maxTempPercent = tempBasal.max
+            tempPercentStep = tempBasal.step
+        }
 
+        is TempBasalLimits.Absolute -> {
+            tempBasalStyle = PumpDescription.ABSOLUTE
+            maxTempAbsolute = tempBasal.max
+            tempAbsoluteStep = tempBasal.step
+        }
+    }
+    tempDurationStep = tempBasal.durationStep
+    tempMaxDuration = tempBasal.maxDuration
+    tempDurationStep15mAllowed = tempBasal.takes15Minutes
+    tempDurationStep30mAllowed = tempBasal.takes30Minutes
+    isSetBasalProfileCapable = limits.basal.canSetProfile
+    basalStep = limits.basal.steps.step
+    basalMinimumRate = limits.basal.min
+    is30minBasalRatesCapable = limits.basal.takes30MinuteRates
+    isRefillingCapable = limits.canRefill
+    isBatteryReplaceable = limits.isBatteryReplaceable
+    supportsTDDs = limits.readsDailyTotals
+    hasCustomUnreachableAlertCheck = limits.hasOwnUnreachableAlert
+    isPatchPump = limits.isPatchPump
+    maxReservoirReading = limits.maxReservoirReading
+    useHardwareLink = limits.usesHardwareLink
     return this
 }

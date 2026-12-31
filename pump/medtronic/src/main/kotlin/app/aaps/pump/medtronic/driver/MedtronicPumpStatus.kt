@@ -1,6 +1,5 @@
 package app.aaps.pump.medtronic.driver
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.defs.PumpDeviceState
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
@@ -10,6 +9,7 @@ import app.aaps.pump.common.hw.rileylink.RileyLinkUtil
 import app.aaps.pump.common.hw.rileylink.data.RLHistoryItem
 import app.aaps.pump.common.hw.rileylink.defs.RileyLinkTargetDevice
 import app.aaps.pump.common.sync.PumpDbEntryTBR
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.defs.BasalProfileStatus
 import app.aaps.pump.medtronic.defs.BatteryType
 import app.aaps.pump.medtronic.defs.MedtronicDeviceType
@@ -30,7 +30,7 @@ class MedtronicPumpStatus(
     private val preferences: Preferences,
     private val rxBus: RxBus,
     private val rileyLinkUtil: RileyLinkUtil
-) : PumpStatus(PumpType.MEDTRONIC_522_722) {
+) : PumpStatus(MedtronicPumpModel.MEDTRONIC_522_722) {
 
     var errorDescription: String? = null
     var serialNumber: String = preferences.getIfExists(MedtronicStringPreferenceKey.Serial) ?: ""
@@ -48,14 +48,13 @@ class MedtronicPumpStatus(
         }
 
     var medtronicDeviceType: MedtronicDeviceType = MedtronicDeviceType.Medtronic_522
-    var medtronicPumpMap: MutableMap<String, PumpType> = mutableMapOf()
+    var medtronicPumpMap: MutableMap<String, MedtronicPumpModel> = mutableMapOf()
     var medtronicDeviceTypeMap: MutableMap<String, MedtronicDeviceType> = mutableMapOf()
     var basalProfileStatus = BasalProfileStatus.NotInitialized
     var batteryType = BatteryType.None
 
     fun initSettings() {
         activeProfileName = "STD"
-        reservoirRemainingUnits = 75.0
         batteryRemaining = 75
         if (medtronicPumpMap.isEmpty()) createMedtronicPumpMap()
         if (medtronicDeviceTypeMap.isEmpty()) createMedtronicDeviceTypeMap()
@@ -79,16 +78,16 @@ class MedtronicPumpStatus(
 
     private fun createMedtronicPumpMap() {
         medtronicPumpMap = HashMap()
-        medtronicPumpMap["512"] = PumpType.MEDTRONIC_512_712
-        medtronicPumpMap["712"] = PumpType.MEDTRONIC_512_712
-        medtronicPumpMap["515"] = PumpType.MEDTRONIC_515_715
-        medtronicPumpMap["715"] = PumpType.MEDTRONIC_515_715
-        medtronicPumpMap["522"] = PumpType.MEDTRONIC_522_722
-        medtronicPumpMap["722"] = PumpType.MEDTRONIC_522_722
-        medtronicPumpMap["523"] = PumpType.MEDTRONIC_523_723_REVEL
-        medtronicPumpMap["723"] = PumpType.MEDTRONIC_523_723_REVEL
-        medtronicPumpMap["554"] = PumpType.MEDTRONIC_554_754_VEO
-        medtronicPumpMap["754"] = PumpType.MEDTRONIC_554_754_VEO
+        medtronicPumpMap["512"] = MedtronicPumpModel.MEDTRONIC_512_712
+        medtronicPumpMap["712"] = MedtronicPumpModel.MEDTRONIC_512_712
+        medtronicPumpMap["515"] = MedtronicPumpModel.MEDTRONIC_515_715
+        medtronicPumpMap["715"] = MedtronicPumpModel.MEDTRONIC_515_715
+        medtronicPumpMap["522"] = MedtronicPumpModel.MEDTRONIC_522_722
+        medtronicPumpMap["722"] = MedtronicPumpModel.MEDTRONIC_522_722
+        medtronicPumpMap["523"] = MedtronicPumpModel.MEDTRONIC_523_723_REVEL
+        medtronicPumpMap["723"] = MedtronicPumpModel.MEDTRONIC_523_723_REVEL
+        medtronicPumpMap["554"] = MedtronicPumpModel.MEDTRONIC_554_754_VEO
+        medtronicPumpMap["754"] = MedtronicPumpModel.MEDTRONIC_554_754_VEO
     }
 
     val basalProfileForHour: Double

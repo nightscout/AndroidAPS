@@ -1,12 +1,12 @@
 package app.aaps.pump.eopatch.ble.task
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.ble.PreferenceManager
 import app.aaps.pump.eopatch.core.api.DeActivation
 import app.aaps.pump.eopatch.core.response.PatchBooleanResponse
@@ -48,7 +48,7 @@ class DeactivateTaskTest {
     @BeforeEach
     fun setUp() {
         val schedulers = mock<AapsSchedulers>().also { whenever(it.io).thenReturn(Schedulers.trampoline()) }
-        sut = DeactivateTask(mock<StopBasalTask>(), mock<TempBasalManager>(), schedulers, pumpSync, rxBus)
+        sut = DeactivateTask(mock<StopBasalTask>(), mock<TempBasalManager>(), schedulers, pumpSync, rxBus, deactivation)
         sut.aapsLogger = mock<AAPSLogger>()
         sut.pm = pm
         sut.normalBasalManager = mock<NormalBasalManager>()
@@ -59,7 +59,6 @@ class DeactivateTaskTest {
         }
         sut.taskQueue = mock<TaskQueue>().also { whenever(it.isReady2(any())).thenReturn(Observable.just(TaskFunc.DEACTIVATE)) }
         sut.patch = mock<IBleDevice>()
-        sut.deactivation = deactivation
         whenever(pm.bolusCurrent).thenReturn(mock<BolusCurrent>())
         runBlocking {
             whenever(pumpSync.syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), any(), any())).thenReturn(true)
@@ -70,7 +69,7 @@ class DeactivateTaskTest {
         val order = inOrder(pumpSync, pm)
         order.verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), eq(PumpRate(0.0)), any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), any(),
-            eq(PumpType.EOFLOW_EOPATCH2), eq(serial)
+            eq(EopatchPumpModel), eq(serial)
         )
         // The shutdown clears the serial: after it, the record would not match the active pump and be dropped.
         order.verify(pm).updatePatchLifeCycle(any())

@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.overview.graph.TbrDisplayData
 import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.interfaces.overview.insulinDirection
+import app.aaps.core.interfaces.overview.wasGivenForRun
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
@@ -40,12 +41,14 @@ class InsulinNowProviderImpl(
 
     override suspend fun insulinNow(tbr: TbrDisplayData?, now: Long): InsulinNow {
         val tbrRunning = tbr != null && tbr.state != TbrState.NONE && !(tbr.duration > 0 && now >= tbr.timestamp + tbr.duration)
-        // The temp basal as a share of the profile, 100 % with none, and the last loop run
+        // The temp basal as a share of the profile, 100 % with none
         val tbrPercent = if (tbrRunning) tbr.percent ?: FULL_PERCENT else FULL_PERCENT
-        val loopRun = lastLoopRun(now)
+        // The last run counts only while the loop gives the insulin of its result by itself. Open loop only suggests
+        // it, and a paused loop (suspended, pump disconnected, super bolus) still calculates but gives nothing
+        val loopRun = if (loop.runningMode().isClosedLoopOrLgs()) lastLoopRun(now) else null
         val smb = loopRun?.let { run ->
             // The SMB of that run: given after it, so not older than the run (with a little room for the clocks)
-            persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.amount > 0.0 && it.timestamp >= run.at - SMB_CLOCK_SLACK_MS }
+            persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.wasGivenForRun(run.at) }
         }
         return InsulinNow(
             direction = insulinDirection(insulinReq = loopRun?.result?.insulinReq, smbGiven = smb != null, tbr = if (tbrRunning) tbr.state else TbrState.NONE),
@@ -96,6 +99,3 @@ private const val FULL_PERCENT = 100
 
 /** How old the last loop run may be for the overview to go by it: two runs missed. */
 private const val LOOP_RESULT_VALID_MINUTES = 10L
-
-/** An SMB may be stamped this much before its loop run, as the clocks of a master and a client can differ. */
-private const val SMB_CLOCK_SLACK_MS = 60_000L

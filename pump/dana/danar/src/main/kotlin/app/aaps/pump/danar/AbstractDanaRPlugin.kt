@@ -1,7 +1,6 @@
 package app.aaps.pump.danar
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.configuration.Config
@@ -36,10 +35,10 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round.roundTo
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
+import app.aaps.pump.dana.compose.IcPluginDanaI
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.dana.keys.DanaIntKey
@@ -205,7 +204,7 @@ abstract class AbstractDanaRPlugin protected constructor(
     override val batteryLevel: StateFlow<Int?> = danaPump.batteryRemainingFlow
 
     override val lastBolusAmount: StateFlow<PumpInsulin?> = danaPump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
-    override val reservoirLevel: StateFlow<PumpInsulin> = danaPump.reservoirRemainingUnitsFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = danaPump.reservoirRemainingUnitsFlow.mapState { it?.let(::PumpInsulin) }
 
     override fun stopBolusDelivering() {
         if (executionService == null) {
@@ -359,7 +358,6 @@ abstract class AbstractDanaRPlugin protected constructor(
         executionService?.getPumpStatus()
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Sooil
     override fun serialNumber(): String = danaPump.serialNumber
 
     /**

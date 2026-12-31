@@ -1,0 +1,922 @@
+PumpLimitsRecordTest compares every pump with this record. The values are in pump units.
+Change a line only by hand, and only when the value of the pump has to change.
+
+[GENERIC_AAPS]
+stored: database GENERIC_AAPS, JSON "GENERIC_AAPS"
+name: "Generic AAPS", a client reads it as GENERIC_AAPS
+user log: VirtualPump
+pump type: GENERIC_AAPS
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery
+no: basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 30, longest 1440
+temp basal in percent: step 10, highest 500
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.01 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 500.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[CELLNOVO]
+stored: database CELLNOVO, JSON "CELLNOVO"
+name: "Cellnovo", a client reads it as CELLNOVO
+user log: VirtualPump
+pump type: CELLNOVO
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery
+no: temp basal of 15 min, basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 1.0 to no limit, duration step 30.0, longest 1440.0
+temp basal: percent, duration step 30, longest 1440
+temp basal in percent: step 5, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 5.0, highest 200.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 1.0 to no limit, duration step 30, longest 1440
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+
+[ACCU_CHEK_COMBO]
+stored: database ACCU_CHEK_COMBO, JSON "ACCU_CHEK_COMBO"
+name: "Accu-Chek Combo", a client reads it as ACCU_CHEK_COMBO
+user log: Combo
+pump type: ACCU_CHEK_COMBO
+yes: bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: percent, duration step 15, longest 720
+temp basal in percent: step 10, highest 500
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 500.0, duration step 15, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: 0.010 {0.000-1.000}, 0.050 {1.000-10.000}, 0.100 {10.000-~}
+type, shows the battery level: false
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 3919109497
+
+[ACCU_CHEK_SPIRIT]
+stored: database ACCU_CHEK_SPIRIT, JSON "ACCU_CHEK_SPIRIT"
+name: "Accu-Chek Spirit", a client reads it as ACCU_CHEK_SPIRIT
+user log: VirtualPump
+pump type: ACCU_CHEK_SPIRIT
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery
+no: basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: step 0.1, dose 0.1 to no limit, duration step 15.0, longest 720.0
+temp basal: percent, duration step 15, longest 720
+temp basal in percent: step 10, highest 500
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.1, 0.01 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 500.0, duration step 15, longest 720
+type, extended bolus: step 0.1, dose 0.1 to no limit, duration step 15, longest 720
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+
+[ACCU_CHEK_INSIGHT_VIRTUAL]
+stored: database ACCU_CHEK_INSIGHT, JSON "ACCU_CHEK_INSIGHT_VIRTUAL"
+name: "Accu-Chek Insight", a client reads it as ACCU_CHEK_INSIGHT
+user log: VirtualPump
+pump type: ACCU_CHEK_INSIGHT_VIRTUAL
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, basal rates of 30 min, refill, new battery
+no: daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 15.0, longest 1440.0
+temp basal: percent, duration step 15, longest 1440
+temp basal in percent: step 10, highest 250
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.02 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 250.0, duration step 15, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 15, longest 1440
+type, bolus steps by amount: 0.050 {0.000-2.000}, 0.100 {2.000-5.000}, 0.200 {5.000-10.000}, 0.500 {10.000-~}
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.2 9.98>10.0 10.0>10.0 10.26>10.5 14.98>15.0 15.0>15.0 15.3>15.5 24.9>25.0 30.07>30.0 36.0>36.0 60.0>60.0, up to 50 checksum 3558583310
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[ACCU_CHEK_INSIGHT]
+stored: database ACCU_CHEK_INSIGHT_BLUETOOTH, JSON "ACCU_CHEK_INSIGHT"
+name: "Accu-Chek Insight", a client reads it as ACCU_CHEK_INSIGHT
+user log: Insight
+pump type: ACCU_CHEK_INSIGHT
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, basal rates of 30 min, refill, new battery
+no: daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.01, dose 0.05 to no limit, duration step 15.0, longest 1440.0
+temp basal: percent, duration step 15, longest 1440
+temp basal in percent: step 10, highest 250
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.02 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 250.0, duration step 15, longest 1440
+type, extended bolus: step 0.01, dose 0.05 to no limit, duration step 15, longest 1440
+type, bolus steps by amount: none
+type, basal steps by amount: 0.010 {0.000-5.000}, 0.100 {5.000-~}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 1818621847
+
+[ACCU_CHEK_SOLO]
+stored: database ACCU_CHEK_SOLO, JSON "ACCU_CHEK_SOLO"
+name: "Accu-Chek Solo", a client reads it as ACCU_CHEK_SOLO
+user log: VirtualPump
+pump type: ACCU_CHEK_SOLO
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, basal rates of 30 min, refill, new battery
+no: daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.01, dose 0.05 to no limit, duration step 15.0, longest 1440.0
+temp basal: percent, duration step 15, longest 1440
+temp basal in percent: step 10, highest 250
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.02 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 250.0, duration step 15, longest 1440
+type, extended bolus: step 0.01, dose 0.05 to no limit, duration step 15, longest 1440
+type, bolus steps by amount: none
+type, basal steps by amount: 0.050 {0.000-2.000}, 0.100 {2.000-5.000}, 0.200 {5.000-10.000}, 0.500 {10.000-~}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.2 9.98>10.0 10.0>10.0 10.26>10.5 14.98>15.0 15.0>15.0 15.3>15.5 24.9>25.0 30.07>30.0 36.0>36.0 60.0>60.0, up to 50 checksum 3558583310
+
+[ANIMAS_VIBE]
+stored: database ANIMAS_VIBE, JSON "ANIMAS_VIBE"
+name: "Animas Vibe", a client reads it as ANIMAS_VIBE
+user log: VirtualPump
+pump type: ANIMAS_VIBE
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery
+no: temp basal of 15 min, basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 720.0
+temp basal: percent, duration step 30, longest 1440
+temp basal in percent: step 10, highest 300
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.0, 0.025 to 25.0
+reservoir: shows up to 50
+type, highest basal: 5.0
+type, temp basal: Percent, step 10.0, highest 300.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 720
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.0 0.98>0.0 1.0>0.0 1.03>0.0 1.99>0.0 2.0>0.0 2.07>0.0 4.98>0.0 5.0>0.0 5.13>0.0 9.98>0.0 10.0>0.0 10.26>0.0 14.98>0.0 15.0>0.0 15.3>0.0 24.9>0.0 30.07>0.0 36.0>0.0 60.0>0.0, up to 50 checksum 1515784163
+
+[ANIMAS_PING]
+stored: database ANIMAS_PING, JSON "ANIMAS_PING"
+name: "Animas Ping", a client reads it as ANIMAS_PING
+user log: VirtualPump
+pump type: ANIMAS_PING
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery
+no: temp basal of 15 min, basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 720.0
+temp basal: percent, duration step 30, longest 1440
+temp basal in percent: step 10, highest 300
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.0, 0.025 to 25.0
+reservoir: shows up to 50
+type, highest basal: 5.0
+type, temp basal: Percent, step 10.0, highest 300.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 720
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.0 0.98>0.0 1.0>0.0 1.03>0.0 1.99>0.0 2.0>0.0 2.07>0.0 4.98>0.0 5.0>0.0 5.13>0.0 9.98>0.0 10.0>0.0 10.26>0.0 14.98>0.0 15.0>0.0 15.3>0.0 24.9>0.0 30.07>0.0 36.0>0.0 60.0>0.0, up to 50 checksum 1515784163
+
+[DANA_R]
+stored: database DANA_R, JSON "DANA_R"
+name: "DanaR", a client reads it as DANA_R
+user log: DanaR
+pump type: DANA_R
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 60, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.04 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 200.0, duration step 60, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[DANA_R_KOREAN]
+stored: database DANA_R_KOREAN, JSON "DANA_R_KOREAN"
+name: "DanaR Korean", a client reads it as DANA_R_KOREAN
+user log: DanaRC
+pump type: DANA_R_KOREAN
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 60, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.1 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 200.0, duration step 60, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[DANA_RS]
+stored: database DANA_RS, JSON "DANA_RS"
+name: "DanaRS", a client reads it as DANA_RS
+user log: DanaRS
+pump type: DANA_RS
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 60, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.04 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 200.0, duration step 60, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[DANA_RS_KOREAN]
+stored: database DANA_RS_KOREAN, JSON "DANA_RS_KOREAN"
+name: "DanaRSKorean", a client reads it as DANA_RS_KOREAN
+user log: VirtualPump
+pump type: DANA_RS_KOREAN
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 60, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.04 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 200.0, duration step 60, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[DANA_I]
+stored: database DANA_I, JSON "DANA_I"
+name: "DanaI", a client reads it as DANA_I
+user log: DanaI
+pump type: DANA_I
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 60, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.04 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 200.0, duration step 60, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[DANA_I2]
+stored: database DANA_I2, JSON "DANA_I2"
+name: "DanaI2", a client reads it as DANA_I2
+user log: DanaI2
+pump type: DANA_I2
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 60, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.04 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 200.0, duration step 60, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[DANA_RV2]
+stored: database DANA_RV2, JSON "DANA_RV2"
+name: "DanaRv2", a client reads it as DANA_RV2
+user log: DanaRv2
+pump type: DANA_RV2
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 60, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.04 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 200.0, duration step 60, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+
+[OMNIPOD_EROS]
+stored: database OMNIPOD_EROS, JSON "OMNIPOD_EROS"
+name: "Omnipod Eros", a client reads it as OMNIPOD_EROS
+user log: OmnipodEros
+pump type: OMNIPOD_EROS
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+no: extended bolus, temp basal of 15 min, refill, new battery, daily totals
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 30.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 30.0, duration step 30, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: false
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.0 36.0>30.0 60.0>30.0, up to 50 checksum 1286505428
+
+[OMNIPOD_DASH]
+stored: database OMNIPOD_DASH, JSON "OMNIPOD_DASH"
+name: "Omnipod Dash", a client reads it as OMNIPOD_DASH
+user log: OmnipodDash
+pump type: OMNIPOD_DASH
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, daily totals, own unreachable alert, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 30.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 30.0, duration step 30, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: false
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.0 36.0>30.0 60.0>30.0, up to 50 checksum 1286505428
+
+[OMNIPOD_5]
+stored: database OMNIPOD_5, JSON "OMNIPOD_5"
+name: "Omnipod 5", a client reads it as OMNIPOD_5
+user log: Omnipod5
+pump type: OMNIPOD_5
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, daily totals, own unreachable alert, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 30.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 30.0, duration step 30, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: false
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.0 36.0>30.0 60.0>30.0, up to 50 checksum 1286505428
+
+[MEDTRONIC_512_712]
+stored: database MEDTRONIC_512_517, JSON "MEDTRONIC_512_712"
+name: "Medtronic 512/712", a client reads it as MEDTRONIC_512_712
+user log: Medtronic
+pump type: MEDTRONIC_512_712
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>35.0 60.0>35.0, up to 50 checksum 3795851097
+
+[MEDTRONIC_515_715]
+stored: database MEDTRONIC_515_715, JSON "MEDTRONIC_515_715"
+name: "Medtronic 515/715", a client reads it as MEDTRONIC_515_715
+user log: VirtualPump
+pump type: MEDTRONIC_515_715
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>35.0 60.0>35.0, up to 50 checksum 3795851097
+
+[MEDTRONIC_522_722]
+stored: database MEDTRONIC_522_722, JSON "MEDTRONIC_522_722"
+name: "Medtronic 522/722", a client reads it as MEDTRONIC_522_722
+user log: VirtualPump
+pump type: MEDTRONIC_522_722
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>35.0 60.0>35.0, up to 50 checksum 3795851097
+
+[MEDTRONIC_523_723_REVEL]
+stored: database MEDTRONIC_523_723_REVEL, JSON "MEDTRONIC_523_723_REVEL"
+name: "Medtronic 523/723 (Revel)", a client reads it as MEDTRONIC_523_723_REVEL
+user log: Medtronic
+pump type: MEDTRONIC_523_723_REVEL
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.025, 0.025 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: 0.025 {0.000-1.000}, 0.050 {1.000-10.000}, 0.100 {10.000-~}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.025 0.026>0.025 0.07>0.075 0.12>0.125 0.33>0.325 0.98>0.975 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>35.0 60.0>35.0, up to 50 checksum 3794188866
+
+[MEDTRONIC_554_754_VEO]
+stored: database MEDTRONIC_554_754_VEO, JSON "MEDTRONIC_554_754_VEO"
+name: "Medtronic 554/754 (Veo)", a client reads it as MEDTRONIC_554_754_VEO
+user log: VirtualPump
+pump type: MEDTRONIC_554_754_VEO
+yes: bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: extended bolus, temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.025, 0.025 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: 0.025 {0.000-1.000}, 0.050 {1.000-10.000}, 0.100 {10.000-~}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.025 0.026>0.025 0.07>0.075 0.12>0.125 0.33>0.325 0.98>0.975 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>35.0 60.0>35.0, up to 50 checksum 3794188866
+
+[MEDTRONIC_640G]
+stored: database MEDTRONIC_640G, JSON "MEDTRONIC_640G"
+name: "Medtronic 640G", a client reads it as MEDTRONIC_640G
+user log: VirtualPump
+pump type: MEDTRONIC_640G
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery
+no: temp basal of 15 min, basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.025
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.025, 0.025 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: 0.025 {0.000-1.000}, 0.050 {1.000-10.000}, 0.100 {10.000-~}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.025 0.026>0.025 0.07>0.075 0.12>0.125 0.33>0.325 0.98>0.975 1.0>1.0 1.03>1.025 1.99>2.0 2.0>2.0 2.07>2.075 4.98>4.975 5.0>5.0 5.13>5.125 9.98>9.975 10.0>10.0 10.26>10.25 14.98>14.975 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.075 36.0>36.0 60.0>60.0, up to 50 checksum 1137937980
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.025 0.026>0.025 0.07>0.075 0.12>0.125 0.33>0.325 0.98>0.975 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>35.0 60.0>35.0, up to 50 checksum 3794188866
+
+[TANDEM_T_SLIM]
+stored: database TANDEM_T_SLIM, JSON "TANDEM_T_SLIM"
+name: "Tandem t:slim", a client reads it as TANDEM_T_SLIM
+user log: VirtualPump
+pump type: TANDEM_T_SLIM
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery
+no: basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.01, dose 0.4 to no limit, duration step 15.0, longest 480.0
+temp basal: percent, duration step 15, longest 480
+temp basal in percent: step 1, highest 250
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.001, 0.1 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 1.0, highest 250.0, duration step 15, longest 480
+type, extended bolus: step 0.01, dose 0.4 to no limit, duration step 15, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.004 0.01>0.01 0.024>0.024 0.026>0.026 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 2402649821
+
+[TANDEM_T_FLEX]
+stored: database TANDEM_T_FLEX, JSON "TANDEM_T_FLEX"
+name: "Tandem t:flex", a client reads it as TANDEM_T_FLEX
+user log: VirtualPump
+pump type: TANDEM_T_FLEX
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery
+no: basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.01, dose 0.4 to no limit, duration step 15.0, longest 480.0
+temp basal: percent, duration step 15, longest 480
+temp basal in percent: step 1, highest 250
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.001, 0.1 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 1.0, highest 250.0, duration step 15, longest 480
+type, extended bolus: step 0.01, dose 0.4 to no limit, duration step 15, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.004 0.01>0.01 0.024>0.024 0.026>0.026 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 2402649821
+
+[TANDEM_T_SLIM_G4]
+stored: database TANDEM_T_SLIM_G4, JSON "TANDEM_T_SLIM_G4"
+name: "Tandem t:slim G4", a client reads it as TANDEM_T_SLIM_G4
+user log: VirtualPump
+pump type: TANDEM_T_SLIM_G4
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery
+no: basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.01, dose 0.4 to no limit, duration step 15.0, longest 480.0
+temp basal: percent, duration step 15, longest 480
+temp basal in percent: step 1, highest 250
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.001, 0.1 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 1.0, highest 250.0, duration step 15, longest 480
+type, extended bolus: step 0.01, dose 0.4 to no limit, duration step 15, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.004 0.01>0.01 0.024>0.024 0.026>0.026 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 2402649821
+
+[TANDEM_T_SLIM_X2]
+stored: database TANDEM_T_SLIM_X2, JSON "TANDEM_T_SLIM_X2"
+name: "Tandem t:slim X2", a client reads it as TANDEM_T_SLIM_X2
+user log: VirtualPump
+pump type: TANDEM_T_SLIM_X2
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery
+no: basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.01, dose 0.4 to no limit, duration step 15.0, longest 480.0
+temp basal: percent, duration step 15, longest 480
+temp basal in percent: step 1, highest 250
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.001, 0.1 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 1.0, highest 250.0, duration step 15, longest 480
+type, extended bolus: step 0.01, dose 0.4 to no limit, duration step 15, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.004 0.01>0.01 0.024>0.024 0.026>0.026 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 2402649821
+
+[YPSOPUMP]
+stored: database YPSOPUMP, JSON "YPSOPUMP"
+name: "YpsoPump", a client reads it as YPSOPUMP
+user log: VirtualPump
+pump type: YPSOPUMP
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: step 0.1, dose 0.1 to no limit, duration step 15.0, longest 720.0
+temp basal: percent, duration step 15, longest 1440
+temp basal in percent: step 1, highest 500
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.02 to 25.0
+reservoir: shows up to 50
+type, highest basal: 40.0
+type, temp basal: Percent, step 1.0, highest 500.0, duration step 15, longest 1440
+type, extended bolus: step 0.1, dose 0.1 to no limit, duration step 15, longest 720
+type, bolus steps by amount: none
+type, basal steps by amount: 0.010 {0.000-1.000}, 0.020 {1.000-2.000}, 0.100 {2.000-15.000}, 0.500 {15.000-40.000}
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.04 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.5 24.9>25.0 30.07>30.0 36.0>36.0 60.0>60.0, up to 50 checksum 2516536861
+
+[MDI]
+stored: database MDI, JSON "MDI"
+name: "MDI", a client reads it as MDI
+user log: VirtualPump
+pump type: MDI
+yes: bolus, temp basal of 15 min, temp basal of 30 min
+no: extended bolus, temp basal, basal profile, basal rates of 30 min, refill, new battery, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.5
+extended bolus: none
+temp basal: absolute, duration step 15, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 1.0, highest 500.0
+basal: step 1.0, 0.01 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: none
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.5 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.0 4.98>5.0 5.0>5.0 5.13>5.0 9.98>10.0 10.0>10.0 10.26>10.5 14.98>15.0 15.0>15.0 15.3>15.5 24.9>25.0 30.07>30.0 36.0>36.0 60.0>60.0, up to 50 checksum 1938877596
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.0 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.0 4.98>5.0 5.0>5.0 5.13>5.0 9.98>10.0 10.0>10.0 10.26>10.0 14.98>15.0 15.0>15.0 15.3>15.0 24.9>25.0 30.07>30.0 36.0>36.0 60.0>60.0, up to 50 checksum 811352293
+
+[USER]
+stored: database USER, JSON "USER"
+name: "USER", a client reads it as GENERIC_AAPS
+user log: MDI
+pump type: USER
+yes: bolus, temp basal of 15 min, temp basal of 30 min
+no: extended bolus, temp basal, basal profile, basal rates of 30 min, refill, new battery, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.0
+extended bolus: none
+temp basal: absolute, duration step 15, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 1.0, highest 500.0
+basal: step 1.0, 0.01 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: none
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.0 0.98>0.0 1.0>0.0 1.03>0.0 1.99>0.0 2.0>0.0 2.07>0.0 4.98>0.0 5.0>0.0 5.13>0.0 9.98>0.0 10.0>0.0 10.26>0.0 14.98>0.0 15.0>0.0 15.3>0.0 24.9>0.0 30.07>0.0 36.0>0.0 60.0>0.0, up to 50 checksum 1515784163
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.0 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.0 4.98>5.0 5.0>5.0 5.13>5.0 9.98>10.0 10.0>10.0 10.26>10.0 14.98>15.0 15.0>15.0 15.3>15.0 24.9>25.0 30.07>30.0 36.0>36.0 60.0>60.0, up to 50 checksum 811352293
+
+[CACHE]
+stored: database CACHE, JSON "CACHE"
+name: "CACHE", a client reads it as GENERIC_AAPS
+user log: VirtualPump
+pump type: CACHE
+yes: bolus, temp basal of 15 min, temp basal of 30 min
+no: extended bolus, temp basal, basal profile, basal rates of 30 min, refill, new battery, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.0
+extended bolus: none
+temp basal: absolute, duration step 15, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 1.0, highest 500.0
+basal: step 1.0, 0.01 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: none
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.0 0.98>0.0 1.0>0.0 1.03>0.0 1.99>0.0 2.0>0.0 2.07>0.0 4.98>0.0 5.0>0.0 5.13>0.0 9.98>0.0 10.0>0.0 10.26>0.0 14.98>0.0 15.0>0.0 15.3>0.0 24.9>0.0 30.07>0.0 36.0>0.0 60.0>0.0, up to 50 checksum 1515784163
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.0 0.12>0.0 0.33>0.0 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.0 4.98>5.0 5.0>5.0 5.13>5.0 9.98>10.0 10.0>10.0 10.26>10.0 14.98>15.0 15.0>15.0 15.3>15.0 24.9>25.0 30.07>30.0 36.0>36.0 60.0>60.0, up to 50 checksum 811352293
+
+[DIACONN_G8]
+stored: database DIACONN_G8, JSON "DIACONN_G8"
+name: "Diaconn G8", a client reads it as DIACONN_G8
+user log: DiaconnG8
+pump type: DIACONN_G8
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, refill, new battery, daily totals
+no: temp basal of 15 min, basal rates of 30 min, own unreachable alert, patch pump, hardware link
+bolus: step 0.01
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 10.0, longest 300.0
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.01, highest 15.0
+basal: step 0.01, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: 3.0
+type, temp basal: Absolute, step 0.01, highest 15.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 10, longest 300
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.0 24.9>15.0 30.07>15.0 36.0>15.0 60.0>15.0, up to 50 checksum 1306651034
+
+[EOFLOW_EOPATCH2]
+stored: database EOPATCH2, JSON "EOFLOW_EOPATCH2"
+name: "Eoflow Eopatch2", a client reads it as EOFLOW_EOPATCH2
+user log: EOPatch2
+pump type: EOFLOW_EOPATCH2
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, patch pump
+no: temp basal of 15 min, refill, new battery, daily totals, own unreachable alert, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to 25.0, duration step 30.0, longest 480.0
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 15.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 50
+type, highest basal: 15.0
+type, temp basal: Absolute, step 0.05, highest 15.0, duration step 30, longest 720
+type, extended bolus: step 0.05, dose 0.05 to 25.0, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.0 24.9>15.0 30.07>15.0 36.0>15.0 60.0>15.0, up to 50 checksum 2305711407
+
+[MEDTRUM_NANO]
+stored: database MEDTRUM, JSON "MEDTRUM_NANO"
+name: "Medtrum Nano", a client reads it as MEDTRUM_NANO
+user log: Medtrum
+pump type: MEDTRUM_NANO
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, daily totals, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, own unreachable alert, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 25.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 200
+type, highest basal: 25.0
+type, temp basal: Absolute, step 0.05, highest 25.0, duration step 30, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>25.0 36.0>25.0 60.0>25.0, up to 50 checksum 2645781048
+
+[MEDTRUM_300U]
+stored: database MEDTRUM_300U, JSON "MEDTRUM_300U"
+name: "Medtrum 300U", a client reads it as MEDTRUM_300U
+user log: Medtrum
+pump type: MEDTRUM_300U
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, daily totals, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, own unreachable alert, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 30.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 300
+type, highest basal: 30.0
+type, temp basal: Absolute, step 0.05, highest 30.0, duration step 30, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.0 36.0>30.0 60.0>30.0, up to 50 checksum 1286505428
+
+[MEDTRUM_UNTESTED]
+stored: database MEDTRUM_UNTESTED, JSON "MEDTRUM_UNTESTED"
+name: "Medtrum untested", a client reads it as MEDTRUM_UNTESTED
+user log: VirtualPump
+pump type: MEDTRUM_UNTESTED
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, daily totals, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, own unreachable alert, hardware link
+bolus: step 0.05
+extended bolus: none
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 25.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 200
+type, highest basal: 25.0
+type, temp basal: Absolute, step 0.05, highest 25.0, duration step 30, longest 720
+type, extended bolus: none
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>25.0 36.0>25.0 60.0>25.0, up to 50 checksum 2645781048
+
+[CAREMEDI_CARELEVO]
+stored: database CARELEVO, JSON "CAREMEDI_CARELEVO"
+name: "Carelevo", a client reads it as CAREMEDI_CARELEVO
+user log: Carelevo
+pump type: CAREMEDI_CARELEVO
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, patch pump
+no: temp basal of 15 min, refill, new battery, daily totals, own unreachable alert, hardware link
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to 25.0, duration step 30.0, longest 480.0
+temp basal: absolute, duration step 30, longest 720
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 15.0
+basal: step 0.05, 0.05 to 25.0
+reservoir: shows up to 300
+type, highest basal: 15.0
+type, temp basal: Absolute, step 0.05, highest 15.0, duration step 30, longest 720
+type, extended bolus: step 0.05, dose 0.05 to 25.0, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.0 24.9>15.0 30.07>15.0 36.0>15.0 60.0>15.0, up to 50 checksum 2305711407
+
+[EQUIL]
+stored: database EQUIL, JSON "EQUIL"
+name: "Equil", a client reads it as EQUIL
+user log: Equil
+pump type: EQUIL
+yes: bolus, extended bolus, temp basal, temp basal of 30 min, basal profile, refill, patch pump, hardware link
+no: temp basal of 15 min, basal rates of 30 min, new battery, daily totals, own unreachable alert
+bolus: step 0.05
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 300.0
+temp basal: absolute, duration step 30, longest 1440
+temp basal in percent: step 10, highest 200
+temp basal in U/h: step 0.05, highest 35.0
+basal: step 0.01, 0.05 to 25.0
+reservoir: shows up to 200
+type, highest basal: 3.0
+type, temp basal: Absolute, step 0.05, highest 35.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 300
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.05 0.07>0.05 0.12>0.1 0.33>0.35 0.98>1.0 1.0>1.0 1.03>1.05 1.99>2.0 2.0>2.0 2.07>2.05 4.98>5.0 5.0>5.0 5.13>5.15 9.98>10.0 10.0>10.0 10.26>10.25 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.05 36.0>36.0 60.0>60.0, up to 50 checksum 760277366
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>35.0 60.0>35.0, up to 50 checksum 1928719863

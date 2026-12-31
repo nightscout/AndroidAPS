@@ -2,11 +2,11 @@ package app.aaps.pump.equil
 
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.SystemTimeZone
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -37,11 +37,11 @@ import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.ui.compose.icons.IcPluginEquil
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.compose.EquilComposeContent
+import app.aaps.pump.equil.compose.IcPluginEquil
 import app.aaps.pump.equil.data.BolusProfile
 import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.driver.definition.ActivationProgress
@@ -120,12 +120,14 @@ class EquilPumpPlugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, PatchPump {
 
+    override val logSources: List<LogSource> = listOf(EquilLogSource)
+
     internal val pendingPatchChange = PendingPatchChange()
 
     override fun requestPatchChange() = pendingPatchChange.request()
 
     override val pumpDescription: PumpDescription
-    private val pumpType = PumpType.EQUIL
+    private val pumpType = EquilPumpModel
     private val bolusProfile: BolusProfile = BolusProfile()
 
     private var scope: CoroutineScope? = null
@@ -399,8 +401,7 @@ class EquilPumpPlugin(
         return pumpEnactResult
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Equil
-    override fun model(): PumpType = PumpType.EQUIL
+    override fun model(): PumpModel = EquilPumpModel
     override fun serialNumber(): String = equilManager.equilState?.serialNumber ?: ""
 
     override fun executeCustomCommand(customCommand: CustomCommand): PumpEnactResult? {

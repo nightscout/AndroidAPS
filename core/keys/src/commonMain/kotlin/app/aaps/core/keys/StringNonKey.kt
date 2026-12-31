@@ -68,6 +68,9 @@ enum class StringNonKey(
      */
     MasterCalibrationMode(key = "master_calibration_mode", defaultValue = "", exportable = false),
 
+    /** On a client: the pump of the master with its limits (`SentPumpModel`), as JSON. Blank from an older master. */
+    MasterPumpModel(key = "master_pump_model", defaultValue = "", exportable = false),
+
     // Whole local profile list as one JSON document: {"lastChange": <ms>, "profiles": [ … ]}.
     // One key means one atomic apply and one last-writer-wins unit, which is what makes the profile
     // list safe to sync. The older per-profile keys (ProfileComposedStringKey / ProfileComposedBooleanKey /

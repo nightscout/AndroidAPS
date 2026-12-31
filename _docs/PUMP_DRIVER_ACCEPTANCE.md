@@ -68,6 +68,13 @@ way, and no driver is added to them.
   insulin delivery, as Fill does, and it is not a setting. The shared Cannula change is not offered for such a driver:
   the driver records the change itself. `PatchPumpInterfaceTest` in `:app` checks the type and the interface against
   each other.
+- **D13 The driver defines its pump in its own module.** The pump with its limits (`PumpModel`), its catalogue
+  (`PumpModelCatalogue`), its names in the user log (`LogSourceOwner.logSources`), its settings, its alert kinds, its
+  icon and pictures, and the switch for its emulator (`ExternalOptionCatalogue`) are in the driver's module. A new driver
+  adds nothing to a shared list such as `PumpType`, `Sources`, `ExternalOptions` or the keys in `:core:keys`, and no
+  icon to `:core:ui`. As `EquilPumpModel`, `EquilOptions` and `EquilRegistration`. `PumpLimitsRecordTest` in `:app`
+  checks that the list of all pumps has the pump of each driver, and that no two pumps share an id.
+  `ExternalOptionFilesTest` checks that no two switches share a file.
 
 ## A. Pump alerts (checked in review)
 
@@ -267,16 +274,16 @@ named there. Each line goes when its driver meets it.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
+- **Every driver but Combo, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
   2026-12-11, after a real Diaconn G8 stayed connected after its unpair and could not be found again. The other drivers
   are checked against them when they move next.
-- **Every driver but Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal in
-  D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
+- **Every driver but Combo, Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal
+  in D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
   delivered, the reservoir of a removed pod still on the overview) and from a real Omnipod 5 pod (its state was not in
   a settings export, and a 0 U/h record stayed after an import). The other drivers are checked against them when they
   move next.
-- **Every driver but Carelevo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:** they
-  still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, Combo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:**
+  they still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
 - **Every driver but Carelevo, Dana RS, Diaconn G8, Equil, Omnipod Dash, Omnipod 5 and the virtual pump, K1-K3:**
   Android only. Each moves when
   it is next reworked.
@@ -314,6 +321,29 @@ Known exceptions in drivers that are in the tree now:
   CRC, the Bluetooth encryption, the alert kinds, the alarm codes, the packet times, the insulin amounts, and in the
   Dana RS emulator its Bluetooth peripheral and its encryption. The packet
   tests use the Mockito test base with the test profile, and run on the JVM only.
+- **Combo, T2 and K1-K3:** it talks over classic Bluetooth (2.0), which an iPhone cannot reach, so it stays Android
+  only. `BleCentral` is for Bluetooth LE and has no use here: ComboCtl has its own interface to the phone's Bluetooth
+  (`BluetoothInterface`, `BluetoothDevice`).
+- **Combo, S1-S11 and E1-E6:** there is no emulator. The driver reads and presses the pump's screens, so an emulator would
+  have to draw each of them. The library's tests use screens and packets of a real pump.
+- **Combo, A4 and A5 for the pump's alarms:** the driver sees an alarm only while the pump shows it, at a connection.
+  An error is confirmed on the pump by the user, on purpose. So an alarm is an event the user's answer ends, with no
+  action. A wrong basal profile is a condition and keeps its time over a restart.
+- **Combo, D9:** the pump has no command for an unpair, so the driver does not try the pump first. The confirm dialog says
+  that the pump keeps giving its basal. An unpair is refused while a bolus runs, because AAPS would never read what the
+  pump gave.
+- **Combo, R15:** the driver does not count a temp basal again after a new pairing. It knows only a temp basal that it set
+  itself, and the unpair deletes that. The first connection stops a temp basal that it does not know, and shows an alert
+  (the same as for one that the user set on the pump). The pump has no extended bolus from AAPS.
+- **Combo, D11:** an import on another phone does not bring the pump back. The pump accepts only the phone it was paired
+  with, and Android does not export that pairing. The driver deletes the imported pump state when Android has no pairing
+  with that pump, and the user pairs it again. An import on the same phone keeps the pairing that the phone has now.
+- **Combo, U1-U6, C1 and C2:** not yet, because they need the emulator. The view models of the overview and of the pair
+  wizard have JVM tests.
+- **Combo, C3:** below 80 %. The parser of the pump's screens is above it. Most of the rest runs only with a pump.
+- **Combo, T1:** the screens and packets in the library's tests are from a real pump, but the date and the firmware were
+  not written down when they were recorded.
+- **Combo, R5 and R11:** AAPS gives no extended bolus with a Combo, and it has no screen for the settings of the pump.
 - **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
   confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
   cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
@@ -402,7 +432,7 @@ Known exceptions in drivers that are in the tree now:
   #5814 and done again on the real pod. What an update must keep is in the `pump-driver-v2` skill.
 - **Carelevo, Dana RS, Diaconn G8, Equil and Omnipod Dash, I1-I9:** not run as section I asks. What each one has seen on
   an iPhone is in its K2 line.
-- **Omnipod 5, I1-I9:** in part, on 2026-12-27 and 2026-12-28, on an iPhone 15 Pro Max (iOS 27.2.1) with pod firmware
+- **Omnipod 5, I1-I9:** in part, from 2026-12-27 to 2026-12-29, on an iPhone 15 Pro Max (iOS 27.2.1) with pod firmware
   5.28.0 and an Eversense 365 as the CGM. The pod was worn and the loop was closed, so no bolus was given for a test.
   The build of 2026-12-28 was `c98cf86575`. The phone does not lock by itself (Auto-Lock "Never"), so only the test
   under I2 ran with the phone locked. I4, I5 and I7 are open.
@@ -411,6 +441,13 @@ Known exceptions in drivers that are in the tree now:
     R10 with Bluetooth switched off and on. R11 (the hours of the expiration reminder, changed and put back).
   - **I1, open:** R2 and R3 with a bolus of the user, R10 with the pod out of range, R12, R13, R14 (the low reservoir
     alert, when the pod has less than 50 U). R5, R7, R9 and R15 are not possible with an Omnipod.
+  - **R14, seen in part with a real fault** (2026-12-29, build `76b85822dc`): the pod stopped by itself about 42 hours
+    after its activation, with the alarm code `ALARM_OCCL_EXCESS_TIMEOUTS1`. No bolus was running. The next status read,
+    a Refresh by the user, showed the fault. AAPS was on the screen. It started the alarm sound, opened the alarm
+    screen, wrote the careportal note and started the "pump suspended" record in the same second. The user silenced the
+    alarm for 30 minutes: the sound stopped, the screen closed and the card stayed. The user then deactivated the pod.
+    The pod answered, and the alerts of the pod ended. Open: how loud the alarm is, and an alarm that finds the phone
+    locked (I7).
   - **I2, a first run of 2 hours, not the night:** the phone was locked and off the cable for 2 hours and 13 minutes,
     and nobody opened AAPS. All 28 commands of the loop reached the pod (15 SMBs, 12 changes of the temp basal, 1 basal
     correction), each within 19 s of its start in the queue. The loop started 11 s after each reading arrived. With

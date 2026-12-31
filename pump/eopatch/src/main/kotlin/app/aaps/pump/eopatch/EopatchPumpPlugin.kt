@@ -2,11 +2,11 @@ package app.aaps.pump.eopatch
 
 import android.os.SystemClock
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.di.PumpDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -43,7 +43,6 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.keys.interfaces.withEntries
-import app.aaps.core.ui.compose.icons.IcPluginEopatch
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.eopatch.alarm.IAlarmManager
 import app.aaps.pump.eopatch.ble.IPatchManager
@@ -51,6 +50,7 @@ import app.aaps.pump.eopatch.ble.PatchManagerExecutor
 import app.aaps.pump.eopatch.ble.PreferenceManager
 import app.aaps.pump.eopatch.code.BolusExDuration
 import app.aaps.pump.eopatch.compose.EopatchComposeContent
+import app.aaps.pump.eopatch.compose.IcPluginEopatch
 import app.aaps.pump.eopatch.keys.EopatchBooleanKey
 import app.aaps.pump.eopatch.keys.EopatchIntKey
 import app.aaps.pump.eopatch.keys.EopatchStringNonKey
@@ -125,6 +125,8 @@ class EopatchPumpPlugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, PatchPump {
 
+    override val logSources: List<LogSource> = listOf(EOPatch2LogSource)
+
     internal val pendingPatchChange = PendingPatchChange()
 
     override fun requestPatchChange() = pendingPatchChange.request()
@@ -132,13 +134,12 @@ class EopatchPumpPlugin(
     private val mDisposables = CompositeDisposable()
     private var scope: CoroutineScope? = null
 
-    private var mPumpType: PumpType = PumpType.EOFLOW_EOPATCH2
     private var mLastDataTime: Long
         get() = _lastDataTime.value
         set(value) {
             _lastDataTime.value = value
         }
-    private val mPumpDescription = PumpDescription().fillFor(mPumpType)
+    private val mPumpDescription = PumpDescription().fillFor(EopatchPumpModel)
 
     override suspend fun onStart() {
         super.onStart()
@@ -325,8 +326,9 @@ class EopatchPumpPlugin(
     override val lastBolusTime: StateFlow<Long?> = MutableStateFlow(null)
     override val lastBolusAmount: StateFlow<PumpInsulin?> = MutableStateFlow(null)
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    // Null until the stored patch state was read: that is no empty reservoir (#5768)
+    private val _reservoirLevel = MutableStateFlow<PumpInsulin?>(null)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = _reservoirLevel
 
     private val _batteryLevel = MutableStateFlow<Int?>(null)
     override val batteryLevel: StateFlow<Int?> = _batteryLevel
@@ -426,7 +428,7 @@ class EopatchPumpPlugin(
                             isAbsolute = true,
                             type = tbrType,
                             pumpId = dateUtil.now(),
-                            pumpType = PumpType.EOFLOW_EOPATCH2,
+                            pumpType = EopatchPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -461,7 +463,7 @@ class EopatchPumpPlugin(
                             isAbsolute = false,
                             type = tbrType,
                             pumpId = dateUtil.now(),
-                            pumpType = PumpType.EOFLOW_EOPATCH2,
+                            pumpType = EopatchPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -492,7 +494,7 @@ class EopatchPumpPlugin(
                         duration = T.mins(durationInMinutes.toLong()).msecs(),
                         isEmulatingTB = false,
                         pumpId = dateUtil.now(),
-                        pumpType = PumpType.EOFLOW_EOPATCH2,
+                        pumpType = EopatchPumpModel,
                         pumpSerial = serialNumber()
                     )
                 }
@@ -528,7 +530,7 @@ class EopatchPumpPlugin(
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         timestamp = dateUtil.now(),
                         endPumpId = dateUtil.now(),
-                        pumpType = PumpType.EOFLOW_EOPATCH2,
+                        pumpType = EopatchPumpModel,
                         pumpSerial = serialNumber()
                     )
                 }
@@ -554,7 +556,7 @@ class EopatchPumpPlugin(
                         pumpSync.syncStopExtendedBolusWithPumpId(
                             timestamp = dateUtil.now(),
                             endPumpId = dateUtil.now(),
-                            pumpType = PumpType.EOFLOW_EOPATCH2,
+                            pumpType = EopatchPumpModel,
                             pumpSerial = serialNumber()
                         )
                     }
@@ -571,7 +573,7 @@ class EopatchPumpPlugin(
                 pumpSync.syncStopExtendedBolusWithPumpId(
                     timestamp = dateUtil.now(),
                     endPumpId = dateUtil.now(),
-                    pumpType = PumpType.EOFLOW_EOPATCH2,
+                    pumpType = EopatchPumpModel,
                     pumpSerial = serialNumber()
                 )
                 pumpEnactResultProvider().success(true).enacted(true).isTempCancel(true)
@@ -580,8 +582,7 @@ class EopatchPumpPlugin(
         }
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Eoflow
-    override fun model(): PumpType = PumpType.EOFLOW_EOPATCH2
+    override fun model(): PumpModel = EopatchPumpModel
     override fun serialNumber(): String = patchConfig.patchSerialNumber
     override val pumpDescription: PumpDescription get() = mPumpDescription
     override val isFakingTempsByExtendedBoluses: Boolean = false

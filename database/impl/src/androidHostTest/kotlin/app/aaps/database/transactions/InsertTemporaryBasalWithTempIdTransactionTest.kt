@@ -32,7 +32,7 @@ class InsertTemporaryBasalWithTempIdTransactionTest {
     fun `inserts new temporary basal when not found by temp id`() = runTest {
         val tb = createTemporaryBasal(tempId = 500L, rate = 1.5, duration = 60_000L)
 
-        whenever(temporaryBasalDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.insertNewEntry(tb)).thenReturn(1L)
 
         val transaction = InsertTemporaryBasalWithTempIdTransaction(tb)
@@ -51,7 +51,7 @@ class InsertTemporaryBasalWithTempIdTransactionTest {
         val changes = mutableListOf<DBEntry>()
         whenever(database.temporaryBasalDao).thenReturn(DelegatedTemporaryBasalDao(changes, temporaryBasalDao))
         val tb = createTemporaryBasal(tempId = 500L, rate = 1.5, duration = 60_000L)
-        whenever(temporaryBasalDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.insertNewEntry(tb)).thenReturn(1L)
 
         val transaction = InsertTemporaryBasalWithTempIdTransaction(tb)
@@ -66,7 +66,7 @@ class InsertTemporaryBasalWithTempIdTransactionTest {
         val tb = createTemporaryBasal(tempId = 500L, rate = 1.5, duration = 60_000L)
         val existing = createTemporaryBasal(tempId = 500L, rate = 1.5, duration = 60_000L)
 
-        whenever(temporaryBasalDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(temporaryBasalDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = InsertTemporaryBasalWithTempIdTransaction(tb)
         transaction.database = database
@@ -90,7 +90,7 @@ class InsertTemporaryBasalWithTempIdTransactionTest {
         isAbsolute = true,
         interfaceIDs_backing = InterfaceIDs(
             temporaryId = tempId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         )
     )

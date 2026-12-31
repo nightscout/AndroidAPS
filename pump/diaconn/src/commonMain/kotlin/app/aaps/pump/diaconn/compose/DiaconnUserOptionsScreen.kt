@@ -16,7 +16,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.core.ui.compose.ValueSlider
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.diaconn.DiaconnStrings
 import kotlin.math.roundToInt
@@ -126,7 +126,7 @@ fun DiaconnUserOptionsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Slider(
+            ValueSlider(
                 value = state.bolusSpeed.toFloat(),
                 onValueChange = { viewModel.updateBolusSpeed(it.roundToInt()) },
                 valueRange = 1f..8f,

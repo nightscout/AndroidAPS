@@ -437,7 +437,7 @@ abstract class AbstractDanaRExecutionService : MetroService() {
      * one is what the pump runs: only the change of pump ended it in AAPS.
      */
     private suspend fun startInAaps(pumpStart: Long, recorded: suspend (from: Long, to: Long) -> List<IDs>): Long {
-        val pumpType = activePlugin.activePump.model()
+        val pumpType = activePlugin.activePump.model().id
         val pumpSerial = activePlugin.activePump.serialNumber()
         return recorded(pumpStart - START_TOLERANCE_MS, pumpStart + START_TOLERANCE_MS)
             .lastOrNull { it.endId == null && it.pumpType == pumpType && it.pumpSerial == pumpSerial }

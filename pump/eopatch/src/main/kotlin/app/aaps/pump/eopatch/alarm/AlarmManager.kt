@@ -1,6 +1,5 @@
 package app.aaps.pump.eopatch.alarm
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AlarmSound
@@ -8,16 +7,15 @@ import app.aaps.core.interfaces.notifications.NotificationAction
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.AapsSchedulers
-import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.eopatch.EoPatchRxBus
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.alarm.AlarmCode.A005
 import app.aaps.pump.eopatch.alarm.AlarmCode.A016
 import app.aaps.pump.eopatch.alarm.AlarmCode.A020
@@ -49,24 +47,22 @@ import kotlin.time.Duration.Companion.hours
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
-class AlarmManager() : IAlarmManager {
-
-    @Inject lateinit var patchManager: IPatchManager
-    @Inject lateinit var activePlugin: ActivePlugin
-    @Inject lateinit var aapsLogger: AAPSLogger
-    @Inject lateinit var resourceHelper: ResourceHelper
-    @Inject lateinit var rxBus: RxBus
-    @Inject lateinit var fabricPrivacy: FabricPrivacy
-    @Inject lateinit var aapsSchedulers: AapsSchedulers
-    @Inject lateinit var notificationManager: NotificationManager
-    @Inject lateinit var uiInteraction: UiInteraction
-    @Inject lateinit var pm: PreferenceManager
-    @Inject lateinit var patchManagerExecutor: PatchManagerExecutor
-    @Inject lateinit var mAlarmRegistry: IAlarmRegistry
-    @Inject lateinit var patchConfig: PatchConfig
-    @Inject lateinit var alarms: Alarms
-    @Inject lateinit var dateUtil: DateUtil
-    @Inject lateinit var pumpSync: PumpSync
+class AlarmManager(
+    private val patchManager: IPatchManager,
+    private val aapsLogger: AAPSLogger,
+    private val resourceHelper: ResourceHelper,
+    private val fabricPrivacy: FabricPrivacy,
+    private val aapsSchedulers: AapsSchedulers,
+    private val notificationManager: NotificationManager,
+    private val uiInteraction: UiInteraction,
+    private val pm: PreferenceManager,
+    private val patchManagerExecutor: PatchManagerExecutor,
+    private val mAlarmRegistry: IAlarmRegistry,
+    private val patchConfig: PatchConfig,
+    private val alarms: Alarms,
+    private val dateUtil: DateUtil,
+    private val pumpSync: PumpSync
+) : IAlarmManager {
 
     private val mAlarmProcess: AlarmProcess by lazy { AlarmProcess(patchManager, patchManagerExecutor) }
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -179,7 +175,7 @@ class AlarmManager() : IAlarmManager {
                                                 pumpSync.syncStopTemporaryBasalWithPumpId(
                                                     timestamp = dateUtil.now(),
                                                     endPumpId = dateUtil.now(),
-                                                    pumpType = PumpType.EOFLOW_EOPATCH2,
+                                                    pumpType = EopatchPumpModel,
                                                     pumpSerial = patchConfig.patchSerialNumber
                                                 )
                                             }
