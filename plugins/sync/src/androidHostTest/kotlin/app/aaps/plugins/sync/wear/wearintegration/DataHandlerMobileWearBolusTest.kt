@@ -1,10 +1,12 @@
 package app.aaps.plugins.sync.wear.wearintegration
 import app.aaps.core.data.model.CarbsType
+import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -20,6 +22,7 @@ import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpStatusProvider
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.queue.CommandQueue
@@ -45,6 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -113,7 +117,7 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
             automation = automation, scenes = mock(), sceneActions = mock(), sceneCardSource = mock(), activeSceneSync = mock(),
             sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
-            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock(), profileRepository = profileRepository
         )
         // Confirm-title + error-title + client-reject string all go through the single-arg gs().
         doAnswer { "CONFIRM" }.whenever(rh).gs(any<TextRef>())
@@ -371,6 +375,45 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         val sent = capturedConfirm { sut.handleProfileSwitchPreCheck(EventData.ActionProfileSwitchPreCheck(timeShift = 0, percentage = 100, duration = 30)) }
         assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
         assertThat(sent.message).isEqualTo("no profile")
+    }
+    @Test fun `profile switch precheck with a profile name relays that name`() = runTest {
+        stubBatchPrepared(322L, lines = listOf(ConfirmationLine(ConfirmationRole.PRIMARY, "Profile: Night")))
+        capturedConfirm {
+            sut.handleProfileSwitchPreCheck(EventData.ActionProfileSwitchPreCheck(timeShift = 0, percentage = 100, duration = 0, profileName = "Night"))
+        }
+        // The master finds the profile by this name in its store, and refuses a name it does not have
+        verifyBlocking(batchExecutor) { prepare(eq(listOf(BatchAction.ProfileSwitch(100, 0, 0, profileName = "Night"))), any(), any()) }
+    }
+    /** The profile that runs now, as the database hands it out */
+    private fun runningProfile(name: String, percentage: Int, timeshiftHours: Int): EPS =
+        mock<EPS>().also {
+            whenever(it.originalProfileName).thenReturn(name)
+            whenever(it.originalPercentage).thenReturn(percentage)
+            whenever(it.originalTimeshift).thenReturn(T.hours(timeshiftHours.toLong()).msecs())
+        }
+    @Test fun `profile switch request answers with the stored profiles and the one that runs`() = runTest {
+        val store = mock<ProfileStore>().also { whenever(it.getProfileList()).thenReturn(arrayListOf<CharSequence>("Day", "Night")) }
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(store))
+        // Built before the stubbing call: a mock made inside thenReturn() is a stubbing inside a stubbing
+        val running = runningProfile("Day", percentage = 110, timeshiftHours = 1)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(running)
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData() }
+
+        assertThat(sent).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 1, percentage = 110, duration = 0, profiles = listOf("Day", "Night"), activeProfile = "Day")
+        )
+    }
+    @Test fun `profile switch request without a profile store still answers with the profile that runs`() = runTest {
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+        val running = runningProfile("Day", percentage = 100, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(running)
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData() }
+
+        assertThat(sent).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = emptyList(), activeProfile = "Day")
+        )
     }
     // --- Running mode (unified onto the shared negotiate → prepareBatch/confirm + applyRunningMode path) ---
     /** Negotiate the available modes and return the master-issued nonce + the wear-tile list (to pick an index). */

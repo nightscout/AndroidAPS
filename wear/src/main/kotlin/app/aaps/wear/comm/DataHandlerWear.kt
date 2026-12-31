@@ -63,7 +63,9 @@ import app.aaps.wear.events.EventWearSendFailed
 import app.aaps.wear.interaction.WatchfaceConfigurationActivity
 import app.aaps.wear.interaction.actions.AcceptActivity
 import app.aaps.wear.interaction.actions.ContactingMasterActivity
+import app.aaps.wear.interaction.actions.ProfilePickerActivity
 import app.aaps.wear.interaction.actions.ProfileSwitchActivity
+import app.aaps.wear.interaction.actions.offersChoice
 import app.aaps.wear.interaction.menus.PreferenceMenuActivity
 import app.aaps.wear.tile.ActionsTileService
 import app.aaps.wear.tile.BgGraphTileService
@@ -262,13 +264,12 @@ class DataHandlerWear(
         onEvent<EventData.ActionProfileSwitchOpenActivity> { event ->
             phoneAnswerWait.answered()
             ContactingMasterActivity.dismiss()
-            context.startActivity(Intent(context, ProfileSwitchActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtras(Bundle().also { bundle ->
-                    bundle.putInt("percentage", event.percentage)
-                    bundle.putInt("timeshift", event.timeShift)
-                })
-            })
+            // With more than one profile the wearer picks the profile first. With one profile, or with an older
+            // phone that sends no list, the dialog opens directly for the profile that runs now.
+            val intent =
+                if (event.offersChoice()) Intent(context, ProfilePickerActivity::class.java).putExtra(ProfilePickerActivity.EXTRA_DATA, event.serialize())
+                else ProfileSwitchActivity.intent(context, event.percentage, event.timeShift, profileName = null)
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         onEvent<EventData.BolusProgress> { handleBolusProgress(it) }
         onEvent<EventData.Status>(detail = { " dataset=${it.dataset} iob=${it.iobSum} cob=${it.cob}" }) {

@@ -133,8 +133,12 @@ sealed class EventData : Event() {
     @Serializable
     data class ActionProfileSwitchSendInitialData(val timeStamp: Long) : EventData()
 
+    /**
+     * [profileName] came later. It names the profile of the phone's profile list that the wearer picked. Null is the
+     * profile that runs now, which is what a watch without the profile picker asks for.
+     */
     @Serializable
-    data class ActionProfileSwitchPreCheck(val timeShift: Int, val percentage: Int, val duration: Int) : EventData()
+    data class ActionProfileSwitchPreCheck(val timeShift: Int, val percentage: Int, val duration: Int, val profileName: String? = null) : EventData()
 
     /**
      * [carbsType] came later. A watch without it sends none, and bread is what it did before: all carbs now, no eCarbs.
@@ -686,7 +690,15 @@ sealed class EventData : Event() {
     data class ActionrequestSetDefaultWatchface(val timeStamp: Long) : EventData()
 
     @Serializable
-    data class ActionProfileSwitchOpenActivity(val timeShift: Int, val percentage: Int, val duration: Int) : EventData()
+    data class ActionProfileSwitchOpenActivity(
+        val timeShift: Int,
+        val percentage: Int,
+        val duration: Int,
+        /** The names of the stored profiles, in the order of the phone. An older phone sends none. */
+        val profiles: List<String> = emptyList(),
+        /** The name of the profile that runs now, without its percentage and timeshift. An older phone sends none. */
+        val activeProfile: String? = null
+    ) : EventData()
 
     @Serializable
     data class OpenLoopRequest(val title: String, val message: String, val returnCommand: EventData?) : EventData()

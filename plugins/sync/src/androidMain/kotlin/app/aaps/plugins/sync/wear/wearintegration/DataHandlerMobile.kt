@@ -52,6 +52,7 @@ import app.aaps.core.interfaces.overview.wasGivenForRun
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -197,7 +198,8 @@ class DataHandlerMobile(
     private val clientControlDispatcher: ClientControlActionDispatcher,
     private val insulinNowProvider: InsulinNowProvider,
     private val overviewDataCache: OverviewDataCache,
-    private val smbSwitch: SmbSwitch
+    private val smbSwitch: SmbSwitch,
+    private val profileRepository: ProfileRepository
 ) {
 
     // App lifetime: this is a @Singleton that subscribes in init and
@@ -1102,12 +1104,23 @@ class DataHandlerMobile(
         )
     }
 
-    private suspend fun handleProfileSwitchSendInitialData() {
+    // internal so DataHandlerMobileWearBolusTest can drive it
+    internal suspend fun handleProfileSwitchSendInitialData() {
         val activeProfileSwitch = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
         if (activeProfileSwitch != null) { // read CPP values
             // The duration is the requested switch's: the EPS has none
             val duration = persistenceLayer.getProfileSwitchActiveAt(dateUtil.now())?.duration ?: 0L
-            sendToWear(EventData.ActionProfileSwitchOpenActivity(T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(), activeProfileSwitch.originalPercentage, duration.toInt()))
+            sendToWear(
+                EventData.ActionProfileSwitchOpenActivity(
+                    timeShift = T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(),
+                    percentage = activeProfileSwitch.originalPercentage,
+                    duration = duration.toInt(),
+                    // For the profile picker of the watch. The watch sends back the name that the wearer picked,
+                    // and the master finds the profile by that name, so a list that is old by then does no harm.
+                    profiles = profileRepository.profile.value?.getProfileList()?.map { it.toString() } ?: emptyList(),
+                    activeProfile = activeProfileSwitch.originalProfileName
+                )
+            )
         } else {
             sendError(rh.gs(SyncStrings.no_active_profile))
             return
@@ -1123,7 +1136,9 @@ class DataHandlerMobile(
         val label = rh.gs(CoreUiStrings.careportal_profileswitch)
         contacting()
         shipPrepared(
-            batchExecutor.prepare(listOf(BatchAction.ProfileSwitch(command.percentage, command.timeShift, command.duration)), Sources.Wear, label),
+            // With a name the master switches to that profile of its store, and refuses a name it does not have.
+            // Without one it changes the profile that runs now.
+            batchExecutor.prepare(listOf(BatchAction.ProfileSwitch(command.percentage, command.timeShift, command.duration, profileName = command.profileName)), Sources.Wear, label),
             label
         ) { EventData.ActionProfileSwitchConfirmed(it) }
     }

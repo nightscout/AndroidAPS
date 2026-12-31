@@ -1143,6 +1143,13 @@
             android:label="@string/status_profile_switch"
             android:taskAffinity=""
             android:theme="@style/WearAppCompatDark" />
+        <!-- Opened by the wear app only, when the phone answers a profile switch request with its profile list -->
+        <activity
+            android:name=".interaction.actions.ProfilePickerActivity"
+            android:exported="false"
+            android:label="@string/status_profile_switch"
+            android:taskAffinity=""
+            android:theme="@style/WearAppCompatDark" />
         <activity
             android:name=".interaction.actions.AcceptActivity"
             android:exported="true"
