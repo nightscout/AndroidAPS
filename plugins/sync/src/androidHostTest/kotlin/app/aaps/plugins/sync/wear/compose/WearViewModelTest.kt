@@ -160,7 +160,7 @@ internal class WearViewModelTest {
         assertThat(sut.uiState.value.installedWatchface).isEqualTo(PushedWatchfaceId.WFS)
 
         // A wear app that does not report its faces is older than the Overview face: not offered there
-        assertThat(sut.uiState.value.installableWatchfaces).containsExactly(PushedWatchfaceId.CWF, PushedWatchfaceId.WFS).inOrder()
+        assertThat(sut.uiState.value.installableWatchfaces).containsExactly(PushedWatchfaceId.WFS, PushedWatchfaceId.CWF).inOrder()
 
         watchFacePushStatusFlow.value = EventData.WatchFacePushStatus(supported = true, installedFace = PushedWatchfaceId.WFS, knownFaces = PushedWatchfaceId.ALL)
         assertThat(sut.uiState.value.installableWatchfaces).containsExactlyElementsIn(PushedWatchfaceId.ALL).inOrder()

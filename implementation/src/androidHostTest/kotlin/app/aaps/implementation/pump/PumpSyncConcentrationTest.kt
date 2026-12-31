@@ -22,6 +22,7 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.TestBase
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -373,7 +374,7 @@ class PumpSyncConcentrationTest : TestBase() {
         val virtualPump = org.mockito.kotlin.mock<app.aaps.core.interfaces.pump.Pump>(extraInterfaces = arrayOf(VirtualPump::class))
         whenever(activePump.selectedActivePump()).thenReturn(virtualPump)
 
-        val result = sut.verifyPumpIdentification(PumpType.DANA_RS, "99999")
+        val result = sut.verifyPumpIdentification(TestTubedPump, "99999")
 
         assertThat(result).isTrue()
     }

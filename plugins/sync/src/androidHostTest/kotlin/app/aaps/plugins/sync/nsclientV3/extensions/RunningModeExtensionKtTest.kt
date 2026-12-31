@@ -2,7 +2,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.RM
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.nssdk.localmodel.treatment.NSOfflineEvent
 import app.aaps.core.nssdk.mapper.convertToRemoteAndBack
 import app.aaps.plugins.sync.extensions.contentEqualsTo
@@ -21,7 +21,7 @@ internal class RunningModeExtensionKtTest {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -38,7 +38,7 @@ internal class RunningModeExtensionKtTest {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -55,7 +55,7 @@ internal class RunningModeExtensionKtTest {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -77,7 +77,7 @@ internal class RunningModeExtensionKtTest {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )

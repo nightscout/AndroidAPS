@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -36,6 +35,7 @@ import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
 import app.aaps.pump.equil.EquilConst
 import app.aaps.pump.equil.EquilLogSource
+import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.ble.EquilAdvertisement
@@ -842,7 +842,7 @@ class EquilWizardViewModel(
             pumpSync.insertTherapyEventIfNewWithTimestamp(
                 timestamp = time,
                 type = type,
-                pumpType = PumpType.EQUIL,
+                pumpType = EquilPumpModel,
                 pumpSerial = equilPumpPlugin.serialNumber()
             )
         }

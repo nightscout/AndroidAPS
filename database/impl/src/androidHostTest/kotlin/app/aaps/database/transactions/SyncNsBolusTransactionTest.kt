@@ -246,7 +246,7 @@ class SyncNsBolusTransactionTest {
     @Test
     fun `updates nsId when composite key matches but nsId not in DB`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
         val nsId = "ns-123"
 
@@ -296,7 +296,7 @@ class SyncNsBolusTransactionTest {
             amount = 5.0,
             timestamp = 1000L,
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "DANA-ABC"
         )
 
@@ -306,14 +306,14 @@ class SyncNsBolusTransactionTest {
             amount = 3.0,
             timestamp = 2000L,
             pumpId = pumpId,  // SAME pumpId
-            pumpType = InterfaceIDs.PumpType.MEDTRONIC_522_722,  // DIFFERENT type
+            pumpType = "MEDTRONIC_522_722",  // DIFFERENT type
             pumpSerial = "MEDTRONIC-XYZ"
         )
 
         whenever(bolusDao.getByNSId("ns-1")).thenReturn(null)
         whenever(bolusDao.getByNSId("ns-2")).thenReturn(null)
-        whenever(bolusDao.findByPumpIds(pumpId, InterfaceIDs.PumpType.DANA_I, "DANA-ABC")).thenReturn(null)
-        whenever(bolusDao.findByPumpIds(pumpId, InterfaceIDs.PumpType.MEDTRONIC_522_722, "MEDTRONIC-XYZ")).thenReturn(null)
+        whenever(bolusDao.findByPumpIds(pumpId, "DANA_I", "DANA-ABC")).thenReturn(null)
+        whenever(bolusDao.findByPumpIds(pumpId, "MEDTRONIC_522_722", "MEDTRONIC-XYZ")).thenReturn(null)
         whenever(bolusDao.findByTimestamp(1000L)).thenReturn(null)
         whenever(bolusDao.findByTimestamp(2000L)).thenReturn(null)
 
@@ -330,7 +330,7 @@ class SyncNsBolusTransactionTest {
     @Test
     fun `ignores duplicate NS record when composite key has different nsId`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
 
         val existing = createBolus(
@@ -419,7 +419,7 @@ class SyncNsBolusTransactionTest {
         type: Bolus.Type = Bolus.Type.NORMAL,
         isValid: Boolean = true,
         pumpId: Long? = null,
-        pumpType: InterfaceIDs.PumpType? = null,
+        pumpType: String? = null,
         pumpSerial: String? = null
     ): Bolus = Bolus(
         timestamp = timestamp,

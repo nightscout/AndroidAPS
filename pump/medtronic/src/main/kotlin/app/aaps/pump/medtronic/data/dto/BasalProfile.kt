@@ -1,6 +1,6 @@
 package app.aaps.pump.medtronic.data.dto
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
@@ -242,7 +242,7 @@ class BasalProfile {
         // return this.mRawData;
     }
 
-    fun getProfilesByHour(pumpType: PumpType): DoubleArray {
+    fun getProfilesByHour(pumpType: PumpModel): DoubleArray {
         var entriesCopy: List<BasalProfileEntry>? = null
         try {
             entriesCopy = getEntries()
@@ -291,7 +291,7 @@ class BasalProfile {
         return basalProfileToString()
     }
 
-    fun verify(pumpType: PumpType): Boolean {
+    fun verify(pumpType: PumpModel): Boolean {
         try {
             getEntries()
         } catch (_: Exception) {

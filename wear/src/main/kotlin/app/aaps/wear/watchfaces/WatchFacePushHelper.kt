@@ -51,7 +51,7 @@ enum class PushedFace(val id: String) {
         /** The ids of the faces this wear app has, for the phone: it offers no other face to this watch */
         val ids: List<String> get() = entries.map { it.id }
 
-        /** The face for a stored id; an unknown id - never written by this app - falls back to [CWF], the default */
+        /** The face for a stored id; an unknown id - never written by this app - falls back to [CWF] */
         fun fromId(id: String?): PushedFace = entries.firstOrNull { it.id == id } ?: CWF
     }
 }
@@ -119,18 +119,36 @@ class WatchFacePushHelper(
          * The phone holds the choice, and when it is reachable it answers the resend request that
          * the data layer service sends at start - measured 0.6 s after the app came up. Installing
          * the default first only to replace it costs a second install and an editor reset for
-         * nothing. Not reachable: the default goes in after this wait, as it did before.
+         * nothing. Not reachable: the default goes in after this wait, as it did before. On a new
+         * watch that default is the Overview watchface, the same as the default of the phone, so a
+         * phone that answers late with its default does not replace the face.
          */
         private const val FIRST_CHOICE_GRACE_MS = 5_000L
     }
 
-    /** The face the wearer chose on the phone; [PushedFace.CWF] until a choice arrives - the watchface AAPS users know */
+    /** The face the wearer chose on the phone; [faceBeforeChoice] until a choice is stored */
     val selectedFace: PushedFace
-        get() = PushedFace.fromId(sp.getString(KEY_SELECTED_FACE, PushedFace.CWF.id))
+        get() = sp.getString(KEY_SELECTED_FACE, "").takeIf { it.isNotEmpty() }?.let { PushedFace.fromId(it) } ?: faceBeforeChoice
 
-    /** Whether the phone's choice has ever reached this watch; false after a fresh install */
+    /**
+     * The face of a watch that holds no choice yet.
+     *
+     * A watch that never pushed a face is new. It gets the Overview watchface, the default of the phone, so
+     * the face that goes in first is not replaced when the phone answers.
+     *
+     * A watch that pushed a face before holds the Custom watchface. That was the default, the same as this
+     * fallback, and a choice was stored only when it was another face. Such a watch keeps the Custom
+     * watchface until the phone sends another choice.
+     */
+    private val faceBeforeChoice: PushedFace
+        get() = if (sp.getString(KEY_SYNCED_FACE, "").isEmpty()) PushedFace.OVERVIEW else PushedFace.CWF
+
+    /** Whether a choice is stored on this watch; false after a fresh install */
     private val hasStoredSelection: Boolean
         get() = sp.getString(KEY_SELECTED_FACE, "").isNotEmpty()
+
+    /** One writer of the choice at a time: the preferences handler and an install run on different threads */
+    private val selectionLock = Any()
 
     /**
      * Records the wearer's choice from the phone.
@@ -139,12 +157,22 @@ class WatchFacePushHelper(
      *   The push is the caller's to start: this runs inside the preferences handler, which must
      *   stay cheap and Android-free.
      */
-    fun selectFace(id: String): Boolean {
+    fun selectFace(id: String): Boolean = synchronized(selectionLock) {
         val face = PushedFace.fromId(id)
         if (face == selectedFace) return false
         sp.putString(KEY_SELECTED_FACE, face.id)
         aapsLogger.debug(LTag.WEAR, "WatchFacePush: selected face ${face.id}")
-        return true
+        true
+    }
+
+    /**
+     * Stores [selectedFace] as the choice of a watch that holds none.
+     *
+     * An install calls this before it pushes a face. The push changes what [faceBeforeChoice] answers, and
+     * the face of a new watch must not change with it.
+     */
+    internal fun keepFaceBeforeChoice() = synchronized(selectionLock) {
+        if (!hasStoredSelection) sp.putString(KEY_SELECTED_FACE, selectedFace.id)
     }
 
     private val facePackageName get() = selectedFace.packageName(context.packageName)
@@ -301,6 +329,8 @@ class WatchFacePushHelper(
     suspend fun installOrUpdate(activate: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         if (!isSupported()) return@withContext false
         val installed = installLock.withLock {
+            // Before the first push: from then on the watch is no longer new, see faceBeforeChoice
+            keepFaceBeforeChoice()
             // Read under the lock: a choice that arrived while another install was running is
             // what this one must install, not what was selected when it was asked for
             val face = selectedFace

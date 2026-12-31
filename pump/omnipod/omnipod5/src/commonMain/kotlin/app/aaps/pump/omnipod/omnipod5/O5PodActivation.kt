@@ -1,7 +1,6 @@
 package app.aaps.pump.omnipod.omnipod5
 
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -231,7 +230,7 @@ internal class O5PodActivation(
         return try {
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PROGRAMMED_BASAL)) {
                 val profile = pumpSync.expectedPumpState().profile ?: throw IllegalStateException("No profile set")
-                val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
+                val basalProgram = mapProfileToBasalProgram(profile, Omnipod5PumpModel)
                 val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
                 val cmd = ProgramBasalCommand.Builder()
                     .setUniqueId(requirePodId())
@@ -309,10 +308,10 @@ internal class O5PodActivation(
             pumpSync.connectNewPump()
             val serial = podStateManager.podId?.toString() ?: "n/a"
             pumpSync.insertTherapyEventIfNewWithTimestamp(
-                timestamp = nowMillis(), type = TE.Type.CANNULA_CHANGE, pumpType = PumpType.OMNIPOD_5, pumpSerial = serial
+                timestamp = nowMillis(), type = TE.Type.CANNULA_CHANGE, pumpType = Omnipod5PumpModel, pumpSerial = serial
             )
             pumpSync.insertTherapyEventIfNewWithTimestamp(
-                timestamp = nowMillis(), type = TE.Type.INSULIN_CHANGE, pumpType = PumpType.OMNIPOD_5, pumpSerial = serial
+                timestamp = nowMillis(), type = TE.Type.INSULIN_CHANGE, pumpType = Omnipod5PumpModel, pumpSerial = serial
             )
             notificationManager.dismiss(NotificationId.OMNIPOD_POD_NOT_ATTACHED)
             // The pod runs its basal program. The 0 U/h of the time before it can be in the pod state as well, for up to

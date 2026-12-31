@@ -1,12 +1,12 @@
 package app.aaps.pump.eopatch.ble.task
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.rx.AapsSchedulers
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.ble.PreferenceManager
 import app.aaps.pump.eopatch.core.api.DeActivation
 import app.aaps.pump.eopatch.core.response.PatchBooleanResponse
@@ -69,7 +69,7 @@ class DeactivateTaskTest {
         val order = inOrder(pumpSync, pm)
         order.verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), eq(PumpRate(0.0)), any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), any(),
-            eq(PumpType.EOFLOW_EOPATCH2), eq(serial)
+            eq(EopatchPumpModel), eq(serial)
         )
         // The shutdown clears the serial: after it, the record would not match the active pump and be dropped.
         order.verify(pm).updatePatchLifeCycle(any())

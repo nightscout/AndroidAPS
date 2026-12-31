@@ -3,7 +3,6 @@ package app.aaps.plugins.source.libre2
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.ERROR
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertRules
 import app.aaps.plugins.source.libre2.ports.Libre2Files
@@ -128,7 +127,7 @@ class Libre2SensorStore(private val files: Libre2Files, private val config: Conf
     private val lock = AapsLock()
 
     /** An emulated sensor has its own folder, so a real sensor's keys stay as they are. */
-    private val folder: String get() = if (config.isEnabled(ExternalOptions.EMULATE_LIBRE2)) EMULATED_FOLDER else FOLDER
+    private val folder: String get() = if (config.isEnabled(Libre2Options.EMULATE_LIBRE2)) EMULATED_FOLDER else FOLDER
 
     fun loadAll(): List<Libre2Sensor> = lock.withLock {
         // Each sensor has its own properties file. The links file is in the same folder, but it is not a sensor.

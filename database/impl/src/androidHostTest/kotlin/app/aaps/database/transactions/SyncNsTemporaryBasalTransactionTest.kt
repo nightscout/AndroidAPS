@@ -135,13 +135,13 @@ class SyncNsTemporaryBasalTransactionTest {
             timestamp = 1000L,
             duration = 60_000L,
             pumpId = 12345L,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         )
         val existing = createTemporaryBasal(id = 1, nsId = null, duration = 60_000L)
 
         whenever(temporaryBasalDao.findByNSId("ns-123")).thenReturn(null)
-        whenever(temporaryBasalDao.findByPumpIds(12345L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(temporaryBasalDao.findByPumpIds(12345L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncNsTemporaryBasalTransaction(listOf(tb), nsClientMode = false)
         transaction.database = database
@@ -154,7 +154,7 @@ class SyncNsTemporaryBasalTransactionTest {
     @Test
     fun `updates nsId when composite key matches but nsId not in DB`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
         val nsId = "ns-123"
 
@@ -204,7 +204,7 @@ class SyncNsTemporaryBasalTransactionTest {
             timestamp = 1000L,
             duration = 60_000L,
             pumpId = pumpId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "DANA-ABC"
         )
 
@@ -214,14 +214,14 @@ class SyncNsTemporaryBasalTransactionTest {
             timestamp = 2000L,
             duration = 60_000L,
             pumpId = pumpId,  // SAME pumpId
-            pumpType = InterfaceIDs.PumpType.MEDTRONIC_522_722,  // DIFFERENT type
+            pumpType = "MEDTRONIC_522_722",  // DIFFERENT type
             pumpSerial = "MEDTRONIC-XYZ"
         )
 
         whenever(temporaryBasalDao.findByNSId("ns-1")).thenReturn(null)
         whenever(temporaryBasalDao.findByNSId("ns-2")).thenReturn(null)
-        whenever(temporaryBasalDao.findByPumpIds(pumpId, InterfaceIDs.PumpType.DANA_I, "DANA-ABC")).thenReturn(null)
-        whenever(temporaryBasalDao.findByPumpIds(pumpId, InterfaceIDs.PumpType.MEDTRONIC_522_722, "MEDTRONIC-XYZ")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpIds(pumpId, "DANA_I", "DANA-ABC")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpIds(pumpId, "MEDTRONIC_522_722", "MEDTRONIC-XYZ")).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAt(1000L)).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAt(2000L)).thenReturn(null)
 
@@ -238,7 +238,7 @@ class SyncNsTemporaryBasalTransactionTest {
     @Test
     fun `ignores duplicate NS record when composite key has different nsId`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
 
         val existing = createTemporaryBasal(
@@ -326,7 +326,7 @@ class SyncNsTemporaryBasalTransactionTest {
         duration: Long,
         isValid: Boolean = true,
         pumpId: Long? = null,
-        pumpType: InterfaceIDs.PumpType? = null,
+        pumpType: String? = null,
         pumpSerial: String? = null
     ): TemporaryBasal = TemporaryBasal(
         timestamp = timestamp,

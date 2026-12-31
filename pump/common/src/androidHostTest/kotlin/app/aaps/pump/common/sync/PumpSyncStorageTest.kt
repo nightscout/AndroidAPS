@@ -1,12 +1,14 @@
 package app.aaps.pump.common.sync
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.testPumpModels
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -42,7 +44,7 @@ internal class PumpSyncStorageTest {
     private val creator = object : PumpSyncEntriesCreator {
         var nextTempId = 111L
         override fun generateTempId(objectA: Any): Long = nextTempId
-        override fun model(): PumpType = PumpType.OMNIPOD_DASH
+        override fun model(): PumpModel = TestPatchPump
         override fun serialNumber(): String = "SERIAL-1"
     }
 
@@ -62,7 +64,7 @@ internal class PumpSyncStorageTest {
             stored.remove((inv.arguments[0] as StringNonKey).key)
             Unit
         }
-        sut = PumpSyncStorage(pumpSync, preferences, aapsLogger)
+        sut = PumpSyncStorage(pumpSync, preferences, testPumpModels(TestPatchPump), aapsLogger)
     }
 
     /** Makes later reads see whatever the previous save wrote. */
@@ -94,7 +96,7 @@ internal class PumpSyncStorageTest {
                 writeToInternalHistory = true,
                 creator = object : PumpSyncEntriesCreator {
                     override fun generateTempId(objectA: Any): Long = entry.temporaryId
-                    override fun model(): PumpType = entry.pumpType
+                    override fun model(): PumpModel = entry.pumpType
                     override fun serialNumber(): String = entry.serialNumber
                 }
             )
@@ -110,7 +112,7 @@ internal class PumpSyncStorageTest {
                 writeToInternalHistory = true,
                 creator = object : PumpSyncEntriesCreator {
                     override fun generateTempId(objectA: Any): Long = entry.temporaryId
-                    override fun model(): PumpType = entry.pumpType
+                    override fun model(): PumpModel = entry.pumpType
                     override fun serialNumber(): String = entry.serialNumber
                 }
             )
@@ -149,13 +151,13 @@ internal class PumpSyncStorageTest {
     @Test fun `a saved bolus list is read back with its fields intact`() {
         seedBoluses(
             PumpDbEntryBolus(
-                temporaryId = 7L, date = 2_000L, pumpType = PumpType.OMNIPOD_DASH,
+                temporaryId = 7L, date = 2_000L, pumpType = TestPatchPump,
                 serialNumber = "S", insulin = 2.5, carbs = 0.0, bolusType = BS.Type.SMB
             )
         )
 
         // A different instance, reading the same store - there is no in-memory copy to carry it over.
-        val reloaded = PumpSyncStorage(pumpSync, preferences, aapsLogger).getBoluses()
+        val reloaded = PumpSyncStorage(pumpSync, preferences, testPumpModels(TestPatchPump), aapsLogger).getBoluses()
 
         assertThat(reloaded).hasSize(1)
         assertThat(reloaded[0].temporaryId).isEqualTo(7L)
@@ -164,10 +166,24 @@ internal class PumpSyncStorageTest {
         assertThat(reloaded[0].serialNumber).isEqualTo("S")
     }
 
+    /** The stored text has the id of the pump, as every build wrote it. So an update still finds what was in flight. */
+    @Test fun `an entry names its pump by the id and is read back as that pump`() {
+        seedBoluses(PumpDbEntryBolus(1L, 100L, TestPatchPump, "S", null, 1.0, 0.0, BS.Type.NORMAL))
+
+        assertThat(stored[StringNonKey.PumpCommonBolusStorage.key]).contains("\"pumpType\":\"TEST_PATCH\"")
+        assertThat(sut.getBoluses().single().pumpType).isEqualTo(TestPatchPump)
+    }
+
+    @Test fun `an entry of a pump that this build does not have is unreadable and does not throw`() {
+        seedBoluses(PumpDbEntryBolus(1L, 100L, TestPatchPump, "S", null, 1.0, 0.0, BS.Type.NORMAL))
+
+        assertThat(PumpSyncStorage(pumpSync, preferences, testPumpModels(), aapsLogger).getBoluses()).isEmpty()
+    }
+
     // Emptying the list REMOVES the key rather than writing an empty document, which is what keeps a
     // cleared queue actually cleared.
     @Test fun `removing the last entry removes the stored key`() {
-        seedBoluses(PumpDbEntryBolus(1L, 100L, PumpType.OMNIPOD_DASH, "S", null, 1.0, 0.0, BS.Type.NORMAL))
+        seedBoluses(PumpDbEntryBolus(1L, 100L, TestPatchPump, "S", null, 1.0, 0.0, BS.Type.NORMAL))
         assertThat(stored).containsKey(StringNonKey.PumpCommonBolusStorage.key)
 
         sut.removeBolusWithTemporaryId(1L)
@@ -182,7 +198,7 @@ internal class PumpSyncStorageTest {
      * that something else removed.
      */
     @Test fun `mutating the returned list does not touch the store`() {
-        seedBoluses(PumpDbEntryBolus(1L, 100L, PumpType.OMNIPOD_DASH, "S", null, 1.0, 0.0, BS.Type.NORMAL))
+        seedBoluses(PumpDbEntryBolus(1L, 100L, TestPatchPump, "S", null, 1.0, 0.0, BS.Type.NORMAL))
 
         sut.getBoluses().clear()
 
@@ -280,8 +296,8 @@ internal class PumpSyncStorageTest {
 
     @Test fun `removing by temporary id drops only that bolus`() {
         seedBoluses(
-            PumpDbEntryBolus(1L, 100L, PumpType.OMNIPOD_DASH, "S", null, 1.0, 0.0, BS.Type.NORMAL),
-            PumpDbEntryBolus(2L, 200L, PumpType.OMNIPOD_DASH, "S", null, 2.0, 0.0, BS.Type.NORMAL)
+            PumpDbEntryBolus(1L, 100L, TestPatchPump, "S", null, 1.0, 0.0, BS.Type.NORMAL),
+            PumpDbEntryBolus(2L, 200L, TestPatchPump, "S", null, 2.0, 0.0, BS.Type.NORMAL)
         )
 
         sut.removeBolusWithTemporaryId(1L)
@@ -290,7 +306,7 @@ internal class PumpSyncStorageTest {
     }
 
     @Test fun `removing an unknown temporary id leaves the list alone`() {
-        seedBoluses(PumpDbEntryBolus(1L, 100L, PumpType.OMNIPOD_DASH, "S", null, 1.0, 0.0, BS.Type.NORMAL))
+        seedBoluses(PumpDbEntryBolus(1L, 100L, TestPatchPump, "S", null, 1.0, 0.0, BS.Type.NORMAL))
 
         sut.removeBolusWithTemporaryId(999L)
 
@@ -299,8 +315,8 @@ internal class PumpSyncStorageTest {
 
     @Test fun `removing by temporary id drops only that temporary basal`() {
         seedTbrs(
-            PumpDbEntryTBR(1L, 100L, PumpType.OMNIPOD_DASH, "S", null, 0.5, true, 60, PumpSync.TemporaryBasalType.NORMAL),
-            PumpDbEntryTBR(2L, 200L, PumpType.OMNIPOD_DASH, "S", null, 1.5, true, 60, PumpSync.TemporaryBasalType.NORMAL)
+            PumpDbEntryTBR(1L, 100L, TestPatchPump, "S", null, 0.5, true, 60, PumpSync.TemporaryBasalType.NORMAL),
+            PumpDbEntryTBR(2L, 200L, TestPatchPump, "S", null, 1.5, true, 60, PumpSync.TemporaryBasalType.NORMAL)
         )
 
         sut.removeTemporaryBasalWithTemporaryId(2L)
@@ -309,7 +325,7 @@ internal class PumpSyncStorageTest {
     }
 
     @Test fun `the bolus entry built from a DetailedBolusInfo carries its amounts`() {
-        val entry = PumpDbEntryBolus(9L, 500L, PumpType.OMNIPOD_DASH, "S", bolusInfo(insulin = 4.0, carbs = 12.0))
+        val entry = PumpDbEntryBolus(9L, 500L, TestPatchPump, "S", bolusInfo(insulin = 4.0, carbs = 12.0))
 
         assertThat(entry.insulin).isEqualTo(4.0)
         assertThat(entry.carbs).isEqualTo(12.0)
@@ -322,7 +338,7 @@ internal class PumpSyncStorageTest {
 
         assertThat(entry.date).isEqualTo(777L)
         assertThat(entry.carbs).isEqualTo(20.0)
-        assertThat(entry.pumpType).isEqualTo(PumpType.OMNIPOD_DASH)
+        assertThat(entry.pumpType).isEqualTo(TestPatchPump)
         assertThat(entry.serialNumber).isEqualTo("SERIAL-1")
     }
 
@@ -331,7 +347,7 @@ internal class PumpSyncStorageTest {
     @Test fun `the temporary basal copy constructor keeps the delivery values`() {
         val bare = PumpDbEntryTBR(rate = 2.25, isAbsolute = false, durationInSeconds = 900, tbrType = PumpSync.TemporaryBasalType.EMULATED_PUMP_SUSPEND)
 
-        val stamped = PumpDbEntryTBR(55L, 1_234L, PumpType.OMNIPOD_DASH, "S2", bare, pumpId = 99L)
+        val stamped = PumpDbEntryTBR(55L, 1_234L, TestPatchPump, "S2", bare, pumpId = 99L)
 
         assertThat(stamped.rate).isEqualTo(2.25)
         assertThat(stamped.isAbsolute).isFalse()

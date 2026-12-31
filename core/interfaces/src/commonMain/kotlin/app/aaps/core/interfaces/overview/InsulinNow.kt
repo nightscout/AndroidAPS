@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.overview
 
+import app.aaps.core.data.model.BS
 import app.aaps.core.interfaces.overview.graph.TbrDisplayData
 import app.aaps.core.interfaces.overview.graph.TbrState
 import kotlinx.serialization.Serializable
@@ -45,6 +46,16 @@ fun insulinDirection(insulinReq: Double?, smbGiven: Boolean, tbr: TbrState): Ins
     tbr == TbrState.HIGH                 -> InsulinDirection.MORE
     else                                 -> InsulinDirection.NONE
 }
+
+/** An SMB may be stamped this much before its loop run, as the clocks of a master and a client can differ. */
+private const val SMB_CLOCK_SLACK_MS = 60_000L
+
+/**
+ * True when the loop run at [runAt] gave this SMB: it was given after the run, so it is not older than the
+ * run, with a little room for the clocks. The insulin-now chip and the Loop Status screen of the watch both
+ * go by this rule, so they show the same SMB.
+ */
+fun BS.wasGivenForRun(runAt: Long): Boolean = amount > 0.0 && timestamp >= runAt - SMB_CLOCK_SLACK_MS
 
 /**
  * What the loop does with insulin now, as the overview's insulin-now chip and the watch show it.

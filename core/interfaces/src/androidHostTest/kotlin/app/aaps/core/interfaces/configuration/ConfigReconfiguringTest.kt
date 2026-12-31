@@ -73,8 +73,9 @@ class ConfigReconfiguringTest {
         override fun isDev(): Boolean = true
         override fun isEngineeringModeOrRelease(): Boolean = true
         override fun isEngineeringMode(): Boolean = false
-        override fun isEnabled(option: ExternalOptions): Boolean = false
-        override fun useOnce(option: ExternalOptions): Boolean = false
+        override val externalOptions: List<ExternalOption> = emptyList()
+        override fun isEnabled(option: ExternalOption): Boolean = false
+        override fun useOnce(option: ExternalOption): Boolean = false
     }
 
     @Test

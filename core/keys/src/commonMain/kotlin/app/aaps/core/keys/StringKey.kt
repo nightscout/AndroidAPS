@@ -187,16 +187,19 @@ enum class StringKey(
      *
      * Not in any preference screen: the Wear plugin's main page shows it as a card, and only once
      * the watch has reported that it has Watch Face Push. No summary for that reason.
+     *
+     * The default is the Overview watchface. It was the Custom watchface before, and an install that never
+     * stored a choice gets the new default. A choice that the user made on the Wear page is stored and stays.
      */
     WearPushedWatchface(
         key = "wear_pushed_watchface",
-        defaultValue = PushedWatchfaceId.CWF,
+        defaultValue = PushedWatchfaceId.OVERVIEW,
         title = KeysStrings.pref_title_wear_pushed_watchface,
         preferenceType = PreferenceType.LIST,
         entriesRefs = mapOf(
+            PushedWatchfaceId.OVERVIEW to KeysStrings.wear_pushed_watchface_overview,
             PushedWatchfaceId.WFS to KeysStrings.wear_pushed_watchface_wfs,
-            PushedWatchfaceId.CWF to KeysStrings.wear_pushed_watchface_cwf,
-            PushedWatchfaceId.OVERVIEW to KeysStrings.wear_pushed_watchface_overview
+            PushedWatchfaceId.CWF to KeysStrings.wear_pushed_watchface_cwf
         )
     ),
 

@@ -1,9 +1,8 @@
 package app.aaps.implementation.pump
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
@@ -81,8 +80,7 @@ class PumpWithConcentrationImpl(
     override suspend fun cancelTempBasal(enforceNew: Boolean): PumpEnactResult = activePumpInternal.cancelTempBasal(enforceNew)
     override suspend fun cancelExtendedBolus(): PumpEnactResult = activePumpInternal.cancelExtendedBolus()
     override fun extendedStatus(): JsonObject = activePumpInternal.extendedStatus()
-    override fun manufacturer(): ManufacturerType = activePumpInternal.manufacturer()
-    override fun model(): PumpType = activePumpInternal.model()
+    override fun model(): PumpModel = activePumpInternal.model()
     override fun serialNumber(): String = activePumpInternal.serialNumber()
     override val logSources: List<LogSource> get() = activePumpInternal.logSources
     override fun pumpSpecificShortStatus(veryShort: Boolean): String = activePumpInternal.pumpSpecificShortStatus(veryShort)

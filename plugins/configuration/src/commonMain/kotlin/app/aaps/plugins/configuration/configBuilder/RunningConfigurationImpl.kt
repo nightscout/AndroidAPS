@@ -1,7 +1,7 @@
 package app.aaps.plugins.configuration.configBuilder
 
 import app.aaps.core.data.model.SceneLifecycle
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.VirtualPump
+import app.aaps.core.interfaces.pump.defs.PumpModels
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
@@ -83,7 +84,8 @@ class RunningConfigurationImpl(
     private val eatReminder: EatReminder,
     private val dateUtil: DateUtil,
     private val rxBus: RxBus,
-    private val nsClientSource: NSClientSource
+    private val nsClientSource: NSClientSource,
+    private val pumpModels: PumpModels
 ) : RunningConfiguration, RunningConfigurationKeys {
 
     // Omit null fields so the frequently-published hot doc stays small. A newer master may send fields we do not know.
@@ -113,6 +115,7 @@ class RunningConfigurationImpl(
             // in syncedPrefs and the roster, a client shows a master that is online as offline.
             if (pumpInterface.isInitialized()) {
                 put("pump", pumpInterface.model().description)
+                put("pumpModel", wireJson.encodeToJsonElement(SentPumpModel.serializer(), SentPumpModel(pumpInterface.model())))
                 // Mirror the master's active-pump faking flag READ-ONLY to clients (so a follower's VirtualPump shows the
                 // right EB capability + interprets emulated-temp EBs correctly) — computed here on the master, never on the client.
                 // Reads activePump (the wrapper, which delegates to the real pump on the master); applyCold instead casts
@@ -278,15 +281,20 @@ class RunningConfigurationImpl(
         // APS/Sensitivity/Smoothing/Calibration selection is adopted via the synced ActivePlugin* keys
         // (applied below in syncedPrefs → ConfigBuilder's key observer performs the switch).
 
-        configuration.pump?.let {
-            if (preferences.get(StringKey.VirtualPumpType) != it) {
-                preferences.put(StringKey.VirtualPumpType, it)
+        configuration.pump?.let { name ->
+            val sentModel = configuration.pumpModel?.toString().orEmpty()
+            val isOtherPump = preferences.get(StringKey.VirtualPumpType) != name
+            // The same pump can come with other limits, after an update of the master.
+            if (isOtherPump || preferences.get(StringNonKey.MasterPumpModel) != sentModel) {
+                // Before the name: the virtual pump reads both when the name changes.
+                preferences.put(StringNonKey.MasterPumpModel, sentModel)
+                if (isOtherPump) preferences.put(StringKey.VirtualPumpType, name)
                 // The driver's own description: through the concentration wrapper it is a copy when the
                 // insulin is not U100, and the change would be lost.
-                activePlugin.activePumpInternal.pumpDescription.fillFor(PumpType.getByDescription(it))
-                pumpSync.connectNewPump(endRunning = false) // do not end running TBRs, we call this only to accept data properly
-                aapsLogger.debug(LTag.CORE, "Changing pump type to $it")
+                activePlugin.activePumpInternal.pumpDescription.fillFor(pumpModels.ofMaster(name, sentModel))
+                aapsLogger.debug(LTag.CORE, "Changing pump type to $name")
             }
+            if (isOtherPump) pumpSync.connectNewPump(endRunning = false) // do not end running TBRs, we call this only to accept data properly
         }
 
         configuration.syncedPrefs?.let { applySyncedPrefs(it) }

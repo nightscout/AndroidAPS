@@ -2,7 +2,6 @@ package app.aaps.pump.dana
 
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -477,24 +476,24 @@ class DanaPump(
             else       -> "Unknown Dana pump"
         }
 
-    fun pumpType(): PumpType =
+    fun pumpType(): DanaPumpModel =
         when (hwModel) {
-            0x01 -> PumpType.DANA_R_KOREAN
+            0x01 -> DanaPumpModel.DANA_R_KOREAN
             0x03 ->
                 when (protocol) {
-                    0x00 -> PumpType.DANA_R
-                    0x02 -> PumpType.DANA_RV2
-                    else -> PumpType.DANA_R // 0x01 and 0x03 known
+                    0x00 -> DanaPumpModel.DANA_R
+                    0x02 -> DanaPumpModel.DANA_RV2
+                    else -> DanaPumpModel.DANA_R // 0x01 and 0x03 known
                 }
 
-            0x05 -> PumpType.DANA_RS
-            0x06 -> PumpType.DANA_RS_KOREAN
-            0x07 -> PumpType.DANA_I
-            0x09 -> PumpType.DANA_I
-            0x0A -> PumpType.DANA_I // Korean version
-            0x0B -> PumpType.DANA_I2
-            0x0C -> PumpType.DANA_I2 // Korean version
-            else -> PumpType.DANA_RS // having here default type non TBR capable is causing problem with disabling loop
+            0x05 -> DanaPumpModel.DANA_RS
+            0x06 -> DanaPumpModel.DANA_RS_KOREAN
+            0x07 -> DanaPumpModel.DANA_I
+            0x09 -> DanaPumpModel.DANA_I
+            0x0A -> DanaPumpModel.DANA_I // Korean version
+            0x0B -> DanaPumpModel.DANA_I2
+            0x0C -> DanaPumpModel.DANA_I2 // Korean version
+            else -> DanaPumpModel.DANA_RS // having here default type non TBR capable is causing problem with disabling loop
         }
 
     /**

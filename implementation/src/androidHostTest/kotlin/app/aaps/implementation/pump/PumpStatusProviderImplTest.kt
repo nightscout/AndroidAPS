@@ -2,13 +2,14 @@ package app.aaps.implementation.pump
 
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.utils.Translator
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.TestPatchPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
@@ -150,7 +151,7 @@ class PumpStatusProviderImplTest : TestBaseWithProfile() {
      */
     @Test
     fun `a patch pump above its measuring range sends the limit and the text to show`() = runTest {
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.OMNIPOD_DASH)
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestPatchPump)
         testPumpPlugin.reservoir = PumpInsulin(75.0)
 
         val json = status()
@@ -161,7 +162,7 @@ class PumpStatusProviderImplTest : TestBaseWithProfile() {
 
     @Test
     fun `a patch pump inside its measuring range sends the number only`() = runTest {
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.OMNIPOD_DASH)
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestPatchPump)
         testPumpPlugin.reservoir = PumpInsulin(32.5)
 
         val json = status()
@@ -170,10 +171,10 @@ class PumpStatusProviderImplTest : TestBaseWithProfile() {
         assertThat(json.has("reservoir_display_override")).isFalse()
     }
 
-    /** The limit comes from the pump type, not from one driver: a Medtrum measures up to 200 U. */
+    /** The limit comes from the pump, not from one driver: a Medtrum measures up to 200 U. */
     @Test
     fun `the limit is the one of the pump in use`() = runTest {
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.MEDTRUM_NANO)
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(SentPumpModel(TestPatchPump).copy(limits = TestPatchPump.limits.copy(maxReservoirReading = 200)))
         testPumpPlugin.reservoir = PumpInsulin(150.0)
 
         assertThat(status().getInt("reservoir")).isEqualTo(150)

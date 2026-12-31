@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -12,6 +11,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
@@ -82,7 +82,7 @@ class DanaRKoreanPluginTest : TestBaseWithProfile() {
 
     @Test
     fun theDescriptionIsForTheDanaRKorean() {
-        assertThat(danaRPlugin.pumpDescription.pumpType).isEqualTo(PumpType.DANA_R_KOREAN)
+        assertThat(danaRPlugin.pumpDescription.pumpType).isEqualTo(DanaPumpModel.DANA_R_KOREAN)
     }
 
     /** #2454: AAPS keeps the rates the pump reports as the running basal, one per hour. */
@@ -160,7 +160,7 @@ class DanaRKoreanPluginTest : TestBaseWithProfile() {
 
         runBlocking<Unit> {
             danaRPlugin.deliverTreatment(DetailedBolusInfo().apply { insulin = 1.0 })
-            verify(pumpSync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 1.0 }, anyOrNull(), any(), eq(PumpType.DANA_R_KOREAN), any())
+            verify(pumpSync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 1.0 }, anyOrNull(), any(), eq(DanaPumpModel.DANA_R_KOREAN), any())
         }
     }
 }

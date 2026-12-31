@@ -14,11 +14,15 @@ device, and the iOS side and the other drivers are not built. The decisions are 
 | What | How | Notes |
 |---|---|---|
 | `Pump` | extend `PumpPluginBase` | `PumpPluginBase` adds the plugin, its preferences and the command queue. `PumpPluginAbstract` in `pump/common` is Android only; a driver in shared code cannot use it. |
+| Its pump, with its limits | one `PumpModel` per pump model, in the driver's module | The steps and limits, the name, the id for the saved treatments and the name in the user log. `Pump.model()` returns it. `PumpLimits` has no default values, so the compiler names what is missing. |
+| Its pumps in the list of all pumps | a `PumpModelCatalogue`, bound in its registration (`@Provides @IntoSet`) | The virtual pump offers the pumps of this list, and a client of an older master finds the pump in it by its name. |
 | Its own pump steps | `CustomCommand` classes | Clear an alarm, the steps of an activation. The queue runs them through `Pump.executeCustomCommand`, on the queue's thread. |
 | Its own buttons, optional | `getCustomActions` and `executeCustomAction` | Buttons in the manage sheet. The button calls the driver directly, so `executeCustomAction` only queues a `CustomCommand`; it never talks to the pump itself. No driver has one today; kept for drivers in progress. |
 | Its screen | `ComposablePluginContent`, set with `PluginDescription.composeContent` | |
 | Its ports | interfaces in its own commonMain | Platform work, implemented per platform (section 3). |
+| Its icon and pictures | in the driver's module (`IcPlugin<Pump>` in its `compose` package) | `:core:ui` has only what shared screens or several drivers use. |
 | Its emulator | `PumpEmulatorControl`, a key in `PumpEmulators`, a `<Pump>Accessors` class | Acceptance E1 to E6, the `pump-emulator-scenarios` skill. |
+| The switch for its emulator | an enum of `ExternalOption`s and an `ExternalOptionCatalogue`, bound in its registration (`@Provides @IntoSet`) | A file in `AAPS/extra`. The switch says itself that it is a pump emulator (`isPumpEmulator`): the queue then needs no Bluetooth. |
 | Its registration | `@PumpDriver` and a number key, in a binding container | Section 3. |
 | Limits of the pump | `PluginConstraints`, only when the pump has them | Maximum bolus or basal (Combo, Dana, Diaconn, Insight). |
 
@@ -44,19 +48,27 @@ wrapper around the active pump), the unreachable alarm, the loop.
 
 ### Rules
 
+- **A pump is defined in the module of its driver**, for example `EquilPumpModel`. Shared code names no pump. The
+  shared `PumpType` has only the pumps that no driver supports, for the virtual pump, and the old names that saved
+  records need. Do not add a new one there.
+- **The id and the name of a pump never change.** The id stands in every saved treatment, and the name is what a master
+  sends to a client of version 4.0. A second driver for the same pump uses the same id.
+- **A client needs no driver for the pump of its master.** The master sends its `PumpModel` with the limits
+  (`SentPumpModel` in the settings document), and the client works with these. What core needs to know about a pump
+  belongs in `PumpLimits`, or a client does not get it.
 - **No new core interface for one pump.** `Dana`, `Medtrum`, `Insight`, `Diaconn`, `OmnipodDash`, `OmnipodEros` and
   `VirtualPump` let core call into one driver. A new driver uses a `CustomCommand` instead.
 - **A value the driver does not have is null** (reservoir, battery), never a number made up to fill the field.
 - **A driver setting that core reads stays a member of `Pump`, not of `PumpDescription`.** `PumpDescription` is filled
-  from the `PumpType` (`fillFor`). A client does that with the master's type for its virtual pump, and the
-  concentration wrapper works on a copy. A user setting kept there would come from the type, not from the setting. This
+  from the `PumpModel` (`fillFor`). A client does that with the master's model for its virtual pump, and the
+  concentration wrapper works on a copy. A user setting kept there would come from the model, not from the setting. This
   holds for `isFakingTempsByExtendedBoluses` (DanaR and Insight settings, sent to clients), `setNeutralTempAtFullHour`
   (Medtronic) and `isBatteryChangeLoggingEnabled` (Diaconn, Eros).
-- **The virtual pump behaves like the type it emulates**, on a client too. Whatever core decides from the type must
-  give the right answer for a virtual pump that has the type and nothing else.
-- **The battery level is shown only when `Pump.reportsBatteryLevel()`.** By default the `PumpType` says it
-  (`supportBatteryLevel`): the virtual pump always reports 50 %, and Combo reports 0, 25 or 100 from a battery state,
-  and neither is a real level. A driver with a level its type does not have overrides it (Eros, with the RileyLink
+- **The virtual pump behaves like the pump it emulates**, on a client too. Whatever core decides from the model must
+  give the right answer for a virtual pump that has the model and nothing else.
+- **The battery level is shown only when `Pump.reportsBatteryLevel()`.** By default the `PumpModel` says it
+  (`PumpLimits.reportsBatteryLevel`): the virtual pump always reports 50 %, and Combo reports 0, 25 or 100 from a battery state,
+  and neither is a real level. A driver with a level its model does not have overrides it (Eros, with the RileyLink
   level turned on). Core does not name a pump for this.
 
 ## 2. Pump alerts

@@ -239,6 +239,12 @@ class Alert(
      */
     val stage: AlertStage? = null,
     /**
+     * How bad it is for the other phones: the [stage] that a Dismiss takes to them ([SharedSilence]). It is worse than
+     * [stage] when a part of the alarm makes no sound on this phone, by the user's choice, and rings on another one: a high
+     * that is Off here. This phone must not ring for that part, so it is not in [stage].
+     */
+    val sharedStage: AlertStage? = stage,
+    /**
      * For an [AlertLifetime.EVENT]: run once when the user answers it - Dismiss, or a swipe of its notification or
      * card. Not when its raiser resolves it, and not when its own [action] ends it.
      *

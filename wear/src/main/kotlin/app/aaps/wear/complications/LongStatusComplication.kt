@@ -36,8 +36,9 @@ class LongStatusComplication : ModernBaseComplicationProviderService() {
                 val sep = displayFormat.fieldSeparator()
 
                 LongTextComplicationData.Builder(
-                    // Age + delta formatted like SgvComplication's title ("5m +0.1")
-                    text = buildCountUpText(bgData.timeStamp, "$detailsLine$sep$glucose ^1 ${bgData.delta}"),
+                    // Age + delta formatted like SgvComplication's title ("5m +0.1"). No age while the watch has no reading.
+                    text = buildCountUpTextOrNull(bgData.timeStamp, "$detailsLine$sep$glucose ^1 ${bgData.delta}")
+                        ?: PlainComplicationText.Builder(text = "$detailsLine$sep$glucose ${bgData.delta}").build(),
                     contentDescription = PlainComplicationText.Builder(text = "Status: $detailsLine $glucose ${bgData.delta}").build()
                 )
                     .setTapAction(complicationPendingIntent)

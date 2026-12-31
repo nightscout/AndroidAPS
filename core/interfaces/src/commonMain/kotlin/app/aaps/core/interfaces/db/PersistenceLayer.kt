@@ -22,6 +22,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.UE
 import app.aaps.core.data.model.advancedFilteringSupported
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.LogSource
@@ -1140,7 +1141,7 @@ interface PersistenceLayer {
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
+    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpModelId, pumpSerial: String): TransactionResult<TB>
 
     /**
      * Invalidate temporary basal coming from pump in database
@@ -1158,7 +1159,7 @@ interface PersistenceLayer {
      * @param pumpSerial pump serial number
      * @return List of invalidated records
      */
-    suspend fun syncPumpInvalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
+    suspend fun syncPumpInvalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpModelId, pumpSerial: String): TransactionResult<TB>
 
     /**
      * Sync record coming from pump to database using pump temp id
@@ -1314,7 +1315,7 @@ interface PersistenceLayer {
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
+    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpModelId, pumpSerial: String): TransactionResult<EB>
 
     // TT
     /**

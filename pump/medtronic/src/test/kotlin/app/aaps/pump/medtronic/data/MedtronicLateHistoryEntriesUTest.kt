@@ -1,11 +1,11 @@
 package app.aaps.pump.medtronic.data
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.utils.DateTimeUtil
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.MedtronicTestBase
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryEntry
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryEntryType
@@ -68,7 +68,7 @@ class MedtronicLateHistoryEntriesUTest : MedtronicTestBase() {
         runBlocking {
             verify(pumpSync).syncTemporaryBasalWithPumpId(
                 eq(DateTimeUtil.toMillisFromATD(atechDateTime)), eq(PumpRate(rate)), eq(durationMs), eq(true),
-                eq(type), any(), eq(PumpType.MEDTRONIC_512_712), eq(serial)
+                eq(type), any(), eq(MedtronicPumpModel.MEDTRONIC_512_712), eq(serial)
             )
         }
     }
@@ -87,7 +87,7 @@ class MedtronicLateHistoryEntriesUTest : MedtronicTestBase() {
 
     @BeforeEach
     fun prepare() {
-        whenever(medtronicPumpStatus.pumpType).thenReturn(PumpType.MEDTRONIC_512_712)
+        whenever(medtronicPumpStatus.pumpType).thenReturn(MedtronicPumpModel.MEDTRONIC_512_712)
         whenever(medtronicPumpStatus.serialNumber).thenReturn(serial)
         whenever(pumpSyncStorage.getTBRs()).thenReturn(mutableListOf())
     }

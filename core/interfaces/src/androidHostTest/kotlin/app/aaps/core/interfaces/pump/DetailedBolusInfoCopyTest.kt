@@ -2,7 +2,6 @@ package app.aaps.core.interfaces.pump
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -33,7 +32,6 @@ class DetailedBolusInfoCopyTest {
         bolusType = BS.Type.SMB
         carbsDuration = 3_600_000L
         eCarbs = ECarbs(grams = 35, timestamp = 1_700_003_600_000L, durationHours = 3, delayMinutes = 60)
-        pumpType = PumpType.ACCU_CHEK_COMBO
         pumpSerial = "serial-1"
         bolusPumpId = 42L
         bolusTimestamp = 1_700_000_005_000L
@@ -59,7 +57,6 @@ class DetailedBolusInfoCopyTest {
         assertThat(copy.bolusType).isEqualTo(original.bolusType)
         assertThat(copy.carbsDuration).isEqualTo(original.carbsDuration)
         assertThat(copy.eCarbs).isEqualTo(original.eCarbs)
-        assertThat(copy.pumpType).isEqualTo(original.pumpType)
         assertThat(copy.pumpSerial).isEqualTo(original.pumpSerial)
         assertThat(copy.bolusPumpId).isEqualTo(original.bolusPumpId)
         assertThat(copy.bolusTimestamp).isEqualTo(original.bolusTimestamp)

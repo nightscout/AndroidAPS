@@ -3,13 +3,14 @@ package app.aaps.plugins.source.libre2.di
 import androidx.lifecycle.ViewModel
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.plugins.source.libre2.Libre2Log
 import app.aaps.plugins.source.libre2.Libre2LogMarkers.SESSION
+import app.aaps.plugins.source.libre2.Libre2Options
 import app.aaps.plugins.source.libre2.Libre2SensorStore
 import app.aaps.plugins.source.libre2.Libre2SourcePlugin
 import app.aaps.plugins.source.libre2.alerts.Libre2AlertCatalogue
@@ -61,6 +62,10 @@ class Libre2RecorderHost(val recorder: Libre2Recorder?)
 object Libre2Registration {
 
     @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { Libre2Options.entries }
+
+    @Provides
     @IntoMap
     @MetroIntKey(560)
     fun plugin(plugin: Libre2SourcePlugin): PluginBase = plugin
@@ -83,7 +88,7 @@ object Libre2Registration {
     @Provides
     @SingleIn(AppScope::class)
     fun emulatorHost(config: Config, files: Libre2Files, emulators: PumpEmulators): Libre2EmulatorHost {
-        if (!config.isEnabled(ExternalOptions.EMULATE_LIBRE2)) return Libre2EmulatorHost(null)
+        if (!config.isEnabled(Libre2Options.EMULATE_LIBRE2)) return Libre2EmulatorHost(null)
         val emulator = emulators.getOrCreate(Libre2Emulator.KEY) {
             Libre2Emulator(files).also { emulator ->
                 // A new emulated sensor starts with an empty store. A saved one keeps it, so the driver still knows it.
@@ -98,7 +103,7 @@ object Libre2Registration {
     @Provides
     @SingleIn(AppScope::class)
     fun recorderHost(config: Config, files: Libre2Files, emulatorHost: Libre2EmulatorHost): Libre2RecorderHost {
-        if (emulatorHost.emulator != null || !config.isEnabled(ExternalOptions.RECORD_LIBRE2)) return Libre2RecorderHost(null)
+        if (emulatorHost.emulator != null || !config.isEnabled(Libre2Options.RECORD_LIBRE2)) return Libre2RecorderHost(null)
         Libre2Log.i("$SESSION: Libre 2 recording active, file=${Libre2Recorder.FILE_NAME}")
         return Libre2RecorderHost(Libre2Recorder(files))
     }

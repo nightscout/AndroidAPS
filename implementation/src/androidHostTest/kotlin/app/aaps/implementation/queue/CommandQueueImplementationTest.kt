@@ -15,7 +15,7 @@ import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -96,6 +96,12 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CommandQueueImplementationTest : TestBaseWithProfile() {
+
+    /** The switches of two drivers: the queue knows no driver, only the kind of each switch. */
+    private enum class TestOption(override val filename: String, override val isPumpEmulator: Boolean) : ExternalOption {
+        EMULATED_PUMP("emulated_pump", true),
+        EMULATED_SENSOR("emulated_sensor", false)
+    }
 
     @Mock lateinit var constraintChecker: ConstraintsChecker
     @Mock lateinit var powerManager: PowerManager
@@ -762,7 +768,8 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     /** An emulated pump does not use the phone's Bluetooth. */
     @Test
     fun `an emulated pump gets its bolus with Bluetooth off`() = runTest {
-        whenever(config.isEnabled(ExternalOptions.EMULATE_DANA_BLE5)).thenReturn(true)
+        whenever(config.externalOptions).thenReturn(TestOption.entries)
+        whenever(config.isEnabled(TestOption.EMULATED_PUMP)).thenReturn(true)
 
         val result = bolusOn(TestCommandExecutionPlatform().apply { bluetoothOff = true }, allowedOffSeconds = 0)
 
@@ -774,8 +781,8 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
     @Test
     fun `a real pump beside an emulated sensor fails with Bluetooth off`() = runTest {
         whenever(notificationManager.notifications).thenReturn(MutableStateFlow(emptyList()))
-        for (sensor in listOf(ExternalOptions.EMULATE_EVERSENSE, ExternalOptions.EMULATE_DEXCOM_G7, ExternalOptions.EMULATE_LIBRE2))
-            whenever(config.isEnabled(sensor)).thenReturn(true)
+        whenever(config.externalOptions).thenReturn(TestOption.entries)
+        whenever(config.isEnabled(TestOption.EMULATED_SENSOR)).thenReturn(true)
 
         val result = bolusOn(TestCommandExecutionPlatform().apply { bluetoothOff = true }, allowedOffSeconds = 0)
 

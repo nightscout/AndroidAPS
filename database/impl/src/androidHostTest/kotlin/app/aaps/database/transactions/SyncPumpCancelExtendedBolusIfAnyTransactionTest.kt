@@ -33,11 +33,11 @@ class SyncPumpCancelExtendedBolusIfAnyTransactionTest {
         val endPumpId = 200L
         val running = createExtendedBolus(timestamp = 1000L, duration = 60_000L, amount = 6.0, endId = null)
 
-        whenever(extendedBolusDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(extendedBolusDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(extendedBolusDao.getExtendedBolusActiveAt(31_000L)).thenReturn(running)
 
         val transaction = SyncPumpCancelExtendedBolusIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -57,7 +57,7 @@ class SyncPumpCancelExtendedBolusIfAnyTransactionTest {
         val running = createExtendedBolus(timestamp = 1000L, duration = 60_000L, amount = 6.0, endId = null)
         whenever(extendedBolusDao.getExtendedBolusActiveAt(31_000L)).thenReturn(running)
 
-        val transaction = SyncPumpCancelExtendedBolusIfAnyTransaction(31_000L, null, InterfaceIDs.PumpType.DANA_I, "ABC123")
+        val transaction = SyncPumpCancelExtendedBolusIfAnyTransaction(31_000L, null, "DANA_I", "ABC123")
         transaction.database = database
         val result = transaction.run()
 
@@ -72,12 +72,12 @@ class SyncPumpCancelExtendedBolusIfAnyTransactionTest {
         val timestamp = 31_000L
         val endPumpId = 200L
 
-        whenever(extendedBolusDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(
+        whenever(extendedBolusDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(
             createExtendedBolus(timestamp = 1000L, duration = 60_000L, amount = 6.0, endId = 200L)
         )
 
         val transaction = SyncPumpCancelExtendedBolusIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -92,11 +92,11 @@ class SyncPumpCancelExtendedBolusIfAnyTransactionTest {
         val timestamp = 31_000L
         val endPumpId = 200L
 
-        whenever(extendedBolusDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(extendedBolusDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(extendedBolusDao.getExtendedBolusActiveAt(31_000L)).thenReturn(null)
 
         val transaction = SyncPumpCancelExtendedBolusIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -112,11 +112,11 @@ class SyncPumpCancelExtendedBolusIfAnyTransactionTest {
         val endPumpId = 200L
         val running = createExtendedBolus(timestamp = 1000L, duration = 60_000L, amount = 6.0, endId = 150L)
 
-        whenever(extendedBolusDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(extendedBolusDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(extendedBolusDao.getExtendedBolusActiveAt(31_000L)).thenReturn(running)
 
         val transaction = SyncPumpCancelExtendedBolusIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -139,7 +139,7 @@ class SyncPumpCancelExtendedBolusIfAnyTransactionTest {
         interfaceIDs_backing = InterfaceIDs(
             endId = endId,
             pumpId = 100L,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         )
     )

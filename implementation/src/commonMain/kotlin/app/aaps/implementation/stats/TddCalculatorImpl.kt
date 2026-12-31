@@ -5,7 +5,7 @@ import app.aaps.core.data.aps.AverageTDD
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.latestRunningAt
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -52,7 +52,7 @@ import kotlin.time.Instant
  * 2. Calculate missing days using 5-minute interval sampling
  * 3. For each interval: get active profile, TBR, and extended bolus
  * 4. Sum all insulin delivery and carbs
- * 5. Cache results marked as PumpType.CACHE
+ * 5. Cache results marked as PumpModelId.CACHE
  *
  * Missing data handling:
  * - If allowMissingDays=false and any day cannot be calculated, returns null
@@ -127,8 +127,8 @@ class TddCalculatorImpl(
         if (result.size().toLong() != days && !allowMissingDays) return null
         for (i in 0 until result.size()) {
             val tdd = result.valueAt(i)
-            if (tdd.ids.pumpType != PumpType.CACHE) {
-                tdd.ids.pumpType = PumpType.CACHE
+            if (tdd.ids.pumpType != PumpModelId.CACHE) {
+                tdd.ids.pumpType = PumpModelId.CACHE
                 persistenceLayer.insertOrUpdateCachedTotalDailyDose(tdd)
             }
         }

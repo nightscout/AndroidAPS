@@ -45,7 +45,7 @@ class BolusExtensionTest : TestBase() {
 
     @Test
     fun includesPumpIdsAndNightscoutIdOnAdd() {
-        val ids = IDs(pumpId = 7L, pumpType = PumpType.USER, pumpSerial = "S", nightscoutId = "N")
+        val ids = IDs(pumpId = 7L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
         val json = bolus(BS.Type.NORMAL, ids).toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("pumpId")).isEqualTo(7L)
         assertThat(json.getString("pumpType")).isEqualTo("USER")

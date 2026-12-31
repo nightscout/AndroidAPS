@@ -3,7 +3,6 @@ package app.aaps.plugins.constraints.safety
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
@@ -26,6 +25,7 @@ import app.aaps.plugins.aps.openAPSSMB.OpenAPSSMBPlugin
 import app.aaps.plugins.constraints.ConstraintsStringsValues
 import app.aaps.plugins.source.GlimpPlugin
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.TestTubedPump
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -283,7 +283,7 @@ Safety: Limiting max percent rate to 200% because of pump limit
         // #946: a Dana RS set to a 0.1 U step. The pump type says 0.05 U, the description says 0.1 U.
         whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(3.0)
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
-        pumpDescription.fillFor(PumpType.DANA_RS).bolusStep = 0.1
+        pumpDescription.fillFor(TestTubedPump).bolusStep = 0.1
         val d = safetyPlugin.applyBolusConstraints(ConstraintObject(1.55, aapsLogger))
         assertThat(d.value()).isWithin(0.001).of(1.5)
     }
@@ -297,7 +297,7 @@ Safety: Limiting max percent rate to 200% because of pump limit
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
         // doReturn: the setup made bolusStepSize call the real method, which whenever() would run.
         doReturn(0.01).whenever(pumpWithConcentration).bolusStepSize(any())
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.DANA_RS)
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestTubedPump)
         val d = safetyPlugin.applyBolusConstraints(ConstraintObject(1.23, aapsLogger))
         assertThat(d.value()).isWithin(0.001).of(1.23)
     }

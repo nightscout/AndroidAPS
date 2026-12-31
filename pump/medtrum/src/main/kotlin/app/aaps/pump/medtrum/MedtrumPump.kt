@@ -2,7 +2,6 @@ package app.aaps.pump.medtrum
 
 import android.util.Base64
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -381,10 +380,10 @@ class MedtrumPump(
     var desiredDailyMaxInsulin: Int = 180
 
     /** The highest hourly maximum that the patch takes, in patch units. */
-    fun patchHourlyMaxLimit(): Int = if (pumpType() == PumpType.MEDTRUM_300U) 60 else 40
+    fun patchHourlyMaxLimit(): Int = if (pumpType() == MedtrumPumpModel.MEDTRUM_300U) 60 else 40
 
     /** The highest daily maximum that the patch takes, in patch units. */
-    fun patchDailyMaxLimit(): Int = if (pumpType() == PumpType.MEDTRUM_300U) 270 else 180
+    fun patchDailyMaxLimit(): Int = if (pumpType() == MedtrumPumpModel.MEDTRUM_300U) 270 else 180
 
     /**
      * A maximum as the patch takes it: in steps of 0.05 patch unit.
@@ -398,13 +397,13 @@ class MedtrumPump(
     var desiredPumpWarning = true
     var desiredPumpWarningExpiryThresholdHours = 72
 
-    fun pumpType(): PumpType = pumpType(ModelType.fromValue(deviceType))
+    fun pumpType(): MedtrumPumpModel = pumpType(ModelType.fromValue(deviceType))
 
-    fun pumpType(type: ModelType): PumpType =
+    fun pumpType(type: ModelType): MedtrumPumpModel =
         when (type) {
-            ModelType.MD0201, ModelType.MD8201 -> PumpType.MEDTRUM_NANO
-            ModelType.MD8301                   -> PumpType.MEDTRUM_300U
-            else                               -> PumpType.MEDTRUM_UNTESTED
+            ModelType.MD0201, ModelType.MD8201 -> MedtrumPumpModel.MEDTRUM_NANO
+            ModelType.MD8301                   -> MedtrumPumpModel.MEDTRUM_300U
+            else                               -> MedtrumPumpModel.MEDTRUM_UNTESTED
         }
 
     fun loadVarsFromSP() {

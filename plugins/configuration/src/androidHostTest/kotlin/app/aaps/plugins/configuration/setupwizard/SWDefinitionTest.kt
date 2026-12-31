@@ -6,13 +6,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.protection.PasswordCheck
-import app.aaps.core.interfaces.pump.Medtrum
-import app.aaps.core.interfaces.pump.OmnipodDash
 import app.aaps.core.interfaces.pump.OmnipodEros
 import app.aaps.core.interfaces.pump.Pump
 import app.aaps.core.interfaces.pump.PumpWithConcentration
@@ -38,6 +36,8 @@ import app.aaps.plugins.configuration.setupwizard.elements.SWPairingStatus
 import app.aaps.plugins.configuration.setupwizard.elements.SWPermissions
 import app.aaps.plugins.configuration.setupwizard.elements.SWPlugin
 import app.aaps.plugins.configuration.setupwizard.elements.SWRadioButton
+import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,34 +82,10 @@ class SWDefinitionTest {
     private val pumpWithConcentration: PumpWithConcentration = mock()
     private val activePlugin: ActivePlugin = mock { on { activePump } doReturn pumpWithConcentration }
 
+    /** A Pod or a Patch of any driver. */
     @Test
-    fun omnipod5WithoutAPodDoesNotStopTheSetup() {
-        val page = pumpPageWith(pump(PumpType.OMNIPOD_5))
-
-        assertThat(page.validator?.invoke()).isTrue()
-        assertReadStatus(page, offered = false)
-    }
-
-    @Test
-    fun omnipodDashWithoutAPodDoesNotStopTheSetup() {
-        val page = pumpPageWith(pump(OmnipodDash::class, PumpType.OMNIPOD_DASH))
-
-        assertThat(page.validator?.invoke()).isTrue()
-        assertReadStatus(page, offered = false)
-    }
-
-    @Test
-    fun medtrumWithoutAPatchDoesNotStopTheSetup() {
-        val page = pumpPageWith(pump(Medtrum::class, PumpType.MEDTRUM_NANO))
-
-        assertThat(page.validator?.invoke()).isTrue()
-        assertReadStatus(page, offered = false)
-    }
-
-    /** Before, only Dash, Omnipod 5 and Medtrum could go on without an active Pod or Patch. Now every patch pump can. */
-    @Test
-    fun carelevoWithoutAPatchDoesNotStopTheSetup() {
-        val page = pumpPageWith(pump(PumpType.CAREMEDI_CARELEVO))
+    fun aPatchPumpWithoutAPatchDoesNotStopTheSetup() {
+        val page = pumpPageWith(pump(TestPatchPump))
 
         assertThat(page.validator?.invoke()).isTrue()
         assertReadStatus(page, offered = false)
@@ -117,7 +93,7 @@ class SWDefinitionTest {
 
     @Test
     fun omnipodErosWaitsForTheRileyLink() {
-        val pump = pump(OmnipodEros::class, PumpType.OMNIPOD_EROS)
+        val pump = pump(OmnipodEros::class, TestPatchPump)
         val page = pumpPageWith(pump)
 
         assertThat(page.validator?.invoke()).isFalse()
@@ -128,7 +104,7 @@ class SWDefinitionTest {
 
     @Test
     fun anotherPumpMustBeSetUpFirst() {
-        val pump = pump(PumpType.DANA_I)
+        val pump = pump(TestTubedPump)
         val page = pumpPageWith(pump)
 
         assertThat(page.validator?.invoke()).isFalse()
@@ -137,12 +113,12 @@ class SWDefinitionTest {
         assertReadStatus(page, offered = true)
     }
 
-    private fun pump(type: PumpType): Pump = withType(mock(), type)
+    private fun pump(type: PumpModel): Pump = withType(mock(), type)
 
-    private fun pump(marker: KClass<*>, type: PumpType): Pump = withType(mock(extraInterfaces = arrayOf(marker)), type)
+    private fun pump(marker: KClass<*>, type: PumpModel): Pump = withType(mock(extraInterfaces = arrayOf(marker)), type)
 
     /** The model and the description that the driver of [type] gives. */
-    private fun withType(pump: Pump, type: PumpType): Pump {
+    private fun withType(pump: Pump, type: PumpModel): Pump {
         whenever(pump.model()).thenReturn(type)
         whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(type))
         return pump

@@ -3,7 +3,7 @@ package app.aaps.plugins.sync.nsclientV3.extensions
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.PS
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.utils.DateUtil
@@ -50,7 +50,7 @@ fun NSProfileSwitch.toProfileSwitch(profileRepository: ProfileRepository, dateUt
         // durationInMilliseconds, which TreatmentMapper then inflates by 60000 once more.
         duration = originalDuration ?: duration ?: 0L,
         iCfg = iCfg,
-        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpType.fromString(pumpType), pumpSerial = pumpSerial, endId = endId)
+        ids = IDs(nightscoutId = identifier, pumpId = pumpId, pumpType = PumpModelId.of(pumpType), pumpSerial = pumpSerial, endId = endId)
     )
 }
 

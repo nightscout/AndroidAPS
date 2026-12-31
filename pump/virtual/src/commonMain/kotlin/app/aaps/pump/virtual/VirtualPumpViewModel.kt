@@ -5,16 +5,15 @@ import androidx.compose.material.icons.filled.PlayArrow
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.TB
-import app.aaps.core.data.pump.defs.PumpTempBasalType
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpLimits
+import app.aaps.core.data.pump.defs.PumpModel
+import app.aaps.core.data.pump.defs.TempBasalLimits
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.pump.defs.baseBasalRange
-import app.aaps.core.interfaces.pump.defs.hasExtendedBasals
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -71,7 +70,7 @@ class VirtualPumpViewModel(
         tickerFlow()
     ) { values ->
         val isSuspended = values[0] as Boolean
-        val pumpType = values[1] as PumpType?
+        val pumpType = values[1] as PumpModel?
         // @Suppress("UNUSED_VARIABLE") val battery = values[2] as Int
         // @Suppress("UNUSED_VARIABLE") val reservoir = values[3] as Int
         // values[4] = dbChanged (Unit), values[5] = ticker (Unit)
@@ -121,7 +120,7 @@ class VirtualPumpViewModel(
         isExtended = true
     )
 
-    private suspend fun buildUiState(isSuspended: Boolean, pumpType: PumpType?): PumpOverviewUiState {
+    private suspend fun buildUiState(isSuspended: Boolean, pumpType: PumpModel?): PumpOverviewUiState {
         virtualPumpPlugin.refreshConfiguration()
         val profile = pumpSync.expectedPumpState().profile
         val now = dateUtil.now()
@@ -173,12 +172,7 @@ class VirtualPumpViewModel(
                         value = pt.description
                     )
                 )
-                add(
-                    PumpInfoRow(
-                        label = rh.gs(VirtualStrings.virtual_pump_definition),
-                        value = pt.getFullDescription(rh)
-                    )
-                )
+                fullDescription(pt.limits)?.let { add(PumpInfoRow(label = rh.gs(VirtualStrings.virtual_pump_definition), value = it)) }
             }
         }
 
@@ -205,18 +199,23 @@ class VirtualPumpViewModel(
         )
     }
 
-    private fun PumpType.getFullDescription(rh: TextResolver): String {
-        val unit = if (pumpTempBasalType() == PumpTempBasalType.Percent) "%" else ""
-        val eb = extendedBolusSettings() ?: return ""
-        val tbr = tbrSettings() ?: return ""
-        val extendedNote = if (hasExtendedBasals()) rh.gs(VirtualStrings.def_extended_note) else ""
+    /** Null for a pump without temp basals (MDI): it has nothing to describe but its bolus. */
+    internal fun fullDescription(limits: PumpLimits): String? {
+        val tempBasal = limits.tempBasal ?: return null
+        val (range, step) = when (tempBasal) {
+            is TempBasalLimits.Percent  -> "0.0%-${tempBasal.max.toDouble()}%" to "${tempBasal.step.toDouble()}%"
+            is TempBasalLimits.Absolute -> "0.0-${tempBasal.max}" to "${tempBasal.step}"
+        }
+        val basal = with(limits.basal) { if (max == null) "$min" else "$min-$max" }
+        val note = if (limits.basal.steps.byAmount.isNotEmpty() || limits.bolus.byAmount.isNotEmpty()) rh.gs(VirtualStrings.def_extended_note) else ""
+        val extended = limits.extendedBolus
+            ?: return rh.gs(VirtualStrings.virtual_pump_pump_def_no_extended, limits.bolus.step.toString(), basal, range, step, tempBasal.durationStep, tempBasal.maxDuration / 60, note)
         return rh.gs(
             VirtualStrings.virtual_pump_pump_def,
-            bolusSize().toString(),
-            eb.step, eb.durationStep, eb.maxDuration / 60,
-            baseBasalRange(),
-            tbr.minDose.toString() + unit + "-" + tbr.maxDose + unit, tbr.step.toString() + unit,
-            tbr.durationStep, tbr.maxDuration / 60, extendedNote
+            limits.bolus.step.toString(),
+            extended.step, extended.durationStep, extended.maxDuration / 60,
+            basal, range, step,
+            tempBasal.durationStep, tempBasal.maxDuration / 60, note
         )
     }
 }

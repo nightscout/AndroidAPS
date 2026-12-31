@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.PumpDriver
@@ -34,6 +33,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.keys.DanaBooleanKey
@@ -200,7 +200,7 @@ class DanaRKoreanPlugin(
                 delivered,
                 detailedBolusInfo.bolusType,
                 dateUtil.now(),
-                PumpType.DANA_R_KOREAN,
+                DanaPumpModel.DANA_R_KOREAN,
                 serialNumber()
             )
         return result
@@ -328,7 +328,7 @@ class DanaRKoreanPlugin(
         return result
     }
 
-    override fun model(): PumpType = PumpType.DANA_R_KOREAN
+    override fun model(): DanaPumpModel = DanaPumpModel.DANA_R_KOREAN
 
     private suspend fun cancelRealTempBasal(): PumpEnactResult {
         val result = pumpEnactResultProvider()

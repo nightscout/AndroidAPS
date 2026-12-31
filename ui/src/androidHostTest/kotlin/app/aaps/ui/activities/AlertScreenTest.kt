@@ -7,10 +7,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.alerts.AlertKind
@@ -87,7 +89,7 @@ class AlertScreenTest {
     private val oneHour get() = ctx.getString(CoreUiR.string.format_hours_only, 1)
     private val pauseAll get() = ctx.getString(R.string.alarm_pause_all_bg, oneHour)
     private val dismiss get() = ctx.getString(CoreUiR.string.dismiss)
-    private val everyPhone get() = ctx.getString(R.string.alarm_button_every_phone)
+    private val dismissEveryPhone get() = ctx.getString(R.string.alarm_dismiss_every_phone)
     private val silenceFor5Min get() = ctx.getString(CoreUiR.string.alarm_silence_for, minutes(5))
 
     @Test
@@ -100,7 +102,11 @@ class AlertScreenTest {
         verify(alerts).silence(BgAlert.SOURCE, KEY, 30)
         verify(alerts, never()).dismiss(any(), any())
         assertThat(closed).isEqualTo(1)
+        verifyUserEntry(Action.ERROR_DIALOG_MUTE, ctx.getString(CoreUiR.string.alarm_silence_for, minutes(30)))
     }
+
+    /** Dismiss, Silence and the pause all wrote the same entry, so nobody could tell later which one it was (2026-12-31). */
+    private fun verifyUserEntry(action: Action, button: String) = verify(uel).log(eq(action), eq(Sources.Unknown), eq("Alarm: $button"), any<List<ValueWithUnit>>())
 
     /** Opened again from its card while it is silenced: the screen says until when, as the card does. */
     @Test
@@ -127,23 +133,29 @@ class AlertScreenTest {
         assertThat(closed).isEqualTo(1)
     }
 
-    /** The phone badge of the settings: Dismiss is for every phone (2026-12-17). */
+    /** The badge alone did not tell it from the silence buttons at night (2026-12-31). */
     @Test
-    fun `Dismiss has the phone badge when it is for every paired phone`() {
+    fun `Dismiss says so when it is for every paired phone`() {
         whenever(alerts.dismissesEverywhere(BgAlert.SOURCE)).thenReturn(true)
         show(alert(BgAlert.LOW))
 
-        compose.onNodeWithContentDescription(everyPhone).assertIsDisplayed().performClick()
+        compose.onNodeWithText(dismiss).assertDoesNotExist()
+        compose.onNodeWithText(dismissEveryPhone).assertIsDisplayed()
+        assertNotCut(dismissEveryPhone)
+        compose.onNodeWithText(dismissEveryPhone).performClick()
 
         verify(alerts).dismiss(BgAlert.SOURCE, KEY)
+        verifyUserEntry(Action.ERROR_DIALOG_OK, dismissEveryPhone)
     }
 
     @Test
-    fun `Dismiss has no badge when it is for this phone only`() {
+    fun `Dismiss does not name every phone when it is for this phone only`() {
         show(alert(BgAlert.LOW))
 
-        compose.onNodeWithText(dismiss).assertIsDisplayed()
-        compose.onNodeWithContentDescription(everyPhone).assertDoesNotExist()
+        compose.onNodeWithText(dismissEveryPhone).assertDoesNotExist()
+        compose.onNodeWithText(dismiss).assertIsDisplayed().performClick()
+
+        verifyUserEntry(Action.ERROR_DIALOG_OK, dismiss)
     }
 
     /** The whole text is drawn: `hasVisualOverflow` is true for a centred text that fits, so it does not tell. */

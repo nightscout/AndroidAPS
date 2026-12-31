@@ -207,6 +207,5 @@ internal class PumpPluginAbstractTest {
         val sut = pump()
 
         assertThat(sut.model()).isEqualTo(PumpType.GENERIC_AAPS)
-        assertThat(sut.manufacturer()).isEqualTo(PumpType.GENERIC_AAPS.manufacturer())
     }
 }

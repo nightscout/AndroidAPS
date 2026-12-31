@@ -21,15 +21,15 @@ class PumpBolusStepSizeTest {
 
     @Test
     fun `without a plugin override the step is the pump type step`() {
-        val pump = pumpWith(PumpDescription().fillFor(PumpType.DANA_RS))
+        val pump = pumpWith(PumpDescription().fillFor(PumpType.CELLNOVO))
 
         assertThat(pump.bolusStepSize(1.55)).isEqualTo(0.05)
     }
 
     @Test
     fun `the step the plugin set in the description wins over the pump type`() {
-        // A Dana RS that reports a 0.1 U step.
-        val pump = pumpWith(PumpDescription().fillFor(PumpType.DANA_RS).also { it.bolusStep = 0.1 })
+        // As a Dana RS that is set to a 0.1 U step.
+        val pump = pumpWith(PumpDescription().fillFor(PumpType.CELLNOVO).also { it.bolusStep = 0.1 })
 
         assertThat(pump.bolusStepSize(1.55)).isEqualTo(0.1)
     }

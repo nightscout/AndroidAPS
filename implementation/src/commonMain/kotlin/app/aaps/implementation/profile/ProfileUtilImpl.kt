@@ -4,7 +4,7 @@ import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.format.NumberFormat
 import app.aaps.core.data.format.NumberFormatPlatform
 import app.aaps.core.data.model.GlucoseUnit
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
@@ -94,7 +94,7 @@ class ProfileUtilImpl(
     private fun toUnitsString(valueInMgdl: Double, targetUnits: GlucoseUnit): String =
         if (targetUnits == GlucoseUnit.MGDL) decimalFormatter.to0Decimal(valueInMgdl) else decimalFormatter.to1Decimal(valueInMgdl * Constants.MGDL_TO_MMOLL)
 
-    override fun getBasalProfilesDisplayable(profiles: Array<Profile.ProfileValue>, pumpType: PumpType): String {
+    override fun getBasalProfilesDisplayable(profiles: Array<Profile.ProfileValue>, pumpType: PumpModel): String {
         val stringBuilder = StringBuilder()
         for (basalValue in profiles) {
             val basalValueValue = pumpType.determineCorrectBasalSize(basalValue.value)

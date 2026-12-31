@@ -17,6 +17,7 @@ internal fun WearMainContentPreview() {
                 isDeviceConnected = true,
                 hasCustomWatchface = true,
                 watchfaceName = "AAPS V2",
+                selectedWatchface = PushedWatchfaceId.CWF,
                 watchFacePushSupported = true,
                 installedWatchface = PushedWatchfaceId.CWF
             ),

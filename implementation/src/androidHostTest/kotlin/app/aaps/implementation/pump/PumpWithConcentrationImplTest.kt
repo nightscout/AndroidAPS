@@ -26,6 +26,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.implementation.ImplementationStrings
 import app.aaps.shared.tests.TestBase
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +61,7 @@ class PumpWithConcentrationImplTest : TestBase() {
         runBlocking { whenever(profileFunction.isConcentrationChangePending()).thenReturn(false) }
         // The concentration boundary floors the converted cU to the pump's native step, so the driver needs a
         // pumpDescription. The pumpDescription-scaling tests below re-stub this with their own description.
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.DANA_RS))
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(TestTubedPump))
         // The driver's step is the interface default, which reads the description above. A plain mock would
         // answer 0.0 and floor every bolus to nothing.
         whenever(pump.bolusStepSize(any())).thenCallRealMethod()
@@ -175,7 +176,7 @@ class PumpWithConcentrationImplTest : TestBase() {
 
     /** A Dana RS set to 0.1 U in its doctor menu. Its pump type says 0.05 U, so 1.55 U went to the pump and was refused. */
     private fun pumpReportingStep(step: Double) {
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.DANA_RS).also { it.bolusStep = step })
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(TestTubedPump).also { it.bolusStep = step })
     }
 
     @Test
@@ -233,7 +234,7 @@ class PumpWithConcentrationImplTest : TestBase() {
     @Test
     fun `steps in insulin units carry no float tail`() = runBlocking<Unit> {
         setupConcentration(0.2)
-        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(PumpType.DANA_RS))
+        whenever(pump.pumpDescription).thenReturn(PumpDescription().fillFor(TestTubedPump))
 
         assertThat(sut.bolusStepSize(1.0)).isEqualTo(0.01)
         assertThat(sut.pumpDescription.bolusStep).isEqualTo(0.01)
