@@ -316,14 +316,14 @@ class PumpSyncNewPumpTest : TestBase() {
         sut.insertTherapyEventIfNewWithTimestamp(now, TE.Type.CANNULA_CHANGE, null, null, pumpType, "a1b2c3d4")
         val takenFromRegistration = TB(
             timestamp = registeredFrom, rate = 0.0, duration = 31 * minute, isAbsolute = true, type = TB.Type.NORMAL,
-            ids = IDs(pumpId = 7L, pumpType = pumpType, pumpSerial = "a1b2c3d4")
+            ids = IDs(pumpId = 7L, pumpType = pumpType.id, pumpSerial = "a1b2c3d4")
         )
         whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(takenFromRegistration)
         whenever(persistenceLayer.syncPumpCancelTemporaryBasalIfAny(any(), any(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
 
         sut.syncStopTemporaryBasalWithPumpId(now - 20 * minute, 8L, pumpType, "A1B2C3D4")
 
-        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(registeredFrom, 8L, pumpType, "A1B2C3D4")
+        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(registeredFrom, 8L, pumpType.id, "A1B2C3D4")
     }
 
     /** The old pump's temp basal can still run at the registration, ended at the switch a few seconds later. */
