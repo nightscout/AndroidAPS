@@ -1,9 +1,9 @@
 package app.aaps.pump.virtual
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpModel
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
@@ -168,7 +168,7 @@ open class VirtualPumpPlugin(
      * virtual pump. It used to be set by hand to percent AND absolute temp basals. The safety checks test
      * for exactly one style, so in that time no pump limit was applied to a temp basal.
      */
-    override val pumpDescription = PumpDescription().fillFor(PumpType.GENERIC_AAPS)
+    override val pumpDescription = PumpDescription().fillFor(GenericPump)
 
     override fun requiredPermissions(): List<PermissionGroup> = emptyList()
 
@@ -287,7 +287,7 @@ open class VirtualPumpPlugin(
                     amount = PumpInsulin(delivering),
                     type = detailedBolusInfo.bolusType,
                     pumpId = dateUtil.now(),
-                    pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+                    pumpType = pumpTypeFlow.value ?: GenericPump,
                     pumpSerial = serialNumber()
                 )
         }
@@ -314,7 +314,7 @@ open class VirtualPumpPlugin(
             isAbsolute = true,
             type = tbrType,
             pumpId = dateUtil.now(),
-            pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+            pumpType = pumpTypeFlow.value ?: GenericPump,
             pumpSerial = serialNumber()
         )
         aapsLogger.debug(LTag.PUMP, "Setting temp basal absolute: ${result.toText(rh)}")
@@ -338,7 +338,7 @@ open class VirtualPumpPlugin(
             isAbsolute = false,
             type = tbrType,
             pumpId = dateUtil.now(),
-            pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+            pumpType = pumpTypeFlow.value ?: GenericPump,
             pumpSerial = serialNumber()
         )
         aapsLogger.debug(LTag.PUMP, "Settings temp basal percent: ${result.toText(rh)}")
@@ -361,7 +361,7 @@ open class VirtualPumpPlugin(
             duration = T.mins(durationInMinutes.toLong()).msecs(),
             isEmulatingTB = false,
             pumpId = dateUtil.now(),
-            pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+            pumpType = pumpTypeFlow.value ?: GenericPump,
             pumpSerial = serialNumber()
         )
         aapsLogger.debug(LTag.PUMP, "Setting extended bolus: ${result.toText(rh)}")
@@ -379,7 +379,7 @@ open class VirtualPumpPlugin(
             pumpSync.syncStopTemporaryBasalWithPumpId(
                 timestamp = dateUtil.now(),
                 endPumpId = dateUtil.now(),
-                pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+                pumpType = pumpTypeFlow.value ?: GenericPump,
                 pumpSerial = serialNumber()
             )
             aapsLogger.debug(LTag.PUMP, "Canceling temp basal: ${result.toText(rh)}")
@@ -394,7 +394,7 @@ open class VirtualPumpPlugin(
             pumpSync.syncStopExtendedBolusWithPumpId(
                 timestamp = dateUtil.now(),
                 endPumpId = dateUtil.now(),
-                pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+                pumpType = pumpTypeFlow.value ?: GenericPump,
                 pumpSerial = serialNumber()
             )
         }
@@ -428,7 +428,7 @@ open class VirtualPumpPlugin(
         val name = preferences.get(StringKey.VirtualPumpType)
         val model =
             if (config.AAPSCLIENT) pumpModels.ofMaster(name, preferences.get(StringNonKey.MasterPumpModel))
-            else pumpModels.byDescription(name) ?: PumpType.GENERIC_AAPS
+            else pumpModels.byDescription(name) ?: GenericPump
         aapsLogger.debug(LTag.PUMP, "Pump in configuration: $name, pump model: ${model.id}")
         if (pumpTypeFlow.value == model) return
         aapsLogger.debug(LTag.PUMP, "New pump configuration found (${model.id}), changing from previous (${pumpTypeFlow.value?.id})")

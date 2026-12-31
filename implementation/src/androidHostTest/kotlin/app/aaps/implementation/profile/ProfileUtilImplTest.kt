@@ -4,7 +4,7 @@ import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.StringKey
@@ -185,13 +185,13 @@ class ProfileUtilImplTest : TestBase() {
 
     @Test
     fun getBasalProfilesDisplayable() {
-        assertThat(sut.getBasalProfilesDisplayable(emptyArray(), PumpType.GENERIC_AAPS)).isEqualTo("")
+        assertThat(sut.getBasalProfilesDisplayable(emptyArray(), GenericPump)).isEqualTo("")
 
         val profiles = arrayOf(
             Profile.ProfileValue(0, 1.0),
             Profile.ProfileValue(3600, 0.5)
         )
-        val result = sut.getBasalProfilesDisplayable(profiles, PumpType.GENERIC_AAPS)
+        val result = sut.getBasalProfilesDisplayable(profiles, GenericPump)
         assertThat(result).isEqualTo("00:00 1.000,\n01:00 0.500")
     }
 }

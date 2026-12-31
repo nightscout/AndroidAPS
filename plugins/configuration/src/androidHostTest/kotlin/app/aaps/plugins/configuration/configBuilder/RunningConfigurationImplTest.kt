@@ -2,9 +2,9 @@ package app.aaps.plugins.configuration.configBuilder
 
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpModelId
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.LogSource
@@ -48,6 +48,7 @@ import app.aaps.core.nssdk.localmodel.configuration.NSActiveScene
 import app.aaps.core.nssdk.localmodel.configuration.NSEatReminder
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
 import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.TestTubedPump
 import app.aaps.shared.tests.testPumpModels
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -113,7 +114,7 @@ internal class RunningConfigurationImplTest {
         sut = RunningConfigurationImpl(
             activePlugin, activeSceneSync,
             preferences, aapsLogger, config, pumpSync, notificationManager, nsClientRepository, constraintsChecker, eatReminder, dateUtil,
-            rxBus, nsClientSource, testPumpModels()
+            rxBus, nsClientSource, testPumpModels(TestTubedPump)
         )
     }
 
@@ -459,7 +460,7 @@ internal class RunningConfigurationImplTest {
         whenever(config.VERSION_NAME).thenReturn("3.4.0")
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.isInitialized()).thenReturn(true)
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         val autosens = mock<Constraint<Boolean>>().also { whenever(it.value()).thenReturn(false) }
         whenever(constraintsChecker.isAutosensModeEnabled()).thenReturn(autosens)
 
@@ -636,9 +637,9 @@ internal class RunningConfigurationImplTest {
         whenever(activePlugin.activePumpInternal).thenReturn(driver)
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Generic AAPS")
 
-        sut.applyCold(NSRunningConfiguration(pump = "Accu-Chek Spirit"))
+        sut.applyCold(NSRunningConfiguration(pump = TestTubedPump.description))
 
-        assertEquals(PumpType.ACCU_CHEK_SPIRIT, description.pumpType)
+        assertEquals(TestTubedPump, description.pumpType)
         verify(activePlugin, never()).activePump
     }
 
@@ -691,7 +692,7 @@ internal class RunningConfigurationImplTest {
 
         sut.applyCold(NSRunningConfiguration(pump = TestPatchPump.description, pumpModel = json(model)))
 
-        assertEquals(PumpType.GENERIC_AAPS, description.pumpType)
+        assertEquals(GenericPump, description.pumpType)
         verify(preferences, never()).put(eq(StringNonKey.MasterPumpModel), any<String>())
         verify(pumpSync, never()).connectNewPump(any())
     }
@@ -715,7 +716,7 @@ internal class RunningConfigurationImplTest {
         whenever(config.VERSION_NAME).thenReturn("4.0.0")
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.isInitialized()).thenReturn(initialized)
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         val autosens = mock<Constraint<Boolean>>().also { whenever(it.value()).thenReturn(false) }
         whenever(constraintsChecker.isAutosensModeEnabled()).thenReturn(autosens)
         return pump
@@ -746,8 +747,8 @@ internal class RunningConfigurationImplTest {
 
         val doc = sut.configuration()
 
-        assertEquals(JsonPrimitive(PumpType.GENERIC_AAPS.description), doc["pump"])
-        assertEquals(json(SentPumpModel(PumpType.GENERIC_AAPS)), doc["pumpModel"])
+        assertEquals(JsonPrimitive(GenericPump.description), doc["pump"])
+        assertEquals(json(SentPumpModel(GenericPump)), doc["pumpModel"])
         assertEquals(JsonPrimitive(true), doc["isFakingTempsByExtendedBoluses"])
     }
 }

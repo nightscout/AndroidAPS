@@ -1,6 +1,5 @@
 package app.aaps.pump.common.driver
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
@@ -12,6 +11,7 @@ import app.aaps.pump.common.driver.history.PumpHistoryText
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshType
 import app.aaps.pump.common.utils.ProfileUtil
 import app.aaps.pump.common.utils.and
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -178,7 +178,7 @@ internal class PumpDriverSupportTest {
     @Test fun `the displayable profile pairs each hour with its rate`() {
         val profile = profileWith(0 to 0.5, 12 * 3600 to 1.25)
 
-        val text = ProfileUtil.getProfileDisplayable(profile, PumpType.MEDTRONIC_640G)
+        val text = ProfileUtil.getProfileDisplayable(profile, TestTubedPump)
 
         assertThat(text).contains("00:00")
         assertThat(text).contains("12:00")
@@ -188,13 +188,13 @@ internal class PumpDriverSupportTest {
     }
 
     @Test fun `the displayable profile has no trailing separator`() {
-        val text = ProfileUtil.getProfileDisplayable(profileWith(0 to 1.0), PumpType.MEDTRONIC_640G)
+        val text = ProfileUtil.getProfileDisplayable(profileWith(0 to 1.0), TestTubedPump)
 
         assertThat(text).doesNotMatch(".*, $")
     }
 
     @Test fun `an empty profile gives an empty string rather than a stray separator`() {
-        assertThat(ProfileUtil.getProfileDisplayable(profileWith(), PumpType.MEDTRONIC_640G)).isEmpty()
+        assertThat(ProfileUtil.getProfileDisplayable(profileWith(), TestTubedPump)).isEmpty()
     }
 
     // The array form repeats each rate once per hour it covers, space separated, and the last entry
@@ -202,7 +202,7 @@ internal class PumpDriverSupportTest {
     @Test fun `the array form expands every hour of the day`() {
         val profile = profileWith(0 to 0.5, 12 * 3600 to 1.0)
 
-        val values = ProfileUtil.getBasalProfilesDisplayableAsStringOfArray(profile, PumpType.MEDTRONIC_640G)
+        val values = ProfileUtil.getBasalProfilesDisplayableAsStringOfArray(profile, TestTubedPump)
             .split(" ").filter { it.isNotBlank() }
 
         assertThat(values).hasSize(24)
@@ -211,7 +211,7 @@ internal class PumpDriverSupportTest {
     }
 
     @Test fun `a single entry profile covers the whole day at one rate`() {
-        val values = ProfileUtil.getBasalProfilesDisplayableAsStringOfArray(profileWith(0 to 0.8), PumpType.MEDTRONIC_640G)
+        val values = ProfileUtil.getBasalProfilesDisplayableAsStringOfArray(profileWith(0 to 0.8), TestTubedPump)
             .split(" ").filter { it.isNotBlank() }
 
         assertThat(values).hasSize(24)

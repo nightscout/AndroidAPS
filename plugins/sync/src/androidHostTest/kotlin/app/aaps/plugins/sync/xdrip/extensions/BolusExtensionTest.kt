@@ -4,7 +4,7 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -45,7 +45,7 @@ class BolusExtensionTest : TestBase() {
 
     @Test
     fun includesPumpIdsAndNightscoutIdOnAdd() {
-        val ids = IDs(pumpId = 7L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
+        val ids = IDs(pumpId = 7L, pumpType = PumpModelId.USER, pumpSerial = "S", nightscoutId = "N")
         val json = bolus(BS.Type.NORMAL, ids).toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("pumpId")).isEqualTo(7L)
         assertThat(json.getString("pumpType")).isEqualTo("USER")

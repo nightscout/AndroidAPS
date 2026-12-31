@@ -4,7 +4,6 @@ import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.pump.defs.PumpModel
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.pump.PumpRate
@@ -182,11 +181,11 @@ internal class VirtualPumpViewModelTest {
 
     @Test
     fun theDefinitionTellsAboutStepsThatChangeWithTheAmount() {
-        assertThat(viewModel().fullDescription(PumpType.YPSOPUMP.limits)).contains("0.0%-500.0% (by 1.0%), Duration=15min-24h\n* Only discrete values")
+        assertThat(viewModel().fullDescription(PumpWithoutDriver.YPSOPUMP.limits)).contains("0.0%-500.0% (by 1.0%), Duration=15min-24h\n* Only discrete values")
     }
 
     @Test
     fun withoutTempBasalsThereIsNoDefinition() {
-        assertThat(viewModel().fullDescription(PumpType.MDI.limits)).isNull()
+        assertThat(viewModel().fullDescription(PumpWithoutDriver.MDI.limits)).isNull()
     }
 }

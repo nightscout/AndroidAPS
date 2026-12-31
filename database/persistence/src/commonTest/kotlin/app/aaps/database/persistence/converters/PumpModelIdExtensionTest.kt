@@ -1,7 +1,7 @@
 package app.aaps.database.persistence.converters
 
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpModelId
-import app.aaps.core.data.pump.defs.PumpType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -9,14 +9,11 @@ import kotlin.test.assertEquals
 internal class PumpModelIdExtensionTest {
 
     @Test
-    fun `every pump comes back from the database as itself`() {
-        PumpType.entries.forEach { assertEquals(it.id, pumpModelIdFromDb(it.id.toDb())) }
-    }
-
-    @Test
-    fun `no two pumps have the same name in the database`() {
-        val names = PumpType.entries.map { it.id.toDb() }
-        assertEquals(names.size, names.toSet().size)
+    fun `a pump without another name has its id in the database`() {
+        for (id in listOf(GenericPump.id, PumpModelId.USER, PumpModelId.CACHE, PumpModelId("TANDEM_T_SLIM_X2"))) {
+            assertEquals(id.name, id.toDb())
+            assertEquals(id, pumpModelIdFromDb(id.toDb()))
+        }
     }
 
     @Test
@@ -34,8 +31,6 @@ internal class PumpModelIdExtensionTest {
             assertEquals(name, PumpModelId(pump).toDb())
             assertEquals(PumpModelId(pump), pumpModelIdFromDb(name))
         }
-        // All other pumps that the app defines are in `pump-limits.txt`.
-        PumpType.entries.filter { it.name !in renamed }.forEach { assertEquals(it.name, it.id.toDb()) }
     }
 
     /** From a pump whose driver is not in this build. The treatment keeps the name, so it is not taken for another pump's. */

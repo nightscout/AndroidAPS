@@ -1,7 +1,7 @@
 package app.aaps.implementation.pump
 
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpModel
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -40,5 +40,5 @@ class PumpModelsImpl(
             }
             ?.takeIf { it.description == description }
             ?: byDescription(description)
-            ?: PumpType.GENERIC_AAPS
+            ?: GenericPump
 }
