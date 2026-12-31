@@ -275,6 +275,10 @@ class DataHandlerWear(
                     .putExtra(ProfilePickerActivity.EXTRA_DATA, event.serialize())
                     // A picker that a menu opened stays open after a choice, as the other pickers do
                     .putExtra(MenuListActivity.EXTRA_OPENED_FROM_MENU, event.use == EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)
+                    // A picker that the wearer left with the home key stays in its own task. Without this flag
+                    // the system shows that one again and drops this intent, with its data and its mark for
+                    // "a menu opened it": a picker from the menu then stayed open for the tile too.
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 else ProfileSwitchActivity.intent(context, event.percentage, event.timeShift, profileName = null)
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }

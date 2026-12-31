@@ -280,6 +280,17 @@ private fun MenuListScreen(
     LaunchedEffect(scrollToTopRequests) {
         if (scrollToTopRequests > 0) listState.scrollToItem(0)
     }
+    // A header with more lines is higher than the room that the list has above its first row. The list starts
+    // with its first row in the centre, so the top of such a header, with the title, was above the screen. And
+    // when such a header got shorter while the list was open, the rows went up and the title with them. So the
+    // list goes to its top when a header with more lines shows, changes its height or goes away.
+    val headerLines = if (subtitle == null) 0 else 1 + (if (subtitleSecondary != null) 1 else 0) + subtitleMoreLines.size
+    val highHeader = subtitleMoreLines.isNotEmpty()
+    var hadHighHeader by remember { mutableStateOf(false) }
+    LaunchedEffect(headerLines) {
+        if (highHeader || hadHighHeader) listState.scrollToItem(0)
+        hadHighHeader = highHeader
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         ScalingLazyColumn(
             state = listState,
