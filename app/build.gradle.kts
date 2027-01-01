@@ -252,6 +252,13 @@ dependencies {
 }
 
 
+// PreferenceKeySnapshotTest reads these files of the drivers. Gradle has to know them, or a change in one of
+// them alone would not run the test again.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.subprojects.map { it.file("prefs-schema.txt") })
+        .withPropertyName("driverPrefsSchemas")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
 
 println("-------------------")
 println("isMaster: ${isMaster()}")

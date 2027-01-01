@@ -96,7 +96,7 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   no action for the pump (A5 is not possible; write the exception). A state that the pump's status shows (Dana: bolus
   block, time difference, daily limit near) is a CONDITION. Never guess the pump's alarm state from the link.
 - Delete what the driver had of its own: notification ids, an alarm reporter, its sounds. A new preference key (the
-  times the alerts were raised) goes into the golden list `app/src/testFull/resources/prefs-schema.txt`.
+  times the alerts were raised) goes into the golden list, `prefs-schema.txt` in the folder of the driver's module.
 - The emulator raises the pump's alarms with the real bytes, so S9 runs. Before, the Dana RS emulator sent none and
   S9 was `@Ignore`d, which looked like a pass.
 - A pump that the user changes (a pod, a patch): no new alert while the change runs, the user is already at it. A
