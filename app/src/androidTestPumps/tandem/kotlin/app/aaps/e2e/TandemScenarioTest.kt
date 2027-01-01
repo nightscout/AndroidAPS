@@ -44,6 +44,14 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
     override fun aSuspendOnThePumpIsRecorded() {
     }
 
+    @Ignore(
+        "The driver cancels the temp basal on the pump before it removes the pump, so nothing runs when the pump is " +
+            "paired again. TandemPumpRemovalTest checks the removal"
+    )
+    @Test
+    override fun aPumpPairedAgainKeepsWhatItRuns() {
+    }
+
     /**
      * With the shared connection, the user can leave AAPS, stop the insulin in the ControlX2 app, and come back to AAPS
      * (the two apps never run at the same time). AAPS must then find the stop on the pump and record it, or it counts

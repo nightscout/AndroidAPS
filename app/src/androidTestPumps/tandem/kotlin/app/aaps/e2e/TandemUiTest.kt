@@ -71,6 +71,8 @@ object TandemScreens : PumpScreens {
             if (attempt == REFRESH_ATTEMPTS - 1) throw AssertionError("The pump history never showed the bolus given on the pump")
             // Back to the overview with the toolbar arrows, not the system Back, which is tested above.
             screen.click("Back")
+            // Both screens have this arrow: wait for Data, or the second tap hits the arrow of the closed history screen.
+            screen.waitForVisibleOrThrow(DATA_SCREEN_SHOWN)
             screen.click("Back")
             screen.waitForExactOrThrow(pairedMark)
         }
