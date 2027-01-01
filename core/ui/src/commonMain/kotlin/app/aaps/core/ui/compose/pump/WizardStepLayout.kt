@@ -55,6 +55,7 @@ fun WizardStepLayout(
         Column(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxWidth()
                 .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(vertical = AapsSpacing.extraLarge),
             verticalArrangement = Arrangement.spacedBy(AapsSpacing.large),
