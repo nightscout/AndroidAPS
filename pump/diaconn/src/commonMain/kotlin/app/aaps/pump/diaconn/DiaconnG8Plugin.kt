@@ -271,7 +271,7 @@ class DiaconnG8Plugin(
         }
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!isInitialized()) return true
         if (diaconnG8Pump.pumpProfiles == null) return true
         val basalValues = 24

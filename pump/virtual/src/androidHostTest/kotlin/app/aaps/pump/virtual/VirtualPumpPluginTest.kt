@@ -2,6 +2,7 @@ package app.aaps.pump.virtual
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpModelId
@@ -12,11 +13,14 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.StringKeyWithEntries
+import app.aaps.core.keys.interfaces.StringNonPreferenceKey
+import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.TestPatchPump
 import app.aaps.shared.tests.generatedTextResolver
@@ -24,7 +28,13 @@ import app.aaps.shared.tests.testPumpModels
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -201,5 +211,74 @@ class VirtualPumpPluginTest : TestBaseWithProfile() {
     @Test
     fun `the reservoir has its fixed level before the plugin has started`() {
         assertThat(virtualPumpPlugin.reservoirLevel.value.cU).isEqualTo(50.0)
+    }
+
+    private val profileChanges = MutableSharedFlow<List<PS>>(extraBufferCapacity = 1)
+
+    private suspend fun givenRequestedProfile(basal: Double, duration: Long = 0): PumpProfile {
+        val profile = mock<PumpProfile>()
+        whenever(profile.getBasal()).thenReturn(basal)
+        whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, profile, "1"))
+        whenever(profileFunction.getRequestedProfile()).thenReturn(profileSwitch.copy(timestamp = now, duration = duration))
+        return profile
+    }
+
+    private suspend fun startPump() {
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn(GenericPump.description)
+        whenever(preferences.observe(any<StringPreferenceKey>())).thenReturn(MutableStateFlow(""))
+        whenever(preferences.observe(any<StringNonPreferenceKey>())).thenReturn(MutableStateFlow(""))
+        whenever(persistenceLayer.observeChanges(PS::class)).thenReturn(profileChanges)
+        whenever(persistenceLayer.databaseClearedFlow).thenReturn(emptyFlow())
+        virtualPumpPlugin.onStart()
+    }
+
+    private suspend fun awaitBasal(basal: Double) = withTimeout(5_000) { while (virtualPumpPlugin.baseBasalRate.cU != basal) delay(5) }
+
+    /** The pump has no profile of its own: it runs the one that is requested. */
+    @Test
+    fun `the base basal is there when the start ends`() = runBlocking<Unit> {
+        givenRequestedProfile(basal = 0.85)
+
+        startPump()
+
+        assertThat(virtualPumpPlugin.baseBasalRate.cU).isEqualTo(0.85)
+        virtualPumpPlugin.onStop()
+    }
+
+    @Test
+    fun `the base basal follows a change of the profile`() = runBlocking {
+        givenRequestedProfile(basal = 0.85)
+        startPump()
+        withTimeout(5_000) { profileChanges.subscriptionCount.first { it > 0 } }
+
+        givenRequestedProfile(basal = 1.2)
+        profileChanges.emit(listOf(profileSwitch))
+
+        awaitBasal(1.2)
+        virtualPumpPlugin.onStop()
+    }
+
+    /** Nothing is written to the database when a temporary switch ends. */
+    @Test
+    fun `the base basal changes when a temporary profile switch ends`() = runBlocking {
+        givenRequestedProfile(basal = 0.5, duration = 300)
+        startPump()
+        assertThat(virtualPumpPlugin.baseBasalRate.cU).isEqualTo(0.5)
+
+        givenRequestedProfile(basal = 0.85)
+
+        awaitBasal(0.85)
+        virtualPumpPlugin.onStop()
+    }
+
+    /** The answer decides whether AAPS sends the profile again, so it is never an old one. */
+    @Test
+    fun `the profile check asks for the requested profile each time`() = runBlocking<Unit> {
+        val asked = mock<PumpProfile>()
+        whenever(givenRequestedProfile(basal = 0.85).isEqual(asked)).thenReturn(false)
+        assertThat(virtualPumpPlugin.isThisProfileSet(asked)).isFalse()
+
+        whenever(givenRequestedProfile(basal = 1.2).isEqual(asked)).thenReturn(true)
+        assertThat(virtualPumpPlugin.isThisProfileSet(asked)).isTrue()
     }
 }

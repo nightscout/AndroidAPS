@@ -648,7 +648,7 @@ class CarelevoPumpPlugin(
      * AAPS asks for then. Before, the queue's profile check wrote a program to a real patch during the activation,
      * before its needle was in (2026-11-18).
      */
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (carelevoPatch.patchInfo.latest?.activationComplete == false) return true
         return basalProfileUpdateCoordinator.isAccepted(profile) ?: carelevoPatch.checkIsSameProfile(profile)
     }

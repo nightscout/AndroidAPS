@@ -1328,7 +1328,7 @@ class O5PumpPlugin(
         }
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         // No basal write is asked for before the activation is done, same as Dash: see setNewBasalProfileLocked.
         if (!podStateManager.isActivationCompleted) return true
         // A pod that has a fault or is deactivated takes no basal any more. Answering "not set" here made the

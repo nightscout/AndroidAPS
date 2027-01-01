@@ -204,7 +204,7 @@ class MedtrumPlugin(
         }
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         // The next patch gets the profile with its activation
         if (!isInitialized() || medtrumPump.isPatchDead) return true
         var result = false

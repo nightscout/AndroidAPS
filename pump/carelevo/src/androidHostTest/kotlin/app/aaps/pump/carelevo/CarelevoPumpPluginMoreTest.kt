@@ -12,6 +12,7 @@ import app.aaps.pump.carelevo.common.keys.CarelevoIntPreferenceKey
 import app.aaps.pump.carelevo.common.model.PatchState
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
@@ -126,7 +127,7 @@ class CarelevoPumpPluginMoreTest : CarelevoPumpPluginTestBase() {
 
     /** After a restart the profile in memory is the running one, with the rounded basal: it must not decide (#2454). */
     @Test
-    fun `isThisProfileSet compares with the program the patch accepted`() {
+    fun `isThisProfileSet compares with the program the patch accepted`() = runTest {
         val profile = pumpProfile()
         whenever(setBasalProgramUseCase.isAccepted(profile)).thenReturn(true)
         whenever(carelevoPatch.checkIsSameProfile(profile)).thenReturn(false)
@@ -135,7 +136,7 @@ class CarelevoPumpPluginMoreTest : CarelevoPumpPluginTestBase() {
     }
 
     @Test
-    fun `isThisProfileSet is false when the patch accepted another program`() {
+    fun `isThisProfileSet is false when the patch accepted another program`() = runTest {
         val profile = pumpProfile()
         whenever(setBasalProgramUseCase.isAccepted(profile)).thenReturn(false)
         whenever(carelevoPatch.checkIsSameProfile(profile)).thenReturn(true)
@@ -144,7 +145,7 @@ class CarelevoPumpPluginMoreTest : CarelevoPumpPluginTestBase() {
     }
 
     @Test
-    fun `isThisProfileSet uses the profile in memory before a program was accepted`() {
+    fun `isThisProfileSet uses the profile in memory before a program was accepted`() = runTest {
         val profile = pumpProfile()
         whenever(setBasalProgramUseCase.isAccepted(profile)).thenReturn(null)
         whenever(carelevoPatch.checkIsSameProfile(profile)).thenReturn(true)
@@ -155,7 +156,7 @@ class CarelevoPumpPluginMoreTest : CarelevoPumpPluginTestBase() {
 
     /** The queue's profile check wrote a program to a real patch during the activation, before its needle was in. */
     @Test
-    fun `isThisProfileSet counts a patch that is being activated as set`() {
+    fun `isThisProfileSet counts a patch that is being activated as set`() = runTest {
         val profile = pumpProfile()
         patchInfoFlow.tryEmit(samplePatchInfo().copy(activationComplete = false, checkSafety = true))
         whenever(setBasalProgramUseCase.isAccepted(profile)).thenReturn(false)
@@ -165,7 +166,7 @@ class CarelevoPumpPluginMoreTest : CarelevoPumpPluginTestBase() {
     }
 
     @Test
-    fun `isThisProfileSet compares again once the activation is complete`() {
+    fun `isThisProfileSet compares again once the activation is complete`() = runTest {
         val profile = pumpProfile()
         patchInfoFlow.tryEmit(samplePatchInfo().copy(activationComplete = true))
         whenever(setBasalProgramUseCase.isAccepted(profile)).thenReturn(false)

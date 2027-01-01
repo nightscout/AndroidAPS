@@ -1,5 +1,6 @@
 package app.aaps.pump.virtual
 
+import app.aaps.core.data.model.PS
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
@@ -12,6 +13,7 @@ import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.db.observeChanges
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -65,9 +67,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.mapLatest
 
 /** The name of this driver in the user log. */
 internal val VirtualPumpLogSource = DriverLogSource("VirtualPump")
@@ -180,6 +188,8 @@ open class VirtualPumpPlugin(
         preferences.observe(StringNonKey.MasterPumpModel).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { refreshConfiguration() }
         batteryPercentFlow.collectResilient(newScope, aapsLogger, LTag.PUMP) { _batteryLevel.value = it }
         refreshConfiguration()
+        readRequestedProfile()
+        requestedProfileChanges().collectResilient(newScope, aapsLogger, LTag.PUMP) { }
     }
 
     override suspend fun onStop() {
@@ -217,11 +227,12 @@ open class VirtualPumpPlugin(
     override suspend fun setNewBasalProfile(profile: PumpProfile): PumpEnactResult {
         _lastDataTime.value = Clock.System.now().toEpochMilliseconds()
         // PROFILE_SET_OK is now posted centrally by CommandSetProfile on success && enacted (unified across pumps).
-        // Do nothing here. we are using database profile
+        // Nothing is sent: the database has the profile already
+        readRequestedProfile()
         return pumpEnactResultProvider().success(true).enacted(true)
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean = runBlocking { pumpSync.expectedPumpState() }.profile?.isEqual(profile) == true
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean = readRequestedProfile()?.isEqual(profile) == true
 
     override val reservoirLevel: StateFlow<PumpInsulin> = reservoirInUnitsFlow.mapState { PumpInsulin(it.toDouble()) }
 
@@ -229,7 +240,30 @@ open class VirtualPumpPlugin(
     override val batteryLevel: StateFlow<Int?> = _batteryLevel
 
     override val baseBasalRate: PumpRate
-        get() = PumpRate(runBlocking { pumpSync.expectedPumpState() }.profile?.getBasal() ?: 0.0)
+        get() = PumpRate(requestedProfile?.getBasal() ?: 0.0)
+
+    /**
+     * The profile this pump runs: it has none of its own, so it is the requested one. Kept here because [baseBasalRate]
+     * cannot wait for the database. [requestedProfileChanges] keeps it right.
+     */
+    @Volatile private var requestedProfile: PumpProfile? = null
+
+    private suspend fun readRequestedProfile(): PumpProfile? = pumpSync.expectedPumpState().profile.also { requestedProfile = it }
+
+    /** Reads the profile again after each change, and when a temporary profile switch ends. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun requestedProfileChanges(): Flow<Unit> =
+        merge(persistenceLayer.observeChanges<PS>(), persistenceLayer.databaseClearedFlow)
+            .map { }
+            .onStart { emit(Unit) }
+            .mapLatest {
+                do {
+                    readRequestedProfile()
+                    val switch = profileFunction.getRequestedProfile()
+                    val temporary = switch != null && switch.duration > 0
+                    if (temporary) delay((switch.end - dateUtil.now()).coerceAtLeast(0) + 1)
+                } while (temporary)
+            }
 
     override suspend fun deliverTreatment(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
         // Insulin value must be greater than 0

@@ -180,8 +180,7 @@ class DanaRSPlugin(
         if (wasPaired && mDeviceName != previousName) danaAlerts.pumpRemoved()
         if (isConfigured())
             pluginScope.launch { commandQueue.readStatus(rh.gs(CoreUiStrings.device_changed)) }
-        // The pump was removed: AAPS counts nothing more from it, also when it could not be reached (D9). Off the main
-        // thread, as connectNewPump waits for the database.
+        // The pump was removed: AAPS counts nothing more from it, also when it could not be reached (D9).
         else if (wasPaired)
             pluginScope.launch { pumpSync.connectNewPump() }
     }
@@ -275,7 +274,7 @@ class DanaRSPlugin(
         }
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!isInitialized()) return true
         if (danaPump.pumpProfiles == null) return true
         val basalValues = if (danaPump.basal48Enable) 48 else 24

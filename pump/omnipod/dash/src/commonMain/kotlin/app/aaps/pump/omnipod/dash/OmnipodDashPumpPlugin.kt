@@ -743,7 +743,7 @@ class OmnipodDashPumpPlugin(
         if (podStateManager.deliveryStatus != DeliveryStatus.SUSPENDED) throw IllegalStateException("Expected suspended delivery")
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!podStateManager.isActivationCompleted) {
             // prevent setBasal requests
             return true

@@ -910,7 +910,7 @@ class ComboV2Plugin(
         updateBaseBasalRateUI()
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!isInitialized())
             return true
 
