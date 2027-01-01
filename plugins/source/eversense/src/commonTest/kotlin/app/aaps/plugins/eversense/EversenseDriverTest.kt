@@ -143,6 +143,38 @@ class EversenseDriverTest {
         assertEquals(0, watcher.notPlaced)
     }
 
+    @Test fun a365BackgroundConnectThatFailsWith133KeepsAutoConnect(): Unit = harness.run { driver ->
+        harness.paired365()
+        central.newLink = { device -> FakeBleLink(device, is365 = true) }
+        driver.start()
+        runCurrent()
+        assertFalse(central.connects.single().androidAutoConnect)
+
+        central.links.single().lose(status = CLOSED_BY_TRANSMITTER)
+        central.refuseConnects(status = 133)
+        runCurrent()
+        advance(5_000)
+        assertEquals(2, central.connects.size)
+        assertTrue(central.connects.last().androidAutoConnect)
+        assertEquals(ConnectionState.DISCONNECTED, driver.connectionState.value)
+
+        // The failed background connect still backs off before opening the next one.
+        advance(9_999)
+        assertEquals(2, central.connects.size)
+        advance(1)
+        assertEquals(3, central.connects.size)
+        assertTrue(central.connects.last().androidAutoConnect)
+        assertEquals(EversenseDriver.ATTEMPT_DEADLINE, central.connects.last().timeout)
+
+        central.acceptConnects()
+        advance(20_000)
+        assertEquals(4, central.connects.size)
+        assertTrue(central.connects.last().androidAutoConnect)
+        assertEquals(2, central.links.size)
+        assertTrue(driver.is365())
+        assertEquals(0, watcher.notPlaced)
+    }
+
     /** No Bluetooth: nothing is opened, and the driver looks again after a minute, also without being told. */
     @Test fun aLinkThatCannotOpenIsTriedAgainAfterAMinute(): Unit = harness.run { driver ->
         harness.pairedE3()

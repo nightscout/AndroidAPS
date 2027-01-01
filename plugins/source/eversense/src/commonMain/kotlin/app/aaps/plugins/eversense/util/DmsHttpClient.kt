@@ -63,11 +63,13 @@ internal object DmsHttpClient {
         aapsLogger: AAPSLogger,
         appVersion: String,
         careBaseUrl: () -> String,
-        getToken: suspend () -> String?
+        getToken: suspend () -> String?,
+        onUnauthorized: () -> Unit = {}
     ) {
         try {
             val token = getToken() ?: return
             val reply = post("${careBaseUrl()}api/care/PutAppValues", dmsAppValues(appVersion), token, readBody = false)
+            if (reply.status == 401) onUnauthorized()
             if (reply.status !in 200..299) aapsLogger.warn(LTag.BGSOURCE, "PutAppValues failed: HTTP ${reply.status}")
         } catch (error: CancellationException) {
             throw error

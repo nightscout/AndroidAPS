@@ -99,10 +99,13 @@ packets (sign-in, a sync, a calibration, a signal read) runs as a task of the se
 | READY | Usable; the data watchdog runs. |
 
 A start connects when a transmitter is paired and the link may be opened (see below). Pairing in the wizard connects.
-Retries back off through 5, 10, 20, 40 and 60 seconds; failing to open the link retries after 60 seconds. When the
-transmitter closes the link itself: an E3 is tried again after 30 seconds (three in a row tell the user it is not over
-the sensor); a 365 (its usual cycle) is waited for in the background (`autoConnect` on Android; iOS always waits so).
-Other connects are direct, with timers, which can run late while the phone sleeps (to check on a device).
+Retries back off through 5, 10, 20, 40 and 60 seconds. If the driver cannot attempt a connection, it checks again after
+60 seconds. When an E3 closes the link itself, the next attempt starts after 30 seconds. Three such closes in a row
+indicate that the transmitter may be off the sensor. A 365 closes the link as part of its usual cycle, so the next
+attempt waits for it in the background (`autoConnect` on Android). If Android refuses that background attempt with
+GATT status 133 before the BLE link opens, the next attempt keeps `autoConnect` after the normal backoff.
+Direct retries use timers, which can run late while the phone sleeps. The connection log records the attempt mode,
+the failure phase, the next mode and the delay before the retry.
 
 On iOS a suspended app runs no timers, so a link lost by radio (or gone silent) is connected again at once with a
 connect that has no time limit: iOS keeps it open and wakes the app when the transmitter is back. A link the session
@@ -221,6 +224,10 @@ The master hands the value to `EversensePlugin.calibrate` (calibration mode `SOU
 - A calibration the transmitter took is also stored as a BG check (through `insertCgmSourceData`, as a source that
   reports its calibrations does), so it shows on the graph and in the treatments and syncs to Nightscout (2026-11-29).
 
+A queued calibration expires before sending if it cannot start in time. Once the Bluetooth exchange starts, its
+packet response deadline applies. If the transmitter may have received the value but the response is missing or
+invalid, AAPS refreshes transmitter status and reports the calibration as unconfirmed.
+
 The calibration time sent is the time of sending, not of the finger stick; an SMS confirmation can make that some
 minutes later.
 
@@ -259,6 +266,8 @@ a fault). Code 0 with a calibration overdue is shown as the calibration alarm. T
 
 The status row is refreshed at each full sync. Its editor uses the ready Bluetooth session and displays integer mg/dL values. The 365 reads patient settings (0x21) for both alarm thresholds, the target bounds, and whether the high alarm is enabled. E3 reads the corresponding flash registers. The driver checks the loaded settings again before writing, so a changed pairing or a change on the device cannot silently overwrite the settings the user opened. It sends only changed warning thresholds and the high alarm switch if edited, then verifies them by reading the device again. After a partially accepted update, the screen displays the values available from the transmitter. The thresholds are stored by the transmitter.
 
+The 365 driver also reads Do not disturb and the high glucose alarm snooze from patient settings. Do not disturb uses the inverted vibrate-mode flag and is written with deep write subtype 0x10. The high alarm repetition interval is written in minutes with subtype 0x1e. A changed interval must be between 15 and 180 minutes in 15-minute steps.
+
 ## Cloud upload
 
 The plugin checks every hour. The settings action bypasses the hourly limit and uses the same cursor or queue. A sync already in progress also covers manual requests. The 365 reads its retained glucose and calibration ranges when online and connected.
@@ -272,6 +281,9 @@ DMS receives the raw glucose record through `PostEssentialLogs`. For `PutDeviceE
 sensor ID bytes in reverse order in the glucose records and in transmitter order in the alert header. Glucose and calibration streams keep
 separate acknowledged record positions per transmitter. Each position advances only after DMS accepts a page.
 A failed request leaves the page eligible for the next hour. No 365 payload queue or sent-reading history is stored.
+
+Calibration-only uploads wait for a valid sensor ID. An HTTP 401 during an E3 upload clears the cached access token,
+so a later attempt can sign in again.
 
 Glucose recovered for the local AAPS graph uses its own record position and deduplicates against recent live readings.
 Cloud uploads do not insert anything into the local glucose database. AAPS sends only its name and version as app metadata.
