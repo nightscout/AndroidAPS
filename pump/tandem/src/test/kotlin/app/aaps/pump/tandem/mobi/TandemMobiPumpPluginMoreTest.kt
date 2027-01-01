@@ -135,6 +135,11 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         whenever(preferences.getIfExists(TandemIntPreferenceKey.MaxBolus)).thenReturn(null)
         whenever(preferences.getIfExists(TandemLongNonPreferenceKey.FirstPumpUse)).thenReturn(null)
         whenever(preferences.getIfExists(TandemLongNonPreferenceKey.LastTbrId)).thenReturn(null)
+        // A pump is paired.
+        whenever(preferences.getIfExists(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(100)
+        whenever(preferences.get(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(100)
+        whenever(preferences.getIfExists(TandemStringPreferenceKey.PumpAddress)).thenReturn(ADDRESS)
+        whenever(preferences.get(TandemStringPreferenceKey.PumpAddress)).thenReturn(ADDRESS)
         whenever(preferences.observe(TandemStringPreferenceKey.QuickBolusTypePref)).thenReturn(quickBolusPreference)
         whenever(preferences.observe(TandemStringPreferenceKey.SharedConnectionData)).thenReturn(sharedConnectionPreference)
         whenever(rh.gs(any<Int>())).thenReturn("text")
@@ -973,5 +978,6 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
     companion object {
 
         private const val SERIAL = 1234567L
+        private const val ADDRESS = "00:11:22:33:44:55"
     }
 }

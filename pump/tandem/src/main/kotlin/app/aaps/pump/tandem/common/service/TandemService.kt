@@ -104,7 +104,8 @@ class TandemService : MetroService() {
             sharedConnectionString = tandemPumpUtil.getStringPreferenceOrDefaultOrNull(TandemStringPreferenceKey.SharedConnectionData, null)
             //sp.getStringOrNull(TandemPumpConst.Prefs.SharedConnectionData, null)
 
-            aapsLogger.info(LTag.PUMP, "PumpConfig: Shared Connection: $sharedConnectionString")
+            // Never log the data: they hold the pairing code and the keys.
+            aapsLogger.info(LTag.PUMP, "PumpConfig: Shared Connection: data stored=${!sharedConnectionString.isNullOrEmpty()}")
 
             if (sharedConnectionString.isNullOrEmpty()) {
                 aapsLogger.warn(LTag.PUMP, "PumpConfig:prepareConfiguration: Shared Connection Use: Data empty")

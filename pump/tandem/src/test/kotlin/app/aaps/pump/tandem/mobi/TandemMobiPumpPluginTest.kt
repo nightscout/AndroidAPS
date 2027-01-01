@@ -99,6 +99,11 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         whenever(preferences.getIfExists(TandemIntPreferenceKey.MaxBolus)).thenReturn(null)
         whenever(preferences.getIfExists(TandemLongNonPreferenceKey.FirstPumpUse)).thenReturn(null)
         whenever(preferences.getIfExists(TandemLongNonPreferenceKey.LastTbrId)).thenReturn(null)
+        // A pump is paired.
+        whenever(preferences.getIfExists(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(100)
+        whenever(preferences.get(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(100)
+        whenever(preferences.getIfExists(TandemStringPreferenceKey.PumpAddress)).thenReturn(ADDRESS)
+        whenever(preferences.get(TandemStringPreferenceKey.PumpAddress)).thenReturn(ADDRESS)
         whenever(rh.gs(any<Int>())).thenReturn("text")
         whenever(rh.gs(any<Int>(), anyVararg<Any>())).thenReturn("text")
 
@@ -132,6 +137,49 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
 
     private fun tbrPumpId(rawId: Long) = TandemPumpUtil.TBR_PREFIX + rawId
     private fun bolusPumpId(rawId: Long) = TandemPumpUtil.BOLUS_PREFIX + rawId
+
+    private fun storePairing(status: Int, address: String) {
+        whenever(preferences.getIfExists(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(status)
+        whenever(preferences.get(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(status)
+        whenever(preferences.getIfExists(TandemStringPreferenceKey.PumpAddress)).thenReturn(address)
+        whenever(preferences.get(TandemStringPreferenceKey.PumpAddress)).thenReturn(address)
+    }
+
+    // ----- paired or not -----
+
+    @Test
+    fun `the driver is configured only with an address and a finished pairing`() {
+        assertThat(plugin.isConfigured()).isTrue()
+
+        // The pairing stores the address at 80 and ends at 100.
+        storePairing(status = 80, address = ADDRESS)
+        assertThat(plugin.isConfigured()).isFalse()
+
+        storePairing(status = 100, address = "")
+        assertThat(plugin.isConfigured()).isFalse()
+
+        // As the removal of the pump leaves it.
+        storePairing(status = -1, address = "")
+        assertThat(plugin.isConfigured()).isFalse()
+    }
+
+    @Test
+    fun `the driver is not configured when nothing was ever stored`() {
+        whenever(preferences.getIfExists(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(null)
+        whenever(preferences.getIfExists(TandemStringPreferenceKey.PumpAddress)).thenReturn(null)
+
+        assertThat(plugin.isConfigured()).isFalse()
+    }
+
+    @Test
+    fun `a driver with no paired pump is not initialized`() {
+        firstStatusRead()
+        assertThat(plugin.isInitialized()).isTrue()
+
+        storePairing(status = -1, address = "")
+
+        assertThat(plugin.isInitialized()).isFalse()
+    }
 
     // ----- simple state -----
 
@@ -791,5 +839,6 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
     companion object {
 
         private const val SERIAL = 1234567L
+        private const val ADDRESS = "00:11:22:33:44:55"
     }
 }

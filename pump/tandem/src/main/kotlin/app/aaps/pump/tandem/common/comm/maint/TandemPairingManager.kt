@@ -242,7 +242,8 @@ class TandemPairingManager(
         stringBuilder.append("-------------------\n")
 
         stringBuilder.append("Pump Pair Status: ${tandemPumpUtil.getIntPreferenceOrDefault(TandemIntPreferenceKey.PumpPairStatus, null)}\n")
-        stringBuilder.append("PumpPairCode: ${getStringPreference(TandemStringPreferenceKey.PumpPairCode, null)}\n")
+        // Never log the code itself: it pairs a device with the pump.
+        stringBuilder.append("PumpPairCode stored: ${getStringPreference(TandemStringPreferenceKey.PumpPairCode, null).isNotEmpty()}\n")
         stringBuilder.append("PumpAddress: ${getStringPreference(TandemStringPreferenceKey.PumpAddress, "-")}\n")
         stringBuilder.append("PumpName: ${getStringPreference(TandemStringPreferenceKey.PumpName, "-")}\n")
         stringBuilder.append("PumpSerial: ${getStringPreference(TandemStringPreferenceKey.PumpSerial, "-")}\n")

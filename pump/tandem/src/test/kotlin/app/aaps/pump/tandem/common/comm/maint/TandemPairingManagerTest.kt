@@ -3,6 +3,8 @@ package app.aaps.pump.tandem.common.comm.maint
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -41,6 +43,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -79,6 +82,7 @@ class TandemPairingManagerTest {
         whenever(peripheral.address).thenReturn(ADDRESS)
         whenever(peripheral.name).thenReturn(PUMP_NAME)
         whenever(tandemPumpUtil.gson).thenReturn(Gson())
+        whenever(tandemPumpUtil.getStringPreferenceOrDefault(any(), anyOrNull())).thenReturn("")
         whenever(preferences.get(TandemStringPreferenceKey.PumpName)).thenReturn(PUMP_NAME)
 
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
@@ -285,6 +289,21 @@ class TandemPairingManagerTest {
         verify(tandemPumpUtil).getIntPreferenceOrDefault(TandemIntPreferenceKey.PumpPairStatus, null)
         verify(tandemPumpUtil).getStringPreferenceOrDefault(TandemStringPreferenceKey.PumpSerial, "-")
         assertThat(manager.getStringPreference(TandemStringPreferenceKey.PumpName, "-")).isEqualTo("value")
+    }
+
+    @Test
+    fun `the pairing status summary in the log does not hold the pairing code`() {
+        val logger = mock<AAPSLogger>()
+        manager = TandemPairingManager(context, logger, preferences, tandemPumpUtil, ADDRESS, rh, rxBus, pumpStatus, pumpSync, pumpX2L)
+        whenever(tandemPumpUtil.getStringPreferenceOrDefault(any(), anyOrNull())).thenReturn("value")
+        whenever(tandemPumpUtil.getStringPreferenceOrDefault(eq(TandemStringPreferenceKey.PumpPairCode), anyOrNull())).thenReturn(PAIR_CODE)
+
+        manager.finalPairingStatus()
+
+        val logged = argumentCaptor<String>()
+        verify(logger, atLeastOnce()).info(any<LTag>(), logged.capture())
+        assertThat(logged.allValues.joinToString()).contains("PumpPairCode stored: true")
+        assertThat(logged.allValues.joinToString()).doesNotContain(PAIR_CODE)
     }
 
     companion object {

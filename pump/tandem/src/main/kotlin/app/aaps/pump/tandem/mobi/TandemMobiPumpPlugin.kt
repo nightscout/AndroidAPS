@@ -600,9 +600,12 @@ class TandemMobiPumpPlugin(
 
 
     // Pump Interface
+    /** With no paired pump the queue drops its commands. Else it waits for a link for 2 minutes and then raises an alarm. */
+    override fun isConfigured(): Boolean = tandemPumpUtil.isPumpPaired()
+
     override fun isInitialized(): Boolean {
         if (displayConnectionMessages) aapsLogger.debug(LTag.PUMP, "isInitialized $isDriverInitialized")
-        return isDriverInitialized
+        return isDriverInitialized && isConfigured()
     }
 
     override fun isSuspended(): Boolean {

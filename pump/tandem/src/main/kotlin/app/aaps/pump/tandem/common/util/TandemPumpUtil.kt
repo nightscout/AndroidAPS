@@ -66,6 +66,12 @@ class TandemPumpUtil(
     }
 
 
+    /** A pump is paired: its address is stored, and the last step of the pairing has set the status to 100. */
+    fun isPumpPaired(): Boolean =
+        getIntPreferenceOrDefault(TandemIntPreferenceKey.PumpPairStatus, 0) == PAIR_STATUS_DONE &&
+            getStringPreferenceOrDefault(TandemStringPreferenceKey.PumpAddress, "").isNotEmpty()
+
+
     fun getStringPreferenceOrDefault(stringPreferenceKey: StringPreferenceKey, defaultValue: String? =null): String {
         return if (preferences.getIfExists(stringPreferenceKey)==null)
             defaultValue ?: stringPreferenceKey.defaultValue
@@ -325,6 +331,8 @@ class TandemPumpUtil(
         @JvmStatic val MAX_BOLUS: Double = 25.0
 
         var PAIRING_CODE_TYPE = PairingCodeType.SHORT_6CHAR  // defaults to 6char for Mobi (if we would implement tslim, we could set this differently from main pumpPlugin class
+
+        private const val PAIR_STATUS_DONE = 100
 
         const val TBR_PREFIX: Int =      100000000
         const val BOLUS_PREFIX: Int =    500000000
