@@ -130,11 +130,38 @@ sealed class EventData : Event() {
     @Serializable
     data class ActionFillPresetPreCheck(val button: Int) : EventData()
 
+    /**
+     * The watch asks for the data of the profile switch. The answer is [ActionProfileSwitchOpenActivity].
+     *
+     * [use] came later. The phone sends it back with its answer, because an answer does not say which request it
+     * is for. An older phone sends none back, and the watch then opens the picker or the dialog as before.
+     */
     @Serializable
-    data class ActionProfileSwitchSendInitialData(val timeStamp: Long) : EventData()
+    data class ActionProfileSwitchSendInitialData(val timeStamp: Long, val use: Use = Use.OPEN) : EventData() {
 
+        /** What the watch does with the answer. Keep new values at the END, see [ActionTempTargetPreCheck]. */
+        @Serializable
+        enum class Use {
+
+            /** The watch opens the profile picker or the dialog. A tile asks so, and a watch without this field. */
+            OPEN,
+
+            /** As [OPEN], but a menu asked: the picker then stays open after the wearer chose a profile. */
+            OPEN_FROM_MENU,
+
+            /** The profile picker is open and asks for its data again. The watch opens nothing for the answer. */
+            REFRESH
+        }
+    }
+
+    /**
+     * [profileName] came later. It names the profile of the phone's profile list that the wearer picked. Without a
+     * name the phone changes its last profile switch that has no end, which is what a watch without the profile
+     * picker asks for. That is not the profile that runs while a temporary switch to another profile runs, so the
+     * picker sends the name for the profile that runs too.
+     */
     @Serializable
-    data class ActionProfileSwitchPreCheck(val timeShift: Int, val percentage: Int, val duration: Int) : EventData()
+    data class ActionProfileSwitchPreCheck(val timeShift: Int, val percentage: Int, val duration: Int, val profileName: String? = null) : EventData()
 
     /**
      * [carbsType] came later. A watch without it sends none, and bread is what it did before: all carbs now, no eCarbs.
@@ -690,7 +717,20 @@ sealed class EventData : Event() {
     data class ActionrequestSetDefaultWatchface(val timeStamp: Long) : EventData()
 
     @Serializable
-    data class ActionProfileSwitchOpenActivity(val timeShift: Int, val percentage: Int, val duration: Int) : EventData()
+    data class ActionProfileSwitchOpenActivity(
+        val timeShift: Int,
+        val percentage: Int,
+        val duration: Int,
+        /** The names of the stored profiles, in the order of the phone. An older phone sends none. */
+        val profiles: List<String> = emptyList(),
+        /**
+         * The profile that runs now, as the Loop Status screen shows it: its name, how long a temporary switch still
+         * runs and the profile that returns after it. The profile picker shows the same. An older phone sends none.
+         */
+        val profile: ProfileInfo? = null,
+        /** The [ActionProfileSwitchSendInitialData.use] of the request that this answers. */
+        val use: ActionProfileSwitchSendInitialData.Use = ActionProfileSwitchSendInitialData.Use.OPEN
+    ) : EventData()
 
     @Serializable
     data class OpenLoopRequest(val title: String, val message: String, val returnCommand: EventData?) : EventData()

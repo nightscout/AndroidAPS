@@ -1,7 +1,7 @@
 package app.aaps.database.daos
 
-import androidx.room.Dao
-import androidx.room.Query
+import androidx.room3.Dao
+import androidx.room3.Query
 import app.aaps.database.entities.CalibrationEntry
 import app.aaps.database.entities.TABLE_CALIBRATION_ENTRIES
 

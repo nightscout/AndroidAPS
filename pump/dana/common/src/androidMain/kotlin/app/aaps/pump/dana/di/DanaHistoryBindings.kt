@@ -1,7 +1,8 @@
 package app.aaps.pump.dana.di
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.pump.dana.database.DanaHistoryDatabase
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import dev.zacsweers.metro.AppScope
@@ -26,6 +27,7 @@ object DanaHistoryBindings {
     @SingleIn(AppScope::class)
     fun provideDatabase(context: Context): DanaHistoryDatabase =
         Room.databaseBuilder(context.applicationContext, DanaHistoryDatabase::class.java, DanaHistoryDatabase.FILE_NAME)
+            .setDriver(BundledSQLiteDriver())
             .fallbackToDestructiveMigration(false)
             .build()
 

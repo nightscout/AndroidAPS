@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.dash.history.database
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
@@ -10,33 +10,33 @@ import app.aaps.pump.omnipod.common.history.data.ResolvedResult
 
 class Converters {
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toBolusType(s: String) = enumValueOf<BolusType>(s)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromBolusType(bolusType: BolusType) = bolusType.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toInitialResult(s: String) = enumValueOf<InitialResult>(s)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromInitialResult(initialResult: InitialResult) = initialResult.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toResolvedResult(s: String?) = s?.let { enumValueOf<ResolvedResult>(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromResolvedResult(resolvedResult: ResolvedResult?) = resolvedResult?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toOmnipodCommandType(s: String) = enumValueOf<OmnipodCommandType>(s)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromOmnipodCommandType(omnipodCommandType: OmnipodCommandType) = omnipodCommandType.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toSegments(s: String?): List<Profile.ProfileValue> = ProfileSegmentsText.read(s)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromBasalValues(segments: List<Profile.ProfileValue>): String = ProfileSegmentsText.write(segments)
 }

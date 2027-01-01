@@ -1,7 +1,7 @@
 package app.aaps.database
 
-import androidx.room.Transactor.SQLiteTransactionType
-import androidx.room.useWriterConnection
+import androidx.room3.Transactor.SQLiteTransactionType
+import androidx.room3.useWriterConnection
 import app.aaps.database.daos.ApsResultVariableSens
 import app.aaps.database.entities.APSResult
 import app.aaps.database.entities.Bolus

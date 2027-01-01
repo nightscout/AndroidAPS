@@ -44,6 +44,7 @@ kotlin {
                 // The pod history. The entity, the DAO and the database class are common; each platform opens its own
                 // file (Android: openO5HistoryDatabase).
                 api(libs.androidx.room.runtime)
+                implementation(libs.androidx.sqlite.bundled)
 
                 implementation(libs.jetbrains.compose.ui.tooling.preview)
             }

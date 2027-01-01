@@ -107,7 +107,7 @@ class DataHandlerMobileSceneTest : TestBaseWithProfile() {
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
             automation = automation, scenes = scenes, sceneActions = sceneActions, sceneCardSource = sceneCardSource, activeSceneSync = activeSceneSync,
             sceneChainResolver = sceneChainResolver, sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
-            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = sceneSmbSwitch
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = sceneSmbSwitch, profileRepository = mock()
         )
         whenever(scenes.hasSceneToStop()).thenReturn(true)
     }

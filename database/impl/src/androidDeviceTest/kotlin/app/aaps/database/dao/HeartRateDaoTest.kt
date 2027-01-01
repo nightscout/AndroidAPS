@@ -1,10 +1,10 @@
 package app.aaps.database.dao
 
 import android.content.Context
-import androidx.room.Room
-import androidx.room.testing.MigrationTestHelper
-import androidx.room.useReaderConnection
-import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room3.Room
+import androidx.room3.testing.MigrationTestHelper
+import androidx.room3.useReaderConnection
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,15 +27,12 @@ class HeartRateDaoTest {
             .setDriver(BundledSQLiteDriver())
             .build()
 
-    private fun getDbObjects(supportDb: SupportSQLiteDatabase, type: String): Set<String> {
-        val names = mutableSetOf<String>()
-        supportDb.query("SELECT name FROM sqlite_master WHERE type = '$type'").use { c ->
-            while (c.moveToNext()) names.add(c.getString(0))
+    private fun getDbObjects(connection: SQLiteConnection, type: String): Set<String> =
+        connection.prepare("SELECT name FROM sqlite_master WHERE type = '$type'").use { statement ->
+            buildSet { while (statement.step()) add(statement.getText(0)) }
         }
-        return names
-    }
 
-    private fun getTableNames(db: SupportSQLiteDatabase) = getDbObjects(db, "table")
+    private fun getTableNames(db: SQLiteConnection) = getDbObjects(db, "table")
 
     private suspend fun insertAndFind(database: AppDatabase) {
         val hr1 = createHeartRate()
@@ -63,13 +60,18 @@ class HeartRateDaoTest {
     @Test
     fun migrate_createsTableAndIndices() = runTest {
         val helper = MigrationTestHelper(
-            InstrumentationRegistry.getInstrumentation(),
-            AppDatabase::class.java
+            instrumentation = InstrumentationRegistry.getInstrumentation(),
+            file = context.getDatabasePath(TEST_DB_NAME),
+            driver = BundledSQLiteDriver(),
+            databaseClass = AppDatabase::class
         )
+        // The helper does not remove an old file.
+        context.deleteDatabase(TEST_DB_NAME)
         val startVersion = 22
         // Seed a DB at the old schema version (still missing the heartRate table)...
-        val supportDb = helper.createDatabase(TEST_DB_NAME, startVersion)
-        Assert.assertFalse(getTableNames(supportDb).contains(TABLE_HEART_RATE))
+        helper.createDatabase(startVersion).use { connection ->
+            Assert.assertFalse(getTableNames(connection).contains(TABLE_HEART_RATE))
+        }
         // ...then reopen through the production driver so the migration chain runs under the bundled driver.
         Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB_NAME)
             .setDriver(BundledSQLiteDriver())
@@ -89,13 +91,17 @@ class HeartRateDaoTest {
     @Test
     fun migrate_insertAndFind() = runTest {
         val helper = MigrationTestHelper(
-            InstrumentationRegistry.getInstrumentation(),
-            AppDatabase::class.java
+            instrumentation = InstrumentationRegistry.getInstrumentation(),
+            file = context.getDatabasePath(TEST_DB_NAME),
+            driver = BundledSQLiteDriver(),
+            databaseClass = AppDatabase::class
         )
+        // The helper does not remove an old file.
+        context.deleteDatabase(TEST_DB_NAME)
         // Create the database for version 22 (that's missing the heartRate table).
-        // helper.createDatabase removes the db  file if it already exists.
-        val supportDb = helper.createDatabase(TEST_DB_NAME, 22)
-        Assert.assertFalse(getTableNames(supportDb).contains(TABLE_HEART_RATE))
+        helper.createDatabase(22).use { connection ->
+            Assert.assertFalse(getTableNames(connection).contains(TABLE_HEART_RATE))
+        }
         // Room.databaseBuilder will use the previously created db file that has version 22.
         Room.databaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java, TEST_DB_NAME)
             .setDriver(BundledSQLiteDriver())

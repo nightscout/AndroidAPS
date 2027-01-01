@@ -78,7 +78,7 @@
     <string name="pair_with_master_error_expired">Este emparejamiento ha caducado. Genera un PIN nuevo en el máster</string>
     <string name="pair_with_master_error_network">No se pudo conectar con Nightscout. Comprueba la conexión e inténtalo de nuevo</string>
     <string name="pair_with_master_error_secret_store">No se ha podido almacenar el secreto de emparejamiento, por lo que se ha cancelado el emparejamiento. No se ha modificado nada. Vuelve a intentarlo y, si el fallo persiste, reinicia la aplicación</string>
-    <string name="pair_with_master_error_token">Nightscout no acepta el token de este teléfono, o el token solo permite leer. Un PIN no puede solucionarlo. En el máster, añade este teléfono con un código QR y escanéalo aquí, o introduce un token que funcione en los ajustes de NSClient.</string>
+    <string name="pair_with_master_error_token">Nightscout no acepta el token de este teléfono o es posible que solo permita lectura. Un PIN no puede reparar esto. En el master, añada este teléfono con un código QR y escanéelo aquí, o introduzca un token válido en los ajustes de NSClient</string>
     <string name="pair_with_master_retry">Inténtalo de nuevo</string>
     <string name="pair_with_master_already_paired_title">Ya está emparejado</string>
     <string name="pair_with_master_already_paired_master">Actualmente emparejado con el máster %1$s. Desempareja primero para introducir un nuevo PIN</string>
@@ -110,7 +110,7 @@
     <string name="nsclient_sync_changed_client">AAPS ahora utiliza Nightscout de una nueva manera. Los cambios realizados en esta aplicación llegan al master únicamente a través del control de clientes. Empareje este teléfono con el master (Administrar → Emparejar con master) y active Permitir control de clientes en el master</string>
     <string name="clientcontrol_orphan_notification">El máster de AAPS ya no reconoce este dispositivo. Abre la pantalla Administrar → Emparejar con el máster para volver a emparejar</string>
     <!-- On a client: its Nightscout token was deleted, or it may not write -->
-    <string name="clientcontrol_token_notification">Nightscout no acepta el token de este teléfono, o el token solo permite leer. En el máster, añade de nuevo este teléfono con un código QR. Aquí, abre la pantalla Administrar → Emparejar con el máster, desvincula el teléfono si todavía está emparejado y escanea el código. O introduce un token que funcione en los ajustes de NSClient</string>
+    <string name="clientcontrol_token_notification">Nightscout no acepta el token de este teléfono o es posible que solo permita lectura. En el master, añada este teléfono de nuevo con un código QR. Aquí, abra la hoja Administrar → Emparejar con el master, desempareje si el teléfono sigue emparejado y escanee el código. O introduzca un token válido en los ajustes de NSClient</string>
     <string name="ns_client">NSClient</string>
     <string name="ns_client_url">URL:</string>
     <string name="ns_client_v3_title">NSClientV3</string>

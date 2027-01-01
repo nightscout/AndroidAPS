@@ -8,6 +8,7 @@ import app.aaps.database.entities.TABLE_BOLUSES
 import app.aaps.database.entities.TABLE_EFFECTIVE_PROFILE_SWITCHES
 import app.aaps.database.entities.TABLE_PROFILE_SWITCHES
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -131,8 +132,9 @@ class InsulinConfigMigration33Test {
         assertThat(columnValue(TABLE_PROFILE_SWITCHES, "profileName")).isEqualTo(PROFILE_NAME)
     }
 
-    private fun migrate32to33() =
+    private fun migrate32to33() = runBlocking {
         databaseMigrations.single { it.startVersion == 32 && it.endVersion == 33 }.migrate(connection)
+    }
 
     private data class Insulin(val label: String, val endTime: Long, val peakTime: Long, val concentration: Double)
 

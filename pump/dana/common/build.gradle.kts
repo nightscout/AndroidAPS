@@ -42,6 +42,7 @@ kotlin {
                 // The history records. The entities, the DAO and the database class are common; each platform opens
                 // its own file (Android: DanaHistoryBindings, iOS: DanaHistoryIosBindings).
                 api(libs.androidx.room.runtime)
+                implementation(libs.androidx.sqlite.bundled)
 
                 implementation(libs.jetbrains.compose.runtime)
                 implementation(libs.jetbrains.compose.foundation)

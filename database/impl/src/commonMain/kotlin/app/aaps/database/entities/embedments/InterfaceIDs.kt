@@ -1,6 +1,6 @@
 package app.aaps.database.entities.embedments
 
-import androidx.room.Ignore
+import androidx.room3.Ignore
 
 data class InterfaceIDs @Ignore constructor(
     var nightscoutSystemId: String? = null,

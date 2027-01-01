@@ -1,8 +1,8 @@
 package app.aaps.database.di
 
 import android.content.Context
-import androidx.room.Room
-import androidx.room.RoomDatabase.Callback
+import androidx.room3.Room
+import androidx.room3.RoomDatabase.Callback
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.database.AppDatabase
@@ -29,7 +29,7 @@ open class AppDatabaseBuilder {
             .addCallback(object : Callback() {
                 // Driver mode delivers an SQLiteConnection (not a SupportSQLiteConnection), so the
                 // SupportSQLiteDatabase overload of onOpen never fires here — the connection overload must.
-                override fun onOpen(connection: SQLiteConnection) {
+                override suspend fun onOpen(connection: SQLiteConnection) {
                     super.onOpen(connection)
                     createCustomIndexes(connection)
                 }
@@ -50,7 +50,7 @@ open class AppDatabaseBuilder {
             .inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .setDriver(BundledSQLiteDriver())
             .addCallback(object : Callback() {
-                override fun onOpen(connection: SQLiteConnection) {
+                override suspend fun onOpen(connection: SQLiteConnection) {
                     super.onOpen(connection)
                     createCustomIndexes(connection)
                 }

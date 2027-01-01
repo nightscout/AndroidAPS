@@ -170,6 +170,7 @@ internal class PhoneAnswerWaitTest {
             EventData.ActionFillPreCheck(insulin = 0.3),
             EventData.ActionFillPresetPreCheck(button = 1),
             EventData.ActionProfileSwitchSendInitialData(timeStamp = 1L),
+            EventData.ActionProfileSwitchSendInitialData(timeStamp = 1L, use = EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU),
             EventData.ActionProfileSwitchPreCheck(timeShift = 0, percentage = 100, duration = 0),
             EventData.ActionWizardPreCheck(carbs = 30, percentage = 100),
             EventData.ActionQuickWizardPreCheck(guid = "guid"),
@@ -193,6 +194,8 @@ internal class PhoneAnswerWaitTest {
             EventData.ActionResendData(from = "test"),
             EventData.ActionPong(timeStamp = 1L, apiLevel = 34),
             EventData.TempTargetPresetRequest(timeStamp = 1L),
+            // The profile picker that is open asks by itself: no spinner and no error for the wearer
+            EventData.ActionProfileSwitchSendInitialData(timeStamp = 1L, use = EventData.ActionProfileSwitchSendInitialData.Use.REFRESH),
             EventData.SceneStateRequest(timeStamp = 1L),
             EventData.CancelBolus(timeStamp = 1L)
         )

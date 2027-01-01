@@ -140,7 +140,11 @@ class TempTargetPickerActivity : MenuListActivity() {
                 }
             }
         rxBus.send(EventWearToMobile(EventData.TempTargetPresetRequest(System.currentTimeMillis())))
-        lifecycleScope.launch {
+        // The status in memory is there for the first frame. The read of the store gives its answer a moment after
+        // the screen is drawn, and the line with the target then came in a blink after the title.
+        val inMemory = complicationDataRepository.ownStatus
+        if (inMemory != null) showStatus(inMemory)
+        else lifecycleScope.launch {
             val stored = complicationDataRepository.complicationData.first().statusData
             if (!statusFromPhone) showStatus(stored)
         }

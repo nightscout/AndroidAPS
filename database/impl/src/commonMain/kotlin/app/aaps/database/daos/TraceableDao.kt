@@ -1,7 +1,7 @@
 package app.aaps.database.daos
 
-import androidx.room.Insert
-import androidx.room.Update
+import androidx.room3.Insert
+import androidx.room3.Update
 import app.aaps.database.daos.workaround.TraceableDaoWorkaround
 import app.aaps.database.entities.interfaces.TraceableDBEntry
 import kotlin.time.Clock
