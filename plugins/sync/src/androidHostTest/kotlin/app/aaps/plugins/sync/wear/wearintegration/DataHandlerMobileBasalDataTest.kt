@@ -1,5 +1,6 @@
 package app.aaps.plugins.sync.wear.wearintegration
 
+import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.Loop
@@ -27,14 +28,18 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /**
  * [DataHandlerMobile.buildBasalData]: the basal the watch draws under its BG graph.
  *
- * The window is the graph's: 6 h back, 90 min ahead. The profile is the one valid at each time, a
- * temp still running goes on to its planned end, a cancelled one ends at now.
+ * The window is the graph's: 6 h back, 90 min ahead, walked in 1 min steps as the phone's own graph is.
+ * The profile is the one valid at each time, a temp starts and ends at its own times, and a temp still
+ * running goes on to its planned end.
  */
 class DataHandlerMobileBasalDataTest : TestBaseWithProfile() {
 
@@ -77,8 +82,14 @@ class DataHandlerMobileBasalDataTest : TestBaseWithProfile() {
         whenever(it.getBasal(any<Long>())).thenReturn(rate)
     }
 
-    private suspend fun givenProfile(profileAt: (Long) -> EffectiveProfile?) {
+    /**
+     * The profile valid at each time. The walk reads it at the start of the window and where an effective
+     * profile switch starts: [switchesAt] are those times.
+     */
+    private suspend fun givenProfile(vararg switchesAt: Long, profileAt: (Long) -> EffectiveProfile?) {
         whenever(profileFunction.getProfile(any<Long>())).thenAnswer { profileAt(it.getArgument<Long>(0)) }
+        val switches = switchesAt.map { at -> mock<EPS>().also { whenever(it.timestamp).thenReturn(at) } }
+        whenever(persistenceLayer.getEffectiveProfileSwitchesFromTimeToTime(any(), any(), any())).thenReturn(switches)
     }
 
     /** The temp basals of the window: [temps] as the phone would find them, running from their start to their end. */
@@ -103,7 +114,7 @@ class DataHandlerMobileBasalDataTest : TestBaseWithProfile() {
 
     @Test fun `the profile valid at each time counts, not the one of today`() = runTest {
         val switchAt = now - T.hours(2).msecs()
-        givenProfile { time -> if (time < switchAt) flatProfile(0.5) else flatProfile(1.0) }
+        givenProfile(switchAt) { time -> if (time < switchAt) flatProfile(0.5) else flatProfile(1.0) }
         givenTemps()
 
         val data = sut.buildBasalData(now)!!
@@ -112,6 +123,21 @@ class DataHandlerMobileBasalDataTest : TestBaseWithProfile() {
             EventData.TreatmentData.Basal(from, switchAt, 0.5),
             EventData.TreatmentData.Basal(switchAt, to, 1.0)
         ).inOrder()
+    }
+
+    // A read of the profile at a time that was not asked before is a database read, and the times of the
+    // walk are new with every send. So the profile is read where it can change, not at each step.
+    @Test fun `the profile is read once for the window and once more at each profile switch`() = runTest {
+        givenProfile { flatProfile(1.0) }
+        givenTemps()
+        clearInvocations(profileFunction)
+        sut.buildBasalData(now)
+        verify(profileFunction, times(1)).getProfile(any<Long>())
+
+        clearInvocations(profileFunction)
+        givenProfile(now - T.hours(2).msecs(), now - T.hours(1).msecs()) { flatProfile(1.0) }
+        sut.buildBasalData(now)
+        verify(profileFunction, times(3)).getProfile(any<Long>())
     }
 
     @Test fun `a temp still running goes on to its planned end, with the profile rate on both sides`() = runTest {
@@ -136,14 +162,41 @@ class DataHandlerMobileBasalDataTest : TestBaseWithProfile() {
         assertThat(data.temps).containsExactly(EventData.TreatmentData.TempBasal(start, 1.0, to, 0.0, 0.0))
     }
 
-    @Test fun `a temp cancelled a moment ago ends at now, not at the next 5 min step`() = runTest {
+    @Test fun `a temp cancelled a moment ago ends at its own end, not at a later step`() = runTest {
         givenProfile { flatProfile(1.0) }
         val start = now - T.mins(30).msecs()
         givenTemps(absoluteTemp(start, minutes = 28, rate = 2.0))
 
         val data = sut.buildBasalData(now)!!
 
-        assertThat(data.temps).containsExactly(EventData.TreatmentData.TempBasal(start, 1.0, now, 1.0, 2.0))
+        assertThat(data.temps).containsExactly(EventData.TreatmentData.TempBasal(start, 1.0, now - T.mins(2).msecs(), 1.0, 2.0))
+    }
+
+    // The loop often sets a zero temp again some minutes after the one before ended. On the phone's graph the
+    // profile basal shows between the two. A walk in 5 min steps lost that piece when no step fell on it.
+    @Test fun `a short piece of profile basal between two temps is kept`() = runTest {
+        givenProfile { flatProfile(1.0) }
+        val first = now - T.mins(60).msecs()
+        val second = now - T.mins(31).msecs()
+        givenTemps(absoluteTemp(first, minutes = 27, rate = 0.0), absoluteTemp(second, minutes = 20, rate = 0.0))
+
+        val data = sut.buildBasalData(now)!!
+
+        assertThat(data.temps).containsExactly(
+            EventData.TreatmentData.TempBasal(first, 1.0, now - T.mins(33).msecs(), 1.0, 0.0),
+            EventData.TreatmentData.TempBasal(second, 1.0, now - T.mins(11).msecs(), 1.0, 0.0)
+        ).inOrder()
+    }
+
+    @Test fun `a temp starts and ends at its own times inside a step`() = runTest {
+        givenProfile { flatProfile(1.0) }
+        val start = now - T.mins(10).msecs() + T.secs(20).msecs()
+        val duration = T.mins(4).msecs() + T.secs(15).msecs()
+        givenTemps(TB(timestamp = start, utcOffset = 0, type = TB.Type.NORMAL, isAbsolute = true, rate = 2.0, duration = duration))
+
+        val data = sut.buildBasalData(now)!!
+
+        assertThat(data.temps).containsExactly(EventData.TreatmentData.TempBasal(start, 1.0, start + duration, 1.0, 2.0))
     }
 
     @Test fun `one temp straight after another is two pieces with the riser between them`() = runTest {
@@ -181,7 +234,11 @@ class DataHandlerMobileBasalDataTest : TestBaseWithProfile() {
 
     @Test fun `a profile rate change after now is only in the list after now`() = runTest {
         val changeAt = now + T.mins(50).msecs()
-        givenProfile { time -> if (time < changeAt) flatProfile(1.0) else flatProfile(0.5) }
+        // One profile whose basal rate changes at a time of the day: no profile switch, so it is read once
+        val profile = mock<EffectiveProfile>().also {
+            whenever(it.getBasal(any<Long>())).thenAnswer { call -> if (call.getArgument<Long>(0) < changeAt) 1.0 else 0.5 }
+        }
+        givenProfile { profile }
         givenTemps()
         val data = sut.buildBasalData(now)!!
 
@@ -200,6 +257,31 @@ class DataHandlerMobileBasalDataTest : TestBaseWithProfile() {
 
         assertThat(data.until(now).temps).containsExactly(EventData.TreatmentData.TempBasal(start, 1.0, start + T.mins(30).msecs(), 1.0, 2.0))
         assertThat(data.after(now).temps).isEmpty()
+    }
+
+    // A temp that started after the last 5 min step is first seen at now. It starts at its own start, not at
+    // now: the lists up to now keep only what starts before now, and the code-based faces draw only those.
+    @Test fun `a temp that started a moment ago is in the list up to now`() = runTest {
+        givenProfile { flatProfile(1.0) }
+        val start = now - T.mins(2).msecs()
+        givenTemps(absoluteTemp(start, minutes = 30, rate = 0.0))
+        val data = sut.buildBasalData(now)!!
+
+        assertThat(data.until(now).temps).containsExactly(EventData.TreatmentData.TempBasal(start, 1.0, now, 0.0, 0.0))
+        assertThat(data.after(now).temps).containsExactly(EventData.TreatmentData.TempBasal(now, 0.0, start + T.mins(30).msecs(), 1.0, 0.0))
+    }
+
+    @Test fun `a temp that replaced another a moment ago starts at its own start`() = runTest {
+        givenProfile { flatProfile(1.0) }
+        val first = now - T.mins(30).msecs()
+        val second = now - T.mins(2).msecs()
+        givenTemps(absoluteTemp(first, minutes = 28, rate = 2.0), absoluteTemp(second, minutes = 30, rate = 0.5))
+        val data = sut.buildBasalData(now)!!
+
+        assertThat(data.until(now).temps).containsExactly(
+            EventData.TreatmentData.TempBasal(first, 1.0, second, 0.5, 2.0),
+            EventData.TreatmentData.TempBasal(second, 2.0, now, 0.5, 0.5)
+        ).inOrder()
     }
 
     @Test fun `without a profile there is no basal data`() = runTest {

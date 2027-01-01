@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.data.ui.MarkerSizeClasses
 import app.aaps.core.data.ui.MarkerTier
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.rx.weardata.basalsAfter
+import app.aaps.core.interfaces.rx.weardata.tempsAfter
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
 import app.aaps.wear.data.ComplicationData
@@ -217,6 +219,33 @@ internal fun basalSteps(basals: List<EventData.TreatmentData.Basal>, temps: List
 }
 
 /**
+ * How long the basal that the phone planned at its last send counts as delivered, while no newer
+ * data comes. The phone sends about each 5 minutes, so this is three sends.
+ */
+internal const val BASAL_PLAN_TRUSTED_MS = 15 * 60_000L
+
+/**
+ * True while the basal after the phone's send counts as delivered at [now]: the send is not older
+ * than [BASAL_PLAN_TRUSTED_MS]. The send time is the start of the basal after it. A phone that
+ * sends no such basal gives nothing to decide on.
+ */
+private fun EventData.TreatmentData.basalPlanIsFresh(now: Long): Boolean =
+    basalsAhead.minOfOrNull { it.startTime }?.let { sentAt -> now - sentAt <= BASAL_PLAN_TRUSTED_MS } ?: true
+
+/**
+ * The profile basal after the phone's send, as a graph draws it at [now]. That basal is what the
+ * phone planned then. With no newer data the loop can have changed it, so when the send is old
+ * only the part after [now] is left: the time from the send to [now] is a gap, not a rate that was
+ * delivered. After [now] the plan stays, as old predictions do.
+ */
+internal fun EventData.TreatmentData.basalsAheadAt(now: Long): List<EventData.TreatmentData.Basal> =
+    if (basalPlanIsFresh(now)) basalsAhead else basalsAhead.basalsAfter(now)
+
+/** The temp basals after the phone's send, as a graph draws them at [now]. The rule of [basalsAheadAt]. */
+internal fun EventData.TreatmentData.tempsAheadAt(now: Long): List<EventData.TreatmentData.TempBasal> =
+    if (basalPlanIsFresh(now)) tempsAhead else tempsAhead.tempsAfter(now)
+
+/**
  * Height of the basal band, as a share of the room between the bottom line and the low mark. The
  * highest rate in the window reaches this share, so the band stays under the low line.
  */
@@ -348,9 +377,9 @@ internal fun DrawScope.renderBgGraph(
     // readings and the markers, so it stays at the back and a very low reading is drawn over it.
     // The SMBs stand on the same bottom line, so the two are one strip of insulin.
     // The phone sends the basal up to now and the basal after now in two lists each. The steps of the two join
-    // at now where the rate is the same.
-    val basals = data.treatmentData.basals + data.treatmentData.basalsAhead
-    val temps = data.treatmentData.temps + data.treatmentData.tempsAhead
+    // at now where the rate is the same. When the data is old, the time from the send to now is a gap.
+    val basals = data.treatmentData.basals + data.treatmentData.basalsAheadAt(now)
+    val temps = data.treatmentData.temps + data.treatmentData.tempsAheadAt(now)
     val deliveredSteps = if (settings.showTempBasal) basalSteps(basals, temps, startTime, endTime) else emptyList()
     val profileSteps = if (settings.showBasal) basalSteps(basals, emptyList(), startTime, endTime) else emptyList()
     val maxRate = (deliveredSteps + profileSteps).maxOfOrNull { it.rate } ?: 0.0

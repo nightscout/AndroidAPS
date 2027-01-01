@@ -13,8 +13,8 @@ import org.mockito.kotlin.whenever
 /**
  * Tests for the pure top-level helper functions in BgGraphRenderer.kt:
  * [bgColor], [formatTtDuration], [ageColor], [smbSizeFactor], [bolusSizeFactor], [carbsSizeFactor],
- * [interpolatedSgvAt], [markerAnchorTime], [bgAxisTop], [basalBandTop], [basalSteps] and
- * [bgGraphSettings].
+ * [interpolatedSgvAt], [markerAnchorTime], [bgAxisTop], [basalBandTop], [basalSteps], [basalsAheadAt],
+ * [tempsAheadAt] and [bgGraphSettings].
  *
  * These are `internal`, so the test lives in the same package to reach them and the module's
  * own color constants ([BgLowColor], [BgHighColor], [BgInRangeColor]). They take only Long/String
@@ -427,6 +427,53 @@ internal class BgGraphRendererFunctionsTest {
     @Test fun basalStepsAreEmptyWithoutDataOrWithAnEmptyWindow() {
         assertThat(basalSteps(emptyList(), emptyList(), 0, hour)).isEmpty()
         assertThat(basalSteps(listOf(basal(0, hour, 1.0)), emptyList(), hour, hour)).isEmpty()
+    }
+
+    // --- basalsAheadAt / tempsAheadAt -----------------------------------------
+
+    /** What the phone sent at [sentAt]: the profile to 90 min after it, and a temp that runs over it for 30 min more. */
+    private fun sentAt(sentAt: Long) = EventData.TreatmentData(
+        arrayListOf(EventData.TreatmentData.TempBasal(sentAt - hour / 2, 1.0, sentAt, 2.5, 2.5)),
+        arrayListOf(basal(sentAt - 6 * hour, sentAt, 1.0)),
+        arrayListOf(), arrayListOf(),
+        basalsAhead = arrayListOf(basal(sentAt, sentAt + hour + hour / 2, 1.0)),
+        tempsAhead = arrayListOf(EventData.TreatmentData.TempBasal(sentAt, 2.5, sentAt + hour / 2, 1.0, 2.5))
+    )
+
+    @Test fun theBasalAfterTheSendIsDrawnWholeWhileTheDataIsFresh() {
+        val data = sentAt(10 * hour)
+
+        // The phone sends about each 5 minutes: some minutes after the send the plan still counts as delivered
+        for (now in listOf(10 * hour, 10 * hour + 5 * 60_000L, 10 * hour + BASAL_PLAN_TRUSTED_MS)) {
+            assertThat(data.basalsAheadAt(now)).isEqualTo(data.basalsAhead)
+            assertThat(data.tempsAheadAt(now)).isEqualTo(data.tempsAhead)
+        }
+    }
+
+    @Test fun withOldDataOnlyTheBasalAfterNowIsLeft() {
+        val sent = 10 * hour
+        val data = sentAt(sent)
+        val now = sent + 20 * 60_000L
+
+        // The time from the send to now is a gap: the loop can have changed the plan
+        assertThat(data.basalsAheadAt(now)).containsExactly(basal(now, sent + hour + hour / 2, 1.0))
+        // The temp ran already at now, so it has no riser there
+        assertThat(data.tempsAheadAt(now)).containsExactly(EventData.TreatmentData.TempBasal(now, 2.5, sent + hour / 2, 1.0, 2.5))
+    }
+
+    @Test fun withVeryOldDataNoBasalAfterTheSendIsLeft() {
+        val data = sentAt(10 * hour)
+        val now = 12 * hour
+
+        assertThat(data.basalsAheadAt(now)).isEmpty()
+        assertThat(data.tempsAheadAt(now)).isEmpty()
+    }
+
+    @Test fun aPhoneThatSendsNoBasalAfterNowGivesEmptyLists() {
+        val data = EventData.TreatmentData(arrayListOf(), arrayListOf(basal(0, hour, 1.0)), arrayListOf(), arrayListOf())
+
+        assertThat(data.basalsAheadAt(5 * hour)).isEmpty()
+        assertThat(data.tempsAheadAt(5 * hour)).isEmpty()
     }
 
     // --- bgGraphSettings -----------------------------------------------------

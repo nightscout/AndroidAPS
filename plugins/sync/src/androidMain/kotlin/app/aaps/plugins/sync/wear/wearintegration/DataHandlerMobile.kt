@@ -78,6 +78,10 @@ import app.aaps.core.interfaces.rx.weardata.OapsResultInfo
 import app.aaps.core.interfaces.rx.weardata.ProfileInfo
 import app.aaps.core.interfaces.rx.weardata.TargetRange
 import app.aaps.core.interfaces.rx.weardata.TempTargetInfo
+import app.aaps.core.interfaces.rx.weardata.basalsAfter
+import app.aaps.core.interfaces.rx.weardata.basalsBefore
+import app.aaps.core.interfaces.rx.weardata.tempsAfter
+import app.aaps.core.interfaces.rx.weardata.tempsBefore
 import app.aaps.core.interfaces.scenes.ActiveSceneSync
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
@@ -135,6 +139,7 @@ import java.util.Date
 import java.util.LinkedList
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -1632,26 +1637,22 @@ class DataHandlerMobile(
          * end. So nothing in them is after [now]. A temp that still runs ends at [now] with its own rate as the
          * rate after it: it has no riser there.
          */
-        fun until(now: Long) = BasalData(
-            ArrayList(basals.filter { it.startTime < now }.map { if (it.endTime > now) it.copy(endTime = now) else it }),
-            ArrayList(temps.filter { it.startTime < now }.map { if (it.endTime > now) it.copy(endTime = now, endBasal = it.amount) else it })
-        )
+        fun until(now: Long) = BasalData(ArrayList(basals.basalsBefore(now)), ArrayList(temps.tempsBefore(now)))
 
         /** The part after [now], for `TreatmentData.basalsAhead` and `tempsAhead`. Only the basal band reads it. */
-        fun after(now: Long) = BasalData(
-            ArrayList(basals.filter { it.endTime > now }.map { if (it.startTime < now) it.copy(startTime = now) else it }),
-            ArrayList(temps.filter { it.endTime > now }.map { if (it.startTime < now) it.copy(startTime = now, startBasal = it.amount) else it })
-        )
+        fun after(now: Long) = BasalData(ArrayList(basals.basalsAfter(now)), ArrayList(temps.tempsAfter(now)))
     }
 
     /**
      * The basal for the watch graph, [WEAR_GRAPH_HOURS] back and [WEAR_BASAL_FUTURE_MINUTES] ahead of
-     * [now], walked in 5 min steps and at [now] itself. A `Basal` is one flat piece of the profile, the
-     * profile valid at that time, so a profile switch inside the window shows. A `TempBasal` is one
-     * flat piece of a temp basal in absolute units, with the rates before and after it for the
-     * risers of the code-based faces. A temp still running at [now] goes on to its planned end, a
-     * cancelled one ends at [now], and the profile reaches the end of the window: the band on the
-     * watch then runs out under the predictions as it does on the phone. Null without a profile.
+     * [now], walked in 1 min steps as the phone's own graph is. A short piece between two temps is then
+     * on the watch too: with 5 min steps it was lost when no step fell on it. A `Basal` is one flat piece
+     * of the profile, the profile valid at that time, so a profile switch inside the window shows. A
+     * `TempBasal` is one flat piece of a temp basal in absolute units, with the rates before and after it
+     * for the risers of the code-based faces. A temp starts and ends at its own times, not at the step
+     * that first sees the change. A temp still running at [now] goes on to its planned end, and the
+     * profile reaches the end of the window: the band on the watch then runs out under the predictions
+     * as it does on the phone. Null without a profile.
      *
      * After [now] the profile is the one that runs at [now], as on the phone's graph: a temporary profile
      * switch that ends inside the window is drawn on to the end of it.
@@ -1659,9 +1660,15 @@ class DataHandlerMobile(
     internal suspend fun buildBasalData(now: Long): BasalData? {
         val from = now - T.hours(WEAR_GRAPH_HOURS).msecs()
         val to = now + T.mins(WEAR_BASAL_FUTURE_MINUTES).msecs()
-        val step = T.mins(5).msecs()
+        val step = T.mins(1).msecs()
         // One read for the whole window; the one running at now is in it with its planned end
         val tempBasals = processedTbrEbData.getTempBasalsIncludingConvertedExtended(from, now)
+        // The profile changes only where an effective profile switch starts. So it is read at the start of
+        // the window and at each of those times, not at each step: a read per step is a database read
+        // each time, because the times of this walk are new with every send.
+        val profileChanges = persistenceLayer.getEffectiveProfileSwitchesFromTimeToTime(from, to, true).map { it.timestamp }.filter { it > from }.sorted()
+        var nextProfileChange = 0
+        var profile = profileFunction.getProfile(from) ?: return null
         val basals = arrayListOf<EventData.TreatmentData.Basal>()
         val temps = arrayListOf<EventData.TreatmentData.TempBasal>()
         var segmentStart = from
@@ -1671,8 +1678,18 @@ class DataHandlerMobile(
         var tempBefore = 0.0
         var tempRate = 0.0
         var time = from
+        // The step before [time]. A change first seen at [time] came after it.
+        var previous = from
+
+        // The start of a temp first seen at this step: its own start, not the step's time. A temp that
+        // started a moment ago is first seen at now. With the step's time it would start at now, and the
+        // lists that end at now would not have it.
+        fun startOf(tb: TB) = max(tb.timestamp, previous)
         while (time < to) {
-            val profile = profileFunction.getProfile(time) ?: return null
+            while (nextProfileChange < profileChanges.size && profileChanges[nextProfileChange] <= time) {
+                profile = profileFunction.getProfile(time) ?: return null
+                nextProfileChange++
+            }
             val profileRate = profile.getBasal(time)
             if (segmentRate.isNaN()) segmentRate = profileRate
             if (profileRate != segmentRate) {
@@ -1685,27 +1702,31 @@ class DataHandlerMobile(
             when {
                 temp == null && running == null -> Unit
                 temp != null && running == null -> {
-                    temps.add(EventData.TreatmentData.TempBasal(tempStart, tempBefore, time, profileRate, tempRate))
+                    // The temp's own end, inside the step that saw it end
+                    temps.add(EventData.TreatmentData.TempBasal(tempStart, tempBefore, temp.end.coerceIn(previous, time), profileRate, tempRate))
                     temp = null
                 }
 
                 temp == null && running != null -> {
                     temp = running
-                    tempStart = time
+                    tempStart = startOf(running)
                     tempBefore = profileRate
                     tempRate = runningRate!!
                 }
 
                 else                            -> if (runningRate != tempRate) {
-                    // One temp follows another, or a percent temp crosses a profile basal change
-                    temps.add(EventData.TreatmentData.TempBasal(tempStart, tempBefore, time, runningRate!!, tempRate))
+                    // One temp follows another: the change is at the start of the new one. Or a percent
+                    // temp crosses a profile basal change: the change is at this step.
+                    val changeAt = if (running!!.timestamp != temp?.timestamp) startOf(running) else time
+                    temps.add(EventData.TreatmentData.TempBasal(tempStart, tempBefore, changeAt, runningRate!!, tempRate))
                     temp = running
-                    tempStart = time
+                    tempStart = changeAt
                     tempBefore = tempRate
                     tempRate = runningRate
                 }
             }
-            // The walk visits now itself, so a temp cancelled a moment ago ends at now and not up to 5 min later
+            previous = time
+            // The walk visits now itself: the split into the lists up to now and after now is there
             val next = time + step
             time = if (time < now && next > now) now else next
         }
