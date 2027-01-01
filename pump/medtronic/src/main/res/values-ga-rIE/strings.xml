@@ -3,9 +3,19 @@
     <!-- Medtronic (MDT) - Base -->
     <!-- MDT Configuration -->
     <!-- Pump type entries -->
+    <string name="medtronic_pump_type_512">512</string>
+    <string name="medtronic_pump_type_712">712</string>
+    <string name="medtronic_pump_type_515">515</string>
+    <string name="medtronic_pump_type_715">715</string>
+    <string name="medtronic_pump_type_522">522</string>
+    <string name="medtronic_pump_type_722">722</string>
     <!-- Bolus delay entries -->
+    <string name="medtronic_bolus_delay_5s">5 s</string>
+    <string name="medtronic_bolus_delay_10s">10 s</string>
+    <string name="medtronic_bolus_delay_15s">15 s</string>
     <!-- MDT Fragment -->
     <!-- MDT Errors -->
+    <string name="medtronic_error_pump_24h_time_change_requested">Iarradh athrú ama níos mó ná 24 h.</string>
     <!-- MDT History -->
     <!--    <string name="medtronic_history_group_basal">Basals</string>-->
     <!--    <string name="medtronic_history_group_configuration">Configurations</string>-->
@@ -16,6 +26,7 @@
     <!-- <string name="medtronic_cmd_profile_not_set">Remote Basal profile setting is not supported. Please modify Basal profile on your pump manually.</string> -->
     <string name="medtronic_pump_connected_now" comment="Displayed when pump was connected less than a minute ago">Anois</string>
     <string name="ago" comment="Time suffix, e.g. '5 min ago'">ó shin</string>
-    <string name="medtronic_notification_check_time_date">Is nuashonrú gá clog Caidéil</string>
+    <string name="medtronic_notification_check_time_date">Is gá clog an phumpa a nuashonrú</string>
     <!-- combo_notification_check_time_date -->
+    <string name="set_neutral_temps_summary">Má tá sé seo cumasaithe, cuirfear ráta boinn sealadach ar ceal roimh dheireadh gach uaire. Is féidir leis an modh seo cabhrú le cosc a chur ar roinnt pumpaí bíp a dhéanamh nó creathadh ag tús gach uaire.</string>
 </resources>
