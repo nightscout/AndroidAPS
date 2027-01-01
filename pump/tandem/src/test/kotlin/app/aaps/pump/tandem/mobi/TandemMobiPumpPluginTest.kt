@@ -503,12 +503,12 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
     // ----- profile -----
 
     @Test
-    fun `a profile counts as set while the driver is not ready`() {
+    fun `a profile counts as set while the driver is not ready`() = runBlocking<Unit> {
         assertThat(plugin.isThisProfileSet(mock(PumpProfile::class.java))).isTrue()
     }
 
     @Test
-    fun `a profile is not set when the pump basal is not known`() {
+    fun `a profile is not set when the pump basal is not known`() = runBlocking<Unit> {
         firstStatusRead()
         pumpStatus.basalsByHour = null
         assertThat(plugin.isThisProfileSet(mock(PumpProfile::class.java))).isFalse()

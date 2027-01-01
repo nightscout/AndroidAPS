@@ -1051,7 +1051,7 @@ class TandemMobiPumpPlugin(
     var runTestOnce: Boolean = true
 
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
 
         aapsLogger.debug(TAG, "isThisProfileSet")
 

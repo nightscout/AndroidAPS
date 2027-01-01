@@ -13,6 +13,7 @@ import androidx.annotation.RequiresPermission
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
@@ -69,7 +70,8 @@ class TandemMobiConnectionWizardViewModel(
     private val pumpSync: PumpSync,
     private val pumpX2L: PumpX2L,
     private val tandemPumpRemoval: TandemPumpRemoval,
-    private val context: Context
+    private val context: Context,
+    @ApplicationScope private val appScope: CoroutineScope
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TandemMobiWizardState())
@@ -436,6 +438,7 @@ class TandemMobiConnectionWizardViewModel(
             pumpStatus = tandemPumpStatus,
             pumpSync = pumpSync,
             pumpX2L = pumpX2L,
+            appScope = appScope,
         ).also { manager ->
             setPairingManager(manager)
             // Note: Pairing data already cleared by handleExistingPumpRemoval if needed

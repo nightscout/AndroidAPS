@@ -1,8 +1,6 @@
 package app.aaps.pump.tandem.common.comm.maint
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
@@ -36,6 +34,9 @@ import com.jwoglom.pumpx2.util.timber.LConfigurator
 import java.util.*
 import app.aaps.pump.tandem.common.events.EventTandemPairingStatus
 import com.jwoglom.pumpx2.pump.messages.builders.JpakeAuthBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * This is low-level driver that does pairing with pump
@@ -51,6 +52,7 @@ class TandemPairingManager(
     var pumpStatus: TandemPumpStatus,
     var pumpSync: PumpSync,
     var pumpX2L: PumpX2L,
+    private val appScope: CoroutineScope,
 ) : TandemPump(context, Optional.of(btAddress)) {
 
     @Suppress("PropertyName")
@@ -157,12 +159,14 @@ class TandemPairingManager(
 
             // Hop off the BLE callback thread before tearing down the central
             // (stop() closes the BluetoothCentralManager currently dispatching us).
-            Handler(Looper.getMainLooper()).post {
+            // In the application scope, so the pairing also ends when the wizard is closed.
+            appScope.launch(Dispatchers.Main) {
                 stopBluetoothHandler()
 
-                preferences.put(TandemIntPreferenceKey.PumpPairStatus, 100)
-
+                // Before the status 100: the plugin connects when it sees that status, and the new pump must not be
+                // registered before AAPS has forgotten the old one.
                 pumpSync.connectNewPump()
+                preferences.put(TandemIntPreferenceKey.PumpPairStatus, 100)
                 finalPairingStatus()
 
                 val pumpName = preferences.get(TandemStringPreferenceKey.PumpName)

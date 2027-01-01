@@ -961,7 +961,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
     // ----- profile -----
 
     @Test
-    fun `a profile with the same basal as the pump is set, another one is not`() {
+    fun `a profile with the same basal as the pump is set, another one is not`() = runBlocking<Unit> {
         firstStatusRead()
         val profile = mock(PumpProfile::class.java)
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.0)))

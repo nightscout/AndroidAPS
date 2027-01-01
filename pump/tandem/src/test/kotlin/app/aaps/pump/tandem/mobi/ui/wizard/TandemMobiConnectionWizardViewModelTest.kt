@@ -27,6 +27,7 @@ import app.aaps.pump.tandem.common.util.PumpX2L
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -108,7 +109,8 @@ class TandemMobiConnectionWizardViewModelTest {
             pumpSync = pumpSync,
             pumpX2L = pumpX2L,
             tandemPumpRemoval = tandemPumpRemoval,
-            context = context
+            context = context,
+            appScope = CoroutineScope(testDispatcher)
         )
     }
 
