@@ -40,7 +40,7 @@ import org.mockito.kotlin.whenever
 
 /**
  * Unit test for [DanaHistoryViewModel]. The init block runs synchronously in the constructor
- * (it builds the available-type list from the active pump's [PumpType], subscribes to the
+ * (it builds the available-type list from the active pump's model, subscribes to the
  * sync-status rx stream and starts the first record load), so every collaborator it touches must
  * be stubbed. The pump is set to DANA_R (neither Korean nor RS) so the full non-Korean type list
  * is produced. Only deterministic synchronous outcomes are asserted; record loading and

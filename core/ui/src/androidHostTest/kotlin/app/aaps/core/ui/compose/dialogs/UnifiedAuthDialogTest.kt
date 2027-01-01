@@ -2,6 +2,7 @@ package app.aaps.core.ui.compose.dialogs
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -60,6 +61,12 @@ class UnifiedAuthDialogTest {
                 UnifiedAuthDialog(methods = methods, checkPassword = checkPassword, onResult = onResult)
             }
         }
+    }
+
+    @Test
+    fun theFieldHasTheCursor_whenTheDialogOpens() {
+        show {}
+        compose.onNode(hasSetTextAction()).assertIsFocused()
     }
 
     @Test

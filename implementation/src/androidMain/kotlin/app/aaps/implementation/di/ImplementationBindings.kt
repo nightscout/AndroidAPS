@@ -1,7 +1,5 @@
 package app.aaps.implementation.di
 
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
 import android.content.Context
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -65,12 +63,4 @@ object ImplementationBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun bleCentral(context: Context, aapsLogger: AAPSLogger): BleCentral = AndroidBleCentral(context, aapsLogger)
-
-    /**
-     * The phone's Bluetooth adapter, null on a phone without Bluetooth. For the drivers that use it directly
-     * rather than through [BleCentral].
-     */
-    @Provides
-    fun bluetoothAdapter(context: Context): BluetoothAdapter? =
-        (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager?)?.adapter
 }

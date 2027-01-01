@@ -1,13 +1,17 @@
 package app.aaps.pump.omnipod.dash.emulator
 
+import android.os.SystemClock
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpEnactResult
+import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
+import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
@@ -21,10 +25,17 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.DeliveryStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
+import app.aaps.pump.omnipod.common.bledriver.pod.state.CommandSendingNotConfirmed
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManagerImpl
+import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
+import app.aaps.pump.omnipod.common.history.data.BolusRecord
+import app.aaps.pump.omnipod.common.history.data.HistoryRecord
+import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import app.aaps.pump.omnipod.dash.driver.OmnipodDashManagerImpl
@@ -36,6 +47,8 @@ import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.shared.tests.TestBase
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -45,7 +58,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mock
+import org.mockito.Mockito.RETURNS_SELF
+import org.mockito.Mockito.RETURNS_SMART_NULLS
+import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -128,8 +145,15 @@ class DashManagerEmulatorTest : TestBase() {
         manager.wait = { waitByTestClock(it) }
     }
 
+    /**
+     * The pod side of a link that is up holds three threads until the link ends. The threads are shared by all tests of
+     * the process, so some twenty pods left connected take them all, and the next connect then waits for ever.
+     */
     @AfterEach
-    fun tearDown() = stopClock()
+    fun tearDown() {
+        pod.breakLink()
+        stopClock()
+    }
 
     private fun stopClock() {
         ticking = false
@@ -281,6 +305,157 @@ class DashManagerEmulatorTest : TestBase() {
         assertThat(records).hasSize(1)
     }
 
+    /** The pod does not say when it stopped, so the record starts when AAPS sees the fault, and never before. */
+    @Test
+    fun `the no delivery record of a pod that reset starts when AAPS sees the fault`() = runBlocking<Unit> {
+        activate()
+        stopClock()
+        val records = mutableListOf<Long>()
+        val sync = pumpSyncThatKeepsTheRecord(records)
+        assertThat(emulator.resetWithFault()).isTrue()
+        clockMs.addAndGet(MINUTES_WITHOUT_CONTACT * MINUTE_MS)
+        restartDriverWithLastAnswer(minutesAgo = MINUTES_WITHOUT_CONTACT + 5)
+        val plugin = plugin(sync)
+
+        val before = System.currentTimeMillis()
+        plugin.getPumpStatus("test")
+        val after = System.currentTimeMillis()
+
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(podState.alarmType?.value).isEqualTo(0x10.toByte())
+        assertThat(records).hasSize(1)
+        assertThat(records.single()).isIn(Range.closed(before, after))
+        plugin.getPumpStatus("test")
+        assertThat(records).hasSize(1)
+
+        manager.deactivatePod().runToEnd()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+        assertThat(podState.podStatus).isEqualTo(PodStatus.DEACTIVATED)
+    }
+
+    /** The answer to the bolus is lost, the pod gives a part of it, and then it resets. */
+    @Test
+    fun `a bolus with a lost answer is counted when the pod resets after it`() = resetDuringABolus(answerLost = true)
+
+    /**
+     * 0 pulses left is what a real Dash pod reported after a reset. The driver always read that as "all given", so this test
+     * keeps that right. The test with 0x7ff pulses left needs the check of the reset.
+     */
+    @Test
+    fun `a confirmed bolus is counted when the pod resets during it`() = resetDuringABolus(answerLost = false)
+
+    /** UNVERIFIED for a Dash pod: 0x7ff pulses left is described for an Omnipod 5 pod only. */
+    @Test
+    fun `a confirmed bolus is counted when the pod resets during it and reports 7ff pulses left`() =
+        resetDuringABolus(answerLost = false, bolusPulsesLeft = 0x7ff)
+
+    @Test
+    fun `a bolus with a lost answer is counted when the pod resets after it and reports 7ff pulses left`() =
+        resetDuringABolus(answerLost = true, bolusPulsesLeft = 0x7ff)
+
+    /**
+     * The pod reset before the bolus, and AAPS does not know it yet. The answer to the bolus is the fault. The bolus has the
+     * number 0, which is also the number that a pod reports after a reset, so it looks as taken.
+     */
+    @Test
+    fun `a bolus that a pod refuses after its reset is not counted`() = withRunningElapsedTime {
+        activate()
+        stopClock()
+        val counted = mutableListOf<Double>()
+        val plugin = plugin(pumpSyncThatKeepsTheBolus(counted), historyWithTheBolus())
+        // The last programming command gets another number than 0, or the driver reads the status before a bolus with number 0.
+        manager.playBeep(BeepType.LONG_SINGLE_BEEP).runToEnd()
+        assertThat(podState.sequenceNumberOfLastProgrammingCommand?.toInt()).isNotEqualTo(0)
+        repeat(SEQUENCE_NUMBERS) {
+            if ((podState.messageSequenceNumber.toInt() and 0x0f) != 0) readStatus()
+        }
+        assertThat(podState.messageSequenceNumber.toInt() and 0x0f).isEqualTo(0)
+        assertThat(emulator.resetWithFault()).isTrue()
+
+        plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = BOLUS_UNITS })
+
+        assertThat(emulator.state.deliveredBoluses).isEmpty()
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertThat(counted).containsExactly(BOLUS_UNITS, 0.0).inOrder()
+        assertThat(podState.activeCommand).isNull()
+        assertThat(podState.lastBolus).isNull()
+    }
+
+    /**
+     * A bolus as the plugin sends it, without the wait of the plugin for its end. AAPS counts no less than the pod gave, and
+     * the bolus does not wait for an answer any more.
+     */
+    private fun resetDuringABolus(answerLost: Boolean, bolusPulsesLeft: Int = 0) = withRunningElapsedTime {
+        activate()
+        stopClock()
+        // The plugin writes the whole amount when it sends the bolus. The last amount counts.
+        val counted = mutableListOf(BOLUS_UNITS)
+        val plugin = plugin(pumpSyncThatKeepsTheBolus(counted), historyWithTheBolus())
+        if ((podState.messageSequenceNumber.toInt() and 0x0f) == 0) readStatus()
+
+        if (answerLost) assertThat(pod.loseAnswer(EmulatedCommand.BOLUS_START)).isTrue()
+        val command = podState.createActiveCommand(HISTORY_ID, requestedBolus = BOLUS_UNITS)
+        assertThat(command.sequence.toInt() and 0x0f).isNotEqualTo(0)
+        // Without the break the driver waits 25 seconds for the lost answer. The number of the next message moves when the whole
+        // command is sent. A break that comes before the driver waits makes the test slow, and the result stays the same.
+        val linkBreaker = thread(start = answerLost, name = "pod breaks the link") {
+            val end = System.currentTimeMillis() + REAL_MS_LIMIT
+            while (podState.messageSequenceNumber == command.sequence && System.currentTimeMillis() < end) Thread.sleep(TICK_SLEEP_MS)
+            Thread.sleep(MS_UNTIL_THE_DRIVER_WAITS)
+            pod.breakLink()
+        }
+        try {
+            manager.bolus(BOLUS_UNITS, confirmationBeeps = false, completionBeeps = false).collect()
+        } catch (e: Exception) {
+            if (!answerLost) throw e
+        }
+        linkBreaker.join()
+        if (answerLost) {
+            assertThat(podState.getCommandConfirmationFromState()).isEqualTo(CommandSendingNotConfirmed)
+        } else {
+            plugin.handleCommandConfirmation(checkNotNull(podState.updateActiveCommand()))
+            assertThat(podState.lastBolus?.deliveryComplete).isFalse()
+        }
+        clockMs.addAndGet(SECONDS_OF_BOLUS * 1_000)
+        assertThat(emulator.resetWithFault(bolusPulsesLeft = bolusPulsesLeft)).isTrue()
+
+        plugin.getPumpStatus("test")
+
+        val given = emulator.state.deliveredBoluses.single()
+        assertThat(given).isGreaterThan(0.0)
+        assertThat(podState.podStatus).isEqualTo(PodStatus.ALARM)
+        assertWithMessage("the amounts AAPS got, the pod gave $given U: $counted").that(counted.last()).isAtLeast(given - 0.001)
+        assertWithMessage("the command that waits").that(podState.activeCommand).isNull()
+        assertWithMessage("the bolus still runs").that(podState.lastBolus?.deliveryComplete).isNotEqualTo(false)
+    }
+
+    private suspend fun pumpSyncThatKeepsTheBolus(amounts: MutableList<Double>): PumpSync = pumpSyncThatKeepsTheRecord(mutableListOf()).also { sync ->
+        whenever(sync.syncBolusWithPumpId(any(), any(), anyOrNull(), any(), any(), any())).thenAnswer { amounts.add(it.getArgument<PumpInsulin>(1).cU) }
+    }
+
+    /** A history with one entry: a bolus of [BOLUS_UNITS]. */
+    private suspend fun historyWithTheBolus(): DashHistory = mock<DashHistory>().also { history ->
+        whenever(history.createRecord(any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(HISTORY_ID)
+        whenever(history.getById(HISTORY_ID)).thenReturn(
+            HistoryRecord(
+                id = HISTORY_ID, createdAt = 1_000L, date = 1_000L, commandType = OmnipodCommandType.SET_BOLUS, initialResult = InitialResult.SENT,
+                record = BolusRecord(BOLUS_UNITS, BolusType.DEFAULT), totalAmountDelivered = null, resolvedResult = null, resolvedAt = null
+            )
+        )
+    }
+
+    /**
+     * The driver tells an answer from before a command from one after it by the elapsed time of the phone, which is always
+     * 0 on the JVM. The stub works on one thread only, so the operations of the manager run on the thread of the test.
+     */
+    private fun withRunningElapsedTime(test: suspend () -> Unit) {
+        manager.dispatcher = Dispatchers.Unconfined
+        mockStatic(SystemClock::class.java).use { clock ->
+            clock.`when`<Long> { SystemClock.elapsedRealtime() }.thenAnswer { System.nanoTime() / 1_000_000 }
+            runBlocking { test() }
+        }
+    }
+
     /** An app start with a pod state whose last answer is [minutesAgo] minutes old. */
     private fun restartDriverWithLastAnswer(minutesAgo: Long) {
         bleManager.disconnect(true)
@@ -303,19 +478,20 @@ class DashManagerEmulatorTest : TestBase() {
             .thenAnswer { records.add(it.getArgument(0)) }
     }
 
-    private fun plugin(pumpSync: PumpSync) = OmnipodDashPumpPlugin(
+    private fun plugin(pumpSync: PumpSync, history: DashHistory = mock()) = OmnipodDashPumpPlugin(
         aapsLogger = aapsLogger,
-        rh = mock<ResourceHelper>(),
+        // Answers "" for a text, where a plain mock answers null.
+        rh = mock<ResourceHelper>(defaultAnswer = RETURNS_SMART_NULLS),
         preferences = preferences,
         commandQueue = mock<CommandQueue>(),
         omnipodManager = manager,
         podStateManager = podState,
-        history = mock<DashHistory>(),
+        history = history,
         pumpSync = pumpSync,
         rxBus = rxBus,
         omnipodAlerts = mock<OmnipodAlerts>(),
         notificationManager = mock<NotificationManager>(),
-        pumpEnactResultProvider = { mock<PumpEnactResult>() },
+        pumpEnactResultProvider = { mock<PumpEnactResult>(defaultAnswer = RETURNS_SELF) },
         bolusProgressData = mock<BolusProgressData>(),
         historyRecordDao = mock<HistoryRecordDao>(),
         protectionCheck = mock<ProtectionCheck>(),
@@ -354,6 +530,18 @@ class DashManagerEmulatorTest : TestBase() {
 
         const val MINUTE_MS = 60_000L
         const val MINUTES_WITHOUT_CONTACT = 45L
+        const val HISTORY_ID = 7L
+
+        /** The pod gives 4 bits of a sequence number. */
+        const val SEQUENCE_NUMBERS = 16
+        const val BOLUS_UNITS = 2.0
+
+        /** The pod resets this long after the bolus started: it gave a part of it. */
+        const val SECONDS_OF_BOLUS = 20L
+
+        /** Real time. The driver sends a command in a few milliseconds. */
+        const val REAL_MS_LIMIT = 10_000L
+        const val MS_UNTIL_THE_DRIVER_WAITS = 200L
 
         /** How far the test clock moves in each step, and how long a step takes: about 500 times faster than real. */
         const val TICK_MS = 2_500L

@@ -3,9 +3,9 @@ package app.aaps.pump.common
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.pump.defs.PumpModel
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.PluginConstraints
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -105,7 +105,7 @@ abstract class PumpPluginAbstract protected constructor(
     protected var isRefresh = false
     protected val statusRefreshMap: MutableMap<PumpDataRefreshType?, Long?> = mutableMapOf()
 
-    var pumpType: PumpModel = PumpType.GENERIC_AAPS
+    var pumpType: PumpModel = GenericPump
         set(value) {
             field = value
             pumpDescription.fillFor(value)

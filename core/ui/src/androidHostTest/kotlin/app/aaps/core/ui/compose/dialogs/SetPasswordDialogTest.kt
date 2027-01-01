@@ -53,6 +53,12 @@ class SetPasswordDialogTest {
     }
 
     @Test
+    fun theFirstFieldHasTheCursor_whenTheDialogOpens() {
+        show()
+        compose.onAllNodes(hasSetTextAction())[0].assertIsFocused()
+    }
+
+    @Test
     fun theSamePasswordTwice_isConfirmed() {
         var confirmed: String? = null
         show(onConfirm = { confirmed = it })

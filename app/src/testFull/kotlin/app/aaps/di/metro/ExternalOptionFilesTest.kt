@@ -1,6 +1,8 @@
 package app.aaps.di.metro
 
+import app.aaps.core.interfaces.configuration.ExternalOptions
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
 
 /** The switch files of the app and its drivers. Each driver defines its own, so only the graph has them all. */
@@ -25,6 +27,14 @@ class ExternalOptionFilesTest {
     @Test
     fun `every switch has a file of its own`() {
         assertThat(options.map { it.filename }).containsNoDuplicates()
+    }
+
+    /** The switch for an emulator belongs to its driver, so that a new driver changes no shared list. */
+    @Test
+    fun `the shared list has no switch for an emulator`() {
+        val emulators = ExternalOptions.entries.filter { it.isPumpEmulator || it.filename.startsWith("emulate_") }
+
+        assertWithMessage("Define it in the module of the driver, as EquilOptions (rule D13 in _docs/PUMP_DRIVER_ACCEPTANCE.md)").that(emulators).isEmpty()
     }
 
     /** With an emulated pump the queue does not ask for Bluetooth. An emulated sensor must not count: its pump can be a real one. */

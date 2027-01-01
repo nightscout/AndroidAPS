@@ -3,7 +3,7 @@ package app.aaps.plugins.sync.xdrip.extensions
 import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -42,7 +42,7 @@ class CarbsExtensionTest : TestBase() {
 
     @Test
     fun includesDurationAndIdsWhenPresent() {
-        val ids = IDs(pumpId = 3L, pumpType = PumpType.USER.id, pumpSerial = "S", nightscoutId = "N")
+        val ids = IDs(pumpId = 3L, pumpType = PumpModelId.USER, pumpSerial = "S", nightscoutId = "N")
         val json = carbs(20.0, duration = 3_600_000L, ids = ids).toJson(isAdd = true, dateUtil = dateUtil)
         assertThat(json.getLong("duration")).isEqualTo(3_600_000L)
         assertThat(json.getLong("pumpId")).isEqualTo(3L)

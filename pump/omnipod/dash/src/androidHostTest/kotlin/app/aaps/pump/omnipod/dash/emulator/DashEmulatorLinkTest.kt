@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -86,6 +87,15 @@ class DashEmulatorLinkTest {
             DashCentralConnectionFactory(central, aapsLogger, config, podState),
             CentralBleDeviceManager(central, aapsLogger, scanDuration = SCAN_DURATION)
         )
+    }
+
+    /**
+     * The pod side of a link that is up holds three threads until the link ends. The threads are shared by all tests of
+     * the process, so some twenty pods left connected take them all, and the next connect then waits for ever.
+     */
+    @AfterEach
+    fun endTheLink() {
+        pod.breakLink()
     }
 
     @Test

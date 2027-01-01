@@ -259,10 +259,8 @@ interface Pump : LogSourceOwner {
      * The one place to ask, because the driver knows its exceptions. By default it reads [pumpDescription],
      * so a step the driver read from the pump wins over the constant [PumpModel]: a Dana RS can be set to
      * 0.1 U while its model says 0.05 U, and a 1.55 U bolus was then refused (#946). Only a pump model
-     * whose step depends on the amount answers from its own table. Today only
-     * ACCU_CHEK_INSIGHT_VIRTUAL has one, and no pump in use has that type: the Insight driver uses
-     * ACCU_CHEK_INSIGHT, and the virtual pump cannot select it. The branch stays so that such a pump type
-     * works without more code. A driver with other exceptions overrides this.
+     * whose step depends on the amount answers from its own table. No pump has one today. The branch stays
+     * so that such a pump works without more code. A driver with other exceptions overrides this.
      *
      * Outside a driver, ask `ActivePlugin.activePump`: it takes and returns insulin units. Ask the driver
      * itself (`ActivePlugin.activePumpInternal`) only for an amount in pump units.
