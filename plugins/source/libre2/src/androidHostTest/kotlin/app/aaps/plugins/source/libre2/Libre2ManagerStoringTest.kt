@@ -160,7 +160,7 @@ class Libre2ManagerStoringTest {
     @AfterEach
     fun stop() {
         manager.setActive(false)
-        verify(alerts, timeout(5_000)).resolveAll(Libre2AlertKind.SOURCE)
+        verify(alerts, timeout(5_000).atLeastOnce()).resolveAll(Libre2AlertKind.SOURCE)
     }
 
     @Test

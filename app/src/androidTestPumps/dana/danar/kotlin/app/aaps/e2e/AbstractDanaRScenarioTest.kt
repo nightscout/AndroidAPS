@@ -155,7 +155,8 @@ abstract class AbstractDanaRScenarioTest : AbstractPumpScenarioTest() {
         val at = (System.currentTimeMillis() - HISTORY_AGE_MS) / MINUTE_MS * MINUTE_MS
         val history = emulator.state.reviewHistoryStore
         fun seed(type: Byte, minute: Int, value: Int, subCode: Int) = history.addEvent(type.toInt(), at + minute * MINUTE_MS, value, subCode)
-        seed(RecordTypes.RECORD_TYPE_BOLUS, 0, BOLUS_HUNDREDTHS, if (korean) KOREAN_BOLUS else STANDARD_BOLUS)
+        // Each record has a minute of its own, because the Dana history keeps one record per time. AAPS stores a daily total at
+        // the start of its day. At 02:00 that is minute 0, and the total took the place of a bolus there (CircleCI 43577).
         seed(RecordTypes.RECORD_TYPE_DAILY, 0, DAILY_BASAL_HUNDREDTHS, DAILY_BOLUS_HUNDREDTHS)
         seed(RecordTypes.RECORD_TYPE_GLUCOSE, 1, GLUCOSE, 0)
         ALARMS.keys.forEachIndexed { minute, letter -> seed(RecordTypes.RECORD_TYPE_ALARM, minute + 2, 0, letter.code) }
@@ -165,6 +166,7 @@ abstract class AbstractDanaRScenarioTest : AbstractPumpScenarioTest() {
         seed(RecordTypes.RECORD_TYPE_SUSPEND, 10, 0, SUSPEND_ON)
         seed(RecordTypes.RECORD_TYPE_SUSPEND, 11, 0, 0)
         seed(RecordTypes.RECORD_TYPE_BASALHOUR, 12, BASAL_HOUR_HUNDREDTHS, 0)
+        seed(RecordTypes.RECORD_TYPE_BOLUS, 13, BOLUS_HUNDREDTHS, if (korean) KOREAN_BOLUS else STANDARD_BOLUS)
         // A Korean history read ends only when the pump has been quiet for 10 s, so it reads two types.
         val types = if (korean) listOf(RecordTypes.RECORD_TYPE_BOLUS, RecordTypes.RECORD_TYPE_ALARM) else HISTORY_TYPES
         for (type in types) {

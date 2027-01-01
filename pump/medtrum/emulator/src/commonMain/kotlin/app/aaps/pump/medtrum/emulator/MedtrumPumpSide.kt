@@ -1,6 +1,5 @@
 package app.aaps.pump.medtrum.emulator
 
-import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -61,8 +60,11 @@ class MedtrumPumpSide(
     private var linkNumber = 0
     private var request: ReadDataPacket? = null
 
-    /** Held while a request is handled and its answer queued, and while a notification is queued: it keeps their order. */
-    private val sendLock = AapsLock()
+    /**
+     * Held while a request is handled and its answer queued, and while a notification is queued: it keeps their order. It is
+     * the lock of the [emulator], which queues a notification while it holds that lock.
+     */
+    private val sendLock get() = emulator.lock
     private val outgoing = Channel<Outgoing>(Channel.UNLIMITED)
 
     init {

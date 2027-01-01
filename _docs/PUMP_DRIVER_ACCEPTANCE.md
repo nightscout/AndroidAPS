@@ -398,6 +398,12 @@ Known exceptions in drivers that are in the tree now:
   and real packets in the protocol; the alert kinds, the times, the stored basal profile and the question before the
   wizard is left in the driver; the pump side of the emulator. The others use Mockito or the emulator with real waits,
   and run on the JVM only.
+- **Medtrum, I6 and I8, when iOS starts AAPS again in the background:** a scan there gives results only for a service that the
+  device advertises. It is not known if a real base advertises its service: the captures do not show it, and there is no
+  patch any more to look. So on iOS the driver stores the id that iOS gave the base and connects to it with no scan. When
+  that fails, it scans once and then takes the stored id again. After a change of the address of the base, with AAPS in the
+  background, the base is found only when the user opens AAPS. Tested on the JVM against the emulated base
+  (`MedtrumConnectionTest`), not on an iPhone.
 - **Medtrum, R5, R7, R9 and R13:** the driver gives no extended bolus. A patch has no buttons: R7 is the history read
   only, and the driver has no stop of the insulin for R9. A patch stops by itself at the hourly or daily maximum, and the
   alert's "Reset alarms" starts it again (on the emulator, `MedtrumScenarioTest`). A patch cannot be switched off: R13

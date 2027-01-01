@@ -16,6 +16,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.EapAkaAttributeRand
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapAkaAttributeRes
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapCode
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapMessage
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Milenage
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
@@ -200,8 +201,8 @@ internal class PodSide(
 
     /**
      * EAP-AKA, the pod side. The challenge has RAND and AUTN; with the long term key they give the sequence number
-     * the controller used, the answer RES and the session key. UNVERIFIED: a real pod also refuses an old sequence
-     * number and asks for a new one. Here every number is taken.
+     * the controller used, the answer RES and the session key. The pod refuses an old sequence number, see
+     * [PodEmulator.takeSessionNumber].
      */
     private fun sessionEstablishment(message: MessagePacket): MessagePacket? {
         val ltk = emulator.state.ltk ?: return null
@@ -223,20 +224,34 @@ internal class PodSide(
             aapsLogger.debug(LTag.PUMPEMULATOR, "Pod: the session challenge is not made with this pod's key")
             return null
         }
+        val number = EapSqn(sqn).toLong()
+        if (!emulator.takeSessionNumber(number)) {
+            aapsLogger.debug(LTag.PUMPEMULATOR, "Pod: session number $number is old, the last one was ${emulator.state.sessionNumber}")
+            return sessionAnswer(message, synchronizationFailure(aapsLogger, config, eap.identifier, ltk, rand, emulator.state.sessionNumber))
+        }
+        if (emulator.sessionAnswerLost()) {
+            aapsLogger.debug(LTag.PUMPEMULATOR, "Pod: the answer to session number $number is lost")
+            return null
+        }
         val podIv = RandomByteGenerator().nextBytes(IV_SIZE)
         pendingSession = milenage.ck to (controllerIv + podIv)
-        return MessagePacket(
-            type = MessageType.SESSION_ESTABLISHMENT,
-            source = message.destination,
-            destination = message.source,
-            payload = EapMessage(
+        return sessionAnswer(
+            message,
+            EapMessage(
                 code = EapCode.RESPONSE,
                 identifier = eap.identifier,
                 attributes = arrayOf(EapAkaAttributeRes(milenage.res), EapAkaAttributeCustomIV(podIv))
-            ).toByteArray(),
-            sequenceNumber = message.sequenceNumber.inc()
+            ).toByteArray()
         )
     }
+
+    private fun sessionAnswer(message: MessagePacket, payload: ByteArray) = MessagePacket(
+        type = MessageType.SESSION_ESTABLISHMENT,
+        source = message.destination,
+        destination = message.source,
+        payload = payload,
+        sequenceNumber = message.sequenceNumber.inc()
+    )
 
     private fun command(message: MessagePacket): MessagePacket? {
         val session = crypt ?: return null
