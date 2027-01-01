@@ -742,8 +742,8 @@ stored: database MEDTRUM, JSON "MEDTRUM_NANO"
 name: "Medtrum Nano", a client reads it as MEDTRUM_NANO
 user log: Medtrum
 pump type: MEDTRUM_NANO
-yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, daily totals, patch pump
-no: extended bolus, temp basal of 15 min, refill, new battery, own unreachable alert, hardware link
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, daily totals, own unreachable alert, hardware link
 bolus: step 0.05
 extended bolus: none
 temp basal: absolute, duration step 30, longest 720
@@ -765,8 +765,8 @@ stored: database MEDTRUM_300U, JSON "MEDTRUM_300U"
 name: "Medtrum 300U", a client reads it as MEDTRUM_300U
 user log: Medtrum
 pump type: MEDTRUM_300U
-yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, daily totals, patch pump
-no: extended bolus, temp basal of 15 min, refill, new battery, own unreachable alert, hardware link
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, daily totals, own unreachable alert, hardware link
 bolus: step 0.05
 extended bolus: none
 temp basal: absolute, duration step 30, longest 720
@@ -788,8 +788,8 @@ stored: database MEDTRUM_UNTESTED, JSON "MEDTRUM_UNTESTED"
 name: "Medtrum untested", a client reads it as MEDTRUM_UNTESTED
 user log: VirtualPump
 pump type: MEDTRUM_UNTESTED
-yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, daily totals, patch pump
-no: extended bolus, temp basal of 15 min, refill, new battery, own unreachable alert, hardware link
+yes: bolus, temp basal, temp basal of 30 min, basal profile, basal rates of 30 min, patch pump
+no: extended bolus, temp basal of 15 min, refill, new battery, daily totals, own unreachable alert, hardware link
 bolus: step 0.05
 extended bolus: none
 temp basal: absolute, duration step 30, longest 720

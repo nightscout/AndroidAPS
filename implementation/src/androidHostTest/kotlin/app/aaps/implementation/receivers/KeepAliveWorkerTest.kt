@@ -7,6 +7,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.aaps.core.data.model.RM
+import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.Loop
@@ -59,6 +60,7 @@ class KeepAliveWorkerTest : TestBaseWithProfile() {
     @Mock private lateinit var workManager: WorkManager
     @Mock private lateinit var listenableFuture: ListenableFuture<List<WorkInfo>>
     @Mock private lateinit var mockedRxBus: RxBus
+    @Mock private lateinit var alerts: Alerts
 
     @BeforeEach
     fun setUp() {
@@ -77,6 +79,7 @@ class KeepAliveWorkerTest : TestBaseWithProfile() {
             aapsLogger = aapsLogger,
             fabricPrivacy = fabricPrivacy,
             localAlertUtils = localAlertUtils,
+            alerts = alerts,
             config = config,
             iobCobCalculator = iobCobCalculator,
             loop = loop,

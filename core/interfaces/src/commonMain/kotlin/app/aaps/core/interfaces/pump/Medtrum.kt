@@ -5,9 +5,9 @@ package app.aaps.core.interfaces.pump
  */
 interface Medtrum {
 
-    fun loadEvents(): PumpEnactResult               // events history to build treatments from
-    fun setUserOptions(): PumpEnactResult           // set user settings
-    fun clearAlarms(): PumpEnactResult              // clear alarms
-    fun deactivate(): PumpEnactResult               // deactivate patch
-    fun updateTime(): PumpEnactResult               // update time
+    suspend fun loadEvents(): PumpEnactResult               // events history to build treatments from
+    suspend fun setUserOptions(): PumpEnactResult           // set user settings
+    suspend fun clearAlarms(): PumpEnactResult              // clear alarms
+    suspend fun deactivate(): PumpEnactResult               // deactivate patch
+    suspend fun updateTime(): PumpEnactResult               // update time
 }

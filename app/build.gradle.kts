@@ -165,6 +165,7 @@ android {
             ":pump:dana:danars" to "src/androidTestPumps/dana/danars/kotlin",
             ":pump:diaconn" to "src/androidTestPumps/diaconn/kotlin",
             ":pump:equil" to "src/androidTestPumps/equil/kotlin",
+            ":pump:medtrum" to "src/androidTestPumps/medtrum/kotlin",
             // A CGM driver that only full and pumpcontrol link, see the dependencies below.
             ":plugins:source:libre2" to "src/androidTestCgm/libre2/kotlin",
             ":pump:omnipod:common" to "src/androidTestPumps/omnipod/common/kotlin",

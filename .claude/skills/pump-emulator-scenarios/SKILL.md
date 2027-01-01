@@ -142,14 +142,24 @@ follows the `pump-driver-v2` skill.
 Only on a temporary emulator: the tests clear the app's settings. For example
 `emulator -avd <avd> -read-only -no-snapshot -port 5590`, then point every `adb` call at that serial.
 
+- An emulator that ends with exit code 139 when a bottom sheet opens (three times on Windows with `-no-window`, emulator
+  37, 2026-12-31): its software graphics fail, not the app. Start it with `-gpu host`.
+- Two emulators next to an open Android Studio can be too much for the memory of the PC. Look at the free memory first.
 - Build: `./gradlew.bat :app:assembleFullDebug :app:assembleFullDebugAndroidTest` (`./gradlew` on macOS). When
   `Versions.appVersion` has no `-`, as in a release, uncommitted changes stop the build.
 - Run: `adb -s <serial> shell am instrument -w -r -e class app.aaps.e2e.<Pump>ScenarioTest
   info.nightscout.androidaps.test/app.aaps.runners.AapsTestRunner`
 - At real speed: add `-e emulatorSpeed real`. Use it to look for timing faults.
+- Look at the memory of the PC. Three emulators beside a gradle build used it all (57 GB, 2026-12-31), and everything was
+  stopped. When the PC goes to standby, Android in the emulator can die: "Can't find service: package", and no test runs.
+  Count the tests that ran, not only the failures, and start new emulators.
+- Read the driver log of a new scenario once, also when it passes. The log of a passing stop scenario showed a stopped bolus
+  with "Success: false" (Medtrum, 2026-12-31). The scenario had not checked the result.
 - On an emulator that has just booted, the Play Store updates Google Play services, and Android then kills the test
   process: "Process crashed" after a second, with no test. Switch it off before the run:
-  `adb -s <serial> shell pm disable-user --user 0 com.android.vending`.
+  `adb -s <serial> shell pm disable-user --user 0 com.android.vending`. "Process crashed" with no test and "bg anr" in the
+  log means that the app start took too long on the busy system. Wait until the first number of
+  `adb -s <serial> shell cat /proc/loadavg` is below 5, then run again. It was 27 a minute after the boot (2026-12-31).
 
 ### App restart (`@AppRestart`: `appKilledDuringABolus`)
 
@@ -201,6 +211,9 @@ What the small screen has shown so far, all in `ScreenDriver`:
   itself, near the left edge where no slider or button is, and turns around when a step moved nothing.
 - A bottom sheet as tall as the screen covers its scrim, so "Close sheet" is not there. The drag handle is the sign
   then. The permissions sheet at the app start is that tall on a newer Android, which asks for more.
+- `ScreenDriver.click` also takes a text that only contains the label. While a wizard page slides in, the button is not
+  there yet, and "Next" was found in a sentence of the page: the tap did nothing, and the test waited for the prime. For a
+  button that is tapped once, wait for idle and use `clickButton` (`MedtrumScreens.tapNextOnce`).
 - A tap in `openVia` can fail with a `StaleObjectException` at every try while the next screen is already there: the
   old button went away with the step change. `openVia` then looks for the screen it waits for before it taps again,
   and logs the screen. Seen on the Omnipod wizard ("Next" to "Initialize Pod", `O5UiTest`, 2026-12-14), now and then,
@@ -210,6 +223,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
 
 ## Traps
 
+- An alert ends a moment after the queue has answered, on a slow emulator some 100 ms later. Check an alert that must end
+  with `checkAlarmEnded`. It waits for the end and then checks that the alert does not come back. `checkNoAlarm` does not
+  wait: it is for an alert that must never have been there.
 - `activePlugin.activePump` is the concentration wrapper. Compare the driver with `activePumpInternal`.
 - The loop sends its temp basals with `enforceNew = false` (`loopTempBasal`, `loopCancelTempBasal`), the dialog with
   `true` (`tempBasal`). Only the first reaches the branches where a driver keeps what already runs.
@@ -222,6 +238,10 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
 - An Android service of a driver is made once for the process, but each test has a new graph. Left bound, the next
   test's plugin binds the old service, whose objects belong to the old graph: its link runs there and the wizard waits
   for ever. `tearDown` therefore stops the driver as a real stop does and waits until its services are gone.
+- `startBolus` adds the bolus from a coroutine. A stop right after it can come before the queue has the bolus. Then the
+  stop does nothing, and the pump gives the whole bolus. At FAST speed the scenario still passes, and it tests nothing:
+  only the run at real speed failed, because the bolus took longer than the limit (Medtrum, 2026-12-30). Wait for
+  `commandQueue.bolusInQueue()` before the stop, and check that the pump gave less than the whole bolus.
 - `commandQueue.clear()` leaves the running command running. A driver stopped under it connects again for it and
   writes its pump into the settings, which the next test has already cleared: that test starts as paired, and its
   pairing hung. `tearDown` waits for the queue before it stops the driver.
@@ -301,6 +321,8 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
 - A driver may take the time of a pump record, in whole seconds, as its id (the Diaconn G8 does). A real pump's own
   timing keeps two records of one kind out of one second; an emulator at FAST speed does not, and AAPS then takes two
   records for one. Keep the FAST time of such an action at 1 s or more.
+  The Medtrum driver does this too. Its scenario passed on many runs and then failed, when two temp basals began in one
+  second: AAPS had no record of the second one. Its emulator now answers a start when the second of that start is over.
 - The queue's idle check passes in the gap when a driver queues a follow-up (a history read) from a launched coroutine
   after its command ends. The check then misses the record the read stores, now and then, in CI only. The driver queues
   it before the command ends: `launch(start = CoroutineStart.UNDISPATCHED)` adds it at once.
