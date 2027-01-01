@@ -1,7 +1,8 @@
 package app.aaps.pump.diaconn.di
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.pump.diaconn.database.DiaconnHistoryDatabase
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import dev.zacsweers.metro.AppScope
@@ -19,6 +20,7 @@ object DiaconnHistoryBindings {
     @SingleIn(AppScope::class)
     fun provideDatabase(context: Context): DiaconnHistoryDatabase =
         Room.databaseBuilder(context.applicationContext, DiaconnHistoryDatabase::class.java, DiaconnHistoryDatabase.FILE_NAME)
+            .setDriver(BundledSQLiteDriver())
             .fallbackToDestructiveMigration(false)
             .build()
 

@@ -1,6 +1,6 @@
 package app.aaps.pump.equil.database
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 import app.aaps.core.interfaces.profile.Profile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.addJsonObject
@@ -14,10 +14,10 @@ import kotlinx.serialization.json.put
 
 class Converters {
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toBolusType(s: String) = enumValueOf<BolusType>(s)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromBolusType(bolusType: BolusType) = bolusType.name
 
     /**
@@ -26,7 +26,7 @@ class Converters {
      * Gson wrote this text before. The layout is the same, so the rows that Gson wrote stay readable. A field that is
      * not in the text reads as 0, as with Gson.
      */
-    @TypeConverter
+    @ColumnTypeConverter
     fun toSegments(s: String?): List<Profile.ProfileValue> {
         s ?: return emptyList()
         return Json.parseToJsonElement(s).jsonArray.map {
@@ -39,7 +39,7 @@ class Converters {
     }
 
     /** Writes the same text as Gson did, in the same field order. */
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromBasalValues(segments: List<Profile.ProfileValue>): String =
         buildJsonArray {
             segments.forEach { segment ->

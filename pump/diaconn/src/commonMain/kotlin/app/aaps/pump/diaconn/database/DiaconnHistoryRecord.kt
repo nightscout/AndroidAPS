@@ -1,9 +1,9 @@
 package app.aaps.pump.diaconn.database
 
-import androidx.room.Entity
-import androidx.room.Ignore
-import androidx.room.Index
-import androidx.room.PrimaryKey
+import androidx.room3.Entity
+import androidx.room3.Ignore
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
 import app.aaps.core.ui.compose.pump.PumpHistoryRecord
 
 @Entity(tableName = TABLE_DIACONN_HISTORY,

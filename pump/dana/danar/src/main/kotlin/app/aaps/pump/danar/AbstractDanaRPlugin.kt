@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.coroutines.runBlocking
 
 /**
  * Created by mike on 28.01.2018.
@@ -388,6 +389,6 @@ abstract class AbstractDanaRPlugin protected constructor(
 
     override fun clearPairing() {}
     override fun clearAllTables() {
-        danaHistoryDatabase.clearAllTables()
+        runBlocking { danaHistoryDatabase.clearAllTables() }
     }
 }

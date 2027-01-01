@@ -1,9 +1,10 @@
 package app.aaps.pump.omnipod.eros.history.database
 
 import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
+import androidx.room3.Database
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 @Database(
     entities = [ErosHistoryRecordEntity::class],
@@ -24,6 +25,7 @@ abstract class ErosHistoryDatabase : RoomDatabase() {
                 ErosHistoryDatabase::class.java,
                 "omnipod_eros_history_database.db"
             )
+                .setDriver(BundledSQLiteDriver())
                 .fallbackToDestructiveMigration(false)
                 .build()
     }

@@ -45,6 +45,7 @@ kotlin {
                 implementation(project(":pump:equil:emulator"))
                 // The pump history of the driver, with Room for every target.
                 api(libs.androidx.room.runtime)
+                implementation(libs.androidx.sqlite.bundled)
                 implementation(libs.jetbrains.compose.runtime)
                 implementation(libs.jetbrains.compose.foundation)
                 implementation(libs.jetbrains.compose.ui)

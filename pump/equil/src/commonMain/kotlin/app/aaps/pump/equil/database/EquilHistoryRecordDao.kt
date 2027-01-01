@@ -1,10 +1,10 @@
 package app.aaps.pump.equil.database
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Update
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Update
 
 /** Every function is suspend: Room on iOS takes no blocking DAO function. */
 @Dao

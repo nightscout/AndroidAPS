@@ -1,6 +1,6 @@
 package app.aaps.database
 
-import androidx.room.useReaderConnection
+import androidx.room3.useReaderConnection
 import app.aaps.database.di.JvmAppDatabaseBuilder
 import app.aaps.database.entities.HeartRate
 import app.aaps.database.entities.StepsCount

@@ -1,7 +1,7 @@
 package app.aaps.database.dao
 
 import android.content.Context
-import androidx.room.useReaderConnection
+import androidx.room3.useReaderConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.database.di.AppDatabaseBuilder

@@ -1,9 +1,9 @@
 package app.aaps.pump.omnipod.eros.history.database
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
 
 @Dao
 interface ErosHistoryRecordDao {
@@ -15,6 +15,6 @@ interface ErosHistoryRecordDao {
     suspend fun byId(id: Long): ErosHistoryRecordEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insert(erosHistoryRecordEntity: ErosHistoryRecordEntity): Long
+    suspend fun insert(erosHistoryRecordEntity: ErosHistoryRecordEntity): Long
 
 }
