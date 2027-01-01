@@ -87,6 +87,7 @@ object StringOwnerModules {
         StringOwnerModule("dana", "app.aaps.pump.dana", pumpDriver = true),
         StringOwnerModule("diaconn", "app.aaps.pump.diaconn", pumpDriver = true),
         StringOwnerModule("equil", "app.aaps.pump.equil", pumpDriver = true),
+        StringOwnerModule("medtrum", "app.aaps.pump.medtrum", pumpDriver = true),
         StringOwnerModule("omnipodCommon", "app.aaps.pump.omnipod.common", pumpDriver = true),
         StringOwnerModule("omnipodDash", "app.aaps.pump.omnipod.dash", pumpDriver = true),
         StringOwnerModule("omnipod5", "app.aaps.pump.omnipod.omnipod5", pumpDriver = true),

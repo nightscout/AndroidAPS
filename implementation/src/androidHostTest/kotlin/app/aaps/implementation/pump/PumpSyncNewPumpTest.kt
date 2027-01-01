@@ -33,6 +33,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 
 /**
@@ -295,6 +296,34 @@ class PumpSyncNewPumpTest : TestBase() {
         sut.syncStopTemporaryBasalWithPumpId(now - 20 * minute, 8L, pumpType, pumpSerial)
 
         verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(registeredFrom, 8L, pumpType.id, pumpSerial)
+    }
+
+    /** A Medtrum gives its serial number in upper case, and its records carry the same number in lower case. */
+    @Test
+    fun `a serial number in another letter case is the same pump`() = runBlocking<Unit> {
+        assertThat(sut.insertTherapyEventIfNewWithTimestamp(now, TE.Type.CANNULA_CHANGE, null, null, pumpType, "a1b2c3d4")).isTrue()
+
+        assertThat(sut.insertTherapyEventIfNewWithTimestamp(now, TE.Type.ANNOUNCEMENT, "note", null, pumpType, "A1B2C3D4")).isTrue()
+        assertThat(sut.verifyPumpIdentification(pumpType, "A1B2C3D4")).isTrue()
+        verifyNoInteractions(notificationManager)
+
+        assertThat(sut.insertTherapyEventIfNewWithTimestamp(now, TE.Type.ANNOUNCEMENT, "note", null, pumpType, "A1B2C3D5")).isFalse()
+        assertThat(sut.verifyPumpIdentification(pumpType, "A1B2C3D5")).isFalse()
+    }
+
+    @Test
+    fun `a stop with the serial number in another letter case ends the temp basal taken from the registration`() = runBlocking<Unit> {
+        sut.insertTherapyEventIfNewWithTimestamp(now, TE.Type.CANNULA_CHANGE, null, null, pumpType, "a1b2c3d4")
+        val takenFromRegistration = TB(
+            timestamp = registeredFrom, rate = 0.0, duration = 31 * minute, isAbsolute = true, type = TB.Type.NORMAL,
+            ids = IDs(pumpId = 7L, pumpType = pumpType.id, pumpSerial = "a1b2c3d4")
+        )
+        whenever(persistenceLayer.getTemporaryBasalActiveAt(registeredFrom)).thenReturn(takenFromRegistration)
+        whenever(persistenceLayer.syncPumpCancelTemporaryBasalIfAny(any(), any(), any(), any())).thenReturn(PersistenceLayer.TransactionResult())
+
+        sut.syncStopTemporaryBasalWithPumpId(now - 20 * minute, 8L, pumpType, "A1B2C3D4")
+
+        verify(persistenceLayer).syncPumpCancelTemporaryBasalIfAny(registeredFrom, 8L, pumpType.id, "A1B2C3D4")
     }
 
     /** The old pump's temp basal can still run at the registration, ended at the switch a few seconds later. */
