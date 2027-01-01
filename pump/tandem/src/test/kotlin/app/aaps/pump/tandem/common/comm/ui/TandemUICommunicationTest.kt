@@ -2,6 +2,7 @@ package app.aaps.pump.tandem.common.comm.ui
 
 import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -124,6 +125,11 @@ class TandemUICommunicationTest {
         mockingDetails(notificationManager).invocations
             .filter { it.method.name == "post" }
             .mapNotNull { it.arguments[2] as? NotificationLevel }
+
+    private fun postedSounds(): List<AlarmSound> =
+        mockingDetails(notificationManager).invocations
+            .filter { it.method.name == "post" }
+            .mapNotNull { it.arguments[4] as? AlarmSound }
 
     // sendCommand
 
@@ -252,6 +258,7 @@ class TandemUICommunicationTest {
         assertThat(dataStore.resumePumpingResult.value!!.status).isEqualTo(1)
         assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
         assertThat(postedLevels()).containsExactly(NotificationLevel.URGENT)
+        assertThat(postedSounds()).containsExactly(AlarmSound.URGENT_ALARM)
     }
 
     @Test

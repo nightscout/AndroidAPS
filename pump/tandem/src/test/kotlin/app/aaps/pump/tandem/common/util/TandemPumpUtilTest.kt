@@ -4,6 +4,8 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import app.aaps.core.interfaces.notifications.AlarmSound
+import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.pump.common.defs.PumpDriverState
@@ -23,6 +25,7 @@ import com.jwoglom.pumpx2.pump.bluetooth.TandemBluetoothHandler
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
+import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.argumentCaptor
@@ -208,6 +211,19 @@ class TandemPumpUtilTest : TestBaseWithProfile() {
         util.sendNotification(TandemNotificationType.TimeDifferenceTooBig, 60, 120)
 
         verify(rh).gs(TandemNotificationType.TimeDifferenceTooBig.resourceId, 60, 120)
+    }
+
+    @Test
+    fun `each urgent notification rings and no other one does`() {
+        TandemNotificationType.entries.forEach { util.sendNotification(it) }
+        TandemNotificationType.entries.forEach { util.sendNotification(it, 60) }
+
+        // The arguments of post(): id, text, level, validMinutes, sound.
+        val posted = mockingDetails(notificationManager).invocations.filter { it.method.name == "post" }.map { listOf(it.arguments[0], it.arguments[2], it.arguments[3], it.arguments[4]) }
+        val expected = TandemNotificationType.entries.map {
+            listOf(it.notificationType, it.notificationUrgency, it.validMinutes ?: 0, if (it.notificationUrgency == NotificationLevel.URGENT) AlarmSound.URGENT_ALARM else null)
+        }
+        assertThat(posted).containsExactlyElementsIn(expected + expected).inOrder()
     }
 
     // ----- bluetooth -----

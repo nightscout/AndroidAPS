@@ -3,6 +3,7 @@ package app.aaps.pump.tandem.common.comm.ui
 import androidx.lifecycle.MutableLiveData
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -375,7 +376,8 @@ class TandemUICommunication(
         notificationManager.post(
             id = NotificationId.TANDEM_PUMP_MESSAGE_ERROR,
             text = "$req was not successful. The pump returned an error fulfilling the request.",
-            level = NotificationLevel.URGENT
+            level = NotificationLevel.URGENT,
+            sound = AlarmSound.URGENT_ALARM
         )
 
 //        val show = AlertDialog.Builder(context)

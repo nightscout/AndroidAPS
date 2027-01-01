@@ -1,5 +1,6 @@
 package app.aaps.pump.tandem.common.comm.maint
 
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -177,7 +178,7 @@ class TandemPumpRemovalTest {
         verify(pumpSync).connectNewPump()
         verify(tandemPumpUtil).clearAllPairingData()
         verify(notificationManager).post(
-            eq(NotificationId.PUMP_WARNING), eq("not reached 10:30"), eq(NotificationLevel.URGENT), any<Int>(), anyOrNull(), any(), anyOrNull()
+            eq(NotificationId.PUMP_ERROR), eq("not reached 10:30"), eq(NotificationLevel.URGENT), any<Int>(), eq(AlarmSound.URGENT_ALARM), any(), anyOrNull()
         )
     }
 

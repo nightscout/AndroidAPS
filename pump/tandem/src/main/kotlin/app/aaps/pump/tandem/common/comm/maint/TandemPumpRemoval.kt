@@ -3,6 +3,7 @@ package app.aaps.pump.tandem.common.comm.maint
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -80,9 +81,10 @@ class TandemPumpRemoval(
             if (tempBasalEnd != null) {
                 aapsLogger.warn(LTag.PUMP, "The pump was not reached. Its temp basal may run until ${dateUtil.timeString(tempBasalEnd)}")
                 notificationManager.post(
-                    id = NotificationId.PUMP_WARNING,
+                    id = NotificationId.PUMP_ERROR,
                     text = rh.gs(R.string.tandem_removed_not_reached, dateUtil.timeString(tempBasalEnd)),
-                    level = NotificationLevel.URGENT
+                    level = NotificationLevel.URGENT,
+                    sound = AlarmSound.URGENT_ALARM
                 )
             }
 
