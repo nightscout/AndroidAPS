@@ -109,12 +109,13 @@ class Libre2ManagerConsentTest {
 
     /**
      * Waits until the driver has stopped: resolving its alerts is the last thing it does. Without the wait it can still
-     * write a file while JUnit deletes [dir], and the test fails.
+     * write a file while JUnit deletes [dir], and the test fails. They can be resolved twice: when the job of the start runs
+     * only after this stop, it stops the driver too.
      */
     @AfterEach
     fun stop() {
         manager.setActive(false)
-        verify(alerts, timeout(5_000)).resolveAll(Libre2AlertKind.SOURCE)
+        verify(alerts, timeout(5_000).atLeastOnce()).resolveAll(Libre2AlertKind.SOURCE)
     }
 
     @Test
