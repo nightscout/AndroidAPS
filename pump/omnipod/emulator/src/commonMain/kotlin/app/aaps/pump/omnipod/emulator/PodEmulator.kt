@@ -239,9 +239,10 @@ class PodEmulator(
 
     /**
      * The pairing ended: the pod keeps the long term key, the id the controller gave it ([podId]) and the id of the
-     * controller ([controllerId]). Not after [loseNextPairingKey], once.
+     * controller ([controllerId]). An Omnipod 5 pod also keeps the key of the signatures ([controllerPublicKey]). Not after
+     * [loseNextPairingKey], once.
      */
-    fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null) = lock.withLock {
+    fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null, controllerPublicKey: ByteArray? = null) = lock.withLock {
         if (nextPairingKeyLost) {
             nextPairingKeyLost = false
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the key of this pairing is lost")
@@ -251,6 +252,7 @@ class PodEmulator(
         state.sessionNumber = 0
         state.pairedPodId = podId?.toInt()
         state.pairedControllerId = controllerId?.toInt()
+        state.controllerPublicKey = controllerPublicKey
     }
 
     /**
@@ -317,6 +319,10 @@ class PodEmulator(
         }
         envelope(podId, sequence, answer)
     }
+
+    /** True for a command that an Omnipod 5 pod takes only with a signature of its controller, see [SIGNED_COMMANDS]. */
+    internal fun needsSignature(encoded: ByteArray): Boolean =
+        encoded.size >= ENVELOPE_SIZE && parseBlocks(encoded, HEADER_SIZE, encoded.size - CRC_SIZE).any { it.type in SIGNED_COMMANDS }
 
     private fun run(blocks: List<Block>, sequence: Int): ByteArray {
         val s = state
@@ -1109,6 +1115,20 @@ class PodEmulator(
         /** The commands a pod still takes when its activation took too long. */
         private val TAKEN_AFTER_ACTIVATION_TIME = setOf(CMD_GET_VERSION, CMD_SET_UNIQUE_ID, CMD_GET_STATUS, CMD_DEACTIVATE)
         private const val ACTIVATION_LIMIT_MINUTES = 120
+
+        /**
+         * The commands an Omnipod 5 pod takes only with a signature of its controller: each insulin program, the stop and the
+         * deactivation. The driver signs the same ones.
+         *
+         * A real pod (firmware 9.0.2, 2026-12-31) got a temp basal stop and a bolus with no signature and with a wrong one,
+         * and a deactivation with no signature. Each time it closed the link, and did not confirm that it got the message. It
+         * did not do the command, had no fault, and took the next connection. loopandlearn OmnipodKit names the error 0x2a for a bolus with no
+         * signature, but this pod did not send it.
+         *
+         * UNVERIFIED: the same for a basal program, a temp basal, the stop of a bolus, the stop of all insulin, and a
+         * deactivation with a wrong signature.
+         */
+        private val SIGNED_COMMANDS = setOf(CMD_PROGRAM_INSULIN, CMD_STOP_DELIVERY, CMD_DEACTIVATE)
         private const val NAK_ILLEGAL_PARAM = 0x07
         private const val NAK_ILLEGAL_COMMAND_STATE = 0x13
 

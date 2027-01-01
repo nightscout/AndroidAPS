@@ -5,6 +5,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.central.PacketQueue
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommand
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandHello
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandRTS
+import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandSuccess
 import app.aaps.pump.omnipod.common.bledriver.comm.command.BleCommandType
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.BleCharacteristicIO
 import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.io.BleConfirmError
@@ -84,6 +85,24 @@ internal open class PipeIO(
 /** The CMD characteristic, with the flow control helpers of the driver's own `CmdBleIO`. */
 internal class PipeCmdIO(link: PodLink, incoming: PacketQueue, outgoing: PacketQueue) :
     PipeIO(link, incoming, outgoing), CmdBleIO {
+
+    private var confirmation: ByteArray? = null
+
+    /**
+     * The confirmation of a message waits for [confirmMessage]: a real Omnipod 5 pod (firmware 9.0.2, 2026-12-31) did not
+     * confirm a command that it closed the link for, see `PodEmulator.SIGNED_COMMANDS`.
+     */
+    override fun sendAndConfirmPacket(payload: ByteArray): BleSendResult {
+        if (!payload.contentEquals(BleCommandSuccess.data)) return super.sendAndConfirmPacket(payload)
+        confirmation = payload
+        return BleSendSuccess
+    }
+
+    /** Sends the confirmation that waits, if there is one and the link is still up. */
+    fun confirmMessage() {
+        confirmation?.let { super.sendAndConfirmPacket(it) }
+        confirmation = null
+    }
 
     override fun peekCommand(): ByteArray? = incoming.peek()
 

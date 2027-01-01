@@ -59,6 +59,8 @@ class PodEmulatorPeripheral(
     private val aapsLogger: AAPSLogger,
     private val config: Config,
     private val podType: PodType = PodType.DASH,
+    /** The public key of the controller with this id, for the signatures of an Omnipod 5 pod: see [PodSide]. */
+    private val controllerPublicKey: (controllerId: Long) -> ByteArray? = { null },
     /** Told the address of the pod before, after [replaceWithNewPump]: the central must add this device again, which now has a new address. */
     private val onNewPod: (old: DeviceId) -> Unit = {}
 ) : EmulatedPeripheral, PumpEmulatorControl, EmulatedPodRadio {
@@ -112,7 +114,7 @@ class PodEmulatorPeripheral(
         val newLink = PodLink()
         podLink = newLink
         current = link
-        scope.launch { PodSide(emulator, aapsLogger, config, podType, newLink).serve() }
+        scope.launch { PodSide(emulator, aapsLogger, config, podType, controllerPublicKey, newLink) { close(newLink, link) }.serve() }
         scope.launch { sendToPhone(newLink, link, newLink.cmdToPhone, cmd) }
         scope.launch { sendToPhone(newLink, link, newLink.dataToPhone, data) }
         return true
@@ -149,6 +151,10 @@ class PodEmulatorPeripheral(
         }
     }
 
+    /**
+     * A pod is silent after its deactivation. A real Omnipod 5 pod (firmware 9.0.2, 2026-12-31) then advertised nothing in
+     * 45 seconds, and its link timed out.
+     */
     private fun reachable(pod: EmulatedPodState): Boolean = !outOfRange && pod.podStatus != EmulatedPodState.STATUS_DEACTIVATED
 
     /** A 32-bit number as two short service ids, as a Dash pod advertises its pod id, its lot and its sequence number. */
@@ -162,6 +168,11 @@ class PodEmulatorPeripheral(
      * own clock.
      */
     @Volatile override var speed: EmulatorSpeed = EmulatorSpeed.REAL
+
+    private fun close(pod: PodLink, link: PeripheralLink) {
+        pod.up = false
+        link.drop()
+    }
 
     override fun breakLink(): Boolean {
         podLink?.up = false

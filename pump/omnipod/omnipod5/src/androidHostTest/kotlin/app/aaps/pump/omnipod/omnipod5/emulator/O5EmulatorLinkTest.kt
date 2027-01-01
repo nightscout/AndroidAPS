@@ -1,16 +1,27 @@
 package app.aaps.pump.omnipod.omnipod5.emulator
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.pump.ble.BleLink
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.core.utils.crypto.EcdsaP256
+import app.aaps.core.utils.toHex
+import app.aaps.pump.omnipod.common.bledriver.comm.Ids
 import app.aaps.pump.omnipod.common.bledriver.comm.PodEventSink
-import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
-import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
-import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
+import app.aaps.pump.omnipod.common.bledriver.comm.central.CentralBleConnection
+import app.aaps.pump.omnipod.common.bledriver.comm.central.LinkCmdIO
+import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.EnDecrypt
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.FailedToConnectException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException
 import app.aaps.pump.omnipod.common.bledriver.comm.exceptions.ScanException
+import app.aaps.pump.omnipod.common.bledriver.comm.interfaces.session.BleConnection
+import app.aaps.pump.omnipod.common.bledriver.comm.message.MessageIO
+import app.aaps.pump.omnipod.common.bledriver.comm.session.Connected
+import app.aaps.pump.omnipod.common.bledriver.comm.session.ConnectionWaitCondition
+import app.aaps.pump.omnipod.common.bledriver.comm.session.NotConnected
+import app.aaps.pump.omnipod.common.bledriver.comm.session.Session
+import app.aaps.pump.omnipod.common.bledriver.comm.session.SessionKeys
 import app.aaps.pump.omnipod.common.bledriver.event.PodEvent
 import app.aaps.pump.omnipod.common.bledriver.pod.command.DeactivateCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.GetStatusCommand
@@ -18,6 +29,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.command.GetVersionCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.ProgramBolusCommand
 import app.aaps.pump.omnipod.common.bledriver.pod.command.base.Command
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
 import app.aaps.pump.omnipod.common.bledriver.pod.response.DefaultStatusResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.PodInfoActivationTimeResponse
@@ -27,15 +39,21 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5Radio
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralConnection
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.central.O5CentralRadio
+import app.aaps.pump.omnipod.omnipod5.bledriver.comm.pair.O5RegistrationData
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.di.O5EmulatedPod
 import app.aaps.shared.tests.AAPSLoggerTest
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -54,19 +72,33 @@ class O5EmulatorLinkTest {
     private val aapsLogger = AAPSLoggerTest()
     private val config: Config = mock()
 
+    private val pumpEmulators = PumpEmulators()
+
     private lateinit var podState: InMemoryO5PodStateManager
     private lateinit var central: EmulatedBleCentral
     private lateinit var pod: PodEmulatorPeripheral
     private lateinit var manager: O5BleManagerImpl
+
+    /** The next connections of the driver sign no command. */
+    private var signNothing = false
     private var sequence = 0
 
     @BeforeEach
     fun setUp() {
         podState = InMemoryO5PodStateManager()
+        startApp()
+    }
+
+    /** The driver as the app makes it. The pod in [pumpEmulators] and the pod state stay the same. */
+    private fun startApp() {
         // The central of the app's emulator mode: its one device is the emulated pod.
-        central = O5EmulatedPod.central(aapsLogger, config, PumpEmulators())
+        central = O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
         pod = central.devices.single() as PodEmulatorPeripheral
-        val radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = SCAN_DURATION)
+        val o5Radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = SCAN_DURATION)
+        val radio = object : O5Radio by o5Radio {
+            override fun createConnection(podAddress: String, controllerId: Long?): BleConnection =
+                if (signNothing) UnsignedConnection(DeviceId(podAddress)) else o5Radio.createConnection(podAddress, controllerId)
+        }
         manager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
     }
 
@@ -181,12 +213,111 @@ class O5EmulatorLinkTest {
     fun `a signed insulin command is taken by the pod`() {
         events { manager.pairNewPod(it) }
 
-        val answer = send(
-            ProgramBolusCommand.Builder().setUniqueId(podId()).setSequenceNumber(next()).setNonce(NONCE)
-                .setNumberOfUnits(2.6).setDelayBetweenPulsesInEighthSeconds(8)
-                .setProgramReminder(ProgramReminder(atStart = false, atEnd = false, atInterval = 0)).build()
+        assertTrue(send(bolus()) is DefaultStatusResponse)
+        assertNotNull(pod.emulator.state.bolus)
+    }
+
+    @Test
+    fun `the pod closes the link after an insulin command signed with another key, and does nothing`() {
+        events { manager.pairNewPod(it) }
+        val credentials = requireNotNull(O5RegistrationData.get(controllerId()))
+        try {
+            val other = EcdsaP256.generate()
+            O5RegistrationData.install(
+                credentials.copy(privateKeyHex = other.privateKey.toHex(), publicKeyHex = other.publicKey.toHex()),
+                O5RegistrationData.O5RegistrationSource.BUILT_IN
+            )
+            reconnect()
+
+            val error = errorOf { manager.sendCommand(bolus(), Response::class, it) }
+
+            assertPodClosedTheLink(error)
+        } finally {
+            O5RegistrationData.install(credentials, O5RegistrationData.O5RegistrationSource.BUILT_IN)
+        }
+    }
+
+    @Test
+    fun `the pod closes the link after an insulin command with no signature, and does nothing`() {
+        events { manager.pairNewPod(it) }
+        // The driver makes a new connection only after it closed the old one.
+        manager.closeLink()
+        signNothing = true
+        events { connect(CONNECT_TIMEOUT_MS, it) }
+
+        assertPodClosedTheLink(errorOf { manager.sendCommand(bolus(), Response::class, it) })
+    }
+
+    /**
+     * As a real pod (firmware 9.0.2, 2026-12-31): it confirms no message and gives no answer, it has no fault, and the next
+     * connection is a normal one.
+     */
+    private fun assertPodClosedTheLink(error: Throwable?) {
+        assertTrue(error is MessageIOException && !error.message.orEmpty().contains("NakResponse"), "$error")
+        awaitTrue("the link is down") { manager.getStatus() == NotConnected }
+        assertNull(pod.emulator.state.bolus)
+        assertEquals(0, pod.emulator.state.alarmType)
+        awaitTrue("the pod state says disconnected") { podState.bluetoothConnectionState == O5PodStateManager.BluetoothConnectionState.DISCONNECTED }
+        events { connect(CONNECT_TIMEOUT_MS, it) }
+        assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
+    }
+
+    /** The user can have credentials of their own on a phone with the emulator. The driver then may pair with them. */
+    @Test
+    fun `a pod that is paired with other credentials takes a signed command`() = withOnlyOtherCredentials {
+        events { manager.pairNewPod(it) }
+
+        assertEquals(OTHER_CONTROLLER_ID, controllerId())
+        assertTrue(send(bolus()) is DefaultStatusResponse)
+        assertNotNull(pod.emulator.state.bolus)
+    }
+
+    /**
+     * The user stopped the emulator and activates a real pod. The driver still knows the controller id of the emulated pod
+     * before it, but the made-up key is gone.
+     */
+    @Test
+    fun `the driver does not use the made-up controller again when its key is gone`() {
+        val madeUp = O5RegistrationData.allValues.first().controllerId
+        podState.controllerId = madeUp
+        podState.nextPodId = O5IdRotation.nextPodId(O5IdRotation.firstPodId(madeUp))
+
+        withOnlyOtherCredentials {
+            events { manager.pairNewPod(it) }
+
+            assertEquals(OTHER_CONTROLLER_ID, controllerId())
+            assertEquals(O5IdRotation.firstPodId(OTHER_CONTROLLER_ID), podState.podId)
+        }
+    }
+
+    /** The driver picks credentials at random. In [test] only those of [OTHER_CONTROLLER_ID] are there. */
+    private fun withOnlyOtherCredentials(test: () -> Unit) {
+        val keys = EcdsaP256.generate()
+        val madeUp = O5RegistrationData.allValues
+        O5RegistrationData.install(
+            O5RegistrationData(OTHER_CONTROLLER_ID, keys.privateKey.toHex(), keys.publicKey.toHex(), intermediateCABase64 = "", tlsCertificateBase64 = ""),
+            O5RegistrationData.O5RegistrationSource.IMPORTED
         )
-        assertTrue(answer is DefaultStatusResponse)
+        madeUp.forEach { O5RegistrationData.remove(it.controllerId) }
+        try {
+            test()
+        } finally {
+            O5RegistrationData.remove(OTHER_CONTROLLER_ID)
+            madeUp.forEach { O5RegistrationData.install(it, O5RegistrationData.O5RegistrationSource.BUILT_IN) }
+        }
+    }
+
+    /** The credentials are in memory only, so an app start makes them again. The pod keeps the public key from its pairing. */
+    @Test
+    fun `a pod that lives on takes a signed command after an app start`() {
+        events { manager.pairNewPod(it) }
+        assertTrue(pod.breakLink())
+        O5RegistrationData.remove(controllerId())
+
+        startApp()
+        events { connect(CONNECT_TIMEOUT_MS, it) }
+
+        assertTrue(send(bolus()) is DefaultStatusResponse)
         assertNotNull(pod.emulator.state.bolus)
     }
 
@@ -219,13 +350,16 @@ class O5EmulatorLinkTest {
     fun `after a broken link the next connect makes a new session`() {
         events { manager.pairNewPod(it) }
 
+        reconnect()
+        assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
+    }
+
+    private fun reconnect() {
         assertTrue(pod.breakLink())
         assertEquals(NotConnected, manager.getStatus())
         // The connection learns of the end of its link a moment later, and writes it to the pod state then.
         awaitTrue("the pod state says disconnected") { podState.bluetoothConnectionState == O5PodStateManager.BluetoothConnectionState.DISCONNECTED }
-
         events { connect(CONNECT_TIMEOUT_MS, it) }
-        assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
     }
 
     private fun awaitTrue(what: String, condition: () -> Boolean) {
@@ -239,6 +373,13 @@ class O5EmulatorLinkTest {
     private fun next(): Short = (sequence++ and 0x0f).toShort()
 
     private fun podId(): Int = requireNotNull(podState.podId).toInt()
+
+    private fun controllerId(): Long = requireNotNull(podState.controllerId)
+
+    private fun bolus() =
+        ProgramBolusCommand.Builder().setUniqueId(podId()).setSequenceNumber(next()).setNonce(NONCE)
+            .setNumberOfUnits(2.6).setDelayBetweenPulsesInEighthSeconds(8)
+            .setProgramReminder(ProgramReminder(atStart = false, atEnd = false, atInterval = 0)).build()
 
     private fun status(page: ResponseType.StatusResponseType) =
         GetStatusCommand.Builder().setUniqueId(podId()).setSequenceNumber(next()).setStatusResponseType(page).build()
@@ -259,9 +400,35 @@ class O5EmulatorLinkTest {
 
     private fun connect(timeoutMs: Long, events: PodEventSink) = manager.connect(ConnectionWaitCondition(timeoutMs = timeoutMs), events)
 
+    /** The connection of the driver, but its session signs no command. */
+    private inner class UnsignedConnection(device: DeviceId) : CentralBleConnection(central, device, aapsLogger, config) {
+
+        override val podType = PodType.OMNIPOD_5
+
+        override fun recordConnectionAttempt() = Unit
+
+        override fun updateConnectionState(state: LifecycleState) {
+            podState.bluetoothConnectionState = O5PodStateManager.BluetoothConnectionState.valueOf(state.name)
+        }
+
+        override fun prepareLink(link: BleLink) {
+            runBlocking { link.requestMtu(O5CentralConnection.REQUESTED_MTU) }
+        }
+
+        override fun hello(cmdIO: LinkCmdIO) {
+            cmdIO.hello(controllerId().toInt())
+        }
+
+        override fun createSession(messageIO: MessageIO, ids: Ids, keys: SessionKeys, enDecrypt: EnDecrypt) =
+            Session(aapsLogger, messageIO, ids, sessionKeys = keys, enDecrypt = enDecrypt)
+    }
+
     private companion object {
 
         const val NONCE = 1229869870
+
+        /** Not the id of a real controller. */
+        const val OTHER_CONTROLLER_ID = 0x0E0E0F00L
         const val ADDRESS_ON_THE_OLD_PHONE = "11111111-2222-3333-4444-555555555555"
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val SHORT_CONNECT_TIMEOUT_MS = 300L

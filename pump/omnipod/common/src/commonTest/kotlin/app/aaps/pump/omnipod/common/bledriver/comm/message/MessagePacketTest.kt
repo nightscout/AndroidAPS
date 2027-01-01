@@ -4,6 +4,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * [MessagePacket.signatureData] (O5 Type-4/ENCRYPTED_SIGNED commands, see
@@ -45,6 +46,20 @@ class MessagePacketTest {
 
         assertContentEquals(unsigned.copyOfRange(6, 8), signed.copyOfRange(6, 8))
         assertContentEquals(unsigned.copyOfRange(0, 16), signed.copyOfRange(0, 16))
+    }
+
+    @Test
+    fun `the signature of a received message is read back`() {
+        val payload = ByteArray(24) { it.toByte() }
+        val signature = ByteArray(64) { 0x7F }
+
+        val signed = MessagePacket.parse(packet(payload, signature).asByteArray())
+        val unsigned = MessagePacket.parse(packet(payload).asByteArray())
+
+        assertContentEquals(payload, signed.payload)
+        assertContentEquals(signature, signed.signatureData)
+        assertContentEquals(payload, unsigned.payload)
+        assertNull(unsigned.signatureData)
     }
 
     @Test

@@ -148,9 +148,9 @@ internal class PodEnDecrypt(private val nonce: Nonce, private val ck: ByteArray)
         return msg.copy(payload = AesCcm.seal(ck, nonce.increment(false), header, msg.payload, MAC_SIZE))
     }
 
-    private companion object {
+    companion object {
 
-        const val MAC_SIZE = 8
+        private const val MAC_SIZE = 8
         const val HEADER_SIZE = 16
     }
 }
