@@ -45,6 +45,7 @@ import androidx.compose.ui.zIndex
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
 import app.aaps.pump.common.driver.history.PumpHistoryPeriod
 import app.aaps.pump.common.test.PreviewAAPSLogger
@@ -130,8 +131,9 @@ fun History(
         )
 
         val historyLoaded = ds.dataHistoryLoaded.observeAsState()
+        val history = ds.dataHistory.observeAsState()
         val historyEntries: List<TandemHistoryRecordDto> =
-            if (historyLoaded.value == true) ds.dataHistory.value ?: emptyList() else emptyList()
+            if (historyLoaded.value == true) history.value ?: emptyList() else emptyList()
 
         var expanded1 by remember { mutableStateOf(false) }
         var expanded2 by remember { mutableStateOf(false) }
@@ -163,7 +165,7 @@ fun History(
                                 onExpandedChange = { expanded1 = !expanded1 }
                             ) {
                                 TextField(
-                                    value = selectedGroup.getDisplayValue(),
+                                    value = stringResource(selectedGroup.text),
                                     onValueChange = {}, // disable manual text editing
                                     readOnly = true,
                                     label = { Text(resourceHelper.gs(R.string.data_history_log_group)) },
@@ -182,7 +184,7 @@ fun History(
                                 ) {
                                     PumpHistoryEntryGroup.filteredEntries.forEach { group ->
                                         DropdownMenuItem(
-                                            text = { Text(group.getDisplayValue()) },
+                                            text = { Text(stringResource(group.text)) },
                                             onClick = {
                                                 selectedGroup = group
                                                 expanded1 = false

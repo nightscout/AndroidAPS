@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.resources.ResourceHelper
+import app.aaps.core.ui.compose.stringResource
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.database.data.dto.TandemHistoryRecordDto
 import app.aaps.pump.tandem.mobi.ui.util.DottedDivider
@@ -53,7 +54,7 @@ fun HistoryEntryDisplay(
                 DottedDivider(dotRadius = 1.dp, spaceBetween = 2.dp)
 
                 KeyValueRow(label = resourceHelper.gs(R.string.data_history_log_group) + ":",
-                            value = historyRecordDto.group.getDisplayValue(),
+                            value = stringResource(historyRecordDto.group.text),
                             labelWidth = labelWidth)
                 DottedDivider(dotRadius = 1.dp, spaceBetween = 2.dp)
 

@@ -328,13 +328,13 @@ class TandemUiControllerTest {
                 TandemQualifyingEventEntity(pumpSerial = 1, dateTime = time + 1000, name = "BATTERY", description = null)
             )
         )
-        ds.dataQE.value = mutableListOf()
-        val uiList = ds.dataQE.value!!
+        val oldList = ds.dataQE.value!!
 
         sut.refreshDatabase(DatabaseTarget.QUALIFYING_EVENTS, DatabaseQueryParameters())
 
-        // The same list object is filled, so observers that keep it see the new items.
-        assertThat(ds.dataQE.value).isSameInstanceAs(uiList)
+        // A new list object: Compose shows no change inside the list that it already has.
+        val uiList = ds.dataQE.value!!
+        assertThat(uiList).isNotSameInstanceAs(oldList)
         assertThat(uiList).hasSize(2)
         assertThat(uiList[0].name).isEqualTo(QualifyingEvent.ALARM)
         assertThat(uiList[0].description).isEqualTo("alarm 5")
@@ -365,10 +365,12 @@ class TandemUiControllerTest {
             historyLog = mock<HistoryLog>()
         )
         whenever(dbDataHandler.getHistoryRecords(params)).thenReturn(listOf(record))
-        ds.dataHistory.value = mutableListOf(record.copy(sequenceId = 1L))
+        val oldList = mutableListOf(record.copy(sequenceId = 1L))
+        ds.dataHistory.value = oldList
 
         sut.refreshDatabase(DatabaseTarget.PUMP_HISTORY, params)
 
+        assertThat(ds.dataHistory.value).isNotSameInstanceAs(oldList)
         assertThat(ds.dataHistory.value).containsExactly(record)
         assertThat(ds.dataHistoryLoaded.value).isTrue()
         verify(dbDataHandler).getHistoryRecords(params)

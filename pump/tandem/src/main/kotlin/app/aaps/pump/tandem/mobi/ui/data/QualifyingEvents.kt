@@ -103,8 +103,9 @@ fun QualifyingEvents(
         )
 
         val qeLoaded = ds.dataQELoaded.observeAsState()
+        val loadedEvents = ds.dataQE.observeAsState()
         val events: List<TandemQualifyingEventDto> =
-            if (qeLoaded.value == true) ds.dataQE.value ?: emptyList() else emptyList()
+            if (qeLoaded.value == true) loadedEvents.value ?: emptyList() else emptyList()
 
 
         LazyColumn(
