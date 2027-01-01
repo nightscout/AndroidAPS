@@ -312,6 +312,13 @@ the qualifying event, and again through the status read after the alarm was clea
 range, the max basal and max bolus write, and R15 to R18 (marked "done" below). On 2026-12-16: R7 to R10 and R12 to R14. On 2026-12-17: R4 to R6 and R11. On 2026-12-22: R1 to R3. Before: the `TempRateStatusRequest` answer and its id (same as
 `SetTempRateResponse`, U1 pairing).
 
+**Pairing (2027-01-01)**
+
+- **Open.** The end of a pairing (`TandemPairingManager`): AAPS forgets the old pump first, and only then sets the
+  status 100, at which the plugin connects. Before, it was the other way round. It now runs in the application scope, so
+  it also ends when the wizard is closed. To test: pair the same pump again and another pump, and check that the first
+  status read comes and that the history has only one pump change.
+
 **Bolus**
 
 - R1. **Done (the user, 2026-12-22).** A normal bolus ends at once with the pump's amount: one record in AAPS, the amount the pump gave, no "not
@@ -1078,7 +1085,7 @@ What was built:
   capture of 2026-12-09 and from the pumpX2 tests. Every guess is marked `UNVERIFIED` in the code.
 - In the driver: the link seam `TandemLink` (`PumpX2TandemLink` for the real pump, `EmulatorTandemLink` for the
   emulator), picked in `TandemLinkBindings` by the `emulate_tandem` option. `TandemAccessors` for the tests.
-- `app/src/androidTestPumps/tandem`: `TandemPumpUnderTest` and `TandemScenarioTest`.
+- `src/appTest/kotlin` of this module: `TandemPumpUnderTest`, `TandemScenarioTest` and `TandemUiTest`. The app build finds them.
 - The pairing is **not** tested. A Tandem pairs through pumpX2 itself (`TandemPairingManager`), not through the
   link. `TandemPumpUnderTest.pair` stores what a finished pairing stores and sends `EventPumpConnectionParametersChanged`.
 - The Tandem driver keeps its pumpX2 link open by design: `TandemPumpUnderTest.keepsLinkOpen = true`, so

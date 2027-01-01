@@ -21,6 +21,7 @@ import app.aaps.pump.tandem.mobi.TandemMobiPumpPlugin
 import app.aaps.pump.tandem.mobi.ui.wizard.TandemMobiConnectionWizardViewModel
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 
 /**
  * The Tandem Mobi for [PumpScenario].
@@ -60,7 +61,7 @@ class TandemPumpUnderTest : PumpUnderTest {
     }
 
     /**
-     * As `TandemPairingManager` ends a pairing (address, name, API version, serial, status 100, a new pump in PumpSync),
+     * As `TandemPairingManager` ends a pairing (address, name, API version, serial, a new pump in PumpSync, status 100),
      * then as the wizard ends (the latches cleared, the reconnect event).
      */
     override fun pair(scenario: PumpScenario) {
@@ -74,8 +75,8 @@ class TandemPumpUnderTest : PumpUnderTest {
         preferences.put(TandemStringPreferenceKey.PumpSerial, state.serialNumber.toString())
         accessors.tandemPumpStatus.serialNumber = state.serialNumber
         accessors.tandemPumpStatus.tandemPumpFirmware = apiVersion
+        runBlocking { testGraphs.pumpSync.connectNewPump() }
         preferences.put(TandemIntPreferenceKey.PumpPairStatus, PAIRED)
-        testGraphs.pumpSync.connectNewPump()
 
         accessors.tandemPumpStatus.preventQueueExecution = false
         accessors.tandemPumpUtil.preventReconnect = false
