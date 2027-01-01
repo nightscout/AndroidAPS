@@ -47,9 +47,11 @@ class AAPSPumpStateStoreTest {
             }
         }
 
-        override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) {
-            editor.block()
-            if (commit) commits++
+        override fun edit(block: KeyValueStore.Editor.() -> Unit) = editor.block()
+
+        override suspend fun editAndSave(block: KeyValueStore.Editor.() -> Unit) {
+            edit(block)
+            commits++
         }
 
         override fun contains(key: String) = key in values

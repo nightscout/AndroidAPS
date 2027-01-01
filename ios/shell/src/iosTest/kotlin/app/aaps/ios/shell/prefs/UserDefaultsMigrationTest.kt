@@ -50,7 +50,7 @@ class UserDefaultsMigrationTest {
         close()
         val newJob = SupervisorJob().also { job = it }
         val migration = UserDefaultsMigration(defaults, suite, path, cipher, AAPSLoggerIos(fileName = "aaps-test.log"))
-        return openEncryptedStore(path, cipher, listOf(migration), CoroutineScope(Dispatchers.Default + newJob)) { }
+        return runBlocking { openEncryptedStore(path, cipher, listOf(migration), CoroutineScope(Dispatchers.Default + newJob)) { } }
     }
 
     private fun close() = runBlocking {
@@ -106,7 +106,7 @@ class UserDefaultsMigrationTest {
     fun `values already in the store win over NSUserDefaults`() {
         open().apply {
             putString("units", "mgdl")
-            flush()
+            runBlocking { flush() }
         }
         // A start that was cut short after the store was written but before the defaults were cleared,
         // so it never got as far as marking the move done.

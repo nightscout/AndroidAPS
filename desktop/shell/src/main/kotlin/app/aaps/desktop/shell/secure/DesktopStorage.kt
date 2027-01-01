@@ -60,13 +60,15 @@ object DesktopStorage {
         val cipher = VaultStoreCipher(choice.vault, STORE_KEY_ALIAS)
         val job = SupervisorJob()
         val store = try {
-            openEncryptedStore(
-                path = storeFile.absolutePath,
-                cipher = cipher,
-                migrations = listOf(PropertiesFileMigration(propertiesFile, storeFile, cipher, log)),
-                scope = CoroutineScope(Dispatchers.IO + job),
-                onSaveFailure = { log.error(LTag.CORE, "Settings could not be saved, AAPS tries again: ${it.message}") }
-            )
+            runBlocking {
+                openEncryptedStore(
+                    path = storeFile.absolutePath,
+                    cipher = cipher,
+                    migrations = listOf(PropertiesFileMigration(propertiesFile, storeFile, cipher, log)),
+                    scope = CoroutineScope(Dispatchers.IO + job),
+                    onSaveFailure = { log.error(LTag.CORE, "Settings could not be saved, AAPS tries again: ${it.message}") }
+                )
+            }
         } catch (e: Exception) {
             // Shut the failed DataStore down completely before anything else happens: a second open of
             // the same file - after "Start fresh" - is refused while the first one is alive.
@@ -74,7 +76,7 @@ object DesktopStorage {
             throw classify(e)
         }
         // A change made just before the window closes may still be waiting for the background save.
-        Runtime.getRuntime().addShutdownHook(Thread({ store.flush() }, "settings-store-flush"))
+        Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { store.flush() } }, "settings-store-flush"))
         return Opened(choice.vault, choice.fallbackReason, store)
     }
 

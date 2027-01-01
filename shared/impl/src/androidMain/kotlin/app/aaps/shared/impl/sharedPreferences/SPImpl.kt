@@ -8,6 +8,8 @@ import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.interfaces.utils.SafeParse
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The preferences file of the watch, and the phone's old settings file.
@@ -33,7 +35,13 @@ class SPImpl(
 ) : SP {
 
     @SuppressLint("ApplySharedPref")
-    override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) {
+    override fun edit(block: KeyValueStore.Editor.() -> Unit) = changed(block).apply()
+
+    override suspend fun editAndSave(block: KeyValueStore.Editor.() -> Unit) = withContext(Dispatchers.IO) {
+        val _ = changed(block).commit()
+    }
+
+    private fun changed(block: KeyValueStore.Editor.() -> Unit): SharedPreferences.Editor {
         val spEdit = sharedPreferences.edit()
 
         val edit = object : KeyValueStore.Editor {
@@ -74,10 +82,7 @@ class SPImpl(
 
         block(edit)
 
-        if (commit)
-            spEdit.commit()
-        else
-            spEdit.apply()
+        return spEdit
     }
 
     override fun getAll(): Map<String, *> = sharedPreferences.all

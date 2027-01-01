@@ -83,7 +83,8 @@ class FabricPrivacyImplTest {
             }
         }
 
-        override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) = FakeEditor().block()
+        override suspend fun editAndSave(block: KeyValueStore.Editor.() -> Unit) = edit(block)
+        override fun edit(block: KeyValueStore.Editor.() -> Unit) = FakeEditor().block()
         override fun getAll(): Map<String, *> = values
         override fun clear() = values.clear()
         override fun contains(key: String): Boolean = values.containsKey(key)

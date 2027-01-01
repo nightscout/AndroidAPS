@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.security.KeyStoreException
+import kotlinx.coroutines.runBlocking
 
 /**
  * The phone's store on real files, with a key in memory in place of the Keystore and a map in place of the
@@ -66,7 +67,7 @@ class AndroidStorageTest {
     fun `the move runs once - a later change of the old file is not moved again`() {
         oldFile.writeText("<map/>")
         oldValues = mapOf("units" to "mmol")
-        opened { it.store.edit(commit = true) { putString("units", "mg/dl") } }
+        opened { runBlocking { it.store.editAndSave { putString("units", "mg/dl") } } }
 
         oldValues = mapOf("units" to "mmol", "extra" to "x")
         opened { opened ->
@@ -86,7 +87,7 @@ class AndroidStorageTest {
 
     @Test
     fun `what is saved is there after the next open`() {
-        opened { it.store.edit(commit = true) { putString("a", "1"); putDouble("b", 2.5) } }
+        opened { runBlocking { it.store.editAndSave { putString("a", "1"); putDouble("b", 2.5) } } }
 
         opened { opened ->
             assertThat(opened.store.getString("a", "")).isEqualTo("1")
@@ -96,14 +97,14 @@ class AndroidStorageTest {
 
     @Test
     fun `a store whose key is gone is unreadable, runs in memory and leaves the file alone`() {
-        opened { it.store.edit(commit = true) { putString("a", "1") } }
+        opened { runBlocking { it.store.editAndSave { putString("a", "1") } } }
         val before = storeFile().readBytes()
         keys.delete()
 
         opened { opened ->
             assertThat(opened.failure).isInstanceOf(StoreUnreadableException::class.java)
             assertThat(opened.store.getAll()).isEmpty()
-            opened.store.edit(commit = true) { putString("b", "2") }
+            runBlocking { opened.store.editAndSave { putString("b", "2") } }
             assertThat(opened.store.getString("b", "")).isEqualTo("2")
         }
         assertThat(storeFile().readBytes()).isEqualTo(before)
@@ -113,7 +114,7 @@ class AndroidStorageTest {
 
     @Test
     fun `a Keystore that does not answer is not unreadable`() {
-        opened { it.store.edit(commit = true) { putString("a", "1") } }
+        opened { runBlocking { it.store.editAndSave { putString("a", "1") } } }
         keys.unavailable = KeyStoreException("busy")
 
         opened { opened ->

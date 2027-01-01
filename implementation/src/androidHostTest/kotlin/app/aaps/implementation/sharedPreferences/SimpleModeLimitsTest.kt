@@ -52,13 +52,13 @@ class SimpleModeLimitsTest : TestBaseWithProfile() {
         whenever(persistenceLayer.observeChanges(BS::class)).thenReturn(bolusChanges)
         whenever(persistenceLayer.databaseClearedFlow).thenReturn(emptyFlow())
         persistenceLayer.stub {
-            onBlocking { getEffectiveProfileSwitchActiveAt(any()) } doAnswer { call ->
+            on { getEffectiveProfileSwitchActiveAt(any()) } doAnswer { call ->
                 switches.filter { it.isValid && it.timestamp <= call.getArgument<Long>(0) }.maxByOrNull { it.timestamp }
             }
-            onBlocking { getEffectiveProfileSwitchesFromTime(any(), any()) } doAnswer { call ->
+            on { getEffectiveProfileSwitchesFromTime(any(), any()) } doAnswer { call ->
                 switches.filter { it.isValid && it.timestamp >= call.getArgument<Long>(0) }.sortedBy { it.timestamp }
             }
-            onBlocking { getBolusesFromTime(any(), any()) } doAnswer { call ->
+            on { getBolusesFromTime(any(), any()) } doAnswer { call ->
                 boluses.filter { it.isValid && it.timestamp >= call.getArgument<Long>(0) }.sortedBy { it.timestamp }
             }
         }

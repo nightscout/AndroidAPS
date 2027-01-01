@@ -40,7 +40,7 @@ class EncryptedStoreFileTest {
         close()
         val newJob = SupervisorJob().also { job = it }
         return try {
-            openEncryptedStore(file.absolutePath, VaultStoreCipher(vault, "preferences"), migrations, CoroutineScope(Dispatchers.IO + newJob)) { }
+            runBlocking { openEncryptedStore(file.absolutePath, VaultStoreCipher(vault, "preferences"), migrations, CoroutineScope(Dispatchers.IO + newJob)) { } }
         } catch (e: Exception) {
             close()
             throw e
@@ -53,6 +53,8 @@ class EncryptedStoreFileTest {
         job = null
     }
 
+    private fun EncryptedKeyValueStore.saveNow() = runBlocking { flush() }
+
     private fun migration(vault: KeyVault) = PropertiesFileMigration(properties, file, VaultStoreCipher(vault, "preferences"), log)
 
     @Test fun `values and their types survive a reload with the real cipher`() {
@@ -63,7 +65,7 @@ class EncryptedStoreFileTest {
             putLong("since", 1_793_008_500_000L)
             putDouble("isf", 0.1)
             putBoolean("closed", true)
-            flush()
+            saveNow()
         }
 
         val reloaded = open(vault)
@@ -74,7 +76,7 @@ class EncryptedStoreFileTest {
     @Test fun `a store made with another key is shown as unreadable`() {
         open(FakeKeyVault()).apply {
             putString("units", "mmol")
-            flush()
+            saveNow()
         }
         close()
 
@@ -87,7 +89,7 @@ class EncryptedStoreFileTest {
         val vault = FakeKeyVault()
         open(vault).apply {
             putString("units", "mmol")
-            flush()
+            saveNow()
         }
         close()
         vault.failure = KeyVaultUnavailableException("keyring is locked")
@@ -114,7 +116,7 @@ class EncryptedStoreFileTest {
         val vault = FakeKeyVault()
         open(vault).apply {
             putString("units", "mmol")
-            flush()
+            saveNow()
         }
         // A start that was cut short after the store was written but before the old file was deleted.
         properties.writeText("units=mgdl\ndia=5\n")

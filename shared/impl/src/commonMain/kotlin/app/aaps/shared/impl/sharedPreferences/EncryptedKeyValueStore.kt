@@ -11,7 +11,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -23,6 +22,8 @@ import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Where [EncryptedKeyValueStore] keeps its values on disk: [DataStoreBackend] in the app.
@@ -56,7 +57,7 @@ internal class DataStoreBackend(private val dataStore: DataStore<Map<String, Any
  * `Preferences.get()` is synchronous and called everywhere, so every value is held in memory and a read
  * never touches the disk. A write changes the memory at once and asks a background saver to write the
  * whole map. Requests are merged: ten writes in a row may become one save, and the order cannot go
- * wrong because a save always writes what is in memory at that moment. `edit(commit = true)` saves
+ * wrong because a save always writes what is in memory at that moment. [editAndSave] saves
  * before it returns, for values that must be on the disk before the caller goes on.
  *
  * ## A save that fails
@@ -101,8 +102,8 @@ class EncryptedKeyValueStore internal constructor(
     }
 
     /** Writes what is in memory now and returns when it is on the disk, or the save has failed. */
-    fun flush() {
-        runBlocking { save() }
+    suspend fun flush() {
+        val _ = save()
     }
 
     /** Returns whether what was in memory is on the disk. Throws only when the caller is cancelled. */
@@ -144,7 +145,7 @@ class EncryptedKeyValueStore internal constructor(
 
     private fun raw(key: String): Any? = values.load()[key]
 
-    override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) {
+    override fun edit(block: KeyValueStore.Editor.() -> Unit) {
         // Collected first and applied as one change, so a reader never sees half of an edit.
         val operations = mutableListOf<(MutableMap<String, Any>) -> Unit>()
         object : KeyValueStore.Editor {
@@ -157,7 +158,12 @@ class EncryptedKeyValueStore internal constructor(
             override fun putString(key: String, value: String) { operations += { it[key] = value } }
         }.block()
         change { old -> old.toMutableMap().also { map -> operations.forEach { it(map) } } }
-        if (commit) flush()
+    }
+
+    // A cancelled caller waits for the save too: its values are changed already, and it finishes what it started.
+    override suspend fun editAndSave(block: KeyValueStore.Editor.() -> Unit) {
+        edit(block)
+        withContext(NonCancellable) { flush() }
     }
 
     override fun getAll(): Map<String, *> = values.load().toMap()
@@ -252,15 +258,15 @@ class EncryptedKeyValueStore internal constructor(
          * Throws what the read throws: a `CorruptionException` when the file cannot be read with this
          * device's key (see [StoreCodec.decode]), anything else when the key could not be reached.
          */
-        fun open(dataStore: DataStore<Map<String, Any>>, scope: CoroutineScope, onSaveFailure: (Throwable) -> Unit): EncryptedKeyValueStore =
+        suspend fun open(dataStore: DataStore<Map<String, Any>>, scope: CoroutineScope, onSaveFailure: (Throwable) -> Unit): EncryptedKeyValueStore =
             open(DataStoreBackend(dataStore), scope, onSaveFailure = onSaveFailure)
 
-        internal fun open(
+        internal suspend fun open(
             backend: StoreBackend,
             scope: CoroutineScope,
             timeSource: TimeSource = TimeSource.Monotonic,
             onSaveFailure: (Throwable) -> Unit
-        ): EncryptedKeyValueStore = EncryptedKeyValueStore(backend, runBlocking { backend.read() }, scope, timeSource, onSaveFailure)
+        ): EncryptedKeyValueStore = EncryptedKeyValueStore(backend, backend.read(), scope, timeSource, onSaveFailure)
 
         /**
          * An empty store that keeps its values in memory only and never writes a file.

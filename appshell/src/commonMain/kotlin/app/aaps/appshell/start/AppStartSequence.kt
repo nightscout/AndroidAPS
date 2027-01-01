@@ -311,7 +311,7 @@ class AppStartSequence(
             }
             // Write the flag to disk BEFORE the VACUUM: a plain put() may not reach the disk before an early
             // native abort.
-            keyValueStore.edit(commit = true) { putBoolean(BooleanNonKey.VacuumInProgress.key, true) }
+            keyValueStore.editAndSave { putBoolean(BooleanNonKey.VacuumInProgress.key, true) }
             val result = persistenceLayer.vacuumDatabase()
             // The time moves on for every result here, and only here. A thrown failure (the database is busy
             // because a stored job runs, for example) is tried again at a later start instead of waiting a month.

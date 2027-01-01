@@ -28,7 +28,6 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -83,7 +82,7 @@ class ComboV2PluginUnpairTest {
 
     private suspend fun awaitRemoval() = withTimeout(10_000) { plugin.removalJob!!.join() }
 
-    private fun verifyStateDeleted() = verify(sp).edit(eq(true), any())
+    private fun verifyStateDeleted() = verifyBlocking(sp) { editAndSave(any()) }
 
     /** AAPS went on counting a temp basal of the pump until its end or the next pairing. */
     @Test
@@ -96,7 +95,7 @@ class ComboV2PluginUnpairTest {
         verifyBlocking(pump) { unpair() }
         verifyBlocking(pumpManager) { releasePump(PAIRED) }
         verifyStateDeleted()
-        verify(pumpSync).connectNewPump()
+        verifyBlocking(pumpSync) { connectNewPump() }
         verify(comboAlerts).pumpRemoved()
         assertThat(plugin.isConfigured()).isFalse()
         assertThat(plugin.activeBasalProfile).isNull()
@@ -111,7 +110,7 @@ class ComboV2PluginUnpairTest {
         awaitRemoval()
 
         verifyStateDeleted()
-        verify(pumpSync).connectNewPump()
+        verifyBlocking(pumpSync) { connectNewPump() }
         assertThat(plugin.isConfigured()).isFalse()
     }
 
@@ -148,7 +147,7 @@ class ComboV2PluginUnpairTest {
         awaitRemoval()
 
         verifyStateDeleted()
-        verify(pumpSync).connectNewPump()
+        verifyBlocking(pumpSync) { connectNewPump() }
         assertThat(plugin.isConfigured()).isFalse()
     }
 
@@ -162,7 +161,7 @@ class ComboV2PluginUnpairTest {
         plugin.onPumpUnpaired(PAIRED)
 
         assertThat(plugin.removalJob).isSameInstanceAs(removal)
-        verify(pumpSync, times(1)).connectNewPump()
+        verifyBlocking(pumpSync, times(1)) { connectNewPump() }
     }
 
     @Test
@@ -191,7 +190,7 @@ class ComboV2PluginUnpairTest {
 
         androidUnpaired.complete(Unit)
         withTimeout(10_000) { pairing.await() }
-        verify(pumpSync).connectNewPump()
+        verifyBlocking(pumpSync) { connectNewPump() }
     }
 
     private companion object {
