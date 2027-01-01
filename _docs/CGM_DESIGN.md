@@ -49,8 +49,7 @@ A CGM driver has the structure of a pump driver, in `plugins/source/<name>`: `PU
 a driver module". The list of files that a new driver changes outside its module is there too. What differs:
 
 - It has no `PumpModel`. Its emulator gives a `CgmEmulatorControl`, and its tests in `src/appTest/kotlin` are
-  `<Cgm>ScenarioTest` (with its `CgmUnderTest`) and `<Cgm>UiTest`, as in `plugins/source/libre2`. The tests of the
-  Dexcom G7 are still in `:app`.
+  `<Cgm>ScenarioTest` (with its `CgmUnderTest`) and `<Cgm>UiTest`, as in `plugins/source/dexcomg7`.
 - Every app variant links it, the clients too. A driver that only a master has (Libre 2) is linked in
   `app/build.gradle.kts` and left out in `appshell/build.gradle.kts`.
 
