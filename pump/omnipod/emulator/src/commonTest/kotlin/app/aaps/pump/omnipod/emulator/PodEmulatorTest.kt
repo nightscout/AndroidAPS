@@ -503,7 +503,7 @@ class PodEmulatorTest {
     }
 
     @Test
-    fun `only insulin commands, a stop and a deactivation need a signature`() {
+    fun `only insulin commands and a stop and a deactivation need a signature`() {
         emulator = PodEmulator(now = { clock }, productId = PodEmulator.PRODUCT_ID_OMNIPOD_5)
 
         for (command in listOf(bolus(0.5), tempBasal(1.0, 30), basal(50), stop(StopDeliveryCommand.DeliveryType.ALL), deactivate()))
