@@ -258,8 +258,14 @@ abstract class MenuListActivity : WearMetroActivity() {
 
 private val MenuItemBg = Color.White.copy(alpha = 0.15f)
 
-/** The room above a fixed title, as a part of the screen height. */
-private const val HEADER_TOP_ROOM = 0.09f
+/**
+ * The room above the title, as a part of the screen height. More room puts the bottom of the title farther from
+ * the top edge, so the list makes the title less small and less dim: about 90 % of its size on a Galaxy Watch5.
+ */
+private const val HEADER_TOP_ROOM = 0.135f
+
+/** The room under a title with no line under it. With the room between two list items it is 12 dp to the first row. */
+private val TITLE_ONLY_ROOM = 4.dp
 
 /** The room below the last row of a list with a fixed title, as a part of the screen height. */
 private const val LIST_BOTTOM_ROOM = 0.4f
@@ -277,7 +283,7 @@ private fun MenuListScreen(
     scrollToTopRequests: Int,
     onAction: (String) -> Unit
 ) {
-    // The list starts at its top: the header is its first item
+    // The list starts at its top: the title is its first item
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     // To the top without an animation: the list is under another screen when the request comes, and it must be
     // at its top when the wearer sees it again
@@ -291,71 +297,79 @@ private fun MenuListScreen(
             modifier = Modifier.fillMaxSize(),
             // No auto-centering: it keeps the first row in the centre and puts as much room above the header as
             // that needs. So the title was at another height in each list, and in a picker it moved up and down
-            // with each line that came or went under it, which the wearer saw as a jump of the screen. The header
-            // has its own room above the title, so the title is at one distance from the top in all lists, and
+            // with each line that came or went under it, which the wearer saw as a jump of the screen. The title
+            // has its own room above it, so it is at one distance from the top in all lists, and the lines and
             // the rows follow under it.
             autoCentering = null,
             // Without auto-centering the last row needs room below it to come up from the bottom edge
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = (screenHeight * LIST_BOTTOM_ROOM).dp)
         ) {
             item {
-                // One item for the title and the lines under it. No ListHeader: its min-height and padding would
-                // put the title at another height than the room below gives it.
+                // The title is a list item of its own. The list makes an item smaller and dimmer by how near the
+                // bottom of the item is to the top edge. In one item with the lines under it, the title was larger
+                // and brighter with each line, and it moved some pixels when a line came or went. Alone, it ends at
+                // the same place in each list and each state, so it has one size, one brightness and one place.
+                // No ListHeader: its min-height and padding would put the title at another height.
                 // Horizontal padding is on us here: ListHeader would have supplied it, and the screen is round -
-                // text at the top edge needs room or it runs outside the circle. The room at the top is for the
-                // title: at the edge the circle is too narrow for it. The room at the bottom is for a title with
-                // no line under it, so the first row does not touch it.
-                Column(
+                // text at the top edge needs room or it runs outside the circle.
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = (screenHeight * HEADER_TOP_ROOM).dp)
+                ) {
+                    MenuTitle(title, titleIcon)
+                }
+            }
+            item {
+                // The lines under the title. A list with no line has a little room here, so the first row does not
+                // touch the title. Always an item, so the rows keep their place in the list when a line comes.
+                if (subtitle == null) Spacer(modifier = Modifier.height(TITLE_ONLY_ROOM))
+                else Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(
-                            start = 16.dp, end = 16.dp, top = (screenHeight * HEADER_TOP_ROOM).dp,
-                            bottom = if (subtitle == null) 8.dp else 0.dp
-                        )
+                        .padding(horizontal = 16.dp)
                 ) {
-                    MenuTitle(title, titleIcon)
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            color = subtitleColor ?: Color.White.copy(alpha = 0.6f),
-                            fontSize = 13.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                        if (subtitleSecondary != null) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(top = 2.dp)
-                            ) {
-                                Text(
-                                    text = subtitleSecondary,
-                                    color = Color.White.copy(alpha = 0.6f),
-                                    fontSize = 11.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                                if (subtitleSecondaryIcon != null) {
-                                    // Its own colours: the icon says which feature set this, not a state
-                                    Icon(
-                                        painter = painterResource(subtitleSecondaryIcon),
-                                        contentDescription = null,
-                                        tint = Color.Unspecified,
-                                        modifier = Modifier
-                                            .padding(start = 4.dp)
-                                            .size(12.dp)
-                                    )
-                                }
-                            }
-                        }
-                        subtitleMoreLines.forEach { line ->
+                    Text(
+                        text = subtitle,
+                        color = subtitleColor ?: Color.White.copy(alpha = 0.6f),
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    if (subtitleSecondary != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
                             Text(
-                                text = line,
+                                text = subtitleSecondary,
                                 color = Color.White.copy(alpha = 0.6f),
                                 fontSize = 11.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 2.dp)
+                                textAlign = TextAlign.Center
                             )
+                            if (subtitleSecondaryIcon != null) {
+                                // Its own colours: the icon says which feature set this, not a state
+                                Icon(
+                                    painter = painterResource(subtitleSecondaryIcon),
+                                    contentDescription = null,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier
+                                        .padding(start = 4.dp)
+                                        .size(12.dp)
+                                )
+                            }
                         }
+                    }
+                    subtitleMoreLines.forEach { line ->
+                        Text(
+                            text = line,
+                            color = Color.White.copy(alpha = 0.6f),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
                     }
                 }
             }
