@@ -3,10 +3,10 @@ package app.aaps.pump.tandem.common.comm.history
 import android.content.Context
 import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.comm.ui.TandemUICommunication
 import app.aaps.pump.tandem.common.data.history.HistoryRange
@@ -66,7 +66,7 @@ class HistoryRetrieverMoreTest {
     @Mock lateinit var tandemPumpConnector: TandemPumpConnector
     @Mock lateinit var communicationManager: TandemPumpCommunicationManager
     @Mock lateinit var uiInteraction: UiInteraction
-    @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var tandemAlerts: TandemAlerts
     @Mock lateinit var historyPostProcessor: HistoryPostProcessor
     @Mock lateinit var communication: TandemUICommunication
 
@@ -110,7 +110,7 @@ class HistoryRetrieverMoreTest {
             context = context,
             dbDataHandler = dbDataHandler,
             uiInteraction = uiInteraction,
-            notificationManager = notificationManager,
+            tandemAlerts = tandemAlerts,
             historyPostProcessor = historyPostProcessor
         )
 

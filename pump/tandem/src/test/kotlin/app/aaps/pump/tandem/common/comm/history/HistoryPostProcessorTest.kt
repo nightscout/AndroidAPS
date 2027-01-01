@@ -4,7 +4,6 @@ import android.content.Context
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
 import app.aaps.core.interfaces.db.PersistenceLayer
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.PumpSync.TemporaryBasalType.PUMP_SUSPEND
@@ -69,7 +68,6 @@ class HistoryPostProcessorTest {
     @Mock lateinit var dbDataHandler: DbDataHandler
     @Mock lateinit var context: Context
     @Mock lateinit var rh: ResourceHelper
-    @Mock lateinit var notificationManager: NotificationManager
 
     private val aapsLogger = AAPSLoggerTest()
     private lateinit var pumpStatus: TandemPumpStatus
@@ -88,7 +86,7 @@ class HistoryPostProcessorTest {
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
         pumpStatus.serialNumber = SERIAL
 
-        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
 
         sut = HistoryPostProcessor(pumpStatus, aapsLogger, pumpSync, persistenceLayer, dbDataHandler, tandemPumpUtil)
         sut.setupHistoryPostProcessor(debugHistory = true)

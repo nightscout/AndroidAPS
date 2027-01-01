@@ -3,18 +3,13 @@ package app.aaps.pump.tandem.common.comm.maint
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
-import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.events.EventPumpForceDisconnect
-import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.keys.TandemLongNonPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemStringPreferenceKey
@@ -49,8 +44,7 @@ class TandemPumpRemoval(
     private val preferences: Preferences,
     private val tandemPumpUtil: TandemPumpUtil,
     private val tandemPumpStatus: TandemPumpStatus,
-    private val notificationManager: NotificationManager,
-    private val rh: ResourceHelper,
+    private val tandemAlerts: TandemAlerts,
     private val dateUtil: DateUtil,
     @ApplicationScope private val appScope: CoroutineScope
 ) {
@@ -77,15 +71,11 @@ class TandemPumpRemoval(
             pumpSync.connectNewPump()
             tandemPumpStatus.resetPumpSettings()
             preferences.remove(TandemLongNonPreferenceKey.LastTbrId)
+            tandemAlerts.pumpRemoved()
 
             if (tempBasalEnd != null) {
                 aapsLogger.warn(LTag.PUMP, "The pump was not reached. Its temp basal may run until ${dateUtil.timeString(tempBasalEnd)}")
-                notificationManager.post(
-                    id = NotificationId.PUMP_ERROR,
-                    text = rh.gs(R.string.tandem_removed_not_reached, dateUtil.timeString(tempBasalEnd)),
-                    level = NotificationLevel.URGENT,
-                    sound = AlarmSound.URGENT_ALARM
-                )
+                tandemAlerts.tempBasalMayRun(dateUtil.timeString(tempBasalEnd))
             }
 
             aapsLogger.info(LTag.PUMP, "The pump is removed, ready for a new pairing")

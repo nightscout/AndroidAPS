@@ -1,7 +1,6 @@
 package app.aaps.pump.tandem.common.database.data
 
 import android.content.Context
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -69,7 +68,6 @@ class TandemHistoryConverterTest {
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var context: Context
     @Mock lateinit var rh: ResourceHelper
-    @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var pumpSync: PumpSync
 
     private val aapsLogger = AAPSLoggerTest()
@@ -81,7 +79,7 @@ class TandemHistoryConverterTest {
     fun setUp() {
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
         pumpStatus.serialNumber = SERIAL
-        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
         sut = TandemHistoryConverter(pumpStatus, aapsLogger, preferences, tandemPumpUtil)
     }
 

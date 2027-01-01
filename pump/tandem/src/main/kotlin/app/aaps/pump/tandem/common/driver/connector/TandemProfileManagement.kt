@@ -5,11 +5,11 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.data.IDPSegmentDto
 import app.aaps.pump.tandem.common.data.PumpProfileDto
-import app.aaps.pump.tandem.common.data.defs.TandemNotificationType
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
@@ -41,7 +41,8 @@ class TandemProfileManagement(
     val aapsLogger: AAPSLogger,
     val tandemPumpUtil: TandemPumpUtil,
     val tandemPumpStatus: TandemPumpStatus,
-    val tandemDataConverter: TandemDataConverter
+    val tandemDataConverter: TandemDataConverter,
+    private val tandemAlerts: TandemAlerts
 )
 {
 
@@ -82,7 +83,7 @@ class TandemProfileManagement(
         if (idpSegments.size> TandemPumpUtil.MAX_BOLUS_SEGMENTS) {
             val errorMsg = "sendBasalProfile - You have more than ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} basal segments. Profile must be adjusted to have only ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} segments."
             aapsLogger.error(LTag.PUMPCOMM, errorMsg)
-            tandemPumpUtil.sendNotification(TandemNotificationType.TandemBasalProfileError)
+            tandemAlerts.profileTooLong()
             return DataCommandResponse(commandType = PumpCommandType.SetBasalProfile,
                                        success = false,
                                        errorDescription = errorMsg,
@@ -582,7 +583,7 @@ class TandemProfileManagement(
         if (idpSegments.size> TandemPumpUtil.MAX_BOLUS_SEGMENTS) {
             val errorMsg = "sendBasalProfile - You have more than ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} basal segments. Profile must be adjusted to have only ${TandemPumpUtil.MAX_BOLUS_SEGMENTS} segments."
             aapsLogger.error(LTag.PUMPCOMM, errorMsg)
-            tandemPumpUtil.sendNotification(TandemNotificationType.TandemBasalProfileError)
+            tandemAlerts.profileTooLong()
             return DataCommandResponse(commandType = PumpCommandType.SetBasalProfile,
                                        success = false,
                                        errorDescription = errorMsg,

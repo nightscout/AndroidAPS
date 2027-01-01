@@ -3,12 +3,9 @@ package app.aaps.pump.tandem.common.comm.ui
 import androidx.lifecycle.MutableLiveData
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
@@ -63,7 +60,7 @@ class TandemUICommunication(
     var preferences: Preferences,
     var aapsLogger: AAPSLogger,
     var uiInteraction: UiInteraction,
-    var notificationManager: NotificationManager
+    private val tandemAlerts: TandemAlerts
 ): CommunicationListener {
 
     var setPumpAlertSnoozeRequest : SetPumpAlertSnoozeRequest? = null
@@ -372,19 +369,8 @@ class TandemUICommunication(
 
         aapsLogger.error(TAG,"$req was not successful. The pump returned an error fulfilling the request." )
 
-
-        notificationManager.post(
-            id = NotificationId.TANDEM_PUMP_MESSAGE_ERROR,
-            text = "$req was not successful. The pump returned an error fulfilling the request.",
-            level = NotificationLevel.URGENT,
-            sound = AlarmSound.URGENT_ALARM
-        )
-
-//        val show = AlertDialog.Builder(context)
-//            .setTitle("Failed Pump Request")
-//            .setMessage("$req was not successful. The pump returned an error fulfilling the request.")
-//            .setPositiveButton("OK", null)
-//            .show()
+        // The name comes with its package, as in response.control.ResumePumpingResponse.
+        tandemAlerts.commandFailed(req.substringAfterLast('.'))
     }
 
 

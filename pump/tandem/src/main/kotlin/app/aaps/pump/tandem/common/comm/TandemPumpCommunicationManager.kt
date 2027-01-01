@@ -17,7 +17,6 @@ import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
 import app.aaps.pump.tandem.common.comm.link.TandemLinkListener
 import app.aaps.pump.tandem.common.comm.ui.TandemUiStateWriter
 import app.aaps.pump.tandem.common.data.defs.RefreshData
-import app.aaps.pump.tandem.common.data.defs.TandemNotificationType
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.driver.tandemDataStore
@@ -532,10 +531,9 @@ class TandemPumpCommunicationManager(
 
 
     fun sendInvalidPairingCodeError() {
-        preferences.put(TandemIntPreferenceKey.PumpPairStatus, -2)
+        // The plugin follows this status and tells the user.
+        preferences.put(TandemIntPreferenceKey.PumpPairStatus, TandemPumpUtil.PAIR_STATUS_CODE_NOT_VALID)
         pumpUtil.errorType = PumpErrorType.PumpPairInvalidPairCode
-
-        pumpUtil.sendNotification(TandemNotificationType.InvalidPairingCodeReconfigure)
 
         this.errorConnecting = true
     }

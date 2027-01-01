@@ -405,5 +405,20 @@
     <string name="pump_cmd_err_basal_profile_could_not_be_set">Basal profile could not be set.</string>
     <string name="pump_cmd_err_cant_cancel_tbr_stop_op">Could not cancel current TBR. Stopping operation.</string>
     <string name="pump_cmd_err_cant_cancel_tbr">Could not cancel current TBR.</string>
+    <!-- Titles of the alerts -->
+    <string name="tandem_alert_occlusion">Occlusion</string>
+    <string name="tandem_alert_cartridge">Cartridge</string>
+    <string name="tandem_alert_environment">Temperature or air pressure</string>
+    <string name="tandem_alert_delivery_off">Insulin delivery is off</string>
+    <string name="tandem_alert_bolus_not_confirmed">Bolus not confirmed</string>
+    <string name="tandem_alert_bolus_not_stopped">Bolus not stopped</string>
+    <string name="tandem_alert_temp_basal_may_run">Temp basal may still run</string>
+    <string name="tandem_alert_pairing">Pump must be paired again</string>
+    <string name="tandem_alert_profile">Profile does not fit the pump</string>
+    <string name="tandem_alert_command_failed">Pump command failed</string>
+    <string name="tandem_alert_command_failed_text" comment="%1$s=technical name of the command, in English. Example: SuspendPumpingResponse">%1$s was not successful. The pump answered with an error.</string>
+    <string name="tandem_alert_settings_not_changed">Pump settings not changed</string>
+    <string name="tandem_alert_settings_changed">Pump settings changed</string>
+    <string name="tandem_alert_time_difference">Pump time is wrong</string>
     <string name="pump_time_difference_too_big">Time difference between pump and phone is over %1$d s (%2$d)</string>
 </resources>

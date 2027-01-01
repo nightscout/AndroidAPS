@@ -30,6 +30,7 @@ import app.aaps.pump.tandem.common.driver.connector.commands.parameters.PumpHist
 import app.aaps.pump.tandem.common.driver.connector.commands.parameters.PumpConfigurationTypeInterface
 import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.util.fromEpochMilliseconds
 import app.aaps.pump.tandem.common.util.now
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
@@ -37,7 +38,6 @@ import app.aaps.pump.tandem.common.comm.link.TandemLinkFactory
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
 import app.aaps.pump.tandem.common.data.defs.QuickBolusType
 import app.aaps.pump.tandem.common.data.defs.TandemCommandType
-import app.aaps.pump.tandem.common.data.defs.TandemNotificationType
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.tandem.common.data.defs.TandemPumpSettingType
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
@@ -145,7 +145,8 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
                           private var tandemDataConverter: TandemDataConverter,
                           var bolusProgressData: BolusProgressData,
                           private val linkFactory: TandemLinkFactory,
-                          val tandemProfileManagement: TandemProfileManagement
+                          val tandemProfileManagement: TandemProfileManagement,
+                          private val tandemAlerts: TandemAlerts
 ): PumpConnectorAbstract(aapsLogger = aapsLogger) {
 
     private var tandemPumpCommunicationManager: TandemPumpCommunicationManager? = null
@@ -653,7 +654,7 @@ class TandemPumpConnector(var tandemPumpStatus: TandemPumpStatus,
         }
 
         aapsLogger.error(TAG, "Bolus $startedBolusId could not be confirmed (initiated=$initiated, pumpAnswered=$pumpAnswered). Counted as given: $requested U.")
-        tandemPumpUtil.sendNotification(TandemNotificationType.TandemBolusNotConfirmed)
+        tandemAlerts.bolusNotConfirmed()
         sendBolusEvent(bolusEvent = TandemBolusEvent.DeliveryDone)
 
         return DataCommandResponse(

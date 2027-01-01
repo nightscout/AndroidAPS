@@ -2,13 +2,10 @@ package app.aaps.pump.tandem.common.comm.ui
 
 import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.comm.data.CommunicationListener
@@ -82,7 +79,7 @@ class TandemUICommunicationTest {
     @Mock lateinit var rxBus: RxBus
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var uiInteraction: UiInteraction
-    @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var tandemAlerts: TandemAlerts
     @Mock lateinit var communicationManager: TandemPumpCommunicationManager
     @Mock lateinit var historyRetriever: HistoryRetriever
 
@@ -103,7 +100,7 @@ class TandemUICommunicationTest {
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
         whenever(communicationManager.isPumpFullyConnected()).thenReturn(true)
 
-        sut = TandemUICommunication(dataStore, pumpStatus, preferences, aapsLogger, uiInteraction, notificationManager)
+        sut = TandemUICommunication(dataStore, pumpStatus, preferences, aapsLogger, uiInteraction, tandemAlerts)
     }
 
     @AfterEach
@@ -115,21 +112,11 @@ class TandemUICommunicationTest {
         sut.tandemPumpCommunicationManager = communicationManager
     }
 
-    /** The ids of all notifications that were posted. */
-    private fun postedNotifications(): List<NotificationId> =
-        mockingDetails(notificationManager).invocations
-            .filter { it.method.name == "post" }
-            .map { it.arguments[0] as NotificationId }
-
-    private fun postedLevels(): List<NotificationLevel> =
-        mockingDetails(notificationManager).invocations
-            .filter { it.method.name == "post" }
-            .mapNotNull { it.arguments[2] as? NotificationLevel }
-
-    private fun postedSounds(): List<AlarmSound> =
-        mockingDetails(notificationManager).invocations
-            .filter { it.method.name == "post" }
-            .mapNotNull { it.arguments[4] as? AlarmSound }
+    /** The commands that were reported as failed, by the name of their message. */
+    private fun failedCommands(): List<String> =
+        mockingDetails(tandemAlerts).invocations
+            .filter { it.method.name == "commandFailed" }
+            .map { it.arguments[0] as String }
 
     // sendCommand
 
@@ -244,7 +231,7 @@ class TandemUICommunicationTest {
         assertThat(pumpStatus.pumpRunningState).isEqualTo(PumpRunningState.Running)
         assertThat(dataStore.resumePumpingResult.value!!.isOk).isTrue()
         assertThat(dataStore.resumePumpingResult.value!!.status).isEqualTo(0)
-        assertThat(postedNotifications()).isEmpty()
+        assertThat(failedCommands()).isEmpty()
     }
 
     @Test
@@ -256,9 +243,7 @@ class TandemUICommunicationTest {
         assertThat(pumpStatus.pumpRunningState).isEqualTo(PumpRunningState.Suspended)
         assertThat(dataStore.resumePumpingResult.value!!.isOk).isFalse()
         assertThat(dataStore.resumePumpingResult.value!!.status).isEqualTo(1)
-        assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
-        assertThat(postedLevels()).containsExactly(NotificationLevel.URGENT)
-        assertThat(postedSounds()).containsExactly(AlarmSound.URGENT_ALARM)
+        assertThat(failedCommands()).containsExactly("ResumePumpingResponse")
     }
 
     @Test
@@ -276,7 +261,7 @@ class TandemUICommunicationTest {
         sut.onReceiveMessage(SuspendPumpingResponse(1))
 
         assertThat(pumpStatus.pumpRunningState).isEqualTo(PumpRunningState.Running)
-        assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
+        assertThat(failedCommands()).hasSize(1)
     }
 
     // TBR
@@ -298,7 +283,7 @@ class TandemUICommunicationTest {
         sut.onReceiveMessage(SetTempRateResponse(0, 12))
 
         verify(communicationManager).sendCommandWithListener(argThat { this is TempRateRequest })
-        assertThat(postedNotifications()).isEmpty()
+        assertThat(failedCommands()).isEmpty()
     }
 
     @Test
@@ -308,7 +293,7 @@ class TandemUICommunicationTest {
         sut.onReceiveMessage(SetTempRateResponse(1, 12))
 
         verify(communicationManager, never()).sendCommandWithListener(any())
-        assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
+        assertThat(failedCommands()).hasSize(1)
     }
 
     @Test
@@ -325,7 +310,7 @@ class TandemUICommunicationTest {
         sut.onReceiveMessage(StopTempRateResponse(1, 12))
 
         assertThat(dataStore.stopTempRateResponse.value).isNull()
-        assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
+        assertThat(failedCommands()).hasSize(1)
     }
 
     // Cartridge and tubing
@@ -391,7 +376,7 @@ class TandemUICommunicationTest {
         sut.onReceiveMessage(ExitFillTubingModeResponse(0))
         assertThat(dataStore.inFillTubingMode.value).isFalse()
 
-        assertThat(postedNotifications()).isEmpty()
+        assertThat(failedCommands()).isEmpty()
     }
 
     @Test
@@ -403,7 +388,7 @@ class TandemUICommunicationTest {
         sut.onReceiveMessage(EnterFillTubingModeResponse(1))
         sut.onReceiveMessage(ExitFillTubingModeResponse(1))
 
-        assertThat(postedNotifications()).hasSize(4)
+        assertThat(failedCommands()).hasSize(4)
         val loadStatusRequests = mockingDetails(communicationManager).invocations
             .filter { it.method.name == "sendCommandWithListener" && it.arguments[0] is LoadStatusRequest }
         assertThat(loadStatusRequests).hasSize(4)
@@ -440,7 +425,7 @@ class TandemUICommunicationTest {
 
         assertThat(dataStore.setPumpSoundsResponse.value).isNotNull()
         verify(communicationManager, never()).sendCommandWithListener(any())
-        assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
+        assertThat(failedCommands()).hasSize(1)
     }
 
     @Test
@@ -475,7 +460,7 @@ class TandemUICommunicationTest {
 
         verify(preferences, never()).put(any<TandemIntNonPreferenceKey>(), any<Int>())
         assertThat(sut.setPumpAlertSnoozeRequest).isNull()
-        assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
+        assertThat(failedCommands()).hasSize(1)
     }
 
     @Test
@@ -523,14 +508,14 @@ class TandemUICommunicationTest {
     fun `a dismiss notification answer shows no error`() {
         sut.onReceiveMessage(DismissNotificationResponse(1))
 
-        assertThat(postedNotifications()).isEmpty()
+        assertThat(failedCommands()).isEmpty()
     }
 
     @Test
     fun `a refused answer of a type with no handling shows an error`() {
         sut.onReceiveMessage(SetModesResponse(SetModesResponse.buildCargo(1)))
 
-        assertThat(postedNotifications()).containsExactly(NotificationId.TANDEM_PUMP_MESSAGE_ERROR)
+        assertThat(failedCommands()).hasSize(1)
     }
 
     @Test
@@ -538,7 +523,7 @@ class TandemUICommunicationTest {
         sut.onReceiveMessage(SetModesResponse(SetModesResponse.buildCargo(0)))
         sut.onReceiveMessage(mock<Message>())
 
-        assertThat(postedNotifications()).isEmpty()
+        assertThat(failedCommands()).isEmpty()
     }
 
     // TandemUIDataStore

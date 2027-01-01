@@ -1,11 +1,11 @@
 package app.aaps.pump.tandem.common.driver.connector.helpers
 
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.data.IDPSegmentDto
-import app.aaps.pump.tandem.common.data.defs.TandemNotificationType
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
 import app.aaps.pump.tandem.common.driver.connector.TandemPumpConnector
@@ -48,6 +48,7 @@ class TandemProfileManagementWriteTest {
     private val tandemPumpUtil: TandemPumpUtil = mock()
     private val tandemPumpStatus: TandemPumpStatus = mock()
     private val tandemDataConverter: TandemDataConverter = mock()
+    private val tandemAlerts: TandemAlerts = mock()
     private val communicationManager: TandemPumpCommunicationManager = mock()
     private val connector: TandemPumpConnector = mock()
     private val profile: Profile = mock()
@@ -71,7 +72,7 @@ class TandemProfileManagementWriteTest {
         }
         whenever(tandemPumpUtil.gson).thenReturn(Gson())
         whenever(tandemPumpStatus.tandemPumpFirmware).thenReturn(TandemPumpApiVersion.VERSION_3_8_MOBI)
-        sut = TandemProfileManagement(aapsLogger, tandemPumpUtil, tandemPumpStatus, tandemDataConverter)
+        sut = TandemProfileManagement(aapsLogger, tandemPumpUtil, tandemPumpStatus, tandemDataConverter, tandemAlerts)
         sut.setupProfileManager(communicationManager, connector)
     }
 
@@ -300,14 +301,14 @@ class TandemProfileManagementWriteTest {
     // ----------------------------------------------------------------------------------------------------------------
 
     @Test
-    fun `more than 16 segments - nothing is sent and the user gets a notification`() {
+    fun `more than 16 segments - nothing is sent and the user is told`() {
         pump.withProfiles(PROFILE_A_NAME, PROFILE_B_NAME)
 
         val result = write(*(0 until 17).map { seg(it * 60, 800) }.toTypedArray())
 
         assertThat(result.isSuccess).isFalse()
         assertThat(pump.sent).isEmpty()
-        verify(tandemPumpUtil).sendNotification(TandemNotificationType.TandemBasalProfileError)
+        verify(tandemAlerts).profileTooLong()
     }
 
     @Test

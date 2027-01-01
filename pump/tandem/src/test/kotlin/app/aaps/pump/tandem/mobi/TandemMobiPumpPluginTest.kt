@@ -3,8 +3,6 @@ package app.aaps.pump.tandem.mobi
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.constraints.Constraint
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -24,7 +22,7 @@ import app.aaps.pump.tandem.common.util.PumpUtil
 import app.aaps.pump.tandem.common.util.now
 import app.aaps.pump.tandem.common.util.plusSeconds
 import app.aaps.pump.tandem.TandemMobiPumpModel
-import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
 import app.aaps.pump.tandem.common.data.defs.TandemPumpApiVersion
@@ -79,7 +77,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var historyRetriever: HistoryRetriever
     @Mock lateinit var tandemUiController: TandemUiController
     @Mock lateinit var blePreCheck: BlePreCheck
-    @Mock lateinit var tandemNotificationsProcessor: TandemNotificationsProcessor
+    @Mock lateinit var tandemAlerts: TandemAlerts
 
     private lateinit var connection: TandemPumpConnectionManager
     private lateinit var pumpStatus: TandemPumpStatus
@@ -110,7 +108,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
         pumpStatus.serialNumber = SERIAL
         pumpStatus.reservoirRemainingUnits = 100.0
-        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
         PumpUtil.driverStatusInternal = PumpDriverState.Sleeping
         tandemPumpUtil.preventReconnect = false
 
@@ -118,7 +116,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
             aapsLogger, rxBus, context, preferences, rh, activePlugin, commandQueue, tandemPumpUtil, pumpStatus,
             qualifyingEventHandler, dateUtil, pumpSync, pumpSyncStorage, connection, TandemMobiPumpDriverConfiguration(),
             decimalFormatter, dbDataHandler, historyRetriever, tandemUiController, rh, blePreCheck,
-            tandemNotificationsProcessor, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)),
+            tandemAlerts, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)),
             notificationManager
         )
     }
@@ -467,6 +465,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         firstStatusRead()
 
         verify(connection).setTime()
+        verify(tandemAlerts).timeUpdated()
     }
 
     @Test
@@ -478,6 +477,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
         firstStatusRead()
 
         verify(connection, never()).setTime()
+        verify(tandemAlerts).timeRight()
     }
 
     @Test
@@ -827,7 +827,7 @@ class TandemMobiPumpPluginTest : TestBaseWithProfile() {
 
         assertThat(result.success).isFalse()
         assertThat(result.enacted).isTrue()
-        verify(notificationManager).post(eq(NotificationId.TANDEM_BOLUS_DELIVERY_FAILED), any<String>(), any(), any(), eq(AlarmSound.BOLUS_ERROR), any(), anyOrNull())
+        verify(tandemAlerts).bolusNotStopped(given = 1.0, requested = 1.0)
     }
 
     @Test

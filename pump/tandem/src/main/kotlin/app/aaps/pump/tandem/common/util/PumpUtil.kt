@@ -3,15 +3,11 @@ package app.aaps.pump.tandem.common.util
 import android.content.Context
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationLevel
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.utils.pump.ByteUtil
 import app.aaps.pump.tandem.common.data.DateTimeDto
-import app.aaps.pump.tandem.common.defs.NotificationTypeInterface
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.tandem.common.defs.PumpErrorType
 import app.aaps.pump.tandem.common.driver.connector.commands.data.CustomCommandTypeInterface
@@ -32,7 +28,6 @@ open class PumpUtil constructor(
     val rxBus: RxBus,
     val context: Context,
     val resourceHelper: ResourceHelper,
-    val notificationManager: NotificationManager,
     val preferences: Preferences
 ) {
 
@@ -311,35 +306,6 @@ open class PumpUtil constructor(
     fun isSame(d1: Double, d2: Int): Boolean {
         val diff = d1 - d2
         return Math.abs(diff) <= 0.000001
-    }
-
-
-    fun sendNotification(notificationType: NotificationTypeInterface) {
-
-        aapsLogger.info(LTag.PUMP, "Send Notification: type: $notificationType")
-
-        post(notificationType, resourceHelper.gs(notificationType.resourceId))
-    }
-
-
-    fun sendNotification(notificationType: NotificationTypeInterface, vararg parameters: Any?) {
-
-        aapsLogger.info(LTag.PUMP, "Send Notification(with Params): type: ${notificationType}," +
-            "parameters: ${parameters.joinToString(prefix = "[", postfix = "]")}")
-
-        post(notificationType, resourceHelper.gs(notificationType.resourceId, *parameters))
-    }
-
-
-    /** An urgent notification rings. Without a sound it would only vibrate. */
-    private fun post(notificationType: NotificationTypeInterface, text: String) {
-        notificationManager.post(
-            id = notificationType.notificationType,
-            text = text,
-            level = notificationType.notificationUrgency,
-            validMinutes = notificationType.validMinutes?.takeIf { it > 0 } ?: 0,
-            sound = if (notificationType.notificationUrgency == NotificationLevel.URGENT) AlarmSound.URGENT_ALARM else null
-        )
     }
 
 

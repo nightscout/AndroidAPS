@@ -6,11 +6,11 @@ import androidx.annotation.VisibleForTesting
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.rx.bus.RxBus
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.common.defs.PumpDriverState
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.comm.ui.TandemUICommunication
 import app.aaps.pump.tandem.common.data.history.HistoryRange
 import app.aaps.pump.tandem.common.data.history.HistoryRequestInfo
@@ -72,7 +72,7 @@ class HistoryRetriever(
     var context: Context,
     val dbDataHandler: DbDataHandler,
     val uiInteraction: UiInteraction,
-    val notificationManager: NotificationManager,
+    private val tandemAlerts: TandemAlerts,
     val historyPostProcessor: HistoryPostProcessor
 ) {
 
@@ -120,7 +120,7 @@ class HistoryRetriever(
                                               aapsLogger= aapsLogger,
                                               uiInteraction = uiInteraction,
                                               preferences = preferences,
-                                              notificationManager = notificationManager)
+                                              tandemAlerts = tandemAlerts)
 
         communication.historyRetriever = this
         this.communication.tandemPumpCommunicationManager = tandemPumpConnector.getCommunicationManager()
@@ -217,7 +217,7 @@ class HistoryRetriever(
     //                                           aapsLogger= aapsLogger,
     //                                           uiInteraction = uiInteraction,
     //                                           preferences = preferences,
-    //                                           notificationManager = notificationManager)
+    //                                           tandemAlerts = tandemAlerts)
     //
     //     communication.historyRetriever = this
     //     this.communication.tandemPumpCommunicationManager = tandemPumpConnector.getCommunicationManager()

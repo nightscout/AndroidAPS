@@ -1,7 +1,6 @@
 package app.aaps.pump.tandem.common.driver.connector
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.pump.tandem.common.defs.BolusData
@@ -24,13 +23,13 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.LastBolusStatusV2
 import com.jwoglom.pumpx2.pump.messages.response.historyLog.BolusDeliveryHistoryLog
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
 import java.time.Instant
+import org.mockito.kotlin.never
 
 /**
  * Tests of the bolus in the connector: the permission, the start, the poll of the bolus status, the check of the last
@@ -158,7 +157,7 @@ class TandemPumpConnectorBolusTest : TandemPumpConnectorTestBase() {
         assertThat(connector.bolusId).isEqualTo(0)
         verify(bolusProgressData).enableStopDelivery(true)
         verify(bolusProgressData).updateProgress(eq(100), any(), isNull())
-        assertThat(notificationPosted(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)).isFalse()
+        verify(tandemAlerts, never()).bolusNotConfirmed()
     }
 
     @Test
@@ -269,7 +268,7 @@ class TandemPumpConnectorBolusTest : TandemPumpConnectorTestBase() {
         assertThat(pumpStatus.activeBolusData).isNull()
         assertThat(connector.bolusId).isEqualTo(0)
         assertThat(sentOf<LastBolusStatusV2Request>()).hasSize(3)
-        assertThat(notificationPosted(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)).isFalse()
+        verify(tandemAlerts, never()).bolusNotConfirmed()
     }
 
     @Test
@@ -286,7 +285,7 @@ class TandemPumpConnectorBolusTest : TandemPumpConnectorTestBase() {
         assertThat(bolus.bolusId).isEqualTo(BOLUS_ID.toLong())
         assertThat(bolus.amountImmediateDelivered).isEqualTo(1.2)
         assertThat(bolus.fullyDelivered).isTrue()
-        assertThat(notificationPosted(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)).isTrue()
+        verify(tandemAlerts).bolusNotConfirmed()
     }
 
     // ----- not confirmed -----
@@ -304,7 +303,7 @@ class TandemPumpConnectorBolusTest : TandemPumpConnectorTestBase() {
         assertThat(bolus.amountImmediateDelivered).isEqualTo(2.5)
         assertThat(bolus.bolusId).isEqualTo(BOLUS_ID.toLong())
         assertThat(sentOf<LastBolusStatusV2Request>()).hasSize(3)
-        assertThat(notificationPosted(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)).isTrue()
+        verify(tandemAlerts).bolusNotConfirmed()
         assertThat(pumpStatus.activeBolusData).isNull()
         assertThat(connector.bolusId).isEqualTo(0)
     }
@@ -319,7 +318,7 @@ class TandemPumpConnectorBolusTest : TandemPumpConnectorTestBase() {
         assertThat(response.isSuccess).isTrue()
         assertThat(response.value!!.amountImmediateDelivered).isEqualTo(0.7)
         assertThat(response.value!!.bolusId).isEqualTo(BOLUS_ID.toLong())
-        assertThat(notificationPosted(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)).isTrue()
+        verify(tandemAlerts).bolusNotConfirmed()
     }
 
     @Test
@@ -473,9 +472,6 @@ class TandemPumpConnectorBolusTest : TandemPumpConnectorTestBase() {
         it.insulin = insulin
         it.bolusType = type
     }
-
-    private fun notificationPosted(id: NotificationId): Boolean =
-        mockingDetails(notificationManager).invocations.any { invocation -> invocation.arguments.contains(id) }
 
     companion object {
 

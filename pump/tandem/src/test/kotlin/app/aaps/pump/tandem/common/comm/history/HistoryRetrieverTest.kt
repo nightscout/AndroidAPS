@@ -2,10 +2,10 @@ package app.aaps.pump.tandem.common.comm.history
 
 import android.content.Context
 import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.comm.ui.TandemUICommunication
 import app.aaps.pump.tandem.common.data.history.HistoryRange
 import app.aaps.pump.tandem.common.data.history.HistoryRequestInfo
@@ -58,7 +58,7 @@ class HistoryRetrieverTest {
     @Mock lateinit var context: Context
     @Mock lateinit var tandemPumpConnector: TandemPumpConnector
     @Mock lateinit var uiInteraction: UiInteraction
-    @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var tandemAlerts: TandemAlerts
     @Mock lateinit var historyPostProcessor: HistoryPostProcessor
 
 
@@ -91,7 +91,7 @@ class HistoryRetrieverTest {
             context = context,
             tandemPumpConnector = tandemPumpConnector,
             uiInteraction = uiInteraction,
-            notificationManager = notificationManager,
+            tandemAlerts = tandemAlerts,
             historyPostProcessor = historyPostProcessor
         )
         // Tests call internal methods directly (processChunkComplete, etc.) without going through

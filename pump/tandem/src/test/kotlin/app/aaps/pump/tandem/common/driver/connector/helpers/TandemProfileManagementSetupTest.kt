@@ -81,7 +81,7 @@ class TandemProfileManagementSetupTest {
 
     /** A new object is the same as an AAPS start: pumpProfilesStatusGlobal is null. */
     private fun newManagement(): TandemProfileManagement =
-        TandemProfileManagement(aapsLogger, tandemPumpUtil, tandemPumpStatus, tandemDataConverter).apply {
+        TandemProfileManagement(aapsLogger, tandemPumpUtil, tandemPumpStatus, tandemDataConverter, mock()).apply {
             setupProfileManager(communicationManager, connector)
         }
 

@@ -1,7 +1,6 @@
 package app.aaps.pump.tandem.common.driver.connector
 
 import android.content.Context
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
@@ -13,6 +12,7 @@ import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.common.defs.TempBasalPair
 import app.aaps.pump.tandem.common.driver.connector.commands.response.DataCommandResponse
 import app.aaps.pump.common.driver.connector.defs.PumpCommandType
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.util.PumpUtil
 import app.aaps.pump.tandem.common.util.toEpochMilliseconds
 import app.aaps.pump.tandem.common.comm.TandemDataConverter
@@ -119,7 +119,7 @@ abstract class TandemPumpConnectorTestBase {
     @Mock lateinit var rxBus: RxBus
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var context: Context
-    @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var tandemAlerts: TandemAlerts
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var dataStore: TandemUiStateWriter
     @Mock lateinit var bolusProgressData: BolusProgressData
@@ -149,14 +149,14 @@ abstract class TandemPumpConnectorTestBase {
 
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
         pumpStatus.tandemPumpFirmware = TandemPumpApiVersion.VERSION_3_5_MOBI
-        pumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        pumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
         PumpUtil.driverStatusInternal = PumpDriverState.Sleeping
         pumpUtil.preventReconnect = false
 
         val converter = TandemDataConverter(aapsLogger, pumpStatus, pumpUtil)
         connector = TandemPumpConnector(
             pumpStatus, pumpUtil, rxBus, rh, preferences, aapsLogger, converter, bolusProgressData, linkFactory,
-            profileManagement
+            profileManagement, tandemAlerts
         )
 
         comm = mock()

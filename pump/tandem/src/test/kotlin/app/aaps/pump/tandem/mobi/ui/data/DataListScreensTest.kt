@@ -79,7 +79,7 @@ class DataListScreensTest {
         ds.dataQELoaded.value = false
         controller = TandemUiController(
             aapsLogger = aapsLogger, rxBus = mock(), tandemPumpStatus = mock(), tandemPumpUtil = tandemPumpUtil, preferences = mock(),
-            uiInteraction = mock(), dbDataHandler = dbDataHandler, notificationManager = mock(), tandemPumpConnector = mock(), config = mock()
+            uiInteraction = mock(), dbDataHandler = dbDataHandler, tandemAlerts = mock(), tandemPumpConnector = mock(), config = mock()
         )
     }
 

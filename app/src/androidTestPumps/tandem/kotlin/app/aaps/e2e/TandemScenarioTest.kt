@@ -7,7 +7,6 @@ import app.aaps.core.data.model.TB
 import app.aaps.pump.tandem.TandemMobiPumpModel
 import app.aaps.pump.tandem.common.util.TandemPumpUtil
 import app.aaps.pump.tandem.emulator.TandemPumpState
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LastBolusStatusV2Request
@@ -18,6 +17,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.tandem.common.alerts.TandemAlertKind
 import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.di.TandemAccessors
 import app.aaps.pump.tandem.mobi.ui.TandemUiController
@@ -201,7 +201,7 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
         assertWithMessage("the bolus result").that(result.success).isTrue()
         assertWithMessage("the pump gave the bolus").that(scenario.control.state().boluses).containsExactly(BOLUS)
         scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
-        scenario.checkNoCard(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)
+        scenario.checkNoAlarm(TandemAlertKind.BOLUS_NOT_CONFIRMED)
     }
 
     /**
@@ -221,7 +221,7 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
         assertWithMessage("the bolus result").that(result.success).isTrue()
         assertWithMessage("the pump gave the bolus").that(scenario.control.state().boluses).containsExactly(BOLUS)
         scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
-        scenario.checkCard(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)
+        scenario.checkAlarm(TandemAlertKind.BOLUS_NOT_CONFIRMED)
         scenario.checkUrgentAlarmSince(since)
     }
 
@@ -240,7 +240,7 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
         assertWithMessage("the bolus result").that(result.success).isTrue()
         assertWithMessage("the pump gave the bolus").that(scenario.control.state().boluses).containsExactly(BOLUS)
         scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
-        scenario.checkCard(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)
+        scenario.checkAlarm(TandemAlertKind.BOLUS_NOT_CONFIRMED)
         scenario.checkUrgentAlarmSince(since)
     }
 
@@ -263,7 +263,7 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
         assertWithMessage("the pump gave part of the bolus").that(scenario.control.state().boluses).containsExactly(STOPPED_AT)
         val counted = runBlocking { testGraphs.persistenceLayer.getBolusesFromTime(since, ascending = true) }.filter { it.amount > 0.0 }
         assertWithMessage("AAPS counts the whole bolus before the history read").that(counted.map { it.amount }).containsExactly(STOPPED_BOLUS)
-        scenario.checkCard(NotificationId.TANDEM_BOLUS_NOT_CONFIRMED)
+        scenario.checkAlarm(TandemAlertKind.BOLUS_NOT_CONFIRMED)
 
         // The overview Refresh: the next status read is a full one, with the history.
         (testGraphs.rootGraph as TandemAccessors).tandemMobiPumpPlugin.resetStatusState()

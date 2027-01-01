@@ -62,7 +62,7 @@ class TandemPumpConnectionManagerTest : TestBaseWithProfile() {
         TandemCustomCommand.doTranslation(rh)
 
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
-        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
         PumpUtil.driverStatusInternal = PumpDriverState.Sleeping
 
         manager = TandemPumpConnectionManager(pumpStatus, tandemPumpUtil, aapsLogger, context, preferences, connector)

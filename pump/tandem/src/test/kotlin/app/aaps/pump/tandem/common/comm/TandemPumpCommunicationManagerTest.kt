@@ -1,8 +1,6 @@
 package app.aaps.pump.tandem.common.comm
 
 import android.content.Context
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -43,12 +41,10 @@ import org.mockito.Mockito.mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.junit.jupiter.MockitoSettings
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -67,7 +63,6 @@ class TandemPumpCommunicationManagerTest {
     @Mock lateinit var rxBus: RxBus
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var context: Context
-    @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var dataStore: TandemUiStateWriter
     @Mock lateinit var communicationListener: CommunicationListener
@@ -96,7 +91,7 @@ class TandemPumpCommunicationManagerTest {
         tandemDataStore = dataStore
 
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
-        pumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        pumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
         PumpUtil.driverStatusInternal = PumpDriverState.Sleeping
         pumpUtil.preventReconnect = false
 
@@ -218,8 +213,8 @@ class TandemPumpCommunicationManagerTest {
         assertThat(manager.errorConnecting).isTrue()
         assertThat(pumpStatus.pumpConnectedFlow.value).isFalse()
         assertThat(pumpUtil.errorType).isEqualTo(PumpErrorType.PumpPairInvalidPairCode)
-        verify(preferences).put(TandemIntPreferenceKey.PumpPairStatus, -2)
-        verify(notificationManager).post(eq(NotificationId.TANDEM_PAIRING_CODE_ISSUE), any<String>(), any(), any<Int>(), anyOrNull(), any(), anyOrNull())
+        // The plugin follows this status and raises the alert.
+        verify(preferences).put(TandemIntPreferenceKey.PumpPairStatus, TandemPumpUtil.PAIR_STATUS_CODE_NOT_VALID)
         verify(dataStore).postPumpConnected(false)
     }
 

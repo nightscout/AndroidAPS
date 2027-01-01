@@ -3,11 +3,11 @@ package app.aaps.pump.tandem.mobi.ui
 import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.common.defs.PumpHistoryEntryGroup
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.comm.TandemPumpCommunicationManager
 import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.common.database.data.DbDataHandler
@@ -63,7 +63,7 @@ class TandemUiControllerTest {
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var uiInteraction: UiInteraction
     @Mock lateinit var dbDataHandler: DbDataHandler
-    @Mock lateinit var notificationManager: NotificationManager
+    @Mock lateinit var tandemAlerts: TandemAlerts
     @Mock lateinit var tandemPumpConnector: TandemPumpConnector
     @Mock lateinit var config: Config
     @Mock lateinit var communicationManager: TandemPumpCommunicationManager
@@ -105,7 +105,7 @@ class TandemUiControllerTest {
             preferences = preferences,
             uiInteraction = uiInteraction,
             dbDataHandler = dbDataHandler,
-            notificationManager = notificationManager,
+            tandemAlerts = tandemAlerts,
             tandemPumpConnector = tandemPumpConnector,
             config = config
         )

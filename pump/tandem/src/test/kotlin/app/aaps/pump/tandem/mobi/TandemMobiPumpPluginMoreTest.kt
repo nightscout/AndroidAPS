@@ -4,9 +4,6 @@ import android.content.ComponentName
 import android.content.ServiceConnection
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.interfaces.notifications.AlarmSound
-import app.aaps.core.interfaces.notifications.NotificationAction
-import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.BlePreCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -33,7 +30,8 @@ import app.aaps.pump.tandem.common.util.minusSeconds
 import app.aaps.pump.tandem.common.util.now
 import app.aaps.pump.tandem.common.util.plusSeconds
 import app.aaps.pump.tandem.TandemMobiPumpModel
-import app.aaps.pump.tandem.common.comm.TandemNotificationsProcessor
+import app.aaps.pump.tandem.common.alerts.TandemAlerts
+import app.aaps.pump.tandem.common.alerts.TandemPumpAlarm
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
 import app.aaps.pump.tandem.common.data.PumpConfigurationDto
@@ -111,7 +109,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
     @Mock lateinit var historyRetriever: HistoryRetriever
     @Mock lateinit var tandemUiController: TandemUiController
     @Mock lateinit var blePreCheck: BlePreCheck
-    @Mock lateinit var tandemNotificationsProcessor: TandemNotificationsProcessor
+    @Mock lateinit var tandemAlerts: TandemAlerts
     @Mock lateinit var tandemService: TandemService
 
     private lateinit var connection: TandemPumpConnectionManager
@@ -121,6 +119,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
 
     private val quickBolusPreference = MutableStateFlow("")
     private val sharedConnectionPreference = MutableStateFlow("")
+    private val pairStatusPreference = MutableStateFlow(TandemPumpUtil.PAIR_STATUS_DONE)
 
     @BeforeEach
     fun setUp() {
@@ -142,6 +141,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         whenever(preferences.get(TandemStringPreferenceKey.PumpAddress)).thenReturn(ADDRESS)
         whenever(preferences.observe(TandemStringPreferenceKey.QuickBolusTypePref)).thenReturn(quickBolusPreference)
         whenever(preferences.observe(TandemStringPreferenceKey.SharedConnectionData)).thenReturn(sharedConnectionPreference)
+        whenever(preferences.observe(TandemIntPreferenceKey.PumpPairStatus)).thenReturn(pairStatusPreference)
         whenever(rh.gs(any<Int>())).thenReturn("text")
         whenever(rh.gs(any<Int>(), anyVararg<Any>())).thenReturn("text")
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(noTbrInAaps()) }
@@ -149,7 +149,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
         pumpStatus.serialNumber = SERIAL
         pumpStatus.reservoirRemainingUnits = 100.0
-        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
         PumpUtil.driverStatusInternal = PumpDriverState.Sleeping
         tandemPumpUtil.preventReconnect = false
 
@@ -157,7 +157,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
             aapsLogger, rxBus, context, preferences, rh, activePlugin, commandQueue, tandemPumpUtil, pumpStatus,
             qualifyingEventHandler, dateUtil, pumpSync, pumpSyncStorage, connection, TandemMobiPumpDriverConfiguration(),
             decimalFormatter, dbDataHandler, historyRetriever, tandemUiController, rh, blePreCheck,
-            tandemNotificationsProcessor, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)),
+            tandemAlerts, pumpEnactResultProvider, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)),
             notificationManager
         )
     }
@@ -511,6 +511,28 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         assertThat(service()).isNull()
     }
 
+    // ----- pairing code -----
+
+    /** Also after an app restart: the status is stored, so the user is told again. */
+    @Test
+    fun `a pairing code that is not valid rings until the pump is paired again`() {
+        pairStatusPreference.value = TandemPumpUtil.PAIR_STATUS_CODE_NOT_VALID
+        plugin.onStartScheduledPumpActions()
+        verify(tandemAlerts, timeout(3000)).pairingNotValid(SERIAL)
+
+        // A step of the new pairing does not end it, the last one does.
+        pairStatusPreference.value = 40
+        verify(tandemAlerts, after(200).never()).pairingDone()
+        pairStatusPreference.value = TandemPumpUtil.PAIR_STATUS_DONE
+        verify(tandemAlerts, timeout(3000)).pairingDone()
+    }
+
+    @Test
+    fun `a stop of the driver ends its alerts`() {
+        runBlocking { plugin.onStop() }
+        verify(tandemAlerts).resolveAll()
+    }
+
     // ----- site reminder -----
 
     @Test
@@ -520,6 +542,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         doCustomScheduledActions()
 
         assertThat(pumpStatus.tandemSiteReminder).isNull()
+        verify(tandemAlerts).siteReminder()
         verify(preferences).remove(TandemLongNonPreferenceKey.SiteReminderDateTime)
     }
 
@@ -531,6 +554,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         doCustomScheduledActions()
 
         assertThat(pumpStatus.tandemSiteReminder).isEqualTo(later)
+        verify(tandemAlerts, never()).siteReminder()
         verify(preferences, never()).remove(TandemLongNonPreferenceKey.SiteReminderDateTime)
     }
 
@@ -689,6 +713,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         firstStatusRead()
 
         verify(connection, never()).setTime()
+        verify(tandemAlerts).timeDifference(SERIAL, limit = 60, seconds = 120)
     }
 
     @Test
@@ -700,6 +725,7 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         firstStatusRead()
 
         verify(connection).setTime()
+        verify(tandemAlerts, never()).timeUpdated()
         assertThat(plugin.isInitialized()).isTrue()
     }
 
@@ -815,13 +841,13 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
     // ----- alarms, alerts and malfunctions in the full read -----
 
     @Test
-    fun `alarms go to the notification processor and stop the reading of the rest`() {
+    fun `alarms are raised and stop the reading of the rest`() {
         val dto = alarms(AlarmResponseType.OCCLUSION_ALARM)
         whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALARMS)).thenReturn(customAnswer(dto))
 
         firstStatusRead()
 
-        verify(tandemNotificationsProcessor).processAlarms(dto.alarms)
+        verify(tandemAlerts).pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
         verify(connection, never()).executeCustomCommand(TandemCustomCommand.GET_ALERTS)
     }
 
@@ -836,7 +862,17 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
 
         verify(connection).executeCustomCommand(TandemCustomCommand.GET_ALERTS)
         verify(connection, never()).executeCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS)
-        verify(tandemNotificationsProcessor, never()).processAlarms(any())
+        // No alarm is active, so the ones that were are over.
+        verify(tandemAlerts).pumpAlarms(SERIAL, emptySet())
+    }
+
+    /** Not read is not "no alarm": an alarm of the pump must not end because one answer was lost. */
+    @Test
+    fun `alarms that could not be read change no alert`() {
+        firstStatusRead()
+
+        verify(connection).executeCustomCommand(TandemCustomCommand.GET_ALARMS)
+        verify(tandemAlerts, never()).pumpAlarms(any(), any())
     }
 
     @Test
@@ -882,9 +918,9 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         verify(connection).executeCustomCommand(TandemCustomCommand.SET_MAX_BOLUS, TandemIntPreferenceKey.MaxBolus.defaultValue)
         verify(connection).executeCustomCommand(TandemCustomCommand.SET_MAX_BASAL, TandemIntPreferenceKey.MaxBasal.defaultValue)
         verify(connection).executeCustomCommand(TandemCustomCommand.SET_CONTROL_IQ, false)
-        // One notification for the items that failed, none for changed items.
-        verify(notificationManager).post(eq(NotificationId.TANDEM_PUMP_SETTINGS_NOT_UPDATED), any<String>(), any(), eq(60), anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<() -> Boolean>())
-        verify(notificationManager, never()).post(eq(NotificationId.TANDEM_PUMP_SETTINGS_UPDATED), any<String>(), any(), any<Int>(), anyOrNull<AlarmSound>(), any<List<NotificationAction>>(), anyOrNull<() -> Boolean>())
+        // One alert for the items that failed, none for changed items.
+        verify(tandemAlerts).settingsNotChanged(any())
+        verify(tandemAlerts, never()).settingsChanged(any())
     }
 
     @Test

@@ -1,7 +1,6 @@
 package app.aaps.pump.tandem.common.database.data
 
 import android.content.Context
-import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
@@ -64,7 +63,6 @@ class DbDataHandlerTest {
     @Mock lateinit var preferences: Preferences
     @Mock lateinit var context: Context
     @Mock lateinit var rh: ResourceHelper
-    @Mock lateinit var notificationManager: NotificationManager
     @Mock lateinit var pumpSync: PumpSync
     @Mock lateinit var database: TandemPumpDatabase
     @Mock lateinit var historyDao: TandemHistoryRecordDao
@@ -81,7 +79,7 @@ class DbDataHandlerTest {
     fun setUp() {
         pumpStatus = TandemPumpStatus(rxBus, preferences, aapsLogger)
         pumpStatus.serialNumber = SERIAL
-        val tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, notificationManager, pumpSync, preferences, pumpStatus)
+        val tandemPumpUtil = TandemPumpUtil(aapsLogger, rxBus, context, rh, pumpSync, preferences, pumpStatus)
         converter = TandemHistoryConverter(pumpStatus, aapsLogger, preferences, tandemPumpUtil)
 
         whenever(database.historyRecordDao()).thenReturn(historyDao)

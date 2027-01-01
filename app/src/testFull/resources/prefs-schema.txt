@@ -512,6 +512,7 @@ statuslights_sbat_warning|IntKey|true
 sw_version|MedtrumStringNonKey|true
 synced_pref_modified_%s|LongComposedKey|false
 synced_sequence_number|MedtrumIntNonKey|true
+tandem_alerts_raised_at|TandemStringNonPreferenceKey|false
 tandem_first_pump_use|TandemLongNonPreferenceKey|true
 tandem_history_summary|TandemStringNonPreferenceKey|true
 tandem_lastGoodPumpCommunicationTime|TandemLongNonPreferenceKey|true
