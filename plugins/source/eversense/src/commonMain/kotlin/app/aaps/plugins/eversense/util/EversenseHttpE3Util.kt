@@ -71,6 +71,11 @@ class EversenseHttpE3Util {
             login(aapsLogger, preferences)?.let { DmsAccessTokens.Login(it.access_token, it.expires_in) }
         }
 
+        private suspend fun postUpload(preferences: EversenseStore, path: String, body: String, token: String) =
+            DmsHttpClient.post(careBaseUrl(preferences) + path, body, token, readBody = false).also { reply ->
+                if (reply.status == 401) DmsAccessTokens.clear(preferences)
+            }
+
         // -- Portal sync -------------------------------------------------------
 
         /**
@@ -93,7 +98,7 @@ class EversenseHttpE3Util {
                 val ts = DmsHttpClient.timestamp(timestamp)
                 val body = """{"CurrentGlucose":$glucose,"CGTime":"$ts","GlucoseTrend":${EversenseDmsBinaryCodec.trendOrdinal(trend)},"SignalStrength":${EversenseDmsBinaryCodec.signalStrengthOrdinal(signalStrength)},"BatteryStrength":${batteryPercentage.coerceAtLeast(0)},"IsTransmitterConnected":1}"""
 
-                val reply = DmsHttpClient.post("${careBaseUrl(preferences)}api/care/PutCurrentValues", body, token, readBody = false)
+                val reply = postUpload(preferences, "api/care/PutCurrentValues", body, token)
                 val code = reply.status
                 if (code >= 400) {
                     val err = reply.body
@@ -140,7 +145,7 @@ class EversenseHttpE3Util {
 
                 val body = """{"deviceType":"SMSIMeter","deviceName":"Smart Transmitter (Android)","deviceID":"$transmitterSerialNumber","offsetBytes":"$offsetBytes","sgBytes":"$sgBytes","mgBytes":"$mgBytes","patientBytes":"$patientBytes","alertBytes":"$alertBytes","algorithmVersion":"10"}"""
 
-                val reply = DmsHttpClient.post("${careBaseUrl(preferences)}api/care/PutDeviceEvents", body, token, readBody = false)
+                val reply = postUpload(preferences, "api/care/PutDeviceEvents", body, token)
                 val code = reply.status
                 if (code >= 400) {
                     val err = reply.body

@@ -224,6 +224,10 @@ The master hands the value to `EversensePlugin.calibrate` (calibration mode `SOU
 - A calibration the transmitter took is also stored as a BG check (through `insertCgmSourceData`, as a source that
   reports its calibrations does), so it shows on the graph and in the treatments and syncs to Nightscout (2026-11-29).
 
+A queued calibration expires before sending if it cannot start in time. Once the Bluetooth exchange starts, its
+packet response deadline applies. If the transmitter may have received the value but the response is missing or
+invalid, AAPS refreshes transmitter status and reports the calibration as unconfirmed.
+
 The calibration time sent is the time of sending, not of the finger stick; an SMS confirmation can make that some
 minutes later.
 
@@ -277,6 +281,9 @@ DMS receives the raw glucose record through `PostEssentialLogs`. For `PutDeviceE
 sensor ID bytes in reverse order in the glucose records and in transmitter order in the alert header. Glucose and calibration streams keep
 separate acknowledged record positions per transmitter. Each position advances only after DMS accepts a page.
 A failed request leaves the page eligible for the next hour. No 365 payload queue or sent-reading history is stored.
+
+Calibration-only uploads wait for a valid sensor ID. An HTTP 401 during an E3 upload clears the cached access token,
+so a later attempt can sign in again.
 
 Glucose recovered for the local AAPS graph uses its own record position and deduplicates against recent live readings.
 Cloud uploads do not insert anything into the local glucose database. AAPS sends only its name and version as app metadata.

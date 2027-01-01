@@ -144,14 +144,14 @@ internal class EversenseSession(
     @OptIn(ExperimentalAtomicApi::class)
     suspend fun <T> perform(queueTimeout: Duration? = null, block: suspend EversenseSession.() -> T): T {
         val claimed = AtomicBoolean(false)
-        val startedOrFinished = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Boolean>()
         // A failure goes back to the caller as a value. As a failed child of the link's scope it would end the link,
         // and the driver's reconnect loop with it: a calibration the transmitter refuses is not a lost link.
         val work = scope.async {
             try {
                 Result.success(task {
                     if (!claimed.compareAndSet(expectedValue = false, newValue = true)) throw CancellationException("Caller abandoned queued work")
-                    startedOrFinished.complete(Unit)
+                    started.complete(true)
                     block()
                 })
             } catch (e: CancellationException) {
@@ -160,9 +160,9 @@ internal class EversenseSession(
                 Result.failure(e)
             }
         }
-        work.invokeOnCompletion { startedOrFinished.complete(Unit) }
+        work.invokeOnCompletion { started.complete(false) }
         val outcome = try {
-            if (queueTimeout != null && withTimeoutOrNull(queueTimeout) { startedOrFinished.await() } == null &&
+            if (queueTimeout != null && withTimeoutOrNull(queueTimeout) { started.await() } == null &&
                 claimed.compareAndSet(expectedValue = false, newValue = true)
             ) {
                 work.cancel()
@@ -172,7 +172,7 @@ internal class EversenseSession(
         } catch (e: CancellationException) {
             if (claimed.compareAndSet(expectedValue = false, newValue = true)) work.cancel()
             currentCoroutineContext().ensureActive()
-            throw EversenseLinkUnavailableException("The link ended")
+            throw EversenseLinkUnavailableException("The link ended", mayHaveReachedTransmitter = started.await())
         }
         return outcome.getOrThrow()
     }
@@ -227,14 +227,14 @@ internal class EversenseSession(
         pending = exchange
         try {
             val written = link.write(request, frame, writeType)
-            if (written is BleResult.Failed) throw EversenseWriteException("BLE write failed: ${written.failure}")
+            if (written is BleResult.Failed) throw EversenseWriteException("BLE write failed: ${written.failure}", mayHaveReachedTransmitter = true)
             if (withTimeoutOrNull(timeoutMs) { exchange.done.await() } == null) {
                 // Do not let a late reply be taken for the answer to the next packet on the same link
                 host.closeLinkForTransmitter("no answer in $timeoutMs ms")
-                throw EversenseLinkUnavailableException("Packet response timed out after ${timeoutMs}ms")
+                throw EversenseLinkUnavailableException("Packet response timed out after ${timeoutMs}ms", mayHaveReachedTransmitter = true)
             }
             if (packet.isErrorResponse) throw EversenseWriteException("Transmitter rejected the packet")
-            packet.parseResponse() as? T ?: throw EversenseWriteException("Invalid packet response")
+            packet.parseResponse() as? T ?: throw EversenseWriteException("Invalid packet response", mayHaveReachedTransmitter = true)
         } finally {
             if (pending === exchange) pending = null
         }

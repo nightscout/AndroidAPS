@@ -196,7 +196,7 @@ class DmsHttpGoldenTest {
                     assertEquals(status, upload.httpStatus)
                     if (status == 401) assertFalse(gateway.values.containsKey("eversense_access_token"))
                 } else golden.add(group, "HTTP$status malformed=$malformed result=$outcome")
-                if (generation == "365" && status == 401 && operation in setOf("uploadGlucoseReadings", "putCurrentValues", "putDeviceEvents")) {
+                if (status == 401 && operation in setOf("uploadGlucoseReadings", "putCurrentValues", "putDeviceEvents")) {
                     assertFalse(gateway.values.containsKey(StorageKeys.ACCESS_TOKEN))
                     assertFalse(gateway.values.containsKey(StorageKeys.ACCESS_TOKEN_EXPIRY))
                 }

@@ -26,6 +26,7 @@
 <string name="eversense_calibration_invalid_value">Please enter a valid blood glucose value</string>
 
 <string name="eversense_calibration_failed">Failed to submit calibration. Make sure the transmitter is connected and ready.</string>
+    <string name="eversense_calibration_unconfirmed">Calibration was not confirmed. Check the transmitter status before trying again.</string>
 <string name="eversense_calibration_refused_rate">Calibration not possible now: glucose is changing too fast. Try again when it is stable.</string>
 <string name="eversense_calibration_refused_too_soon">Calibration not possible now: the last calibration was too recent.</string>
 <string name="eversense_calibration_refused_no_data">Calibration not possible now: the transmitter does not have enough sensor data yet.</string>
