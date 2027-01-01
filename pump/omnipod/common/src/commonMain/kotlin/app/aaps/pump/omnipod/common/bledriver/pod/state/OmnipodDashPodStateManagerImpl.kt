@@ -81,6 +81,9 @@ class OmnipodDashPodStateManagerImpl(
     override val isPodKaput: Boolean
         get() = podState.podStatus in arrayOf(PodStatus.ALARM, PodStatus.DEACTIVATED)
 
+    override val countersReset: Boolean
+        get() = isPodKaput && isActivationCompleted && podState.pulsesDelivered?.toInt() == 0
+
     override val isPodRunning: Boolean
         get() = podState.podStatus?.isRunning() == true
 
@@ -701,6 +704,9 @@ class OmnipodDashPodStateManagerImpl(
                         "$sequenceNumberOfLastProgrammingCommand $historyId"
                 )
                 when {
+                    createdRealtime <= podState.lastStatusResponseReceived && countersReset && requestedBolus != null ->
+                        if (answeredWithFault == true) CommandConfirmationDenied else CommandConfirmationSuccess
+
                     createdRealtime <= podState.lastStatusResponseReceived &&
                         sequence == podState.sequenceNumberOfLastProgrammingCommand ->
                         CommandConfirmationSuccess
@@ -847,8 +853,10 @@ class OmnipodDashPodStateManagerImpl(
 
         podState.lastUpdatedSystem = now
         podState.lastStatusResponseReceived = nowRealtime
-        podState.bolusPulsesRemaining = bolusPulsesRemaining
-        updateLastBolusFromResponse(bolusPulsesRemaining)
+        // After a reset the pod does not know what is left of a bolus. The whole bolus then counts as given.
+        val bolusPulsesLeft = if (countersReset) 0 else bolusPulsesRemaining
+        podState.bolusPulsesRemaining = bolusPulsesLeft
+        updateLastBolusFromResponse(bolusPulsesLeft)
     }
 
     override fun updateBasalExpected(now: Long) {

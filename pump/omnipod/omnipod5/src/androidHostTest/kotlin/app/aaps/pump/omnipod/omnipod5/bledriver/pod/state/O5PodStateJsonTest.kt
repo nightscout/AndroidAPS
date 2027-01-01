@@ -168,6 +168,14 @@ class O5PodStateJsonTest : TestBase() {
     }
 
     @Test
+    fun `a dose that the pod answered with its fault stays so after an app restart`() {
+        val state = fullState()
+        state.pendingDoseCommand = state.pendingDoseCommand!!.copy(answeredWithFault = true)
+
+        assertThat(read(written(state)).pendingDoseCommand!!.answeredWithFault).isTrue()
+    }
+
+    @Test
     fun `a state of an older build is read`() {
         // The segments under the name of an O5 beta build, keys that are gone (basalCorrectionInProgress until
         // 2026-12) and no newer fields

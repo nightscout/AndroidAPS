@@ -34,6 +34,16 @@ interface OmnipodDashPodStateManager {
     val isSuspended: Boolean
     val isPodRunning: Boolean
     val isPodKaput: Boolean
+
+    /**
+     * The pod stopped with a fault and started its counters again. It then reports 0 pulses, and a pod that was activated
+     * has counted its priming, so it cannot report 0 in another way. Seen on a real pod: nightscout/Trio#1259.
+     *
+     * The sequence number of the last programming command and the bolus pulses that are left say nothing any more. For a
+     * bolus that is not settled, AAPS counts the whole amount: insulin that was given and is not counted is the worse
+     * mistake.
+     */
+    val countersReset: Boolean
     var bluetoothConnectionState: BluetoothConnectionState
     var connectionAttempts: Int
     var successfulConnections: Int
@@ -207,7 +217,12 @@ interface OmnipodDashPodStateManager {
         var basalProgram: BasalProgram?,
         val tempBasal: TempBasal?,
         val requestedBolus: Double?,
-        var basalTimeZone: PodTimeZone? = null
+        var basalTimeZone: PodTimeZone? = null,
+        /**
+         * True when the answer to this command was the fault of the pod: the pod did not take the command. Else null, which
+         * is not stored. See [countersReset].
+         */
+        var answeredWithFault: Boolean? = null
     )
 
     // TODO: set created to "now" on boot

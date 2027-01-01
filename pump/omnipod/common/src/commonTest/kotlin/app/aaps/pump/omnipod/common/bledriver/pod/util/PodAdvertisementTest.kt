@@ -67,8 +67,8 @@ class PodAdvertisementTest {
     }
 
     @Test
-    fun `the id the driver scans for is the one a new real Omnipod 5 pod advertises`() {
-        assertEquals(NEW_OMNIPOD_5_POD, BluetoothServiceUuids.unpairedAdvertisementUuid(PodType.OMNIPOD_5).lowercase())
+    fun `the driver scans for the id that a new real Omnipod 5 pod advertises`() {
+        assertTrue(NEW_OMNIPOD_5_POD in BluetoothServiceUuids.o5AdvertisementUuidsForPdmId(BluetoothServiceUuids.O5_UNPAIRED_PDM_ID).map { it.lowercase() })
     }
 
     /** Not from a real pod: the id is built by the driver's own function for a paired pod. */
@@ -80,6 +80,17 @@ class PodAdvertisementTest {
 
         assertEquals(0x1092L, advertisement.pdmId)
         assertFalse(advertisement.pairable)
+    }
+
+    @Test
+    fun `an Omnipod 5 pod is read with each status it can advertise`() {
+        val newPod = BluetoothServiceUuids.o5AdvertisementUuidsForPdmId(BluetoothServiceUuids.O5_UNPAIRED_PDM_ID).map { it.lowercase() }
+        val pairedPod = BluetoothServiceUuids.o5AdvertisementUuidsForPdmId(0x1092L)
+
+        assertEquals((0..3).map { "ce1f923d-c539-48ea-7300-0afffffffe0$it" }, newPod)
+        assertTrue(newPod.all { PodAdvertisement.parse(ids(it), PodType.OMNIPOD_5)!!.pairable })
+        assertEquals(4, pairedPod.size)
+        assertTrue(pairedPod.all { PodAdvertisement.parse(ids(it), PodType.OMNIPOD_5)!!.pdmId == 0x1092L })
     }
 
     @Test
