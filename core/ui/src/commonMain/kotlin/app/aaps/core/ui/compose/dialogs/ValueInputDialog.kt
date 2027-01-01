@@ -11,13 +11,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -65,7 +63,6 @@ fun ValueInputDialog(
     onValueConfirm: (Double) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val focusRequester = remember { FocusRequester() }
     val initialText = valueFormat.format(currentValue)
     var textFieldValue by remember {
         mutableStateOf(TextFieldValue(initialText, TextRange(0, initialText.length)))
@@ -140,10 +137,6 @@ fun ValueInputDialog(
         } else null
     } else null
 
-    LaunchedEffect(focusRequester) {
-        focusRequester.requestFocus()
-    }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = label?.let { { Text(it) } },
@@ -188,7 +181,7 @@ fun ValueInputDialog(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester)
+                        .focusRequester(rememberInitialFocusRequester())
                 )
 
                 // This Text is composed whether or not there is an error, so only its content
