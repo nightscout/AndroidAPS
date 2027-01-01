@@ -178,6 +178,12 @@ capture of step 0 is fresh. (Carelevo moved its Bluetooth first, because `Alerts
   (`svc bluetooth disable`), unpair, `am force-stop` the app and start it again. The pump must still be "not paired".
 - Store the `DeviceId` as the scan gave it, and compare it as it is. Never connect to a MAC address that the pump
   reports in its own protocol: iOS has no MAC addresses.
+- **A driver that keeps its device only in memory cannot connect on iOS in the background.** After an app start it has to
+  scan, and iOS gives results in the background only for a scan with a service that the device advertises. A filter with
+  only a manufacturer id or a name gives nothing there. So write down in step 0 which services the pump advertises, and
+  store the `DeviceId`. Medtrum did neither (`MedtrumConnection.storedBase`, 2027-01-01). When a connect to the stored id
+  fails, scan once and then take the stored id again: in the background the scan finds nothing. Do not store the address of
+  a pump with a random address on Android: Android forgets the kind of the address, and the connect gets no answer.
 - The wizard may talk to the pump directly, not through the queue (acceptance D2).
 - **The same pump paired again is not a new pump.** Call `pumpSync.connectNewPump()` only when the serial differs
   from the stored one. Otherwise AAPS ends the temp basal that the pump still runs (`40124b33af`, with

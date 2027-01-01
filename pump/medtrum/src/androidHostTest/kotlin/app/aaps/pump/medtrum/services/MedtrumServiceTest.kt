@@ -170,7 +170,7 @@ class MedtrumServiceTest : MedtrumTestBase() {
         whenever(pumpSync.addBolusWithTempId(any(), any(), any(), any(), any(), any())).thenReturn(true)
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, effectiveProfile.toPump(), ""))
         medtrumPump.loadUserSettingsFromSP()
-        connection = MedtrumConnection(aapsLogger, medtrumPump, preferences, dateUtil, rxBus, rh, packetInjector, central)
+        connection = MedtrumConnection(aapsLogger, medtrumPump, preferences, dateUtil, rxBus, rh, packetInjector, config, central)
         connection.allowLinks(true)
         service = MedtrumService(
             aapsLogger, packetInjector, rxBus, preferences, rh, commandQueue, medtrumPump, medtrumAlerts, connection, notificationManager,
@@ -605,6 +605,7 @@ class MedtrumServiceTest : MedtrumTestBase() {
 
         assertThat(screen.isCancelled).isTrue()
         verify(preferences).put(MedtrumStringNonKey.SnInput, "0")
+        verify(preferences).put(MedtrumStringNonKey.KnownBase, "")
         assertThat(medtrumPump.pumpState).isEqualTo(MedtrumPumpState.NONE)
     }
 
