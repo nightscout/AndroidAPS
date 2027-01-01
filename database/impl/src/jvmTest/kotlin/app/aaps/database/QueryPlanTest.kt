@@ -6,7 +6,6 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.database.di.JvmAppDatabaseBuilder
 import app.aaps.database.entities.Bolus
-import app.aaps.database.entities.embedments.InterfaceIDs
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.CopyOnWriteArrayList
@@ -164,6 +163,6 @@ class QueryPlanTest {
         const val NOW = 1_800_000_000_000L
         const val DAY = 24 * 60 * 60 * 1000L
         const val SERIAL = "S"
-        val PUMP_TYPE = InterfaceIDs.PumpType.entries.first()
+        val PUMP_TYPE = "DANA_I"
     }
 }

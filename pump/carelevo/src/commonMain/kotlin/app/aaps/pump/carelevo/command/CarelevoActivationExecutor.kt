@@ -1,6 +1,5 @@
 package app.aaps.pump.carelevo.command
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -9,6 +8,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CustomCommand
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.ble.BleCommand
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
 import app.aaps.pump.carelevo.ble.commands.AlarmClearCommand
@@ -209,11 +209,11 @@ class CarelevoActivationExecutor(
             isAbsolute = true,
             type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             pumpId = now,
-            pumpType = PumpType.CAREMEDI_CARELEVO,
+            pumpType = CarelevoPumpModel,
             pumpSerial = serial
         )
         // Only an extended bolus that really ran: the end of the record ends whatever it finds.
-        if (extendedBolusRan) pumpSync.syncStopExtendedBolusWithPumpId(now, now, PumpType.CAREMEDI_CARELEVO, serial)
+        if (extendedBolusRan) pumpSync.syncStopExtendedBolusWithPumpId(now, now, CarelevoPumpModel, serial)
     }
 
     /**
@@ -223,7 +223,7 @@ class CarelevoActivationExecutor(
     private fun recordResume() = runBlocking {
         if (pumpSync.expectedPumpState().temporaryBasal == null) return@runBlocking
         val now = dateUtil.now()
-        pumpSync.syncStopTemporaryBasalWithPumpId(now, now, PumpType.CAREMEDI_CARELEVO, patchSerial())
+        pumpSync.syncStopTemporaryBasalWithPumpId(now, now, CarelevoPumpModel, patchSerial())
     }
 
     private fun patchSerial(): String = carelevoPatch.patchInfo.latest?.manufactureNumber ?: ""

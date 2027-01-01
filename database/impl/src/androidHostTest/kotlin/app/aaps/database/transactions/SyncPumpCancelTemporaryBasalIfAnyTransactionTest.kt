@@ -33,11 +33,11 @@ class SyncPumpCancelTemporaryBasalIfAnyTransactionTest {
         val endPumpId = 200L
         val running = createTemporaryBasal(timestamp = 1000L, duration = 60_000L, endId = null)
 
-        whenever(temporaryBasalDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAt(31_000L)).thenReturn(running)
 
         val transaction = SyncPumpCancelTemporaryBasalIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -54,12 +54,12 @@ class SyncPumpCancelTemporaryBasalIfAnyTransactionTest {
         val timestamp = 31_000L
         val endPumpId = 200L
 
-        whenever(temporaryBasalDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(
+        whenever(temporaryBasalDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(
             createTemporaryBasal(timestamp = 1000L, duration = 60_000L, endId = 200L)
         )
 
         val transaction = SyncPumpCancelTemporaryBasalIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -74,11 +74,11 @@ class SyncPumpCancelTemporaryBasalIfAnyTransactionTest {
         val timestamp = 31_000L
         val endPumpId = 200L
 
-        whenever(temporaryBasalDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAt(31_000L)).thenReturn(null)
 
         val transaction = SyncPumpCancelTemporaryBasalIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -94,11 +94,11 @@ class SyncPumpCancelTemporaryBasalIfAnyTransactionTest {
         val endPumpId = 200L
         val running = createTemporaryBasal(timestamp = 1000L, duration = 60_000L, endId = null)
 
-        whenever(temporaryBasalDao.findByPumpEndIds(200L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(temporaryBasalDao.findByPumpEndIds(200L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAt(1000L)).thenReturn(running)
 
         val transaction = SyncPumpCancelTemporaryBasalIfAnyTransaction(
-            timestamp, endPumpId, InterfaceIDs.PumpType.DANA_I, "ABC123"
+            timestamp, endPumpId, "DANA_I", "ABC123"
         )
         transaction.database = database
         val result = transaction.run()
@@ -114,7 +114,7 @@ class SyncPumpCancelTemporaryBasalIfAnyTransactionTest {
         val running = createTemporaryBasal(timestamp = 1000L, duration = 60_000L, endId = null)
         whenever(temporaryBasalDao.getTemporaryBasalActiveAt(31_000L)).thenReturn(running)
 
-        val transaction = SyncPumpCancelTemporaryBasalIfAnyTransaction(31_000L, null, InterfaceIDs.PumpType.DANA_I, "ABC123")
+        val transaction = SyncPumpCancelTemporaryBasalIfAnyTransaction(31_000L, null, "DANA_I", "ABC123")
         transaction.database = database
         val result = transaction.run()
 
@@ -137,7 +137,7 @@ class SyncPumpCancelTemporaryBasalIfAnyTransactionTest {
         interfaceIDs_backing = InterfaceIDs(
             endId = endId,
             pumpId = 100L,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         )
     )

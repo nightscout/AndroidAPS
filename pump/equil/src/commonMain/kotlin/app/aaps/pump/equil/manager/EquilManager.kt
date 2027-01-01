@@ -2,7 +2,6 @@ package app.aaps.pump.equil.manager
 
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.CalendarTime
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
@@ -27,6 +26,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.equil.EquilConst
+import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.EquilSupport
 import app.aaps.pump.equil.ble.EquilAdvertisement
@@ -205,7 +205,7 @@ class EquilManager(
         if (runsOnPump != false) return
         // The pump gives no end time, so the temp basal ends at this read.
         val now = dateUtil.now()
-        if (!pumpSync.syncStopTemporaryBasalWithPumpId(now, now, PumpType.EQUIL, getSerialNumber())) return
+        if (!pumpSync.syncStopTemporaryBasalWithPumpId(now, now, EquilPumpModel, getSerialNumber())) return
         setTempBasal(null)
         aapsLogger.warn(LTag.PUMPCOMM, "Status: the pump runs no temp basal, but AAPS had one since ${dateUtil.dateAndTimeString(since)}. Ended it now.")
     }
@@ -236,7 +236,7 @@ class EquilManager(
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         currentTime,
                         currentTime,
-                        PumpType.EQUIL,
+                        EquilPumpModel,
                         getSerialNumber()
                     )
                     setTempBasal(null)
@@ -254,7 +254,7 @@ class EquilManager(
                         true,
                         PumpSync.TemporaryBasalType.NORMAL,
                         currentTime,
-                        PumpType.EQUIL,
+                        EquilPumpModel,
                         getSerialNumber()
                     )
                 }
@@ -289,7 +289,7 @@ class EquilManager(
                     uncertainExtended = UncertainExtended(start = !cancel, largeRate = extendedLargeRate(command), indexBefore = indexBefore, sentAt = command.createTime)
                 if (!cancel) {
                     pumpSync.syncExtendedBolusWithPumpId(
-                        command.createTime, PumpRate(insulin), time.toLong() * 60 * 1000, false, command.createTime, PumpType.EQUIL, getSerialNumber()
+                        command.createTime, PumpRate(insulin), time.toLong() * 60 * 1000, false, command.createTime, EquilPumpModel, getSerialNumber()
                     )
                     result.enacted(true)
                 }
@@ -301,7 +301,7 @@ class EquilManager(
                     pumpSync.syncStopExtendedBolusWithPumpId(
                         currentTimeMillis,
                         currentTimeMillis,
-                        PumpType.EQUIL,
+                        EquilPumpModel,
                         getSerialNumber()
                     )
                 } else {
@@ -313,7 +313,7 @@ class EquilManager(
                         // temp basal and autotune counted it as basal.
                         false,
                         currentTimeMillis,
-                        PumpType.EQUIL,
+                        EquilPumpModel,
                         getSerialNumber()
                     )
                 }
@@ -361,14 +361,14 @@ class EquilManager(
         runBlocking {
             runModeSyncMutex.withLock {
                 when {
-                    extended.start && doneAt == null  -> pumpSync.syncStopExtendedBolusWithPumpId(extended.sentAt, extended.sentAt + 1, PumpType.EQUIL, serial)
+                    extended.start && doneAt == null  -> pumpSync.syncStopExtendedBolusWithPumpId(extended.sentAt, extended.sentAt + 1, EquilPumpModel, serial)
                     !extended.start && doneAt != null -> {
                         // The log has whole seconds of the pump clock, which can be behind the phone (5 s on a real pump):
                         // a cancel soon after the start can be logged before the start AAPS recorded, and nothing ran then.
                         // The end must be after the start, or the database refuses it.
                         val since = pumpSync.expectedPumpState().extendedBolus?.timestamp ?: doneAt
                         val end = max(doneAt, since + 1)
-                        pumpSync.syncStopExtendedBolusWithPumpId(end, end, PumpType.EQUIL, serial)
+                        pumpSync.syncStopExtendedBolusWithPumpId(end, end, EquilPumpModel, serial)
                     }
                     else                              -> Unit
                 }
@@ -507,7 +507,7 @@ class EquilManager(
 
     /** The AAPS record of the bolus of [detailedBolusInfo], at [time], with [units]. Called again, it corrects the same record. */
     private suspend fun recordBolus(time: Long, units: Double, detailedBolusInfo: DetailedBolusInfo) {
-        pumpSync.syncBolusWithPumpId(time, PumpInsulin(units), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, PumpType.EQUIL, getSerialNumber())
+        pumpSync.syncBolusWithPumpId(time, PumpInsulin(units), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, EquilPumpModel, getSerialNumber())
         setBolusRecord(EquilBolusRecord(units, BolusType.SMB, time))
     }
 
@@ -537,7 +537,7 @@ class EquilManager(
         if (given >= requested) return
         aapsLogger.debug(LTag.PUMPCOMM, "Delivery stopped during the bolus: $given of $requested U")
         result.bolusDelivered = given
-        pumpSync.syncBolusWithPumpId(bolusTime, PumpInsulin(given), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, PumpType.EQUIL, getSerialNumber())
+        pumpSync.syncBolusWithPumpId(bolusTime, PumpInsulin(given), detailedBolusInfo.bolusType, detailedBolusInfo.timestamp, EquilPumpModel, getSerialNumber())
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolusTime))
         val textRef = EquilStrings.equil_bolus_stopped.withArgs(ch.insulinAmountString(PumpInsulin(given)), ch.insulinAmountString(PumpInsulin(requested)))
         val text = rh.gs(textRef)
@@ -579,7 +579,7 @@ class EquilManager(
         if (given >= bolus.requested) return
         val serial = getSerialNumber()
         launchPumpSync {
-            pumpSync.syncBolusWithPumpId(bolus.recordTime, PumpInsulin(given), bolus.bolusType, bolus.pumpId, PumpType.EQUIL, serial)
+            pumpSync.syncBolusWithPumpId(bolus.recordTime, PumpInsulin(given), bolus.bolusType, bolus.pumpId, EquilPumpModel, serial)
         }
         setBolusRecord(EquilBolusRecord(given, BolusType.SMB, bolus.recordTime))
         val requested = ch.insulinAmountString(PumpInsulin(bolus.requested))
@@ -994,7 +994,7 @@ class EquilManager(
     private suspend fun endExtendedBolus(time: Long, serial: String) {
         if (pumpSync.expectedPumpState().extendedBolus == null) return
         aapsLogger.debug(LTag.PUMP, "Pump stopped, ending the extended bolus")
-        pumpSync.syncStopExtendedBolusWithPumpId(time, time, PumpType.EQUIL, serial)
+        pumpSync.syncStopExtendedBolusWithPumpId(time, time, EquilPumpModel, serial)
     }
 
     private suspend fun syncRunMode(stopped: Boolean, time: Long, serial: String) {
@@ -1008,12 +1008,12 @@ class EquilManager(
                 true,
                 PumpSync.TemporaryBasalType.PUMP_SUSPEND,
                 time,
-                PumpType.EQUIL,
+                EquilPumpModel,
                 serial
             )
         } else if (!stopped && suspendRunning) {
             aapsLogger.debug(LTag.PUMP, "Pump runs again, ending PUMP_SUSPEND temp basal")
-            pumpSync.syncStopTemporaryBasalWithPumpId(time, time, PumpType.EQUIL, serial)
+            pumpSync.syncStopTemporaryBasalWithPumpId(time, time, EquilPumpModel, serial)
         }
     }
 
@@ -1186,7 +1186,7 @@ class EquilManager(
         val note = rh.gs(message)
         val serial = getSerialNumber()
         launchPumpSync {
-            pumpSync.insertTherapyEventIfNewWithTimestamp(eventTime, TE.Type.ANNOUNCEMENT, note, null, PumpType.EQUIL, serial)
+            pumpSync.insertTherapyEventIfNewWithTimestamp(eventTime, TE.Type.ANNOUNCEMENT, note, null, EquilPumpModel, serial)
         }
     }
 
@@ -1243,7 +1243,7 @@ class EquilManager(
             true,
             PumpSync.TemporaryBasalType.PUMP_SUSPEND,
             start,
-            PumpType.EQUIL,
+            EquilPumpModel,
             serial
         )
     }

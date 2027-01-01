@@ -77,4 +77,36 @@ class SmallestDoubleStringTest {
         // "+1.2" is length 4; at budget 3 the plus is dropped first, leaving the value intact
         assertThat(SmallestDoubleString("+1.2").minimise(3)).isEqualTo("1.2")
     }
+
+    // --- a number between -1 and 1 that must be rounded: the zero before the separator goes, the sign stays ---
+
+    // Issue #5912: the first character of the text with its sign was cut off, so -0.87 was shown as 0.9
+    @Test fun aNegativeNumberBelowOneKeepsItsMinusSign() {
+        assertThat(SmallestDoubleString("-0.87").minimise(3)).isEqualTo("-.9")
+        assertThat(SmallestDoubleString("-0,87").minimise(3)).isEqualTo("-,9")
+        assertThat(SmallestDoubleString("-0.87U", Units.USE).minimise(4)).isEqualTo("-.9U")
+    }
+
+    @Test fun aPositiveNumberBelowOneLosesOnlyItsZero() {
+        assertThat(SmallestDoubleString("0.87").minimise(2)).isEqualTo(".9")
+        assertThat(SmallestDoubleString("0.549").minimise(3)).isEqualTo(".55")
+    }
+
+    @Test fun aNumberBelowOneThatIsRoundedToOneIsShown() {
+        // The text was empty for the positive number, and the negative number lost its sign
+        assertThat(SmallestDoubleString("0.96").minimise(2)).isEqualTo("1")
+        assertThat(SmallestDoubleString("-0.96").minimise(3)).isEqualTo("-1")
+        assertThat(SmallestDoubleString("-0.87").minimise(2)).isEqualTo("-1")
+    }
+
+    @Test fun aNumberThatIsRoundedToZeroIsZeroWithoutASign() {
+        assertThat(SmallestDoubleString("0.04").minimise(2)).isEqualTo("0")
+        assertThat(SmallestDoubleString("-0.04").minimise(3)).isEqualTo("0")
+    }
+
+    @Test fun aNegativeNumberBelowOneThatFitsIsNotRounded() {
+        assertThat(SmallestDoubleString("-0.87").minimise(4)).isEqualTo("-.87")
+        // The zero at the end goes first: no rounding
+        assertThat(SmallestDoubleString("-0.30").minimise(3)).isEqualTo("-.3")
+    }
 }

@@ -51,6 +51,9 @@ B is for it.
   reason, and does not end the link.
 - **D9 Vendor account.** The login and the keys are in the driver's store, never in a log. An upload to the vendor
   cloud is the user's choice. A step that needs the vendor server sends nothing while offline.
+- **D10 The driver defines what is its own in its own module.** Its names in the user log (`LogSourceOwner.logSources`),
+  its icon and pictures, and the switch for its emulator (`ExternalOptionCatalogue`) are in the driver's module, as
+  `DexcomG7Options`. A switch of a CGM is no pump emulator: the pump beside an emulated sensor can be a real one.
 
 ## A. Alarms (checked in review)
 

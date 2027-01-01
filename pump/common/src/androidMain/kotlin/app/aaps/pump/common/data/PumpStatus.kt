@@ -1,6 +1,6 @@
 package app.aaps.pump.common.data
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.pump.common.defs.TempBasalPair
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +9,7 @@ import java.util.Date
 /**
  * Created by andy on 4/28/18.
  */
-abstract class PumpStatus(var pumpType: PumpType) {
+abstract class PumpStatus(var pumpType: PumpModel) {
 
     // connection
     var lastDataTime: Long = 0

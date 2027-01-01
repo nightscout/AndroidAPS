@@ -1,7 +1,6 @@
 package app.aaps.plugins.dexcomg7
 
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.AdapterState
 import app.aaps.core.interfaces.source.emulator.CgmEmulatorControl
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
@@ -26,7 +25,7 @@ abstract class DexcomG7BaseHost(private val config: Config) : DexcomG7Host {
 
     /** The emulated sensors of the `emulate_dexcom_g7` option file, or null: the phone's Bluetooth is used. */
     protected val emulated: EmulatedG7Platform? by lazy {
-        if (config.isEnabled(ExternalOptions.EMULATE_DEXCOM_G7)) EmulatedG7Platform(phonePlatform(), G7EmulatorClock(elapsedMs = ::g7ElapsedMs))
+        if (config.isEnabled(DexcomG7Options.EMULATE_DEXCOM_G7)) EmulatedG7Platform(phonePlatform(), G7EmulatorClock(elapsedMs = ::g7ElapsedMs))
         else null
     }
 

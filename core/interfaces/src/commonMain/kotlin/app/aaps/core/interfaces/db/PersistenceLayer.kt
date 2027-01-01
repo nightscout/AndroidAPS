@@ -22,7 +22,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.UE
 import app.aaps.core.data.model.advancedFilteringSupported
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.ValueWithUnit
@@ -1136,11 +1136,11 @@ interface PersistenceLayer {
      * @param timestamp end temporary basal to this timme
      * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
      * so a start record of the same pump can put back its length later.
-     * @param pumpType PumpType
+     * @param pumpType the id of the pump model
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
+    suspend fun syncPumpCancelTemporaryBasalIfAny(timestamp: Long, endPumpId: Long?, pumpType: PumpModelId, pumpSerial: String): TransactionResult<TB>
 
     /**
      * Invalidate temporary basal coming from pump in database
@@ -1154,11 +1154,11 @@ interface PersistenceLayer {
      * Invalidate temporary basal coming from pump in database
      *
      * @param pumpId id from pump
-     * @param pumpType PumpType
+     * @param pumpType the id of the pump model
      * @param pumpSerial pump serial number
      * @return List of invalidated records
      */
-    suspend fun syncPumpInvalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpType, pumpSerial: String): TransactionResult<TB>
+    suspend fun syncPumpInvalidateTemporaryBasalWithPumpId(pumpId: Long, pumpType: PumpModelId, pumpSerial: String): TransactionResult<TB>
 
     /**
      * Sync record coming from pump to database using pump temp id
@@ -1310,11 +1310,11 @@ interface PersistenceLayer {
      * @param timestamp time
      * @param endPumpId id of the pump's stop record. Null when AAPS ends it at a pump change: the pump did not stop it,
      * so a start record of the same pump can put back its length later.
-     * @param pumpType PumpType
+     * @param pumpType the id of the pump model
      * @param pumpSerial pump serial number
      * @return List of updated records
      */
-    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpType, pumpSerial: String): TransactionResult<EB>
+    suspend fun syncPumpStopExtendedBolusWithPumpId(timestamp: Long, endPumpId: Long?, pumpType: PumpModelId, pumpSerial: String): TransactionResult<EB>
 
     // TT
     /**

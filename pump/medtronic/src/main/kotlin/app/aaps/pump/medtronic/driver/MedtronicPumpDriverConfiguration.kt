@@ -1,6 +1,5 @@
 package app.aaps.pump.medtronic.driver
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.pump.common.driver.PumpDriverConfiguration
 import app.aaps.pump.common.driver.db.PumpDriverDatabaseOperation
 import app.aaps.pump.common.driver.history.PumpHistoryDataProvider
@@ -16,10 +15,6 @@ class MedtronicPumpDriverConfiguration : PumpDriverConfiguration {
 
     override fun getPumpDriverDatabaseOperation(): PumpDriverDatabaseOperation {
         TODO("Not yet implemented")
-    }
-
-    override fun getPumpType(): PumpType {
-        return PumpType.MEDTRONIC_523_723_REVEL
     }
 
     override var logPrefix: String = "MedtronicPumpPlugin::"

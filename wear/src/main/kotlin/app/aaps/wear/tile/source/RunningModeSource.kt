@@ -63,9 +63,11 @@ class RunningModeSource(private val context: Context, private val sp: SP) : Tile
                             title = context.resources.getString(
                                 if (state.state == RunningMode.PUMP_DISCONNECT) R.string.title_activity_disconnect_pump
                                 else R.string.title_activity_suspend_loop
-                            )
+                            ),
+                            mode = state.state
                         )
-                        else                                                   -> EventData.RunningModeSelected(states.timeStamp, index)
+                        // The action names its mode: the position alone can mean another mode in a newer list
+                        else                                                   -> EventData.RunningModeSelected(states.timeStamp, index, mode = state.state)
                     },
                     message = when (state.state) {
                         RunningMode.PUMP_DISCONNECT, RunningMode.LOOP_USER_SUSPEND -> null

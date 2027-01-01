@@ -1,11 +1,11 @@
 package app.aaps.pump.danar
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -41,14 +41,14 @@ class BolusInProgressTest : TestBase() {
         bolusInProgress = BolusInProgress(preferences, pumpSync, dateUtil, aapsLogger)
     }
 
-    private suspend fun verifyRecorded(amount: Double, pumpType: PumpType = PumpType.DANA_R) {
+    private suspend fun verifyRecorded(amount: Double, pumpType: DanaPumpModel = DanaPumpModel.DANA_R) {
         verify(pumpSync).syncBolusWithPumpId(eq(START), argThat<PumpInsulin> { cU == amount }, eq(BS.Type.NORMAL), eq(START), eq(pumpType), eq(SERIAL))
     }
 
     @Test
     fun withNothingSavedNothingIsRecorded() = runBlocking<Unit> {
-        bolusInProgress.recordFromPump(START, 1.0, PumpType.DANA_R, SERIAL)
-        bolusInProgress.recordWhole(PumpType.DANA_R_KOREAN, SERIAL)
+        bolusInProgress.recordFromPump(START, 1.0, DanaPumpModel.DANA_R, SERIAL)
+        bolusInProgress.recordWhole(DanaPumpModel.DANA_R_KOREAN, SERIAL)
         verify(pumpSync, never()).syncBolusWithPumpId(any(), any(), anyOrNull(), any(), any(), any())
     }
 
@@ -58,7 +58,7 @@ class BolusInProgressTest : TestBase() {
         now = START + 30_000
 
         // The pump has not logged it yet: its last bolus is an older one.
-        bolusInProgress.recordFromPump(START - 3_600_000, 0.5, PumpType.DANA_R, SERIAL)
+        bolusInProgress.recordFromPump(START - 3_600_000, 0.5, DanaPumpModel.DANA_R, SERIAL)
 
         verifyRecorded(2.0)
         assertThat(stored).isNotEmpty()
@@ -70,7 +70,7 @@ class BolusInProgressTest : TestBase() {
         now = START + ENDED
 
         // In whole minutes, so up to a minute before the start. The user stopped it on the pump.
-        bolusInProgress.recordFromPump(START - 50_000, 1.2, PumpType.DANA_R, SERIAL)
+        bolusInProgress.recordFromPump(START - 50_000, 1.2, DanaPumpModel.DANA_R, SERIAL)
 
         verifyRecorded(1.2)
         assertThat(stored).isEmpty()
@@ -81,7 +81,7 @@ class BolusInProgressTest : TestBase() {
         bolusInProgress.save(START, 2.0, BS.Type.NORMAL)
         now = START + ENDED + 600_000
 
-        bolusInProgress.recordFromPump(START + ENDED + 300_000, 0.5, PumpType.DANA_R, SERIAL)
+        bolusInProgress.recordFromPump(START + ENDED + 300_000, 0.5, DanaPumpModel.DANA_R, SERIAL)
 
         verifyRecorded(2.0)
         assertThat(stored).isEmpty()
@@ -92,7 +92,7 @@ class BolusInProgressTest : TestBase() {
         bolusInProgress.save(START, 2.0, BS.Type.NORMAL)
         now = START + ENDED
 
-        bolusInProgress.recordFromPump(START - 3_600_000, 0.5, PumpType.DANA_R, SERIAL)
+        bolusInProgress.recordFromPump(START - 3_600_000, 0.5, DanaPumpModel.DANA_R, SERIAL)
 
         verifyRecorded(2.0)
         assertThat(stored).isEmpty()
@@ -102,9 +102,9 @@ class BolusInProgressTest : TestBase() {
     fun theKoreanDanaRCountsAll() = runBlocking<Unit> {
         bolusInProgress.save(START, 2.0, BS.Type.NORMAL)
 
-        bolusInProgress.recordWhole(PumpType.DANA_R_KOREAN, SERIAL)
+        bolusInProgress.recordWhole(DanaPumpModel.DANA_R_KOREAN, SERIAL)
 
-        verifyRecorded(2.0, PumpType.DANA_R_KOREAN)
+        verifyRecorded(2.0, DanaPumpModel.DANA_R_KOREAN)
         assertThat(stored).isEmpty()
     }
 
@@ -112,7 +112,7 @@ class BolusInProgressTest : TestBase() {
     fun aSavedBolusThatCannotBeReadIsRemoved() = runBlocking<Unit> {
         stored = "not a bolus"
 
-        bolusInProgress.recordWhole(PumpType.DANA_R_KOREAN, SERIAL)
+        bolusInProgress.recordWhole(DanaPumpModel.DANA_R_KOREAN, SERIAL)
 
         verify(pumpSync, never()).syncBolusWithPumpId(any(), any(), anyOrNull(), any(), any(), any())
         assertThat(stored).isEmpty()

@@ -1,12 +1,12 @@
 package app.aaps.e2e
 
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
+import app.aaps.pump.omnipod.dash.OmnipodDashOptions
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import app.aaps.pump.omnipod.dash.di.OmnipodDashAccessors
 import app.aaps.pump.omnipod.dash.ui.wizard.compose.DashOmnipodWizardViewModel
@@ -16,7 +16,7 @@ import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
 /** The Omnipod Dash for [PumpScenario]. See [AbstractOmnipodPumpUnderTest] for how a pod is activated and removed. */
 class DashPumpUnderTest : AbstractOmnipodPumpUnderTest<DashOmnipodWizardViewModel>(DashOmnipodWizardViewModel::class.java) {
 
-    override val emulatorOption = ExternalOptions.EMULATE_OMNIPOD_DASH
+    override val emulatorOption = OmnipodDashOptions.EMULATE_OMNIPOD_DASH
     override val pluginName: String = OmnipodDashPumpPlugin::class.java.simpleName
 
     private val accessors get() = testGraphs.rootGraph as OmnipodDashAccessors

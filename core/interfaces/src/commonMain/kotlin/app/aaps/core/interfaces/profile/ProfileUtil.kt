@@ -1,7 +1,7 @@
 package app.aaps.core.interfaces.profile
 
 import app.aaps.core.data.model.GlucoseUnit
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 
 interface ProfileUtil {
 
@@ -165,5 +165,5 @@ interface ProfileUtil {
      * @param profiles list of basals
      * @param pumpType
      */
-    fun getBasalProfilesDisplayable(profiles: Array<Profile.ProfileValue>, pumpType: PumpType): String
+    fun getBasalProfilesDisplayable(profiles: Array<Profile.ProfileValue>, pumpType: PumpModel): String
 }

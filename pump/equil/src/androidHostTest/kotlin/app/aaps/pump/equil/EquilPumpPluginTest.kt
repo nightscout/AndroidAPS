@@ -1,7 +1,5 @@
 package app.aaps.pump.equil
 
-import app.aaps.core.data.pump.defs.ManufacturerType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
@@ -205,13 +203,8 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `manufacturer should return Equil`() {
-        assertEquals(ManufacturerType.Equil, equilPumpPlugin.manufacturer())
-    }
-
-    @Test
-    fun `model should return EQUIL pump type`() {
-        assertEquals(PumpType.EQUIL, equilPumpPlugin.model())
+    fun `the model is the Equil`() {
+        assertEquals(EquilPumpModel, equilPumpPlugin.model())
     }
 
     @Test
@@ -325,8 +318,8 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `pumpDescription should have correct pump type`() {
-        assertEquals(PumpType.EQUIL, equilPumpPlugin.pumpDescription.pumpType)
+    fun `the description has the limits of the Equil`() {
+        assertEquals(EquilPumpModel, equilPumpPlugin.pumpDescription.pumpType)
     }
 
     // --- the basal the pump really runs (#2454) ---

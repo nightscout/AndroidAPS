@@ -7,7 +7,6 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
@@ -523,10 +522,6 @@ class StatusViewModel(
         // so suppress it here (no "n/a" placeholder cluttering the pill).
         val showLevel = !config.AAPSCLIENT && hasLevel
 
-        // Overview compact: pbLevel.visibility based on pump model only (Eros OR not Combo/Dash)
-        val useBatteryLevel = pump.model() == PumpType.OMNIPOD_EROS
-            || (pump.model() != PumpType.ACCU_CHEK_COMBO && pump.model() != PumpType.OMNIPOD_DASH)
-
         return StatusItem(
             label = rh.gs(CoreUiStrings.pb_label),
             age = event?.let { formatAge(it.timestamp) } ?: "-",
@@ -537,7 +532,7 @@ class StatusViewModel(
             levelPercent = if (showLevel) 1f - (batteryLevelValue.toFloat() / 100f) else -1f,
             icon = IcPumpBattery,
             compactAge = hasAge, // Overview: pbAge shown only if replaceable/logging
-            compactLevel = showLevel && useBatteryLevel, // hidden when no level value (e.g., AAPSCLIENT)
+            compactLevel = showLevel, // hidden when no level value (e.g., AAPSCLIENT)
             expandedLevel = showLevel
         )
     }

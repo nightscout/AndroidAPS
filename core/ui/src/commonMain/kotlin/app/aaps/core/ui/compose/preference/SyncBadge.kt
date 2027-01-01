@@ -39,8 +39,8 @@ import app.aaps.core.ui.compose.stringResource
 fun SyncBadge(
     visible: Boolean,
     modifier: Modifier = Modifier,
-    /** What a screen reader says. */
-    description: TextRef = CoreUiStrings.pref_syncs_with_main_phone,
+    /** What a screen reader says. Null when the text next to the badge says it already. */
+    description: TextRef? = CoreUiStrings.pref_syncs_with_main_phone,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
 ) {
     if (!visible) return
@@ -48,7 +48,7 @@ fun SyncBadge(
     // NOT a tappable refresh/sync control.
     Icon(
         imageVector = Icons.Default.PhonelinkRing,
-        contentDescription = stringResource(description),
+        contentDescription = description?.let { stringResource(it) },
         modifier = modifier.size(14.dp),
         tint = tint
     )

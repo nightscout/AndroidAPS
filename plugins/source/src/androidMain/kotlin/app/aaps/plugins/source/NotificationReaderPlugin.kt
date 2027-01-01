@@ -15,12 +15,12 @@ import app.aaps.core.interfaces.source.CalibrationMode
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginByoda
 import app.aaps.plugins.source.cgmapps.CgmApp
 import app.aaps.plugins.source.cgmapps.CgmAppCatalog
 import app.aaps.plugins.source.cgmapps.CgmApps
 import app.aaps.plugins.source.cgmapps.calibrationMode
 import app.aaps.plugins.source.compose.BgSourceComposeContent
+import app.aaps.plugins.source.compose.IcPluginByoda
 import app.aaps.plugins.source.notificationreader.GlucoseDeduplicator
 import app.aaps.plugins.source.notificationreader.PackageConfig
 import dev.zacsweers.metro.AppScope

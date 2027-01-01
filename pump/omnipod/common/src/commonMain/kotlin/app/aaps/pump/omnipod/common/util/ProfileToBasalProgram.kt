@@ -1,12 +1,12 @@
 package app.aaps.pump.omnipod.common.util
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BasalProgram
 import kotlin.math.roundToInt
 
-fun mapProfileToBasalProgram(profile: Profile, pumpType: PumpType): BasalProgram {
+fun mapProfileToBasalProgram(profile: Profile, pumpType: PumpModel): BasalProgram {
     val basalValues = profile.getBasalValues()
     require(basalValues.isNotEmpty()) { "Basal values should contain values" }
 

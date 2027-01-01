@@ -1,7 +1,7 @@
 package app.aaps.pump.medtronic.data
 
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -1410,7 +1410,7 @@ class MedtronicHistoryData(
         return filteredItems.isNotEmpty()
     }
 
-    fun processLastBasalProfileChange(pumpType: PumpType, mdtPumpStatus: MedtronicPumpStatus) {
+    fun processLastBasalProfileChange(pumpType: PumpModel, mdtPumpStatus: MedtronicPumpStatus) {
         val filteredItems: List<PumpHistoryEntry> = getFilteredItems(PumpHistoryEntryType.ChangeBasalProfile_NewProfile)
         aapsLogger.debug(LTag.PUMP, "processLastBasalProfileChange. Items: $filteredItems")
         var newProfile: PumpHistoryEntry? = null

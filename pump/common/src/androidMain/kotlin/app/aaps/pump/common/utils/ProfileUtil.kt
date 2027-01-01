@@ -1,13 +1,13 @@
 package app.aaps.pump.common.utils
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
 import java.util.Locale
 
 object ProfileUtil {
 
-    fun getProfileDisplayable(profile: Profile, pumpType: PumpType): String {
+    fun getProfileDisplayable(profile: Profile, pumpType: PumpModel): String {
         val stringBuilder = StringBuilder()
         for (basalValue in profile.getBasalValues()) {
             val basalValueValue = pumpType.determineCorrectBasalSize(basalValue.value)
@@ -19,7 +19,7 @@ object ProfileUtil {
         return if (stringBuilder.length > 3) stringBuilder.substring(0, stringBuilder.length - 2) else stringBuilder.toString()
     }
 
-    fun getBasalProfilesDisplayableAsStringOfArray(profile: Profile, pumpType: PumpType): String {
+    fun getBasalProfilesDisplayableAsStringOfArray(profile: Profile, pumpType: PumpModel): String {
         val stringBuilder = java.lang.StringBuilder()
 
         val entriesCopy = profile.getBasalValues()

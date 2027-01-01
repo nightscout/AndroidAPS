@@ -1,8 +1,6 @@
 package app.aaps.pump.diaconn.packet
 
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.di.MetroMemberInjector
@@ -15,12 +13,12 @@ import app.aaps.core.interfaces.pump.PumpSuspendSync
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.pump.defs.determineCorrectBasalSize
-import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.diaconn.DiaconnG8Pump
+import app.aaps.pump.diaconn.DiaconnG8PumpModel
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.api.DiaconnCloud
 import app.aaps.pump.diaconn.api.DiaconnCloudLog
@@ -78,7 +76,6 @@ class BigLogInquireResponsePacket(
     @Inject lateinit var diaconnHistoryRecordDao: DiaconnHistoryRecordDao
     @Inject lateinit var diaconnCloud: DiaconnCloud
 
-    private var pumpDesc = PumpDescription().fillFor(PumpType.DIACONN_G8)
 
     init {
         msgType = 0xb2.toByte()
@@ -163,7 +160,7 @@ class BigLogInquireResponsePacket(
                                 amount = PumpInsulin(logItem.injectAmount / 100.0),
                                 type = detailedBolusInfo?.bolusType,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -199,7 +196,7 @@ class BigLogInquireResponsePacket(
                                 amount = PumpInsulin(logItem.injectAmount / 100.0),
                                 type = detailedBolusInfo?.bolusType,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -236,7 +233,7 @@ class BigLogInquireResponsePacket(
                                 amount = PumpInsulin(logItem.injectAmount / 100.0),
                                 type = detailedBolusInfo?.bolusType,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -274,7 +271,7 @@ class BigLogInquireResponsePacket(
                                 amount = PumpInsulin(logItem.injectAmount / 100.0),
                                 type = detailedBolusInfo?.bolusType,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -309,7 +306,7 @@ class BigLogInquireResponsePacket(
                                 duration = T.mins((logItem.getInjectTime() * 10).toLong()).msecs(),
                                 isEmulatingTB = false,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -352,7 +349,7 @@ class BigLogInquireResponsePacket(
                             val newRecord = pumpSync.syncStopExtendedBolusWithPumpId(
                                 timestamp = logDateTime,
                                 endPumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -384,7 +381,7 @@ class BigLogInquireResponsePacket(
                                 duration = T.mins((logItem.getInjectTime() * 10).toLong()).msecs(),
                                 isEmulatingTB = false,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -417,7 +414,7 @@ class BigLogInquireResponsePacket(
                                 amount = PumpInsulin(logItem.injectAmount / 100.0),
                                 type = detailedBolusInfo?.bolusType,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -471,7 +468,7 @@ class BigLogInquireResponsePacket(
                             val newRecord = pumpSync.syncStopExtendedBolusWithPumpId(
                                 timestamp = logDateTime,
                                 endPumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -513,7 +510,7 @@ class BigLogInquireResponsePacket(
                             val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
                             // The user stopped the insulin on the pump. It went only to this list, and AAPS counted the
                             // basal the pump did not give.
-                            val newRecord = PumpSuspendSync.started(pumpSync, logDateTime, logDateTime, PumpType.DIACONN_G8, diaconnG8Pump.serialNo.toString())
+                            val newRecord = PumpSuspendSync.started(pumpSync, logDateTime, logDateTime, DiaconnG8PumpModel, diaconnG8Pump.serialNo.toString())
                             aapsLogger.debug(LTag.PUMPCOMM, "${if (newRecord) "**NEW** " else ""}EVENT SUSPEND ($pumpLogKind) ${dateUtil.dateAndTimeString(logDateTime)} ($logDateTime)")
                             diaconnG8HistoryRecord.code = RecordTypes.RECORD_TYPE_SUSPEND
                             diaconnG8HistoryRecord.timestamp = logDateTime
@@ -529,7 +526,7 @@ class BigLogInquireResponsePacket(
                             val logItem = LogSuspendReleaseV2.parse(logDataToHexString)
                             aapsLogger.debug(LTag.PUMPCOMM, "$logItem ")
                             val logDateTime = diaconnG8Pump.logMillis(logItem.dttm, wrappingCount, logNum)
-                            val newRecord = PumpSuspendSync.ended(pumpSync, logDateTime, logDateTime, PumpType.DIACONN_G8, diaconnG8Pump.serialNo.toString())
+                            val newRecord = PumpSuspendSync.ended(pumpSync, logDateTime, logDateTime, DiaconnG8PumpModel, diaconnG8Pump.serialNo.toString())
                             // The pump goes back to a temp basal it ran before the stop: AAPS records it from here.
                             diaconnG8Pump.lastPumpRestart = max(diaconnG8Pump.lastPumpRestart, logDateTime)
                             aapsLogger.debug(LTag.PUMPCOMM, "${if (newRecord) "**NEW** " else ""}EVENT SUSPEND_RELEASE ($pumpLogKind) ${dateUtil.dateAndTimeString(logDateTime)} ($logDateTime)")
@@ -552,7 +549,7 @@ class BigLogInquireResponsePacket(
                                     timestamp = logDateTime,
                                     type = TE.Type.INSULIN_CHANGE,
                                     pumpId = logDateTime,
-                                    pumpType = PumpType.DIACONN_G8,
+                                    pumpType = DiaconnG8PumpModel,
                                     pumpSerial = diaconnG8Pump.serialNo.toString()
                                 )
                                 aapsLogger.debug(
@@ -581,7 +578,7 @@ class BigLogInquireResponsePacket(
                                     type = TE.Type.NOTE,
                                     note = rh.gs(DiaconnStrings.diaconn_g8_logtubeprime, logItem.primeAmount / 100.0),
                                     pumpId = logDateTime,
-                                    pumpType = PumpType.DIACONN_G8,
+                                    pumpType = DiaconnG8PumpModel,
                                     pumpSerial = diaconnG8Pump.serialNo.toString()
                                 )
                                 aapsLogger.debug(
@@ -643,7 +640,7 @@ class BigLogInquireResponsePacket(
                                 basalAmount = diaconnG8HistoryRecord.dailyBasal,
                                 totalAmount = 0.0,
                                 pumpId = null,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 diaconnG8Pump.serialNo.toString()
                             )
 
@@ -691,7 +688,7 @@ class BigLogInquireResponsePacket(
                             //     basalAmount = diaconnG8HistoryRecord.dailyBasal,
                             //     totalAmount = 0.0,
                             //     pumpId = null,
-                            //     pumpType = PumpType.DIACONN_G8,
+                            //     pumpType = DiaconnG8PumpModel,
                             //     diaconnG8Pump.serialNo.toString()
                             // )
 
@@ -707,7 +704,7 @@ class BigLogInquireResponsePacket(
                                     timestamp = logDateTime,
                                     type = TE.Type.CANNULA_CHANGE,
                                     pumpId = logDateTime,
-                                    pumpType = PumpType.DIACONN_G8,
+                                    pumpType = DiaconnG8PumpModel,
                                     pumpSerial = diaconnG8Pump.serialNo.toString()
                                 )
                                 aapsLogger.debug(
@@ -735,7 +732,7 @@ class BigLogInquireResponsePacket(
                             var absoluteRate = 0.0
                             if (logItem.getTbInjectRateRatio() >= 50000) {
                                 val tempBasalPercent = logItem.getTbInjectRateRatio() - 50000
-                                absoluteRate = pumpDesc.pumpType.determineCorrectBasalSize(diaconnG8Pump.baseAmount * (tempBasalPercent / 100.0))
+                                absoluteRate = DiaconnG8PumpModel.determineCorrectBasalSize(diaconnG8Pump.baseAmount * (tempBasalPercent / 100.0))
                             }
 
                             if (logItem.getTbInjectRateRatio() in 1000..2500) {
@@ -750,7 +747,7 @@ class BigLogInquireResponsePacket(
                                 isAbsolute = true,
                                 type = temporaryBasalInfo?.type,
                                 pumpId = logDateTime,
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(
@@ -786,7 +783,7 @@ class BigLogInquireResponsePacket(
                             val newRecord = pumpSync.syncStopTemporaryBasalWithPumpId(
                                 timestamp = logDateTime,
                                 endPumpId = dateUtil.now(),
-                                pumpType = PumpType.DIACONN_G8,
+                                pumpType = DiaconnG8PumpModel,
                                 pumpSerial = diaconnG8Pump.serialNo.toString()
                             )
                             aapsLogger.debug(LTag.PUMPCOMM, "${if (newRecord) "**NEW** " else ""}EVENT TEMP_STOP ($pumpLogKind) ${dateUtil.dateAndTimeString(logDateTime)} ($logDateTime)")
@@ -873,7 +870,7 @@ class BigLogInquireResponsePacket(
                                         timestamp = logDateTime,
                                         type = TE.Type.PUMP_BATTERY_CHANGE,
                                         pumpId = logDateTime,
-                                        pumpType = PumpType.DIACONN_G8,
+                                        pumpType = DiaconnG8PumpModel,
                                         pumpSerial = diaconnG8Pump.serialNo.toString()
                                     )
                                     aapsLogger.debug(

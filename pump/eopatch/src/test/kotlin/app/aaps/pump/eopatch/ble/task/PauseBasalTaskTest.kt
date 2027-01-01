@@ -1,12 +1,12 @@
 package app.aaps.pump.eopatch.ble.task
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.alarm.IAlarmRegistry
 import app.aaps.pump.eopatch.ble.PreferenceManager
 import app.aaps.pump.eopatch.core.api.BasalPause
@@ -64,7 +64,7 @@ class PauseBasalTaskTest {
     private fun aTempBasalRuns() = runBlocking {
         val tbr = PumpSync.PumpState.TemporaryBasal(
             timestamp = 0L, duration = 30 * 60_000L, rate = 1.65, isAbsolute = true, type = PumpSync.TemporaryBasalType.NORMAL,
-            id = 1L, pumpId = 1L, pumpType = PumpType.EOFLOW_EOPATCH2, pumpSerial = "JP100019950"
+            id = 1L, pumpId = 1L, pumpType = EopatchPumpModel.id, pumpSerial = "JP100019950"
         )
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(tbr, null, null, null, "JP100019950"))
     }

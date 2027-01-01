@@ -11,11 +11,9 @@ import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
 import app.aaps.core.interfaces.di.ApplicationScope
@@ -54,7 +52,6 @@ import app.aaps.core.interfaces.rx.events.EventRefreshOverview
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginInsight
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.pump.insight.app_layer.Service
 import app.aaps.pump.insight.app_layer.history.StartReadingHistoryMessage
@@ -100,6 +97,7 @@ import app.aaps.pump.insight.app_layer.status.GetOperatingModeMessage
 import app.aaps.pump.insight.app_layer.status.GetPumpStatusRegisterMessage
 import app.aaps.pump.insight.app_layer.status.GetTotalDailyDoseMessage
 import app.aaps.pump.insight.app_layer.status.ResetPumpStatusRegisterMessage
+import app.aaps.pump.insight.compose.IcPluginInsight
 import app.aaps.pump.insight.compose.InsightComposeContent
 import app.aaps.pump.insight.connection_service.InsightConnectionService
 import app.aaps.pump.insight.database.InsightBolusID
@@ -151,9 +149,6 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import android.app.NotificationManager as AndroidNotificationManager
 
-/** The name of this driver in the user log. */
-internal val InsightLogSource = DriverLogSource("Insight")
-
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @PumpDriver
 @IntKey(1050)
@@ -204,7 +199,7 @@ class InsightPlugin(
 
     override val logSources: List<LogSource> = listOf(InsightLogSource)
 
-    override val pumpDescription: PumpDescription = PumpDescription().also { it.fillFor(PumpType.ACCU_CHEK_INSIGHT) }
+    override val pumpDescription: PumpDescription = PumpDescription().also { it.fillFor(InsightPumpModel) }
     private val _bolusLock: Any = arrayOfNulls<Any>(0)
     private val _lastBolusAmount = MutableStateFlow<PumpInsulin?>(PumpInsulin(0.0))
     override val lastBolusAmount: StateFlow<PumpInsulin?> = _lastBolusAmount
@@ -666,7 +661,7 @@ class InsightPlugin(
                             PumpInsulin(detailedBolusInfo.insulin),
                             detailedBolusInfo.bolusType,
                             it.id,
-                            PumpType.ACCU_CHEK_INSIGHT,
+                            InsightPumpModel,
                             serialNumber()
                         )
                     }
@@ -1006,8 +1001,7 @@ class InsightPlugin(
         }
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Roche
-    override fun model(): PumpType = PumpType.ACCU_CHEK_INSIGHT
+    override fun model(): PumpModel = InsightPumpModel
 
     override fun serialNumber(): String {
         return connectionService?.let { service ->
@@ -1194,7 +1188,7 @@ class InsightPlugin(
                         pumpSync.syncStopTemporaryBasalWithPumpId(
                             timestamp = temporaryBasal.timestamp,
                             endPumpId = pumpId,
-                            pumpType = PumpType.ACCU_CHEK_INSIGHT,
+                            pumpType = InsightPumpModel,
                             pumpSerial = serial
                         )
                     }
@@ -1208,7 +1202,7 @@ class InsightPlugin(
                             isAbsolute = temporaryBasal.isAbsolute,
                             type = temporaryBasal.type,
                             pumpId = pumpId,
-                            pumpType = PumpType.ACCU_CHEK_INSIGHT,
+                            pumpType = InsightPumpModel,
                             pumpSerial = serial
                         )
                     }
@@ -1265,7 +1259,7 @@ class InsightPlugin(
                 basalAmount = event.basalTotal,
                 totalAmount = 0.0,  // will be calculated automatically
                 pumpId = event.eventPosition,
-                pumpType = PumpType.ACCU_CHEK_INSIGHT,
+                pumpType = InsightPumpModel,
                 pumpSerial = serial
             )
         }
@@ -1418,7 +1412,7 @@ class InsightPlugin(
                         amount = PumpInsulin(event.immediateAmount),
                         type = null,
                         pumpId = insightBolusID.id,
-                        pumpType = PumpType.ACCU_CHEK_INSIGHT,
+                        pumpType = InsightPumpModel,
                         pumpSerial = serial
                     )
                 }
@@ -1431,7 +1425,7 @@ class InsightPlugin(
                         duration = T.mins(event.duration.toLong()).msecs(),
                         isEmulatingTB = isFakingTempsByExtendedBoluses,
                         pumpId = insightBolusID.id,
-                        pumpType = PumpType.ACCU_CHEK_INSIGHT,
+                        pumpType = InsightPumpModel,
                         pumpSerial = serial
                     )
                 }
@@ -1468,7 +1462,7 @@ class InsightPlugin(
                         amount = PumpInsulin(event.immediateAmount),
                         type = if (lastBolusTimestamp == insightBolusID.timestamp) lastBolusType else null,
                         pumpId = insightBolusID.id,
-                        pumpType = PumpType.ACCU_CHEK_INSIGHT,
+                        pumpType = InsightPumpModel,
                         pumpSerial = serial
                     )
                 }
@@ -1485,7 +1479,7 @@ class InsightPlugin(
                         duration = timestamp - startTimestamp,
                         isEmulatingTB = isFakingTempsByExtendedBoluses,
                         pumpId = insightBolusID.id,
-                        pumpType = PumpType.ACCU_CHEK_INSIGHT,
+                        pumpType = InsightPumpModel,
                         pumpSerial = serial
                     )
                 }
@@ -1614,7 +1608,7 @@ class InsightPlugin(
     }
 
     private fun logNote(date: Long, note: String) {
-        runBlocking { pumpSync.insertTherapyEventIfNewWithTimestamp(date, TE.Type.NOTE, note, null, PumpType.ACCU_CHEK_INSIGHT, serialNumber()) }
+        runBlocking { pumpSync.insertTherapyEventIfNewWithTimestamp(date, TE.Type.NOTE, note, null, InsightPumpModel, serialNumber()) }
     }
 
     private fun parseRelativeDate(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int, relativeHour: Int, relativeMinute: Int, relativeSecond: Int): Long {
@@ -1629,7 +1623,7 @@ class InsightPlugin(
     }
 
     private fun uploadCareportalEvent(date: Long, event: TE.Type) {
-        runBlocking { pumpSync.insertTherapyEventIfNewWithTimestamp(date, event, null, null, PumpType.ACCU_CHEK_INSIGHT, serialNumber()) }
+        runBlocking { pumpSync.insertTherapyEventIfNewWithTimestamp(date, event, null, null, InsightPumpModel, serialNumber()) }
     }
 
     private fun updateTimestamp(boluses: MutableList<ActiveBolus>) {

@@ -1,9 +1,9 @@
 package app.aaps.pump.medtronic.data
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.pump.common.sync.PumpDbEntryTBR
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.MedtronicTestBase
 import app.aaps.pump.medtronic.driver.MedtronicPumpStatus
 import kotlinx.coroutines.runBlocking
@@ -38,7 +38,7 @@ class MedtronicCancelTbrUTest : MedtronicTestBase() {
     )
 
     private fun tbr(date: Long, rate: Double, temporaryId: Long = 0L, pumpId: Long? = null) = PumpDbEntryTBR(
-        temporaryId = temporaryId, date = date, pumpType = PumpType.MEDTRONIC_522_722, serialNumber = serial,
+        temporaryId = temporaryId, date = date, pumpType = MedtronicPumpModel.MEDTRONIC_522_722, serialNumber = serial,
         pumpId = pumpId, rate = rate, isAbsolute = true, durationInSeconds = 30 * 60, tbrType = PumpSync.TemporaryBasalType.NORMAL
     )
 
@@ -49,7 +49,7 @@ class MedtronicCancelTbrUTest : MedtronicTestBase() {
                 temporaryBasal = PumpSync.PumpState.TemporaryBasal(
                     timestamp = timestamp, duration = 30 * minute, rate = 1.0, isAbsolute = true,
                     type = PumpSync.TemporaryBasalType.NORMAL, id = 1L, pumpId = pumpId,
-                    pumpType = PumpType.MEDTRONIC_522_722, pumpSerial = serial
+                    pumpType = MedtronicPumpModel.MEDTRONIC_522_722.id, pumpSerial = serial
                 ),
                 extendedBolus = null, bolus = null, profile = null, serialNumber = serial
             )
@@ -69,7 +69,7 @@ class MedtronicCancelTbrUTest : MedtronicTestBase() {
 
         verify(pumpSync).syncTemporaryBasalWithTempId(
             eq(setByAaps.date), eq(PumpRate(1.0)), eq(3 * minute), eq(true), eq(777L),
-            eq(PumpSync.TemporaryBasalType.NORMAL), eq(null), eq(PumpType.MEDTRONIC_522_722), eq(serial)
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(null), eq(MedtronicPumpModel.MEDTRONIC_522_722), eq(serial)
         )
         verify(pumpSync, never()).syncTemporaryBasalWithPumpId(any(), any(), any(), any(), anyOrNull(), any(), anyOrNull(), anyOrNull())
         verify(medtronicPumpStatus).runningTBR = null
@@ -86,7 +86,7 @@ class MedtronicCancelTbrUTest : MedtronicTestBase() {
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             eq(fromHistory.date), eq(PumpRate(0.5)), eq(10 * minute), eq(true),
-            eq(PumpSync.TemporaryBasalType.NORMAL), eq(4242L), eq(PumpType.MEDTRONIC_522_722), eq(serial)
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(4242L), eq(MedtronicPumpModel.MEDTRONIC_522_722), eq(serial)
         )
         verify(medtronicPumpStatus).runningTBR = null
     }

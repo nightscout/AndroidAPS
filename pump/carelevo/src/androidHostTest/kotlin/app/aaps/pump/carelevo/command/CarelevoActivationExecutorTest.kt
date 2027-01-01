@@ -1,6 +1,5 @@
 package app.aaps.pump.carelevo.command
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.PumpEnactResult
@@ -9,6 +8,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CustomCommand
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.ble.BleCommand
 import app.aaps.pump.carelevo.ble.BleResponse
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
@@ -397,7 +397,7 @@ internal class CarelevoActivationExecutorTest {
         verifyBlocking(pumpSync) {
             syncTemporaryBasalWithPumpId(
                 eq(NOW), any(), duration.capture(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(NOW),
-                eq(PumpType.CAREMEDI_CARELEVO), eq("SN-0001")
+                eq(CarelevoPumpModel), eq("SN-0001")
             )
         }
         assertThat(duration.firstValue).isEqualTo(30 * 60_000L)
@@ -413,7 +413,7 @@ internal class CarelevoActivationExecutorTest {
 
         sut.execute(CmdPumpStop(durationMin = 30))
 
-        verifyBlocking(pumpSync) { syncStopExtendedBolusWithPumpId(eq(NOW), eq(NOW), eq(PumpType.CAREMEDI_CARELEVO), eq("")) }
+        verifyBlocking(pumpSync) { syncStopExtendedBolusWithPumpId(eq(NOW), eq(NOW), eq(CarelevoPumpModel), eq("")) }
     }
 
     @Test fun `pumpStop the patch refused records nothing`() {
@@ -427,7 +427,7 @@ internal class CarelevoActivationExecutorTest {
     @Test fun `pumpResume ends the stop record when AAPS has a temp basal`() {
         val stop = PumpSync.PumpState.TemporaryBasal(
             timestamp = 0L, duration = 60_000L, rate = 0.0, isAbsolute = true, type = PumpSync.TemporaryBasalType.PUMP_SUSPEND,
-            id = 1L, pumpId = 0L, pumpType = PumpType.CAREMEDI_CARELEVO, pumpSerial = "SN"
+            id = 1L, pumpId = 0L, pumpType = CarelevoPumpModel.id, pumpSerial = "SN"
         )
         whenever { pumpSync.expectedPumpState() }.thenReturn(
             PumpSync.PumpState(temporaryBasal = stop, extendedBolus = null, bolus = null, profile = null, serialNumber = "SN")
@@ -437,7 +437,7 @@ internal class CarelevoActivationExecutorTest {
 
         sut.execute(CmdPumpResume())
 
-        verifyBlocking(pumpSync) { syncStopTemporaryBasalWithPumpId(eq(NOW), eq(NOW), eq(PumpType.CAREMEDI_CARELEVO), any(), any()) }
+        verifyBlocking(pumpSync) { syncStopTemporaryBasalWithPumpId(eq(NOW), eq(NOW), eq(CarelevoPumpModel), any(), any()) }
     }
 
     @Test fun `pumpResume writes no end when AAPS has no temp basal`() {

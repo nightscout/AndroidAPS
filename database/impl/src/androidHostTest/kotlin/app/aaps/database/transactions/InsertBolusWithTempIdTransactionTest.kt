@@ -33,7 +33,7 @@ class InsertBolusWithTempIdTransactionTest {
     fun `inserts new bolus when not found by temp id`() = runTest {
         val bolus = createBolus(tempId = 500L, amount = 5.0)
 
-        whenever(bolusDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(bolusDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(bolusDao.insertNewEntry(bolus)).thenReturn(1L)
 
         val transaction = InsertBolusWithTempIdTransaction(bolus)
@@ -52,7 +52,7 @@ class InsertBolusWithTempIdTransactionTest {
         val changes = mutableListOf<DBEntry>()
         whenever(database.bolusDao).thenReturn(DelegatedBolusDao(changes, bolusDao))
         val bolus = createBolus(tempId = 500L, amount = 5.0)
-        whenever(bolusDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(bolusDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(null)
         whenever(bolusDao.insertNewEntry(bolus)).thenReturn(1L)
 
         val transaction = InsertBolusWithTempIdTransaction(bolus)
@@ -67,7 +67,7 @@ class InsertBolusWithTempIdTransactionTest {
         val bolus = createBolus(tempId = 500L, amount = 5.0)
         val existing = createBolus(tempId = 500L, amount = 5.0)
 
-        whenever(bolusDao.findByPumpTempIds(500L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(bolusDao.findByPumpTempIds(500L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = InsertBolusWithTempIdTransaction(bolus)
         transaction.database = database
@@ -88,7 +88,7 @@ class InsertBolusWithTempIdTransactionTest {
         type = Bolus.Type.NORMAL,
         interfaceIDs_backing = InterfaceIDs(
             temporaryId = tempId,
-            pumpType = InterfaceIDs.PumpType.DANA_I,
+            pumpType = "DANA_I",
             pumpSerial = "ABC123"
         ),
         insulinConfiguration = InsulinConfiguration("some", 600000L, 60000L, 1.0)

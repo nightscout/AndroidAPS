@@ -14,15 +14,20 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 /**
  * Unit tests for [QuickWizardSource].
  *
- * Time handling: [QuickWizardSource] derives "seconds from midnight" (sfm) from the real wall clock
- * ([System.currentTimeMillis] via [java.util.Calendar]) and is not injectable, so tests use all-day
- * windows (validFrom=0, validTo=86400) to make an entry deterministically active, and validTo=0
- * (or an empty guid) to make it deterministically inactive. [getValidFor] arithmetic depends on the
- * wall clock, so its numeric result is asserted by relationship/bounds, never a fixed constant.
+ * Time handling: the first tests run on the real clock. They use all-day windows (validFrom=0,
+ * validTo=86400) to make an entry deterministically active, and validTo=0 (or an empty guid) to make it
+ * deterministically inactive, and they assert [QuickWizardSource.getValidFor] by bounds.
+ *
+ * The tests at the end set the time of the source ([QuickWizardSource.now]). They hold the cases of issue
+ * #5891: a range over midnight, and the two days of a daylight saving change in Australia/Sydney.
  */
 class QuickWizardSourceTest {
 
@@ -186,5 +191,156 @@ class QuickWizardSourceTest {
             R.drawable.ic_bolus,
             R.drawable.ic_carbs_orange
         )
+    }
+
+    // ---- with a set time (issue #5891) ----
+
+    private val sydney = ZoneId.of("Australia/Sydney")
+
+    /** A day with no clock change */
+    private fun usualDay(hour: Int, minute: Int = 0): ZonedDateTime = ZonedDateTime.of(2026, 6, 15, hour, minute, 0, 0, sydney)
+
+    /** 4 October 2026: the clock goes from 02:00 to 03:00 */
+    private fun clockForwardDay(hour: Int, minute: Int = 0): ZonedDateTime = ZonedDateTime.of(2026, 10, 4, hour, minute, 0, 0, sydney)
+
+    /** 5 April 2026: the clock goes from 03:00 back to 02:00 */
+    private fun clockBackDay(hour: Int, minute: Int = 0): ZonedDateTime = ZonedDateTime.of(2026, 4, 5, hour, minute, 0, 0, sydney)
+
+    /** A time in the hour from 02:00 to 03:00 of that day, the second time that the clock shows it */
+    private fun secondPassOfClockBackDay(hour: Int, minute: Int = 0): ZonedDateTime =
+        ZonedDateTime.ofLocal(LocalDateTime.of(2026, 4, 5, hour, minute), sydney, ZoneOffset.ofHours(10))
+
+    private fun at(hour: Int, minute: Int = 0) = hour * 3600 + minute * 60
+
+    private fun shownAt(time: ZonedDateTime): List<String?> {
+        source.now = { time }
+        return source.getSelectedActions().map { it.buttonText }
+    }
+
+    private fun validForAt(time: ZonedDateTime): Long? {
+        source.now = { time }
+        return source.getValidFor()
+    }
+
+    private val hour = 3_600_000L
+    private val validWithin = 60_000L
+
+    @Test
+    fun anEntryOverMidnightShowsInTheEveningAndInTheNight() {
+        stubQuickWizard(entry(buttonText = "Supper", validFrom = at(20), validTo = at(2)))
+
+        assertThat(shownAt(usualDay(21))).containsExactly("Supper")
+        assertThat(shownAt(usualDay(1))).containsExactly("Supper")
+        assertThat(shownAt(usualDay(0))).containsExactly("Supper")
+    }
+
+    @Test
+    fun anEntryOverMidnightDoesNotShowInTheDay() {
+        stubQuickWizard(entry(buttonText = "Supper", validFrom = at(20), validTo = at(2)))
+
+        assertThat(shownAt(usualDay(12))).isEmpty()
+        assertThat(shownAt(usualDay(2, 1))).isEmpty()
+    }
+
+    @Test
+    fun anEntryShowsByTheTimeOnTheClockAfterTheClockWentForward() {
+        stubQuickWizard(entry(buttonText = "Breakfast", validFrom = at(8), validTo = at(9)))
+
+        // The seconds that passed since midnight are one hour less here: 07:30 and 08:30
+        assertThat(shownAt(clockForwardDay(8, 30))).containsExactly("Breakfast")
+        assertThat(shownAt(clockForwardDay(9, 30))).isEmpty()
+    }
+
+    @Test
+    fun anEntryShowsByTheTimeOnTheClockAfterTheClockWentBack() {
+        stubQuickWizard(entry(buttonText = "Breakfast", validFrom = at(8), validTo = at(9)))
+
+        // The seconds that passed since midnight are one hour more here: 09:30 and 08:30
+        assertThat(shownAt(clockBackDay(8, 30))).containsExactly("Breakfast")
+        assertThat(shownAt(clockBackDay(7, 30))).isEmpty()
+    }
+
+    @Test
+    fun theTileIsDrawnAgainAtTheEndOfAnEntryThatIsValidNow() {
+        stubQuickWizard(entry(validFrom = at(20), validTo = at(2)))
+
+        assertThat(validForAt(usualDay(1))).isEqualTo(1 * hour + validWithin)
+    }
+
+    @Test
+    fun theTileIsDrawnAgainAtTheStartOfAnEntryThatComesLaterToday() {
+        stubQuickWizard(entry(validFrom = at(20), validTo = at(2)))
+
+        assertThat(validForAt(usualDay(12))).isEqualTo(8 * hour + validWithin)
+    }
+
+    @Test
+    fun theTileIsDrawnAgainAtMidnightWhenAnEntryGoesOnIntoTheNextDay() {
+        stubQuickWizard(entry(validFrom = at(20), validTo = at(2)))
+
+        assertThat(validForAt(usualDay(21))).isEqualTo(3 * hour + validWithin)
+    }
+
+    @Test
+    fun theTileIsDrawnAgainWhenTheClockChanges() {
+        stubQuickWizard(entry(validFrom = at(8), validTo = at(9)))
+
+        // The clock changes before the entry starts. The tile is drawn again then, and the times are read again.
+        assertThat(validForAt(clockForwardDay(1, 30))).isEqualTo(hour / 2 + validWithin)
+        assertThat(validForAt(clockBackDay(1, 30))).isEqualTo(hour + hour / 2 + validWithin)
+    }
+
+    @Test
+    fun afterTheClockChangeTheWaitIsRealTime() {
+        stubQuickWizard(entry(validFrom = at(8), validTo = at(9)))
+
+        // The clock shows 03:00 right after it went forward, and 08:00 is five real hours later
+        assertThat(validForAt(clockForwardDay(3))).isEqualTo(5 * hour + validWithin)
+        // The clock shows 02:00 a second time after it went back, and 08:00 is six real hours later
+        assertThat(validForAt(secondPassOfClockBackDay(2))).isEqualTo(6 * hour + validWithin)
+    }
+
+    // The clock shows 02:30 two times on this day. The first one is in the past here, and the wait was less than zero.
+    @Test
+    fun aChangeInTheHourThatTheClockShowsTwoTimesIsTheOneThatIsStillToCome() {
+        stubQuickWizard(entry(validFrom = at(2, 30), validTo = at(9)))
+
+        assertThat(validForAt(secondPassOfClockBackDay(2, 15))).isEqualTo(hour / 4 + validWithin)
+    }
+
+    // The clock goes from 02:00 to 03:00 and never shows 02:30. The entry is valid from 03:00 on the clock.
+    @Test
+    fun anEntryThatStartsInTheHourThatTheClockJumpsOverShowsFromTheJump() {
+        stubQuickWizard(entry(buttonText = "Night", validFrom = at(2, 30), validTo = at(9)))
+
+        assertThat(validForAt(clockForwardDay(1, 30))).isEqualTo(hour / 2 + validWithin)
+        assertThat(shownAt(clockForwardDay(3))).containsExactly("Night")
+    }
+
+    @Test
+    fun aStoredListThatCannotBeReadGivesNoEntriesAndNoError() {
+        whenever(sp.getString(eq(R.string.key_quick_wizard_data), any())).thenReturn("this is not a list of entries")
+
+        assertThat(source.getSelectedActions()).isEmpty()
+        assertThat(source.currentEntries().entries).isEmpty()
+        assertThat(source.getValidFor()).isNull()
+    }
+
+    @Test
+    fun theNextChangeIsTheNearestStartOrEndOfTheEntries() {
+        val entries = listOf(
+            entry(guid = "a", validFrom = at(8), validTo = at(9)),
+            entry(guid = "b", validFrom = at(12), validTo = at(13)),
+            entry(guid = "c", validFrom = at(20), validTo = at(2)),
+            // No id: the entry does not show, so it sets no time
+            entry(guid = "", validFrom = at(10), validTo = at(11))
+        )
+
+        assertThat(QuickWizardSource.nextChangeOfDay(at(1), entries)).isEqualTo(at(2))
+        assertThat(QuickWizardSource.nextChangeOfDay(at(7), entries)).isEqualTo(at(8))
+        assertThat(QuickWizardSource.nextChangeOfDay(at(8, 30), entries)).isEqualTo(at(9))
+        assertThat(QuickWizardSource.nextChangeOfDay(at(9, 30), entries)).isEqualTo(at(12))
+        assertThat(QuickWizardSource.nextChangeOfDay(at(14), entries)).isEqualTo(at(20))
+        assertThat(QuickWizardSource.nextChangeOfDay(at(21), entries)).isEqualTo(at(24))
     }
 }

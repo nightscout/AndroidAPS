@@ -1,10 +1,10 @@
 package app.aaps.di
 
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.di.ExternalOptionsOverride.Companion.NONE
 
 /**
- * Extra [ExternalOptions] to report as enabled, on top of what the production file lookup finds.
+ * Extra [ExternalOption]s to report as enabled, on top of what the production file lookup finds.
  * Production passes [NONE]. The instrumented tests pass a live one so they can drive the in-tree pump
  * emulators, which are selected purely on `config.isEnabled(EMULATE_*)`.
  * ## Why this is a graph input rather than a replaced binding
@@ -17,7 +17,7 @@ import app.aaps.di.ExternalOptionsOverride.Companion.NONE
  */
 fun interface ExternalOptionsOverride {
 
-    fun enabled(): Set<ExternalOptions>
+    fun enabled(): Set<ExternalOption>
 
     companion object {
 

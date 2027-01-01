@@ -1,7 +1,6 @@
 package app.aaps.plugins.eversense.ui
 
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.source.CgmAttention
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
@@ -9,6 +8,7 @@ import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.plugins.eversense.EversenseDriver
 import app.aaps.plugins.eversense.EversenseDriver.ConnectionState
+import app.aaps.plugins.eversense.EversenseOptions
 import app.aaps.plugins.eversense.NameTextResolver
 import app.aaps.plugins.eversense.cloud.EversenseCloudUploadStatus
 import app.aaps.plugins.eversense.enums.CalibrationPhase
@@ -114,7 +114,7 @@ class EversenseStatusViewModelTest {
     }
 
     @Test fun anEnabledUploadInSimulationShowsTheSimulationStatus() {
-        whenever(config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)).thenReturn(true)
+        whenever(config.isEnabled(EversenseOptions.EMULATE_EVERSENSE)).thenReturn(true)
         account.value = EversenseAccount("user@example.test", EversenseModel.E365_OTHER)
         assertThat(viewModel().uiState.value.lastCloudUpload).isEqualTo("eversense_upload_simulated")
     }

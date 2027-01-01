@@ -1,6 +1,7 @@
 package app.aaps.ios.shell.di
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.L
@@ -94,7 +95,7 @@ object IosPlatformBindings {
     /** What kind of build this is - the full app or a client - read from the bundle identifier. */
     @Provides
     @SingleIn(AppScope::class)
-    fun config(): Config = IosClientConfig()
+    fun config(optionCatalogues: Set<ExternalOptionCatalogue>): Config = IosClientConfig(optionCatalogues = optionCatalogues)
 
 
     /** Notifications through UNUserNotificationCenter, with the shared registry above it. */

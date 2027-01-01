@@ -1,8 +1,7 @@
 package app.aaps.core.interfaces.pump
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.actions.CustomAction
@@ -238,20 +237,9 @@ interface Pump : LogSourceOwner {
     fun extendedStatus(): JsonObject = JsonObject(emptyMap())
 
     /**
-     *  Manufacturer type. Usually defined by used plugin
-     *
-     *  @return ManufacturerType
+     * The model of the pump, with its limits. The driver defines it.
      */
-    fun manufacturer(): ManufacturerType
-
-    /**
-     * Pump model
-     *
-     * If new model is covered by driver, model and it's capabilities must be added to [app.aaps.core.data.pump.defs.PumpType]
-     *
-     * @return PumpType
-     */
-    fun model(): PumpType
+    fun model(): PumpModel
 
     /**
      * Serial number
@@ -269,18 +257,16 @@ interface Pump : LogSourceOwner {
      * The step a bolus of [amount] can be given in, in pump units.
      *
      * The one place to ask, because the driver knows its exceptions. By default it reads [pumpDescription],
-     * so a step the driver read from the pump wins over the constant [PumpType]: a Dana RS can be set to
-     * 0.1 U while its pump type says 0.05 U, and a 1.55 U bolus was then refused (#946). Only a pump type
-     * whose step depends on the amount (a specialBolusSize) answers from its own table. Today only
-     * ACCU_CHEK_INSIGHT_VIRTUAL has one, and no pump in use has that type: the Insight driver uses
-     * ACCU_CHEK_INSIGHT, and the virtual pump cannot select it. The branch stays so that such a pump type
-     * works without more code. A driver with other exceptions overrides this.
+     * so a step the driver read from the pump wins over the constant [PumpModel]: a Dana RS can be set to
+     * 0.1 U while its model says 0.05 U, and a 1.55 U bolus was then refused (#946). Only a pump model
+     * whose step depends on the amount answers from its own table. No pump has one today. The branch stays
+     * so that such a pump works without more code. A driver with other exceptions overrides this.
      *
      * Outside a driver, ask `ActivePlugin.activePump`: it takes and returns insulin units. Ask the driver
      * itself (`ActivePlugin.activePumpInternal`) only for an amount in pump units.
      */
     fun bolusStepSize(amount: Double): Double =
-        pumpDescription.pumpType.specialBolusSize()?.getStepSizeForAmount(amount) ?: pumpDescription.bolusStep
+        pumpDescription.pumpType.limits.bolus.stepByAmount(amount) ?: pumpDescription.bolusStep
 
     /**
      * Short info for SMS, Wear etc. specific to the pump driver.
@@ -351,12 +337,12 @@ interface Pump : LogSourceOwner {
     fun isBatteryChangeLoggingEnabled(): Boolean = false
 
     /**
-     * Whether [batteryLevel] is a level to show and to run automation on. By default the [PumpType] says it. The type
+     * Whether [batteryLevel] is a level to show and to run automation on. By default the [PumpModel] says it. The type
      * check matters: the virtual pump always reports 50 %, and Combo reports 0, 25 or 100 from a battery state, and
      * neither is a real level. A driver that has a level its type does not (Eros, through RileyLink) says so here.
      *
      * A user setting belongs here and not in [PumpDescription]: a client fills its description from the master's
      * type, so a virtual pump that emulates Eros keeps the type's answer.
      */
-    fun reportsBatteryLevel(): Boolean = model().supportBatteryLevel
+    fun reportsBatteryLevel(): Boolean = model().limits.reportsBatteryLevel
 }

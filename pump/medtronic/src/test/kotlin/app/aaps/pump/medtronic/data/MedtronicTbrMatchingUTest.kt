@@ -1,10 +1,10 @@
 package app.aaps.pump.medtronic.data
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.utils.DateTimeUtil
 import app.aaps.pump.common.sync.PumpDbEntryTBR
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.MedtronicTestBase
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryEntry
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryEntryType
@@ -53,7 +53,7 @@ class MedtronicTbrMatchingUTest : MedtronicTestBase() {
 
     /** The temp-id entry AAPS stored when it set B. */
     private val entryOfB = PumpDbEntryTBR(
-        temporaryId = tempIdOfB, date = DateTimeUtil.toMillisFromATD(20261013222211L), pumpType = PumpType.MEDTRONIC_522_722,
+        temporaryId = tempIdOfB, date = DateTimeUtil.toMillisFromATD(20261013222211L), pumpType = MedtronicPumpModel.MEDTRONIC_522_722,
         serialNumber = serial, pumpId = null, rate = 0.9, isAbsolute = true, durationInSeconds = 1800,
         tbrType = PumpSync.TemporaryBasalType.NORMAL
     )
@@ -67,7 +67,7 @@ class MedtronicTbrMatchingUTest : MedtronicTestBase() {
 
     @BeforeEach
     fun prepare() {
-        whenever(medtronicPumpStatus.pumpType).thenReturn(PumpType.MEDTRONIC_522_722)
+        whenever(medtronicPumpStatus.pumpType).thenReturn(MedtronicPumpModel.MEDTRONIC_522_722)
         whenever(medtronicPumpStatus.serialNumber).thenReturn(serial)
         whenever(pumpSyncStorage.getTBRs()).thenReturn(mutableListOf(entryOfB))
         runBlocking {
@@ -89,19 +89,19 @@ class MedtronicTbrMatchingUTest : MedtronicTestBase() {
         // A is limited by the cancel, in its own row (found by its pumpId).
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             eq(DateTimeUtil.toMillisFromATD(20261013222110L)), eq(PumpRate(0.9)), eq(50_000L), eq(true),
-            anyOrNull(), eq(a.pumpId), eq(PumpType.MEDTRONIC_522_722), eq(serial)
+            anyOrNull(), eq(a.pumpId), eq(MedtronicPumpModel.MEDTRONIC_522_722), eq(serial)
         )
         // B gets its own entry, and it is the only one that does.
         verify(pumpSync).syncTemporaryBasalWithTempId(
             eq(DateTimeUtil.toMillisFromATD(20261013222214L)), eq(PumpRate(0.9)), eq(1_800_000L), eq(true), eq(tempIdOfB),
-            anyOrNull(), eq(b.pumpId), eq(PumpType.MEDTRONIC_522_722), eq(serial)
+            anyOrNull(), eq(b.pumpId), eq(MedtronicPumpModel.MEDTRONIC_522_722), eq(serial)
         )
         verify(pumpSync, times(1)).syncTemporaryBasalWithTempId(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any(), any())
         Unit
     }
 
     private fun entry(temporaryId: Long, atechDateTime: Long, rate: Double) = PumpDbEntryTBR(
-        temporaryId = temporaryId, date = DateTimeUtil.toMillisFromATD(atechDateTime), pumpType = PumpType.MEDTRONIC_522_722,
+        temporaryId = temporaryId, date = DateTimeUtil.toMillisFromATD(atechDateTime), pumpType = MedtronicPumpModel.MEDTRONIC_522_722,
         serialNumber = serial, pumpId = null, rate = rate, isAbsolute = true, durationInSeconds = 1800,
         tbrType = PumpSync.TemporaryBasalType.NORMAL
     )
@@ -178,11 +178,11 @@ class MedtronicTbrMatchingUTest : MedtronicTestBase() {
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             eq(DateTimeUtil.toMillisFromATD(20261013222110L)), eq(PumpRate(1.5)), any(), eq(true),
-            anyOrNull(), eq(setOnPump.pumpId), eq(PumpType.MEDTRONIC_522_722), eq(serial)
+            anyOrNull(), eq(setOnPump.pumpId), eq(MedtronicPumpModel.MEDTRONIC_522_722), eq(serial)
         )
         verify(pumpSync).syncTemporaryBasalWithTempId(
             eq(DateTimeUtil.toMillisFromATD(20261013222214L)), eq(PumpRate(0.9)), eq(1_800_000L), eq(true), eq(tempIdOfB),
-            anyOrNull(), eq(b.pumpId), eq(PumpType.MEDTRONIC_522_722), eq(serial)
+            anyOrNull(), eq(b.pumpId), eq(MedtronicPumpModel.MEDTRONIC_522_722), eq(serial)
         )
         verify(pumpSync, times(1)).syncTemporaryBasalWithTempId(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any(), any())
         Unit
@@ -204,7 +204,7 @@ class MedtronicTbrMatchingUTest : MedtronicTestBase() {
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             eq(DateTimeUtil.toMillisFromATD(20261013222214L)), eq(PumpRate(0.9)), eq(1_800_000L), eq(true),
-            anyOrNull(), eq(b.pumpId), eq(PumpType.MEDTRONIC_522_722), eq(serial)
+            anyOrNull(), eq(b.pumpId), eq(MedtronicPumpModel.MEDTRONIC_522_722), eq(serial)
         )
         Unit
     }

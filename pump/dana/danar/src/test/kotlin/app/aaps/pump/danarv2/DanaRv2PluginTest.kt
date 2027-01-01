@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -16,6 +15,7 @@ import app.aaps.core.interfaces.pump.TemporaryBasalStorage
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.database.DanaHistoryDatabase
@@ -141,7 +141,7 @@ class DanaRv2PluginTest : TestBaseWithProfile() {
 
     @Test
     fun theDescriptionIsForTheDanaRv2() {
-        assertThat(danaRv2Plugin.pumpDescription.pumpType).isEqualTo(PumpType.DANA_RV2)
+        assertThat(danaRv2Plugin.pumpDescription.pumpType).isEqualTo(DanaPumpModel.DANA_RV2)
     }
 
     /** #2454: AAPS keeps the rates the pump reports as the running basal, one per hour. */

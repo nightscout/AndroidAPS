@@ -1,11 +1,9 @@
 package app.aaps.pump.carelevo
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
-import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.configuration.Config
@@ -40,7 +38,6 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.keys.interfaces.withEntries
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcPluginCarelevo
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
@@ -66,6 +63,7 @@ import app.aaps.pump.carelevo.common.keys.CarelevoStringNonKey
 import app.aaps.pump.carelevo.common.latest
 import app.aaps.pump.carelevo.common.model.PatchState
 import app.aaps.pump.carelevo.compose.CarelevoComposeContent
+import app.aaps.pump.carelevo.compose.IcPluginCarelevo
 import app.aaps.pump.carelevo.coordinator.CarelevoBasalProfileUpdateCoordinator
 import app.aaps.pump.carelevo.coordinator.CarelevoBolusCoordinator
 import app.aaps.pump.carelevo.coordinator.CarelevoConnectionCoordinator
@@ -102,9 +100,6 @@ import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
-
-/** The name of this driver in the user log. */
-internal val CarelevoLogSource = DriverLogSource("Carelevo")
 
 // Registered as a pump plugin in CarelevoRegistration, which each platform includes once it has the Carelevo ports.
 @SingleIn(AppScope::class)
@@ -161,8 +156,7 @@ class CarelevoPumpPlugin(
     /** Where the plugin collects its streams. A test sets an unconfined dispatcher. */
     internal var dispatcher: CoroutineDispatcher = aapsIoDispatcher
 
-    private var _pumpType: PumpType = PumpType.CAREMEDI_CARELEVO
-    private val _pumpDescription = PumpDescription().fillFor(_pumpType)
+    private val _pumpDescription = PumpDescription().fillFor(CarelevoPumpModel)
 
     private var scope: CoroutineScope? = null
 
@@ -767,13 +761,7 @@ class CarelevoPumpPlugin(
         )
     }
 
-    override fun manufacturer(): ManufacturerType {
-        return ManufacturerType.CareMedi
-    }
-
-    override fun model(): PumpType {
-        return PumpType.CAREMEDI_CARELEVO
-    }
+    override fun model(): PumpModel = CarelevoPumpModel
 
     override fun serialNumber(): String {
         return carelevoPatch.patchInfo.latest?.manufactureNumber ?: ""

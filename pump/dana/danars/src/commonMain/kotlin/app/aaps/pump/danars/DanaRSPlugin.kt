@@ -1,9 +1,7 @@
 package app.aaps.pump.danars
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
@@ -40,14 +38,15 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcPluginDanaI
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.alerts.DanaAlerts
 import app.aaps.pump.dana.comm.RecordTypes
+import app.aaps.pump.dana.compose.IcPluginDanaI
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaBooleanKey
 import app.aaps.pump.dana.keys.DanaIntKey
@@ -594,8 +593,7 @@ class DanaRSPlugin(
         }
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Sooil
-    override fun model(): PumpType = danaPump.pumpType()
+    override fun model(): DanaPumpModel = danaPump.pumpType()
     override fun serialNumber(): String = danaPump.serialNumber
 
     override fun pumpSpecificShortStatus(veryShort: Boolean): String {

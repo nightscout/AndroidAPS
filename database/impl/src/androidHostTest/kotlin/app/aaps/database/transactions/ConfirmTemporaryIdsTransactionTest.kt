@@ -37,7 +37,7 @@ class ConfirmTemporaryIdsTransactionTest {
         whenever(database.bolusDao).thenReturn(bolusDao)
     }
 
-    private fun ids(temporaryId: Long) = InterfaceIDs(temporaryId = temporaryId, pumpType = InterfaceIDs.PumpType.MEDTRONIC_522_722, pumpSerial = "678734")
+    private fun ids(temporaryId: Long) = InterfaceIDs(temporaryId = temporaryId, pumpType = "MEDTRONIC_522_722", pumpSerial = "678734")
 
     /**
      * The Nightscout sync sends the entries with a pump id that are newer than the last one it sent. An update of
