@@ -1292,14 +1292,16 @@ class TandemMobiPumpPlugin(
 
     override fun deliverBolus(detailedBolusInfo: DetailedBolusInfo): PumpEnactResult {
         aapsLogger.info(LTag.PUMP, logPrefix + "deliverBolus - " + BolusDeliveryType.DeliveryPrepared)
-        return if (detailedBolusInfo.insulin > pumpStatus.reservoirRemainingUnits) {
+        // Null: the reservoir was not read yet. The pump itself refuses a bolus that it cannot give.
+        val reservoir = pumpStatus.reservoirRemainingUnits
+        return if (reservoir != null && detailedBolusInfo.insulin > reservoir) {
             pumpEnactResultProvider() //
                 .success(false) //
                 .enacted(false) //
                 .comment(
                     rh.gs(
                         TextRef.AndroidRes(Rc.string.pump_cmd_err_bolus_could_not_be_delivered_no_insulin),
-                        pumpStatus.reservoirRemainingUnits,
+                        reservoir,
                         detailedBolusInfo.insulin
                     )
                 )
@@ -1332,7 +1334,7 @@ class TandemMobiPumpPlugin(
                 pumpStatus.lastBolusData = bolusData
 
                 // we subtract insulin, exact amount will be visible with next remainingInsulin update.
-                pumpStatus.reservoirRemainingUnits -= detailedBolusInfo.insulin
+                pumpStatus.reservoirRemainingUnits = pumpStatus.reservoirRemainingUnits?.let { it - detailedBolusInfo.insulin }
 
                 incrementStatistics(if (detailedBolusInfo.bolusType == BS.Type.SMB)
                                         TandemLongNonPreferenceKey.SmbBoluses
@@ -1660,7 +1662,7 @@ class TandemMobiPumpPlugin(
             when(pumpDataRefreshType) {
                 PumpDataRefreshType.RemainingInsulin -> {
                     val remaining = pumpStatus.reservoirRemainingUnits
-                    if (remaining > 50) 60 else if (remaining > 20) 30 else 15
+                    if (remaining == null) 15 else if (remaining > 50) 60 else if (remaining > 20) 30 else 15
                 }
                 PumpDataRefreshType.BatteryStatus    -> {
                     val power = pumpStatus.batteryRemaining ?: 0

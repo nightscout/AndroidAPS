@@ -169,7 +169,7 @@ class TandemPumpStatus(val rxBus: RxBus,
 
     fun initSettings() {
         activeProfileName = "UNKNOWN"
-        reservoirRemainingUnits = 0.0
+        reservoirRemainingUnits = null
         basalProfileStatus = BasalProfileStatus.NotInitialized
         reservoirFullUnits = when {
             pumpType == TandemMobiPumpModel -> 200
