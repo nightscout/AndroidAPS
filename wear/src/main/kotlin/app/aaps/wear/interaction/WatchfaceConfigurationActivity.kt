@@ -53,7 +53,7 @@ class WatchfaceConfigurationActivity : WearPreferenceActivity(), SharedPreferenc
 
         preferenceFile = requestedWatchFace
             ?.let { WatchFaceCatalog.preferenceXmlFor(it) }
-            ?: intent.getIntExtra(getString(R.string.key_preference_id), R.xml.display_preferences)
+            ?: intent.getIntExtra(getString(R.string.key_preference_id), R.xml.graph_preferences)
 
         super.onCreate(savedInstanceState)
 

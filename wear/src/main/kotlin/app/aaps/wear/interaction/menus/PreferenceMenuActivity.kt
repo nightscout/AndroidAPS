@@ -25,7 +25,8 @@ class PreferenceMenuActivity : MenuListActivity() {
 
     override fun provideElements(): List<MenuItem> =
         ArrayList<MenuItem>().apply {
-            add(MenuItem(R.drawable.ic_display, getString(R.string.pref_display_settings)))
+            // No "Display" entry: its switches change only the code-based watch faces, so each of
+            // those faces has them on its own settings screen.
             add(MenuItem(R.drawable.ic_graph, getString(R.string.pref_graph_settings)))
             add(MenuItem(R.drawable.ic_interface, getString(R.string.pref_interface_settings)))
             add(MenuItem(R.drawable.ic_tile_settings, getString(R.string.pref_tile_settings)))
@@ -65,10 +66,6 @@ class PreferenceMenuActivity : MenuListActivity() {
 
     override fun doAction(position: String) {
         when (position) {
-            getString(R.string.pref_display_settings)      -> startActivity(Intent(this, WatchfaceConfigurationActivity::class.java).apply {
-                putExtra(getString(R.string.key_preference_id), R.xml.display_preferences)
-            })
-
             getString(R.string.pref_graph_settings)        -> startActivity(Intent(this, WatchfaceConfigurationActivity::class.java).apply {
                 putExtra(getString(R.string.key_preference_id), R.xml.graph_preferences)
             })
