@@ -32,6 +32,7 @@ import app.aaps.plugins.eversense.enums.EversenseAlarm
 import app.aaps.plugins.eversense.enums.EversenseTrendArrow
 import app.aaps.plugins.eversense.enums.EversenseType
 import app.aaps.plugins.eversense.keys.EversenseBooleanKey
+import app.aaps.plugins.eversense.keys.EversenseCalibrationAction.Calibrate
 import app.aaps.plugins.eversense.keys.EversensePlacementAction.PlaceTransmitter
 import app.aaps.core.keys.interfaces.IntentPreferenceKey
 import app.aaps.plugins.eversense.keys.EversenseUploadNow.UploadNow
@@ -115,7 +116,7 @@ class EversensePluginTest {
     @Test fun registersItsSettingsButNoLogin() {
         val preferences: Preferences = mock()
         val plugin = plugin(preferences = preferences)
-        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries + listOf(UploadNow, PlaceTransmitter))
+        verify(preferences).registerPreferences(EversenseBooleanKey.entries + EversenseRuntimeKey.entries + listOf(UploadNow, Calibrate, PlaceTransmitter))
         assertThat(plugin.pluginDescription.mainType).isEqualTo(PluginType.BGSOURCE)
         assertThat(plugin.pluginDescription.composeContentProvider).isNotNull()
         assertThat(plugin.pluginDescription.defaultPlugin).isFalse()

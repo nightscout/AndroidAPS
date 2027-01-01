@@ -21,6 +21,9 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.UnitDoublePreferenceKey
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.ui.compose.ComposeScreenContent
+import app.aaps.core.ui.compose.LocalClientRole
+import app.aaps.core.ui.compose.navigation.LocalPluginNavigationRequest
+import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.stringResource
 
 /**
@@ -174,8 +177,14 @@ fun AdaptivePreferenceItem(
         }
 
         is IntentPreferenceKey          -> {
-            // Priority: 1) runtime click  2) compose screen  3) url
-            val resolvedClick = key.onClick ?: onIntentClick
+            val navigationKey = key as? NavigationIntentPreferenceKey
+            val navigate = LocalPluginNavigationRequest.current
+            if (navigationKey != null &&
+                (!navigationKey.available() || !LocalClientRole.current.allows(navigationKey.destination.role))
+            ) return
+            val resolvedClick = key.onClick ?: onIntentClick ?: navigationKey?.let { action ->
+                { if (action.available()) navigate(NavigationRequest.Element(action.destination)) }
+            }
             val resolvedCompose = key.composeScreen as? ComposeScreenContent
             val onNavigateToCompose = LocalNavigateToCompose.current
             val resolvedUrl = key.runtimeUrl ?: intentUrl ?: key.urlRef?.let { stringResource(it) } ?: key.urlResId?.let { stringResource(TextRef.AndroidRes(it)) }

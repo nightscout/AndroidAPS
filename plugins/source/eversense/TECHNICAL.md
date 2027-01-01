@@ -212,6 +212,8 @@ request current glucose. Keep-alives still handle live readings, history and sta
 ## Calibration
 
 The user calibrates in the AAPS calibration dialog; an SMS `CAL` and a client go through the master the same way.
+The **Calibrate transmitter** entry in Eversense settings opens the same dialog through `ElementType.CALIBRATION`.
+The entry is available when Eversense is the active CGM source, including with cloud upload disabled.
 The master hands the value to `EversensePlugin.calibrate` (calibration mode `SOURCE`).
 
 - Refused before the confirmation: no transmitter paired, or an E3 that is not ready (glucose changing too fast, too

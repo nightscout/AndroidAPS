@@ -190,6 +190,8 @@ fun NavGraphBuilder.appNavGraph(
      */
     overview: (@Composable () -> Unit)? = null,
 ) {
+    val navigateFromPreferences = { request: NavigationRequest -> onNavigationRequest(request, navController) }
+
     overview?.let { content ->
         composable(AppRoute.Main.route) { content() }
     }
@@ -547,14 +549,16 @@ fun NavGraphBuilder.appNavGraph(
     }
 
     composable(AppRoute.Preferences.route) {
-        AllPreferencesScreen(
-            activePlugin = activePlugin,
-            rh = rh,
-            builtInSearchables = builtInSearchables,
-            configBuilder = configBuilder,
-            onBackClick = { navController.safePopBackStack() },
-            onOpenSimpleMode = openSimpleMode
-        )
+        CompositionLocalProvider(LocalPluginNavigationRequest provides navigateFromPreferences) {
+            AllPreferencesScreen(
+                activePlugin = activePlugin,
+                rh = rh,
+                builtInSearchables = builtInSearchables,
+                configBuilder = configBuilder,
+                onBackClick = { navController.safePopBackStack() },
+                onOpenSimpleMode = openSimpleMode
+            )
+        }
     }
 
     composable(
@@ -711,12 +715,14 @@ fun NavGraphBuilder.appNavGraph(
             it::class.simpleName == pluginKey
         }
         if (plugin != null) {
-            PluginPreferencesScreen(
-                plugin = plugin,
-                visibilityContext = visibilityContext,
-                onBackClick = { navController.safePopBackStack() },
-                onOpenSimpleMode = openSimpleMode
-            )
+            CompositionLocalProvider(LocalPluginNavigationRequest provides navigateFromPreferences) {
+                PluginPreferencesScreen(
+                    plugin = plugin,
+                    visibilityContext = visibilityContext,
+                    onBackClick = { navController.safePopBackStack() },
+                    onOpenSimpleMode = openSimpleMode
+                )
+            }
         } else {
             NavigationErrorFallback(
                 rxBus = rxBus,
@@ -736,13 +742,15 @@ fun NavGraphBuilder.appNavGraph(
             findPreferenceScreen(key, builtInSearchables, pluginScreenDefs.asIterable())
         }
         if (screenDef != null) {
-            PreferenceScreenView(
-                screenDef = screenDef,
-                highlightKey = highlightKey,
-                onBackClick = { navController.safePopBackStack() },
-                // No link on the screen that holds the switch: it would open this screen again.
-                onOpenSimpleMode = openSimpleMode.takeUnless { screenDef.holdsSetting(BooleanKey.GeneralSimpleMode.key) }
-            )
+            CompositionLocalProvider(LocalPluginNavigationRequest provides navigateFromPreferences) {
+                PreferenceScreenView(
+                    screenDef = screenDef,
+                    highlightKey = highlightKey,
+                    onBackClick = { navController.safePopBackStack() },
+                    // No link on the screen that holds the switch: it would open this screen again.
+                    onOpenSimpleMode = openSimpleMode.takeUnless { screenDef.holdsSetting(BooleanKey.GeneralSimpleMode.key) }
+                )
+            }
         } else {
             NavigationErrorFallback(
                 rxBus = rxBus,
