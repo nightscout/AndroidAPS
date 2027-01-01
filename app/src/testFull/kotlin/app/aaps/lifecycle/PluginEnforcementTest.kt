@@ -93,7 +93,7 @@ class PluginEnforcementTest {
 
     /** Production Kotlin sources, keyed by `<package path>/<SimpleName>.kt`. */
     private fun sourceIndex(root: File): Map<String, File> {
-        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest")
+        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/appTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest")
         return root.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .map { it to it.invariantSeparatorsPath }

@@ -159,7 +159,7 @@ class RawPreferenceStoreScanTest {
 
     /** Production Kotlin, excluding tests, build output, and `wear` - which has its own store. */
     private fun scan(): List<String> {
-        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/")
+        val skip = listOf("/build/", "/src/test", "/src/androidTest", "/src/appTest", "/src/androidHostTest", "/src/commonTest", "/src/iosTest", "/wear/")
         val root = repoRoot()
         val files = root.walkTopDown()
             // Apply the same exclusions before entering directories, so build output is not walked.
