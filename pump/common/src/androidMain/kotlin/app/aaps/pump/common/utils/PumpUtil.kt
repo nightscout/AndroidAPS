@@ -323,7 +323,7 @@ open class PumpUtil constructor(
     fun sendNotification(notificationType: NotificationTypeInterface, vararg parameters: Any?) {
 
         aapsLogger.info(LTag.PUMP, "Send Notification(with Params): type: ${notificationType}," +
-            "parameters: \${parameters.joinToString(prefix = \"[\", postfix = \"]\")}")
+            "parameters: ${parameters.joinToString(prefix = "[", postfix = "]")}")
 
         post(notificationType, resourceHelper.gs(notificationType.resourceId, *parameters))
     }

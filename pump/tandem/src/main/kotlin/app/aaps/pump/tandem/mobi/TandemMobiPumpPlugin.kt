@@ -1549,11 +1549,8 @@ class TandemMobiPumpPlugin(
     }
 
 
-    // private fun finishAction(overviewKey: String?) {
-    //     //if (overviewKey != null) rxBus.send(EventRefreshOverview(overviewKey, false))
-    //     //triggerUIChange()
-    //     //setRefreshButtonEnabled(true)
-    // }
+    /** Nothing to do: the screens of this driver observe the flows of the pump status. */
+    override fun triggerUIChange() {}
 
 
     override suspend fun cancelTempBasal(enforceNew: Boolean): PumpEnactResult {

@@ -619,7 +619,7 @@ class MedtronicPumpPlugin(
     override val baseBasalRate: PumpRate
         get() = PumpRate(medtronicPumpStatus.basalProfileForHour)
 
-    fun triggerUIChange() {
+    override fun triggerUIChange() {
         rxBus.send(EventMedtronicPumpValuesChanged())
     }
 
