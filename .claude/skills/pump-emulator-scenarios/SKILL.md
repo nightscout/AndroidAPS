@@ -357,3 +357,8 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   gives 4 bits). A scenario that needs this reads the status until the numbers meet
   (`readStatusUntilTheNextNumberIsTheLastProgrammingNumber`). Check in the log that the read came: "a status read
   first".
+- Records that a test puts into the history of an emulated pump each need a time of their own, also against a record that the
+  driver moves. The Dana history keeps one record per time, and a daily total gets the start of its day. A test that put a
+  bolus 2 hours back failed when it started at 02:00 (CircleCI 43577). To check such a time, set the clock of a temporary
+  emulator: `cmd time_detector set_auto_detection_enabled false`, then `cmd alarm set-time <epoch ms>`. Look in the log that
+  the records really had that time.
