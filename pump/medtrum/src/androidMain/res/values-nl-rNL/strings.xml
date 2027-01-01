@@ -87,6 +87,7 @@
     <string name="remove_safety_lock">Verwijder het veiligheidsslot. Bevestig de pomp aan het lichaam. Druk op de naaldknop.</string>
     <string name="activating_pump">Pomp activeren en initiële basaalstand instellen. Even geduld.</string>
     <string name="activating_complete">Nieuwe patch geactiveerd. %.2f Eenheden resterend.</string>
+    <string name="activated_but_suspended" comment="%1$s=why the patch stopped, for example: daily max suspended. %2$s=name of the button on the Medtrum screen, for example: Reset alarms">De Patch is actief, maar heeft de insulinetoediening onderbroken: %1$s. Zoek de oorzaak, bijvoorbeeld een te laag ingestelde maximale hoeveelheid insuline. Druk daarna op ‘%2$s’ in het Medtrum-scherm.</string>
     <string name="can_export_settings">Exporteer de instellingen om deze patchsessie later te kunnen herstellen.</string>
     <string name="press_OK_to_return">Druk op <b>OK</b> om terug te keren naar het hoofdscherm.</string>
     <string name="deactivate_sure">Huidige patch deactiveren?</string>

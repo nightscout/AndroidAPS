@@ -1,7 +1,7 @@
 package app.aaps.database.di
 
-import androidx.room.Room
-import androidx.room.RoomDatabase
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.database.AppDatabase
@@ -79,7 +79,7 @@ class IosAppDatabaseBuilder(
             .setQueryCoroutineContext(Dispatchers.IO)
             .addMigrations(*databaseMigrations)
             .addCallback(object : RoomDatabase.Callback() {
-                override fun onOpen(connection: SQLiteConnection) {
+                override suspend fun onOpen(connection: SQLiteConnection) {
                     super.onOpen(connection)
                     createCustomIndexes(connection)
                 }

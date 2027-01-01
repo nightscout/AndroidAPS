@@ -40,6 +40,7 @@ kotlin {
                 // The pump history. The entity, the DAO and the database class are common; each platform opens its own
                 // file (Android: DiaconnHistoryBindings, iOS: DiaconnHistoryIosBindings).
                 api(libs.androidx.room.runtime)
+                implementation(libs.androidx.sqlite.bundled)
                 // The Diaconn cloud (DiaconnHttpCloud): Ktor, and the JSON it sends and reads. Each platform adds its
                 // HTTP engine below.
                 implementation(libs.io.ktor.client.core)

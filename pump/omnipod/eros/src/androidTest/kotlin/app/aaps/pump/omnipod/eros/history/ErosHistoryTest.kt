@@ -1,7 +1,8 @@
 package app.aaps.pump.omnipod.eros.history
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.pump.omnipod.eros.definition.PodHistoryEntryType
@@ -27,7 +28,9 @@ class ErosHistoryTest {
         database = Room.inMemoryDatabaseBuilder(
             context,
             ErosHistoryDatabase::class.java
-        ).build()
+        )
+            .setDriver(BundledSQLiteDriver())
+            .build()
         dao = database.historyRecordDao()
         erosHistory = ErosHistory(dao)
     }

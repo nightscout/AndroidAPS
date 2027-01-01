@@ -1,9 +1,10 @@
 package app.aaps.database.dao
 
 import android.content.Context
-import androidx.room.Room
-import androidx.room.testing.MigrationTestHelper
+import androidx.room3.Room
+import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,10 +40,15 @@ class BolusMigrationTest {
 
     @Test
     fun migration32to33_preservesBolusRowUnderBundledDriver() = runTest {
-        val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java)
+        val helper = MigrationTestHelper(
+            instrumentation = InstrumentationRegistry.getInstrumentation(),
+            file = context.getDatabasePath(TEST_DB_NAME),
+            driver = BundledSQLiteDriver(),
+            databaseClass = AppDatabase::class
+        )
         // Seed a v32 DB and insert a bolus before migration32to33 rebuilds the table.
-        helper.createDatabase(TEST_DB_NAME, 32).use { supportDb ->
-            supportDb.execSQL(
+        helper.createDatabase(32).use { connection ->
+            connection.execSQL(
                 "INSERT INTO boluses (version, dateCreated, isValid, timestamp, utcOffset, amount, type, isBasalInsulin) " +
                     "VALUES (1, 0, 1, $BOLUS_TIMESTAMP, 0, $BOLUS_AMOUNT, 'NORMAL', 0)"
             )

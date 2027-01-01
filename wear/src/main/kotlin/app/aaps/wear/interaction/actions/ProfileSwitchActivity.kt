@@ -1,5 +1,7 @@
 package app.aaps.wear.interaction.actions
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -50,15 +52,21 @@ class ProfileSwitchActivity : RequestDialogActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val percentage = intent.extras?.getInt("percentage", -1) ?: -1
-        val timeshift = intent.extras?.getInt("timeshift", -25) ?: -25
+        val percentage = intent.extras?.getInt(EXTRA_PERCENTAGE, -1) ?: -1
+        val timeshift = intent.extras?.getInt(EXTRA_TIMESHIFT, -25) ?: -25
         if (percentage == -1 || timeshift == -25) {
             finish()
             return
         }
+        // The profile that the wearer picked in the profile picker. Without it the switch is for the profile
+        // that runs now.
+        val profileName = intent.extras?.getString(EXTRA_PROFILE_NAME)
 
         setContent {
             MaterialTheme {
+                // The name of the picked profile is the title of each page, so the wearer sees which profile the
+                // values are for
+                val pageTitle = profileName ?: stringResource(R.string.status_profile_switch)
                 var currentTimeshift by remember { mutableStateOf(timeshift.toDouble()) }
                 var currentPercentage by remember { mutableStateOf(percentage.toDouble()) }
                 var currentDuration by remember { mutableStateOf(0.0) }
@@ -78,7 +86,7 @@ class ProfileSwitchActivity : RequestDialogActivity() {
                                 isActive = pagerState.currentPage == 0,
                                 simpleMode = true,
                                 enabled = !pagerState.isScrollInProgress,
-                                title = stringResource(R.string.status_profile_switch),
+                                title = pageTitle,
                             )
                             1    -> PlusMinusInputScreen(
                                 value = currentPercentage,
@@ -92,7 +100,7 @@ class ProfileSwitchActivity : RequestDialogActivity() {
                                 simpleMode = true,
                                 symmetricLargeSteps = true,
                                 enabled = !pagerState.isScrollInProgress,
-                                title = stringResource(R.string.status_profile_switch),
+                                title = pageTitle,
                             )
                             2    -> PlusMinusInputScreen(
                                 value = currentDuration,
@@ -105,7 +113,7 @@ class ProfileSwitchActivity : RequestDialogActivity() {
                                 allowZero = false,
                                 isActive = pagerState.currentPage == 2,
                                 enabled = !pagerState.isScrollInProgress,
-                                title = stringResource(R.string.status_profile_switch),
+                                title = pageTitle,
                             )
                             else -> ProfileSwitchRequestScreen(
                                 timeshift = currentTimeshift.toInt(),
@@ -115,7 +123,8 @@ class ProfileSwitchActivity : RequestDialogActivity() {
                                     confirmProfileSwitch(
                                         currentTimeshift.toInt(),
                                         currentPercentage.toInt(),
-                                        currentDuration.toInt()
+                                        currentDuration.toInt(),
+                                        profileName
                                     )
                                 },
                             )
@@ -130,9 +139,30 @@ class ProfileSwitchActivity : RequestDialogActivity() {
         }
     }
 
-    private fun confirmProfileSwitch(timeshift: Int, percentage: Int, duration: Int) {
-        rxBus.send(EventWearToMobile(ActionProfileSwitchPreCheck(timeshift, percentage, duration)))
+    private fun confirmProfileSwitch(timeshift: Int, percentage: Int, duration: Int, profileName: String?) {
+        rxBus.send(EventWearToMobile(ActionProfileSwitchPreCheck(timeshift, percentage, duration, profileName)))
         waitForAnswer()
+    }
+
+    companion object {
+
+        private const val EXTRA_PERCENTAGE = "percentage"
+        private const val EXTRA_TIMESHIFT = "timeshift"
+        private const val EXTRA_PROFILE_NAME = "profile_name"
+
+        /**
+         * The intent that opens the dialog.
+         *
+         * @param percentage the percentage the dialog starts with
+         * @param timeshift the timeshift in hours the dialog starts with
+         * @param profileName the profile to switch to, or null to change the profile that runs now
+         */
+        fun intent(context: Context, percentage: Int, timeshift: Int, profileName: String?): Intent =
+            Intent(context, ProfileSwitchActivity::class.java).apply {
+                putExtra(EXTRA_PERCENTAGE, percentage)
+                putExtra(EXTRA_TIMESHIFT, timeshift)
+                profileName?.let { putExtra(EXTRA_PROFILE_NAME, it) }
+            }
     }
 }
 

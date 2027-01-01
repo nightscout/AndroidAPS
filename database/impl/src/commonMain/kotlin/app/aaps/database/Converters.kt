@@ -1,6 +1,6 @@
 package app.aaps.database
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 import app.aaps.database.entities.APSResult
 import app.aaps.database.entities.Bolus
 import app.aaps.database.entities.GlucoseValue
@@ -22,17 +22,17 @@ class Converters {
 
     private val json = Json
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromAction(action: Action?) = action?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toAction(action: String?) = action?.let { Action.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromListOfValueWithUnit(values: List<ValueWithUnit>): String =
         json.encodeToString(values.map(::ValueWithUnitWrapper))
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toMutableListOfValueWithUnit(string: String): List<ValueWithUnit> =
         json.decodeFromString<List<ValueWithUnitWrapper>>(string).map { it.wrapped }
 
@@ -43,22 +43,22 @@ class Converters {
     @Serializable
     private class ValueWithUnitWrapper(@Serializable(with = ValueWithUnitSerializer::class) val wrapped: ValueWithUnit)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromBolusType(bolusType: Bolus.Type?) = bolusType?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toBolusType(bolusType: String?) = bolusType?.let { Bolus.Type.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTrendArrow(trendArrow: GlucoseValue.TrendArrow?) = trendArrow?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTrendArrow(trendArrow: String?) = trendArrow?.let { GlucoseValue.TrendArrow.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromSourceSensor(sourceSensor: GlucoseValue.SourceSensor?) = sourceSensor?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toSourceSensor(sourceSensor: String?): GlucoseValue.SourceSensor? {
         return sourceSensor?.let {
             GlucoseValue.SourceSensor.entries.firstOrNull { enumValue -> enumValue.name == it }
@@ -67,73 +67,73 @@ class Converters {
         }
     }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTBRType(tbrType: TemporaryBasal.Type?) = tbrType?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTBRType(tbrType: String?) = tbrType?.let { TemporaryBasal.Type.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTempTargetReason(tempTargetReason: TemporaryTarget.Reason?) = tempTargetReason?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTempTargetReason(tempTargetReason: String?) = tempTargetReason?.let { TemporaryTarget.Reason.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTherapyEventType(therapyEventType: TherapyEvent.Type?) = therapyEventType?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTherapyEventType(therapyEventType: String?) = therapyEventType?.let { TherapyEvent.Type.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTherapyEventLocation(therapyEventLocation: TherapyEvent.Location?) = therapyEventLocation?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTherapyEventLocation(therapyEventLocation: String?): TherapyEvent.Location? = therapyEventLocation?.let { TherapyEvent.Location.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTherapyEventArrow(therapyEventArrow: TherapyEvent.Arrow?) = therapyEventArrow?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTherapyEventArrow(therapyEventArrow: String?): TherapyEvent.Arrow? = therapyEventArrow?.let { TherapyEvent.Arrow.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromGlucoseType(meterType: TherapyEvent.MeterType?) = meterType?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toGlucoseType(meterType: String?) = meterType?.let { TherapyEvent.MeterType.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromGlucoseUnit(glucoseUnit: GlucoseUnit?) = glucoseUnit?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toGlucoseUnit(glucoseUnit: String?) = glucoseUnit?.let { GlucoseUnit.valueOf(it) }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromAlgorithm(algorithm: APSResult.Algorithm?) = algorithm?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toAlgorithm(algorithm: String?) = algorithm?.let { APSResult.Algorithm.valueOf(it) }
 
     // The profile blocks used to go through org.json, which exists only on Android. kotlinx writes the
     // same keys and reads either form; it differs only in printing a whole double as "1.0" where
     // org.json printed "1", and in keeping the declared key order where org.json sorted it. Rows stay
     // readable in both directions, which is what ProfileBlocksFormatTest pins - not the exact bytes.
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromListOfBlocks(blocks: List<Block>?): String? = blocks?.let(json::encodeToString)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toListOfBlocks(jsonString: String?): List<Block>? = jsonString?.let(json::decodeFromString)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromListOfTargetBlocks(blocks: List<TargetBlock>?): String? = blocks?.let(json::encodeToString)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toListOfTargetBlocks(jsonString: String?): List<TargetBlock>? = jsonString?.let(json::decodeFromString)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromRunningModeMode(mode: RunningMode.Mode?) = mode?.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toRunningModeMode(mode: String?) = mode?.let { RunningMode.Mode.valueOf(it) }
 }

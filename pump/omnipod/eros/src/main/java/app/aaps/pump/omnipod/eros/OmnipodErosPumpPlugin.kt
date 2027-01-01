@@ -937,7 +937,7 @@ class OmnipodErosPumpPlugin(
     }
 
     override fun clearAllTables() {
-        erosHistoryDatabase.clearAllTables()
+        runBlocking { erosHistoryDatabase.clearAllTables() }
     }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(

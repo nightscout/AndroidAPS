@@ -1,10 +1,12 @@
 package app.aaps.plugins.sync.wear.wearintegration
 import app.aaps.core.data.model.CarbsType
+import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ui.ConfirmationLine
 import app.aaps.core.data.ui.ConfirmationRole
@@ -20,6 +22,7 @@ import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.profile.ProfileStore
 import app.aaps.core.interfaces.pump.PumpStatusProvider
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.queue.CommandQueue
@@ -27,6 +30,7 @@ import app.aaps.core.interfaces.receivers.ReceiverStatusStore
 import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.EventData.RunningModeList.AvailableRunningMode
+import app.aaps.core.interfaces.rx.weardata.ProfileInfo
 import app.aaps.core.interfaces.tempTargets.toJson
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.TrendCalculator
@@ -45,6 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -113,7 +118,7 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
             automation = automation, scenes = mock(), sceneActions = mock(), sceneCardSource = mock(), activeSceneSync = mock(),
             sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
-            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock(), profileRepository = profileRepository
         )
         // Confirm-title + error-title + client-reject string all go through the single-arg gs().
         doAnswer { "CONFIRM" }.whenever(rh).gs(any<TextRef>())
@@ -371,6 +376,157 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         val sent = capturedConfirm { sut.handleProfileSwitchPreCheck(EventData.ActionProfileSwitchPreCheck(timeShift = 0, percentage = 100, duration = 30)) }
         assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
         assertThat(sent.message).isEqualTo("no profile")
+    }
+    @Test fun `profile switch precheck with a profile name relays that name`() = runTest {
+        stubBatchPrepared(322L, lines = listOf(ConfirmationLine(ConfirmationRole.PRIMARY, "Profile: Night")))
+        capturedConfirm {
+            sut.handleProfileSwitchPreCheck(EventData.ActionProfileSwitchPreCheck(timeShift = 0, percentage = 100, duration = 0, profileName = "Night"))
+        }
+        // The master finds the profile by this name in its store, and refuses a name it does not have
+        verifyBlocking(batchExecutor) { prepare(eq(listOf(BatchAction.ProfileSwitch(100, 0, 0, profileName = "Night"))), any(), any()) }
+    }
+    /** The profile that runs now, as the database hands it out */
+    private fun runningProfile(name: String, percentage: Int, timeshiftHours: Int): EPS =
+        mock<EPS>().also {
+            whenever(it.originalProfileName).thenReturn(name)
+            whenever(it.originalPercentage).thenReturn(percentage)
+            whenever(it.originalTimeshift).thenReturn(T.hours(timeshiftHours.toLong()).msecs())
+        }
+    @Test fun `profile switch request answers with the stored profiles and the one that runs`() = runTest {
+        val store = mock<ProfileStore>().also { whenever(it.getProfileList()).thenReturn(arrayListOf<CharSequence>("Day", "Night")) }
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(store))
+        // Built before the stubbing call: a mock made inside thenReturn() is a stubbing inside a stubbing
+        val running = runningProfile("Day", percentage = 110, timeshiftHours = 1)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(running)
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU) }
+
+        assertThat(sent).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 1, percentage = 110, duration = 0, profiles = listOf("Day", "Night"),
+                profile = ProfileInfo(name = "Day", percentage = 110, timeshiftHours = 1, endTime = null, returnsTo = null),
+                // Back to the watch, which then knows what to do with the answer
+                use = EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU
+            )
+        )
+    }
+    @Test fun `profile switch request without a profile store still answers with the profile that runs`() = runTest {
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+        val running = runningProfile("Day", percentage = 100, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(running)
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN) }
+
+        assertThat(sent).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = emptyList(),
+                profile = ProfileInfo(name = "Day", percentage = 100, timeshiftHours = 0, endTime = null, returnsTo = null)
+            )
+        )
+    }
+    @Test fun `profile switch request without a running profile answers with an error`() = runTest {
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(null)
+
+        val sent = capturedConfirm { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN) }
+
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+    }
+    @Test fun `a refresh of the open picker without a running profile sends nothing`() = runTest {
+        // The picker asked by itself, so the wearer must not get an error screen for it
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(null)
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) }
+
+        assertThat(sent).isEmpty()
+    }
+    /** The watch asks as [use] while the profile "Day" is in force. */
+    private suspend fun watchAsksForProfileData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+        val before = runningProfile("Day", percentage = 100, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(before)
+        captureAll { sut.handleProfileSwitchSendInitialData(use) }
+    }
+    @Test fun `after a refresh of the open picker a change of the profile in force sends the new data`() = runTest {
+        // The picker asks when the wearer comes back to it. The pump takes the switch some seconds later.
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+        val after = runningProfile("Night", percentage = 120, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
+
+        val sent = captureAll { sut.onProfileSwitchChanged() }
+
+        assertThat(sent).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 120, duration = 0, profiles = emptyList(),
+                profile = ProfileInfo(name = "Night", percentage = 120, timeshiftHours = 0, endTime = null, returnsTo = null),
+                use = EventData.ActionProfileSwitchSendInitialData.Use.REFRESH
+            )
+        )
+    }
+    @Test fun `a refresh gets no answer while the pump does not have the requested switch, and the data when it has`() = runTest {
+        // The wearer confirmed a switch and is back on the picker. The effective switch "Day" is from before the
+        // request. An answer now would be "Day" without its end, which looks like a switch with no end.
+        val before = runningProfile("Day", percentage = 115, timeshiftHours = 1)
+        whenever(before.timestamp).thenReturn(now - T.mins(10).msecs())
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(before)
+        whenever(persistenceLayer.getProfileSwitchActiveAt(any())).thenReturn(profileSwitch.copy(timestamp = now - 2_000L))
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+
+        val answer = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) }
+
+        assertThat(answer).isEmpty()
+
+        // The pump took the switch: the effective switch is the new profile now
+        val after = runningProfile("Night", percentage = 100, timeshiftHours = 0)
+        whenever(after.timestamp).thenReturn(now)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
+
+        val pushed = captureAll { sut.onProfileSwitchChanged() }
+
+        assertThat(pushed).containsExactly(
+            EventData.ActionProfileSwitchOpenActivity(timeShift = 0, percentage = 100, duration = 0, profiles = emptyList(),
+                profile = ProfileInfo(name = "Night", percentage = 100, timeshiftHours = 0, endTime = null, returnsTo = null),
+                use = EventData.ActionProfileSwitchSendInitialData.Use.REFRESH
+            )
+        )
+    }
+    @Test fun `the picker that opens gets its data also while the pump does not have the requested switch`() = runTest {
+        // Only the picker that is open can keep what it shows. A picker that opens needs an answer.
+        val before = runningProfile("Day", percentage = 115, timeshiftHours = 1)
+        whenever(before.timestamp).thenReturn(now - T.mins(10).msecs())
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(before)
+        whenever(persistenceLayer.getProfileSwitchActiveAt(any())).thenReturn(profileSwitch.copy(timestamp = now - 2_000L, duration = T.mins(30).msecs()))
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(null))
+
+        val sent = captureAll { sut.handleProfileSwitchSendInitialData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU) }
+
+        // The profile in force, without the end of the switch that the pump does not have yet
+        assertThat((sent.single() as EventData.ActionProfileSwitchOpenActivity).profile)
+            .isEqualTo(ProfileInfo(name = "Day", percentage = 115, timeshiftHours = 1, endTime = null, returnsTo = null))
+    }
+    @Test fun `a change of the profile in force sends nothing to a watch that asked as a watch without the picker does`() = runTest {
+        // OPEN is what a watch from before the profile picker sends. It would open the dialog for this message.
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN)
+
+        val sent = captureAll { sut.onProfileSwitchChanged() }
+
+        assertThat(sent).isEmpty()
+    }
+    @Test fun `a picker that the menu opened gets the new data without a refresh request first`() = runTest {
+        // A switch waits for the pump when the picker opens. The picker asks for a refresh only when it shows again,
+        // so without this it kept the profile from before the switch.
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.OPEN_FROM_MENU)
+        val after = runningProfile("Night", percentage = 100, timeshiftHours = 0)
+        whenever(persistenceLayer.getEffectiveProfileSwitchActiveAt(any())).thenReturn(after)
+
+        val sent = captureAll { sut.onProfileSwitchChanged() }
+
+        assertThat((sent.single() as EventData.ActionProfileSwitchOpenActivity).profile?.name).isEqualTo("Night")
+        assertThat((sent.single() as EventData.ActionProfileSwitchOpenActivity).use).isEqualTo(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+    }
+    @Test fun `a change of the profile in force sends nothing when the refresh was five minutes ago`() = runTest {
+        watchAsksForProfileData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+        whenever(dateUtil.now()).thenReturn(now + T.mins(5).msecs())
+
+        val sent = captureAll { sut.onProfileSwitchChanged() }
+
+        assertThat(sent).isEmpty()
     }
     // --- Running mode (unified onto the shared negotiate → prepareBatch/confirm + applyRunningMode path) ---
     /** Negotiate the available modes and return the master-issued nonce + the wear-tile list (to pick an index). */

@@ -2,6 +2,7 @@ package app.aaps.pump.omnipod.omnipod5.history.database
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BolusType
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.history.data.InitialResult
@@ -46,7 +47,7 @@ class O5HistoryDatabaseAndroidTest {
             db.version = 1
         }
 
-        val database = openO5HistoryDatabase(context, name)
+        val database = openO5HistoryDatabase(context, name, AndroidSQLiteDriver())
         try {
             val dao = database.historyRecordDao()
             val record = dao.allSince(0).single()

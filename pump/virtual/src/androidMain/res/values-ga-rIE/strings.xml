@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- VirtualPump -->
+    <string name="virtual_pump_type">Cineál an phumpa fhíorúil</string>
+    <string name="virtual_pump_definition">Sainmhíniú an phumpa</string>
+    <string name="virtual_pump_pump_def">Bólas: Céim=%1$s\nBólas fadaimsire: [Céim=%2$s, Fad=%3$smin-%4$sh]\nRáta boinn: Céim=%5$s\nTBR: %6$s (céim: %7$s), Fad=%8$smin-%9$sh\n%10$s</string>
+    <string name="description_pump_virtual">Comhtháthú pumpa le haghaidh pumpaí nach bhfuil tiománaí acu fós (Lúb oscailte)</string>
+    <string name="virtualpump_settings">Socruithe an phumpa fhíorúil</string>
     <!--    PumpType-->
+    <string name="def_extended_note">* Ní thacaítear ach le luachanna scoite, seachas raonta, do mhéid céime an ráta boinn/an bhólais sa phumpa fíorúil.</string>
 </resources>

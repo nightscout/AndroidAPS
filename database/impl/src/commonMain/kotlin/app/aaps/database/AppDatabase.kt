@@ -1,10 +1,10 @@
 package app.aaps.database
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.TypeConverters
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.ColumnTypeConverters
 import app.aaps.database.daos.APSResultDao
 import app.aaps.database.daos.BolusCalculatorResultDao
 import app.aaps.database.daos.BolusDao
@@ -61,7 +61,7 @@ const val DATABASE_VERSION = 36
 )
 // @ConstructedBy is what lets this class live in commonMain: Room generates the initialiser per target
 // and the expect object below is where each one lands. On Android alone it would be optional.
-@TypeConverters(Converters::class)
+@ColumnTypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 internal abstract class AppDatabase : RoomDatabase(), AppDatabaseDaos {
 

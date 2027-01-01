@@ -58,20 +58,19 @@ class WearPluginTest : TestBaseWithProfile() {
         rateLimit = RateLimit(dateUtil)
         whenever(eatReminder.state).thenReturn(eatReminderState)
         whenever(switchSource.observe()).thenReturn(smbState)
-        wearPlugin = WearPlugin(aapsLogger, rh, preferences, rxBus, context, dataHandlerMobile, dataLayerListenerServiceMobileHelper, config, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), persistenceLayer, scenes, eatReminder, switchSource, mock())
+        wearPlugin = WearPlugin(aapsLogger, rh, preferences, rxBus, context, dataHandlerMobile, dataLayerListenerServiceMobileHelper, config, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), persistenceLayer, scenes, eatReminder, switchSource, mock(), dateUtil)
         whenever(persistenceLayer.observeChanges(TT::class)).thenReturn(temporaryTargets)
         whenever(persistenceLayer.observeChanges(RM::class)).thenReturn(runningModes)
     }
 
-    /** Collects [WearPlugin.resendRequests] in virtual time; the database flows send their first value as on a phone. */
-    private suspend fun TestScope.collectResends(): MutableList<String> {
+    /**
+     * Collects [WearPlugin.resendRequests] in virtual time. The database flows send nothing at the start, as on a
+     * phone: `observeChanges` has no value before the first change.
+     */
+    private fun TestScope.collectResends(): MutableList<String> {
         val reasons = mutableListOf<String>()
         val flow = wearPlugin.resendRequests(backgroundScope)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { flow.collect { reasons.add(it) } }
-        runCurrent()
-        // observeChanges sends the current state when it is collected; that is not a change
-        temporaryTargets.emit(emptyList())
-        runningModes.emit(emptyList())
         runCurrent()
         return reasons
     }
@@ -143,10 +142,10 @@ class WearPluginTest : TestBaseWithProfile() {
 
     /**
      * The temporary target and running mode changes go through the same debounce, so a TT that also
-     * makes the loop run gives one resend, and the first value of the database flows gives none.
+     * makes the loop run gives one resend.
      */
     @Test
-    fun `database changes share the debounce and their first value is not a change`() = runTest {
+    fun `database changes share the debounce`() = runTest {
         val reasons = collectResends()
         advanceTimeBy(10.seconds)
         runCurrent()
@@ -161,6 +160,64 @@ class WearPluginTest : TestBaseWithProfile() {
         runCurrent()
 
         assertThat(reasons).containsExactly("EventLoopUpdateGui")
+    }
+
+    /**
+     * The database flows have no value at the start. With drop(1) the first real change after the app started
+     * was dropped, and the watch got it with the next loop run only: the running mode picker and the temp target
+     * picker showed the state from before the change.
+     */
+    @Test
+    fun `the first temp target change after the start is resent`() = runTest {
+        val reasons = collectResends()
+
+        temporaryTargets.emit(emptyList())
+        advanceTimeBy(5.seconds)
+        runCurrent()
+
+        assertThat(reasons).containsExactly("TempTargetChange")
+    }
+
+    @Test
+    fun `the first running mode change after the start is resent`() = runTest {
+        val reasons = collectResends()
+
+        runningModes.emit(emptyList())
+        advanceTimeBy(5.seconds)
+        runCurrent()
+
+        assertThat(reasons).containsExactly("RunningModeChange")
+    }
+
+    /**
+     * On an AAPSClient phone a row of the master can have a time after the clock of this phone. The status that
+     * is built at once does not have the row yet, so the change is resent a second time when that time is over.
+     */
+    @Test
+    fun `on a client a running mode from after the clock is resent again`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        val reasons = collectResends()
+
+        runningModes.emit(listOf(RM(timestamp = now + 3_000L, mode = RM.Mode.OPEN_LOOP, duration = 0)))
+        advanceTimeBy(WearPlugin.RESEND_DEBOUNCE + 100.milliseconds)
+        runCurrent()
+        assertThat(reasons).containsExactly("RunningModeChange")
+
+        // The second one comes 3 s + 0.5 s after the first, then waits the debounce time
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertThat(reasons).containsExactly("RunningModeChange", "RunningModeChange")
+    }
+
+    @Test
+    fun `on the master a running mode is resent once`() = runTest {
+        val reasons = collectResends()
+
+        runningModes.emit(listOf(RM(timestamp = now + 3_000L, mode = RM.Mode.OPEN_LOOP, duration = 0)))
+        advanceTimeBy(10.seconds)
+        runCurrent()
+
+        assertThat(reasons).containsExactly("RunningModeChange")
     }
 
     /** The SMB mark of the overview watchface follows the switch, and nothing else sends when only that changes. */
