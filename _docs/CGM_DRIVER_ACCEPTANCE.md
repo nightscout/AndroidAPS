@@ -54,6 +54,8 @@ B is for it.
 - **D10 The driver defines what is its own in its own module.** Its names in the user log (`LogSourceOwner.logSources`),
   its icon and pictures, and the switch for its emulator (`ExternalOptionCatalogue`) are in the driver's module, as
   `DexcomG7Options`. A switch of a CGM is no pump emulator: the pump beside an emulated sensor can be a real one.
+  The files of the driver are where `CGM_DESIGN.md`, section 2, puts them, and every change outside the module that is
+  not listed there has its reason in the PR.
 
 ## A. Alarms (checked in review)
 
@@ -116,6 +118,9 @@ example.
   the sign-in, messages in parts.
 
 ## S. Scenario suite (the driver against its emulator, through the plugin and the database)
+
+The emulator tests of a driver (scenarios and screens) are in its own module, in `src/appTest/kotlin`. `:app` finds and
+compiles them, so a new driver adds no test file there.
 
 A class `<Cgm>ScenarioTest : AbstractCgmScenarioTest()` runs all of these. A scenario the transmitter cannot do is
 `@Ignore`d in that class, with the reason.
