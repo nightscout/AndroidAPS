@@ -1,5 +1,6 @@
 package app.aaps.pump.medtrum.emulator
 
+import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatedTempBasal
@@ -9,6 +10,11 @@ import app.aaps.pump.medtrum.encryption.Crypt
 import app.aaps.pump.medtrum.extension.toByteArray
 import app.aaps.pump.medtrum.extension.toInt
 import app.aaps.pump.medtrum.extension.toLong
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -203,6 +209,36 @@ class MedtrumPumpSideTest {
         val record = assertNotNull(phone.send(99, 2, 0, *patch.patchId.toByteArray(2)))
         assertContentEquals(byteArrayOf(1, 32, 0, 0), record.part(18, 22))
         assertContentEquals(byteArrayOf(60, 0) + given.toByteArray(2), record.part(26, 30))
+    }
+
+    /** The report of the step once came after the report of the stop, which said less than the phone knew already. */
+    @Test
+    fun aStopDuringTheReportOfAStepIsReportedAfterIt() {
+        phone.activate()
+        val queue = assertNotNull(pump.emulator.notificationSink)
+        val stopped = CompletableDeferred<Unit>()
+        val stepReported = CompletableDeferred<Unit>()
+        var asked = false
+        pump.emulator.notificationSink = { report ->
+            if (!asked) {
+                asked = true
+                CoroutineScope(aapsIoDispatcher).launch {
+                    phone.send(20, 1)
+                    stopped.complete(Unit)
+                }
+                // Time enough for the whole stop, if nothing holds it back
+                runBlocking { delay(200) }
+            }
+            queue(report)
+            stepReported.complete(Unit)
+        }
+
+        phone.send(19, 1, 60, 0, 0)
+        phone.waitUntil { stopped.isCompleted && stepReported.isCompleted }
+        pump.awaitPendingPackets()
+
+        val end = byteArrayOf(32, 2, 17, -96) + patch.lastBolusGiven.toByteArray(2) + byteArrayOf(2, 0)
+        assertContentEquals(end, phone.notifications.last().part(0, 8))
     }
 
     @Test

@@ -54,7 +54,10 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
     /** How long a bolus takes, see `PumpEmulatorControl.speed`. Only the bolus gets shorter, never the clock. */
     @Volatile var speed: EmulatorSpeed = EmulatorSpeed.REAL
 
-    /** Gets the reports the pump sends by itself: bolus progress and end. The transport sends them while a link is up. */
+    /**
+     * Gets the reports the pump sends by itself: bolus progress and end. The transport sends them while a link is up. It is
+     * called under the [lock], so it only queues them.
+     */
     @Volatile internal var reportSink: ((ByteArray) -> Unit)? = null
 
     /**
@@ -83,7 +86,10 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
 
     private enum class BolusEnd { DONE, USER_STOP, OCCLUSION }
 
-    /** Held while the pump changes [state], also by a test that changes it from outside. */
+    /**
+     * Held while the pump changes [state], also by a test that changes it from outside. [DiaconnPumpSide] holds it too, from a
+     * request until its answer is queued: what the pump sends keeps its order.
+     */
     internal val lock = AapsLock()
 
     // All below under the lock.
@@ -1035,15 +1041,16 @@ class DiaconnPumpEmulator(val state: DiaconnPumpState = DiaconnPumpState.newPump
 
     // --- Helpers ---
 
-    /** Brings the pump up to now, runs [block] under the lock, then sends what the pump sent meanwhile. */
-    private fun <T> atNow(block: (now: Long) -> T): T {
-        val (result, reports) = lock.withLock {
-            val now = nowMs()
-            settle(now)
-            block(now) to drainOutbox()
-        }
-        reports.forEach { reportSink?.invoke(it) }
-        return result
+    /**
+     * Brings the pump up to now, runs [block], then sends what the pump sent meanwhile. All under one lock: with the lock free
+     * in between, the result of a stopped bolus could go out before a progress report that was made earlier.
+     */
+    private fun <T> atNow(block: (now: Long) -> T): T = lock.withLock {
+        val now = nowMs()
+        settle(now)
+        val result = block(now)
+        drainOutbox().forEach { reportSink?.invoke(it) }
+        result
     }
 
     private fun drainOutbox(): List<ByteArray> = outbox.toList().also { outbox.clear() }
