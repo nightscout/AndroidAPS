@@ -19,13 +19,22 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.InternalAPI
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.Buffer
 import kotlinx.io.IOException
+import kotlinx.io.Source
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class VerifiedFileFetcherTest {
@@ -111,6 +120,66 @@ class VerifiedFileFetcherTest {
     }
 
     @Test
+    fun reportsAConnectionThatBreaksAsANetworkError() = runTest {
+        val part = XZ_CRC32.copyOf(XZ_CRC32.size / 2)
+        val result = fetcher { respond(BreaksAfter(part), HttpStatusCode.OK) }.download(source)
+
+        val failed = assertIs<VerifiedFileResult.Failed>(result)
+        assertIs<VerifiedFileFailure.Network>(failed.attempts.first().failure)
+        assertEquals(listOf(first, second), requests)
+    }
+
+    /** The part that came in must not be taken for the file: then the log says "wrong hash" for a bad network. */
+    @Test
+    fun aBreakBetweenTwoReadsIsAnError() = runTest {
+        assertFailsWith<IOException> { BreaksAfter(XZ_CRC32).readAtMost(XZ_CRC32.size + 1L) }
+    }
+
+    @Test
+    fun doesNotFollowARedirectToHttp() = runTest {
+        val result = fetcher {
+            respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "http://first.example/file"))
+        }.download(source)
+
+        val failed = assertIs<VerifiedFileResult.Failed>(result)
+        assertEquals(VerifiedFileFailure.HttpStatus(302), failed.attempts.first().failure)
+        assertEquals(listOf(first, second), requests)
+    }
+
+    @Test
+    fun aCancelledDownloadDoesNotTryTheNextAddress() = runTest {
+        val asked = CompletableDeferred<Unit>()
+        var result: VerifiedFileResult? = null
+        val fetcher = fetcher {
+            asked.complete(Unit)
+            awaitCancellation()
+        }
+        val job = launch { result = fetcher.download(source) }
+        asked.await()
+
+        job.cancelAndJoin()
+
+        assertNull(result)
+        assertEquals(listOf(first), requests)
+    }
+
+    /** The body here is the right file, so only the announced size can be the reason. */
+    @Test
+    fun refusesADownloadThatTheServerAnnouncesAsTooLarge() = runTest {
+        val announced = headersOf(HttpHeaders.ContentLength, (source.maxDownloadBytes + 1).toString())
+        val result = fetcher { respond(ByteReadChannel(XZ_CRC32), HttpStatusCode.OK, announced) }.download(source)
+
+        assertEquals(VerifiedFileFailure.TooLarge, assertIs<VerifiedFileResult.Failed>(result).attempts.first().failure)
+    }
+
+    @Test
+    fun refusesAFileThatIsNotPackedAndTooLarge() = runTest {
+        val plain = source.copy(compression = VerifiedFileSource.Compression.NONE, maxPayloadBytes = PAYLOAD.size - 1)
+        val result = assertIs<VerifiedFileResult.Failed>(fetcher { file(PAYLOAD) }.download(plain))
+        assertEquals(VerifiedFileFailure.TooLarge, result.attempts.first().failure)
+    }
+
+    @Test
     fun refusesADownloadThatIsTooLarge() = runTest {
         val small = source.copy(maxDownloadBytes = XZ_CRC32.size - 1)
         val result = assertIs<VerifiedFileResult.Failed>(fetcher { file() }.download(small))
@@ -139,13 +208,26 @@ class VerifiedFileFetcherTest {
 
     @Test
     fun neverWritesTheFileToTheLog() = runTest {
-        val fetcher = fetcher { file() }
-        fetcher.download(source)
+        fetcher { file() }.download(source)
+        fetcher { file() }.download(source.copy(sha256 = "0".repeat(64)))
+        fetcher { file(PAYLOAD) }.download(source)
 
         val content = "00112233"
         val encoded = Base64.encode(PAYLOAD)
         assertTrue(logger.lines.isNotEmpty())
         assertTrue(logger.lines.none { content in it || encoded in it }, logger.lines.joinToString("\n"))
+    }
+
+    /** A connection that breaks when [part] is read, before the reader asks for more. Ktor gives no error then. */
+    @OptIn(InternalAPI::class)
+    private class BreaksAfter(part: ByteArray) : ByteReadChannel {
+
+        private val buffer = Buffer().apply { write(part) }
+        override val readBuffer: Source get() = buffer
+        override val closedCause: Throwable? get() = if (buffer.exhausted()) IOException("connection reset") else null
+        override val isClosedForRead: Boolean get() = closedCause != null
+        override suspend fun awaitContent(min: Int): Boolean = closedCause?.let { throw it } ?: true
+        override fun cancel(cause: Throwable?) = Unit
     }
 
     private class RecordingLogger : AAPSLogger {

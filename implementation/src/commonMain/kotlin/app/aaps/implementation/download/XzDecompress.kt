@@ -24,7 +24,6 @@ internal expect fun xzDecompress(input: ByteArray, maxBytes: Int): ByteArray
 internal class XzDecodeException(message: String, val tooLarge: Boolean = false) : Exception(message)
 
 /** The check both platforms do after unpacking. */
-internal fun ByteArray.checkUnpackedSize(maxBytes: Int): ByteArray {
+internal fun checkUnpackedSize(size: Long, maxBytes: Int) {
     if (size > maxBytes) throw XzDecodeException("the file unpacks to $size bytes, more than $maxBytes", tooLarge = true)
-    return this
 }

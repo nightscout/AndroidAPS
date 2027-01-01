@@ -12,8 +12,11 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
+import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.io.readByteArray
 
 /**
@@ -23,8 +26,8 @@ import kotlinx.io.readByteArray
  *
  * The file itself is never written to the log, in any form. Only its size and hash are.
  *
- * @param httpClient makes a fresh client for each download. The client is closed again when the
- *   download is done, because a file is fetched rarely and a client holds a connection pool.
+ * @param httpClient makes a fresh client for each address. The client is closed again when that
+ *   address is done, because a file is fetched rarely and a client holds a connection pool.
  */
 internal class VerifiedFileFetcher(
     private val httpClient: () -> HttpClient,
@@ -57,6 +60,8 @@ internal class VerifiedFileFetcher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // Ktor can replace a cancellation by its cause. A caller that stopped must not get the next address.
+            currentCoroutineContext().ensureActive()
             return Outcome.Unusable(VerifiedFileFailure.Network(e.message ?: e::class.simpleName ?: "unknown error"))
         }
         val packed = when (download) {
@@ -94,7 +99,7 @@ internal class VerifiedFileFetcher(
             val announced = response.contentLength()
             if (announced != null && announced > limit) return@execute Outcome.Unusable(VerifiedFileFailure.TooLarge)
             // One byte more than allowed, so a body that is too long is seen without reading all of it.
-            val body = response.bodyAsChannel().readBuffer(limit + 1L).readByteArray()
+            val body = response.bodyAsChannel().readAtMost(limit + 1L)
             if (body.size > limit) Outcome.Unusable(VerifiedFileFailure.TooLarge) else Outcome.Usable(body)
         }
 
@@ -107,4 +112,16 @@ internal class VerifiedFileFetcher(
 
         const val LOG_PREFIX = "VerifiedFile"
     }
+}
+
+/**
+ * Reads the channel to its end, or until [max] bytes.
+ *
+ * With a limit, Ktor's `readBuffer` gives no error when the connection breaks between two of its steps. It then
+ * returns the part that came in, and that would be reported as a wrong file.
+ */
+internal suspend fun ByteReadChannel.readAtMost(max: Long): ByteArray {
+    val bytes = readBuffer(max).readByteArray()
+    closedCause?.let { throw it }
+    return bytes
 }

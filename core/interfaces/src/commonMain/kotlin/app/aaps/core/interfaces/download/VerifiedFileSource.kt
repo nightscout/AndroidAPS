@@ -13,7 +13,8 @@ package app.aaps.core.interfaces.download
  * @property sha256 the SHA-256 of the file **after** it is unpacked, as 64 lower case hex digits.
  * @property compression how the file is packed on the server.
  * @property maxDownloadBytes the most bytes accepted from the server, before unpacking. Keep it small:
- *   an `.xz` file can unpack to about 7000 times its size.
+ *   an `.xz` file can unpack to about 7000 times its size. For a file that is not packed, set it to the
+ *   size of the file at least: the default is lower than the default of [maxPayloadBytes].
  * @property maxPayloadBytes the most bytes accepted after unpacking. It is checked when the whole file
  *   is unpacked, so it does not limit the memory that the unpacking uses.
  */
