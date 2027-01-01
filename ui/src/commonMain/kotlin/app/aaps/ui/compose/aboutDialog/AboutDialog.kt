@@ -25,7 +25,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.LocalAppIcon
 import app.aaps.core.ui.compose.stringResource
@@ -33,7 +33,7 @@ import app.aaps.core.ui.compose.stringResource
 data class AboutDialogData(
     val title: String,
     val message: String,
-    val enabledOptions: List<ExternalOptions> = emptyList()
+    val enabledOptions: List<ExternalOption> = emptyList()
 )
 
 /**

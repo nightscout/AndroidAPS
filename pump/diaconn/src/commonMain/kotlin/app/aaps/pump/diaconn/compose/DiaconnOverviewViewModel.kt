@@ -12,7 +12,6 @@ import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -39,6 +38,7 @@ import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.ui.compose.pump.PumpInfoRow
 import app.aaps.core.ui.compose.pump.PumpOverviewUiState
 import app.aaps.core.ui.compose.pump.tickerFlow
+import app.aaps.pump.diaconn.DiaconnG8LogSource
 import app.aaps.pump.diaconn.DiaconnG8Pump
 import app.aaps.pump.diaconn.DiaconnStrings
 import app.aaps.pump.diaconn.di.DiaconnCentral
@@ -117,7 +117,7 @@ class DiaconnOverviewViewModel(
 
     private data class PumpSnapshot(
         val lastConnectionTime: Long,
-        val reservoir: Double,
+        val reservoir: Double?,
         val battery: Int?,
         val lastBolusTime: Long?,
         val lastBolusAmount: Double?
@@ -164,7 +164,7 @@ class DiaconnOverviewViewModel(
      * Bluetooth settings. The queue closes the link it has open to the pump.
      */
     fun performUnpair() {
-        uel.log(Action.CLEAR_PAIRING_KEYS, Sources.DiaconnG8)
+        uel.log(Action.CLEAR_PAIRING_KEYS, DiaconnG8LogSource)
         val address = preferences.get(DiaconnStringNonKey.Address)
         preferences.remove(DiaconnStringNonKey.Address)
         preferences.remove(DiaconnStringNonKey.Name)
@@ -211,7 +211,7 @@ class DiaconnOverviewViewModel(
 
     private fun buildUiState(
         lastConnectionTime: Long,
-        reservoir: Double,
+        reservoir: Double?,
         battery: Int?,
         lastBolusTime: Long?,
         lastBolusAmount: Double?
@@ -248,7 +248,7 @@ class DiaconnOverviewViewModel(
         val batteryText = battery?.let { rh.gs(CoreUiStrings.units_format_percent, it) }
 
         // Reservoir
-        val reservoirText = ch.insulinAmountString(PumpInsulin(pump.systemRemainInsulin)) // "/ 307 U" removed
+        val reservoirText = reservoir?.let { ch.insulinAmountString(PumpInsulin(it)) } // "/ 307 U" removed
 
         // Warn levels
         val lastConnectionLevel = if (lastConnectionTime != 0L) {
@@ -268,9 +268,10 @@ class DiaconnOverviewViewModel(
         }
 
         val reservoirLevel = when {
-            ch.fromPump(PumpInsulin(pump.systemRemainInsulin)) <= 20.0 -> StatusLevel.CRITICAL
-            ch.fromPump(PumpInsulin(pump.systemRemainInsulin)) <= 50.0 -> StatusLevel.WARNING
-            else                                                       -> StatusLevel.NORMAL
+            reservoir == null                           -> StatusLevel.UNSPECIFIED
+            ch.fromPump(PumpInsulin(reservoir)) <= 20.0 -> StatusLevel.CRITICAL
+            ch.fromPump(PumpInsulin(reservoir)) <= 50.0 -> StatusLevel.WARNING
+            else                                        -> StatusLevel.NORMAL
         }
 
         val isConfigured = activePump.isConfigured()
@@ -313,7 +314,7 @@ class DiaconnOverviewViewModel(
             add(PumpInfoRow(label = rh.gs(CoreUiStrings.base_basal_rate_label), value = baseBasalRate))
             add(PumpInfoRow(label = rh.gs(CoreUiStrings.tempbasal_label), value = tempBasalText, visible = tempBasalText.isNotEmpty()))
             add(PumpInfoRow(label = rh.gs(CoreUiStrings.extended_bolus_label), value = extendedBolusText, visible = extendedBolusText.isNotEmpty()))
-            add(PumpInfoRow(label = rh.gs(CoreUiStrings.reservoir_label), value = reservoirText, level = reservoirLevel))
+            reservoirText?.let { add(PumpInfoRow(label = rh.gs(CoreUiStrings.reservoir_label), value = it, level = reservoirLevel)) }
             add(
                 PumpInfoRow(
                     label = rh.gs(InterfacesStrings.values_with_slash, rh.gs(DiaconnStrings.basal_step), rh.gs(DiaconnStrings.bolus_step)),

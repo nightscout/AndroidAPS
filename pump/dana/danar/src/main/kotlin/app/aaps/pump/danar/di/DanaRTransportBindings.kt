@@ -3,13 +3,14 @@ package app.aaps.pump.danar.di
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ConfigBuilder
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
 import app.aaps.core.interfaces.pump.rfcomm.RfcommTransport
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danar.DanaROptions
 import app.aaps.pump.danar.DanaRPlugin
 import app.aaps.pump.danar.emulator.DanaRPumpEmulator
 import app.aaps.pump.danar.emulator.DanaRPumpState
@@ -21,6 +22,7 @@ import app.aaps.pump.danarv2.DanaRv2Plugin
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 
@@ -37,6 +39,10 @@ import dev.zacsweers.metro.SingleIn
 object DanaRTransportBindings {
 
     @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { DanaROptions.entries }
+
+    @Provides
     @SingleIn(AppScope::class)
     fun provideRfcommTransport(
         config: Config,
@@ -50,10 +56,10 @@ object DanaRTransportBindings {
         pumpEmulators: PumpEmulators
     ): RfcommTransport {
         val variant = when {
-            config.isEnabled(ExternalOptions.EMULATE_DANA_R)        -> DanaRVariant.DANA_R
-            config.isEnabled(ExternalOptions.EMULATE_DANA_R_KOREAN) -> DanaRVariant.DANA_R_KOREAN
-            config.isEnabled(ExternalOptions.EMULATE_DANA_R_V2)     -> DanaRVariant.DANA_R_V2
-            else                                                    -> null
+            config.isEnabled(DanaROptions.EMULATE_DANA_R)        -> DanaRVariant.DANA_R
+            config.isEnabled(DanaROptions.EMULATE_DANA_R_KOREAN) -> DanaRVariant.DANA_R_KOREAN
+            config.isEnabled(DanaROptions.EMULATE_DANA_R_V2)     -> DanaRVariant.DANA_R_V2
+            else                                                 -> null
         }
         return if (variant != null) {
             // Auto-enable the matching plugin for the emulator variant.

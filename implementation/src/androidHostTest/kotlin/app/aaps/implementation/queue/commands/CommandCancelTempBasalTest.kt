@@ -1,7 +1,7 @@
 package app.aaps.implementation.queue.commands
 
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.queue.Command
@@ -70,7 +70,7 @@ class CommandCancelTempBasalTest : TestBaseWithProfile() {
         val pumpResult = PumpEnactResultObject(rh).success(false).enacted(false)
         val pump = mock<PumpWithConcentration> {
             on { cancelTempBasal(true) } doReturn pumpResult
-            on { pumpDescription } doReturn PumpDescription().also { it.pumpType = PumpType.GENERIC_AAPS }
+            on { pumpDescription } doReturn PumpDescription().also { it.pumpType = GenericPump }
             on { serialNumber() } doReturn "serial-test"
         }
         whenever(activePlugin.activePump).thenReturn(pump)
@@ -84,7 +84,7 @@ class CommandCancelTempBasalTest : TestBaseWithProfile() {
         val result = newCommand(enforceNew = true, autoForced = true).execute()
 
         verify(pumpSync).syncStopTemporaryBasalWithPumpId(
-            anyLong(), anyLong(), eq(PumpType.GENERIC_AAPS), eq("serial-test"), eq(true)
+            anyLong(), anyLong(), eq(GenericPump), eq("serial-test"), eq(true)
         )
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isFalse()

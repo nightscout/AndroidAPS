@@ -13,7 +13,7 @@ interface RunningConfiguration {
     fun hotConfiguration(): JsonObject
 
     // called in NSClient mode only — apply the cold doc (everything except the hot state).
-    fun applyCold(configuration: NSRunningConfiguration)
+    suspend fun applyCold(configuration: NSRunningConfiguration)
 
     // called in NSClient mode only — apply the hot doc (what runs now on the master).
     fun applyHot(configuration: NSRunningConfiguration)

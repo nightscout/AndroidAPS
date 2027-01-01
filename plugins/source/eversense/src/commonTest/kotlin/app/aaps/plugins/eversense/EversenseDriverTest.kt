@@ -115,6 +115,17 @@ class EversenseDriverTest {
         assertEquals(2, watcher.notPlaced)
     }
 
+    /** Before the link is up only the model from the sign-in tells a 365 from an E3. */
+    @Test fun a365ThatClosesDuringTheConnectIsNeverNotPlaced(): Unit = harness.run { driver ->
+        harness.paired365()
+        central.refuseConnects(status = CLOSED_BY_TRANSMITTER)
+        driver.start()
+        runCurrent()
+        advance(5 * 60_000L)
+        assertTrue(central.connects.size > 3)
+        assertEquals(0, watcher.notPlaced)
+    }
+
     /** A 365 closes the link as its usual cycle: the next connect waits in the background for it to come back. */
     @Test fun a365ClosedByTheTransmitterReconnectsWithAutoConnect(): Unit = harness.run { driver ->
         harness.paired365()

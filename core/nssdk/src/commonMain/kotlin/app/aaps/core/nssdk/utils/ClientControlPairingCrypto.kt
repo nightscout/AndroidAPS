@@ -70,8 +70,8 @@ object ClientControlPairingCrypto {
      * also persist [salt] and [iv] alongside the ciphertext so the client can rebuild
      * the cipher.
      */
-    fun wrap(plaintext: ByteArray, pin: String, salt: ByteArray, iv: ByteArray): ByteArray =
-        deriveKey(pin, salt).cipher().encryptWithIvBlocking(iv, plaintext)
+    suspend fun wrap(plaintext: ByteArray, pin: String, salt: ByteArray, iv: ByteArray): ByteArray =
+        deriveKey(pin, salt).cipher().encryptWithIv(iv, plaintext)
 
     /**
      * Try to unwrap [ciphertext] with [pin] / [salt] / [iv]. Returns null on auth-tag
@@ -82,15 +82,15 @@ object ClientControlPairingCrypto {
      * the ~200ms PBKDF2 grind still unwinds. The JVM version got this by catching only
      * `GeneralSecurityException`; there is no such shared supertype here, so it is explicit.
      */
-    fun unwrap(ciphertext: ByteArray, pin: String, salt: ByteArray, iv: ByteArray): ByteArray? = try {
-        deriveKey(pin, salt).cipher().decryptWithIvBlocking(iv, ciphertext)
+    suspend fun unwrap(ciphertext: ByteArray, pin: String, salt: ByteArray, iv: ByteArray): ByteArray? = try {
+        deriveKey(pin, salt).cipher().decryptWithIv(iv, ciphertext)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null
     }
 
-    private fun deriveKey(pin: String, salt: ByteArray): AES.GCM.Key {
+    private suspend fun deriveKey(pin: String, salt: ByteArray): AES.GCM.Key {
         val keyBytes = CryptographyProvider.Default
             .get(PBKDF2)
             .secretDerivation(
@@ -101,7 +101,7 @@ object ClientControlPairingCrypto {
             )
             // The PIN is ASCII digits, so UTF-8 here matches the char[] the JVM PBKDF2 was given.
             // A non-ASCII PIN would not be safe to assume - see the vectors test.
-            .deriveSecretToByteArrayBlocking(pin.encodeToByteArray())
-        return aesKeyDecoder.decodeFromByteArrayBlocking(AES.Key.Format.RAW, keyBytes)
+            .deriveSecretToByteArray(pin.encodeToByteArray())
+        return aesKeyDecoder.decodeFromByteArray(AES.Key.Format.RAW, keyBytes)
     }
 }

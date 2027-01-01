@@ -13,13 +13,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.UE
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.navigation.ElementType
+import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.userEntry.LogSourceOwner
 import app.aaps.core.interfaces.userEntry.UserEntryPresentationHelper
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
@@ -34,7 +40,6 @@ import app.aaps.core.ui.compose.icons.IcAnnouncement
 import app.aaps.core.ui.compose.icons.IcAutomation
 import app.aaps.core.ui.compose.icons.IcBgCheck
 import app.aaps.core.ui.compose.icons.IcBolus
-import app.aaps.core.ui.compose.icons.IcByoda
 import app.aaps.core.ui.compose.icons.IcCalculator
 import app.aaps.core.ui.compose.icons.IcCalibration
 import app.aaps.core.ui.compose.icons.IcCannulaChange
@@ -47,37 +52,17 @@ import app.aaps.core.ui.compose.icons.IcGenericIcon
 import app.aaps.core.ui.compose.icons.IcLoopClosed
 import app.aaps.core.ui.compose.icons.IcMdi
 import app.aaps.core.ui.compose.icons.IcNote
-import app.aaps.core.ui.compose.icons.IcPatchPump
 import app.aaps.core.ui.compose.icons.IcPluginAutomation
 import app.aaps.core.ui.compose.icons.IcPluginAutotune
-import app.aaps.core.ui.compose.icons.IcPluginCarelevo
-import app.aaps.core.ui.compose.icons.IcPluginCombo
 import app.aaps.core.ui.compose.icons.IcPluginConfigBuilder
-import app.aaps.core.ui.compose.icons.IcPluginDanaI
-import app.aaps.core.ui.compose.icons.IcPluginDiaconn
-import app.aaps.core.ui.compose.icons.IcPluginEopatch
-import app.aaps.core.ui.compose.icons.IcPluginEquil
-import app.aaps.core.ui.compose.icons.IcPluginEversense
 import app.aaps.core.ui.compose.icons.IcPluginFood
 import app.aaps.core.ui.compose.icons.IcPluginGarmin
-import app.aaps.core.ui.compose.icons.IcPluginGlimp
-import app.aaps.core.ui.compose.icons.IcPluginGlunovo
-import app.aaps.core.ui.compose.icons.IcPluginInsight
 import app.aaps.core.ui.compose.icons.IcPluginInsulin
-import app.aaps.core.ui.compose.icons.IcPluginIntelligo
-import app.aaps.core.ui.compose.icons.IcPluginMM640G
 import app.aaps.core.ui.compose.icons.IcPluginMaintenance
-import app.aaps.core.ui.compose.icons.IcPluginMedtronic
-import app.aaps.core.ui.compose.icons.IcPluginMedtrum
 import app.aaps.core.ui.compose.icons.IcPluginNsClient
 import app.aaps.core.ui.compose.icons.IcPluginNsClientBg
 import app.aaps.core.ui.compose.icons.IcPluginObjectives
-import app.aaps.core.ui.compose.icons.IcPluginPocTec
-import app.aaps.core.ui.compose.icons.IcPluginRandomBg
 import app.aaps.core.ui.compose.icons.IcPluginSms
-import app.aaps.core.ui.compose.icons.IcPluginSyai
-import app.aaps.core.ui.compose.icons.IcPluginTomato
-import app.aaps.core.ui.compose.icons.IcPluginVirtualPump
 import app.aaps.core.ui.compose.icons.IcProfile
 import app.aaps.core.ui.compose.icons.IcPumpBattery
 import app.aaps.core.ui.compose.icons.IcQuestion
@@ -101,13 +86,32 @@ class UserEntryPresentationHelperImpl(
     private val profileUtil: ProfileUtil,
     private val rh: TextResolver,
     private val dateUtil: DateUtil,
-    private val decimalFormatter: DecimalFormatter
+    private val decimalFormatter: DecimalFormatter,
+    private val activePlugin: ActivePlugin
 ) : UserEntryPresentationHelper {
 
-    override fun icon(source: Sources): ImageVector = when (source) {
+    override fun icon(source: LogSource): ImageVector = when (source) {
+        is Sources         -> appIcon(source)
+        is DriverLogSource -> plugin(source)?.pluginDescription?.icon ?: IcGenericIcon
+    }
+
+    @Composable
+    override fun iconColor(source: LogSource): Color = when (source) {
+        is Sources         -> appIconColor(source)
+        is DriverLogSource -> when (plugin(source)?.getType()) {
+            PluginType.PUMP     -> ElementType.PUMP.color()
+            PluginType.BGSOURCE -> ElementType.CGM.color()
+            else                -> ElementType.AAPS.color()
+        }
+    }
+
+    /** The driver that writes [source], or null when this build does not have it. */
+    private fun plugin(source: DriverLogSource): PluginBase? =
+        activePlugin.getPluginsList().firstOrNull { it is LogSourceOwner && source in it.logSources }
+
+    private fun appIcon(source: Sources): ImageVector = when (source) {
         Sources.Aaps                -> IcAaps
         Sources.Actions             -> IcAction
-        Sources.Aidex               -> IcXDrip
         Sources.Announcement        -> IcAnnouncement
         Sources.Automation          -> IcPluginAutomation
         Sources.Autotune            -> IcPluginAutotune
@@ -117,88 +121,51 @@ class UserEntryPresentationHelperImpl(
         Sources.BgFragment          -> IcAaps
         Sources.CalibrationDialog   -> IcCalibration
         Sources.CarbDialog          -> IcCarbs
-        Sources.Carelevo            -> IcPluginCarelevo
-        Sources.Combo               -> IcPluginCombo
         Sources.ConcentrationDialog -> IcPluginInsulin
         Sources.ConfigBuilder       -> IcPluginConfigBuilder
-        Sources.Dana                -> IcPluginDanaI
-        Sources.DanaI               -> IcPluginDanaI
-        Sources.DanaI2              -> IcPluginDanaI
-        Sources.DanaR               -> IcPluginDanaI
-        Sources.DanaRC              -> IcPluginDanaI
-        Sources.DanaRS              -> IcPluginDanaI
-        Sources.DanaRv2             -> IcPluginDanaI
         Sources.Database            -> Icons.Default.Storage
-        Sources.Dexcom              -> IcByoda
-        Sources.DexcomG7            -> IcByoda
-        Sources.DiaconnG8           -> IcPluginDiaconn
-        Sources.EOPatch2            -> IcPluginEopatch
-        Sources.Equil               -> IcPluginEquil
-        Sources.Eversense           -> IcPluginEversense
         Sources.Exercise            -> IcActivity
         Sources.ExtendedBolusDialog -> IcExtendedBolus
         Sources.FillDialog          -> IcCannulaChange
         Sources.Food                -> IcPluginFood
         Sources.Garmin              -> IcPluginGarmin
-        Sources.Glimp               -> IcPluginGlimp
-        Sources.Glunovo             -> IcPluginGlunovo
-        Sources.Insight             -> IcPluginInsight
-        Sources.Instara             -> IcGenericCgm
         Sources.Insulin             -> IcPluginInsulin
         Sources.InsulinDialog       -> IcBolus
-        Sources.Intelligo           -> IcPluginIntelligo
         Sources.LocalProfile        -> IcProfile
         Sources.Loop                -> IcLoopClosed
         Sources.LoopDialog          -> IcLoopClosed
         Sources.MDI                 -> IcMdi
-        Sources.MM640g              -> IcPluginMM640G
         Sources.Maintenance         -> IcPluginMaintenance
-        Sources.Medtronic           -> IcPluginMedtronic
-        Sources.Medtrum             -> IcPluginMedtrum
         Sources.NSClient            -> IcPluginNsClient
         Sources.NSClientSource      -> IcPluginNsClientBg
         Sources.NSProfile           -> IcPluginNsClient
         Sources.Note                -> IcNote
-        Sources.NotificationReader  -> IcGenericCgm
         Sources.Objectives          -> IcPluginObjectives
-        Sources.Omnipod             -> IcPatchPump
-        Sources.OmnipodDash         -> IcPatchPump
-        Sources.OmnipodEros         -> IcPatchPump
-        Sources.Omnipod5            -> IcPatchPump
-        Sources.Ottai               -> IcPluginSyai
         Sources.Overview            -> Icons.Default.Home
-        Sources.PocTech             -> IcPluginPocTec
         Sources.ProfileSwitchDialog -> IcProfile
         Sources.Pump                -> IcGenericIcon
         Sources.Question            -> IcQuestion
         Sources.QuickWizard         -> IcQuickwizard
-        Sources.Random              -> IcPluginRandomBg
         Sources.SMS                 -> IcPluginSms
         Sources.Scene               -> IcAutomation
         Sources.SensorInsert        -> IcCgmInsert
         Sources.SettingsExport      -> Icons.Default.FileUpload
-        Sources.SiBionic            -> IcGenericCgm
-        Sources.Sino                -> IcGenericCgm
         Sources.SiteRotationDialog  -> IcSiteRotation
         Sources.Stats               -> IcStats
-        Sources.SyaiTag             -> IcPluginSyai
         Sources.TTDialog            -> IcTtHigh
         Sources.TempBasalDialog     -> IcTbrHigh
-        Sources.Tomato              -> IcPluginTomato
         Sources.TreatmentDialog     -> Icons.Default.Add
         Sources.Treatments          -> IcClinicalNotes
         Sources.Unknown             -> Icons.Default.Settings
-        Sources.VirtualPump         -> IcPluginVirtualPump
         Sources.Wear                -> Icons.Default.Watch
         Sources.WizardDialog        -> IcCalculator
         Sources.Xdrip               -> IcXDrip
     }
 
     @Composable
-    override fun iconColor(source: Sources): Color = when (source) {
+    private fun appIconColor(source: Sources): Color = when (source) {
         Sources.Aaps                -> ElementType.AAPS.color()
         Sources.Actions             -> ElementType.TEMP_BASAL.color()
-        Sources.Aidex               -> ElementType.CGM.color()
         Sources.Announcement        -> ElementType.ANNOUNCEMENT.color()
         Sources.Automation          -> ElementType.AUTOMATION.color()
         Sources.Autotune            -> ElementType.AAPS.color()
@@ -208,81 +175,45 @@ class UserEntryPresentationHelperImpl(
         Sources.BgFragment          -> ElementType.AAPS.color()
         Sources.CalibrationDialog   -> ElementType.CALIBRATION.color()
         Sources.CarbDialog          -> ElementType.CARBS.color()
-        Sources.Combo               -> ElementType.PUMP.color()
         Sources.ConcentrationDialog -> ElementType.INSULIN_MANAGEMENT.color()
         Sources.ConfigBuilder       -> ElementType.CONFIGURATION.color()
-        Sources.Dana                -> ElementType.PUMP.color()
-        Sources.DanaI               -> ElementType.PUMP.color()
-        Sources.DanaI2              -> ElementType.PUMP.color()
-        Sources.DanaR               -> ElementType.PUMP.color()
-        Sources.DanaRC              -> ElementType.PUMP.color()
-        Sources.DanaRS              -> ElementType.PUMP.color()
-        Sources.DanaRv2             -> ElementType.PUMP.color()
         Sources.Database            -> ElementType.AAPS.color()
-        Sources.Dexcom              -> ElementType.CGM.color()
-        Sources.DexcomG7            -> ElementType.CGM.color()
-        Sources.DiaconnG8           -> ElementType.PUMP.color()
-        Sources.EOPatch2            -> ElementType.PUMP.color()
-        Sources.Equil               -> ElementType.PUMP.color()
-        Sources.Eversense           -> ElementType.CGM.color()
         Sources.Exercise            -> ElementType.EXERCISE.color()
         Sources.ExtendedBolusDialog -> ElementType.EXTENDED_BOLUS.color()
         Sources.FillDialog          -> ElementType.FILL.color()
         Sources.Food                -> ElementType.FOOD_MANAGEMENT.color()
         Sources.Garmin              -> ElementType.AAPS.color()
-        Sources.Glimp               -> ElementType.CGM.color()
-        Sources.Glunovo             -> ElementType.CGM.color()
-        Sources.Insight             -> ElementType.PUMP.color()
-        Sources.Instara             -> ElementType.CGM.color()
         Sources.Insulin             -> ElementType.INSULIN_MANAGEMENT.color()
         Sources.InsulinDialog       -> ElementType.INSULIN.color()
-        Sources.Intelligo           -> ElementType.CGM.color()
         Sources.LocalProfile        -> ElementType.PROFILE_MANAGEMENT.color()
         Sources.Loop                -> ElementType.LOOP.color()
         Sources.LoopDialog          -> ElementType.LOOP.color()
         Sources.MDI                 -> ElementType.CGM.color()
-        Sources.MM640g              -> ElementType.CGM.color()
         Sources.Maintenance         -> ElementType.AAPS.color()
-        Sources.Medtronic           -> ElementType.PUMP.color()
-        Sources.Medtrum             -> ElementType.PUMP.color()
         Sources.NSClient            -> ElementType.AAPS.color()
         Sources.NSClientSource      -> ElementType.AAPS.color()
         Sources.NSProfile           -> ElementType.PROFILE_MANAGEMENT.color()
         Sources.Note                -> ElementType.NOTE.color()
-        Sources.NotificationReader  -> ElementType.CGM.color()
         Sources.Objectives          -> ElementType.AAPS.color()
-        Sources.Omnipod             -> ElementType.PUMP.color()
-        Sources.OmnipodDash         -> ElementType.PUMP.color()
-        Sources.OmnipodEros         -> ElementType.PUMP.color()
-        Sources.Omnipod5            -> ElementType.PUMP.color()
-        Sources.Ottai               -> ElementType.CGM.color()
         Sources.Overview            -> ElementType.AAPS.color()
-        Sources.PocTech             -> ElementType.CGM.color()
         Sources.ProfileSwitchDialog -> ElementType.PROFILE_MANAGEMENT.color()
         Sources.Pump                -> ElementType.PUMP.color()
         Sources.Question            -> ElementType.QUESTION.color()
         Sources.QuickWizard         -> ElementType.QUICK_WIZARD.color()
-        Sources.Random              -> ElementType.CGM.color()
         Sources.SMS                 -> ElementType.AAPS.color()
         Sources.Scene               -> ElementType.SCENE_MANAGEMENT.color()
         Sources.SensorInsert        -> ElementType.SENSOR_INSERT.color()
         Sources.SettingsExport      -> ElementType.AAPS.color()
-        Sources.SiBionic            -> ElementType.CGM.color()
-        Sources.Sino                -> ElementType.CGM.color()
         Sources.SiteRotationDialog  -> ElementType.SITE_ROTATION.color()
         Sources.Stats               -> ElementType.STATISTICS.color()
-        Sources.SyaiTag             -> ElementType.CGM.color()
         Sources.TTDialog            -> ElementType.TEMP_TARGET_MANAGEMENT.color()
         Sources.TempBasalDialog     -> ElementType.TEMP_TARGET_MANAGEMENT.color()
-        Sources.Tomato              -> ElementType.CGM.color()
         Sources.TreatmentDialog     -> ElementType.TREATMENT.color()
         Sources.Treatments          -> ElementType.TREATMENTS.color()
         Sources.Unknown             -> ElementType.AAPS.color()
-        Sources.VirtualPump         -> ElementType.PUMP.color()
         Sources.Wear                -> ElementType.AAPS.color()
         Sources.WizardDialog        -> ElementType.BOLUS_WIZARD.color()
         Sources.Xdrip               -> AapsTheme.elementColors.cgmXdrip
-        Sources.Carelevo            -> ElementType.PUMP.color()
     }
 
     override fun listToPresentationString(list: List<ValueWithUnit>) =

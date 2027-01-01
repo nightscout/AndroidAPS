@@ -2,7 +2,6 @@ package app.aaps.pump.danar.services
 
 import android.os.Binder
 import android.os.SystemClock
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -16,6 +15,7 @@ import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.R
 import app.aaps.pump.dana.events.EventDanaRNewStatus
 import app.aaps.pump.dana.keys.DanaIntKey
@@ -135,7 +135,7 @@ class DanaRExecutionService : AbstractDanaRExecutionService() {
             rxBus.send(EventInitializationChanged())
             danaAlerts.dailyTotal(danaPump.dailyTotalUnits, danaPump.maxDailyTotalUnits)
             // Here, after the settings read: right after an app start it brings the serial number the record needs.
-            if (statusMsg.isReceived) bolusInProgress.recordFromPump(danaPump.lastBolusTime, danaPump.lastBolusAmount, PumpType.DANA_R, danaRPlugin.serialNumber())
+            if (statusMsg.isReceived) bolusInProgress.recordFromPump(danaPump.lastBolusTime, danaPump.lastBolusAmount, DanaPumpModel.DANA_R, danaRPlugin.serialNumber())
             doSanityCheck()
         } catch (e: Exception) {
             aapsLogger.error("Unhandled exception", e)

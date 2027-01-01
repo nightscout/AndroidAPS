@@ -48,9 +48,11 @@ import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.overview.InsulinNowProvider
 import app.aaps.core.interfaces.overview.SensitivityOverview
+import app.aaps.core.interfaces.overview.wasGivenForRun
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.profile.Profile
+import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -84,7 +86,10 @@ import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.scenes.SceneActions
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
 import app.aaps.core.interfaces.scenes.SceneAutomationResult
+import app.aaps.core.interfaces.scenes.SceneCardSource
+import app.aaps.core.interfaces.scenes.SceneCardState
 import app.aaps.core.interfaces.scenes.SceneChainResolver
+import app.aaps.core.interfaces.scenes.SceneChange
 import app.aaps.core.interfaces.tempTargets.ttDurationMinutes
 import app.aaps.core.interfaces.tempTargets.ttPresets
 import app.aaps.core.interfaces.tempTargets.ttTargetMgdl
@@ -131,6 +136,7 @@ import java.util.LinkedList
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 // Quiet-period that closes a Wear-event batch. Long enough to absorb a Data Layer reconnect-flush,
 // short enough that live data stays effectively real-time.
@@ -142,6 +148,13 @@ private const val HEALTH_EVENT_QUIET_PERIOD_MS = 500L
  * together with those settings, never on its own.
  */
 private const val WEAR_GRAPH_HOURS = 6L
+
+/**
+ * How long the profile picker of the watch counts as open after it asked for its data again. In this time the
+ * phone sends the data by itself when the profile in force changes. The pump takes a profile switch in some
+ * seconds, and a pump that is hard to reach in some minutes.
+ */
+private const val PROFILE_PICKER_OPEN_MS = 5 * 60_000L
 
 @SingleIn(AppScope::class)
 @Inject
@@ -184,6 +197,7 @@ class DataHandlerMobile(
     private val automation: Automation,
     private val scenes: SceneAutomationApi,
     private val sceneActions: SceneActions,
+    private val sceneCardSource: SceneCardSource,
     private val activeSceneSync: ActiveSceneSync,
     private val sceneChainResolver: SceneChainResolver,
     private val sensitivityOverview: SensitivityOverview,
@@ -191,7 +205,8 @@ class DataHandlerMobile(
     private val clientControlDispatcher: ClientControlActionDispatcher,
     private val insulinNowProvider: InsulinNowProvider,
     private val overviewDataCache: OverviewDataCache,
-    private val smbSwitch: SmbSwitch
+    private val smbSwitch: SmbSwitch,
+    private val profileRepository: ProfileRepository
 ) {
 
     // App lifetime: this is a @Singleton that subscribes in init and
@@ -302,7 +317,7 @@ class DataHandlerMobile(
         onControlEvent<EventData.RunningModeSelected> { handleRunningModeSelected(it) }
         onControlEvent<EventData.RunningModeConfirmed> { handleRunningModeConfirmed(it) }
         onEvent<EventData.ActionTddStatus> { handleTddStatus() }
-        onEvent<EventData.ActionProfileSwitchSendInitialData> { handleProfileSwitchSendInitialData() }
+        onEvent<EventData.ActionProfileSwitchSendInitialData> { handleProfileSwitchSendInitialData(it.use) }
         onControlEvent<EventData.ActionProfileSwitchPreCheck> { handleProfileSwitchPreCheck(it) }
         onControlEvent<EventData.ActionProfileSwitchConfirmed> {
             // Commit the parked profile switch through the role-transparent relay (MASTER → local applyProfileSwitch;
@@ -410,6 +425,19 @@ class DataHandlerMobile(
             if (rejectIfNotReady()) return@onControlEvent
             // The master re-derives the follow-up itself and falls back to a plain stop if it is gone
             onCommitResult(sceneActions.stop(triggerChain = it.triggerChain))
+        }
+        onControlEvent<EventData.ActionSceneChangePreCheck> {
+            if (rejectIfNotReady()) return@onControlEvent
+            handleSceneChangePreCheck(it)
+        }
+        onControlEvent<EventData.ActionSceneChangeConfirmed> {
+            if (rejectIfNotReady()) return@onControlEvent
+            handleSceneChangeConfirmed(it)
+        }
+        // A scene screen of the watch opened: it shows the scenes and the values as they are now
+        onEvent<EventData.SceneStateRequest> {
+            sendScenes()
+            sendActiveSceneState(scenes.hasSceneToStop())
         }
         onEventSync<EventData.SnoozeAlert> { uiInteraction.stopAlarm("Muted from wear") }
         // Not gated by the wear control switch, like the mute above: they only answer an alarm
@@ -543,6 +571,14 @@ class DataHandlerMobile(
                 constrainedRate == -1.0 && constrainedDuration == -1
             }
 
+            // The percentage is a share of the profile basal, as in the "insulin now" field of the Overview
+            // watchface that opens this screen: the two must show the same number. The base rate of the
+            // pump can be another one, and stands in only without a profile.
+            val basalForPercent = profile?.getBasal(dateUtil.now()) ?: ch.fromPump(activePlugin.activePump.baseBasalRate)
+            // The result of the loop counts only while the loop gives its insulin by itself. Open loop only
+            // suggests it, and a paused loop gives nothing. On AAPSClient this is the mode of the master.
+            val loopGivesInsulin = runningModeRecord.mode.isClosedLoopOrLgs()
+
             // Determine what to display
             val (displayRate, displayDuration, displayPercent) = if (isLetTempRun) {
                 // Get currently running temp basal from database
@@ -550,21 +586,12 @@ class DataHandlerMobile(
 
                 if (currentTbr != null) {
                     // Calculate absolute rate
-                    val rate = if (currentTbr.isAbsolute) {
-                        currentTbr.rate
-                    } else if (profile != null) {
-                        // Percent-based TBR - convert to absolute
-                        profile.getBasal(dateUtil.now()) * currentTbr.rate / 100.0
-                    } else {
-                        currentTbr.rate
-                    }
+                    val rate = currentTbr.absoluteRateForWatch(dateUtil.now(), profile) ?: currentTbr.rate
 
                     // Calculate remaining duration
                     val remainingMin = ((currentTbr.end - dateUtil.now()) / 60000).toInt()
 
-                    val percentValue = if (ch.fromPump(activePlugin.activePump.baseBasalRate) > 0) {
-                        ((rate / ch.fromPump(activePlugin.activePump.baseBasalRate)) * 100).toInt()
-                    } else 0
+                    val percentValue = percentOfBasalForWatch(rate, basalForPercent) ?: 0
 
                     aapsLogger.debug(LTag.WEAR, "Let temp run - rate: $rate U/h ($percentValue%), remaining: $remainingMin min")
 
@@ -574,22 +601,24 @@ class DataHandlerMobile(
                     Triple(null, null, null)
                 }
             } else {
-                // Normal case - show the new requested values
-                val percentValue = if (result.usePercent) {
-                    result.percent
-                } else if (ch.fromPump(activePlugin.activePump.baseBasalRate) > 0) {
-                    ((constrainedRate / ch.fromPump(activePlugin.activePump.baseBasalRate)) * 100).toInt()
-                } else null
+                // Normal case - what runs now, as in the "insulin now" field, see tempBasalForWatch
+                val runningTbr = persistenceLayer.getTemporaryBasalActiveAt(dateUtil.now())
+                tempBasalForWatch(
+                    runningRate = runningTbr?.absoluteRateForWatch(dateUtil.now(), profile),
+                    runningDuration = runningTbr?.let { T.msecs(it.duration).mins().toInt() },
+                    requestedRate = constrainedRate,
+                    requestedDuration = constrainedDuration,
+                    requestedPercent = if (result.usePercent) result.percent else null,
+                    loopGivesInsulin = loopGivesInsulin,
+                    basal = basalForPercent
+                )
+            }
 
-                // For AAPSClient, use current TBR rate if available, otherwise use constrained rate
-                val finalRate = if (!config.APS) {
-                    val currentTbr = persistenceLayer.getTemporaryBasalActiveAt(dateUtil.now())
-                    currentTbr?.rate ?: constrainedRate
-                } else {
-                    constrainedRate
-                }
-
-                Triple(finalRate, constrainedDuration, percentValue)
+            // The SMB that the pump gave for this run, by the rule of the "insulin now" field, so the two show
+            // the same SMB. Without one, the SMB that the loop asked for: it can still be on its way to the pump.
+            // No SMB while the loop does not give insulin by itself, as in insulin now.
+            val givenSmb = lastRunTimestamp?.takeIf { it > 0 }?.let { runAt ->
+                persistenceLayer.getNewestBolusOfType(BS.Type.SMB)?.takeIf { it.wasGivenForRun(runAt) }
             }
 
             OapsResultInfo(
@@ -599,7 +628,7 @@ class DataHandlerMobile(
                 ratePercent = displayPercent,
                 duration = displayDuration,
                 reason = result.reason,
-                smbAmount = result.smb
+                smbAmount = if (loopGivesInsulin) givenSmb?.amount ?: result.smb else null
             )
         }
 
@@ -828,6 +857,26 @@ class DataHandlerMobile(
                 is SceneAutomationResult.ChainCompleted -> Unit
             }
         }
+    }
+
+    /**
+     * A change of the running scene from the watch, or with no scene running the start of the Ongoing scene. The
+     * master checks it and writes the confirmation, as for a change from the scenes sheet of the phone.
+     */
+    // internal (not private) so DataHandlerMobileSceneTest can drive it without RxBus scaffolding.
+    internal suspend fun handleSceneChangePreCheck(command: EventData.ActionSceneChangePreCheck) {
+        val change = SceneChange(endsAt = command.endsAt, profilePercentage = command.profilePercentage, targetMgdl = command.targetMgdl, smb = command.smb)
+        contacting()
+        shipPrepared(sceneActions.prepareChange(change), rh.gs(CoreUiStrings.scenes)) { id -> EventData.ActionSceneChangeConfirmed(id) }
+    }
+
+    // internal (not private) so DataHandlerMobileSceneTest can drive it without RxBus scaffolding.
+    internal suspend fun handleSceneChangeConfirmed(command: EventData.ActionSceneChangeConfirmed) {
+        val progress = sceneActions.commitChange(command.id)
+        onCommitResult(progress)
+        // A change starts no scene and ends none, so the push that follows `scenes.activeFlow` does not come for it.
+        // The watch gets the new values here.
+        if (progress is ActionProgress.Applied) sendActiveSceneState(scenes.hasSceneToStop())
     }
 
     // internal (not private) so DataHandlerMobileSceneTest can drive it without RxBus scaffolding.
@@ -1070,17 +1119,76 @@ class DataHandlerMobile(
         )
     }
 
-    private suspend fun handleProfileSwitchSendInitialData() {
+    /** Until this time the profile picker of the watch counts as open, see [PROFILE_PICKER_OPEN_MS]. */
+    @Volatile private var profilePickerOpenUntil = 0L
+
+    /**
+     * A profile switch changed in the database: the requested one, or the effective one, which is written when the
+     * pump took a switch or a temporary switch ended. A profile picker that is open on the watch gets the new
+     * data, so it does not show the profile from before the switch.
+     *
+     * The picker asks for its data when the wearer comes back to it, and that is some seconds before the pump has
+     * the new profile. The requested switch counts too: an AAPSClient phone stores the effective switch a moment
+     * before the requested one, which holds the end of a temporary switch.
+     *
+     * Only a watch with the profile picker gets this message, see [handleProfileSwitchSendInitialData]. A watch
+     * from before the picker would open the profile switch dialog for it.
+     */
+    suspend fun onProfileSwitchChanged() {
+        if (dateUtil.now() < profilePickerOpenUntil) sendProfileSwitchData(EventData.ActionProfileSwitchSendInitialData.Use.REFRESH)
+    }
+
+    // internal so DataHandlerMobileWearBolusTest can drive it
+    internal suspend fun handleProfileSwitchSendInitialData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        // The picker is open from now on: a menu opened it, or it asks for its data again. Not for OPEN: that is
+        // also what a watch from before the picker sends. A picker that a tile opened asks with REFRESH when it
+        // is new.
+        if (use != EventData.ActionProfileSwitchSendInitialData.Use.OPEN) profilePickerOpenUntil = dateUtil.now() + PROFILE_PICKER_OPEN_MS
+        sendProfileSwitchData(use)
+    }
+
+    /**
+     * True while the pump does not have the requested profile switch yet: the effective switch is then the one from
+     * before the request. [profileInfo] uses the same rule.
+     *
+     * Read from the database, not with `ProfileFunction.isProfileChangePending`. That one reads the profile cache,
+     * and the cache is cleared by another collector of the same database change as [onProfileSwitchChanged], with
+     * no order between the two. It could say "pending" for the switch that the pump took a moment ago.
+     */
+    private suspend fun profileSwitchWaitsForPump(now: Long): Boolean {
+        val inForce = persistenceLayer.getEffectiveProfileSwitchActiveAt(now) ?: return false
+        val requested = persistenceLayer.getProfileSwitchActiveAt(now) ?: return false
+        return inForce.timestamp < requested.timestamp
+    }
+
+    private suspend fun sendProfileSwitchData(use: EventData.ActionProfileSwitchSendInitialData.Use) {
+        // No new data for the open picker while a switch is on its way to the pump. What the picker shows is right
+        // until the pump has the switch, and the new data goes out then (see onProfileSwitchChanged). Data from
+        // these seconds is the profile from before the switch without its end: the wearer saw that for a moment and
+        // took it for a switch with no end.
+        if (use == EventData.ActionProfileSwitchSendInitialData.Use.REFRESH && profileSwitchWaitsForPump(dateUtil.now())) return
         val activeProfileSwitch = persistenceLayer.getEffectiveProfileSwitchActiveAt(dateUtil.now())
         if (activeProfileSwitch != null) { // read CPP values
             // The duration is the requested switch's: the EPS has none
             val duration = persistenceLayer.getProfileSwitchActiveAt(dateUtil.now())?.duration ?: 0L
-            sendToWear(EventData.ActionProfileSwitchOpenActivity(T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(), activeProfileSwitch.originalPercentage, duration.toInt()))
-        } else {
+            sendToWear(
+                EventData.ActionProfileSwitchOpenActivity(
+                    timeShift = T.msecs(activeProfileSwitch.originalTimeshift).hours().toInt(),
+                    percentage = activeProfileSwitch.originalPercentage,
+                    duration = duration.toInt(),
+                    // For the profile picker of the watch. The watch sends back the name that the wearer picked,
+                    // and the master finds the profile by that name, so a list that is old by then does no harm.
+                    profiles = profileRepository.profile.value?.getProfileList()?.map { it.toString() } ?: emptyList(),
+                    // The same data as the profile card of Loop Status, so the header of the picker shows the same
+                    profile = profileInfo(dateUtil.now(), activeSceneSync.getActiveState()?.scopedRecords),
+                    // Back to the watch: it says what the watch does with this answer
+                    use = use
+                )
+            )
+        } else if (use != EventData.ActionProfileSwitchSendInitialData.Use.REFRESH) {
+            // The picker that is open asked by itself, so the wearer gets no error for it
             sendError(rh.gs(SyncStrings.no_active_profile))
-            return
         }
-
     }
 
     // internal + suspend so DataHandlerMobileWearBolusTest can drive it; routes through the role-transparent relay.
@@ -1091,7 +1199,9 @@ class DataHandlerMobile(
         val label = rh.gs(CoreUiStrings.careportal_profileswitch)
         contacting()
         shipPrepared(
-            batchExecutor.prepare(listOf(BatchAction.ProfileSwitch(command.percentage, command.timeShift, command.duration)), Sources.Wear, label),
+            // With a name the master switches to that profile of its store, and refuses a name it does not have.
+            // Without one it changes its last switch that has no end, as for a watch without the profile picker.
+            batchExecutor.prepare(listOf(BatchAction.ProfileSwitch(command.percentage, command.timeShift, command.duration, profileName = command.profileName)), Sources.Wear, label),
             label
         ) { EventData.ActionProfileSwitchConfirmed(it) }
     }
@@ -1246,6 +1356,9 @@ class DataHandlerMobile(
     internal suspend fun handleRunningModeSelected(action: EventData.RunningModeSelected) {
         if (action.timeStamp != lastAuthorizedRunningModeChangeTS) return sendError(rh.gs(SyncStrings.wear_action_loop_state_unauthorized))
         val newState = lastRunningModes?.elementAtOrNull(action.index) ?: return sendError(rh.gs(SyncStrings.wear_action_loop_state_invalid))
+        // The watch names the mode that the wearer picked. Another mode at this position means a choice from an
+        // old list: the wearer must not get a confirmation for a mode that they did not pick.
+        if (action.mode != null && action.mode != newState.state) return sendError(rh.gs(SyncStrings.wear_action_loop_state_unauthorized))
         val mode = newState.state.toRmMode() ?: return sendError(rh.gs(SyncStrings.wear_action_loop_state_invalid))
         // Park + author the confirmation on the MASTER via BatchExecutor (which re-validates the transition + caps the
         // duration). MASTER → local prepareBatch; CLIENT → signed BatchPrepare so the MASTER applies the mode change
@@ -1336,20 +1449,37 @@ class DataHandlerMobile(
      * The table holds 24 h plus the longest DIA, about 400 buckets; the watch draws at most
      * [WEAR_GRAPH_HOURS] of it. Sending all of it cost the watch a ~100 KB message, its parse, four
      * DataStore writes and a log line - every BG, all day.
+     *
+     * A point has only what the watch draws, see [buildGraphPoint].
      */
     // internal, not private, so the test can drive it without the rest of resendData.
     internal suspend fun buildGraphData(): EventData.GraphData? =
         iobCobCalculator.ads.getBucketedDataTableCopy()?.let { bucketedData ->
-            // Hoist out of the per-bucket map: getGlucoseStatusData copies the bucketed table and runs a polynomial fit on every call.
-            val glucoseStatus = glucoseStatusProvider.getGlucoseStatusData(true)
             val units = profileFunction.getUnits()
             val lowLine = profileUtil.convertToMgdl(preferences.get(UnitDoubleKey.OverviewLowMark), units)
             val highLine = profileUtil.convertToMgdl(preferences.get(UnitDoubleKey.OverviewHighMark), units)
-            val slopeArrow = (trendCalculator.getTrendArrow(iobCobCalculator.ads) ?: TrendArrow.NONE).symbol
             val graphStart = dateUtil.now() - T.hours(WEAR_GRAPH_HOURS).msecs()
             val recent = bucketedData.filter { it.timestamp >= graphStart }
-            EventData.GraphData(ArrayList(recent.map { buildSingleBg(it, glucoseStatus, units, lowLine, highLine, slopeArrow) }))
+            EventData.GraphData(ArrayList(recent.map { buildGraphPoint(it, lowLine, highLine) }))
         }
+
+    /**
+     * One point of the BG graph of the watch: the time, the value, its level and the two lines.
+     *
+     * The texts (BG, unit, arrow, deltas) and the two delta numbers stay at their defaults, and the JSON of the
+     * message then does not have them. The watch reads them only from the single BG of [getSingleBG]. Before,
+     * each of the 72 points had the texts of the newest reading, which was two thirds of the graph message.
+     * The prediction points of `sendTreatments` have no texts either.
+     */
+    private fun buildGraphPoint(glucoseValue: InMemoryGlucoseValue, lowLine: Double, highLine: Double): EventData.SingleBg =
+        EventData.SingleBg(
+            dataset = 0,
+            timeStamp = glucoseValue.timestamp,
+            sgvLevel = sgvLevel(glucoseValue.recalculated, lowLine, highLine),
+            sgv = glucoseValue.recalculated,
+            high = highLine,
+            low = lowLine
+        )
 
     // The entries used to carry the send time. Nothing on the watch reads it, but the watch only
     // writes a list and refreshes its tile when the serialized list differs from the stored one - and
@@ -1416,6 +1546,9 @@ class DataHandlerMobile(
      * follow-up can start, and the Loop Status card. [active] comes from the caller so this agrees
      * with `scenes.activeFlow`, which is wider than "running": an expired scene whose banner is
      * still up can be ended too, and then carries its name but no follow-up.
+     *
+     * The card goes with it: the values a change from the watch starts from. It is the card of the scenes sheet,
+     * from the same [SceneCardSource]. With no scene running it is the card of the Ongoing scene.
      */
     suspend fun sendActiveSceneState(active: Boolean) {
         val state = if (active) activeSceneSync.getActiveState() else null
@@ -1424,10 +1557,21 @@ class DataHandlerMobile(
                 active = active,
                 sceneName = state?.scene?.name,
                 endTime = state?.endsAt,
-                chainTargetName = state?.let { chainTargetOf(it) }?.name
+                chainTargetName = state?.let { chainTargetOf(it) }?.name,
+                card = sceneCardSource.card()?.toWear()
             )
         )
     }
+
+    private fun SceneCardState.toWear(): EventData.ActiveSceneState.SceneCard =
+        EventData.ActiveSceneState.SceneCard(
+            ongoing = ongoing,
+            endsAt = base.endsAt,
+            percentage = base.percentage,
+            targetMgdl = base.targetMgdl,
+            smb = base.smb,
+            startTargetMgdl = startTargetMgdl
+        )
 
     /**
      * The profile in force for Loop Status, or null when none is set.
@@ -1437,11 +1581,19 @@ class DataHandlerMobile(
      * switch is in force one millisecond after that, the same rule the phone's profile management
      * uses. A switch the active scene made is marked, so the watch can show the scene's icon beside it.
      *
+     * A requested switch that the pump does not have yet gives none of these: the profile in force is
+     * still the one from before it.
+     *
      * internal so DataHandlerMobileProfileInfoTest can drive it without the whole status builder.
      */
     internal suspend fun profileInfo(now: Long, sceneRecords: ActiveSceneState.ScopedRecords?): ProfileInfo? {
         val switch = persistenceLayer.getEffectiveProfileSwitchActiveAt(now) ?: return null
-        val requested = persistenceLayer.getProfileSwitchActiveAt(now)
+        // The effective switch is written when the pump has the requested one, so it is the later of the two.
+        // While the pump still works on a new request, the effective switch is the one from before it. The end,
+        // the profile that returns and the scene mark of that request are then not those of the profile that runs:
+        // the watch showed the old name with the time of the new switch for some seconds. The rule is the one of
+        // profileSwitchWaitsForPump.
+        val requested = persistenceLayer.getProfileSwitchActiveAt(now)?.takeIf { switch.timestamp >= it.timestamp }
         val end = requested?.takeIf { it.duration > 0 }?.end
         // The scene's profile switch id is a local id on both sides: the client resolves it by
         // Nightscout id. The link stored on the effective switch is not: a client gets the master's
@@ -1461,8 +1613,17 @@ class DataHandlerMobile(
     /** The active scene for Loop Status, or null; same source and same follow-up rule as [sendActiveSceneState] */
     private suspend fun activeSceneInfo(): ActiveSceneInfo? =
         activeSceneSync.getActiveState()?.takeIf { scenes.hasSceneToStop() }?.let { state ->
-            ActiveSceneInfo(name = state.scene.name, endTime = state.endsAt, chainTargetName = chainTargetOf(state)?.name)
+            ActiveSceneInfo(name = state.scene.name, endTime = state.endsAt, chainTargetName = chainTargetOf(state)?.name, smb = sceneSmbChange())
         }
+
+    /**
+     * SMB as the running scene sets it, when that is not what the user's own SMB setting says. Null when no scene
+     * runs, when the scene does not set SMB, and when it sets what the setting already says: Loop Status on the
+     * watch then has no SMB row. The scene's word comes from [SmbSwitch], the one answer to "is SMB switched on".
+     */
+    // internal (not private) so DataHandlerMobileSceneTest can drive it without the rest of the loop status.
+    internal fun sceneSmbChange(): Boolean? =
+        smbSwitch.inForce().takeIf { it.sceneName != null && it.isOn != preferences.get(BooleanKey.ApsUseSmb) }?.isOn
 
     private suspend fun sendTreatments() {
         val now = System.currentTimeMillis()
@@ -1808,7 +1969,12 @@ class DataHandlerMobile(
         return deltaStringDetailed
     }
 
-    private fun getSingleBG(glucoseValue: InMemoryGlucoseValue): EventData.SingleBg {
+    /** 1 for a value above the high line, -1 for one below the low line, else 0. All in mg/dL. */
+    private fun sgvLevel(mgdl: Double, lowLine: Double, highLine: Double): Long =
+        if (mgdl > highLine) 1L else if (mgdl < lowLine) -1L else 0L
+
+    // internal, not private, so the test can drive it without the rest of resendData.
+    internal fun getSingleBG(glucoseValue: InMemoryGlucoseValue): EventData.SingleBg {
         val glucoseStatus = glucoseStatusProvider.getGlucoseStatusData(true)
         val units = profileFunction.getUnits()
         val lowLine = profileUtil.convertToMgdl(preferences.get(UnitDoubleKey.OverviewLowMark), units)
@@ -1828,14 +1994,16 @@ class DataHandlerMobile(
         EventData.SingleBg(
             dataset = 0,
             timeStamp = glucoseValue.timestamp,
-            sgvString = profileUtil.stringInCurrentUnitsDetect(glucoseValue.recalculated),
+            // `recalculated` is always in mg/dL. A function that finds the unit from the size of the value took a
+            // calibrated reading below 36 mg/dL as mmol/L, and the watch showed 30 mg/dL as 540.
+            sgvString = profileUtil.fromMgdlToStringInUnits(glucoseValue.recalculated, units),
             glucoseUnits = units.asText,
             slopeArrow = slopeArrow,
             delta = glucoseStatus?.let { deltaString(it.delta, it.delta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
             deltaDetailed = glucoseStatus?.let { deltaStringDetailed(it.delta, it.delta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
             avgDelta = glucoseStatus?.let { deltaString(it.shortAvgDelta, it.shortAvgDelta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
             avgDeltaDetailed = glucoseStatus?.let { deltaStringDetailed(it.shortAvgDelta, it.shortAvgDelta * Constants.MGDL_TO_MMOLL, units) } ?: "--",
-            sgvLevel = if (glucoseValue.recalculated > highLine) 1L else if (glucoseValue.recalculated < lowLine) -1L else 0L,
+            sgvLevel = sgvLevel(glucoseValue.recalculated, lowLine, highLine),
             sgv = glucoseValue.recalculated,
             high = highLine,
             low = lowLine,
@@ -2071,6 +2239,56 @@ class DataHandlerMobile(
  */
 internal fun RM.endTimeForWatch(): Long? =
     if (isTemporary() && duration < T.days(30).msecs()) timestamp + duration else null
+
+/**
+ * Rate of a temp basal in U/h for the Loop Status screen of the watch, or null when it is not known.
+ * A percent temp basal holds the percentage in `rate` (150 for 150 %), and only the profile can turn
+ * that into U/h. A master whose pump uses percent temp basals uploads the percentage, so a client
+ * stores a percentage too.
+ */
+internal fun TB.absoluteRateForWatch(time: Long, profile: Profile?): Double? = when {
+    isAbsolute      -> rate
+    profile != null -> convertedToAbsolute(time, profile)
+    else            -> null
+}
+
+/**
+ * How many percent of the base basal rate a rate is, or null when the base rate is not known.
+ * Rounded and not cut, as on the phone: 1.25 U/h of 0.30 U/h is 417 % there, and was 416 % on the watch.
+ */
+internal fun percentOfBasalForWatch(rate: Double, baseBasal: Double): Int? =
+    if (baseBasal > 0) (rate / baseBasal * 100).roundToInt() else null
+
+/**
+ * The rate, the duration in minutes and the percentage that the Loop Status screen of the watch shows when
+ * the loop asked for a temp basal. The screen shows what runs now, as the insulin now field that opens it:
+ * - A temp basal runs: that one, with its own duration and percentage. The pump can round the rate that the
+ *   loop asked for (0.68 U/h became 0.65 U/h), and the user can set another temp basal by hand.
+ * - None runs and the loop gives insulin by itself: the request. The pump has it soon, or the request is
+ *   to go back to the profile basal.
+ * - None runs and the loop only suggests (open loop) or is paused: the profile basal, 100 %. The suggestion
+ *   stays in the reason text.
+ *
+ * @param runningRate the rate in U/h of the temp basal that runs now, null with none
+ * @param runningDuration the full duration of that temp basal
+ * @param requestedPercent the percentage of the request when the loop works in percent, else null
+ * @param loopGivesInsulin true in closed loop and low glucose suspend
+ * @param basal the profile basal now, 0 when it is not known
+ */
+internal fun tempBasalForWatch(
+    runningRate: Double?,
+    runningDuration: Int?,
+    requestedRate: Double,
+    requestedDuration: Int,
+    requestedPercent: Int?,
+    loopGivesInsulin: Boolean,
+    basal: Double
+): Triple<Double?, Int?, Int?> = when {
+    runningRate != null -> Triple(runningRate, runningDuration, percentOfBasalForWatch(runningRate, basal))
+    loopGivesInsulin    -> Triple(requestedRate, requestedDuration, requestedPercent ?: percentOfBasalForWatch(requestedRate, basal))
+    basal > 0           -> Triple(basal, null, 100)
+    else                -> Triple(null, null, null)
+}
 
 /**
  * The most the pump can measure, as the range of the watch's reservoir bar, or -1 when it is not known

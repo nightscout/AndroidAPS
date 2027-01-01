@@ -174,7 +174,6 @@ fun EopatchOverviewScreen(
 
     PumpOverviewScreen(
         state = patchedState,
-        // Fully qualified: the module's own R is imported, and both are named R.
-        customContent = { PumpPicture(painterResource(id = app.aaps.core.ui.R.drawable.ic_eopatch2_128)) }
+        customContent = { PumpPicture(painterResource(id = R.drawable.ic_eopatch2_128)) }
     )
 }

@@ -2,17 +2,18 @@ package app.aaps.pump.equil
 
 import androidx.annotation.VisibleForTesting
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.SystemTimeZone
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.plugin.PluginDescription
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.protection.ProtectionCheck
@@ -37,13 +38,15 @@ import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.ui.compose.icons.IcPluginEquil
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.equil.alerts.EquilAlerts
 import app.aaps.pump.equil.compose.EquilComposeContent
+import app.aaps.pump.equil.compose.IcPluginEquil
 import app.aaps.pump.equil.data.BolusProfile
 import app.aaps.pump.equil.data.RunMode
+import app.aaps.pump.equil.database.EquilHistoryPumpDao
+import app.aaps.pump.equil.database.EquilHistoryRecordDao
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BluetoothConnectionState
@@ -101,7 +104,9 @@ class EquilPumpPlugin(
     notificationManager: NotificationManager,
     private val protectionCheck: ProtectionCheck,
     private val bleReadyCheck: BleReadyCheck,
-    private val equilAlerts: EquilAlerts
+    private val equilAlerts: EquilAlerts,
+    private val equilHistoryRecordDao: EquilHistoryRecordDao,
+    private val equilHistoryPumpDao: EquilHistoryPumpDao
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -118,14 +123,16 @@ class EquilPumpPlugin(
         .description(EquilStrings.equil_pump_description),
     ownPreferences = EquilBooleanKey.entries + EquilIntPreferenceKey.entries + EquilStringKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
-), Pump, PatchPump {
+), Pump, PatchPump, OwnDatabasePlugin {
+
+    override val logSources: List<LogSource> = listOf(EquilLogSource)
 
     internal val pendingPatchChange = PendingPatchChange()
 
     override fun requestPatchChange() = pendingPatchChange.request()
 
     override val pumpDescription: PumpDescription
-    private val pumpType = PumpType.EQUIL
+    private val pumpType = EquilPumpModel
     private val bolusProfile: BolusProfile = BolusProfile()
 
     private var scope: CoroutineScope? = null
@@ -282,7 +289,7 @@ class EquilPumpPlugin(
         return pumpEnactResultProvider().enacted(false).success(false).comment(rh.gs(EquilStrings.equil_pump_not_run))
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         return if (!equilManager.isActivationCompleted()) {
             // When no Pod is active, return true here in order to prevent AAPS from setting a profile
             // When we activate a new Pod, we just use ProfileFunction to set the currently active profile
@@ -399,8 +406,7 @@ class EquilPumpPlugin(
         return pumpEnactResult
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.Equil
-    override fun model(): PumpType = PumpType.EQUIL
+    override fun model(): PumpModel = EquilPumpModel
     override fun serialNumber(): String = equilManager.equilState?.serialNumber ?: ""
 
     override fun executeCustomCommand(customCommand: CustomCommand): PumpEnactResult? {
@@ -536,6 +542,12 @@ class EquilPumpPlugin(
         /** The local wall clock time of [millis] in [zone], from midnight. */
         fun timeOfDay(millis: Long, zone: TimeZone = SystemTimeZone.current()): Duration =
             Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).time.toMillisecondOfDay().milliseconds
+    }
+
+    /** Room on iOS has no clearAllTables of the database. */
+    override suspend fun clearAllTables() {
+        equilHistoryRecordDao.deleteAll()
+        equilHistoryPumpDao.deleteAll()
     }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(

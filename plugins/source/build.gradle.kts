@@ -36,6 +36,7 @@ kotlin {
                 api(libs.jetbrains.compose.foundation)
                 api(libs.jetbrains.compose.ui)
                 api(libs.jetbrains.compose.material3)
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
                 api(libs.jetbrains.lifecycle.viewmodel.compose)
                 api(libs.jetbrains.lifecycle.runtime.compose)
             }

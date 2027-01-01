@@ -164,7 +164,8 @@ class FakeKeyValueStore : KeyValueStore {
     override fun incInt(key: String) { values[key] = (values[key] as? Int ?: 0) + 1 }
     override fun incLong(key: String) { values[key] = (values[key] as? Long ?: 0L) + 1L }
 
-    override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) {
+    override suspend fun editAndSave(block: KeyValueStore.Editor.() -> Unit) = edit(block)
+    override fun edit(block: KeyValueStore.Editor.() -> Unit) {
         object : KeyValueStore.Editor {
             override fun clear() = values.clear()
             override fun remove(key: String) { values.remove(key) }

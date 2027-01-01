@@ -40,7 +40,8 @@ internal class MapKeyValueStore : KeyValueStore {
         }
     }
 
-    @Synchronized override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) = editor.block()
+    @Synchronized override fun edit(block: KeyValueStore.Editor.() -> Unit) = editor.block()
+    override suspend fun editAndSave(block: KeyValueStore.Editor.() -> Unit) = edit(block)
     @Synchronized override fun getAll(): Map<String, *> = values.toMap()
     @Synchronized override fun clear() = values.clear()
     @Synchronized override fun contains(key: String): Boolean = key in values

@@ -1,10 +1,10 @@
 package app.aaps.pump.equil.database
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.TypeConverters
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.ColumnTypeConverters
 
 const val TABLE_EQUIL_HISTORY_PUMP = "equilHistoryPump"
 const val TABLE_EQUIL_HISTORY_RECORD = "equilHistoryRecord"
@@ -20,7 +20,7 @@ const val TABLE_EQUIL_HISTORY_RECORD = "equilHistoryRecord"
     exportSchema = true,
     version = EquilHistoryDatabase.VERSION
 )
-@TypeConverters(Converters::class)
+@ColumnTypeConverters(Converters::class)
 @ConstructedBy(EquilHistoryDatabaseConstructor::class)
 abstract class EquilHistoryDatabase : RoomDatabase() {
 

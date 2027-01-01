@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.dana.DanaPump
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
 import app.aaps.pump.dana.keys.DanaStringComposedKey
@@ -18,6 +19,7 @@ import app.aaps.pump.dana.keys.DanaStringNonKey
 import app.aaps.pump.danars.services.DanaRSService
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -56,14 +58,14 @@ class DanaRSPluginTest : DanaRSTestBase() {
 
         danaRSPlugin.changePump()
 
-        verify(pumpSync, timeout(TIMEOUT_MS)).connectNewPump(true)
+        verifyBlocking(pumpSync, timeout(TIMEOUT_MS)) { connectNewPump(true) }
     }
 
     /** No pump before and none now, as at a start with no pump paired: nothing to end. */
     @Test
     fun changePumpWithNoPumpBeforeEndsNothing() {
         danaRSPlugin.changePump()
-        verify(pumpSync, after(TIMEOUT_MS).never()).connectNewPump(any())
+        verifyBlocking(pumpSync, after(TIMEOUT_MS).never()) { connectNewPump(any()) }
     }
 
     /**
@@ -95,7 +97,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
 
     @Test
     fun basalRateShouldBeLimited() {
-        danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { danaRSPlugin.setPluginEnabledDirectly(PluginType.PUMP, true) }
         danaPump.maxBasal = 0.8
         // cU-domain limit (PumpPluginConstraints); reasons are logged, not surfaced.
         val result = danaRSPlugin.applyBasalConstraints(PumpRate(Double.MAX_VALUE))
@@ -320,7 +322,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
     }
 
     @Test
-    fun profileIsTriviallySetWhileUninitialized() {
+    fun profileIsTriviallySetWhileUninitialized() = runTest {
         // Unconfigured pump → isInitialized() false → nothing to compare against, so "already set".
         assertThat(danaRSPlugin.isThisProfileSet(mock())).isTrue()
     }
@@ -450,7 +452,7 @@ class DanaRSPluginTest : DanaRSTestBase() {
     }
 
     @Test
-    fun clearAllTablesEmptiesTheHistory() {
+    fun clearAllTablesEmptiesTheHistory() = runTest {
         danaRSPlugin.clearAllTables()
         verifyBlocking(danaHistoryRecordDao) { deleteAll() }
     }

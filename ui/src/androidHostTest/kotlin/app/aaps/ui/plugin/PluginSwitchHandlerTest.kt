@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 /**
@@ -39,7 +39,7 @@ internal class PluginSwitchHandlerTest {
         sut.toggle(plugin, PluginType.SYNC, true)
         advanceUntilIdle()
 
-        verify(configBuilder).requestPluginSwitch(plugin, true, PluginType.SYNC)
+        verifyBlocking(configBuilder) { requestPluginSwitch(plugin, true, PluginType.SYNC) }
         assertThat(switched).isEqualTo(1)
         assertThat(sut.dialogs.value.pluginSwitchConfirmation).isNull()
     }
@@ -62,12 +62,12 @@ internal class PluginSwitchHandlerTest {
 
         assertThat(sut.dialogs.value.pluginSwitchConfirmation?.fromName).isEqualTo("Old")
         assertThat(sut.dialogs.value.pluginSwitchConfirmation?.toName).isEqualTo("New")
-        verify(configBuilder, never()).requestPluginSwitch(target, true, PluginType.APS)
+        verifyBlocking(configBuilder, never()) { requestPluginSwitch(target, true, PluginType.APS) }
 
         sut.confirmSwitch()
         advanceUntilIdle()
 
-        verify(configBuilder).requestPluginSwitch(target, true, PluginType.APS)
+        verifyBlocking(configBuilder) { requestPluginSwitch(target, true, PluginType.APS) }
         assertThat(sut.dialogs.value.pluginSwitchConfirmation).isNull()
         assertThat(switched).isEqualTo(1)
     }
@@ -86,12 +86,12 @@ internal class PluginSwitchHandlerTest {
         advanceUntilIdle()
 
         assertThat(sut.dialogs.value.hardwarePumpConfirmation?.message).isEqualTo("Allow hardware pump?")
-        verify(configBuilder, never()).confirmPumpPluginSwitch(pump, true, PluginType.PUMP)
+        verifyBlocking(configBuilder, never()) { confirmPumpPluginSwitch(pump, true, PluginType.PUMP) }
 
         sut.confirmHardwarePump()
         advanceUntilIdle()
 
-        verify(configBuilder).confirmPumpPluginSwitch(pump, true, PluginType.PUMP)
+        verifyBlocking(configBuilder) { confirmPumpPluginSwitch(pump, true, PluginType.PUMP) }
         assertThat(sut.dialogs.value.hardwarePumpConfirmation).isNull()
         assertThat(switched).isEqualTo(1)
     }
@@ -114,7 +114,7 @@ internal class PluginSwitchHandlerTest {
 
         advanceUntilIdle()
 
-        verify(configBuilder, times(1)).requestPluginSwitch(target, true, PluginType.APS)
+        verifyBlocking(configBuilder, times(1)) { requestPluginSwitch(target, true, PluginType.APS) }
     }
 
     @Test
@@ -130,7 +130,7 @@ internal class PluginSwitchHandlerTest {
         sut.toggle(second, PluginType.SYNC, true) // ignored while busy
         advanceUntilIdle()
 
-        verify(configBuilder).requestPluginSwitch(first, true, PluginType.SYNC)
-        verify(configBuilder, never()).requestPluginSwitch(second, true, PluginType.SYNC)
+        verifyBlocking(configBuilder) { requestPluginSwitch(first, true, PluginType.SYNC) }
+        verifyBlocking(configBuilder, never()) { requestPluginSwitch(second, true, PluginType.SYNC) }
     }
 }

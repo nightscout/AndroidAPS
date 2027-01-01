@@ -3,8 +3,11 @@ package app.aaps.keys
 import app.aaps.core.keys.interfaces.ComposedKey
 import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.di.metro.AppRootGraph
+import app.aaps.driverRecords
+import app.aaps.recordOf
 import app.aaps.shared.tests.aapsClassesOnClasspath
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
 import java.io.File
 
@@ -24,20 +27,25 @@ import java.io.File
  * A default is not the problem; an INVISIBLE default is. So the classification is written down here,
  * a new key lands in a reviewable diff, and flipping one cannot pass CI in silence.
  *
+ * ## Where the record is
+ *
+ * The keys of a pump or CGM driver are in `prefs-schema.txt` in the folder of its module, so a new driver
+ * changes nothing in `:app`. All other keys are in `app/src/testFull/resources/prefs-schema.txt`. There is
+ * still one test for all of them, because only `:app` sees every key.
+ *
  * ## How it works, and what to do when it fails
  *
- * Like Room's exported schema. A local run **rewrites** the snapshot and fails, so the change shows
- * up in `git status` and gets committed with the key that caused it. CI only compares. If this test
+ * Like Room's exported schema. A local run **rewrites** the files that differ and fails, so the change
+ * shows up in `git status` and gets committed with the key that caused it. CI only compares. If this test
  * fails on your machine: read the diff, satisfy yourself the change is what you meant - especially
- * any line whose `exportable` flipped to `true` - then commit the file.
+ * any line whose `exportable` flipped to `true` - then commit the files.
+ *
+ * A driver that leaves the build leaves its file behind. The test names that file and does not delete it.
  *
  * ## What it deliberately does NOT do yet
  *
- * 3.3 asks for one snapshot per module, migration-step cross-checks and tombstones. Those belong
- * with 4.2 steps 2 and 4, and they need `kind`, which does not exist. This is the part that unblocks
- * step 2 on its own. One global snapshot also sidesteps 8.D's fourth finding by construction: there
- * is no per-module file left behind when a module leaves the build - its keys simply stop being
- * scanned, which shows up here as a removal to confirm.
+ * 3.3 asks for migration-step cross-checks and tombstones. Those belong with 4.2 steps 2 and 4, and they
+ * need `kind`, which does not exist. This is the part that unblocks step 2 on its own.
  *
  * When `kind` lands, add it as a third column. The mechanism is the same.
  */
@@ -69,23 +77,31 @@ class PreferenceKeySnapshotTest {
         val keys = allKeys()
         check(keys.size > 200) { "Found only ${keys.size} keys - the classpath scan broke, and an empty scan would rewrite the snapshot to nothing" }
 
-        val rendered = render(keys) + "\n"
-        val snapshot = File(repoRoot(), "app/src/testFull/resources/prefs-schema.txt")
+        val rewritten = keys.groupBy { snapshotOf(it) }.filter { (snapshot, itsKeys) ->
+            val rendered = render(itsKeys) + "\n"
+            // Compared with the line endings normalised. Git checks this file out with CRLF on Windows
+            // while the text built above always uses LF, so a byte comparison fails after every checkout,
+            // rewrites the file, and fails again after the next one - committing the rewrite does not
+            // help, because git re-normalises it on the way back out. Only the content is the record.
+            val onDisk = snapshot.takeIf { it.exists() }?.readText()?.replace("\r\n", "\n")
+            (onDisk != rendered).also { if (it) snapshot.writeText(rendered) }
+        }.keys
 
-        // Compared with the line endings normalised. Git checks this file out with CRLF on Windows
-        // while the text built above always uses LF, so a byte comparison fails after every checkout,
-        // rewrites the file, and fails again after the next one - committing the rewrite does not
-        // help, because git re-normalises it on the way back out. Only the content is the record.
-        val onDisk = snapshot.takeIf { it.exists() }?.readText()?.replace("\r\n", "\n")
-
-        if (onDisk != rendered) {
-            snapshot.parentFile?.mkdirs()
-            snapshot.writeText(rendered)
-            // Fail on purpose: a rewritten snapshot that passed would be committed by accident, or
-            // not committed at all, and CI would then be comparing against a file nobody read.
-            assertThat("snapshot rewritten at ${snapshot.path} - read the diff and commit it").isEmpty()
-        }
+        // Fail on purpose: a rewritten snapshot that passed would be committed by accident, or
+        // not committed at all, and CI would then be comparing against a file nobody read.
+        assertWithMessage("snapshots rewritten - read the diff and commit them").that(rewritten).isEmpty()
     }
+
+    @Test
+    fun `every driver snapshot belongs to a driver with settings`() {
+        val inUse = allKeys().map { snapshotOf(it) }.toSet()
+        val left = driverRecords(SNAPSHOT_NAME).filter { it !in inUse }
+
+        assertWithMessage("no module in the build has settings for these files - delete them").that(left).isEmpty()
+    }
+
+    /** The file that records [key]: in the module of its driver, or the one of `:app` for every other module. */
+    private fun snapshotOf(key: NonPreferenceKey): File = recordOf(key::class.java, SNAPSHOT_NAME)
 
     /**
      * The stored key is the only thing connecting a user's saved value to the code that reads it, so
@@ -101,9 +117,8 @@ class PreferenceKeySnapshotTest {
         assertThat(duplicates).isEmpty()
     }
 
-    private fun repoRoot(): File {
-        var dir: File? = File(System.getProperty("user.dir")!!)
-        while (dir != null && !File(dir, "settings.gradle").exists() && !File(dir, "settings.gradle.kts").exists()) dir = dir.parentFile
-        return checkNotNull(dir) { "Could not find the repository root above ${System.getProperty("user.dir")}" }
+    private companion object {
+
+        const val SNAPSHOT_NAME = "prefs-schema.txt"
     }
 }

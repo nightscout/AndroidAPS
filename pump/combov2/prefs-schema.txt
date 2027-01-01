@@ -1,0 +1,17 @@
+combov2-authenticated-connection|ComboBooleanNonKey|true
+combov2-bt-address-key|ComboStringNonKey|true
+combov2-cp-cipher-key|ComboStringNonKey|true
+combov2-key-response-address-key|ComboIntNonKey|true
+combov2-nonce-key|ComboStringNonKey|true
+combov2-pc-cipher-key|ComboStringNonKey|true
+combov2-pump-id-key|ComboStringNonKey|true
+combov2-tbr-duration|ComboIntNonKey|true
+combov2-tbr-percentage|ComboIntNonKey|true
+combov2-tbr-timestamp|ComboLongNonKey|true
+combov2-tbr-type|ComboStringNonKey|true
+combov2-utc-offset|ComboIntNonKey|true
+combov2_automatic_battery_entry|ComboBooleanKey|true
+combov2_automatic_reservoir_entry|ComboBooleanKey|true
+combov2_bt_discovery_duration|ComboIntKey|true
+combov2_verbose_logging|ComboBooleanKey|true
+combov2_wrong_basal_profile_since|ComboLongNonKey|false

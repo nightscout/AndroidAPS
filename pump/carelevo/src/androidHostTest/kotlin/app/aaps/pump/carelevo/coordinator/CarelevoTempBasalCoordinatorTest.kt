@@ -1,11 +1,11 @@
 package app.aaps.pump.carelevo.coordinator
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
 import app.aaps.pump.carelevo.ble.commands.InfusionInfoResponse
 import app.aaps.pump.carelevo.ble.commands.SimpleResultResponse
@@ -433,7 +433,7 @@ internal class CarelevoTempBasalCoordinatorTest {
     private fun aapsHasTempBasal(type: PumpSync.TemporaryBasalType = PumpSync.TemporaryBasalType.NORMAL) {
         val tempBasal = PumpSync.PumpState.TemporaryBasal(
             timestamp = 1_699_999_000_000L, duration = 30 * 60_000L, rate = 1.0, isAbsolute = true, type = type,
-            id = 1L, pumpId = 1_699_999_000_000L, pumpType = PumpType.CAREMEDI_CARELEVO, pumpSerial = serial
+            id = 1L, pumpId = 1_699_999_000_000L, pumpType = CarelevoPumpModel.id, pumpSerial = serial
         )
         whenever { pumpSync.expectedPumpState() }
             .thenReturn(PumpSync.PumpState(temporaryBasal = tempBasal, extendedBolus = null, bolus = null, profile = null, serialNumber = serial))
@@ -446,7 +446,7 @@ internal class CarelevoTempBasalCoordinatorTest {
 
         sut.endTempBasalThePatchDoesNotRun(infusionInfo(modeRaw = BASAL_MODE), serial)
 
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(eq(1_700_000_000_000L), eq(1_700_000_000_000L), eq(PumpType.CAREMEDI_CARELEVO), eq(serial), eq(false))
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(eq(1_700_000_000_000L), eq(1_700_000_000_000L), eq(CarelevoPumpModel), eq(serial), eq(false))
         verify(cancelTempBasalInfusionUseCase).persistTempBasalCancelled()
     }
 

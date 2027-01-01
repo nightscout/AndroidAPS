@@ -49,16 +49,23 @@ class SmallestDoubleString(inputString: String, withUnits: Units = Units.SKIP) {
         }
         if (fractional.isNotEmpty()) {
             val remainingForFraction = maxSize - currentLen() + fractional.length
-            var formatCandidate = "#"
+            // "0" and not "#" for the digit before the separator: with "#" Android writes a number below 1 as
+            // "0.9" and a JVM writes it as ".9". The zero is always there now, and the lines below remove it.
+            var formatCandidate = "0"
             if (remainingForFraction >= 1) {
-                formatCandidate = "#." + "#######".take(remainingForFraction)
+                formatCandidate = "0." + "#######".take(remainingForFraction)
             }
             val df = DecimalFormat(formatCandidate)
             df.roundingMode = RoundingMode.HALF_UP
             val decimalSup = decimal.ifEmpty { "0" }
-            val result = sign + df.format("$decimalSup.$fractional".toDouble()).replace(",", originalSeparator).replace(".", originalSeparator) +
-                if (withUnits == Units.USE) units else ""
-            return if (decimal.isNotEmpty()) result else result.substring(1)
+            val rounded = df.format("$decimalSup.$fractional".toDouble()).replace(",", originalSeparator).replace(".", originalSeparator)
+            // A number below 1 has no zero before the separator (.9). Only that zero goes. The first character of
+            // the text with its sign went before, so -0.87 was shown as 0.9, and a number that was rounded to 1
+            // or to 0 was shown as an empty text.
+            val number = if (decimal.isEmpty() && rounded.length > 1 && rounded.startsWith("0")) rounded.substring(1) else rounded
+            // A number that is rounded to zero has no sign
+            val shownSign = if (rounded == "0") "" else sign
+            return shownSign + number + if (withUnits == Units.USE) units else ""
         }
         return toString()
     }

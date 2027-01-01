@@ -120,7 +120,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
      * loop, and runTest drains the shared scheduler when it finishes - with the loop still alive that
      * drain moves virtual time forward for ever, and a failing test hangs instead of failing.
      */
-    private fun TestScope.withStartedRuntime(block: TestScope.() -> Unit) {
+    private suspend fun TestScope.withStartedRuntime(block: suspend TestScope.() -> Unit) {
         val sutScope = CoroutineScope(StandardTestDispatcher(testScheduler))
         try {
             runtime.start(sutScope)
@@ -134,7 +134,7 @@ class AutomationRuntimeProcessingTest : TestBaseWithProfile() {
     }
 
     /** An action whose runs are counted, and which stays inside until [release] completes, if given. */
-    private fun countingAction(name: String, release: CompletableDeferred<Unit>? = null, onRun: () -> Unit): Action {
+    private suspend fun countingAction(name: String, release: CompletableDeferred<Unit>? = null, onRun: () -> Unit): Action {
         val result = mock<PumpEnactResult>()
         whenever(result.comment).thenReturn("")
         val action = mock<Action>()

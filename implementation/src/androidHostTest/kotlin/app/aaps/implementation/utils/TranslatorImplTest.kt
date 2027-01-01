@@ -4,6 +4,7 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.DriverLogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.shared.tests.generatedTextResolver
@@ -66,6 +67,7 @@ internal class TranslatorImplTest {
     fun `every Source translates to a non-empty string`() {
         // Mapped sources return their text; unmapped ones fall through to source.name (also non-empty).
         Sources.entries.forEach { assertThat(sut.translate(it)).isNotEmpty() }
+        assertThat(sut.translate(DriverLogSource("Carelevo"))).isEqualTo("Carelevo")
     }
 
     @Test

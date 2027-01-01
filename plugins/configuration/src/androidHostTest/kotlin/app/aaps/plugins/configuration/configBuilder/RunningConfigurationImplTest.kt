@@ -2,9 +2,12 @@ package app.aaps.plugins.configuration.configBuilder
 
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.configuration.Config
@@ -44,6 +47,9 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.nssdk.localmodel.configuration.NSActiveScene
 import app.aaps.core.nssdk.localmodel.configuration.NSEatReminder
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
+import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.TestTubedPump
+import app.aaps.shared.tests.testPumpModels
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +58,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -72,6 +79,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 /**
@@ -107,7 +115,7 @@ internal class RunningConfigurationImplTest {
         sut = RunningConfigurationImpl(
             activePlugin, activeSceneSync,
             preferences, aapsLogger, config, pumpSync, notificationManager, nsClientRepository, constraintsChecker, eatReminder, dateUtil,
-            rxBus, nsClientSource
+            rxBus, nsClientSource, testPumpModels(TestTubedPump)
         )
     }
 
@@ -124,7 +132,7 @@ internal class RunningConfigurationImplTest {
         doAnswer { warnedAt = it.getArgument(1); null }.whenever(preferences).put(eq(LongNonKey.NsClientVersionWarnedAt), any<Long>())
     }
 
-    private fun receiveMasterVersion(version: String) = sut.applyCold(NSRunningConfiguration(version = version))
+    private suspend fun receiveMasterVersion(version: String) = sut.applyCold(NSRunningConfiguration(version = version))
 
     // Every argument as a matcher: the TextRef form fills its date with the current time by default
     private fun verifyVersionWarnings(count: Int) =
@@ -134,7 +142,7 @@ internal class RunningConfigurationImplTest {
 
     /** The master's doc comes many times a day; dismissed, the warning came back with the next one. */
     @Test
-    fun anotherMasterVersionWarnsOnceADay() {
+    fun anotherMasterVersionWarnsOnceADay() = runTest {
         clientOn("4.0.2-dev-a-aapsclient")
         receiveMasterVersion("4.0.1")
         receiveMasterVersion("4.0.1")
@@ -148,7 +156,7 @@ internal class RunningConfigurationImplTest {
     }
 
     @Test
-    fun theSameVersionDoesNotWarn() {
+    fun theSameVersionDoesNotWarn() = runTest {
         clientOn("4.0.2-dev-a-aapsclient")
         receiveMasterVersion("4.0.2-dev-a")
         verifyVersionWarnings(0)
@@ -156,7 +164,7 @@ internal class RunningConfigurationImplTest {
 
     /** Once the versions match, the warning goes, and a new difference is not held back by the day of the old one. */
     @Test
-    fun matchingAgainRemovesTheWarningAndTheNextDifferenceWarnsAtOnce() {
+    fun matchingAgainRemovesTheWarningAndTheNextDifferenceWarnsAtOnce() = runTest {
         clientOn("4.0.2-dev-a-aapsclient")
         receiveMasterVersion("4.0.1")
         receiveMasterVersion("4.0.2-dev-a")
@@ -169,7 +177,7 @@ internal class RunningConfigurationImplTest {
 
     /** A clock that went back must not keep the warning away for longer than a day. */
     @Test
-    fun aClockThatWentBackDoesNotSilenceTheWarning() {
+    fun aClockThatWentBackDoesNotSilenceTheWarning() = runTest {
         clientOn("4.0.2-dev-a-aapsclient")
         receiveMasterVersion("4.0.1")
         now -= T.hours(2).msecs()
@@ -195,7 +203,7 @@ internal class RunningConfigurationImplTest {
 
     /** Empty cold doc — nothing to apply, and crucially the active scene and the eat timer are left alone. */
     @Test
-    fun applyColdEmptyDoesNotTouchActiveScene() {
+    fun applyColdEmptyDoesNotTouchActiveScene() = runTest {
         sut.applyCold(NSRunningConfiguration())
         verify(activeSceneSync, never()).applyActiveScene(anyOrNull())
         verify(eatReminder, never()).applyRemote(anyOrNull())
@@ -264,6 +272,7 @@ internal class RunningConfigurationImplTest {
 
     private class SourceWithSensors(state: CgmSensorState) : BgSource {
 
+        override val logSources: List<LogSource> = emptyList()
         override val sensorState = MutableStateFlow(state)
     }
 
@@ -427,7 +436,7 @@ internal class RunningConfigurationImplTest {
      * independent; SceneRepository.scenesFlow reloads from the key.
      */
     @Test
-    fun applyColdWithSceneDefinitionsDoesNotTouchActiveScene() {
+    fun applyColdWithSceneDefinitionsDoesNotTouchActiveScene() = runTest {
         whenever(preferences.get(StringNonKey.SceneDefinitions.key)).thenReturn(StringNonKey.SceneDefinitions)
         sut.applyCold(NSRunningConfiguration(syncedPrefs = mapOf(StringNonKey.SceneDefinitions.key to "[]")))
         verify(preferences).putRemote(StringNonKey.SceneDefinitions, "[]", 0L)
@@ -452,7 +461,7 @@ internal class RunningConfigurationImplTest {
         whenever(config.VERSION_NAME).thenReturn("3.4.0")
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.isInitialized()).thenReturn(true)
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         val autosens = mock<Constraint<Boolean>>().also { whenever(it.value()).thenReturn(false) }
         whenever(constraintsChecker.isAutosensModeEnabled()).thenReturn(autosens)
 
@@ -461,7 +470,7 @@ internal class RunningConfigurationImplTest {
     }
 
     @Test
-    fun applyColdPutsWhetherAutosensIsUsedOnTheMaster() {
+    fun applyColdPutsWhetherAutosensIsUsedOnTheMaster() = runTest {
         sut.applyCold(NSRunningConfiguration(usedAutosensOnMainPhone = false))
         verify(preferences).put(eq(BooleanNonKey.AutosensUsedOnMainPhone), eq(false))
     }
@@ -482,7 +491,7 @@ internal class RunningConfigurationImplTest {
 
     /** An older master sends nothing: it has no CGM driver, so a true of an earlier doc must not stay. */
     @Test
-    fun applyColdPutsWhetherTheMasterReadsTheSensorItself() {
+    fun applyColdPutsWhetherTheMasterReadsTheSensorItself() = runTest {
         sut.applyCold(NSRunningConfiguration(readsSensorItself = true))
         verify(preferences).put(eq(BooleanNonKey.MasterReadsSensor), eq(true))
 
@@ -506,7 +515,7 @@ internal class RunningConfigurationImplTest {
 
     /** An older master sends nothing: the mode of an earlier doc must not stay. */
     @Test
-    fun applyColdPutsHowTheMasterTakesCalibrations() {
+    fun applyColdPutsHowTheMasterTakesCalibrations() = runTest {
         sut.applyCold(NSRunningConfiguration(calibrationMode = "SOURCE"))
         verify(preferences).put(eq(StringNonKey.MasterCalibrationMode), eq("SOURCE"))
 
@@ -565,7 +574,7 @@ internal class RunningConfigurationImplTest {
      * 0, no client→master echo — not a plain `put`. Guards the downlink apply path at the config layer.
      */
     @Test
-    fun applyColdSyncedPrefsAdoptsStringColdKeyViaPutRemote() {
+    fun applyColdSyncedPrefsAdoptsStringColdKeyViaPutRemote() = runTest {
         val json = """[{"id":"x","title":"from-master"}]"""
         whenever(preferences.get(StringNonKey.AutomationEvents.key)).thenReturn(StringNonKey.AutomationEvents)
         sut.applyCold(NSRunningConfiguration(syncedPrefs = mapOf(StringNonKey.AutomationEvents.key to json)))
@@ -579,7 +588,7 @@ internal class RunningConfigurationImplTest {
      * `syncedPrefs` — it is adopted on the client via `putRemote` (master-wins, version floored).
      */
     @Test
-    fun applyColdSyncedPrefsAdoptsPluginSettingDoubleViaPutRemote() {
+    fun applyColdSyncedPrefsAdoptsPluginSettingDoubleViaPutRemote() = runTest {
         assertEquals(SyncChannel.Cold, DoubleKey.AutosensMin.sync?.channel)
         assertEquals(SyncDirection.Bidirectional, DoubleKey.AutosensMin.sync?.direction)
         whenever(preferences.get(DoubleKey.AutosensMin.key)).thenReturn(DoubleKey.AutosensMin)
@@ -592,7 +601,7 @@ internal class RunningConfigurationImplTest {
      * its VirtualPump.fakeDataDetected. A `true` propagates.
      */
     @Test
-    fun applyColdMirrorsFakingTrueOntoVirtualPump() {
+    fun applyColdMirrorsFakingTrueOntoVirtualPump() = runTest {
         val pump = mock<Pump>(extraInterfaces = arrayOf(VirtualPump::class))
         whenever(activePlugin.activePumpInternal).thenReturn(pump)
         sut.applyCold(NSRunningConfiguration(isFakingTempsByExtendedBoluses = true))
@@ -601,7 +610,7 @@ internal class RunningConfigurationImplTest {
 
     /** Mirror is verbatim, not one-way: `false` propagates too (the master turning the mode off reaches the client). */
     @Test
-    fun applyColdMirrorsFakingFalseOntoVirtualPump() {
+    fun applyColdMirrorsFakingFalseOntoVirtualPump() = runTest {
         val pump = mock<Pump>(extraInterfaces = arrayOf(VirtualPump::class))
         whenever(activePlugin.activePumpInternal).thenReturn(pump)
         sut.applyCold(NSRunningConfiguration(isFakingTempsByExtendedBoluses = false))
@@ -610,7 +619,7 @@ internal class RunningConfigurationImplTest {
 
     /** Older master omits the field (null) → the client's flag is left untouched (no write). */
     @Test
-    fun applyColdNullFakingLeavesVirtualPumpUntouched() {
+    fun applyColdNullFakingLeavesVirtualPumpUntouched() = runTest {
         val pump = mock<Pump>(extraInterfaces = arrayOf(VirtualPump::class))
         whenever(activePlugin.activePumpInternal).thenReturn(pump)
         sut.applyCold(NSRunningConfiguration())
@@ -622,17 +631,71 @@ internal class RunningConfigurationImplTest {
      * it would go into a copy when the insulin is not U100, and be lost.
      */
     @Test
-    fun applyColdPutsThePumpTypeOfTheMasterIntoTheDriversOwnDescription() {
+    fun applyColdPutsThePumpTypeOfTheMasterIntoTheDriversOwnDescription() = runTest {
         val description = PumpDescription()
         val driver = mock<Pump>()
         whenever(driver.pumpDescription).thenReturn(description)
         whenever(activePlugin.activePumpInternal).thenReturn(driver)
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Generic AAPS")
 
-        sut.applyCold(NSRunningConfiguration(pump = "Accu-Chek Combo"))
+        sut.applyCold(NSRunningConfiguration(pump = TestTubedPump.description))
 
-        assertEquals(PumpType.ACCU_CHEK_COMBO, description.pumpType)
+        assertEquals(TestTubedPump, description.pumpType)
         verify(activePlugin, never()).activePump
+    }
+
+    /** A client whose virtual pump stands for [name] now, with its description. */
+    private fun clientWithPump(name: String, model: SentPumpModel? = null): PumpDescription {
+        val description = PumpDescription()
+        val driver = mock<Pump>()
+        whenever(driver.pumpDescription).thenReturn(description)
+        whenever(activePlugin.activePumpInternal).thenReturn(driver)
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn(name)
+        whenever(preferences.get(StringNonKey.MasterPumpModel)).thenReturn(model?.let { json(it).toString() }.orEmpty())
+        return description
+    }
+
+    private fun json(model: SentPumpModel): JsonObject = Json { explicitNulls = false }.encodeToJsonElement(SentPumpModel.serializer(), model).jsonObject
+
+    /** The master runs a driver that this client does not have. */
+    @Test
+    fun applyColdTakesThePumpThatTheMasterDescribes() = runTest {
+        val description = clientWithPump("Generic AAPS")
+        val newPump = SentPumpModel(PumpModelId("NEW_PUMP"), "New pump", "NewPump", TestPatchPump.limits)
+
+        sut.applyCold(NSRunningConfiguration(pump = "New pump", pumpModel = json(newPump)))
+
+        assertEquals(newPump, description.pumpType)
+        assertEquals(TestPatchPump.limits.tempBasal?.maxDuration, description.tempMaxDuration)
+        verify(preferences).put(StringNonKey.MasterPumpModel, json(newPump).toString())
+        verify(preferences).put(StringKey.VirtualPumpType, "New pump")
+        verifyBlocking(pumpSync) { connectNewPump(false) }
+    }
+
+    /** An update of the master can bring other limits for the same pump. It is no new pump. */
+    @Test
+    fun applyColdTakesChangedLimitsOfTheSamePump() = runTest {
+        val before = SentPumpModel(TestPatchPump)
+        val after = before.copy(limits = before.limits.copy(maxReservoirReading = 300))
+        val description = clientWithPump(TestPatchPump.description, before)
+
+        sut.applyCold(NSRunningConfiguration(pump = TestPatchPump.description, pumpModel = json(after)))
+
+        assertEquals(300, description.maxReservoirReading)
+        verifyBlocking(pumpSync, never()) { connectNewPump(any()) }
+    }
+
+    /** The doc comes many times a day. */
+    @Test
+    fun applyColdWithTheSamePumpChangesNothing() = runTest {
+        val model = SentPumpModel(TestPatchPump)
+        val description = clientWithPump(TestPatchPump.description, model)
+
+        sut.applyCold(NSRunningConfiguration(pump = TestPatchPump.description, pumpModel = json(model)))
+
+        assertEquals(GenericPump, description.pumpType)
+        verify(preferences, never()).put(eq(StringNonKey.MasterPumpModel), any<String>())
+        verifyBlocking(pumpSync, never()) { connectNewPump(any()) }
     }
 
     /**
@@ -654,7 +717,7 @@ internal class RunningConfigurationImplTest {
         whenever(config.VERSION_NAME).thenReturn("4.0.0")
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.isInitialized()).thenReturn(initialized)
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         val autosens = mock<Constraint<Boolean>>().also { whenever(it.value()).thenReturn(false) }
         whenever(constraintsChecker.isAutosensModeEnabled()).thenReturn(autosens)
         return pump
@@ -674,6 +737,7 @@ internal class RunningConfigurationImplTest {
         assertEquals(JsonPrimitive("4.0.0"), doc["version"])
         assertEquals(JsonPrimitive(false), doc["usedAutosensOnMainPhone"])
         assertNull(doc["pump"])
+        assertNull(doc["pumpModel"])
         assertNull(doc["isFakingTempsByExtendedBoluses"])
     }
 
@@ -684,7 +748,8 @@ internal class RunningConfigurationImplTest {
 
         val doc = sut.configuration()
 
-        assertEquals(JsonPrimitive(PumpType.GENERIC_AAPS.description), doc["pump"])
+        assertEquals(JsonPrimitive(GenericPump.description), doc["pump"])
+        assertEquals(json(SentPumpModel(GenericPump)), doc["pumpModel"])
         assertEquals(JsonPrimitive(true), doc["isFakingTempsByExtendedBoluses"])
     }
 }

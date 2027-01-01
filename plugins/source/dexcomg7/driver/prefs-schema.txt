@@ -1,0 +1,1 @@
+dexcom_g7_state_%s|G7SensorStateKey|false

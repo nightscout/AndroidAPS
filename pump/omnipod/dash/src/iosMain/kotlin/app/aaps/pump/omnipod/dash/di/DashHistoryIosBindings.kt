@@ -1,6 +1,6 @@
 package app.aaps.pump.omnipod.dash.di
 
-import androidx.room.Room
+import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.utils.applicationSupportPath

@@ -114,6 +114,7 @@ import kotlin.native.setUnhandledExceptionHook
 import kotlin.native.terminateWithUnhandledException
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
@@ -359,7 +360,8 @@ private fun startApp(nsSocketFactory: NsSocketFactory, crashReporter: CrashRepor
         name = UIApplicationDidEnterBackgroundNotification,
         `object` = null,
         queue = NSOperationQueue.mainQueue,
-        usingBlock = { store.flush() }
+        // Blocking on purpose: iOS can suspend the app as soon as this returns.
+        usingBlock = { runBlocking { store.flush() } }
     )
 
     // The other half of the same problem. iOS suspends the process, and the websocket comes back

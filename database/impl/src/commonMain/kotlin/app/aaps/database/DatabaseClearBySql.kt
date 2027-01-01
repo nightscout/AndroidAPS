@@ -1,7 +1,7 @@
 package app.aaps.database
 
-import androidx.room.Transactor.SQLiteTransactionType
-import androidx.room.useWriterConnection
+import androidx.room3.Transactor.SQLiteTransactionType
+import androidx.room3.useWriterConnection
 
 /**
  * Empties every user table with plain SQL, for the targets where Room has no `clearAllTables`.

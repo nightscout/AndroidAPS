@@ -15,6 +15,7 @@ import app.aaps.plugins.aps.autotune.data.ATProfile
 import app.aaps.plugins.aps.autotune.data.PreppedGlucose
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -70,7 +71,7 @@ class AutotuneFSTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `a run writes these files and zips them`() {
+    fun `a run writes these files and zips them`() = runTest {
         inZone("Pacific/Kiritimati") {
             // 2022-05-21 11:30 UTC is 2022-05-22 01:30 in Kiritimati.
             val start = Instant.parse("2022-05-21T11:30:00Z").toEpochMilliseconds()

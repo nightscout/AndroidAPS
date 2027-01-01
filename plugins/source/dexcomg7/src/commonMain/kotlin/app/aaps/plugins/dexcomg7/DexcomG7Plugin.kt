@@ -5,7 +5,8 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.ValueWithUnit
 import app.aaps.core.interfaces.alerts.AlertAction
 import app.aaps.core.interfaces.concurrent.AapsLock
@@ -35,11 +36,11 @@ import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcPluginDexcomG7
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.dexcomg7.compose.DexcomG7ComposeContent
 import app.aaps.plugins.dexcomg7.compose.DexcomG7SensorFacts
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
+import app.aaps.plugins.dexcomg7.compose.IcPluginDexcomG7
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
@@ -76,6 +77,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** The name of this source in the user log. */
+internal val DexcomG7LogSource = DriverLogSource("DexcomG7")
 
 /**
  * Native Dexcom ONE+ / G7 BG source: the BLE driver of `:plugins:source:dexcomg7:driver` runs inside AAPS,
@@ -127,6 +131,8 @@ class DexcomG7Plugin(
     config,
     notificationManager,
 ), CgmDriver, G7GlucoseWatcher, CgmSecondSensorSwitch {
+
+    override val logSources: List<LogSource> = listOf(DexcomG7LogSource)
 
     private val resources: TextResolver = rh
 
@@ -524,7 +530,7 @@ class DexcomG7Plugin(
         if (!driver.offerCalibration(value, now)) return resources.gs(DexcomG7Strings.dexcom_g7_calibration_not_sent)
         // A BG check, as every source that takes calibrations stores one: it shows on the graph and in the treatments
         persistenceLayer.insertCgmSourceData(
-            Sources.DexcomG7, emptyList(), listOf(PersistenceLayer.Calibration(now, value.toDouble(), GlucoseUnit.MGDL)), null
+            DexcomG7LogSource, emptyList(), listOf(PersistenceLayer.Calibration(now, value.toDouble(), GlucoseUnit.MGDL)), null
         )
         return null
     }
@@ -787,7 +793,7 @@ class DexcomG7Plugin(
             persistenceLayer.invalidateTherapyEvent(
                 id = event.id,
                 action = Action.CAREPORTAL_REMOVED,
-                source = Sources.DexcomG7,
+                source = DexcomG7LogSource,
                 note = event.note,
                 listValues = listOf(
                     ValueWithUnit.Timestamp(event.timestamp),
@@ -864,7 +870,7 @@ class DexcomG7Plugin(
         val glucoseValues = fresh.map { DexcomG7Ingest.mapToGv(it) }
         ioScope()?.launch {
             val result = persistenceLayer.insertCgmSourceData(
-                Sources.DexcomG7,
+                DexcomG7LogSource,
                 glucoseValues,
                 emptyList(),
                 sensorInsertionTime = null,
@@ -892,7 +898,7 @@ class DexcomG7Plugin(
         val glucoseValues = listOf(DexcomG7Ingest.mapToGv(sample))
         ioScope()?.launch {
             val result = persistenceLayer.insertCgmSourceData(
-                Sources.DexcomG7,
+                DexcomG7LogSource,
                 glucoseValues,
                 emptyList(),
                 sensorInsertionTime = null,
@@ -989,7 +995,7 @@ class DexcomG7Plugin(
      */
     private suspend fun writeSensorChange(startMs: Long): Boolean {
         val result = persistenceLayer.insertCgmSourceData(
-            Sources.DexcomG7,
+            DexcomG7LogSource,
             emptyList(),
             emptyList(),
             sensorInsertionTime = startMs,

@@ -471,10 +471,14 @@ jobs:
           # "Kill emulators", and the shard still running lost its emulator ("adb: device offline"). So a
           # slow shard C looked like an emulator crash in SetupWizardE2ETest.
           #
-          # The limit is 2400 s, not 1200 s. A healthy shard C takes about 600 s, but RetryRule ran a failing test
-          # three times (now a timeout twice, a wrong result once), so a few real failures made it much slower. In builds 41881-41900 six Equil tests failed,
-          # shard C needed more than 1200 s, Collect gave up, and the emulator was killed in the middle of the last
-          # test. The shard log then ended with "adb: device offline" and the real failures looked like a flake.
+          # The step gives up when no new result came for LIMIT seconds. A result is a finished shard or a finished
+          # scenario item. The longest item so far took 2797 s (CircleCI 43577).
+          #
+          # A limit from the start of this step does not work. The step starts when emulator-5554 has no more work,
+          # which is normally at the very end. In CircleCI 43576 that emulator was lost in its first scenario, so the
+          # step started an hour early, gave up after 2400 s and killed the other emulators in the middle of their
+          # tests. In builds 41881-41900 a limit of 1200 s did the same to a slow shard C, and the real failures
+          # looked like a flake.
           # A shard that does not finish in time prints the failures it has so far, so the cause is visible here.
           command: |
             # The scenarios are done when every item of their work list has a result (scenario-worker.sh).
@@ -482,14 +486,21 @@ jobs:
             scenarios_done() {
               [ -f $Q/count ] && [ "$(ls $Q/rc 2>/dev/null | wc -l)" -ge "$(cat $Q/count)" ]
             }
-            for i in $(seq 1 1200); do
-              [ -f /tmp/rc-A ] && [ -f /tmp/rc-B ] && [ -f /tmp/rc-C ] && scenarios_done && break
-              [ $((i % 30)) = 0 ] && echo "waiting for the shards: $((i * 2)) s"
+            LIMIT=3600
+            # "|| true": with no result yet, ls fails, and this shell ends at the first error.
+            results() { ls /tmp/rc-[ABC] $Q/rc/* 2>/dev/null | wc -l || true; }
+            waited=0; quiet=0; last=$(results)
+            until [ -f /tmp/rc-A ] && [ -f /tmp/rc-B ] && [ -f /tmp/rc-C ] && scenarios_done; do
+              now=$(results)
+              if [ "$now" != "$last" ]; then last=$now; quiet=0; fi
+              if [ "$quiet" -ge "$LIMIT" ]; then echo "no new result for $LIMIT s, giving up"; break; fi
+              if [ $((waited % 60)) = 0 ]; then echo "waiting for the shards: $waited s, $last results, the last one $quiet s ago"; fi
               sleep 2
+              waited=$((waited + 2)); quiet=$((quiet + 2))
             done
             for s in A B C; do
               if [ ! -f /tmp/rc-$s ]; then
-                echo "shard $s did not finish in 2400 s. Failures so far:"
+                echo "shard $s did not finish. Failures so far:"
                 grep -h -A2 "^Error in" shard-$s-*.txt 2>/dev/null || echo "  none"
               fi
             done
@@ -498,7 +509,7 @@ jobs:
             cat $Q/summary 2>/dev/null || echo "  no results"
             RCD=0
             if ! scenarios_done; then
-              echo "scenarios did not finish in 2400 s: $(ls $Q/rc 2>/dev/null | wc -l) of $(cat $Q/count 2>/dev/null || echo '?') items"
+              echo "scenarios did not finish: $(ls $Q/rc 2>/dev/null | wc -l) of $(cat $Q/count 2>/dev/null || echo '?') items"
               grep -h -A2 "^Error in" $Q/out-*.txt 2>/dev/null || true
               RCD=1
             fi

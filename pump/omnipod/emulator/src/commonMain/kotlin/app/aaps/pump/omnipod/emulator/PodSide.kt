@@ -3,6 +3,7 @@ package app.aaps.pump.omnipod.emulator
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.utils.crypto.EcdsaP256
 import app.aaps.pump.omnipod.common.bledriver.comm.Id
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
 import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.Nonce
@@ -16,6 +17,7 @@ import app.aaps.pump.omnipod.common.bledriver.comm.session.EapAkaAttributeRand
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapAkaAttributeRes
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapCode
 import app.aaps.pump.omnipod.common.bledriver.comm.session.EapMessage
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
 import app.aaps.pump.omnipod.common.bledriver.comm.session.Milenage
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodType
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
@@ -31,12 +33,16 @@ internal class PodSide(
     private val aapsLogger: AAPSLogger,
     private val config: Config,
     private val podType: PodType,
-    private val podLink: PodLink
+    private val controllerPublicKey: (controllerId: Long) -> ByteArray?,
+    private val podLink: PodLink,
+    /** The pod ends the link itself. */
+    private val closeLink: () -> Unit
 ) {
 
+    private val cmdIO = PipeCmdIO(podLink, podLink.cmdToPod, podLink.cmdToPhone)
     private val messageIO = MessageIO(
         aapsLogger,
-        PipeCmdIO(podLink, podLink.cmdToPod, podLink.cmdToPhone),
+        cmdIO,
         PipeDataIO(podLink, podLink.dataToPod, podLink.dataToPhone),
         podType
     )
@@ -52,10 +58,13 @@ internal class PodSide(
             try {
                 // Null after 5 s with no message, and for the hello packet, which is no message.
                 val message = messageIO.receiveMessage() ?: continue
-                val answer = handle(message) ?: continue
-                messageIO.sendMessage(answer)
+                val answer = handle(message)
+                cmdIO.confirmMessage()
+                messageIO.sendMessage(answer ?: continue)
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMPEMULATOR, "Pod: a message failed", e)
+            } finally {
+                cmdIO.confirmMessage()
             }
         }
     }
@@ -109,6 +118,10 @@ internal class PodSide(
      * The Omnipod 5 pairing, as `O5LTKExchanger` runs it: the pod gets its id, the two sides agree on the algorithm
      * (SPS0), swap P-256 public keys and nonces (SPS1), and then each sends two encrypted messages with its
      * certificates (SPS2.1 and SPS2). The pod keeps the key once the public keys are swapped.
+     *
+     * NOT AS A REAL POD: the emulated pod does not read or check the certificates and the signature of the controller, so
+     * it takes every pairing. The made-up credentials have no certificates. UNVERIFIED: what a real pod checks in them, and
+     * what it does when they are wrong.
      */
     private fun o5Pairing(message: MessagePacket): MessagePacket? {
         if (emulator.state.paired && o5KeyExchange == null) return null
@@ -128,7 +141,8 @@ internal class PodSide(
                     data.copyOfRange(O5PodKeyExchange.PUBLIC_KEY_SIZE, data.size)
                 )
                 o5KeyExchange = keys
-                emulator.paired(keys.ltk, pairingId?.toLong(), pairingControllerId?.toLong())
+                val controllerId = pairingControllerId?.toLong()
+                emulator.paired(keys.ltk, pairingId?.toLong(), controllerId, controllerId?.let(controllerPublicKey))
                 pairingAnswer(message, SPS1, keys.podPublic + keys.sentPodNonce)
             }
 
@@ -200,8 +214,8 @@ internal class PodSide(
 
     /**
      * EAP-AKA, the pod side. The challenge has RAND and AUTN; with the long term key they give the sequence number
-     * the controller used, the answer RES and the session key. UNVERIFIED: a real pod also refuses an old sequence
-     * number and asks for a new one. Here every number is taken.
+     * the controller used, the answer RES and the session key. The pod refuses an old sequence number, see
+     * [PodEmulator.takeSessionNumber].
      */
     private fun sessionEstablishment(message: MessagePacket): MessagePacket? {
         val ltk = emulator.state.ltk ?: return null
@@ -223,20 +237,34 @@ internal class PodSide(
             aapsLogger.debug(LTag.PUMPEMULATOR, "Pod: the session challenge is not made with this pod's key")
             return null
         }
+        val number = EapSqn(sqn).toLong()
+        if (!emulator.takeSessionNumber(number)) {
+            aapsLogger.debug(LTag.PUMPEMULATOR, "Pod: session number $number is old, the last one was ${emulator.state.sessionNumber}")
+            return sessionAnswer(message, synchronizationFailure(aapsLogger, config, eap.identifier, ltk, rand, emulator.state.sessionNumber))
+        }
+        if (emulator.sessionAnswerLost()) {
+            aapsLogger.debug(LTag.PUMPEMULATOR, "Pod: the answer to session number $number is lost")
+            return null
+        }
         val podIv = RandomByteGenerator().nextBytes(IV_SIZE)
         pendingSession = milenage.ck to (controllerIv + podIv)
-        return MessagePacket(
-            type = MessageType.SESSION_ESTABLISHMENT,
-            source = message.destination,
-            destination = message.source,
-            payload = EapMessage(
+        return sessionAnswer(
+            message,
+            EapMessage(
                 code = EapCode.RESPONSE,
                 identifier = eap.identifier,
                 attributes = arrayOf(EapAkaAttributeRes(milenage.res), EapAkaAttributeCustomIV(podIv))
-            ).toByteArray(),
-            sequenceNumber = message.sequenceNumber.inc()
+            ).toByteArray()
         )
     }
+
+    private fun sessionAnswer(message: MessagePacket, payload: ByteArray) = MessagePacket(
+        type = MessageType.SESSION_ESTABLISHMENT,
+        source = message.destination,
+        destination = message.source,
+        payload = payload,
+        sequenceNumber = message.sequenceNumber.inc()
+    )
 
     private fun command(message: MessagePacket): MessagePacket? {
         val session = crypt ?: return null
@@ -245,8 +273,27 @@ internal class PodSide(
         if (plain.payload.isEmpty()) return null
         if (!plain.payload.startsWith(COMMAND_PREFIX)) return aidSetup(session, message, plain.payload)
         val command = StringLengthPrefixEncoding.parseKeys(arrayOf(COMMAND_PREFIX, COMMAND_SUFFIX), plain.payload)[0]
+        if (emulator.needsSignature(command) && !isSigned(message)) {
+            aapsLogger.debug(LTag.PUMPEMULATOR, "Pod: closes the link, a command has no good signature")
+            closeLink()
+            return null
+        }
         val answer = emulator.handleCommand(command) ?: return null
         return session.encrypt(answerTo(message, StringLengthPrefixEncoding.formatKeys(arrayOf(ANSWER_PREFIX), arrayOf(answer))))
+    }
+
+    /**
+     * True when the controller signed [message], as `Session.sign` in the driver does: over the 16 bytes of the header and
+     * the encrypted payload. Also true for a pod that checks no signature.
+     *
+     * NOT AS A REAL POD: the emulated pod gets the public key directly, because the made-up credentials have no certificate.
+     * UNVERIFIED: that a real pod takes it from the certificate of the controller, at the pairing.
+     */
+    private fun isSigned(message: MessagePacket): Boolean {
+        val key = emulator.state.controllerPublicKey ?: return true
+        val signature = message.signatureData ?: return false
+        val header = message.asByteArray().copyOfRange(0, PodEnDecrypt.HEADER_SIZE)
+        return EcdsaP256.verify(key, header + message.payload, signature, EcdsaP256.SignatureForm.RAW)
     }
 
     private fun ByteArray.startsWith(key: String): Boolean =

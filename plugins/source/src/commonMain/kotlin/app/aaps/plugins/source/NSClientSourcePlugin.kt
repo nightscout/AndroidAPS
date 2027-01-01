@@ -1,6 +1,8 @@
 package app.aaps.plugins.source
 
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.data.ue.LogSource
+import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -58,6 +60,8 @@ class NSClientSourcePlugin(
         .setDefault(config.AAPSCLIENT || config.platform == AppPlatform.Ios),
     aapsLogger, rh, notificationManager
 ), BgSource, NSClientSource {
+
+    override val logSources: List<LogSource> = listOf(Sources.NSClientSource)
 
     // Not stored: a client reads the master's state again from Nightscout after each start. On a master it stays empty.
     private val _sensorState = MutableStateFlow(CgmSensorState())

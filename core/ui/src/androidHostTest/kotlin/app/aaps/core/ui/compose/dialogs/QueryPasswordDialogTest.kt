@@ -3,6 +3,7 @@ package app.aaps.core.ui.compose.dialogs
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -51,6 +52,12 @@ class QueryPasswordDialogTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun theFieldHasTheCursor_whenTheDialogOpens() {
+        show()
+        compose.onNode(hasSetTextAction()).assertIsFocused()
     }
 
     @Test

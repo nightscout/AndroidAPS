@@ -1,9 +1,9 @@
 package app.aaps.pump.equil.database
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
 
 /** Every function is suspend: Room on iOS takes no blocking DAO function. */
 @Dao
@@ -18,4 +18,7 @@ abstract class EquilHistoryPumpDao {
     /** The stored record of the pump that the pump logged last, if it logged it at [since] or later; else null. */
     @Query("SELECT * from $TABLE_EQUIL_HISTORY_PUMP WHERE serialNumber=:serialNumber and eventTimestamp >= :since ORDER BY eventTimestamp DESC LIMIT 1")
     abstract suspend fun newestLoggedSince(serialNumber: String, since: Long): EquilHistoryPump?
+
+    @Query("DELETE FROM $TABLE_EQUIL_HISTORY_PUMP")
+    abstract suspend fun deleteAll()
 }

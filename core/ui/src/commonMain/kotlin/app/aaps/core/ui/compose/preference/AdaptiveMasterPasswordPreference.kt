@@ -82,7 +82,6 @@ fun AdaptiveMasterPasswordPreferenceItem(
     )
 
     // Message strings (resolved here for use in callbacks)
-    val dontMatchMsg = stringResource(CoreUiStrings.passwords_dont_match)
     val passwordSetMsg = stringResource(CoreUiStrings.password_set)
     val passwordClearedMsg = stringResource(CoreUiStrings.password_cleared)
     val notChangedMsg = stringResource(CoreUiStrings.password_not_changed)
@@ -110,14 +109,10 @@ fun AdaptiveMasterPasswordPreferenceItem(
         SetPasswordDialog(
             title = stringResource(StringKey.ProtectionMasterPassword.title),
             pinInput = false,
-            onConfirm = { password1, password2 ->
+            onConfirm = { password ->
                 when {
-                    password1 != password2 -> {
-                        onShowMessage(dontMatchMsg)
-                    }
-
-                    password1.isNotEmpty() -> {
-                        preferences.put(stringKey, hashPassword(password1))
+                    password.isNotEmpty() -> {
+                        preferences.put(stringKey, hashPassword(password))
                         // Master password changed: drop the stored unattended-export password so exports
                         // can't keep using the old secret until it expires.
                         clearExportPasswordStore?.invoke()

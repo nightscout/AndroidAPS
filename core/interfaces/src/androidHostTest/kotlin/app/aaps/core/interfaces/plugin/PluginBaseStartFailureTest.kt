@@ -432,7 +432,7 @@ class PluginBaseStartFailureTest {
         val sut = plugin()
         sut.failStart = true
 
-        assertThrows<IllegalStateException> { sut.setPluginEnabledBlocking(PluginType.GENERAL, true) }
+        assertThrows<IllegalStateException> { runBlocking { sut.setPluginEnabledDirectly(PluginType.GENERAL, true) } }
         assertThat(notifications.posted).isEmpty()
     }
 }

@@ -1,6 +1,8 @@
 package app.aaps.ios.shell.config
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.configuration.ExternalOption
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.keys.interfaces.AppPlatform
@@ -43,7 +45,8 @@ class IosClientConfig(
      * reachable by the person using the phone, so `extra/engineering_mode` can be created by hand
      * there exactly as it is created in `AAPS/extra` on Android.
      */
-    private val extraDir: String? = defaultExtraDir()
+    private val extraDir: String? = defaultExtraDir(),
+    private val optionCatalogues: Set<ExternalOptionCatalogue> = emptySet()
 ) : Config {
 
     override val SUPPORTED_NS_VERSION: Int = 150009 // 15.0.9
@@ -199,6 +202,8 @@ class IosClientConfig(
      */
     override fun isEngineeringModeOrRelease(): Boolean = if (!APS) true else isEngineeringMode() || !isDev()
 
+    override val externalOptions: List<ExternalOption> by lazy { optionCatalogues.flatMap { it.options() } }
+
     /**
      * Read the same way Android does - by the presence of a file in the `extra` folder.
      *
@@ -212,14 +217,14 @@ class IosClientConfig(
      * the user has no way to restart it first, and a value read once at start up would ignore them
      * until the next launch.
      */
-    override fun isEnabled(option: ExternalOptions): Boolean {
+    override fun isEnabled(option: ExternalOption): Boolean {
         val directory = extraDir ?: return false
         return NSFileManager.defaultManager.fileExistsAtPath("$directory/${option.filename}")
     }
 
     // removeItemAtPath takes an NSError pointer, which is foreign API; null as here means "do not report".
     @OptIn(ExperimentalForeignApi::class)
-    override fun useOnce(option: ExternalOptions): Boolean {
+    override fun useOnce(option: ExternalOption): Boolean {
         val directory = extraDir ?: return false
         val path = "$directory/${option.filename}"
         if (!NSFileManager.defaultManager.fileExistsAtPath(path)) return false

@@ -25,7 +25,7 @@ import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.clientcontrol.isNotDeliveryError
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.enabledOptions
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.UserEntryLogger
@@ -441,7 +441,7 @@ class MainViewModel(
         if (config.PLATFORM.isNotEmpty()) message += "Platform: ${config.PLATFORM}\n"
         message += rh.gs(CoreUiStrings.value_with_unit, rh.gs(CoreUiStrings.configbuilder_nightscoutversion_label), nsClient.detectedNsVersion() ?: rh.gs(CoreUiStrings.not_available_full))
         if (!fabricPrivacy.fabricEnabled()) message += "\n${rh.gs(CoreUiStrings.fabric_upload_disabled)}"
-        val enabledOptions = ExternalOptions.entries.filter { config.isEnabled(it) }
+        val enabledOptions = config.enabledOptions()
         message += rh.gs(CoreUiStrings.about_link_urls)
 
         return AboutDialogData(

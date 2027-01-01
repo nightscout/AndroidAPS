@@ -127,17 +127,32 @@ check each for `.kt` files, because a source-set directory can exist with no tes
 
 ## Verify Before You Push
 
-- **When to run what** (decided 2026-12-12; the full gate before every local commit took too long):
-    - **Each local commit:** the tests of the modules you changed and of the modules that use them.
-      For a pump driver that is its own modules plus `:app:testFullDebugUnitTest`, which holds the
-      golden lists below. When DI bindings change, also compile the instrumented tests
-      (`:app:assembleFullDebugAndroidTest`).
-    - **Each push:** the full gate below. Push in batches, so it runs once for several commits.
-    - Run the full gate in the background while you test on a device: a real-pump test needs no
-      gradle once the app is installed. Do not edit files while it runs (`PreferenceKeySnapshotTest`
-      rewrites `prefs-schema.txt` when it differs).
+- **When to run what** (decided 2027-01-01). The servers run the full gate on each PR into `dev41`. This
+  PC tests only what your change can break, so the work does not wait for the gate.
+
+  | Change | Run on this PC before the push |
+  |---|---|
+  | Docs or CI files only | No tests. |
+  | One driver or plugin | The tests of its modules, `:app:testFullDebugUnitTest`, `:app:assembleFullDebugAndroidTest`, and the emulator scenarios of that pump or CGM. |
+  | Shared code, a rename or a new signature | The full gate command below, and the emulator scenarios of two or three pumps. |
+  | A merge of `dev41` into your branch | The tests of the modules that your branch changes, and `:app:testFullDebugUnitTest`. |
+
+    - **Shared code** is each module that other modules use. Examples are `core`, `database`,
+      `implementation`, `ui`, `appshell`, `shared`, `buildSrc` and `pump/common`.
+    - **Work reaches `dev41` through a PR.** Read the result of each server check. Merge the PR only when
+      all of them are green. A PR from a fork gets no CircleCI run, so run the scenarios of its pump here.
+    - **Before a direct push to `dev41`, `dev`, `o5` or `master`,** run the full gate here. Docs and CI
+      files are the only exception.
+    - **Before each local commit,** run the tests of the modules that you changed. Push several commits
+      together.
+    - **Do not stop a running check because `dev41` moved.** Let the check end. Then merge `dev41` and use
+      the last row of the table.
+    - **Do not edit files while a check runs.** `PreferenceKeySnapshotTest` rewrites `prefs-schema.txt`
+      when the file differs.
+    - **A driver change still needs its test on a real pump.** You can run the check in the background
+      during that test, because the installed app needs no Gradle.
 - **A rename or a signature change is never local.** Run the suite **CI** runs, not the modules you
-  edited. The command is in `.github/workflows/unit-tests.yml`:
+  edited. This is the full gate. The command is in `.github/workflows/unit-tests.yml`:
   ```
   ./gradlew.bat --console=plain --no-daemon --continue \
     testFullDebugUnitTest testDebugUnitTest jvmTest testAndroidHostTest :desktop:shell:test
@@ -149,7 +164,8 @@ check each for `.kt` files, because a source-set directory can exist with no tes
   hold names as a golden list, so they do not fail to compile, they fail a test:
     - `app/src/testFull/kotlin/app/aaps/di/metro/GraphScopeStabilityTest.kt` — the root graph
       accessor names.
-    - `app/src/testFull/resources/prefs-schema.txt` — the preference schema.
+    - `prefs-schema.txt` — the preference schema. A pump or CGM driver has its own in the folder of its
+      module, all other keys are in `app/src/testFull/resources`.
 - **Adding a parameter breaks Mockito matcher counts.** A `verify(...)` / `whenever(...)` with N
   matchers now needs N+1 (`InvalidUseOfMatchersException: 8 matchers expected, 7 recorded`). A
   default value does not spare the test: Kotlin passes the default explicitly at the call site, so

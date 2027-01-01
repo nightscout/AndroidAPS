@@ -5,7 +5,6 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Stable
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -26,6 +25,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.StatusBanner
+import app.aaps.pump.dana.DanaLogSources
 import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.DanaStrings
 import app.aaps.pump.dana.compose.DanaOverviewViewModel
@@ -70,7 +70,7 @@ class DanaRSOverviewViewModel(
 ) {
 
     override fun performUnpair() {
-        uel.log(Action.CLEAR_PAIRING_KEYS, Sources.Dana)
+        uel.log(Action.CLEAR_PAIRING_KEYS, DanaLogSources.Dana)
         val address = preferences.get(DanaStringNonKey.MacAddress)
         danaRSPlugin.clearPairing()
         preferences.remove(DanaStringNonKey.MacAddress)

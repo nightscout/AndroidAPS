@@ -24,7 +24,7 @@ class PreferencesImplRegistrationTest {
         val config = mock<Config>()
         whenever(config.APS).thenReturn(true)
         whenever(config.platform).thenReturn(AppPlatform.Android)
-        return PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { mock() }, mock(), config, mock())
+        return PreferencesImpl(FileKeyValueStore(), { mock() }, { mock() }, { mock() }, config, mock())
     }
 
     private class PlainKey(override val key: String) : NonPreferenceKey

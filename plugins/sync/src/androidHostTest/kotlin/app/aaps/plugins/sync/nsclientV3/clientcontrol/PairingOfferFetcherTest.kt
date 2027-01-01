@@ -78,7 +78,7 @@ internal class PairingOfferFetcherTest {
         PairingPayload(masterInstallId = masterInstallId, clientId = clientId, secretHex = "00".repeat(32), expiresAt = now + 60_000L)
 
     /** Builds a real PIN-wrapped offer document the production fetcher can unwrap. */
-    private fun offerDoc(
+    private suspend fun offerDoc(
         pin: String,
         payload: PairingPayload = payload(),
         identifier: String = "${ClientControlPublisher.IDENTIFIER_OFFER_PREFIX}${payload.clientId}",

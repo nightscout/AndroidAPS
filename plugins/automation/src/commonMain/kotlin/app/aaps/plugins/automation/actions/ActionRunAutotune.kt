@@ -23,7 +23,6 @@ import app.aaps.plugins.automation.AutomationStrings
 import app.aaps.plugins.automation.elements.InputDuration
 import app.aaps.plugins.automation.elements.InputProfileName
 import app.aaps.plugins.automation.elements.InputWeekDay
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -112,6 +111,6 @@ class ActionRunAutotune(
      * this is reached by simply opening the automation screen. `AllPreferencesScreen` already asks the
      * same question this way.
      */
-    override fun isValid(): Boolean = runBlocking { profileFunction.getProfile() } != null &&
+    override suspend fun isValid(): Boolean = profileFunction.getProfile() != null &&
         activePlugin.getSpecificPluginsListByInterface(Autotune::class).firstOrNull()?.isEnabled() == true
 }

@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.dash
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -91,7 +90,7 @@ class OmnipodDashAlarmTest {
 
         assertThat(alerts.raised).isEmpty()
         verifyBlocking(pumpSync, timeout(2_000)) {
-            insertAnnouncement(error = eq("Pod fault\nRef: test"), pumpId = any(), pumpType = eq(PumpType.OMNIPOD_DASH), pumpSerial = eq("2"))
+            insertAnnouncement(error = eq("Pod fault\nRef: test"), pumpId = any(), pumpType = eq(OmnipodDashPumpModel), pumpSerial = eq("2"))
         }
     }
 

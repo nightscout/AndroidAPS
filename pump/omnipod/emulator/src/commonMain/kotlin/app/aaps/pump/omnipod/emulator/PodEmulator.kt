@@ -60,6 +60,9 @@ class PodEmulator(
     /** The pod keeps no key from the next pairing. */
     private var nextPairingKeyLost = false
 
+    /** The pod takes the next session request, but its answer does not arrive. */
+    private var nextSessionAnswerLost = false
+
     // ---- Test hooks ----------------------------------------------------------------------------------------------
 
     fun loseCommand(command: EmulatedCommand): Boolean = lock.withLock {
@@ -106,10 +109,44 @@ class PodEmulator(
 
     /**
      * A blockage during a bolus: the fault "occluded", with the pulses that were not given. As in a public fault report of a
-     * real Dash pod (firmware 4.10.0, LoopKit/Loop#1932): fault 0x14, 7 bolus pulses left. UNVERIFIED for an Omnipod 5 pod.
+     * real Dash pod (firmware 4.10.0, LoopKit/Loop#1932): fault 0x14, 7 bolus pulses left. A real Omnipod 5 pod (firmware
+     * 9.0.2, 2026-12-31) did the same with 319 pulses left. For its bytes see [alarmStatus].
      */
     fun stopNextBolusAt(units: Double): Boolean = lock.withLock {
         nextBolusFaultAtPulses = (units / PULSE_UNITS).roundToInt()
+        true
+    }
+
+    /**
+     * The pod stops with a fault and starts its counters again: it reports 0 pulses given, 0 minutes, and 0 as the number
+     * of the last programming command. [EmulatedPodState.deliveredBoluses] keeps what the pod really gave.
+     *
+     * As in a public fault report of a real Dash pod (nightscout/Trio#1259): fault 0x10 with fault minute 0. 13 seconds
+     * before, that pod reported 61.95 U and minute 1334. It gave no bolus at that time. LoopKit/pod#32 describes more of
+     * these faults, with minutes from 0 to 6.
+     *
+     * UNVERIFIED: a reset during a bolus, and that the minutes count on from 0 after the reset. For an Omnipod 5 pod all of
+     * it is UNVERIFIED: LoopKit/pod#32 describes fault 0x34 with fault minute 0xffff, and fault 0x22 with fault minute 0 and
+     * 0x7ff bolus pulses left, but has no bytes of them.
+     *
+     * Returns false for a pod that does not run.
+     */
+    fun resetWithFault(alarmType: Int = ALARM_RESET, faultMinute: Int = 0, bolusPulsesLeft: Int = 0): Boolean = lock.withLock {
+        settle()
+        val s = state
+        if (!s.running) return@withLock false
+        fault(alarmType, now())
+        s.podStatusAtAlarm = s.podStatusAtAlarm or RESET_AT_ALARM
+        s.alarmMinutes = faultMinute
+        s.activatedAt = now()
+        s.totalPulses = 0
+        s.lastProgrammingSequence = 0
+        s.bolusPulsesNotDelivered = bolusPulsesLeft
+        s.activeAlerts = 0
+        s.alertMinutes.fill(0)
+        s.alertFiresAt.fill(0)
+        s.alertEndsAt.fill(0)
+        s.lowReservoirPulses = null
         true
     }
 
@@ -126,6 +163,15 @@ class PodEmulator(
      */
     fun loseNextPairingKey(): Boolean = lock.withLock {
         nextPairingKeyLost = true
+        true
+    }
+
+    /**
+     * The pod takes the next session request, but its answer does not arrive. The controller then does not know that the
+     * pod has a new session number.
+     */
+    fun loseNextSessionAnswer(): Boolean = lock.withLock {
+        nextSessionAnswerLost = true
         true
     }
 
@@ -148,6 +194,7 @@ class PodEmulator(
         lostAnswers.clear()
         nextBolusFaultAtPulses = null
         nextPairingKeyLost = false
+        nextSessionAnswerLost = false
     }
 
     fun snapshot(linkUp: Boolean): EmulatedPumpState = lock.withLock {
@@ -165,6 +212,25 @@ class PodEmulator(
         )
     }
 
+    /**
+     * The pod stopped with a fault. An Omnipod 5 pod then advertises another status, see
+     * `BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION`. A real paired pod did it after a blockage (firmware 9.0.2,
+     * 2026-12-31).
+     *
+     * An alert alone does not count:
+     * - Three real new pods with the alert of slot 7 advertised the normal status. One of them had waited too long for its
+     *   activation. Another new pod with this alert advertised the other status, and it is not known why (all in pull
+     *   request 204 of loopandlearn OmnipodKit).
+     * - A real paired pod had its expiration alert for more than 4 hours. A phone that listened for the other status all that
+     *   time heard it only later, when the pod stopped at 80 hours (public report in pull request 2545 of LoopKit Loop).
+     *
+     * UNVERIFIED: a pod whose activation took too long after the pairing.
+     */
+    fun hasFault(): Boolean = lock.withLock {
+        settle()
+        state.faulted
+    }
+
     fun saveState(): ByteArray = lock.withLock {
         settle()
         Json.encodeToString(EmulatedPodState.serializer(), state).encodeToByteArray()
@@ -174,18 +240,43 @@ class PodEmulator(
 
     /**
      * The pairing ended: the pod keeps the long term key, the id the controller gave it ([podId]) and the id of the
-     * controller ([controllerId]). Not after [loseNextPairingKey], once.
+     * controller ([controllerId]). An Omnipod 5 pod also keeps the key of the signatures ([controllerPublicKey]). Not after
+     * [loseNextPairingKey], once.
      */
-    fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null) = lock.withLock {
+    fun paired(ltk: ByteArray, podId: Long? = null, controllerId: Long? = null, controllerPublicKey: ByteArray? = null) = lock.withLock {
         if (nextPairingKeyLost) {
             nextPairingKeyLost = false
             aapsLogger?.debug(LTag.PUMPEMULATOR, "Pod: the key of this pairing is lost")
             return@withLock
         }
         state.ltk = ltk
+        state.sessionNumber = 0
         state.pairedPodId = podId?.toInt()
         state.pairedControllerId = controllerId?.toInt()
+        state.controllerPublicKey = controllerPublicKey
     }
+
+    /**
+     * A session request with the session number [number]. The pod takes it only when the number is higher than the last one
+     * it took. Returns false when the pod refuses it: [PodSide] then answers with the last number the pod took.
+     *
+     * As real pods that a phone and a watch used in turn (public reports in pull request 2545 of LoopKit Loop, November
+     * 2026): Dash pods (firmware 4.10.0 and 11.7.0) and an Omnipod 5 pod (firmware 12.0.2). The Omnipod 5 pod got 167,
+     * answered with 169, and took the commands after that on the same link. A Dash pod also refused a number that was equal
+     * to its last one.
+     *
+     * A pod also keeps the number of a session that did not start. A test build threw away the answer to number 8 of a real
+     * Omnipod 5 pod (firmware 9.0.2, 2026-12-31). The pod refused a second 8 with 8 as its last number, and took 9.
+     * UNVERIFIED for a Dash pod. See [loseNextSessionAnswer].
+     */
+    internal fun takeSessionNumber(number: Long): Boolean = lock.withLock {
+        if (number <= state.sessionNumber) return@withLock false
+        state.sessionNumber = number
+        true
+    }
+
+    /** True once after [loseNextSessionAnswer]. */
+    internal fun sessionAnswerLost(): Boolean = lock.withLock { nextSessionAnswerLost.also { nextSessionAnswerLost = false } }
 
     // ---- Commands ------------------------------------------------------------------------------------------------
 
@@ -229,6 +320,10 @@ class PodEmulator(
         }
         envelope(podId, sequence, answer)
     }
+
+    /** True for a command that an Omnipod 5 pod takes only with a signature of its controller, see [SIGNED_COMMANDS]. */
+    internal fun needsSignature(encoded: ByteArray): Boolean =
+        encoded.size >= ENVELOPE_SIZE && parseBlocks(encoded, HEADER_SIZE, encoded.size - CRC_SIZE).any { it.type in SIGNED_COMMANDS }
 
     private fun run(blocks: List<Block>, sequence: Int): ByteArray {
         val s = state
@@ -560,9 +655,10 @@ class PodEmulator(
     /**
      * Brings the pod up to the present: the pulses of the bolus, of the basal and of the temp basal, and their ends.
      *
-     * A running pod stops at 80 hours, in minute 4800, with the fault "pump expired": as a real Dash pod did (firmware
-     * 4.10.0, 2026-12-12). UNVERIFIED for an Omnipod 5 pod: the real pod that went past 80 hours had a fault before it. That
-     * pod kept its first fault, and its minutes went on.
+     * A running pod stops at 80 hours, in minute 4800, with the fault "pump expired": as two real Dash pods did (firmware
+     * 4.10.0, 2026-12-12, and 11.7.0, 2026-11-22), and a real Omnipod 5 pod (firmware 12.0.2, 2026-11-05). The last two
+     * are from public reports in pull request 2545 of LoopKit Loop. Another real Omnipod 5 pod had a fault before its 80
+     * hours. It kept its first fault, and its minutes went on.
      */
     private fun settle() {
         val s = state
@@ -578,7 +674,7 @@ class PodEmulator(
                 settleBasal(at)
                 fault(ALARM_OCCLUDED, at)
             } else {
-                // NOT AS A REAL POD: real pods counted 45 or 46 pulses after the first priming step and 55 or 56 after
+                // NOT AS A REAL POD: real pods counted 44 to 46 pulses after the first priming step and 10 more after
                 // the cannula step, not 52 and 62 as here. See `endBolus`.
                 val before = s.reservoirPulses
                 val given = give(due - bolus.givenPulses)
@@ -611,9 +707,13 @@ class PodEmulator(
      * status. It takes no alert setting and no bolus. It answers them
      * with the alarm status, which has no fault code. The alert of slot 7 is active, also when the driver did not program it.
      *
+     * A real new Omnipod 5 pod that was filled about 12 hours before (firmware 6.0.0, public log in pull request 204 of
+     * loopandlearn OmnipodKit, November 2026) could still be paired. It answered the version command with this pod status, and
+     * its alert of slot 7 was active. That app then stopped, so the other answers of an Omnipod 5 pod are UNVERIFIED.
+     *
      * UNVERIFIED: when it starts. Here it starts when the timer of slot 7 ends before the pod runs (the driver sets it to
      * 5 minutes and then 55), and with [waitTooLongWithActivation]. A real pod also has a limit before it is paired.
-     * UNVERIFIED too: the deactivation of such a pod, and everything of it for an Omnipod 5 pod.
+     * UNVERIFIED too: the deactivation of such a pod.
      */
     private fun exceedActivationTime() {
         val s = state
@@ -776,7 +876,8 @@ class PodEmulator(
             // counted fewer, and the number does not follow the kind of pod: 46 on a Dash pod (firmware 4.10.0,
             // 2026-12-08, see `RealDashPodResponseTest`) and on an Omnipod 5 pod (9.0.4, 2026-12-12); 45 on a Dash
             // pod (11.7.0, 2026-12-12) and on three Omnipod 5 pods (12.0.2, 2026-11-27, 7.5.1, 2026-12-13, and 9.0.2,
-            // 2026-12-25). The 10 pulses of the cannula step were all counted on each of them. UNVERIFIED: why.
+            // 2026-12-25), and 44 on another Dash pod (11.7.0, 2026-11-22). The pulses of the cannula step were all counted on
+            // each of them. UNVERIFIED: why.
             if (bolus.givenPulses >= bolus.pulses) {
                 s.podStatus = if (s.podStatus == EmulatedPodState.STATUS_ENGAGING_CLUTCH_DRIVE) EmulatedPodState.STATUS_CLUTCH_DRIVE_ENGAGED
                 else EmulatedPodState.STATUS_RUNNING_ABOVE_MIN_VOLUME
@@ -850,16 +951,20 @@ class PodEmulator(
     /**
      * The 24 byte status with the fault, as `AlarmStatusResponse` reads it.
      *
-     * Compared with the answers of real pods: Dash pods that stopped at 80 hours and empty (firmware 4.10.0, 2026-12-12 and
-     * 2026-12-24, `RealDashPodResponseTest`), and an empty Omnipod 5 pod (2026-12-28). For the same state the bytes are the
-     * same, but not these three:
-     * - Byte 21 is 0 here, as on those Dash pods and on an Omnipod 5 pod with fault 0x31 (firmware 7.5.1). The empty
-     *   Omnipod 5 pod had 1.
+     * Compared with the answers of real pods: Dash pods that stopped at 80 hours and empty (firmware 4.10.0, 2026-12-12
+     * and 2026-12-24, `RealDashPodResponseTest`), another Dash pod at 80 hours (11.7.0, 2026-11-22), an empty Omnipod 5
+     * pod (2026-12-28), and an Omnipod 5 pod that stopped at 80 hours (firmware 12.0.2, 2026-11-05). For the same state
+     * the bytes are the same, but not these three:
+     * - Byte 21 is 0 here, as on those Dash pods and on the Omnipod 5 pods with fault 0x31 (firmware 7.5.1) and at 80 hours.
+     *   The empty Omnipod 5 pod had 1. In the answer to the deactivation, a Dash pod (firmware 11.7.0) had 0x55 and an
+     *   Omnipod 5 pod (firmware 12.0.2) had 0x0d, and both had 0 in their answers before it.
      * - The last two bytes have a value that differs for each pod. The drivers do not use it. Here it is that of the empty
      *   Dash pod. The two bytes change places at each answer, as on all pods that answered more than once.
      *
      * Byte 18 is 0 also for a blockage, and bit 0x10 of byte 19 says that a bolus ran when the fault came. Both come from
-     * public fault reports of Dash pods. UNVERIFIED for an Omnipod 5 pod: a fault during a bolus, and a blockage.
+     * public fault reports of Dash pods, and a real Omnipod 5 pod with a blockage during a bolus (firmware 9.0.2,
+     * 2026-12-31) had the same. That pod also had bit 0x40 in byte 19, which those Dash pods did not have: see
+     * [BLOCKAGE_ON_OMNIPOD_5].
      */
     private fun alarmStatus(): ByteArray {
         val s = state
@@ -878,12 +983,15 @@ class PodEmulator(
             .putShort(minutesSince(now()).toShort())
             .put(s.activeAlerts.toByte())
             .put(0.toByte())
-            .put((s.podStatusAtAlarm or (if (s.bolusAtAlarm) BOLUS_AT_ALARM else 0)).toByte())
+            .put((s.podStatusAtAlarm or (if (s.bolusAtAlarm) BOLUS_AT_ALARM else 0) or blockageBits()).toByte())
             .put(0.toByte()) // rssi and gain
             .put(0.toByte())
             .putShort(last.toShort())
             .array()
     }
+
+    private fun blockageBits(): Int =
+        if (productId == PRODUCT_ID_OMNIPOD_5 && state.alarmType == ALARM_OCCLUDED) BLOCKAGE_ON_OMNIPOD_5 else 0
 
     /**
      * Status page 1, as `PodInfoTriggeredAlertsResponse` reads it: for each of the 8 alert slots the pod minute at which
@@ -1002,6 +1110,7 @@ class PodEmulator(
         private const val DELIVERY_BOLUS_AND_TEMP_BASAL = 0x06
 
         // `AlarmType`, `AlertType` and `NakErrorType` in the driver.
+        private const val ALARM_RESET = 0x10
         private const val ALARM_OCCLUDED = 0x14
         private const val ALARM_EMPTY_RESERVOIR = 0x18
         private const val ALARM_PUMP_EXPIRED = 0x1c
@@ -1016,6 +1125,20 @@ class PodEmulator(
         /** The commands a pod still takes when its activation took too long. */
         private val TAKEN_AFTER_ACTIVATION_TIME = setOf(CMD_GET_VERSION, CMD_SET_UNIQUE_ID, CMD_GET_STATUS, CMD_DEACTIVATE)
         private const val ACTIVATION_LIMIT_MINUTES = 120
+
+        /**
+         * The commands an Omnipod 5 pod takes only with a signature of its controller: each insulin program, the stop and the
+         * deactivation. The driver signs the same ones.
+         *
+         * A real pod (firmware 9.0.2, 2026-12-31) got a temp basal stop and a bolus with no signature and with a wrong one,
+         * and a deactivation with no signature. Each time it closed the link, and did not confirm that it got the message. It
+         * did not do the command, had no fault, and took the next connection. loopandlearn OmnipodKit names the error 0x2a for a bolus with no
+         * signature, but this pod did not send it.
+         *
+         * UNVERIFIED: the same for a basal program, a temp basal, the stop of a bolus, the stop of all insulin, and a
+         * deactivation with a wrong signature.
+         */
+        private val SIGNED_COMMANDS = setOf(CMD_PROGRAM_INSULIN, CMD_STOP_DELIVERY, CMD_DEACTIVATE)
         private const val NAK_ILLEGAL_PARAM = 0x07
         private const val NAK_ILLEGAL_COMMAND_STATE = 0x13
 
@@ -1051,6 +1174,15 @@ class PodEmulator(
 
         // See [alarmStatus].
         private const val BOLUS_AT_ALARM = 0x10
+
+        /**
+         * `AlarmStatusResponse` reads this bit as occlusion type 2. Seen on one real Omnipod 5 pod, with a blockage during a
+         * bolus (firmware 9.0.2, 2026-12-31). UNVERIFIED: that it is also set for a blockage with no bolus.
+         */
+        private const val BLOCKAGE_ON_OMNIPOD_5 = 0x40
+
+        /** This bit was set in the answer of the real Dash pod of [resetWithFault]. */
+        private const val RESET_AT_ALARM = 0x80
         private const val ALARM_STATUS_END = 0xcb07
         private const val ALARM_STATUS_END_SWAPPED = 0x07cb
 

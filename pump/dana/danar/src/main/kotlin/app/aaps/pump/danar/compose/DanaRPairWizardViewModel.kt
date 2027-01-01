@@ -150,8 +150,10 @@ class DanaRPairWizardViewModel(
         }
 
         // Trigger connection
-        pumpSync.connectNewPump(true)
-        viewModelScope.launch { commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.device_changed)) }
+        viewModelScope.launch {
+            pumpSync.connectNewPump(true)
+            commandQueue.readStatus(rh.gs(app.aaps.core.ui.R.string.device_changed))
+        }
     }
 
     fun goBack() {

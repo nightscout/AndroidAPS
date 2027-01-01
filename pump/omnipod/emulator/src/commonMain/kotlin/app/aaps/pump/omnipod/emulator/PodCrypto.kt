@@ -1,14 +1,24 @@
 package app.aaps.pump.omnipod.emulator
 
+import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.utils.crypto.AesCcm
 import app.aaps.core.utils.crypto.AesCmac
 import app.aaps.core.utils.crypto.EcdhP256
 import app.aaps.core.utils.crypto.Sha256
 import app.aaps.pump.omnipod.common.bledriver.comm.endecrypt.Nonce
 import app.aaps.pump.omnipod.common.bledriver.comm.message.MessagePacket
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapAkaAttribute
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapAkaAttributeAuts
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapAkaAttributeType
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapCode
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapMessage
+import app.aaps.pump.omnipod.common.bledriver.comm.session.EapSqn
+import app.aaps.pump.omnipod.common.bledriver.comm.session.Milenage
 import app.aaps.pump.omnipod.common.bledriver.pod.util.RandomByteGenerator
 import app.aaps.pump.omnipod.common.bledriver.pod.util.X25519KeyGenerator
 import app.aaps.pump.omnipod.common.bledriver.util.BigEndianByteBuffer
+import kotlin.experimental.xor
 
 /**
  * The pod side of the Dash pairing: the same maths as `KeyExchange` in the driver, with the pod's own private key.
@@ -138,9 +148,32 @@ internal class PodEnDecrypt(private val nonce: Nonce, private val ck: ByteArray)
         return msg.copy(payload = AesCcm.seal(ck, nonce.increment(false), header, msg.payload, MAC_SIZE))
     }
 
-    private companion object {
+    companion object {
 
-        const val MAC_SIZE = 8
+        private const val MAC_SIZE = 8
         const val HEADER_SIZE = 16
     }
 }
+
+/**
+ * The answer of a pod to an old session number: AUTS, which is [lastNumber] xor the key AK*, and then MAC-S.
+ *
+ * Its bytes are made here, because the driver only reads this message: `EapMessage.toByteArray` always writes the subtype
+ * of a challenge.
+ */
+internal fun synchronizationFailure(aapsLogger: AAPSLogger, config: Config, identifier: Byte, ltk: ByteArray, rand: ByteArray, lastNumber: Long): ByteArray {
+    val last = EapSqn(lastNumber).value
+    // With an AUTS of zeros, the number that Milenage reads from it is the key AK* itself.
+    val milenage = Milenage(aapsLogger, config, ltk, last, rand, amf = Milenage.RESYNC_AMF)
+    val akStar = milenage.synchronizationSqn
+    val auts = ByteArray(last.size) { last[it] xor akStar[it] } + milenage.macS
+    val header = byteArrayOf(
+        EapCode.RESPONSE.code, identifier, 0, SYNCHRONIZATION_FAILURE_SIZE, EAP_TYPE_AKA, EapMessage.SUBTYPE_SYNCHRONIZATION_FAILURE, 0, 0
+    )
+    return header + byteArrayOf(EapAkaAttributeType.AT_AUTS.type, (EapAkaAttributeAuts.SIZE / EapAkaAttribute.SIZE_MULTIPLIER).toByte()) + auts
+}
+
+private const val EAP_TYPE_AKA: Byte = 0x17
+
+/** The 8 bytes of the header and the 16 bytes of AUTS. */
+private const val SYNCHRONIZATION_FAILURE_SIZE: Byte = 24

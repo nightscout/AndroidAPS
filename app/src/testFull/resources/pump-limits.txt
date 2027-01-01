@@ -1,0 +1,25 @@
+PumpLimitsRecordTest in :app compares every pump of this module with this record. The values are in pump units.
+Change a line only by hand, and only when the value of the pump has to change.
+
+[GENERIC_AAPS]
+stored: database GENERIC_AAPS, JSON "GENERIC_AAPS"
+name: "Generic AAPS", a client reads it as GENERIC_AAPS
+user log: VirtualPump
+pump type: GENERIC_AAPS
+yes: bolus, extended bolus, temp basal, temp basal of 15 min, temp basal of 30 min, basal profile, refill, new battery
+no: basal rates of 30 min, daily totals, own unreachable alert, patch pump, hardware link
+bolus: step 0.1
+extended bolus: step 0.05, dose 0.05 to no limit, duration step 30.0, longest 480.0
+temp basal: percent, duration step 30, longest 1440
+temp basal in percent: step 10, highest 500
+temp basal in U/h: step 0.05, highest 10.0
+basal: step 0.01, 0.01 to 25.0
+reservoir: shows up to 50
+type, highest basal: none
+type, temp basal: Percent, step 10.0, highest 500.0, duration step 30, longest 1440
+type, extended bolus: step 0.05, dose 0.05 to no limit, duration step 30, longest 480
+type, bolus steps by amount: none
+type, basal steps by amount: none
+type, shows the battery level: true
+bolus rounding: 0.0>0.0 0.004>0.0 0.01>0.0 0.024>0.0 0.026>0.0 0.07>0.1 0.12>0.1 0.33>0.3 0.98>1.0 1.0>1.0 1.03>1.0 1.99>2.0 2.0>2.0 2.07>2.1 4.98>5.0 5.0>5.0 5.13>5.1 9.98>10.0 10.0>10.0 10.26>10.3 14.98>15.0 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.1 36.0>36.0 60.0>60.0, up to 50 checksum 81875559
+basal rounding: 0.0>0.0 0.004>0.0 0.01>0.01 0.024>0.02 0.026>0.03 0.07>0.07 0.12>0.12 0.33>0.33 0.98>0.98 1.0>1.0 1.03>1.03 1.99>1.99 2.0>2.0 2.07>2.07 4.98>4.98 5.0>5.0 5.13>5.13 9.98>9.98 10.0>10.0 10.26>10.26 14.98>14.98 15.0>15.0 15.3>15.3 24.9>24.9 30.07>30.07 36.0>36.0 60.0>60.0, up to 50 checksum 705270328

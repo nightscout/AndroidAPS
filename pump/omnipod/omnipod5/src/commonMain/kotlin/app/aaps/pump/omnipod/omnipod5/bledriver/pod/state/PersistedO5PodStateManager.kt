@@ -431,7 +431,8 @@ class PersistedO5PodStateManager(
         podState.activeAlerts = activeAlerts
         podState.minutesSinceActivation = minutesSinceActivation
         podState.sequenceNumberOfLastProgrammingCommand = sequenceNumberOfLastProgrammingCommand
-        podState.pendingDoseCommand?.let { pending ->
+        // The numbers of a pod that reset say nothing about the command that waits.
+        if (!countersReset) podState.pendingDoseCommand?.let { pending ->
             val updated = pending.withPodProgress(sequenceNumberOfLastProgrammingCommand, deliveryStatus, bolusPulsesRemaining)
             val delta = updated.accountedBolusPulses - pending.accountedBolusPulses
             if (delta > 0) podState.cumulativeBolusPulsesDelivered = ((podState.cumulativeBolusPulsesDelivered ?: 0) + delta).toShort()

@@ -1,6 +1,6 @@
 package app.aaps.pump.common.data
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.pump.common.defs.TempBasalPair
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +9,7 @@ import java.util.Date
 /**
  * Created by andy on 4/28/18.
  */
-abstract class PumpStatus(var pumpType: PumpType) {
+abstract class PumpStatus(var pumpType: PumpModel) {
 
     // connection
     var lastDataTime: Long = 0
@@ -37,8 +37,9 @@ abstract class PumpStatus(var pumpType: PumpType) {
     var lastBolus: DetailedBolusInfo? = null
 
     // other pump settings
-    val reservoirRemainingUnitsFlow = MutableStateFlow(0.0)
-    var reservoirRemainingUnits: Double
+    // Null until the pump was read, as after an app start: that is no empty reservoir (#5768)
+    val reservoirRemainingUnitsFlow = MutableStateFlow<Double?>(null)
+    var reservoirRemainingUnits: Double?
         get() = reservoirRemainingUnitsFlow.value
         set(value) {
             reservoirRemainingUnitsFlow.value = value

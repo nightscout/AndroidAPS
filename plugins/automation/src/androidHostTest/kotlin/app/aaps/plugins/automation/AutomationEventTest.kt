@@ -150,7 +150,7 @@ class AutomationEventTest : TestBase() {
      * action can be invalid there and perfectly fine on the master. `AutomationRuntime` makes that
      * decision now, behind its master-only guard.
      */
-    @Test fun askingWhetherActionsAreValidDoesNotDisableTheEvent() {
+    @Test fun askingWhetherActionsAreValidDoesNotDisableTheEvent() = runTest {
         val invalid = mock<Action>()
         whenever(invalid.isValid()).thenReturn(false)
         val event = eventFactory.newEvent()

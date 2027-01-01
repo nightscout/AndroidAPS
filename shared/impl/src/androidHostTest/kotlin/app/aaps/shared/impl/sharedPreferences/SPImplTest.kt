@@ -3,6 +3,7 @@ package app.aaps.shared.impl.sharedPreferences
 import android.content.Context
 import app.aaps.shared.impl.SharedPreferencesMock
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -39,7 +40,7 @@ class SPImplTest {
         sut.edit { remove("test") }
         assertThat(sut.contains("test")).isFalse()
 
-        sut.edit(commit = true) { putDouble("test", 1.0) }
+        runBlocking { sut.editAndSave { putDouble("test", 1.0) } }
         assertThat(sut.getDouble("test", 2.0)).isEqualTo(1.0)
         sut.edit { clear() }
         assertThat(sut.contains(someResource2)).isFalse()

@@ -14,7 +14,8 @@ import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -29,9 +30,9 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginIntelligo
 import app.aaps.plugins.source.cgmapps.CgmAppCatalog
 import app.aaps.plugins.source.compose.BgSourceComposeContent
+import app.aaps.plugins.source.compose.IcPluginIntelligo
 import app.aaps.plugins.source.keys.IntelligoLongKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -41,6 +42,9 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import kotlinx.coroutines.runBlocking
+
+/** The name of this source in the user log. */
+internal val IntelligoLogSource = DriverLogSource("Intelligo")
 
 @ContributesIntoMap(AppScope::class, binding = binding<PluginBase>())
 @IntKey(490)
@@ -72,6 +76,8 @@ class IntelligoPlugin(
     ownPreferences = IntelligoLongKey.entries,
     aapsLogger, resourceHelper, preferences, config, notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(IntelligoLogSource)
 
     /** The Intelligo app that serves the provider AAPS reads: what the CGM button opens. */
     override val appPackages: List<String>
@@ -178,7 +184,7 @@ class IntelligoPlugin(
             cr.close()
 
             if (glucoseValues.isNotEmpty() || calibrations.isNotEmpty())
-                runBlocking { persistenceLayer.insertCgmSourceData(Sources.Intelligo, glucoseValues, calibrations, null) }
+                runBlocking { persistenceLayer.insertCgmSourceData(IntelligoLogSource, glucoseValues, calibrations, null) }
         }
     }
 

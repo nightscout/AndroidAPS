@@ -30,7 +30,7 @@ import app.aaps.appshell.navigation.appNavGraph
 import app.aaps.appshell.navigation.handleNotificationAction
 import app.aaps.appshell.navigation.handleQuickLaunchAction
 import app.aaps.appshell.navigation.handleSearchResultClick
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.enabledOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -301,7 +301,7 @@ private fun startPlugins(graph: DesktopAppGraph) {
     // creates it: only Config reads it.
     if (!DesktopFolders.extra.isDirectory && !DesktopFolders.extra.mkdirs())
         graph.logger.error(LTag.CORE, "Cannot create ${DesktopFolders.extra.path}")
-    val enabledOptions = ExternalOptions.entries.filter { graph.config.isEnabled(it) }
+    val enabledOptions = graph.config.enabledOptions()
     graph.logger.debug(
         LTag.CORE,
         "External options in ${DesktopFolders.extra.path}: " +

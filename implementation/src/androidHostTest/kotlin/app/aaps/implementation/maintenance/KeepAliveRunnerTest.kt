@@ -5,6 +5,8 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.AutosensDataStore
@@ -13,6 +15,7 @@ import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.dst.DstHelper
 import app.aaps.core.interfaces.maintenance.Maintenance
+import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.queue.Command
@@ -58,6 +61,7 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var ads: AutosensDataStore
     @Mock private lateinit var localAlertUtils: LocalAlertUtils
+    @Mock private lateinit var alerts: Alerts
     @Mock private lateinit var mockedRxBus: RxBus
 
     @BeforeEach
@@ -75,6 +79,7 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
             aapsLogger = aapsLogger,
             fabricPrivacy = fabricPrivacy,
             localAlertUtils = localAlertUtils,
+            alerts = alerts,
             config = config,
             iobCobCalculator = iobCobCalculator,
             loop = loop,
@@ -293,6 +298,63 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
     }
 
     /**
+     * A write failed, but the pump has the basal of the running profile all the same: the answer was lost, or a new
+     * patch got the basal with its activation. No write follows then, so only this check can end the alarm.
+     */
+    @Test
+    fun `checkPump ends the profile alarm when the pump has the profile`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(140)
+
+        runner.checkPump()
+
+        verify(alerts).resolve(CoreAlert.PROFILE_UPDATE_FAILED.source, CoreAlert.PROFILE_UPDATE_FAILED.key)
+    }
+
+    @Test
+    fun `checkPump keeps the profile alarm while the pump has another basal`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(140)
+        testPumpPlugin.isProfileSet = false
+
+        runner.checkPump()
+
+        verify(alerts, never()).resolve(any(), any())
+    }
+
+    @Test
+    fun `checkPump keeps the profile alarm while the profile is not the running one`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(139)
+
+        runner.checkPump()
+
+        verify(alerts, never()).resolve(any(), any())
+    }
+
+    /** A driver that does not know the basal of its pump yet answers that the profile is set. */
+    @Test
+    fun `checkPump keeps the profile alarm while the pump is not read`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(140)
+        // Built before whenever(): it reads activePlugin, a mock.
+        val notRead = notReadPump()
+        whenever(activePlugin.activePump).thenReturn(notRead)
+
+        runner.checkPump()
+
+        verify(alerts, never()).resolve(any(), any())
+    }
+
+    /** The test pump with nothing read from it yet. */
+    private fun notReadPump(): PumpWithConcentration {
+        val pump = activePlugin.activePump
+        return object : PumpWithConcentration by pump {
+            override fun isInitialized() = false
+        }
+    }
+
+    /**
      * The running EPS has the same values as the switch in force (PS 140), made from switch [psId]. This is a
      * temporary switch that ended on the values of the profile under it: an EPS has no end of its own, so only
      * its link shows that a new EPS is due. The values are equal, so the pump is not set again.
@@ -419,6 +481,7 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
         // Outdated connection but a busy pump must not be queried
         val busyPump = mock<PumpWithConcentration>()
         whenever(busyPump.isBusy()).thenReturn(true)
+        whenever(busyPump.isThisProfileSet(any<EffectiveProfile>())).thenReturn(false)
         whenever(busyPump.lastDataTime).thenReturn(MutableStateFlow(now - T.mins(60).msecs()))
         whenever(busyPump.baseBasalRate).thenReturn(PumpRate(0.0))
         whenever(busyPump.pumpDescription).thenReturn(PumpDescription())

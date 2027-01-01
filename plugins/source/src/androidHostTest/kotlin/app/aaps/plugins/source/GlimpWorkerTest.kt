@@ -6,7 +6,6 @@ import androidx.work.workDataOf
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.test.runTest
@@ -68,7 +67,7 @@ class GlimpWorkerTest : TestBaseWithProfile() {
                 trendArrow = TrendArrow.FORTY_FIVE_DOWN,
                 sourceSensor = SourceSensor.LIBRE_1
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.Glimp, listOf(expectedGv), emptyList(), null)
+            verify(persistenceLayer).insertCgmSourceData(GlimpLogSource, listOf(expectedGv), emptyList(), null)
         }
     }
 }

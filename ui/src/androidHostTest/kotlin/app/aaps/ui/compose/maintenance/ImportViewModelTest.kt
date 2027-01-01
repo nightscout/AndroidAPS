@@ -52,6 +52,7 @@ import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 /**
@@ -471,7 +472,7 @@ internal class ImportViewModelTest {
         sut.onApplyConfirmed()
         advanceUntilIdle()
 
-        verify(pumpSync, never()).connectNewPump()
+        verifyBlocking(pumpSync, never()) { connectNewPump() }
     }
 
     /** ...and its queued commands are still for it, so they must survive the apply. */
@@ -494,7 +495,7 @@ internal class ImportViewModelTest {
         sut.onApplyConfirmed()
         advanceUntilIdle()
 
-        verify(pumpSync).connectNewPump()
+        verifyBlocking(pumpSync) { connectNewPump() }
     }
 
     /**
@@ -526,7 +527,7 @@ internal class ImportViewModelTest {
         advanceUntilIdle()
 
         verify(configBuilder, never()).applyConfiguration()
-        verify(pumpSync, never()).connectNewPump()
+        verifyBlocking(pumpSync, never()) { connectNewPump() }
         verify(overviewDataCache, never()).reset()
     }
 

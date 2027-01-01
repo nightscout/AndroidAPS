@@ -1,10 +1,10 @@
 package app.aaps.pump.common.sync
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 
 interface PumpSyncEntriesCreator {
 
     fun generateTempId(objectA: Any): Long
-    fun model(): PumpType
+    fun model(): PumpModel
     fun serialNumber(): String
 }

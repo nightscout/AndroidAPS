@@ -75,7 +75,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
 import kotlin.math.ln
@@ -136,11 +135,11 @@ open class OpenAPSSMBPlugin(
     override fun usingDynamicIsf(): Boolean = preferences.get(BooleanKey.ApsUseDynamicSensitivity)
     override fun offersDynamicSensitivity(): Boolean = true
 
-    override fun getIsfMgdl(profile: Profile, caller: String): Double? {
+    override suspend fun getIsfMgdl(profile: Profile, caller: String): Double? {
         val start = dateUtil.now()
         val epsProfile = profile as ProfileSealed.EPS
         val multiplier = epsProfile.value.originalPercentage / 100.0
-        val sensitivity = runBlocking { calculateVariableIsf(epsProfile, start, multiplier) }
+        val sensitivity = calculateVariableIsf(epsProfile, start, multiplier)
         if (sensitivity.second == null)
             notificationManager.post(
                 NotificationId.DYN_ISF_FALLBACK,

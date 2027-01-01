@@ -1,7 +1,8 @@
 package app.aaps.pump.omnipod.dash.di
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.pump.omnipod.dash.history.DashHistory
 import app.aaps.pump.omnipod.dash.history.database.DashHistoryDatabase
@@ -25,6 +26,7 @@ object OmnipodDashHistoryBindings {
     @SingleIn(AppScope::class)
     fun provideDatabase(context: Context): DashHistoryDatabase =
         Room.databaseBuilder(context.applicationContext, DashHistoryDatabase::class.java, DashHistoryDatabase.FILE_NAME)
+            .setDriver(BundledSQLiteDriver())
             .fallbackToDestructiveMigration(false)
             .build()
 

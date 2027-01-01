@@ -9,6 +9,8 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.DriverLogSource
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ExternalOptions
@@ -27,9 +29,9 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.ui.compose.icons.IcPluginRandomBg
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.source.compose.BgSourceComposeContent
+import app.aaps.plugins.source.compose.IcPluginRandomBg
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -51,6 +53,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 import dev.zacsweers.metro.IntKey as MetroIntKey
+
+/** The name of this source in the user log. */
+internal val RandomLogSource = DriverLogSource("Random")
 
 /**
  * A made-up glucose source for testing and demonstration: a slow sine wave between `MIN` and `MAX`,
@@ -105,6 +110,8 @@ class RandomBgPlugin(
     config = config,
     notificationManager = notificationManager
 ), BgSource {
+
+    override val logSources: List<LogSource> = listOf(RandomLogSource)
 
     override val sourceGroup = BgSourceGroup.TESTING
 
@@ -193,7 +200,7 @@ class RandomBgPlugin(
                 sourceSensor = SourceSensor.RANDOM
             )
         )
-        persistenceLayer.insertCgmSourceData(Sources.Random, glucoseValues, emptyList(), null)
+        persistenceLayer.insertCgmSourceData(RandomLogSource, glucoseValues, emptyList(), null)
 
         //  Generate carbs around once in 4 hours (skipped in deterministic mode)
         if (randomize && Random.nextDouble() <= 0.02) {

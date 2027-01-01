@@ -6,9 +6,7 @@ import app.aaps.core.keys.interfaces.StringNonPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
@@ -99,6 +97,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.EnumSet
+import kotlinx.coroutines.test.runTest
 
 /**
  * Covers the safety-relevant gating logic and simple property surface of [O5PumpPlugin] -
@@ -404,7 +403,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         whenever(podStateManager.lastBolusRequestedUnits).thenAnswer { if (podGone) null else 2.0 }
         whenever(pumpSync.expectedPumpState()).thenReturn(pumpState())
         plugin.getPumpStatus("KeepAlive")
-        assertThat(plugin.reservoirLevel.value.cU).isWithin(0.001).of(4.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isWithin(0.001).of(4.0)
         assertThat(plugin.lastBolusTime.value).isEqualTo(1_000L)
     }
 
@@ -414,7 +413,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.removeDiscardedPod()
 
-        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isEqualTo(0.0)
         assertThat(plugin.lastBolusTime.value).isNull()
         assertThat(plugin.lastBolusAmount.value).isNull()
     }
@@ -426,7 +425,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.executeCustomCommand(CommandDeactivatePod())
 
         assertThat(result.success).isTrue()
-        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(0.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isEqualTo(0.0)
         assertThat(plugin.lastBolusTime.value).isNull()
     }
 
@@ -440,7 +439,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.getPumpStatus("KeepAlive")
 
-        assertThat(plugin.reservoirLevel.value.cU).isGreaterThan(50.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isGreaterThan(50.0)
     }
 
     @Test
@@ -505,7 +504,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         order.verify(podStateManager).reset()
         // The user is already changing the pod: no alert, but the history says why insulin stopped
         assertThat(alerts.raised).isEmpty()
-        verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("12345"))
+        verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(description), any<Long>(), eq(Omnipod5PumpModel), eq("12345"))
     }
 
     @Test
@@ -631,7 +630,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(podStateManager).deliverySuspended = true
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), argThat { cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
-            any(), eq(PumpType.OMNIPOD_5), eq("12345")
+            any(), eq(Omnipod5PumpModel), eq("12345")
         )
         verify(podStateManager, never()).reset()
     }
@@ -726,9 +725,8 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
 
     @Test
-    fun `manufacturer and model are fixed and time handling supports an inactive pod`() {
-        assertThat(plugin.manufacturer()).isEqualTo(ManufacturerType.Insulet)
-        assertThat(plugin.model()).isEqualTo(PumpType.OMNIPOD_5)
+    fun `the model is fixed and time handling supports an inactive pod`() {
+        assertThat(plugin.model()).isEqualTo(Omnipod5PumpModel)
         assertThat(plugin.canHandleDST()).isTrue()
         assertThat(plugin.isFakingTempsByExtendedBoluses).isFalse()
     }
@@ -763,7 +761,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
 
     @Test
-    fun `isThisProfileSet is true before pairing - prevents premature basal-set attempts`() {
+    fun `isThisProfileSet is true before pairing - prevents premature basal-set attempts`() = runTest {
         whenever(podStateManager.ltk).thenReturn(null)
         whenever(podStateManager.isActivationCompleted).thenReturn(false)
 
@@ -771,7 +769,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `isThisProfileSet is true on a paired pod until the activation is complete - no basal write between the two steps`() {
+    fun `isThisProfileSet is true on a paired pod until the activation is complete - no basal write between the two steps`() = runTest {
         whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
         whenever(podStateManager.isActivationCompleted).thenReturn(false)
         // What a paired pod has between the two steps: no confirmed program yet. Without the activation check this
@@ -782,7 +780,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `isThisProfileSet is false while delivery is suspended - a set is genuinely needed`() {
+    fun `isThisProfileSet is false while delivery is suspended - a set is genuinely needed`() = runTest {
         whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.deliverySuspended).thenReturn(true)
@@ -791,7 +789,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `isThisProfileSet is true on a pod that has a fault or is deactivated - no profile write, so no second alarm`() {
+    fun `isThisProfileSet is true on a pod that has a fault or is deactivated - no profile write, so no second alarm`() = runTest {
         whenever(podStateManager.ltk).thenReturn(byteArrayOf(1))
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         // Such a pod is also suspended. Without the check this answers "not set", the keep-alive tries a write the
@@ -807,7 +805,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `delivered basal reports the confirmed rounded program hour by hour`() {
         val profile = mock<PumpProfile>()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.42), Profile.ProfileValue(6 * 3600, 0.43)))
-        val program = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
+        val program = mapProfileToBasalProgram(profile, Omnipod5PumpModel)
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.basalProgram).thenReturn(program)
 
@@ -821,7 +819,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     fun `delivered basal averages half hour rates within each hour`() {
         val profile = mock<PumpProfile>()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.40), Profile.ProfileValue(1800, 0.45)))
-        val program = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
+        val program = mapProfileToBasalProgram(profile, Omnipod5PumpModel)
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.basalProgram).thenReturn(program)
 
@@ -846,7 +844,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `database reset clears the O5 history through OwnDatabasePlugin`() {
+    fun `database reset clears the O5 history through OwnDatabasePlugin`() = runTest {
         val databasePlugin: OwnDatabasePlugin = plugin
         val dao = mock<HistoryRecordDao>()
         whenever(historyDatabase.historyRecordDao()).thenReturn(dao)
@@ -1273,7 +1271,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verify(pumpSync, never()).insertAnnouncement(any(), anyOrNull(), any(), any())
         verify(pumpSync, times(2)).syncTemporaryBasalWithPumpId(
             any(), argThat { cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
-            any(), eq(PumpType.OMNIPOD_5), eq("9999")
+            any(), eq(Omnipod5PumpModel), eq("9999")
         )
     }
 
@@ -1331,7 +1329,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(result.comment).isEqualTo(description)
         assertThat(alerts.raised).isEmpty()
-        verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(description), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999"))
+        verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(description), any<Long>(), eq(Omnipod5PumpModel), eq("9999"))
         verify(pumpSync, after(200).times(1)).insertAnnouncement(any(), anyOrNull(), any(), any())
         verify(podStateManager, never()).reset()
     }
@@ -1411,7 +1409,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         plugin.updateAlerts()
 
         val expected = if (hasRef) "$fault\nRef: $ref" else fault
-        runBlocking { verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(expected), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999")) }
+        runBlocking { verify(pumpSync, timeout(2_000)).insertAnnouncement(eq(expected), any<Long>(), eq(Omnipod5PumpModel), eq("9999")) }
     }
 
     private fun pendingBolus(sequenceNumber: Short?) = O5PodStateManager.PendingDoseCommand(
@@ -1455,7 +1453,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
                 argThat<PumpInsulin> { cU == 0.0 },
                 eq(BS.Type.NORMAL),
                 eq(1_000L),
-                eq(PumpType.OMNIPOD_5),
+                eq(Omnipod5PumpModel),
                 eq("9999")
             )
         }
@@ -1475,7 +1473,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             plugin.reconcilePendingDose()
 
             verify(pumpSync).syncBolusWithPumpId(
-                any<Long>(), any(), any(), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999")
+                any<Long>(), any(), any(), any<Long>(), eq(Omnipod5PumpModel), eq("9999")
             )
         }
         verify(podStateManager).completeBolus(1_000L, 3.0, 3.0, 60)
@@ -1495,7 +1493,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             plugin.reconcilePendingDose()
 
             verify(pumpSync).syncBolusWithPumpId(
-                eq(1_000L), argThat<PumpInsulin> { cU == 0.7 }, eq(BS.Type.NORMAL), eq(1_000L), eq(PumpType.OMNIPOD_5), eq("9999")
+                eq(1_000L), argThat<PumpInsulin> { cU == 0.7 }, eq(BS.Type.NORMAL), eq(1_000L), eq(Omnipod5PumpModel), eq("9999")
             )
         }
         verify(podStateManager).completeBolus(1_000L, 3.0, 0.7, 14)
@@ -1559,7 +1557,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), argThat { this.cU == 0.5 }, argThat { this in (24 * 60_000L)..(25 * 60_000L) }, eq(true),
-            eq(PumpSync.TemporaryBasalType.NORMAL), any(), eq(PumpType.OMNIPOD_5), eq("9999")
+            eq(PumpSync.TemporaryBasalType.NORMAL), any(), eq(Omnipod5PumpModel), eq("9999")
         )
     }
 
@@ -1603,7 +1601,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     }
 
     private suspend fun verifyRecordEnded() =
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.OMNIPOD_5), eq("9999"), eq(false))
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(Omnipod5PumpModel), eq("9999"), eq(false))
 
     private suspend fun verifyNoRecordEnded() =
         verify(pumpSync, never()).syncStopTemporaryBasalWithPumpId(any(), any(), any(), any(), any())
@@ -1627,7 +1625,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         verifyRecordEnded()
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), argThat { this.cU == 0.5 }, argThat { this in (24 * 60_000L)..(25 * 60_000L) }, eq(true),
-            eq(PumpSync.TemporaryBasalType.NORMAL), any(), eq(PumpType.OMNIPOD_5), eq("9999")
+            eq(PumpSync.TemporaryBasalType.NORMAL), any(), eq(Omnipod5PumpModel), eq("9999")
         )
     }
 
@@ -1707,7 +1705,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
                 argThat<PumpInsulin> { cU == 1.0 },
                 eq(BS.Type.NORMAL),
                 eq(1_000L),
-                eq(PumpType.OMNIPOD_5),
+                eq(Omnipod5PumpModel),
                 eq("9999")
             )
         }
@@ -1756,7 +1754,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             plugin.reconcilePendingDose()
 
             verify(pumpSync).syncBolusWithPumpId(
-                any<Long>(), any(), any(), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999")
+                any<Long>(), any(), any(), any<Long>(), eq(Omnipod5PumpModel), eq("9999")
             )
         }
     }
@@ -1774,7 +1772,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
             plugin.reconcilePendingDose()
 
             verify(pumpSync, never()).syncBolusWithPumpId(
-                any<Long>(), any(), any(), any<Long>(), eq(PumpType.OMNIPOD_5), eq("9999")
+                any<Long>(), any(), any(), any<Long>(), eq(Omnipod5PumpModel), eq("9999")
             )
         }
         verify(podStateManager, never()).pendingDoseCommand = null
@@ -2104,7 +2102,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
     private suspend fun verifyZeroTempBasalSynced(serial: String) {
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             any(), argThat { this.cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
-            any(), eq(PumpType.OMNIPOD_5), eq(serial)
+            any(), eq(Omnipod5PumpModel), eq(serial)
         )
     }
 
@@ -2141,7 +2139,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(
             eq(5_000L), argThat { this.cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
-            eq(5_000L), eq(PumpType.OMNIPOD_5), eq("9999")
+            eq(5_000L), eq(Omnipod5PumpModel), eq("9999")
         )
         // Used once: a later record must not start in the past.
         verify(podStateManager).deliveryStoppedAt = null
@@ -2173,7 +2171,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         verify(pumpSync, timeout(2_000)).syncTemporaryBasalWithPumpId(
             eq(5_000L), argThat { this.cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND),
-            eq(5_000L), eq(PumpType.OMNIPOD_5), eq("9999")
+            eq(5_000L), eq(Omnipod5PumpModel), eq("9999")
         )
     }
 
@@ -2283,7 +2281,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.cancelTempBasal(false)
 
         assertThat(result.enacted).isTrue()
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(Omnipod5PumpModel), eq("12345"), any())
     }
 
     @Test
@@ -2314,7 +2312,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.reconcilePendingDose()
 
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(eq(5_000L), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(eq(5_000L), eq(7L), eq(Omnipod5PumpModel), eq("12345"), any())
     }
 
     @Test
@@ -2332,7 +2330,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
 
         plugin.reconcilePendingDose()
 
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(eq(5_000L), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(eq(5_000L), eq(7L), eq(Omnipod5PumpModel), eq("12345"), any())
         verify(podStateManager).updateTimeZone()
         verify(podStateManager).deliverySuspended = false
     }
@@ -2406,7 +2404,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         verifyZeroTempBasalSynced("12345")
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(Omnipod5PumpModel), eq("12345"), any())
         verify(podStateManager).confirmTimeZone(any())
         verify(notificationManager, never()).post(eq(NotificationId.PROFILE_SET_OK), any<TextRef>(), any(), any(), any(), any(), anyOrNull(), any(), anyOrNull())
     }
@@ -2427,7 +2425,7 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         val result = plugin.executeCustomCommand(CommandResumeDelivery())
 
         assertThat(result.success).isTrue()
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(Omnipod5PumpModel), eq("12345"), any())
     }
 
     @Test

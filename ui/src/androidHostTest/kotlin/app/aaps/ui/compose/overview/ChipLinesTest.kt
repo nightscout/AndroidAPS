@@ -145,6 +145,74 @@ class ChipLinesTest {
         assertThat(range).isGreaterThan(usual)
     }
 
+    /**
+     * Autosens off shows one fixed word, which no loop run changes. So the width counts that word and not a
+     * sensitivity of two digits, and it is still what the real chips take. Autosens on with no result yet keeps
+     * the two digits: the result comes by itself.
+     */
+    @Test
+    fun withAutosensOffOnlyTheWordShownCounts() {
+        var off = 0.dp
+        var on = 0.dp
+        var noResultYet = 0.dp
+        val autosensOff = SensitivityUiState(ratio = 1.33, isEnabled = false, hasData = true)
+        compose.setContent {
+            screen.Content {
+                val now = InsulinNowUiState(InsulinDirection.MORE, rateText = tempBasal, smbText = smb)
+                off = chipLinesWidth(now, tempTargetText = TIMED_RANGE, sensitivity = autosensOff)
+                on = chipLinesWidth(now, tempTargetText = TIMED_RANGE, sensitivity = SensitivityUiState(ratio = 1.0, isEnabled = true, hasData = true))
+                noResultYet = chipLinesWidth(now, tempTargetText = TIMED_RANGE, sensitivity = SensitivityUiState(isEnabled = true, hasData = false))
+                Column {
+                    TempTargetChip(
+                        targetText = TIMED_RANGE, state = TempTargetChipState.Active, progress = 0.5f, reason = TT.Reason.CUSTOM,
+                        onClick = {}, modifier = Modifier.wrapContentWidth(unbounded = true).testTag("tt")
+                    )
+                    SensitivityChip(state = autosensOff, onClick = {}, modifier = Modifier.wrapContentWidth(unbounded = true).testTag("off"))
+                    SensitivityChip(
+                        state = SensitivityUiState(ratio = 1.33, isEnabled = true, hasData = true),
+                        onClick = {},
+                        modifier = Modifier.wrapContentWidth(unbounded = true).testTag("resistant")
+                    )
+                    SensitivityChip(
+                        state = SensitivityUiState(ratio = 0.67, isEnabled = true, hasData = true),
+                        onClick = {},
+                        modifier = Modifier.wrapContentWidth(unbounded = true).testTag("sensitive")
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        val tolerance = with(compose.density) { TOLERANCE_PX.toDp() }
+        // The temp target with its time left makes the second line the wider one, so the sensitivity decides
+        val needed = width("tt") + 4.dp + width("off")
+        assertThat(off).isAtLeast(needed)
+        assertThat(off - needed).isAtMost(tolerance)
+        val saved = maxOf(width("resistant"), width("sensitive")) - width("off")
+        assertThat(on - off).isAtLeast(saved - tolerance)
+        assertThat(on - off).isAtMost(saved + tolerance)
+        assertThat(noResultYet).isEqualTo(on)
+    }
+
+    /**
+     * What the change is for: on a phone 360 dp wide, with autosens off, the chips go beside BG also while a temp
+     * target shows its time left. With autosens on they do not fit there and go in the row under BG, as before.
+     */
+    @Test
+    fun onANarrowPhoneWithAutosensOffTheChipsGoBesideBg() {
+        var off: HeaderLayout? = null
+        var on: HeaderLayout? = null
+        compose.setContent {
+            screen.Content {
+                val now = InsulinNowUiState(InsulinDirection.LESS, rateText = "0%", smbText = "")
+                off = headerLayout(NARROW_PHONE, now, TIMED_TARGET, SensitivityUiState(isEnabled = false, hasData = true))
+                on = headerLayout(NARROW_PHONE, now, TIMED_TARGET, SensitivityUiState(ratio = 1.0, isEnabled = true, hasData = true))
+            }
+        }
+        compose.waitForIdle()
+        assertThat(off).isEqualTo(HeaderLayout.CHIPS_BESIDE_BG)
+        assertThat(on).isEqualTo(HeaderLayout.VALUES_BESIDE_BG)
+    }
+
     @Test
     fun insulinNowHasTheFirstLineAloneAndTheOthersShareTheSecond() {
         setLines(now = 100.dp, tempTarget = 100.dp, sensitivity = 80.dp)
@@ -246,6 +314,15 @@ class ChipLinesTest {
 
         /** A profile target range in mg/dL, as the temp target chip shows it when no temp target runs */
         const val RANGE = "100 - 120"
+
+        /** A temp target range with its time left: wider than insulin now, so the second line decides the width */
+        const val TIMED_RANGE = "100 - 120 (8h 48')"
+
+        /** A temp target in mmol/L with its time left, as a phone shows it for most of a long temp target */
+        const val TIMED_TARGET = "6.0 (8h 48')"
+
+        /** The width of many phones at the default display size, for example 1080 px at 480 dpi */
+        val NARROW_PHONE = 360.dp
 
         /** From a small font to the largest, 2.0 on Samsung and from Android 14 */
         val FONT_SCALES = listOf(0.8f, 0.9f, 1f, 1.15f, 1.3f, 1.5f, 2f)

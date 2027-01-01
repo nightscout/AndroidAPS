@@ -3,7 +3,6 @@ package app.aaps.plugins.constraints.safety
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
@@ -26,8 +25,10 @@ import app.aaps.plugins.aps.openAPSSMB.OpenAPSSMBPlugin
 import app.aaps.plugins.constraints.ConstraintsStringsValues
 import app.aaps.plugins.source.GlimpPlugin
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.TestTubedPump
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -223,7 +224,7 @@ Safety: Limiting max percent rate to 200% because of pump limit
         whenever(preferences.get(DoubleKey.ApsMaxCurrentBasalMultiplier)).thenReturn(4.0)
         whenever(preferences.get(DoubleKey.ApsMaxDailyMultiplier)).thenReturn(3.0)
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
         val i = ConstraintObject(Double.MAX_VALUE, aapsLogger)
         openAPSSMBPlugin.applyBasalConstraints(i, validProfile)
         assertThat(i.value()).isWithin(0.01).of(1.0)
@@ -283,7 +284,7 @@ Safety: Limiting max percent rate to 200% because of pump limit
         // #946: a Dana RS set to a 0.1 U step. The pump type says 0.05 U, the description says 0.1 U.
         whenever(preferences.get(DoubleKey.SafetyMaxBolus)).thenReturn(3.0)
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
-        pumpDescription.fillFor(PumpType.DANA_RS).bolusStep = 0.1
+        pumpDescription.fillFor(TestTubedPump).bolusStep = 0.1
         val d = safetyPlugin.applyBolusConstraints(ConstraintObject(1.55, aapsLogger))
         assertThat(d.value()).isWithin(0.001).of(1.5)
     }
@@ -297,7 +298,7 @@ Safety: Limiting max percent rate to 200% because of pump limit
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("child")
         // doReturn: the setup made bolusStepSize call the real method, which whenever() would run.
         doReturn(0.01).whenever(pumpWithConcentration).bolusStepSize(any())
-        testPumpPlugin.pumpDescription = PumpDescription().fillFor(PumpType.DANA_RS)
+        testPumpPlugin.pumpDescription = PumpDescription().fillFor(TestTubedPump)
         val d = safetyPlugin.applyBolusConstraints(ConstraintObject(1.23, aapsLogger))
         assertThat(d.value()).isWithin(0.001).of(1.23)
     }
@@ -385,8 +386,8 @@ Safety: Limiting max percent rate to 200% because of pump limit
 
     @Test
     fun iobShouldBeLimited() = runTest {
-        openAPSAMAPlugin.setPluginEnabledBlocking(PluginType.APS, true)
-        openAPSSMBPlugin.setPluginEnabledBlocking(PluginType.APS, true)
+        runBlocking { openAPSAMAPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
+        runBlocking { openAPSSMBPlugin.setPluginEnabledDirectly(PluginType.APS, true) }
         //whenever(openAPSSMBPlugin.isEnabled()).thenReturn(true)
         //whenever(openAPSAMAPlugin.isEnabled()).thenReturn(false)
         whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP_LGS)

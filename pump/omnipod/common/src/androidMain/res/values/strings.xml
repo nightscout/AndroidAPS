@@ -96,6 +96,7 @@
     <string name="omnipod_common_pod_status_running">Running</string>
     <string name="omnipod_common_pod_status_suspended">Suspended</string>
     <string name="omnipod_common_pod_status_pod_fault_description">Pod Fault: %1$03d %2$s</string>
+    <string name="omnipod_common_bolus_counted_in_full">The Pod stopped with a fault. AAPS counts the whole bolus, but the Pod may have given less. Carbs entered with this bolus are not saved.</string>
 
     <!-- Omnipod - PDM Notification -->
     <!-- The row label and the plain "Ref: ..." line are shared. Each pump module owns its

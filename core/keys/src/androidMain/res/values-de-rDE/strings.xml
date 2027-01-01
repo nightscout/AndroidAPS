@@ -178,7 +178,7 @@
     <string name="pref_title_smb_max_minutes">SMB Basal-Limit in Minuten</string>
     <string name="pref_title_uam_smb_max_minutes">UAM max Minuten Basalzeit, um SMB zu begrenzen</string>
     <string name="uam_smb_max_minutes">UAM SMB max. Minuten</string>
-    <string name="pref_title_carbs_request_threshold">Grenzwert für für die KH-Bedarfswarnung</string>
+    <string name="pref_title_carbs_request_threshold">Grenzwert für benötigte Kohlenhydrate</string>
     <string name="carbs_req_threshold_summary">Minimale KH-Menge in Gramm, die Vorschlags-Alarm erforderlich ist. Vorschläge unterhalb dieser Menge, lösen keine Benachrichtigung aus.</string>
     <string name="pref_title_half_basal_exercise_target">Sport-Zielwert für die halbe Basalrate</string>
     <string name="half_basal_exercise_target_summary">Einen Wert festlegen, z. B. 160: Bei einem temporären Ziel von 160 mg/dl und aktivierter Option „Hohes temporäres Ziel erhöht die Sensitivität“ wird die Basalrate auf 50 % reduziert (120 = 75 %; 140 = 60 %).</string>

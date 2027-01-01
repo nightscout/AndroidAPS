@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":pump:rileylink"))
 
     api(libs.androidx.room.runtime)
+    implementation(libs.androidx.sqlite.bundled)
 
     implementation(libs.kotlinx.coroutines.rx3)
 

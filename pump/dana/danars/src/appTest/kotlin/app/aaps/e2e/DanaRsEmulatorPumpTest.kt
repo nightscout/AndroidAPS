@@ -1,0 +1,293 @@
+package app.aaps.e2e
+
+import android.Manifest
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkManager
+import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.configuration.ExternalOption
+import app.aaps.core.interfaces.pump.DetailedBolusInfo
+import app.aaps.core.interfaces.pump.PumpSync
+import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
+import app.aaps.di.EmulatedOptions
+import app.aaps.di.ResetGraphRule
+import app.aaps.di.testGraphs
+import app.aaps.pump.dana.keys.DanaStringComposedKey
+import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.DanaRSOptions
+import app.aaps.pump.danars.DanaRSPlugin
+import app.aaps.pump.danars.di.DanaRSAccessors
+import app.aaps.pump.danars.emulator.DanaRsPumpSide
+import app.aaps.testcategories.ShardB
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import java.util.Base64
+
+/**
+ * Drives the **real Dana-i driver** against the in-tree pump emulator, with no Bluetooth hardware:
+ * `DanaRSPlugin` → `DanaRSService` → `BLEComm` → `EmulatedBleCentral` → [DanaRsPumpSide].
+ * ## All three RS handshakes
+ * `connect_completes*HandshakeAgainstEmulator` covers each encryption the emulator speaks — BLE5
+ * (Dana-i) with a stored key, v3 with negotiated keys, v1 by pairing from scratch. They differ only
+ * below `BLEComm`, so the rest of the assertions here run on BLE5 alone rather than three times
+ * over. The seeded values mirror the JVM `BLEComm*IntegrationTest`s, which pin both sides the same.
+ * The DanaR family (`EMULATE_DANA_R`/`_KOREAN`/`_V2`) is not here: those are different plugins over
+ * `RfcommTransport`, not this one — see the DanaR scenario classes (`AbstractDanaRScenarioTest`).
+ * The emulator is selected purely by the `EMULATE_*` option — see [EmulatedOptions] for why a test
+ * has to report that rather than drop the production marker file.
+ */
+@RunWith(AndroidJUnit4::class)
+@ShardB
+class DanaRsEmulatorPumpTest {
+
+
+    // RetryRule outermost: a flaky timeout self-heals on a fresh attempt; see [RetryRule].
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(RetryRule()).around(ResetGraphRule())
+
+    private val preferences get() = testGraphs.preferences
+    private val accessors get() = testGraphs.rootGraph as DanaRSAccessors
+    private val danaRSPlugin get() = accessors.danaRSPlugin
+    private val pluginStore get() = testGraphs.pluginStore
+    private val commandQueue get() = testGraphs.commandQueue
+    private val pluginList get() = testGraphs.allPlugins(testGraphs.aapsLogger)
+    private val config get() = testGraphs.config
+
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
+    private lateinit var emulator: DanaRsPumpSide
+    private var serviceBound = false
+
+    /**
+     * Brings the driver up against the emulated [variant] and blocks until its service is bound.
+     * Called from each test rather than `@Before` because the variant has to be chosen *before*
+     * the graph is built — the Dana RS central is scoped, so its provider reads
+     * `config.isEnabled` once, when the graph first constructs it. the test rule builds a fresh
+     * component per test method, so each test gets its own pump.
+     */
+    private fun bringUpPump(variant: ExternalOption) {
+        EmulatedOptions.enabled = setOf(variant)
+
+        // BLEComm.connect gates on BLUETOOTH_CONNECT before it ever reaches the transport, so an
+        // emulated pump needs it granted just as a real one does — without it connect() only logs
+        // "missing permission" and returns false.
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_CONNECT)
+
+        // The pump the driver believes it is paired to. The emulated central has the pump at its own
+        // address, the plugin refuses to connect with either field blank (DanaRSPlugin.connect), and
+        // BLEComm looks its keys up by device *name*.
+        preferences.put(DanaStringNonKey.RsName, DEVICE_NAME)
+        preferences.put(DanaStringNonKey.MacAddress, DEVICE_ADDRESS)
+        preferences.put(DanaStringNonKey.Password, PASSWORD)
+
+        emulator = checkNotNull(accessors.emulatedDanaRs) { "The Dana RS emulator is not active" }.pumpSide
+        emulator.pairingDelayMs = 0
+        // A bolus as short as the driver allows. At the real speed (12 s/U) 1 U took 12 s of waiting here.
+        emulator.speed = EmulatorSpeed.FAST
+        seedPairingFor(variant)
+
+        // The plugin/config init MainApp.onCreate does, which the test app doesn't.
+        pluginStore.plugins = pluginList
+        config.initCompleted()
+
+        // setPluginEnabledDirectly (@TestOnly) returns when onStart has ended, unlike
+        // setPluginEnabled/performPluginSwitch which launch it on pluginScope. onStart is what
+        // gives the plugin its DanaRSService.
+        runBlocking { danaRSPlugin.setPluginEnabledDirectly(PluginType.PUMP, true) }
+        // Loads mDeviceAddress/mDeviceName from the preferences seeded above.
+        danaRSPlugin.changePump()
+
+        // connect() does nothing while the plugin has no service. onStart gave it one, so this
+        // passes at once: it checks that the plugin has its service and starts a connection.
+        serviceBound = awaitTrue(BIND_TIMEOUT) {
+            danaRSPlugin.connect("e2e bind")
+            danaRSPlugin.isConnecting() || danaRSPlugin.isConnected()
+        }
+    }
+
+    /**
+     * Whatever each handshake needs to complete without a human.
+     * Mirrors the JVM-side `BLEComm*IntegrationTest`s, which pin the same values on both sides.
+     * V1 is absent deliberately: with no stored pairing key `BLEComm` sends a pairing request, the
+     * emulator confirms it and returns the key — so the pairing path itself gets exercised, which
+     * is the interesting half of that variant.
+     */
+    private fun seedPairingFor(variant: ExternalOption) {
+        when (variant) {
+            DanaRSOptions.EMULATE_DANA_BLE5  -> {
+                preferences.put(DanaStringComposedKey.Ble5PairingKey, DEVICE_NAME, value = BLE5_PAIRING_KEY)
+                // Pump side of the same key — a mismatch fails the handshake rather than the assertion.
+                emulator.pumpState.ble5PairingKey = BLE5_PAIRING_KEY
+            }
+
+            // Encrypted with these, so app and pump must agree or every later packet is garbage.
+            // Seeding them is also what skips the PIN screen (BLEComm.sendV3PairingInformation
+            // launches EnterPinActivity when either key is missing, which no test can answer).
+            DanaRSOptions.EMULATE_DANA_RS_V3 -> {
+                val encoder = Base64.getEncoder()
+                val state = emulator.pumpState
+                preferences.put(
+                    DanaStringComposedKey.V3ParingKey, DEVICE_NAME,
+                    value = encoder.encodeToString(state.v3PairingKey)
+                )
+                preferences.put(
+                    DanaStringComposedKey.V3RandomParingKey, DEVICE_NAME,
+                    value = encoder.encodeToString(state.v3RandomPairingKey)
+                )
+                preferences.put(
+                    DanaStringComposedKey.V3RandomSyncKey, DEVICE_NAME,
+                    value = String.format("%02x", state.v3RandomSyncKey)
+                )
+            }
+
+            else                               -> Unit
+        }
+    }
+
+    @After
+    fun tearDown() {
+        // changePump() fires commandQueue.readStatus when the pump is configured, which runs a real
+        // connection through a QueueWorker. That work is not scoped to this test — left running it
+        // keeps talking to the pump and posting notifications into whichever test comes next, whose
+        // UI then recomposes under uiautomator (SetupWizardE2ETest died with a
+        // StaleObjectException that way, CI build 40253). Drain it before anything else.
+        val _ = runCatching { commandQueue.clear() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { danaRSPlugin.disconnect("test end") }
+        // Disconnect first, then drain: the emulator defers some responses onto their own threads
+        // (v1's pairing key most of all), and one still in flight when the next test starts throws
+        // from a thread that has nothing to do with it. sendResponse drops them once disconnected;
+        // this makes sure they are actually done before the component goes.
+        val _ = runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
+        // Stop the driver before the component dies: onStop drops its service, so nothing of this
+        // test's graph talks to the pump after the test.
+        val _ = runCatching { runBlocking { danaRSPlugin.setPluginEnabledDirectly(PluginType.PUMP, false) } }
+        // SharedPreferences outlive the graph, so don't leave sibling instrumented tests
+        // in this process believing a Dana pump is configured.
+        val _ = runCatching {
+            preferences.remove(DanaStringNonKey.RsName)
+            preferences.remove(DanaStringNonKey.MacAddress)
+            preferences.remove(DanaStringNonKey.Password)
+            preferences.remove(DanaStringComposedKey.Ble5PairingKey, DEVICE_NAME)
+            // Cleared unconditionally: v1 stores a key it paired for itself, and a key left over
+            // from one variant would change how the next test's handshake starts.
+            preferences.remove(DanaStringComposedKey.ParingKey, DEVICE_NAME)
+            preferences.remove(DanaStringComposedKey.V3ParingKey, DEVICE_NAME)
+            preferences.remove(DanaStringComposedKey.V3RandomParingKey, DEVICE_NAME)
+            preferences.remove(DanaStringComposedKey.V3RandomSyncKey, DEVICE_NAME)
+        }
+        EmulatedOptions.enabled = emptySet()
+    }
+
+    // One per handshake that no pump scenario covers yet. The scenarios (DanaRSScenarioTest) pair a Dana-i over
+    // BLE5 for real in every test, so the transport, the configured plugin, the bound service and the BLE5
+    // handshake are tested there. These two go when v1 and v3 get scenario adapters of their own.
+
+    @Test
+    fun connect_completesV1HandshakeAgainstEmulator() {
+        assertConnects(DanaRSOptions.EMULATE_DANA_RS_V1)
+    }
+
+    @Test
+    fun connect_completesV3HandshakeAgainstEmulator() {
+        assertConnects(DanaRSOptions.EMULATE_DANA_RS_V3)
+    }
+
+    private fun assertConnects(variant: ExternalOption) {
+        bringUpPump(variant)
+        assertThat(serviceBound).isTrue()
+        assertThat(connect()).isTrue()
+    }
+
+    /**
+     * Drives the pump commands the connection tests never reach — a temp basal, an extended bolus,
+     * and a bolus — each through the real plugin/service/BLE path, asserting on the emulator's own
+     * [PumpState]. Connecting alone left [DanaRSPlugin] and every command handler at a few percent;
+     * this is what exercises them.
+     * Sets, not cancels: a plugin `setX` sends the command and the emulator reflects it at once — a
+     * clean full-stack assertion. The plugin `cancelX` methods first gate on
+     * `danaPump.isTempBasalInProgress` / `isExtendedInProgress`, which are *not* read back from the
+     * pump after a set (`DanaRSService.tempBasal` derives them from `pumpSync.expectedPumpState()` —
+     * the app's own history-event record, on a ~4.5s async settle this test does not drive), so a
+     * cancel here would just no-op. The emulator's cancel handlers are covered directly by
+     * `PumpEmulatorTest` instead.
+     * All on BLE5: commands sit above the encryption layer and do not vary by handshake, so the
+     * three handshakes are covered by the connect tests and the commands once here.
+     * `suspend` ops call the service, which waits for each answer of the pump, so `runBlocking`
+     * on the test thread suffices — no queue or WorkManager. Assertions read the emulator, the true
+     * far side, not the driver's cache of it.
+     */
+    @Test
+    fun pumpCommands_reachTheEmulator() {
+        bringUpPump(DanaRSOptions.EMULATE_DANA_BLE5)
+        assertThat(connect()).isTrue()
+        val pump = emulator.pumpState
+
+        runBlocking {
+            danaRSPlugin.setTempBasalPercent(TBR_PERCENT, TBR_DURATION_MIN, enforceNew = true, tbrType = PumpSync.TemporaryBasalType.NORMAL)
+        }
+        assertThat(pump.isTempBasalRunning).isTrue()
+        assertThat(pump.tempBasalPercent).isEqualTo(TBR_PERCENT)
+
+        runBlocking { danaRSPlugin.setExtendedBolus(EXTENDED_UNITS, EXTENDED_DURATION_MIN) }
+        assertThat(pump.isExtendedBolusRunning).isTrue()
+        assertThat(pump.extendedBolusAmount).isWithin(0.001).of(EXTENDED_UNITS)
+
+        runBlocking { danaRSPlugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = BOLUS_UNITS }) }
+        // Unlike the TBR/extended commands above, bolus delivery reports progress asynchronously, so
+        // the emulator's recorded amount can lag deliverTreatment()'s return under CI load. Wait for it
+        // to settle before asserting rather than reading it immediately.
+        awaitTrue(BOLUS_TIMEOUT) { pump.lastBolusAmount in (BOLUS_UNITS - 0.001)..(BOLUS_UNITS + 0.001) }
+        assertThat(pump.lastBolusAmount).isWithin(0.001).of(BOLUS_UNITS)
+    }
+
+    /**
+     * Drive connect() until the async service bind takes effect; a no-op while the service is null. Not while a
+     * connection is made: like the command queue, it waits for that one. A new connect closes the link of before, and
+     * the handshake runs on the link's own threads, so calling it on every poll never let one finish.
+     */
+    private fun connect(): Boolean = awaitTrue(CONNECT_TIMEOUT) {
+        if (!danaRSPlugin.isConnecting() && !danaRSPlugin.isConnected()) danaRSPlugin.connect("e2e")
+        danaRSPlugin.isConnected()
+    }
+
+    /** Polls [condition] until it returns true or [timeoutMs] elapses. */
+    private fun awaitTrue(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) {
+            if (runCatching(condition).getOrDefault(false)) return true
+            SystemClock.sleep(POLL_MS)
+        }
+        return false
+    }
+
+    companion object {
+
+        // Mirrors BLECommBLE5IntegrationTest so both sides of the protocol are pinned identically.
+        // DEVICE_NAME must match the default name of DanaRsPumpSide: DanaRSTransportBindings builds it
+        // without an explicit name, and only a scan (which this test does not do) would change it.
+        private const val PKG = "info.nightscout.androidaps"
+        private const val DEVICE_NAME = "UHH00002TI"
+        private const val DEVICE_ADDRESS = "00:00:00:00:00:00"
+        private const val BLE5_PAIRING_KEY = "474632"
+        private const val PASSWORD = "0000"
+        private const val BIND_TIMEOUT = 20_000L
+        private const val CONNECT_TIMEOUT = 30_000L
+        private const val BOLUS_TIMEOUT = 20_000L
+        private const val POLL_MS = 250L
+
+        // Command values for pumpCommands_reachTheEmulator. Durations are multiples of an hour so the
+        // driver takes the plain temp-basal / extended paths rather than the short-duration variants.
+        private const val TBR_PERCENT = 150
+        private const val TBR_DURATION_MIN = 60
+        private const val EXTENDED_UNITS = 1.0
+        private const val EXTENDED_DURATION_MIN = 60
+        private const val BOLUS_UNITS = 1.0
+    }
+}

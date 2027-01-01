@@ -47,7 +47,6 @@ import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
 import app.aaps.pump.omnipod.common.queue.command.CommandUpdateAlertConfiguration
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.common.util.mapProfileToBasalProgram
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
@@ -284,7 +283,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.nextBasalExpected(start, start + 3_600_000L)).isEqualTo(state.basalExpected)
         verify(sync).syncTemporaryBasalWithPumpId(
             eq(start), argThat { cU == 0.0 }, eq(duration * 60_000L), eq(true),
-            eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(start), eq(PumpType.OMNIPOD_5), eq("12345")
+            eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(start), eq(Omnipod5PumpModel), eq("12345")
         )
     }
 
@@ -629,7 +628,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
         verify(sync, times(1)).syncTemporaryBasalWithPumpId(
             eq(pending.startedAt), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
-            eq(PumpSync.TemporaryBasalType.EMULATED_PUMP_SUSPEND), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+            eq(PumpSync.TemporaryBasalType.EMULATED_PUMP_SUSPEND), eq(7L), eq(Omnipod5PumpModel), eq("12345")
         )
         verifyBlocking(history) { markSuccess(7L) }
     }
@@ -650,7 +649,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.activeTempBasalDurationMinutes).isNull()
         verify(sync).syncTemporaryBasalWithPumpId(
             eq(1000L), argThat { cU == 0.5 }, eq(1_800_000L), eq(true),
-            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(Omnipod5PumpModel), eq("12345")
         )
     }
 
@@ -663,7 +662,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         whenever(ble.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("Response lost")))
         assertThat(plugin.setNewBasalProfile(profile).success).isFalse()
         val pending = state.pendingDoseCommand!!
-        val requested = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
+        val requested = mapProfileToBasalProgram(profile, Omnipod5PumpModel)
         assertThat(pending.requestedBasalProgram).isEqualTo(requested)
         state.updateFromDefaultStatusResponse(status(1, DeliveryStatus.BASAL_ACTIVE))
         plugin.reconcilePendingDose()
@@ -672,7 +671,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.deliverySuspended).isFalse()
         assertThat(state.timeZoneId).isNotNull()
         assertThat(state.pendingDoseCommand).isNull()
-        verify(sync).syncStopTemporaryBasalWithPumpId(eq(pending.startedAt), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(sync).syncStopTemporaryBasalWithPumpId(eq(pending.startedAt), eq(7L), eq(Omnipod5PumpModel), eq("12345"), any())
     }
 
     /** A profile write on a pod that delivers: the suspend is sent, and its answer is lost. */
@@ -704,7 +703,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         // The record starts when the suspend was sent, not when it was confirmed.
         verify(sync, times(1)).syncTemporaryBasalWithPumpId(
             eq(pending.startedAt), argThat { cU == 0.0 }, any(), eq(true),
-            eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(pending.startedAt), eq(PumpType.OMNIPOD_5), eq("12345")
+            eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(pending.startedAt), eq(Omnipod5PumpModel), eq("12345")
         )
         // The history entry belongs to the profile write, and that write failed.
         verifyBlocking(history, never()) { markSuccess(any()) }
@@ -833,7 +832,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.activeTempBasalRate).isEqualTo(0.7)
         verify(sync, times(1)).syncTemporaryBasalWithPumpId(
             eq(pending.startedAt), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
-            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(Omnipod5PumpModel), eq("12345")
         )
         verifyBlocking(history) { markSuccess(7L) }
     }
@@ -916,7 +915,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(sent[other] is SilenceAlertsCommand || sent[other] is ProgramBeepsCommand).isTrue()
         verify(sync, times(1)).syncTemporaryBasalWithPumpId(
             any(), argThat { cU == 0.7 }, eq(1_800_000L), eq(true),
-            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+            eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(Omnipod5PumpModel), eq("12345")
         )
     }
 
@@ -1296,7 +1295,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
             verifyBlocking(history, times(1)) { setTotalAmountDelivered(eq(7L), eq(0.05)) }
             // The expected and final amounts update the same pump record; recovery adds neither.
             verify(sync, times(2)).syncBolusWithPumpId(
-                any(), argThat<PumpInsulin> { cU == 0.05 }, any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+                any(), argThat<PumpInsulin> { cU == 0.05 }, any(), eq(7L), eq(Omnipod5PumpModel), eq("12345")
             )
             verify(ble, times(1)).sendCommand(argThat { this is ProgramBolusCommand }, any(), any())
             verify(ble, times(1)).sendCommand(argThat { this is StopDeliveryCommand }, any(), any())
@@ -1542,7 +1541,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         val profile = mock<PumpProfile>()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 1.2)))
         assertThat(plugin.setNewBasalProfile(profile).success).isTrue()
-        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5))
+        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(profile, Omnipod5PumpModel))
         assertThat(state.activeTempBasalRate).isNull()
         assertThat(state.pendingDoseCommand).isNull()
     }
@@ -1895,7 +1894,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
         assertThat(state.pendingDoseCommand).isNull()
-        verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(Omnipod5PumpModel), eq("12345"), any())
     }
 
     /**
@@ -1950,6 +1949,97 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(state.pendingDoseCommand).isNull()
     }
 
+    /**
+     * A pod that resets: each answer is its fault, with 0 pulses. The bytes are those of a real Dash pod (nightscout/Trio#1259).
+     * With [losesBolusAnswer] the pod took the bolus, its answer is lost, and it resets after that. Else it reset before the
+     * bolus. With [ackFails] AAPS cannot confirm the answer to the bolus, and the link then reports no error. [answer] can be
+     * another fault.
+     */
+    private fun podThatReset(
+        losesBolusAnswer: Boolean = false,
+        ackFails: Boolean = false,
+        answer: String = "0216020d00000000000010000003ff0000000088000000008212"
+    ) {
+        state.activationProgress = ActivationProgress.COMPLETED
+        state.updateFromDefaultStatusResponse(status(14, DeliveryStatus.BASAL_ACTIVE))
+        state.msgSequenceNumber = 4
+        val fault = answer.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        whenever(ble.sendCommand(any(), any(), any())).thenPlay {
+            val command = it.getArgument<Command>(0)
+            Observable.defer {
+                state.increaseMessageSequenceNumber()
+                val sent = Observable.just<PodEvent>(PodEvent.CommandSent(command))
+                if (command is ProgramBolusCommand && losesBolusAnswer) return@defer sent.concatWith(Observable.error(IllegalStateException("Response lost")))
+                val response = AlarmStatusResponse(fault)
+                state.updateFromAlarmStatusResponse(response)
+                if (command is ProgramBolusCommand && ackFails) sent.concatWith(Observable.just(PodEvent.ResponseReceived(command, response)))
+                else sent.concatWith(Observable.error(IllegalStateException("The pod reported a fault")))
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `a bolus that a pod refuses after its reset is reported as not given`(ackFails: Boolean) = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(ackFails = ackFails)
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        verifyBlocking(history) { markFailure(7L) }
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+    }
+
+    /** A fault without a reset: the pod had stopped with an empty reservoir before the bolus. The bytes are those of a real pod. */
+    @Test
+    fun `a bolus that a pod with a fault refuses is reported as not given when the ack of its answer fails`() = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(ackFails = true, answer = "0216020d0000000e079a181294000012c0040009000194c1")
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(state.countersReset).isFalse()
+        assertThat(result.success).isFalse()
+        assertThat(result.enacted).isFalse()
+        assertThat(result.comment).contains(AlarmType.ALARM_EMPTY_RESERVOIR.toString())
+        assertThat(state.pendingDoseCommand).isNull()
+        verify(sync).syncBolusWithPumpId(any(), argThat<PumpInsulin> { cU == 0.0 }, any(), eq(7L), any(), any())
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `a basal correction that a pod refuses after its reset is not given and makes no bolus record`(ackFails: Boolean) = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(ackFails = ackFails)
+        state.basalExpected = 0.05
+
+        val result = plugin.executeCustomCommand(CommandDeliverBasalCorrection())
+        plugin.getPumpStatus("test")
+
+        assertThat(result.enacted).isFalse()
+        assertThat(state.pendingDoseCommand).isNull()
+        verifyBlocking(history) { markFailure(7L) }
+        verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `a basal correction with a lost answer counts as given when the pod resets after it`() = runBlocking<Unit> {
+        useBolusClock()
+        podThatReset(losesBolusAnswer = true)
+        state.basalExpected = 0.05
+
+        plugin.executeCustomCommand(CommandDeliverBasalCorrection())
+        plugin.getPumpStatus("test")
+
+        assertThat(state.pendingDoseCommand).isNull()
+        verifyBlocking(history) { setTotalAmountDelivered(7L, 0.05) }
+        verifyBlocking(history, never()) { markFailure(any()) }
+        verify(sync, never()).syncBolusWithPumpId(any(), any(), any(), any(), any(), any())
+    }
+
     @Test
     fun `a suspend that a pod with a fault refuses is reported as failed`() = runBlocking<Unit> {
         podStoppedWithAFault()
@@ -1990,7 +2080,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.success).isFalse()
         assertThat(state.pendingDoseCommand).isNull()
         assertThat(alerts.raised.map { it.kind }).doesNotContain(OmnipodAlertKind.DELIVERY_NOT_CONFIRMED)
-        verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345"), any())
+        verify(sync).syncStopTemporaryBasalWithPumpId(any(), eq(7L), eq(Omnipod5PumpModel), eq("12345"), any())
         verify(ble, never()).sendCommand(any<ProgramTempBasalCommand>(), any(), any())
     }
 
@@ -2006,7 +2096,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
 
         assertThat(result.success).isTrue()
         assertThat(result.enacted).isTrue()
-        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5))
+        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(profile, Omnipod5PumpModel))
         assertThat(state.pendingDoseCommand).isNull()
         verifyBlocking(history, never()) { markFailure(any()) }
     }
@@ -2023,7 +2113,7 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         assertThat(result.absolute).isEqualTo(0.35)
         assertThat(state.activeTempBasalRate).isEqualTo(0.35)
         verify(sync).syncTemporaryBasalWithPumpId(
-            any(), argThat { cU == 0.35 }, eq(1_800_000L), eq(true), eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(PumpType.OMNIPOD_5), eq("12345")
+            any(), argThat { cU == 0.35 }, eq(1_800_000L), eq(true), eq(PumpSync.TemporaryBasalType.NORMAL), eq(7L), eq(Omnipod5PumpModel), eq("12345")
         )
     }
 
@@ -2031,14 +2121,14 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
     fun `the answer to a temp basal updates the reservoir and the last connection at once`() = runBlocking<Unit> {
         state.activationProgress = ActivationProgress.COMPLETED
         respondToTimeCommands()
-        assertThat(plugin.reservoirLevel.value.cU).isNotEqualTo(50.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isNotEqualTo(50.0)
         assertThat(plugin.lastDataTime.value).isEqualTo(0L)
 
         // The answer of the pod says 1000 pulses are left: 50 U. No status read follows.
         val result = plugin.setTempBasalAbsolute(0.5, 30, false, PumpSync.TemporaryBasalType.NORMAL)
 
         assertThat(result.success).isTrue()
-        assertThat(plugin.reservoirLevel.value.cU).isEqualTo(50.0)
+        assertThat(plugin.reservoirLevel.value?.cU).isEqualTo(50.0)
         assertThat(plugin.lastDataTime.value).isEqualTo(state.lastStatusResponseReceived)
         assertThat(plugin.lastDataTime.value).isGreaterThan(0L)
     }

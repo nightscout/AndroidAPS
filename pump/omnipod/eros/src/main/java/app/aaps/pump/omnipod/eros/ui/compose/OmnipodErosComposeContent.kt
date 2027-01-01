@@ -283,6 +283,7 @@ class OmnipodErosComposeContent(
             showHistory             -> {
                 val historyViewModel: ErosPodHistoryViewModel = metroViewModel()
                 val records by historyViewModel.records.collectAsStateWithLifecycle()
+                LaunchedEffect(historyViewModel) { historyViewModel.loadHistory() }
 
                 // Set toolbar with back arrow for history
                 LaunchedEffect(Unit) {

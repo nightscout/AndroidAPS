@@ -14,8 +14,8 @@ class SWScreen(private val rh: TextResolver) {
         private set
 
     var items: MutableList<SWItem> = ArrayList()
-    var validator: (() -> Boolean)? = null
-    var visibility: (() -> Boolean)? = null
+    var validator: (suspend () -> Boolean)? = null
+    var visibility: (suspend () -> Boolean)? = null
     var skippable = false
 
     fun with(header: TextRef): SWScreen {
@@ -41,12 +41,12 @@ class SWScreen(private val rh: TextResolver) {
         return this
     }
 
-    fun validator(validator: () -> Boolean): SWScreen {
+    fun validator(validator: suspend () -> Boolean): SWScreen {
         this.validator = validator
         return this
     }
 
-    fun visibility(visibility: () -> Boolean): SWScreen {
+    fun visibility(visibility: suspend () -> Boolean): SWScreen {
         this.visibility = visibility
         return this
     }

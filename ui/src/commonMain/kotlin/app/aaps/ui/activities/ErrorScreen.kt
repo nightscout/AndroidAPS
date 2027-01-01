@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.preference.SyncBadge
@@ -68,7 +69,7 @@ fun ErrorScreen(
     status: String,
     /** Dismiss: the alarm goes away. Null: no such button, for a fault that lasts. */
     onDismiss: (() -> Unit)? = null,
-    /** Dismiss is for every paired phone: its button has the phone badge. */
+    /** Dismiss is for every paired phone: its button says so, and has the phone badge. */
     dismissesEverywhere: Boolean = false,
     /** A pump alert's own step, for example "clear the alarm on the patch", shown first. Null: no such button. */
     actionLabel: String? = null,
@@ -186,8 +187,9 @@ fun ErrorScreen(
                 }
 
                 if (onDismiss != null) Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(CoreUiStrings.dismiss))
-                    EveryPhoneBadge(dismissesEverywhere)
+                    Text(dismissLabel(dismissesEverywhere), textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                    // The text says it already
+                    EveryPhoneBadge(dismissesEverywhere, description = null)
                 }
 
                 if (silenceLengths.isNotEmpty()) {
@@ -252,8 +254,16 @@ private fun SilenceButton(text: String, prominent: Boolean, onClick: () -> Unit,
  * that is shared (the user's idea, 2026-12-17). Dismiss is for every phone only on a BG alarm, so the button says which it is.
  */
 @Composable
-internal fun EveryPhoneBadge(visible: Boolean) =
-    SyncBadge(visible, Modifier.padding(start = AapsSpacing.medium), description = UiStrings.alarm_button_every_phone, tint = LocalContentColor.current)
+internal fun EveryPhoneBadge(visible: Boolean, description: TextRef? = UiStrings.alarm_button_every_phone) =
+    SyncBadge(visible, Modifier.padding(start = AapsSpacing.medium), description = description, tint = LocalContentColor.current)
+
+/**
+ * The text of Dismiss on the alarm screen. In words where it is for every phone (2026-12-31): at night the badge alone did not
+ * tell it from the silence buttons below, which are for this phone.
+ */
+@Composable
+internal fun dismissLabel(everyPhone: Boolean): String =
+    stringResource(if (everyPhone) UiStrings.alarm_dismiss_every_phone else CoreUiStrings.dismiss)
 
 /** A length of a silence or a pause as the user reads it: "15 min", or "2 h" from a full hour on. */
 @Composable

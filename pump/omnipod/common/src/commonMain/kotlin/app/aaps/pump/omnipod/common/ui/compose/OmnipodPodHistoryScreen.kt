@@ -36,7 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
@@ -63,7 +63,7 @@ fun OmnipodPodHistoryScreen(
     records: List<HistoryRecord>,
     rh: TextResolver,
     profileUtil: ProfileUtil,
-    pumpType: PumpType,
+    pumpType: PumpModel,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -109,7 +109,7 @@ private fun OmnipodPodHistoryContent(
     records: List<HistoryRecord>,
     rh: TextResolver,
     profileUtil: ProfileUtil,
-    pumpType: PumpType,
+    pumpType: PumpModel,
     modifier: Modifier = Modifier
 ) {
     val groups = remember { omnipodHistoryGroups() }
@@ -180,7 +180,7 @@ private fun OmnipodHistoryCard(
     rh: TextResolver,
     profileUtil: ProfileUtil,
     dateUtil: DateUtil,
-    pumpType: PumpType
+    pumpType: PumpModel
 ) {
     HistoryCardContent(
         commandName = stringResource(record.commandType.text),
@@ -262,7 +262,7 @@ private fun formatValue(
     record: HistoryRecord,
     rh: TextResolver,
     profileUtil: ProfileUtil,
-    pumpType: PumpType
+    pumpType: PumpModel
 ): String {
     if (!record.isSuccess()) {
         return rh.gs(translatedFailure(record))

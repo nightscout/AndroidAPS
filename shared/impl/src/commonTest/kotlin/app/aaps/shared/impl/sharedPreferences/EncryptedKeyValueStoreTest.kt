@@ -47,7 +47,7 @@ class EncryptedKeyValueStoreTest {
 
     private val failures = mutableListOf<Throwable>()
 
-    private fun TestScope.store(backend: MemoryBackend) =
+    private suspend fun TestScope.store(backend: MemoryBackend) =
         EncryptedKeyValueStore.open(backend, backgroundScope, testScheduler.timeSource) { failures += it }
 
     /**
@@ -83,11 +83,11 @@ class EncryptedKeyValueStoreTest {
     }
 
     @Test
-    fun `commit is on the disk before edit returns`() = runTest {
+    fun `editAndSave returns when the values are on the disk`() = runTest {
         val backend = MemoryBackend()
         val store = store(backend)
 
-        store.edit(commit = true) { putString("nonce", "42") }
+        store.editAndSave { putString("nonce", "42") }
 
         assertEquals(mapOf<String, Any>("nonce" to "42"), backend.saved)
     }

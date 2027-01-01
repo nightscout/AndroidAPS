@@ -86,7 +86,7 @@ class ActionRunScene(
         return this
     }
 
-    override fun isValid(): Boolean {
+    override suspend fun isValid(): Boolean {
         val s = sceneApi.getScene(scene.value) ?: return false
         return s.isEnabled
     }

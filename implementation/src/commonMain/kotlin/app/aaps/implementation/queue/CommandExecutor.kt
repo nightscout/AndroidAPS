@@ -6,7 +6,6 @@ import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -414,7 +413,7 @@ class CommandExecutor(
     private fun bluetoothIsMissing(pump: PumpWithConcentration): Boolean =
         config.PUMPDRIVERS && pump.selectedActivePump() !is VirtualPump && platform.isBluetoothOff() &&
             !(platform.canSwitchBluetoothOn && preferences.get(BooleanKey.PumpBtWatchdog)) &&
-            ExternalOptions.entries.none { it.isPumpEmulator && config.isEnabled(it) }
+            config.externalOptions.none { it.isPumpEmulator && config.isEnabled(it) }
 
     /** Test seam: run exactly one drain synchronously on the caller's dispatcher. */
     suspend fun drainQueueForTest() = drainOnce()

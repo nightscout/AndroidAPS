@@ -12,7 +12,7 @@ interface DetermineBasalAdapter {
     var mealDataParam: String?
     var scriptDebug: String
 
-    fun setData(
+    suspend fun setData(
         profile: Profile,
         maxIob: Double,
         maxBasal: Double,

@@ -49,7 +49,7 @@ internal expect val storeFileSystem: FileSystem
  * instance on a file while the first is alive, so to open the same file again - after a failed open,
  * when the user chose to start fresh - the caller cancels [scope] and waits for it to finish first.
  */
-fun openEncryptedStore(
+suspend fun openEncryptedStore(
     path: String,
     cipher: StoreCipher,
     migrations: List<DataMigration<Map<String, Any>>>,

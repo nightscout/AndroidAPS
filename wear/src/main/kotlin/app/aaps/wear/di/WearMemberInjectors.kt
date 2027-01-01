@@ -48,10 +48,13 @@ import app.aaps.wear.interaction.actions.BolusActivity
 import app.aaps.wear.interaction.actions.CarbActivity
 import app.aaps.wear.interaction.actions.ECarbActivity
 import app.aaps.wear.interaction.actions.FillActivity
+import app.aaps.wear.interaction.actions.ProfilePickerActivity
 import app.aaps.wear.interaction.actions.ProfileSwitchActivity
 import app.aaps.wear.interaction.actions.QuickSnoozeActivity
 import app.aaps.wear.interaction.actions.RunningModePickerActivity
 import app.aaps.wear.interaction.actions.RunningModeTimedActivity
+import app.aaps.wear.interaction.actions.SceneChangeActivity
+import app.aaps.wear.interaction.actions.ScenePickerActivity
 import app.aaps.wear.interaction.actions.TempTargetActivity
 import app.aaps.wear.interaction.actions.TempTargetPickerActivity
 import app.aaps.wear.interaction.actions.TreatmentActivity
@@ -63,7 +66,9 @@ import app.aaps.wear.watchdirect.WatchDirectActivity
 import app.aaps.wear.watchdirect.WatchLowAlarmReceiver
 import app.aaps.wear.interaction.menus.FillMenuActivity
 import app.aaps.wear.interaction.menus.MainMenuActivity
+import app.aaps.wear.interaction.menus.ManageMenuActivity
 import app.aaps.wear.interaction.menus.PreferenceMenuActivity
+import app.aaps.wear.interaction.menus.TreatmentMenuActivity
 import app.aaps.wear.interaction.menus.StatusMenuActivity
 import app.aaps.wear.interaction.menus.TileMenuActivity
 import app.aaps.wear.tile.ActionsTileService
@@ -404,6 +409,12 @@ object WearMemberInjectors {
     @Provides
     @FeatureMemberInjectors
     @IntoMap
+    @ClassKey(ProfilePickerActivity::class)
+    fun bindProfilePickerActivity(injector: MembersInjector<ProfilePickerActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
     @ClassKey(ProfileSwitchActivity::class)
     fun bindProfileSwitchActivity(injector: MembersInjector<ProfileSwitchActivity>): MembersInjector<*> = injector
 
@@ -442,6 +453,30 @@ object WearMemberInjectors {
     @IntoMap
     @ClassKey(TempTargetPickerActivity::class)
     fun bindTempTargetPickerActivity(injector: MembersInjector<TempTargetPickerActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(ScenePickerActivity::class)
+    fun bindScenePickerActivity(injector: MembersInjector<ScenePickerActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(SceneChangeActivity::class)
+    fun bindSceneChangeActivity(injector: MembersInjector<SceneChangeActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(TreatmentMenuActivity::class)
+    fun bindTreatmentMenuActivity(injector: MembersInjector<TreatmentMenuActivity>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(ManageMenuActivity::class)
+    fun bindManageMenuActivity(injector: MembersInjector<ManageMenuActivity>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

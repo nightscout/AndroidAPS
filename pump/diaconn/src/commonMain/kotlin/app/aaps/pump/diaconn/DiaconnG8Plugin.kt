@@ -1,10 +1,10 @@
 package app.aaps.pump.diaconn
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.constraints.PumpPluginConstraints
@@ -41,11 +41,11 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.Round
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcPluginDiaconn
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.diaconn.alerts.DiaconnAlerts
 import app.aaps.pump.diaconn.compose.DiaconnComposeContent
+import app.aaps.pump.diaconn.compose.IcPluginDiaconn
 import app.aaps.pump.diaconn.database.DiaconnHistoryRecordDao
 import app.aaps.pump.diaconn.events.EventDiaconnG8DeviceChange
 import app.aaps.pump.diaconn.keys.DiaconnBooleanKey
@@ -63,7 +63,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -106,11 +105,13 @@ class DiaconnG8Plugin(
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, Diaconn, PumpPluginConstraints, OwnDatabasePlugin {
 
+    override val logSources: List<LogSource> = listOf(DiaconnG8LogSource)
+
     private var scope: CoroutineScope? = null
     private var diaconnG8Service: DiaconnG8Service? = null
     private var mDeviceAddress = ""
     var mDeviceName = ""
-    override val pumpDescription = PumpDescription().fillFor(PumpType.DIACONN_G8)
+    override val pumpDescription = PumpDescription().fillFor(DiaconnG8PumpModel)
 
     override suspend fun onStart() {
         super.onStart()
@@ -269,7 +270,7 @@ class DiaconnG8Plugin(
         }
     }
 
-    override fun isThisProfileSet(profile: PumpProfile): Boolean {
+    override suspend fun isThisProfileSet(profile: PumpProfile): Boolean {
         if (!isInitialized()) return true
         if (diaconnG8Pump.pumpProfiles == null) return true
         val basalValues = 24
@@ -297,7 +298,7 @@ class DiaconnG8Plugin(
     override val lastDataTime: StateFlow<Long> = diaconnG8Pump.lastConnectionFlow
     override val lastBolusTime: StateFlow<Long?> = diaconnG8Pump.lastBolusTimeFlow
     override val lastBolusAmount: StateFlow<PumpInsulin?> = diaconnG8Pump.lastBolusAmountFlow.mapState { it?.let(::PumpInsulin) }
-    override val reservoirLevel: StateFlow<PumpInsulin> = diaconnG8Pump.systemRemainInsulinFlow.mapState(::PumpInsulin)
+    override val reservoirLevel: StateFlow<PumpInsulin?> = diaconnG8Pump.systemRemainInsulinFlow.mapState { it?.let(::PumpInsulin) }
     override val batteryLevel: StateFlow<Int?> = diaconnG8Pump.systemRemainBatteryFlow
 
     override val baseBasalRate: PumpRate get() = PumpRate(diaconnG8Pump.baseAmount)
@@ -478,8 +479,7 @@ class DiaconnG8Plugin(
         return result
     }
 
-    override fun manufacturer(): ManufacturerType = ManufacturerType.G2e
-    override fun model(): PumpType = PumpType.DIACONN_G8
+    override fun model(): PumpModel = DiaconnG8PumpModel
     // `serialNo` is 0 until the pump has been connected to and asked, so "0" is not a serial, it is
     // "not read yet". Reporting it as text made callers compare a real stored serial against "0" and
     // conclude the pump had been swapped. Only this driver knows what its own unset value looks like,
@@ -520,7 +520,9 @@ class DiaconnG8Plugin(
         }
     }
 
-    override fun clearAllTables() = runBlocking { diaconnHistoryRecordDao.deleteAll() }
+    override suspend fun clearAllTables() {
+        diaconnHistoryRecordDao.deleteAll()
+    }
 
     override fun getPreferenceScreenContent() = PreferenceSubScreenDef(
         key = "diaconn_settings",

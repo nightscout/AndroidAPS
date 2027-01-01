@@ -46,17 +46,21 @@ internal val PHONE_SPINNER_MARGIN: Duration = 5.seconds
  * The phone does nothing for such a request before the wearer confirms.
  */
 internal fun EventData.needsAnswerOfPhone(): Boolean = when (this) {
+    // The profile picker that is open asks for its data again by itself. The wearer does not wait for that
+    // answer, so a missing one gets no spinner and no error.
+    is EventData.ActionProfileSwitchSendInitialData -> use != EventData.ActionProfileSwitchSendInitialData.Use.REFRESH
+
     is EventData.ActionBolusPreCheck,
     is EventData.ActionECarbsPreCheck,
     is EventData.ActionFillPreCheck,
     is EventData.ActionFillPresetPreCheck,
-    is EventData.ActionProfileSwitchSendInitialData,
     is EventData.ActionProfileSwitchPreCheck,
     is EventData.ActionWizardPreCheck,
     is EventData.ActionQuickWizardPreCheck,
     is EventData.ActionUserActionPreCheck,
     is EventData.ActionScenePreCheck,
     is EventData.ActionSceneStopPreCheck,
+    is EventData.ActionSceneChangePreCheck,
     is EventData.ActionTempTargetPreCheck,
     is EventData.RunningModeSelected -> true
 
@@ -74,6 +78,7 @@ internal fun EventData.isConfirmOfWearer(): Boolean = when (this) {
     is EventData.ActionUserActionConfirmed,
     is EventData.ActionSceneConfirmed,
     is EventData.ActionSceneStopConfirmed,
+    is EventData.ActionSceneChangeConfirmed,
     is EventData.RunningModeConfirmed,
     is EventData.OpenLoopRequestConfirmed -> true
 

@@ -61,7 +61,7 @@ class PluginStoreElectionTest : TestBase() {
     @Test
     fun `a forced plugin is elected before a stored choice that stands earlier`() {
         val stored = pump("Stored choice")
-        stored.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { stored.setPluginEnabledDirectly(PluginType.PUMP, true) }
         val forced = pump("Forced on", forcedOn = true)
         val sut = storeWith(stored, forced)
 
@@ -76,8 +76,8 @@ class PluginStoreElectionTest : TestBase() {
     fun `without a forced plugin the first enabled one is elected and the rest is disabled`() {
         val first = pump("First")
         val second = pump("Second")
-        first.setPluginEnabledBlocking(PluginType.PUMP, true)
-        second.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { first.setPluginEnabledDirectly(PluginType.PUMP, true) }
+        runBlocking { second.setPluginEnabledDirectly(PluginType.PUMP, true) }
         val sut = storeWith(first, second)
 
         assertThat(elect(sut, first, second)).isSameInstanceAs(first)
@@ -98,7 +98,7 @@ class PluginStoreElectionTest : TestBase() {
     @Test
     fun `the read before an election also takes the forced plugin`() {
         val stored = pump("Stored choice")
-        stored.setPluginEnabledBlocking(PluginType.PUMP, true)
+        runBlocking { stored.setPluginEnabledDirectly(PluginType.PUMP, true) }
         val forced = pump("Forced on", forcedOn = true)
         val sut = storeWith(stored, forced)
 

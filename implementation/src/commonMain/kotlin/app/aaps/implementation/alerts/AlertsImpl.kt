@@ -393,8 +393,8 @@ class AlertsImpl(
      */
     private fun dismissOnOtherPhones(alert: Alert, until: Long) {
         if (!dismissesEverywhere(alert.source)) return
-        val shared = SharedSilence(source = alert.source, key = alert.key, until = until, sentAt = dateUtil.now(), stage = alert.stage)
-        aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} dismissed on every phone until ${dateUtil.timeString(until)}")
+        val shared = SharedSilence(source = alert.source, key = alert.key, until = until, sentAt = dateUtil.now(), stage = alert.sharedStage)
+        aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} dismissed on every phone until ${dateUtil.timeString(until)}: ${alert.sharedStage}")
         lock.withLock { usedShared += shared }
         // The master keeps it for its clients (its hot status doc); a client sends it to the master, which does that
         if (config.AAPSCLIENT) sharedSilenceLink().send(shared)
@@ -415,9 +415,9 @@ class AlertsImpl(
             // The same one again, as the echo of this phone's own from the master
             if (silence in usedShared) return
             val entry = entries[silence.source to silence.key]
-            val stage = silence.stage
             if (entry != null && silence.isFor(entry.alert)) {
                 usedShared += silence
+                val stage = silence.stageOn(entry.alert)
                 // Dismissed here already. A silence of this phone is not that: its card is still there, and the user may have
                 // its screen open
                 val covered = stage == null || entry.told?.covers(stage) == true
@@ -426,7 +426,7 @@ class AlertsImpl(
                 dismissEntry(entry, silence.until, stage)
                 showNextScreen()
             } else {
-                if (entry != null) aapsLogger.info(LTag.NOTIFICATION, "Dismiss of another phone does not hold for ${silence.source}/${silence.key}: $stage, here ${entry.alert.stage}")
+                if (entry != null) aapsLogger.info(LTag.NOTIFICATION, "Dismiss of another phone does not hold for ${silence.source}/${silence.key}: ${silence.stage}, here ${entry.alert.stage}")
                 // Not raised here yet: the readings may come a moment later to this phone
                 pendingShared.removeAll { it.source == silence.source && it.key == silence.key }
                 pendingShared += silence
@@ -443,7 +443,7 @@ class AlertsImpl(
         usedShared += match
         val until = cappedUntil(alert, match.until)
         aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} raised quiet: dismissed on another phone until ${dateUtil.timeString(until)}")
-        return Quiet(until, dismissed = true, stage = match.stage)
+        return Quiet(until, dismissed = true, stage = match.stageOn(alert))
     }
 
     /**
@@ -664,7 +664,11 @@ class AlertsImpl(
         val alert = lock.withLock { activeOrKeep(PendingTap(source, key, minutes, dismiss = false, at = dateUtil.now())) } ?: return
         if (minutes == null && alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
         change {
-            entries[source to key]?.let { silenceEntry(it, minutes ?: it.alert.silenceMinutes) }
+            entries[source to key]?.let {
+                val length = minutes ?: it.alert.silenceMinutes
+                aapsLogger.info(LTag.NOTIFICATION, "Alert $source/$key silenced by the user on this phone only, for $length min")
+                silenceEntry(it, length)
+            }
             showNextScreen()
         }
     }
@@ -692,7 +696,7 @@ class AlertsImpl(
         val (dismissed, until) = change {
             val entry = entries[source to key] ?: return
             val until = dateUtil.now() + cappedMinutes(entry.alert, entry.alert.silenceMinutes) * 60_000L
-            aapsLogger.debug(LTag.NOTIFICATION, "Alert $source/$key dismissed")
+            aapsLogger.info(LTag.NOTIFICATION, "Alert $source/$key dismissed by the user")
             dismissEntry(entry, until)
             showNextScreen()
             entry.alert to until
@@ -978,7 +982,7 @@ class AlertsImpl(
     private fun Alert.raisedAt(at: Long) = Alert(
         kind = kind, key = key, severity = severity, title = title, text = text, raisedAt = at, action = action,
         lifetime = lifetime, notificationTitle = notificationTitle, canMute = canMute, tellWatch = tellWatch, sound = sound,
-        silenceMinutes = silenceMinutes, breakThroughDnd = breakThroughDnd, stage = stage, onAnswered = onAnswered
+        silenceMinutes = silenceMinutes, breakThroughDnd = breakThroughDnd, stage = stage, sharedStage = sharedStage, onAnswered = onAnswered
     )
 
     // ---- the cards ----------------------------------------------------------------------------

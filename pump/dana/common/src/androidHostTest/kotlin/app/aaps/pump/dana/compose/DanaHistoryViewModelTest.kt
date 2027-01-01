@@ -1,7 +1,6 @@
 package app.aaps.pump.dana.compose
 
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileUtil
@@ -12,6 +11,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.dana.DanaPumpModel
 import app.aaps.pump.dana.comm.RecordTypes
 import app.aaps.pump.dana.database.DanaHistoryRecord
 import app.aaps.pump.dana.database.DanaHistoryRecordDao
@@ -40,7 +40,7 @@ import org.mockito.kotlin.whenever
 
 /**
  * Unit test for [DanaHistoryViewModel]. The init block runs synchronously in the constructor
- * (it builds the available-type list from the active pump's [PumpType], subscribes to the
+ * (it builds the available-type list from the active pump's model, subscribes to the
  * sync-status rx stream and starts the first record load), so every collaborator it touches must
  * be stubbed. The pump is set to DANA_R (neither Korean nor RS) so the full non-Korean type list
  * is produced. Only deterministic synchronous outcomes are asserted; record loading and
@@ -71,7 +71,7 @@ internal class DanaHistoryViewModelTest {
 
         // Active pump drives the available-type list; DANA_R => not Korean, not RS
         whenever(activePlugin.activePump).thenReturn(activePump)
-        whenever(activePump.pumpDescription).thenReturn(PumpDescription().apply { pumpType = PumpType.DANA_R })
+        whenever(activePump.pumpDescription).thenReturn(PumpDescription().apply { pumpType = DanaPumpModel.DANA_R })
 
         // All single-arg label lookups (stored in non-null PumpHistoryType.name -> NPE if null)
         doReturn("").whenever(rh).gs(any<TextRef>())

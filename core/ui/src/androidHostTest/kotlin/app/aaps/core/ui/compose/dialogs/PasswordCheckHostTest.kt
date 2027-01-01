@@ -69,7 +69,7 @@ class PasswordCheckHostTest {
     fun queryRequest_passesTypedPasswordToOnConfirm() {
         var entered: String? = null
         passwordCheck.publish(
-            PasswordRequest.Query(
+            PasswordRequest(
                 label = TextRef.Literal("Enter password"),
                 pinInput = false,
                 onConfirm = { entered = it },
@@ -89,7 +89,7 @@ class PasswordCheckHostTest {
     /** The prompt stays open after a wrong password, with the text the user typed and the reason below it. */
     @Test
     fun queryRequest_refusedPassword_keepsTheTextAndShowsWhy() {
-        val request = PasswordRequest.Query(label = TextRef.Literal("Enter password"), pinInput = false, onConfirm = {}, onCancel = {})
+        val request = PasswordRequest(label = TextRef.Literal("Enter password"), pinInput = false, onConfirm = {}, onCancel = {})
         passwordCheck.publish(request)
         compose.waitForIdle()
         compose.onNode(hasSetTextAction()).performTextInput("secret")
@@ -105,7 +105,7 @@ class PasswordCheckHostTest {
     fun queryRequest_cancel_firesOnCancel() {
         var cancelled = 0
         passwordCheck.publish(
-            PasswordRequest.Query(
+            PasswordRequest(
                 label = TextRef.Literal("Enter password"),
                 pinInput = false,
                 onConfirm = {},
@@ -123,7 +123,7 @@ class PasswordCheckHostTest {
     @Test
     fun clearedRequest_hidesDialog() {
         passwordCheck.publish(
-            PasswordRequest.Query(
+            PasswordRequest(
                 label = TextRef.Literal("Enter password"),
                 pinInput = false,
                 onConfirm = {},
@@ -137,23 +137,6 @@ class PasswordCheckHostTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Enter password").assertDoesNotExist()
-    }
-
-    @Test
-    fun queryAnyRequest_showsExplanationAndWarning() {
-        passwordCheck.publish(
-            PasswordRequest.QueryAny(
-                label = TextRef.Literal("Import password"),
-                explanation = TextRef.Literal("Password used to encrypt the file"),
-                warning = TextRef.Literal("A wrong password fails the import"),
-                onConfirm = {},
-                onCancel = {}
-            )
-        )
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Password used to encrypt the file").assertIsDisplayed()
-        compose.onNodeWithText("A wrong password fails the import").assertIsDisplayed()
     }
 
     private class FakePasswordCheck : PasswordCheck {
@@ -172,24 +155,6 @@ class PasswordCheckHostTest {
             cancel: (() -> Unit)?,
             fail: (() -> Unit)?,
             pinInput: Boolean
-        ) = Unit
-
-        override fun setPassword(
-            label: TextRef,
-            preference: StringPreferenceKey,
-            ok: ((String) -> Unit)?,
-            cancel: (() -> Unit)?,
-            clear: (() -> Unit)?,
-            pinInput: Boolean
-        ) = Unit
-
-        override fun queryAnyPassword(
-            label: TextRef,
-            preference: StringPreferenceKey,
-            passwordExplanation: TextRef?,
-            passwordWarning: TextRef?,
-            ok: ((String) -> Unit)?,
-            cancel: (() -> Unit)?
         ) = Unit
     }
 }

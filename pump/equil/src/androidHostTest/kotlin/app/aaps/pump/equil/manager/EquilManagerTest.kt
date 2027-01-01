@@ -2,7 +2,6 @@ package app.aaps.pump.equil.manager
 
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.pump.BolusProgressData
@@ -12,6 +11,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
+import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.ble.EquilBLE
 import app.aaps.pump.equil.data.RunMode
@@ -126,7 +126,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         equilManager.setRunMode(RunMode.SUSPEND)
 
         verify(pumpSync).syncTemporaryBasalWithPumpId(
-            any(), argThat<PumpRate> { cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), any(), eq(PumpType.EQUIL), eq("7000F3")
+            any(), argThat<PumpRate> { cU == 0.0 }, any(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), any(), eq(EquilPumpModel), eq("7000F3")
         )
     }
 
@@ -142,7 +142,7 @@ class EquilManagerTest : TestBaseWithProfile() {
     }
 
     private fun runningExtendedBolus() = runBlocking {
-        val extended = PumpSync.PumpState.ExtendedBolus(1000L, 30 * 60_000L, 1.0, 2.0, PumpType.EQUIL, "7000F3")
+        val extended = PumpSync.PumpState.ExtendedBolus(1000L, 30 * 60_000L, 1.0, 2.0, EquilPumpModel.id, "7000F3")
         whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, extended, null, null, "7000F3"))
     }
 
@@ -154,7 +154,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
         equilManager.setRunMode(RunMode.STOP)
 
-        verify(pumpSync).syncStopExtendedBolusWithPumpId(any(), any(), eq(PumpType.EQUIL), eq("7000F3"))
+        verify(pumpSync).syncStopExtendedBolusWithPumpId(any(), any(), eq(EquilPumpModel), eq("7000F3"))
     }
 
     /** Whether a suspend on the pump ends its extended bolus was never seen on a real pump, so AAPS leaves it alone. */
@@ -178,7 +178,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
         equilManager.endTempBasalWhenThePumpRunsNone(runsOnPump = false, since = 1000L)
 
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.EQUIL), eq("7000F3"), eq(false))
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(EquilPumpModel), eq("7000F3"), eq(false))
         assertEquals(null, equilManager.getTempBasal())
     }
 
@@ -226,7 +226,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
         equilManager.setRunMode(RunMode.RUN)
 
-        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(PumpType.EQUIL), eq("7000F3"), any())
+        verify(pumpSync).syncStopTemporaryBasalWithPumpId(any(), any(), eq(EquilPumpModel), eq("7000F3"), any())
     }
 
     @Test
@@ -332,7 +332,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
         assertEquals(listOf(EquilAlertKind.BLOCKAGE to AlertSeverity.INFO), alerts.raised.map { it.kind to it.severity })
         // Alerts writes no announcement of an INFO alert, so the driver does (#4132).
-        verify(pumpSync).insertTherapyEventIfNewWithTimestamp(eq(now - 120 * minute), eq(TE.Type.ANNOUNCEMENT), eq("Blockage"), anyOrNull(), eq(PumpType.EQUIL), eq("7000F3"))
+        verify(pumpSync).insertTherapyEventIfNewWithTimestamp(eq(now - 120 * minute), eq(TE.Type.ANNOUNCEMENT), eq("Blockage"), anyOrNull(), eq(EquilPumpModel), eq("7000F3"))
     }
 
     @Test
@@ -380,13 +380,13 @@ class EquilManagerTest : TestBaseWithProfile() {
         // First opened like a suspend, then given its real length. Same pump id, so one record.
         val durations = argumentCaptor<Long>()
         verify(pumpSync, times(2)).syncTemporaryBasalWithPumpId(
-            eq(empty), argThat<PumpRate> { cU == 0.0 }, durations.capture(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(empty), eq(PumpType.EQUIL), eq("7000F3")
+            eq(empty), argThat<PumpRate> { cU == 0.0 }, durations.capture(), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(empty), eq(EquilPumpModel), eq("7000F3")
         )
         assertEquals(listOf(4800 * minute, delivering - empty), durations.allValues)
         assertEquals(null, equilManager.equilState?.deliveryStoppedAt)
         assertEquals(emptyList<Alert>(), alerts.raised)
         // No alarm (the pump was dead), but the careportal shows when and why it stopped (#4132).
-        verify(pumpSync).insertTherapyEventIfNewWithTimestamp(eq(empty), eq(TE.Type.ANNOUNCEMENT), eq("Battery empty!"), anyOrNull(), eq(PumpType.EQUIL), eq("7000F3"))
+        verify(pumpSync).insertTherapyEventIfNewWithTimestamp(eq(empty), eq(TE.Type.ANNOUNCEMENT), eq("Battery empty!"), anyOrNull(), eq(EquilPumpModel), eq("7000F3"))
         verify(pumpSync, times(1)).insertTherapyEventIfNewWithTimestamp(any(), any(), anyOrNull(), anyOrNull(), any(), any())
     }
 
@@ -432,7 +432,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         assertEquals(listOf(EquilAlertKind.RESERVOIR to AlertSeverity.CRITICAL), alerts.raised.map { it.kind to it.severity })
         // The pump stops basal too: no delivery until the refill.
         verify(pumpSync).syncTemporaryBasalWithPumpId(
-            eq(empty), argThat<PumpRate> { cU == 0.0 }, eq(4800 * minute), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(empty), eq(PumpType.EQUIL), eq("7000F3")
+            eq(empty), argThat<PumpRate> { cU == 0.0 }, eq(4800 * minute), eq(true), eq(PumpSync.TemporaryBasalType.PUMP_SUSPEND), eq(empty), eq(EquilPumpModel), eq("7000F3")
         )
         assertEquals(empty, equilManager.equilState?.deliveryStoppedAt)
         // The alert rings, so Alerts writes it to the careportal at the pump's time; "reservoir low" (4, 1, 1) is no alert
@@ -531,7 +531,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         assertFalse(result.success)
         assertEquals("Bolus stopped", result.comment)
         verify(pumpSync).syncBolusWithPumpId(
-            eq(bolusEnd), argThat<PumpInsulin> { abs(cU - 11.95) < 0.0001 }, anyOrNull(), eq(bolus.timestamp), eq(PumpType.EQUIL), eq("7000F3")
+            eq(bolusEnd), argThat<PumpInsulin> { abs(cU - 11.95) < 0.0001 }, anyOrNull(), eq(bolus.timestamp), eq(EquilPumpModel), eq("7000F3")
         )
         assertEquals(listOf(EquilAlertKind.RESERVOIR, EquilAlertKind.BOLUS_CORRECTED), alerts.raised.map { it.kind })
         assertEquals(EquilStrings.equil_bolus_stopped, (alerts.raised.last().text as TextRef.Named).copy(args = emptyList()))
@@ -608,7 +608,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         equilManager.decideUncertainBolus(complete = true)
 
         verify(pumpSync).syncBolusWithPumpId(
-            eq(sent + 1000), argThat<PumpInsulin> { cU == 0.0 }, anyOrNull(), eq(sent - 1000), eq(PumpType.EQUIL), eq("7000F3")
+            eq(sent + 1000), argThat<PumpInsulin> { cU == 0.0 }, anyOrNull(), eq(sent - 1000), eq(EquilPumpModel), eq("7000F3")
         )
         assertBolusCorrected(EquilStrings.equil_bolus_not_given)
         assertEquals(null, equilManager.uncertainBolus)
@@ -627,7 +627,7 @@ class EquilManagerTest : TestBaseWithProfile() {
 
         // 21 s x 1.5 U/min = 0.525 U, rounded up to the 0.05 U step: never less than was given.
         verify(pumpSync).syncBolusWithPumpId(
-            eq(sent + 1000), argThat<PumpInsulin> { abs(cU - 0.55) < 0.0001 }, anyOrNull(), eq(sent - 1000), eq(PumpType.EQUIL), eq("7000F3")
+            eq(sent + 1000), argThat<PumpInsulin> { abs(cU - 0.55) < 0.0001 }, anyOrNull(), eq(sent - 1000), eq(EquilPumpModel), eq("7000F3")
         )
         assertBolusCorrected(EquilStrings.equil_bolus_stopped)
     }
@@ -754,7 +754,7 @@ class EquilManagerTest : TestBaseWithProfile() {
         assertTrue(recordedBeforeProgress)
         // The start and the end, both at the bolus start, the same record.
         verify(pumpSync, times(2)).syncBolusWithPumpId(
-            eq(sentAt), argThat<PumpInsulin> { abs(cU - 2.0) < 0.0001 }, anyOrNull(), eq(sentAt - 1000), eq(PumpType.EQUIL), eq("7000F3")
+            eq(sentAt), argThat<PumpInsulin> { abs(cU - 2.0) < 0.0001 }, anyOrNull(), eq(sentAt - 1000), eq(EquilPumpModel), eq("7000F3")
         )
     }
 

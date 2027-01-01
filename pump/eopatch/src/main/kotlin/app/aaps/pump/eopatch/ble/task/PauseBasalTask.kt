@@ -1,13 +1,13 @@
 package app.aaps.pump.eopatch.ble.task
 
 import app.aaps.core.data.ue.Action
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.Command
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.eopatch.EOPatch2LogSource
 import app.aaps.pump.eopatch.alarm.AlarmCode
 import app.aaps.pump.eopatch.alarm.IAlarmRegistry
 import app.aaps.pump.eopatch.core.api.BasalPause
@@ -61,16 +61,16 @@ class PauseBasalTask(
         appScope.launch {
             try {
                 if (commandQueue.isRunning(Command.CommandType.BOLUS) || commandQueue.isRunning(Command.CommandType.SMB_BOLUS)) {
-                    uel.log(Action.CANCEL_BOLUS, Sources.EOPatch2, "", ArrayList())
+                    uel.log(Action.CANCEL_BOLUS, EOPatch2LogSource, "", ArrayList())
                     commandQueue.cancelAllBoluses(null)
                     delay(650)
                 }
                 if (pumpSync.expectedPumpState().extendedBolus != null) {
-                    uel.log(Action.CANCEL_EXTENDED_BOLUS, Sources.EOPatch2, "", ArrayList())
+                    uel.log(Action.CANCEL_EXTENDED_BOLUS, EOPatch2LogSource, "", ArrayList())
                     commandQueue.cancelExtended()
                 }
                 if (pumpSync.expectedPumpState().temporaryBasal != null) {
-                    uel.log(Action.CANCEL_TEMP_BASAL, Sources.EOPatch2, "", ArrayList())
+                    uel.log(Action.CANCEL_TEMP_BASAL, EOPatch2LogSource, "", ArrayList())
                     commandQueue.cancelTempBasal(enforceNew = true)
                 }
                 emitter.onSuccess(true)

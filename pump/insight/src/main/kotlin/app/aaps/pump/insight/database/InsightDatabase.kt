@@ -1,10 +1,11 @@
 package app.aaps.pump.insight.database
 
 import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
+import androidx.room3.Database
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.room3.ColumnTypeConverters
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 const val DATABASE_INSIGHT_BOLUS_IDS = "insightBolusIDs"
 const val DATABASE_INSIGHT_PUMP_IDS = "insightPumpIDs"
@@ -15,7 +16,7 @@ const val DATABASE_INSIGHT_HISTORY_OFFSETS = "insightHistoryOffsets"
     exportSchema = true,
     version = InsightDatabase.VERSION
 )
-@TypeConverters(Converters::class)
+@ColumnTypeConverters(Converters::class)
 abstract class InsightDatabase : RoomDatabase() {
 
     abstract fun insightDatabaseDao(): InsightDatabaseDao
@@ -30,6 +31,7 @@ abstract class InsightDatabase : RoomDatabase() {
                 InsightDatabase::class.java,
                 "insight_database.db"
             )
+                .setDriver(BundledSQLiteDriver())
                 .fallbackToDestructiveMigration(false)
                 .build()
     }

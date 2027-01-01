@@ -29,9 +29,9 @@ class SyncPumpBolusTransactionTest {
 
     @Test
     fun `inserts new bolus when not found by pump ids`() = runTest {
-        val bolus = createBolus(pumpId = 100L, pumpType = InterfaceIDs.PumpType.DANA_I, pumpSerial = "ABC123", amount = 5.0)
+        val bolus = createBolus(pumpId = 100L, pumpType = "DANA_I", pumpSerial = "ABC123", amount = 5.0)
 
-        whenever(bolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(null)
+        whenever(bolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(null)
 
         val transaction = SyncPumpBolusTransaction(bolus, null)
         transaction.database = database
@@ -45,10 +45,10 @@ class SyncPumpBolusTransactionTest {
 
     @Test
     fun `updates existing bolus when found by pump ids`() = runTest {
-        val bolus = createBolus(pumpId = 100L, pumpType = InterfaceIDs.PumpType.DANA_I, pumpSerial = "ABC123", amount = 7.0, timestamp = 2000L)
-        val existing = createBolus(pumpId = 100L, pumpType = InterfaceIDs.PumpType.DANA_I, pumpSerial = "ABC123", amount = 5.0, timestamp = 1000L)
+        val bolus = createBolus(pumpId = 100L, pumpType = "DANA_I", pumpSerial = "ABC123", amount = 7.0, timestamp = 2000L)
+        val existing = createBolus(pumpId = 100L, pumpType = "DANA_I", pumpSerial = "ABC123", amount = 5.0, timestamp = 1000L)
 
-        whenever(bolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(bolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpBolusTransaction(bolus, null)
         transaction.database = database
@@ -65,10 +65,10 @@ class SyncPumpBolusTransactionTest {
 
     @Test
     fun `does not update when values are same`() = runTest {
-        val bolus = createBolus(pumpId = 100L, pumpType = InterfaceIDs.PumpType.DANA_I, pumpSerial = "ABC123", amount = 5.0, timestamp = 1000L)
-        val existing = createBolus(pumpId = 100L, pumpType = InterfaceIDs.PumpType.DANA_I, pumpSerial = "ABC123", amount = 5.0, timestamp = 1000L)
+        val bolus = createBolus(pumpId = 100L, pumpType = "DANA_I", pumpSerial = "ABC123", amount = 5.0, timestamp = 1000L)
+        val existing = createBolus(pumpId = 100L, pumpType = "DANA_I", pumpSerial = "ABC123", amount = 5.0, timestamp = 1000L)
 
-        whenever(bolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(bolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpBolusTransaction(bolus, null)
         transaction.database = database
@@ -82,10 +82,10 @@ class SyncPumpBolusTransactionTest {
 
     @Test
     fun `updates bolus type when provided`() = runTest {
-        val bolus = createBolus(pumpId = 100L, pumpType = InterfaceIDs.PumpType.DANA_I, pumpSerial = "ABC123", amount = 5.0, type = Bolus.Type.NORMAL)
-        val existing = createBolus(pumpId = 100L, pumpType = InterfaceIDs.PumpType.DANA_I, pumpSerial = "ABC123", amount = 5.0, type = Bolus.Type.NORMAL)
+        val bolus = createBolus(pumpId = 100L, pumpType = "DANA_I", pumpSerial = "ABC123", amount = 5.0, type = Bolus.Type.NORMAL)
+        val existing = createBolus(pumpId = 100L, pumpType = "DANA_I", pumpSerial = "ABC123", amount = 5.0, type = Bolus.Type.NORMAL)
 
-        whenever(bolusDao.findByPumpIds(100L, InterfaceIDs.PumpType.DANA_I, "ABC123")).thenReturn(existing)
+        whenever(bolusDao.findByPumpIds(100L, "DANA_I", "ABC123")).thenReturn(existing)
 
         val transaction = SyncPumpBolusTransaction(bolus, Bolus.Type.SMB)
         transaction.database = database
@@ -97,7 +97,7 @@ class SyncPumpBolusTransactionTest {
 
     private fun createBolus(
         pumpId: Long,
-        pumpType: InterfaceIDs.PumpType,
+        pumpType: String,
         pumpSerial: String,
         amount: Double,
         timestamp: Long = System.currentTimeMillis(),

@@ -43,6 +43,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Scoped, so every caller shares one config builder.
@@ -250,13 +252,12 @@ class ConfigBuilderImpl(
         }
     }
 
-    override fun requestPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType): String? {
+    override suspend fun requestPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType): String? {
         return when {
             plugin.getType() == PluginType.PUMP && plugin.name != rh.gs(CoreUiStrings.virtual_pump) -> {
                 val allowHardwarePump = preferences.get(BooleanNonKey.AllowHardwarePump)
                 if (allowHardwarePump) {
-                    performPluginSwitch(plugin, enabled, type)
-                    pumpSync.connectNewPump()
+                    switchPump(plugin, enabled, type)
                     null
                 } else {
                     rh.gs(ConfigurationStrings.allow_hardware_pump_text)
@@ -264,8 +265,7 @@ class ConfigBuilderImpl(
             }
 
             plugin.getType() == PluginType.PUMP                                                                 -> {
-                performPluginSwitch(plugin, enabled, type)
-                pumpSync.connectNewPump()
+                switchPump(plugin, enabled, type)
                 null
             }
 
@@ -276,9 +276,21 @@ class ConfigBuilderImpl(
         }
     }
 
-    override fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType) {
-        performPluginSwitch(plugin, enabled, type)
+    /**
+     * AAPS forgets the old pump before the new driver starts. A driver can write a record while it starts, as the note of
+     * an alert. With the old pump still registered, that record was refused and the user was told that data comes from a
+     * different pump.
+     *
+     * A switch that has started goes on to its end, also when the caller is cancelled, as by a closed screen: else the old
+     * pump would be forgotten and still be the active one.
+     */
+    private suspend fun switchPump(plugin: PluginBase, enabled: Boolean, type: PluginType) = withContext(NonCancellable) {
         pumpSync.connectNewPump()
+        performPluginSwitch(plugin, enabled, type)
+    }
+
+    override suspend fun confirmPumpPluginSwitch(plugin: PluginBase, enabled: Boolean, type: PluginType) {
+        switchPump(plugin, enabled, type)
         preferences.put(BooleanNonKey.AllowHardwarePump, true)
         scope.launch {
             uel.log(

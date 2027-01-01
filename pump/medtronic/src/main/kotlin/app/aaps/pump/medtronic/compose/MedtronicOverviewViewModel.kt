@@ -292,7 +292,8 @@ class MedtronicOverviewViewModel(
     }
 
     private fun buildReservoir(): Pair<String, StatusLevel> {
-        val remaining = PumpInsulin(medtronicPumpStatus.reservoirRemainingUnits)
+        val remaining = medtronicPumpStatus.reservoirRemainingUnits?.let(::PumpInsulin)
+            ?: return rh.gs(CoreUiR.string.unknown) to StatusLevel.UNSPECIFIED
         val text = ch.insulinAmountString(remaining) // "/ $full U" removed
         val level = when {
             ch.fromPump(remaining) <= 20.0 -> StatusLevel.CRITICAL

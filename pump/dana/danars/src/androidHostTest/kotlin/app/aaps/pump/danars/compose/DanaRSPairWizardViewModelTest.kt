@@ -63,6 +63,7 @@ import org.mockito.kotlin.whenever
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
+import org.mockito.kotlin.verifyBlocking
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DanaRSPairWizardViewModelTest {
@@ -333,7 +334,7 @@ internal class DanaRSPairWizardViewModelTest {
 
         verify(preferences).put(DanaStringNonKey.MacAddress, device.address)
         verify(preferences).put(DanaStringNonKey.RsName, device.name)
-        verify(pumpSync).connectNewPump(true)
+        verifyBlocking(pumpSync) { connectNewPump(true) }
         verify(danaRSPlugin).changePump("")
     }
 
@@ -350,7 +351,7 @@ internal class DanaRSPairWizardViewModelTest {
 
         verify(preferences).put(DanaStringNonKey.MacAddress, device.address)
         verify(preferences).put(DanaStringNonKey.RsName, device.name)
-        verify(pumpSync).connectNewPump(true)
+        verifyBlocking(pumpSync) { connectNewPump(true) }
         verify(danaRSPlugin).changePump(device.name)
     }
 
@@ -361,7 +362,7 @@ internal class DanaRSPairWizardViewModelTest {
 
         sut.finishWizard()
 
-        verify(pumpSync).connectNewPump(true)
+        verifyBlocking(pumpSync) { connectNewPump(true) }
         // The old pump's name, not the new one the handshake set: the plugin ends the alerts of the old pump
         verify(danaRSPlugin).changePump("CFL00001TJ")
     }
@@ -374,7 +375,7 @@ internal class DanaRSPairWizardViewModelTest {
 
         sut.finishWizard()
 
-        verify(pumpSync).connectNewPump(true)
+        verifyBlocking(pumpSync) { connectNewPump(true) }
         verify(danaRSPlugin).changePump("")
     }
 
@@ -387,7 +388,7 @@ internal class DanaRSPairWizardViewModelTest {
         sut.finishWizard()
 
         verify(danaRSPlugin, times(1)).changePump(any())
-        verify(pumpSync, times(1)).connectNewPump(true)
+        verifyBlocking(pumpSync, times(1)) { connectNewPump(true) }
     }
 
     @Test
@@ -398,11 +399,11 @@ internal class DanaRSPairWizardViewModelTest {
         sut.selectDevice(device)
 
         sut.finishWizard()
-        verify(pumpSync, never()).connectNewPump(true)
+        verifyBlocking(pumpSync, never()) { connectNewPump(true) }
         verify(danaRSPlugin, never()).changePump(any())
 
         appDispatcher.scheduler.runCurrent()
-        verify(pumpSync).connectNewPump(true)
+        verifyBlocking(pumpSync) { connectNewPump(true) }
         verify(danaRSPlugin).changePump(any())
     }
 

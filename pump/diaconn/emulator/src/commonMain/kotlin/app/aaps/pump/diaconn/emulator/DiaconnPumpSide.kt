@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn.emulator
 
-import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -63,8 +62,11 @@ class DiaconnPumpSide(
 
     private var linkNumber = 0
 
-    /** Held while a request is handled and its answer queued, and while a report is queued: it keeps their order. */
-    private val sendLock = AapsLock()
+    /**
+     * Held while a request is handled and its answer queued, and while a report is queued: it keeps their order. It is the lock
+     * of the [emulator], which queues a report while it holds that lock.
+     */
+    private val sendLock get() = emulator.lock
 
     /** Alarms raised while no link was up, sent when the next one is. Under [sendLock]. */
     private val heldAlarms = ArrayList<ByteArray>()
@@ -187,14 +189,12 @@ class DiaconnPumpSide(
     override fun loseAnswer(command: EmulatedCommand): Boolean = emulator.loseAnswer(command)
 
     /** The pump sends the alarm report now, or when the next link is up. False for an alarm it does not send. */
-    override fun raise(alarm: EmulatedAlarm): Boolean {
+    override fun raise(alarm: EmulatedAlarm): Boolean = sendLock.withLock {
         val report = emulator.alarm(alarm) ?: return false
-        sendLock.withLock {
-            val up = link
-            if (up != null && notifying) enqueue(report, up.number, DiaconnPumpEmulator.nowMs())
-            else heldAlarms += report
-        }
-        return true
+        val up = link
+        if (up != null && notifying) enqueue(report, up.number, DiaconnPumpEmulator.nowMs())
+        else heldAlarms += report
+        true
     }
 
     override fun stopNextBolusAt(units: Double): Boolean = emulator.stopNextBolusAt(units)

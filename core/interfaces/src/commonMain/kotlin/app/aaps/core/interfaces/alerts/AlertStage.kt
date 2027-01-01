@@ -30,6 +30,8 @@ data class AlertStage(
     ) {
 
         internal fun covers(other: Depth): Boolean = seriousness >= other.seriousness && reach >= other.reach
+
+        internal fun isOf(kind: BgAlert): Boolean = seriousness / KIND_STEP == kind.seriousness
     }
 
     /**
@@ -42,6 +44,26 @@ data class AlertStage(
         else               -> true
     }
 
+    /**
+     * What a Dismiss given at this stage on another phone answers here, where the alert is at [here]. Null: it does not hold.
+     *
+     * It holds for what it [covers], and falling fast answers predicted low too (2026-12-31). Both warn of a low that is not
+     * there yet, and a client gets the prediction after the master, so who dismissed the fall could not see it. The answer is
+     * then for the predicted low as well: with the stage of the fall alone it would ring at the next reading. Never for a low
+     * that is there, and not for an Alarm when the fall was a Warning.
+     */
+    fun answerOn(here: AlertStage): AlertStage? = when {
+        covers(here)                                                                                                         -> this
+        severity <= here.severity && low?.isOf(BgAlert.FALLING_FAST) == true && here.low?.isOf(BgAlert.PREDICTED_LOW) == true -> copy(low = here.low)
+        else                                                                                                                 -> null
+    }
+
     /** This, without a side where [other] has no alarm. So what is over is forgotten, and rings when it comes back. */
     fun onSidesOf(other: AlertStage): AlertStage = copy(low = low.takeIf { other.low != null }, high = high.takeIf { other.high != null })
+
+    companion object {
+
+        /** [Depth.seriousness] is [BgAlert.seriousness] times this, plus how strong the rule is. The same on every phone. */
+        const val KIND_STEP = 1000
+    }
 }

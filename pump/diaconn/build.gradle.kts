@@ -34,11 +34,13 @@ kotlin {
                 implementation(project(":core:objects"))
                 implementation(project(":core:utils"))
                 implementation(project(":core:ui"))
+                implementation(libs.jetbrains.compose.ui.tooling.preview)
                 // The in-tree emulator, picked by the `emulate_diaconn` option (DiaconnTransportBindings).
                 implementation(project(":pump:diaconn:emulator"))
                 // The pump history. The entity, the DAO and the database class are common; each platform opens its own
                 // file (Android: DiaconnHistoryBindings, iOS: DiaconnHistoryIosBindings).
                 api(libs.androidx.room.runtime)
+                implementation(libs.androidx.sqlite.bundled)
                 // The Diaconn cloud (DiaconnHttpCloud): Ktor, and the JSON it sends and reads. Each platform adds its
                 // HTTP engine below.
                 implementation(libs.io.ktor.client.core)

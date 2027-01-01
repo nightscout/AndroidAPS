@@ -6,7 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -15,6 +14,7 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.command.CmdDiscard
 import app.aaps.pump.carelevo.command.CmdNeedleCheck
 import app.aaps.pump.carelevo.command.CmdSetBasal
@@ -582,17 +582,17 @@ class CarelevoPatchNeedleInsertionViewModelTest {
             advanceUntilIdle()
 
             verifyBlocking(commandQueue) { customCommand(any<CmdSetBasal>()) }
-            verify(pumpSync).connectNewPump(true)
+            verifyBlocking(pumpSync) { connectNewPump(true) }
             verifyBlocking(pumpSync) {
                 insertTherapyEventIfNewWithTimestamp(
                     any(), eq(TE.Type.CANNULA_CHANGE), anyOrNull(), anyOrNull(),
-                    eq(PumpType.CAREMEDI_CARELEVO), eq("SN-1")
+                    eq(CarelevoPumpModel), eq("SN-1")
                 )
             }
             verifyBlocking(pumpSync) {
                 insertTherapyEventIfNewWithTimestamp(
                     any(), eq(TE.Type.INSULIN_CHANGE), anyOrNull(), anyOrNull(),
-                    eq(PumpType.CAREMEDI_CARELEVO), eq("SN-1")
+                    eq(CarelevoPumpModel), eq("SN-1")
                 )
             }
             // Site rotation skipped -> no therapy event is looked up or patched.
@@ -734,7 +734,7 @@ class CarelevoPatchNeedleInsertionViewModelTest {
 
             assertThat(events).containsExactly(CarelevoConnectNeedleEvent.SetBasalFailed)
             assertThat(sut.uiState.value).isEqualTo(UiState.Idle)
-            verify(pumpSync, never()).connectNewPump(any())
+            verifyBlocking(pumpSync, never()) { connectNewPump(any()) }
             verifyBlocking(pumpSync, never()) {
                 insertTherapyEventIfNewWithTimestamp(any(), any(), anyOrNull(), anyOrNull(), any(), any())
             }

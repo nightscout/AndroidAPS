@@ -178,7 +178,7 @@ class DetermineBasalAdapterSMBJS(private val scriptReader: ScriptReader, private
     }
 
     @Suppress("SpellCheckingInspection")
-    override fun setData(
+    override suspend fun setData(
         profile: Profile,
         maxIob: Double,
         maxBasal: Double,

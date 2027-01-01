@@ -20,10 +20,13 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.source.BgSource
 import app.aaps.core.keys.BooleanComposedKey
+import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.IntNonKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.StringNonPreferenceKey
+import app.aaps.core.ui.CoreUiStrings
+import app.aaps.plugins.configuration.ConfigurationStrings
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -32,6 +35,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -42,7 +47,9 @@ import org.mockito.kotlin.after
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
@@ -96,6 +103,88 @@ internal class ConfigBuilderImplTest {
         whenever(preferences.get(any<StringNonPreferenceKey>())).thenReturn("")
 
         sut = ConfigBuilderImpl(aapsLogger, rh, preferences, rxBus, activePlugin, uel, pumpSync, appExit, config, persistenceLayer)
+    }
+
+    // ---- pump switch ----
+
+    private fun pump(name: String): PluginBase {
+        val description = mock<PluginDescription>()
+        whenever(rh.gs(CoreUiStrings.virtual_pump)).thenReturn(VIRTUAL_PUMP)
+        whenever(rh.gs(ConfigurationStrings.allow_hardware_pump_text)).thenReturn("Allow hardware pump?")
+        return mock {
+            on { getType() }.thenReturn(PluginType.PUMP)
+            on { this.name }.thenReturn(name)
+            on { pluginId }.thenReturn(name)
+            on { pluginDescription }.thenReturn(description)
+        }
+    }
+
+    /** With the old pump still registered, a record that the new driver writes while it starts is refused. */
+    private suspend fun verifyOldPumpForgottenBeforeStartOf(newPump: PluginBase) =
+        inOrder(pumpSync, newPump) {
+            verify(pumpSync).connectNewPump()
+            verify(newPump).setPluginEnabled(PluginType.PUMP, true)
+        }
+
+    @Test
+    fun `the old pump is forgotten before a hardware pump driver starts`() = runTest {
+        val newPump = pump("New pump")
+        whenever(preferences.get(BooleanNonKey.AllowHardwarePump)).thenReturn(true)
+
+        assertThat(sut.requestPluginSwitch(newPump, true, PluginType.PUMP)).isNull()
+
+        verifyOldPumpForgottenBeforeStartOf(newPump)
+        verify(pumpSync).connectNewPump()   // once: a second call would forget the new pump again
+    }
+
+    @Test
+    fun `the old pump is forgotten before the virtual pump starts`() = runTest {
+        val newPump = pump(VIRTUAL_PUMP)
+
+        assertThat(sut.requestPluginSwitch(newPump, true, PluginType.PUMP)).isNull()
+
+        verifyOldPumpForgottenBeforeStartOf(newPump)
+        verify(pumpSync).connectNewPump()
+    }
+
+    @Test
+    fun `the old pump is forgotten before the first hardware pump driver starts`() = runTest {
+        val newPump = pump("New pump")
+
+        sut.confirmPumpPluginSwitch(newPump, true, PluginType.PUMP)
+
+        verifyOldPumpForgottenBeforeStartOf(newPump)
+        verify(pumpSync).connectNewPump()
+    }
+
+    /** The user has not answered yet: the pump that runs now stays registered and keeps its temp basal. */
+    @Test
+    fun `a switch that waits for the answer of the user forgets no pump`() = runTest {
+        val newPump = pump("New pump")
+        whenever(preferences.get(BooleanNonKey.AllowHardwarePump)).thenReturn(false)
+
+        assertThat(sut.requestPluginSwitch(newPump, true, PluginType.PUMP)).isNotNull()
+
+        verify(pumpSync, never()).connectNewPump(any())
+        verify(newPump, never()).setPluginEnabled(any(), any())
+    }
+
+    /** Cut in the middle, AAPS would have forgotten the old pump and still use it. */
+    @Test
+    fun `a pump switch that has started goes on to its end when the screen is closed`() = runTest {
+        val newPump = pump("New pump")
+        val databaseIsBusy = CompletableDeferred<Unit>()
+        whenever(pumpSync.connectNewPump()).doSuspendableAnswer { databaseIsBusy.await() }
+
+        val screen = launch { sut.confirmPumpPluginSwitch(newPump, true, PluginType.PUMP) }
+        runCurrent()
+        verify(newPump, never()).setPluginEnabled(any(), any())
+        screen.cancel()
+        databaseIsBusy.complete(Unit)
+        screen.join()
+
+        verify(newPump).setPluginEnabled(PluginType.PUMP, true)
+        verify(preferences).put(BooleanNonKey.AllowHardwarePump, true)
     }
 
     // ---- calibrations after a BG source switch ----
@@ -359,5 +448,10 @@ internal class ConfigBuilderImplTest {
         whenever(sens2.setPluginEnabled(eq(PluginType.SENSITIVITY), any())).thenReturn(Job())   // never completes
 
         sut.initialize()   // returns, rather than hanging on a plugin that is still starting
+    }
+
+    private companion object {
+
+        const val VIRTUAL_PUMP = "Virtual pump"
     }
 }

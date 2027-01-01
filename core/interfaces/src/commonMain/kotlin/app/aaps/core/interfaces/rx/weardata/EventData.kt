@@ -130,11 +130,38 @@ sealed class EventData : Event() {
     @Serializable
     data class ActionFillPresetPreCheck(val button: Int) : EventData()
 
+    /**
+     * The watch asks for the data of the profile switch. The answer is [ActionProfileSwitchOpenActivity].
+     *
+     * [use] came later. The phone sends it back with its answer, because an answer does not say which request it
+     * is for. An older phone sends none back, and the watch then opens the picker or the dialog as before.
+     */
     @Serializable
-    data class ActionProfileSwitchSendInitialData(val timeStamp: Long) : EventData()
+    data class ActionProfileSwitchSendInitialData(val timeStamp: Long, val use: Use = Use.OPEN) : EventData() {
 
+        /** What the watch does with the answer. Keep new values at the END, see [ActionTempTargetPreCheck]. */
+        @Serializable
+        enum class Use {
+
+            /** The watch opens the profile picker or the dialog. A tile asks so, and a watch without this field. */
+            OPEN,
+
+            /** As [OPEN], but a menu asked: the picker then stays open after the wearer chose a profile. */
+            OPEN_FROM_MENU,
+
+            /** The profile picker is open and asks for its data again. The watch opens nothing for the answer. */
+            REFRESH
+        }
+    }
+
+    /**
+     * [profileName] came later. It names the profile of the phone's profile list that the wearer picked. Without a
+     * name the phone changes its last profile switch that has no end, which is what a watch without the profile
+     * picker asks for. That is not the profile that runs while a temporary switch to another profile runs, so the
+     * picker sends the name for the profile that runs too.
+     */
     @Serializable
-    data class ActionProfileSwitchPreCheck(val timeShift: Int, val percentage: Int, val duration: Int) : EventData()
+    data class ActionProfileSwitchPreCheck(val timeShift: Int, val percentage: Int, val duration: Int, val profileName: String? = null) : EventData()
 
     /**
      * [carbsType] came later. A watch without it sends none, and bread is what it did before: all carbs now, no eCarbs.
@@ -174,6 +201,32 @@ sealed class EventData : Event() {
     data class ActionSceneStopConfirmed(val triggerChain: Boolean = false) : EventData()
 
     /**
+     * The watch asks for the confirmation of a change of the running scene. With no scene running the change starts
+     * the Ongoing scene, and then [endsAt] must be set. Only what changes is set, as in `SceneChange` of the phone.
+     *
+     * @param endsAt the new end, epoch ms
+     * @param targetMgdl the new temp target in mg/dL
+     */
+    @Serializable
+    data class ActionSceneChangePreCheck(
+        val endsAt: Long? = null,
+        val profilePercentage: Int? = null,
+        val targetMgdl: Double? = null,
+        val smb: Boolean? = null
+    ) : EventData()
+
+    /** The wearer confirmed the change that the phone keeps under [id]. */
+    @Serializable
+    data class ActionSceneChangeConfirmed(val id: Long) : EventData()
+
+    /**
+     * A scene screen of the watch opened. The phone answers with [SceneList] and [ActiveSceneState], so the screen
+     * shows the scenes and the values as they are now.
+     */
+    @Serializable
+    data class SceneStateRequest(val timeStamp: Long) : EventData()
+
+    /**
      * What the phone knows about the active scene, for the scene tile and Loop Status.
      *
      * Everything after [active] is defaulted: a phone from before these fields sends only the
@@ -184,14 +237,41 @@ sealed class EventData : Event() {
      * @param endTime when the scene ends, epoch ms; null for an indefinite scene
      * @param chainTargetName the follow-up scene that would start on "Skip to", resolved on the
      *   phone with the master's runtime checks or the client's catalog; null when there is none
+     * @param card the values a change starts from; null from a phone that cannot change a scene from the watch, and
+     *   then the watch offers no change and no Ongoing scene
      */
     @Serializable
     data class ActiveSceneState(
         val active: Boolean,
         val sceneName: String? = null,
         val endTime: Long? = null,
-        val chainTargetName: String? = null
-    ) : EventData()
+        val chainTargetName: String? = null,
+        val card: SceneCard? = null
+    ) : EventData() {
+
+        /**
+         * The scene card of the phone: the values of the running scene, or with no scene running what the phone has
+         * now, which is where the Ongoing scene starts ([ongoing]).
+         *
+         * [ongoing] is false only while a scene really runs. [active] is wider: it is still true for a scene that
+         * ended and whose banner is not closed yet.
+         *
+         * @param endsAt when the running scene ends, epoch ms; null for a scene with no end and for [ongoing]
+         * @param percentage the profile percentage in use
+         * @param targetMgdl the temp target in mg/dL, or null when there is none
+         * @param smb whether SMB is on
+         * @param startTargetMgdl the target of the profile in mg/dL: the first step starts here when [targetMgdl] is null
+         */
+        @Serializable
+        data class SceneCard(
+            val ongoing: Boolean,
+            val endsAt: Long? = null,
+            val percentage: Int,
+            val targetMgdl: Double? = null,
+            val smb: Boolean,
+            val startTargetMgdl: Double
+        )
+    }
 
     @Serializable
     data class RunningModeRequest(val timeStamp: Long) : EventData()
@@ -203,8 +283,19 @@ sealed class EventData : Event() {
     @Serializable
     data class TempTargetPresetRequest(val timeStamp: Long) : EventData()
 
+    /**
+     * The wearer picked a running mode: the position [index] in the [RunningModeList] with the time stamp
+     * [timeStamp]. [mode] is the mode that the wearer saw at that position. The phone refuses the choice when its
+     * list has another mode there, so a choice from an old list cannot become another mode. Null from a watch
+     * app that does not send it.
+     */
     @Serializable
-    data class RunningModeSelected(val timeStamp: Long, val index: Int, val duration: Int? = null) : EventData()
+    data class RunningModeSelected(
+        val timeStamp: Long,
+        val index: Int,
+        val duration: Int? = null,
+        val mode: RunningModeList.AvailableRunningMode.RunningMode? = null
+    ) : EventData()
 
     /** Wear ✓ on a running-mode change → the master's parked, consume-once [bolusId] (the shared batch confirm path). */
     @Serializable
@@ -626,7 +717,20 @@ sealed class EventData : Event() {
     data class ActionrequestSetDefaultWatchface(val timeStamp: Long) : EventData()
 
     @Serializable
-    data class ActionProfileSwitchOpenActivity(val timeShift: Int, val percentage: Int, val duration: Int) : EventData()
+    data class ActionProfileSwitchOpenActivity(
+        val timeShift: Int,
+        val percentage: Int,
+        val duration: Int,
+        /** The names of the stored profiles, in the order of the phone. An older phone sends none. */
+        val profiles: List<String> = emptyList(),
+        /**
+         * The profile that runs now, as the Loop Status screen shows it: its name, how long a temporary switch still
+         * runs and the profile that returns after it. The profile picker shows the same. An older phone sends none.
+         */
+        val profile: ProfileInfo? = null,
+        /** The [ActionProfileSwitchSendInitialData.use] of the request that this answers. */
+        val use: ActionProfileSwitchSendInitialData.Use = ActionProfileSwitchSendInitialData.Use.OPEN
+    ) : EventData()
 
     @Serializable
     data class OpenLoopRequest(val title: String, val message: String, val returnCommand: EventData?) : EventData()
@@ -767,7 +871,9 @@ sealed class EventData : Event() {
         val timeStamp: Long,
         val stateIndex: Int,
         val durations: List<Int>,
-        val title: String = ""
+        val title: String = "",
+        // The mode at stateIndex when the tile or the picker made this action. Null in an action from an older app.
+        val mode: RunningModeList.AvailableRunningMode.RunningMode? = null
     ) : EventData()
 
     // Direct-to-watch. Appended at the END of the class on purpose, so nothing above moves.

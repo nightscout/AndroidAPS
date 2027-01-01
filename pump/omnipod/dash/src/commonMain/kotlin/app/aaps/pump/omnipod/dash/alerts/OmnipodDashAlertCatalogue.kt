@@ -3,9 +3,9 @@ package app.aaps.pump.omnipod.dash.alerts
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.plugin.ActivePlugin
-import app.aaps.core.interfaces.pump.OmnipodDash
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
+import app.aaps.pump.omnipod.dash.OmnipodDash
 import app.aaps.pump.omnipod.dash.OmnipodDashStrings
 import dev.zacsweers.metro.Inject
 

@@ -1,7 +1,7 @@
 package app.aaps.database.daos
 
-import androidx.room.Dao
-import androidx.room.Query
+import androidx.room3.Dao
+import androidx.room3.Query
 import app.aaps.database.daos.workaround.ProfileSwitchDaoWorkaround
 import app.aaps.database.entities.ProfileSwitch
 import app.aaps.database.entities.TABLE_PROFILE_SWITCHES

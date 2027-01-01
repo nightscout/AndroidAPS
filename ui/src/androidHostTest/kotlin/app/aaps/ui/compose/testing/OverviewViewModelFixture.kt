@@ -7,6 +7,7 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.IobTotal
@@ -173,9 +174,11 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
         whenever(bgSource.sensorBatteryLevel).thenReturn(-1)
         whenever(bgSource.sensorState).thenReturn(CgmSensorState.NONE)
         whenever(activePump.pumpDescription).thenReturn(pumpDescription)
+        whenever(activePump.model()).thenReturn(GenericPump)
         whenever(activePump.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(activePump.reservoirLevel).thenReturn(MutableStateFlow(PumpInsulin(0.0)))
         whenever(pumpPlugin.pumpDescription).thenReturn(pumpDescription)
+        whenever(pumpPlugin.model()).thenReturn(GenericPump)
         whenever(pumpPlugin.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(rxBus.toFlow(EventInitializationChanged::class)).thenReturn(emptyFlow())
         whenever(rxBus.toFlow(EventConfigBuilderChange::class)).thenReturn(emptyFlow())

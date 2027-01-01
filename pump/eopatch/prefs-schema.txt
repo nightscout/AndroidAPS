@@ -1,0 +1,9 @@
+eopatch_alarms|EopatchStringNonKey|true
+eopatch_bolus_current|EopatchStringNonKey|true
+eopatch_expiration_reminders|EopatchIntKey|true
+eopatch_low_reservoir_reminders|EopatchIntKey|true
+eopatch_normal_basal|EopatchStringNonKey|true
+eopatch_patch_buzzer_reminders|EopatchBooleanKey|true
+eopatch_patch_config|EopatchStringNonKey|true
+eopatch_patch_state|EopatchStringNonKey|true
+eopatch_temp_basal|EopatchStringNonKey|true

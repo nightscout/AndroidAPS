@@ -5,9 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
@@ -36,6 +34,8 @@ import app.aaps.core.ui.compose.pump.switchToWizardInsulin
 import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.core.ui.compose.siteRotation.SiteLocationStepHost
 import app.aaps.pump.equil.EquilConst
+import app.aaps.pump.equil.EquilLogSource
+import app.aaps.pump.equil.EquilPumpModel
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.EquilStrings
 import app.aaps.pump.equil.ble.EquilAdvertisement
@@ -331,7 +331,7 @@ class EquilWizardViewModel(
         val iCfg = insulinManager.insulins.firstOrNull() ?: return
         viewModelScope.launch {
             // A refused switch says why and keeps the gate on screen.
-            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, Sources.Equil, Clock.System.now().toEpochMilliseconds()))
+            if (activateProfileFromGate(profileFunction, rh, rxBus, store, name, iCfg, EquilLogSource, Clock.System.now().toEpochMilliseconds()))
                 moveToNextStep(EquilWizardStep.PROFILE_GATE)
             else aapsLogger.error(LTag.PUMP, "ProfileGate: createProfileSwitch failed for $name")
         }
@@ -842,7 +842,7 @@ class EquilWizardViewModel(
             pumpSync.insertTherapyEventIfNewWithTimestamp(
                 timestamp = time,
                 type = type,
-                pumpType = PumpType.EQUIL,
+                pumpType = EquilPumpModel,
                 pumpSerial = equilPumpPlugin.serialNumber()
             )
         }
@@ -935,7 +935,7 @@ class EquilWizardViewModel(
         val activeLabel = _activeInsulinLabel.value
         if (selected.insulinLabel == activeLabel) return
         viewModelScope.launch {
-            switchToWizardInsulin(profileFunction, rh, rxBus, selected, Sources.Equil)
+            switchToWizardInsulin(profileFunction, rh, rxBus, selected, EquilLogSource)
         }
     }
 

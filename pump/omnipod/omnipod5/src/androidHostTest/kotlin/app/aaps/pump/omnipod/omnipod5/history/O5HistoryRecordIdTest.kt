@@ -1,6 +1,7 @@
 package app.aaps.pump.omnipod.omnipod5.history
 
 import android.content.Context
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import app.aaps.pump.omnipod.common.definition.OmnipodCommandType
 import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.omnipod5.history.database.HistoryRecordEntity
@@ -31,7 +32,7 @@ class O5HistoryRecordIdTest {
     @Before
     fun setUp() {
         val context: Context = RuntimeEnvironment.getApplication()
-        database = openO5HistoryDatabase(context, "o5-history-record-ids.db")
+        database = openO5HistoryDatabase(context, "o5-history-record-ids.db", AndroidSQLiteDriver())
         history = O5History(database.historyRecordDao(), HistoryMapper())
     }
 

@@ -21,12 +21,18 @@ class EmulatedPodState {
     /** The long term key of the pairing, or null while the pod is not paired. */
     var ltk: ByteArray? = null
 
+    /** The session number of the last session request the pod took. See `PodEmulator.takeSessionNumber`. */
+    var sessionNumber: Long = 0
+
     /**
      * The two ids of the pairing: the one the controller gave this pod, and the controller's own. Null while the pod
      * is not paired. A paired pod advertises with them, see `PodEmulatorPeripheral.advertisement`.
      */
     var pairedPodId: Int? = null
     var pairedControllerId: Int? = null
+
+    /** The key an Omnipod 5 pod checks the signature of a command with, from the pairing. Null: the pod checks none, as a Dash pod. */
+    var controllerPublicKey: ByteArray? = null
 
     /** The id the controller gave this pod with the "set unique id" command, or null before it. */
     var uniqueId: Int? = null

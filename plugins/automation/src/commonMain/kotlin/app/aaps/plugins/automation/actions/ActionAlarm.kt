@@ -49,7 +49,7 @@ class ActionAlarm(
     override fun composeIcon() = Icons.Filled.Alarm
     override fun elementType() = ElementType.BG_CHECK
 
-    override fun isValid(): Boolean = true // empty alarm will show app name
+    override suspend fun isValid(): Boolean = true // empty alarm will show app name
 
     override suspend fun doAction(): PumpEnactResult {
         reminderScheduler.scheduleReminder(10, text.value.takeIf { it.isNotBlank() }
