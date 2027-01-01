@@ -816,6 +816,7 @@ class MedtrumPump(
     /** The user removed the base. Nothing of its patch is shown any more (acceptance D9). */
     fun forgetBase() {
         preferences.put(MedtrumStringNonKey.SnInput, "0")
+        preferences.put(MedtrumStringNonKey.KnownBase, "")
         loadUserSettingsFromSP()
         patchPrimed = false
         pumpState = MedtrumPumpState.NONE
