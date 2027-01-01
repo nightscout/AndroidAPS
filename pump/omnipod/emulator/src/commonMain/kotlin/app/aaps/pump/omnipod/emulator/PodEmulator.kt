@@ -262,8 +262,9 @@ class PodEmulator(
      * answered with 169, and took the commands after that on the same link. A Dash pod also refused a number that was equal
      * to its last one.
      *
-     * UNVERIFIED: that a pod also keeps the number of a session that did not start, for example because its answer was
-     * lost (see [loseNextSessionAnswer]).
+     * A pod also keeps the number of a session that did not start. A test build threw away the answer to number 8 of a real
+     * Omnipod 5 pod (firmware 9.0.2, 2026-12-31). The pod refused a second 8 with 8 as its last number, and took 9.
+     * UNVERIFIED for a Dash pod. See [loseNextSessionAnswer].
      */
     internal fun takeSessionNumber(number: Long): Boolean = lock.withLock {
         if (number <= state.sessionNumber) return@withLock false
