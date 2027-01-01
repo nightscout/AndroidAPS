@@ -73,8 +73,8 @@ files:
     translation: /pump/insight/src/main/res/values-%android_code%/strings.xml
   - source: /pump/medtronic/src/main/res/values/strings.xml
     translation: /pump/medtronic/src/main/res/values-%android_code%/strings.xml
-  - source: /pump/medtrum/src/main/res/values/strings.xml
-    translation: /pump/medtrum/src/main/res/values-%android_code%/strings.xml
+  - source: /pump/medtrum/src/androidMain/res/values/strings.xml
+    translation: /pump/medtrum/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/omnipod/common/src/androidMain/res/values/strings.xml
     translation: /pump/omnipod/common/src/androidMain/res/values-%android_code%/strings.xml
   - source: /pump/omnipod/dash/src/androidMain/res/values/strings.xml

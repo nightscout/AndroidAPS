@@ -34,7 +34,7 @@ on:
     # ios/shell/build.gradle.kts. A commit that changes only a folder that is not here gets no iOS
     # check. Until 2026-12-13 workflow, appshell and pump/virtual were not here.
     # A pump is listed by its own folder, not as 'pump/**': then a commit to a pump that only Android
-    # builds (DanaR, Medtrum, Omnipod, ...) would start a macOS run of 35-45 minutes. When a pump
+    # builds (DanaR, Combo, Insight, ...) would start a macOS run of 35-45 minutes. When a pump
     # module goes to KMP, add its folder to both lists in the same commit.
     paths:
       - 'core/**'
@@ -47,6 +47,7 @@ on:
       - 'pump/dana/danars/**'
       - 'pump/diaconn/**'
       - 'pump/equil/**'
+      - 'pump/medtrum/**'
       - 'pump/omnipod/common/**'
       - 'pump/omnipod/dash/**'
       - 'pump/omnipod/emulator/**'
@@ -73,6 +74,7 @@ on:
       - 'pump/dana/danars/**'
       - 'pump/diaconn/**'
       - 'pump/equil/**'
+      - 'pump/medtrum/**'
       - 'pump/omnipod/common/**'
       - 'pump/omnipod/dash/**'
       - 'pump/omnipod/emulator/**'
@@ -250,6 +252,8 @@ jobs:
             :pump:diaconn:iosSimulatorArm64Test :pump:diaconn:emulator:iosSimulatorArm64Test \
             :pump:equil:iosSimulatorArm64Test :pump:equil:protocol:iosSimulatorArm64Test \
             :pump:equil:emulator:iosSimulatorArm64Test \
+            :pump:medtrum:iosSimulatorArm64Test :pump:medtrum:protocol:iosSimulatorArm64Test \
+            :pump:medtrum:emulator:iosSimulatorArm64Test \
             :pump:omnipod:common:iosSimulatorArm64Test :pump:omnipod:dash:iosSimulatorArm64Test \
             :pump:omnipod:emulator:iosSimulatorArm64Test :pump:omnipod:omnipod5:iosSimulatorArm64Test \
             :pump:common:iosSimulatorArm64Test \
@@ -315,6 +319,9 @@ jobs:
           check ":pump:equil" pump/equil
           check ":pump:equil:protocol" pump/equil/protocol
           check ":pump:equil:emulator" pump/equil/emulator
+          check ":pump:medtrum" pump/medtrum
+          check ":pump:medtrum:protocol" pump/medtrum/protocol
+          check ":pump:medtrum:emulator" pump/medtrum/emulator
           check ":pump:omnipod:common" pump/omnipod/common
           check ":pump:omnipod:dash" pump/omnipod/dash
           check ":pump:omnipod:emulator" pump/omnipod/emulator
@@ -389,6 +396,9 @@ jobs:
             pump/equil/build/test-results/iosSimulatorArm64Test/**
             pump/equil/protocol/build/test-results/iosSimulatorArm64Test/**
             pump/equil/emulator/build/test-results/iosSimulatorArm64Test/**
+            pump/medtrum/build/test-results/iosSimulatorArm64Test/**
+            pump/medtrum/protocol/build/test-results/iosSimulatorArm64Test/**
+            pump/medtrum/emulator/build/test-results/iosSimulatorArm64Test/**
             pump/omnipod/common/build/test-results/iosSimulatorArm64Test/**
             pump/omnipod/dash/build/test-results/iosSimulatorArm64Test/**
             pump/omnipod/emulator/build/test-results/iosSimulatorArm64Test/**
