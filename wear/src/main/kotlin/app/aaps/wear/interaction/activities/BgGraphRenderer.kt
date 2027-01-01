@@ -58,6 +58,15 @@ internal data class BgGraphSettings(
     val showGrid: Boolean = true
 )
 
+/**
+ * The keys of the switches that [bgGraphSettings] reads. When one of them changes, the tile and the
+ * complication are drawn again at once, and not only when the phone sends new data.
+ */
+internal val bgGraphSettingKeys = listOf(
+    R.string.key_show_graph_basal, R.string.key_show_graph_temp_basal, R.string.key_show_graph_bolus,
+    R.string.key_show_graph_carbs, R.string.key_prediction_lines, R.string.key_show_graph_grid
+)
+
 /** Reads the graph settings of the watch. The screen, the tile and the complication use this one function. */
 internal fun bgGraphSettings(sp: SP) = BgGraphSettings(
     showBasal = sp.getBoolean(R.string.key_show_graph_basal, true),

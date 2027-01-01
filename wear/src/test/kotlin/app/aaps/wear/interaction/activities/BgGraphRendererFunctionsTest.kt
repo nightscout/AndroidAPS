@@ -7,7 +7,10 @@ import app.aaps.wear.R
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 /**
@@ -492,6 +495,18 @@ internal class BgGraphRendererFunctionsTest {
             BgGraphSettings(showBasal = true, showTempBasal = true, showBolus = true, showCarbs = true, showPredictions = true, showGrid = true)
         )
         assertThat(BgGraphSettings()).isEqualTo(bgGraphSettings(spWith()))
+    }
+
+    // The settings screen and the tile ask for a new picture when one of these keys changes. A switch
+    // that is read but is not in the list would change the complication and the tile only with the
+    // next data from the phone.
+    @Test fun bgGraphSettingKeysAreTheKeysThatBgGraphSettingsReads() {
+        val sp = spWith()
+        bgGraphSettings(sp)
+
+        val keysRead = argumentCaptor<Int>()
+        verify(sp, times(bgGraphSettingKeys.size)).getBoolean(keysRead.capture(), any())
+        assertThat(keysRead.allValues).containsExactlyElementsIn(bgGraphSettingKeys)
     }
 
     @Test fun bgGraphSettingsReadEachSwitchFromItsOwnKey() {
