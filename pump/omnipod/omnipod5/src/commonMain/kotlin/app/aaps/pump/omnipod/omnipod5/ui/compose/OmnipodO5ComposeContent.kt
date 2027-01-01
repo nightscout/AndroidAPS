@@ -105,6 +105,7 @@ class OmnipodO5ComposeContent(
                 }
                 val historyViewModel: O5PodHistoryViewModel = metroViewModel()
                 val records by historyViewModel.records.collectAsStateWithLifecycle()
+                LaunchedEffect(historyViewModel) { historyViewModel.loadHistory() }
                 Box(Modifier.fillMaxSize()) {
                     OmnipodPodHistoryScreen(
                         records = records,
