@@ -23,6 +23,7 @@ AAPS.Omnipod.suspend_delivery_button_enabled|ErosBooleanPreferenceKey|true
 AAPS.Omnipod.tbr_beeps_enabled|OmnipodBooleanPreferenceKey|true
 AAPS.Omnipod.tbrs_set|ErosLongNonPreferenceKey|true
 AAPS.Omnipod.time_change_enabled|ErosBooleanPreferenceKey|true
+AAPS.Omnipod5.emulated_pod|O5StringNonPreferenceKey|false
 AAPS.Omnipod5.pod_state|O5StringNonPreferenceKey|true
 AAPS.Omnipod5.registration_data_encrypted|O5StringNonPreferenceKey|false
 AAPS.OmnipodDash.emulated_pod|DashStringNonPreferenceKey|false

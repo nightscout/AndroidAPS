@@ -1,10 +1,12 @@
 package app.aaps.pump.omnipod.omnipod5.emulator
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.BleLink
 import app.aaps.core.interfaces.pump.ble.DeviceId
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.utils.crypto.EcdsaP256
 import app.aaps.core.utils.toHex
 import app.aaps.pump.omnipod.common.bledriver.comm.Ids
@@ -38,6 +40,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.Response
 import app.aaps.pump.omnipod.common.bledriver.pod.response.ResponseType
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.emulator.PodEmulatorPeripheral
+import app.aaps.pump.omnipod.omnipod5.Omnipod5Options
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5BleManagerImpl
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5IdRotation
 import app.aaps.pump.omnipod.omnipod5.bledriver.comm.O5Radio
@@ -48,17 +51,23 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.security.SecureO5RegistrationStorage
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.InMemoryO5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
-import app.aaps.pump.omnipod.omnipod5.di.O5EmulatedPod
+import app.aaps.pump.omnipod.omnipod5.di.O5RadioBindings
+import app.aaps.pump.omnipod.omnipod5.keys.O5StringNonPreferenceKey
 import app.aaps.shared.tests.AAPSLoggerTest
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -72,7 +81,10 @@ class O5EmulatorLinkTest {
     private val aapsLogger = AAPSLoggerTest()
     private val config: Config = mock()
 
-    private val pumpEmulators = PumpEmulators()
+    private val preferences: Preferences = mock()
+
+    /** The text of the emulated pod in the preferences. */
+    @Volatile private var savedPod: String? = null
 
     private lateinit var podState: InMemoryO5PodStateManager
     private lateinit var central: EmulatedBleCentral
@@ -85,14 +97,20 @@ class O5EmulatorLinkTest {
 
     @BeforeEach
     fun setUp() {
+        whenever(config.isEnabled(Omnipod5Options.EMULATE_OMNIPOD_5)).thenReturn(true)
+        whenever(preferences.getIfExists(O5StringNonPreferenceKey.EmulatedPod)).thenAnswer { savedPod }
+        whenever(preferences.put(eq(O5StringNonPreferenceKey.EmulatedPod), any())).thenAnswer {
+            savedPod = it.getArgument(1)
+            Unit
+        }
         podState = InMemoryO5PodStateManager()
         startApp()
     }
 
-    /** The driver as the app makes it. The pod in [pumpEmulators] and the pod state stay the same. */
+    /** The driver as a new process of the app makes it. Only the preferences and the pod state are as before. */
     private fun startApp() {
         // The central of the app's emulator mode: its one device is the emulated pod.
-        central = O5EmulatedPod.central(aapsLogger, config, pumpEmulators)
+        central = O5RadioBindings.provideCentral(config, aapsLogger, PumpEmulators(), preferences, podState, mock<BleCentral>()) as EmulatedBleCentral
         pod = central.devices.single() as PodEmulatorPeripheral
         val o5Radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = SCAN_DURATION)
         val radio = object : O5Radio by o5Radio {
@@ -311,14 +329,45 @@ class O5EmulatorLinkTest {
     @Test
     fun `a pod that lives on takes a signed command after an app start`() {
         events { manager.pairNewPod(it) }
+        val before = pod.emulator
         assertTrue(pod.breakLink())
         O5RegistrationData.remove(controllerId())
 
         startApp()
         events { connect(CONNECT_TIMEOUT_MS, it) }
 
+        assertNotSame(before, pod.emulator)
+        assertEquals(before.state.address, pod.emulator.state.address)
         assertTrue(send(bolus()) is DefaultStatusResponse)
         assertNotNull(pod.emulator.state.bolus)
+    }
+
+    @Test
+    fun `a bolus that runs during an app start goes on`() {
+        events { manager.pairNewPod(it) }
+        send(bolus())
+        val startedAt = requireNotNull(pod.emulator.state.bolus).startedAt
+        assertTrue(pod.breakLink())
+
+        startApp()
+        events { connect(CONNECT_TIMEOUT_MS, it) }
+
+        assertTrue(send(status(ResponseType.StatusResponseType.DEFAULT_STATUS_RESPONSE)) is DefaultStatusResponse)
+        assertEquals(startedAt, pod.emulator.state.bolus?.startedAt)
+    }
+
+    @Test
+    fun `an app start after the driver forgot its pod gives a new pod`() {
+        events { manager.pairNewPod(it) }
+        val old = pod.emulator.state.address
+        assertTrue(pod.breakLink())
+        podState.reset()
+
+        startApp()
+
+        assertNotEquals(old, pod.emulator.state.address)
+        events { manager.pairNewPod(it) }
+        assertEquals(pod.emulator.state.address, podState.bluetoothAddress)
     }
 
     @Test
