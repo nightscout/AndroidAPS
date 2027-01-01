@@ -9,6 +9,9 @@ object Constants {
 
     const val MMOLL_TO_MGDL = 18.01559
     const val MGDL_TO_MMOLL = 1 / MMOLL_TO_MGDL
+
+    // Food energy: 1 kcal = 4.184 kJ
+    const val KJ_PER_KCAL = 4.184
     const val DEFAULT_DIA = 5.0
     const val NOTIFICATION_ID = 556677
 

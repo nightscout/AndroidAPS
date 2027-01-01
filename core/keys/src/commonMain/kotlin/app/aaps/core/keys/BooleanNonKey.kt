@@ -40,6 +40,12 @@ enum class BooleanNonKey(
 
     AllowHardwarePump("allow_hardware_pump", false),
 
+    // Sort of the food list (no preferences UI): false = the newest first, true = A to Z
+    FoodSortByName("food_sort_by_name", false),
+
+    // Unit of the food energy on the screen (no preferences UI): false = kJ, true = kcal. Foods keep kJ.
+    FoodEnergyInKcal("food_energy_in_kcal", false),
+
     // Set (committed) right before a startup VACUUM and cleared after it finishes. If it is still
     // set on the next launch, the previous VACUUM died below the JVM (native abort / OOM) — used to
     // break the boot-crash loop. Transient device state, not a user setting → not exportable.
