@@ -159,7 +159,7 @@ open class OpenAPSAutoISFPlugin(
      * so this must answer null. It used to run autoISF() here as well, only to fill a cache for the old
      * average ISF for carbs. That average is now worked out from the stored results, see `IsfForCarbs`.
      */
-    override fun getIsfMgdl(profile: Profile, caller: String): Double? = null
+    override suspend fun getIsfMgdl(profile: Profile, caller: String): Double? = null
 
     override fun getSensitivityOverviewString(): String? = null // placeholder for Auto ISF Detailed information for overview
 

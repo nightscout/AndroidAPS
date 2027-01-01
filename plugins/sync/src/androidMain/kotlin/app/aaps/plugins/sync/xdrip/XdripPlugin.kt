@@ -79,7 +79,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -190,14 +189,14 @@ class XdripPlugin(
         xdripMvvmRepository.addLog(action, logText)
     }
 
-    private fun sendStatusLine() {
+    private suspend fun sendStatusLine() {
         // buildStatusLine below reads the active pump through ProcessedTbrEbData. Until
         // ConfigBuilder.initialize() has run verifySelectionInCategories() there is no pump selected and
         // PluginStore throws "No pump selected". onStart subscribes to every database change and startup
         // writes to the database, so this really can fire inside that window.
         if (!config.appInitialized) return
         if (preferences.get(BooleanKey.XdripSendStatus)) {
-            val status = runBlocking { profileFunction.getProfile() }?.let { buildStatusLine(it) } ?: ""
+            val status = profileFunction.getProfile()?.let { buildStatusLine(it) } ?: ""
             context.sendBroadcast(
                 Intent(Intents.ACTION_NEW_EXTERNAL_STATUSLINE).also {
                     it.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
@@ -246,18 +245,18 @@ class XdripPlugin(
         scheduledEventPost = eventWorker?.schedule(task, 10, TimeUnit.SECONDS)
     }
 
-    private fun buildStatusLine(profile: Profile): String {
+    private suspend fun buildStatusLine(profile: Profile): String {
         val status = StringBuilder()
-        if (!runBlocking { loop.runningMode() }.isLoopRunning() && config.APS)
+        if (!loop.runningMode().isLoopRunning() && config.APS)
             status.append(rh.gs(CoreUiStrings.disabled_loop)).append("\n")
 
         //Temp basal
-        runBlocking { processedTbrEbData.getTempBasalIncludingConvertedExtended(System.currentTimeMillis()) }?.let {
+        processedTbrEbData.getTempBasalIncludingConvertedExtended(System.currentTimeMillis())?.let {
             status.append(it.toStringShort(rh)).append(" ")
         }
         //IOB
-        val bolusIob = runBlocking { iobCobCalculator.calculateIobFromBolus() }.round()
-        val basalIob = runBlocking { iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended() }.round()
+        val bolusIob = iobCobCalculator.calculateIobFromBolus().round()
+        val basalIob = iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended().round()
         status.append(decimalFormatter.to2Decimal(bolusIob.iob + basalIob.basaliob)).append(rh.gs(CoreUiStrings.insulin_unit_shortname))
         if (preferences.get(BooleanKey.XdripSendDetailedIob))
             status.append("(")
@@ -272,7 +271,7 @@ class XdripPlugin(
                 .append(decimalFormatter.to2Decimal(bgi))
         }
         // COB
-        status.append(" ").append(runBlocking { iobCobCalculator.getCobInfo("StatusLinePlugin") }.generateCOBString(decimalFormatter))
+        status.append(" ").append(iobCobCalculator.getCobInfo("StatusLinePlugin").generateCOBString(decimalFormatter))
         return status.toString()
     }
 
@@ -364,7 +363,7 @@ class XdripPlugin(
         )
     }
 
-    private fun sendTreatments(dataPairs: List<DataSyncSelector.DataPair>, progress: String) {
+    private suspend fun sendTreatments(dataPairs: List<DataSyncSelector.DataPair>, progress: String) {
         val array = JSONArray()
         for (dataPair in dataPairs) {
             when (dataPair) {
@@ -375,12 +374,12 @@ class XdripPlugin(
                 is DataSyncSelector.PairTherapyEvent           -> dataPair.value.toJson(true, dateUtil)
 
                 is DataSyncSelector.PairTemporaryBasal         -> {
-                    val profile = runBlocking { profileFunction.getProfile(dataPair.value.timestamp) } ?: return
+                    val profile = profileFunction.getProfile(dataPair.value.timestamp) ?: return
                     dataPair.value.toJson(true, profile, dateUtil)
                 }
 
                 is DataSyncSelector.PairExtendedBolus          -> {
-                    val profile = runBlocking { profileFunction.getProfile(dataPair.value.timestamp) } ?: return
+                    val profile = profileFunction.getProfile(dataPair.value.timestamp) ?: return
                     dataPair.value.toJson(true, profile, dateUtil)
                 }
 
