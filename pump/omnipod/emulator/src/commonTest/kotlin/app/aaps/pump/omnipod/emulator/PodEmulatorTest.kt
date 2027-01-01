@@ -1149,6 +1149,27 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `only a deactivated pod is replaced`() {
+        var saved = ""
+        emulator = PodEmulator(now = { clock }, save = { saved = it })
+        activate()
+        val old = emulator.state.address
+
+        assertFalse(emulator.replaceDeactivatedPod())
+        emulator.raise(EmulatedAlarm.OCCLUSION)
+        assertFalse(emulator.replaceDeactivatedPod())
+        assertEquals(old, emulator.state.address)
+
+        emulator.state.podStatus = EmulatedPodState.STATUS_DEACTIVATED
+        assertTrue(emulator.replaceDeactivatedPod())
+        assertTrue(emulator.state.address != old)
+        assertFalse(emulator.state.paired)
+        // The driver stores the address of the new pod during its scan, so the new pod is saved at once.
+        assertEquals(emulator.state.address, PodEmulator.restore(saved.encodeToByteArray()).state.address)
+        assertFalse(emulator.replaceDeactivatedPod())
+    }
+
+    @Test
     fun `a new pod has a new address and is not paired`() {
         activate()
         emulator.paired(ByteArray(16))

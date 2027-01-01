@@ -208,6 +208,13 @@ class PodEmulator(
         changed()
     }
 
+    /** As [replaceWithNewPod], but only when this pod is deactivated. Returns false, and changes nothing, for any other pod. */
+    fun replaceDeactivatedPod(): Boolean = lock.withLock {
+        if (state.podStatus != EmulatedPodState.STATUS_DEACTIVATED) return@withLock false
+        replaceWithNewPod()
+        true
+    }
+
     fun snapshot(linkUp: Boolean): EmulatedPumpState = lock.withLock {
         settle()
         val s = state

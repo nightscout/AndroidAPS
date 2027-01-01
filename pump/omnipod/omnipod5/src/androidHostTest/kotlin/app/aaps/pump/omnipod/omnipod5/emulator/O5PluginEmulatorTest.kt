@@ -203,6 +203,22 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
         assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
     }
 
+    /** The same driver and the same emulator, with no app start between the two pods. */
+    @Test
+    fun `after a deactivation a new pod is activated without an app start`() {
+        activate()
+        val old = emulator.state.address
+        assertThat(plugin.executeCustomCommand(CommandDeactivatePod()).success).isTrue()
+        assertThat(emulator.state.podStatus).isEqualTo(EmulatedPodState.STATUS_DEACTIVATED)
+
+        activate()
+
+        assertThat(emulator.state.address).isNotEqualTo(old)
+        assertThat(podState.bluetoothAddress).isEqualTo(emulator.state.address)
+        assertThat(podState.activationProgress).isEqualTo(ActivationProgress.COMPLETED)
+        assertThat(emulator.state.running).isTrue()
+    }
+
     /**
      * A pod with a fault answers the deactivation with its alarm status, which says "deactivated": seen on a real pod
      * on 2026-12-16. The link reports every alarm status as an error, and the driver took that for a failed
