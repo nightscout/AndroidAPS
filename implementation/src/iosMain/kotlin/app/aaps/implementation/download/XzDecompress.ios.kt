@@ -32,8 +32,10 @@ internal actual fun xzDecompress(input: ByteArray, maxBytes: Int): ByteArray {
         packed.decompressedDataUsingAlgorithm(NSDataCompressionAlgorithmLZMA, error.ptr)
             ?: throw XzDecodeException(error.value?.localizedDescription ?: "not a valid xz file")
     }
+    // Before the copy below.
+    checkUnpackedSize(unpacked.length.toLong(), maxBytes)
     val size = unpacked.length.toInt()
     if (size == 0) return ByteArray(0)
     val bytes = unpacked.bytes ?: throw XzDecodeException("the unpacked data could not be read")
-    return bytes.reinterpret<ByteVar>().readBytes(size).checkUnpackedSize(maxBytes)
+    return bytes.reinterpret<ByteVar>().readBytes(size)
 }

@@ -17,5 +17,6 @@ internal actual fun xzDecompress(input: ByteArray, maxBytes: Int): ByteArray {
         // XZ for Java reports a bad header, a broken check and a cut off file all as an IOException.
         throw XzDecodeException(e.message ?: "not a valid xz file")
     }
-    return unpacked.checkUnpackedSize(maxBytes)
+    checkUnpackedSize(unpacked.size.toLong(), maxBytes)
+    return unpacked
 }
