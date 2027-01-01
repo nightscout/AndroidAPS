@@ -2,18 +2,25 @@ package app.aaps.wear.interaction.activities
 
 import androidx.compose.ui.graphics.Color
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.wear.R
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 /**
  * Tests for the pure top-level helper functions in BgGraphRenderer.kt:
  * [bgColor], [formatTtDuration], [ageColor], [smbSizeFactor], [bolusSizeFactor], [carbsSizeFactor],
- * [interpolatedSgvAt], [markerAnchorTime], [bgAxisTop], [basalBandTop] and [basalSteps].
+ * [interpolatedSgvAt], [markerAnchorTime], [bgAxisTop], [basalBandTop], [basalSteps] and
+ * [bgGraphSettings].
  *
  * These are `internal`, so the test lives in the same package to reach them and the module's
  * own color constants ([BgLowColor], [BgHighColor], [BgInRangeColor]). They take only Long/String
- * and return an [androidx.compose.ui.graphics.Color] value class, so no mocks, context or logger
- * are required. The graph-drawing extension `DrawScope.renderBgGraph` needs a Canvas and is not
+ * and return an [androidx.compose.ui.graphics.Color] value class, so no context or logger is
+ * required. Only [bgGraphSettings] reads the watch's settings, so its tests use a mocked [SP].
+ * The graph-drawing extension `DrawScope.renderBgGraph` needs a Canvas and is not
  * unit-testable, so it is intentionally excluded here.
  */
 internal class BgGraphRendererFunctionsTest {
@@ -420,5 +427,34 @@ internal class BgGraphRendererFunctionsTest {
     @Test fun basalStepsAreEmptyWithoutDataOrWithAnEmptyWindow() {
         assertThat(basalSteps(emptyList(), emptyList(), 0, hour)).isEmpty()
         assertThat(basalSteps(listOf(basal(0, hour, 1.0)), emptyList(), hour, hour)).isEmpty()
+    }
+
+    // --- bgGraphSettings -----------------------------------------------------
+
+    /** Settings where each switch has its default, but the switch with the key [changed] has the other value. */
+    private fun spWith(changed: Int? = null): SP = mock<SP>().also { sp ->
+        whenever(sp.getBoolean(any<Int>(), any())).thenAnswer {
+            val default = it.getArgument<Boolean>(1)
+            if (it.getArgument<Int>(0) == changed) !default else default
+        }
+    }
+
+    @Test fun bgGraphSettingsHaveTheDefaultsOfTheSettingsScreen() {
+        // The defaults in graph_preferences.xml: all on
+        assertThat(bgGraphSettings(spWith())).isEqualTo(
+            BgGraphSettings(showBasal = true, showTempBasal = true, showBolus = true, showCarbs = true, showPredictions = true, showGrid = true)
+        )
+        assertThat(BgGraphSettings()).isEqualTo(bgGraphSettings(spWith()))
+    }
+
+    @Test fun bgGraphSettingsReadEachSwitchFromItsOwnKey() {
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_basal))).isEqualTo(BgGraphSettings(showBasal = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_temp_basal))).isEqualTo(BgGraphSettings(showTempBasal = false))
+        // "Highlight Basals" is a setting of the code-based watch faces. It does not change this graph.
+        assertThat(bgGraphSettings(spWith(R.string.key_highlight_basals))).isEqualTo(BgGraphSettings())
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_bolus))).isEqualTo(BgGraphSettings(showBolus = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_carbs))).isEqualTo(BgGraphSettings(showCarbs = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_prediction_lines))).isEqualTo(BgGraphSettings(showPredictions = false))
+        assertThat(bgGraphSettings(spWith(R.string.key_show_graph_grid))).isEqualTo(BgGraphSettings(showGrid = false))
     }
 }

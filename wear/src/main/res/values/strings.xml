@@ -23,6 +23,7 @@
     <string name="pref_show_iob">Show IOB</string>
     <string name="pref_show_detailed_iob">Show detailed IOB</string>
     <string name="pref_show_cob">Show COB</string>
+    <string name="pref_show_carbs">Show Carbs</string>
     <string name="pref_show_delta">Show Delta</string>
     <string name="pref_show_detailed_delta">Show detailed Delta</string>
     <string name="pref_show_avgdelta">Show AvgDelta</string>

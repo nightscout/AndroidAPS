@@ -251,6 +251,23 @@ class CustomWatchface : BaseWatchFace(), CwfRenderTarget {
                         )
                     )
                 }
+                // Two settings of the chart on the dial, for a CWF that draws one: stronger basal
+                // lines, and the time range. The chart of this watch face uses them, also when the
+                // dial is drawn for the Watch Face Format face, so they are in the AAPS menu too.
+                // The BG graph of the screen, the tile and the complication does not use them.
+                if (json == null || ViewMap.CHART.isShownBy(json)) {
+                    add(WatchFaceSettingRow.Toggle(R.string.key_highlight_basals, R.string.pref_highlight_basals, false))
+                    add(
+                        WatchFaceSettingRow.Choice(
+                            key = R.string.key_chart_time_frame,
+                            title = R.string.pref_chart_timeframe,
+                            entries = R.array.chart_timeframe,
+                            entryValues = R.array.chart_timeframe_values,
+                            // The same literal BaseWatchFace reads when the key is not set.
+                            defaultValue = "3"
+                        )
+                    )
+                }
                 add(WatchFaceSettingRow.Toggle(R.string.key_include_external, R.string.pref_include_external, false))
             }
         }

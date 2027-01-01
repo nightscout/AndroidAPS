@@ -29,6 +29,7 @@ import app.aaps.wear.data.ComplicationDataRepository
 import app.aaps.wear.interaction.activities.BgGraphActivity
 import app.aaps.wear.interaction.activities.LoopStatusActivity
 import app.aaps.wear.interaction.activities.formatTtDuration
+import app.aaps.wear.interaction.activities.bgGraphSettings
 import app.aaps.wear.interaction.activities.renderBgGraph
 import app.aaps.wear.interaction.menus.MainMenuActivity
 import app.aaps.wear.interaction.utils.DisplayFormat
@@ -223,7 +224,7 @@ class BgGraphTileService : TileService() {
             ) {
                 renderBgGraph(
                     data, sp.getString("tile_bg_graph_hours", "3").toIntOrNull() ?: 3, minutesText = { getString(R.string.action_minutes_format, it) },
-                    showBasal = sp.getBoolean(R.string.key_show_graph_basal, true), showTempBasal = sp.getBoolean(R.string.key_show_graph_temp_basal, true)
+                    settings = bgGraphSettings(sp)
                 )
             }
         }

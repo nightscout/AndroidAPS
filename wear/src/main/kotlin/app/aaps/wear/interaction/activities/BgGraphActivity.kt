@@ -67,8 +67,7 @@ class BgGraphActivity : AppCompatActivity() {
                 BgGraphScreen(
                     repository = complicationDataRepository,
                     displayFormat = displayFormat,
-                    showBasal = sp.getBoolean(R.string.key_show_graph_basal, true),
-                    showTempBasal = sp.getBoolean(R.string.key_show_graph_temp_basal, true)
+                    settings = bgGraphSettings(sp)
                 )
             }
         }
@@ -76,7 +75,7 @@ class BgGraphActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun BgGraphScreen(repository: ComplicationDataRepository, displayFormat: DisplayFormat, showBasal: Boolean, showTempBasal: Boolean) {
+private fun BgGraphScreen(repository: ComplicationDataRepository, displayFormat: DisplayFormat, settings: BgGraphSettings) {
     val data by repository.complicationData.collectAsState(initial = ComplicationData())
     var windowIdx by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -203,7 +202,7 @@ private fun BgGraphScreen(repository: ComplicationDataRepository, displayFormat:
             ) {
                 renderBgGraph(
                     data, historyHours, now = clock, minutesText = { context.getString(R.string.action_minutes_format, it) },
-                    showBasal = showBasal, showTempBasal = showTempBasal
+                    settings = settings
                 )
             }
         }

@@ -59,4 +59,23 @@
         android:title="@string/pref_simplify_ui"
         android:summary="%s" />
 
+    <!-- Two settings of the graph on the code-based watch faces: stronger basal lines, and the
+         time range. The BG graph of the screen, the tile and the complication does not use them. -->
+    <CheckBoxPreference
+        android:defaultValue="false"
+        android:key="@string/key_highlight_basals"
+        android:summaryOn="@string/on"
+        android:summaryOff="@string/off"
+        android:title="@string/pref_highlight_basals"
+        app:wear_iconOff="@drawable/settings_off"
+        app:wear_iconOn="@drawable/settings_on" />
+
+    <ListPreference
+        android:defaultValue="3"
+        android:entries="@array/chart_timeframe"
+        android:entryValues="@array/chart_timeframe_values"
+        android:key="@string/key_chart_time_frame"
+        android:title="@string/pref_chart_timeframe"
+        android:summary="%s" />
+
 </PreferenceScreen>

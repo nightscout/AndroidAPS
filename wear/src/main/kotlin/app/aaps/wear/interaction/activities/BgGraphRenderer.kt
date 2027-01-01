@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import app.aaps.core.data.ui.MarkerSizeClasses
 import app.aaps.core.data.ui.MarkerTier
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.sharedPreferences.SP
+import app.aaps.wear.R
 import app.aaps.wear.data.ComplicationData
 import app.aaps.wear.interaction.actions.CarbsOrange
 import app.aaps.wear.interaction.actions.InsulinBlue
@@ -38,6 +40,31 @@ internal val TargetLineColor     = Color(0x7377DD77)
 internal val AutosensTargetColor = Color(0xFF77DD77)
 
 internal val historyHoursCycle = listOf(3, 6, 1)
+
+/**
+ * The switches of the watch's graph settings, as the BG graph uses them. The values here are the
+ * defaults of the settings. [showTempBasal] is the delivered basal as a band on the bottom line,
+ * [showBasal] the profile basal as a dashed line over it. [showBolus] is the boluses and the SMBs.
+ * [showGrid] is the hour lines and the hour labels.
+ */
+internal data class BgGraphSettings(
+    val showBasal: Boolean = true,
+    val showTempBasal: Boolean = true,
+    val showBolus: Boolean = true,
+    val showCarbs: Boolean = true,
+    val showPredictions: Boolean = true,
+    val showGrid: Boolean = true
+)
+
+/** Reads the graph settings of the watch. The screen, the tile and the complication use this one function. */
+internal fun bgGraphSettings(sp: SP) = BgGraphSettings(
+    showBasal = sp.getBoolean(R.string.key_show_graph_basal, true),
+    showTempBasal = sp.getBoolean(R.string.key_show_graph_temp_basal, true),
+    showBolus = sp.getBoolean(R.string.key_show_graph_bolus, true),
+    showCarbs = sp.getBoolean(R.string.key_show_graph_carbs, true),
+    showPredictions = sp.getBoolean(R.string.key_prediction_lines, true),
+    showGrid = sp.getBoolean(R.string.key_show_graph_grid, true)
+)
 
 internal fun bgColor(sgvLevel: Long): Color = when (sgvLevel.toInt()) {
     -1   -> BgLowColor
@@ -234,9 +261,8 @@ internal fun bgAxisTop(actualMax: Float, predMax: Float, high: Float): Float {
 /**
  * [now] is the moment the graph is drawn for; a screen that ticks passes its own clock, so the drawing
  * follows it. [minutesText] writes the minutes left of the "time to eat" timer at its end line; null
- * leaves the minutes out, the line stays. [showTempBasal] draws the delivered basal as a faint band
- * standing on the bottom line, [showBasal] the profile basal as a dashed line over it; the watch's
- * graph settings for the code-based faces switch both.
+ * leaves the minutes out, the line stays. [settings] are the watch's graph settings, the same
+ * switches that the code-based faces use; see [BgGraphSettings].
  */
 internal fun DrawScope.renderBgGraph(
     data: ComplicationData,
@@ -244,8 +270,7 @@ internal fun DrawScope.renderBgGraph(
     showNowLabel: Boolean = true,
     now: Long = System.currentTimeMillis(),
     minutesText: ((Int) -> String)? = null,
-    showBasal: Boolean = true,
-    showTempBasal: Boolean = true
+    settings: BgGraphSettings = BgGraphSettings()
 ) {
     val historyMs = historyHours * 60 * 60 * 1000L
     // Cap predictions at the history span so short ranges (1h) aren't dominated by the prediction area
@@ -259,12 +284,15 @@ internal fun DrawScope.renderBgGraph(
     val pad = w * 0.03f
     val drawW = w - 2 * pad
     val drawH = h - 2 * pad
-    val bottomReserve = 12.dp.toPx()
+    // The row of the hour labels. Without the grid there are no labels, and the graph gets the row.
+    val bottomReserve = if (settings.showGrid) 12.dp.toPx() else 0f
     val graphH = drawH - bottomReserve
 
     val bgData      = data.bgData
     val entries     = data.graphData.entries
-    val predictions = data.treatmentData.predictions
+    // Without the predictions the axis top does not follow them. The part after now stays: the
+    // basal, the target and the eat line are drawn there.
+    val predictions = if (settings.showPredictions) data.treatmentData.predictions else emptyList()
 
     val actualMax = entries
         .filter { it.timeStamp in startTime..now && it.sgv > 0 }
@@ -288,7 +316,8 @@ internal fun DrawScope.renderBgGraph(
         set(Calendar.MILLISECOND, 0)
         add(Calendar.HOUR_OF_DAY, 1)
     }
-    while (cal.timeInMillis <= endTime) {
+    // No grid: the list stays empty, so no hour line and no hour label is drawn
+    while (settings.showGrid && cal.timeInMillis <= endTime) {
         hourMarks.add(cal.timeInMillis)
         cal.add(Calendar.HOUR_OF_DAY, 1)
     }
@@ -322,8 +351,8 @@ internal fun DrawScope.renderBgGraph(
     // at now where the rate is the same.
     val basals = data.treatmentData.basals + data.treatmentData.basalsAhead
     val temps = data.treatmentData.temps + data.treatmentData.tempsAhead
-    val deliveredSteps = if (showTempBasal) basalSteps(basals, temps, startTime, endTime) else emptyList()
-    val profileSteps = if (showBasal) basalSteps(basals, emptyList(), startTime, endTime) else emptyList()
+    val deliveredSteps = if (settings.showTempBasal) basalSteps(basals, temps, startTime, endTime) else emptyList()
+    val profileSteps = if (settings.showBasal) basalSteps(basals, emptyList(), startTime, endTime) else emptyList()
     val maxRate = (deliveredSteps + profileSteps).maxOfOrNull { it.rate } ?: 0.0
     val bandTop = basalBandTop(maxRate, low)
     if (bandTop > 0f) {
@@ -534,7 +563,7 @@ internal fun DrawScope.renderBgGraph(
         val x = timeToX(treatment.date)
         when {
             treatment.isSMB         -> {
-                if (treatment.bolus <= 0) continue
+                if (!settings.showBolus || treatment.bolus <= 0) continue
                 val halfWidth = dotRadius * smbFactor(treatment.bolus)
                 val height = halfWidth * TRIANGLE_HEIGHT_RATIO
                 // Stands on the bottom line, base down, as before
@@ -542,6 +571,7 @@ internal fun DrawScope.renderBgGraph(
             }
 
             treatment.bolus > 0     -> {
+                if (!settings.showBolus) continue
                 val halfWidth = dotRadius * bolusFactor(treatment.bolus)
                 // The tip points at the reading from above. With no reading near, it touches the bottom line.
                 val apexY = interpolatedSgvAt(markerAnchorTime(treatment.date, carbsTimes), readings)?.let { sgvToY(it) - gap } ?: bottom
@@ -550,6 +580,7 @@ internal fun DrawScope.renderBgGraph(
 
             // carbs != 0: negative entries (COB removal) are drawn too, in magenta to tell them apart
             treatment.carbs != 0.0  -> {
+                if (!settings.showCarbs) continue
                 val halfWidth = dotRadius * carbsFactor(abs(treatment.carbs))
                 val height = halfWidth * TRIANGLE_HEIGHT_RATIO
                 val color = if (treatment.carbs < 0) CarbsRemovalMagenta else CarbsOrange
