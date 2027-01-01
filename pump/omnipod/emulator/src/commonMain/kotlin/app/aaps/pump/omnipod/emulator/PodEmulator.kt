@@ -1107,7 +1107,7 @@ class PodEmulator(
             save: (String) -> Unit
         ): PodEmulator {
             val state = if (saved.isNullOrEmpty() || driverAddress == null) null else try {
-                Json.decodeFromString(EmulatedPodState.serializer(), saved).takeIf { it.address == driverAddress }
+                savedPodJson.decodeFromString(EmulatedPodState.serializer(), saved).takeIf { it.address == driverAddress }
             } catch (e: IllegalArgumentException) {
                 // SerializationException is one too.
                 aapsLogger?.error(LTag.PUMPEMULATOR, "Pod: the saved pod cannot be read", e)
@@ -1128,6 +1128,9 @@ class PodEmulator(
             EmulatedCommand.BOLUS_START, EmulatedCommand.BOLUS_STOP, EmulatedCommand.TEMP_BASAL_START,
             EmulatedCommand.TEMP_BASAL_STOP, EmulatedCommand.BASAL_PROFILE, EmulatedCommand.STATUS
         )
+
+        /** Skips a field that it does not know. So an older build keeps the pod that a newer build with one more field saved. */
+        private val savedPodJson = Json { ignoreUnknownKeys = true }
 
         // Command blocks, see `CommandType` in the driver.
         private const val CMD_SET_UNIQUE_ID = 0x03

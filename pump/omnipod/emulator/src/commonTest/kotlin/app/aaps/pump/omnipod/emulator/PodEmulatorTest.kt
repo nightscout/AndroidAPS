@@ -1117,6 +1117,21 @@ class PodEmulatorTest {
         assertEquals(2.0, PodEmulator.restore(saved.encodeToByteArray()).state.deliveredBoluses.single(), 0.0001)
     }
 
+    /** As when the user installs an older build after a newer one. */
+    @Test
+    fun `a saved pod with a field that this build does not know is the same pod`() {
+        var saved = ""
+        emulator = PodEmulator(now = { clock }, save = { saved = it })
+        activate()
+        val address = emulator.state.address
+        val fromNewerBuild = saved.replaceFirst("{", """{"fieldOfANewerBuild":{"a":[1]},""")
+
+        val pod = PodEmulator.savedOrNew(fromNewerBuild, address, now = { clock }) { }.state
+
+        assertEquals(address, pod.address)
+        assertTrue(pod.running)
+    }
+
     @Test
     fun `a new pod is saved before its pairing`() {
         // The driver stores the address during the scan, so the app can stop between the scan and the end of the pairing.
