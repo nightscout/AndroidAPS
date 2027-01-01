@@ -49,6 +49,19 @@ class DexcomG7CertsLoaderTest {
         assertThat(store.fileSha256()).isEqualTo(DexcomG7CertsLoader.SOURCE.sha256)
     }
 
+    /** The QR code of an older build gave them, and nobody knows from which file. */
+    @Test
+    fun `certificates without a hash are used until the file is here`() = runTest {
+        store.save(OLD)
+        answer = VerifiedFileResult.Failed(emptyList())
+        assertThat(loader().load()).isFalse()
+        assertThat(loader().isLoaded()).isTrue()
+
+        answer = VerifiedFileResult.Ready(file(NEW))
+        assertThat(loader().load()).isTrue()
+        assertThat(store.load()).isEqualTo(NEW)
+    }
+
     @Test
     fun `without internet the certificates of the file before stay in use`() = runTest {
         store.save(OLD, fileSha256 = "0".repeat(64))

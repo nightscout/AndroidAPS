@@ -166,7 +166,8 @@ class DexcomG7StartViewModel(
         val sensor = (if (slot == SensorSlot.STAGING) _state.value?.presoakSensor else _state.value?.mainSensor) ?: return
         select(slot)
         change { it.copy(target = sensor.asTarget()) }
-        go(Step.CODE)
+        // Without the certificates the new code would end in the same place.
+        go(if (certsLoader.isLoaded()) Step.CODE else Step.PREPARE)
     }
 
     /** Closes the wizard. A connection that has started goes on. */

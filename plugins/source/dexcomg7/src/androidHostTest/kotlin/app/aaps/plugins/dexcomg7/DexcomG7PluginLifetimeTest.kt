@@ -44,6 +44,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -130,23 +132,100 @@ class DexcomG7PluginLifetimeTest : TestBase() {
     /** Issue 5958: a running sensor asked for the certificates, and nothing brought it back. */
     @Test
     fun `a sensor that stopped without the certificates is connected again when they are here`() = runTest {
-        whenever(certsLoader.isLoaded()).thenReturn(false)
-        whenever(certsLoader.load()).thenReturn(false)
-        val stopped = CountingDriver()
+        certificatesHere(false)
+        // The session that stopped is not let go yet at the first question.
+        val stopped = StoppingDriver(refusals = 1)
         val waiting = pluginWith(FakeHost(stopped))
         waiting.onStart()
         verify(certsLoader, timeout(5_000)).load()
         val atStart = stopped.resumeCalls.get()
 
-        // The internet is back, and the sensor asks.
-        whenever(certsLoader.load()).thenReturn(true)
-        waiting.onError("${G7PairingCerts.MESSAGE_MISSING}: test", fatal = true)
+        certificatesHere(true)
+        stopped.stopWithoutCertificates(waiting)
 
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (stopped.resumeCalls.get() == atStart && System.currentTimeMillis() < deadline) Thread.sleep(10L)
-        assertThat(stopped.resumeCalls.get()).isEqualTo(atStart + 1)
+        awaitUntil { stopped.resumeCalls.get() == atStart + 2 }
+        assertThat(stopped.resumeCalls.get()).isEqualTo(atStart + 2)
         waiting.onStop()
-        assertThat(waiting.hasRunningWork()).isFalse()
+    }
+
+    @Test
+    fun `a pre-soak sensor that stopped without the certificates is connected again and the main sensor is left alone`() = runTest {
+        certificatesHere(false)
+        val main = StoppingDriver()
+        val presoak = StoppingDriver()
+        val twoSensors = FakeHost(main, staging = presoak)
+        twoSensors.slotStore(twoSensors.stagingNamespace).saveSlotProgress(present = true, validEgvCount = 0)
+        val waiting = pluginWith(twoSensors)
+        waiting.onStart()
+        verify(certsLoader, timeout(5_000)).load()
+        val mainAtStart = main.resumeCalls.get()
+        val presoakAtStart = presoak.resumeCalls.get()
+
+        certificatesHere(true)
+        presoak.stopWithoutCertificates()
+
+        awaitUntil { presoak.resumeCalls.get() > presoakAtStart }
+        assertThat(presoak.resumeCalls.get()).isEqualTo(presoakAtStart + 1)
+        assertThat(main.resumeCalls.get()).isEqualTo(mainAtStart)
+        waiting.onStop()
+    }
+
+    /** Each new session ends the "sensor failed" alert and raises it again, so the alarm would ring every few minutes. */
+    @Test
+    fun `the reconnect watchdog tries the download and not the sensor while the certificates are missing`() = runTest {
+        certificatesHere(false)
+        val stopped = StoppingDriver()
+        val waiting = pluginWith(FakeHost(stopped))
+        waiting.reconnectWatchdogMs = 20L
+        waiting.onStart()
+        val atStart = stopped.resumeCalls.get()
+
+        stopped.stopWithoutCertificates(waiting)
+        waiting.onSession(up = false, reason = "${G7PairingCerts.MESSAGE_MISSING}: test")
+
+        verify(certsLoader, timeout(5_000).atLeast(5)).load()
+        assertThat(stopped.resumeCalls.get()).isEqualTo(atStart)
+
+        certificatesHere(true)
+        awaitUntil { stopped.resumeCalls.get() > atStart }
+        assertThat(stopped.resumeCalls.get()).isGreaterThan(atStart)
+        waiting.onStop()
+    }
+
+    /** A sensor that is connected by a stopped plugin is held by nobody who reads it. */
+    @Test
+    fun `onStop ends the download before the driver is shut down`() = runTest {
+        val ended = AtomicBoolean(false)
+        whenever(certsLoader.load()).doSuspendableAnswer {
+            try {
+                awaitCancellation()
+            } finally {
+                ended.set(true)
+            }
+        }
+        var endedAtShutdown: Boolean? = null
+        val watched = object : G7CgmDriver by G7CgmDriverStub() {
+            override fun shutdown() {
+                if (endedAtShutdown == null) endedAtShutdown = ended.get()
+            }
+        }
+        val downloading = pluginWith(FakeHost(watched))
+        downloading.onStart()
+        verify(certsLoader, timeout(5_000)).load()
+
+        downloading.onStop()
+
+        assertThat(endedAtShutdown).isTrue()
+    }
+
+    private suspend fun certificatesHere(here: Boolean) {
+        whenever(certsLoader.isLoaded()).thenReturn(here)
+        whenever(certsLoader.load()).thenReturn(here)
+    }
+
+    private fun awaitUntil(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (!condition() && System.currentTimeMillis() < deadline) Thread.sleep(10L)
     }
 
     @Test
@@ -346,6 +425,43 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         }
     }
 
+    /** A driver whose sensor asks for the certificates. [refusals]: how often it cannot start again after that. */
+    private class StoppingDriver(private val refusals: Int = 0, inner: G7CgmDriver = G7CgmDriverStub()) : G7CgmDriver by inner {
+
+        val resumeCalls = AtomicInteger(0)
+        private val refusalsLeft = AtomicInteger(0)
+        private val watchers = CopyOnWriteArrayList<G7GlucoseWatcher>()
+
+        @Volatile
+        private var state = G7WarmupState(phase = G7WarmupState.Phase.IDLE)
+
+        override fun addWatcher(watcher: G7GlucoseWatcher) {
+            watchers.addIfAbsent(watcher)
+        }
+
+        override fun removeWatcher(watcher: G7GlucoseWatcher) {
+            watchers.remove(watcher)
+        }
+
+        override fun isSessionUp(): Boolean = false
+        override fun warmupState(): G7WarmupState = state
+
+        /** The order of the real session: first the state, then the error. */
+        fun stopWithoutCertificates(vararg alsoTell: G7GlucoseWatcher) {
+            val message = "${G7PairingCerts.MESSAGE_MISSING}: test"
+            refusalsLeft.set(refusals)
+            state = G7WarmupState(phase = G7WarmupState.Phase.FAILED, message = message)
+            (watchers + alsoTell).distinct().forEach { it.onError(message, fatal = true) }
+        }
+
+        override fun resumeStoredSession(): Boolean {
+            resumeCalls.incrementAndGet()
+            if (refusalsLeft.getAndDecrement() > 0) return false
+            state = G7WarmupState(phase = G7WarmupState.Phase.CONNECTING)
+            return true
+        }
+    }
+
     /** A driver whose stop calls all throw, as a broken Bluetooth stack can. */
     private class ThrowingDriver(inner: G7CgmDriver = G7CgmDriverStub()) : G7CgmDriver by inner {
 
@@ -364,7 +480,9 @@ class DexcomG7PluginLifetimeTest : TestBase() {
      *
      * @param built whether the registry already holds the driver instances.
      */
-    private class FakeHost(private val driver: G7CgmDriver, private val built: Boolean = true) : DexcomG7Host {
+    private class FakeHost(
+        private val driver: G7CgmDriver, private val built: Boolean = true, private val staging: G7CgmDriver = driver,
+    ) : DexcomG7Host {
 
         private val stores = mutableMapOf<String?, G7SensorStore>()
 
@@ -385,9 +503,9 @@ class DexcomG7PluginLifetimeTest : TestBase() {
         override val stagingNamespace: String = "staging"
         override val installedApps: G7InstalledApps? = null
         override fun productionDriver(): G7CgmDriver = driver.also { driverRequests++ }
-        override fun stagingDriver(): G7CgmDriver = driver.also { driverRequests++ }
+        override fun stagingDriver(): G7CgmDriver = staging.also { driverRequests++ }
         override fun existingProductionDriver(): G7CgmDriver? = driver.takeIf { built }
-        override fun existingStagingDriver(): G7CgmDriver? = driver.takeIf { built }
+        override fun existingStagingDriver(): G7CgmDriver? = staging.takeIf { built }
         override fun attachProductionDriver(watcher: G7GlucoseWatcher): G7CgmDriver =
             driver.also { it.addWatcher(watcher) }
 

@@ -666,6 +666,20 @@ class DexcomG7StartWizardTest {
     }
 
     @Test
+    fun `a new code for a known sensor waits for the certificates`() {
+        val answer = CompletableDeferred<VerifiedFileResult>()
+        downloader.answer = { answer.await() }
+        open(FakeHost(certs = null).withMain()) { openForNewCode(SensorSlot.PRODUCTION) }
+        assertEquals(Step.PREPARE, step)
+
+        answer.complete(VerifiedFileResult.Ready(certificateFile()))
+        compose.waitForIdle()
+        press(coreText("next"))
+        assertEquals(Step.CODE, step)
+        compose.onNodeWithText(text("dexcom_g7_start_code_for", MAIN_NAME)).assertIsDisplayed()
+    }
+
+    @Test
     fun `what is said while it connects`() {
         fun of(state: G7WarmupState, up: Boolean = false, off: Boolean = false) = DexcomG7StartViewModel.connectionOf(state, up, off)
         val connecting = G7WarmupState(phase = G7WarmupState.Phase.CONNECTING)
