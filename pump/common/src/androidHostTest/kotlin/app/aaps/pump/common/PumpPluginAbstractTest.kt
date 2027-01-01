@@ -2,7 +2,7 @@ package app.aaps.pump.common
 
 import android.content.Context
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.plugin.PluginDescription
@@ -32,7 +32,7 @@ import java.util.Date
  */
 internal class PumpPluginAbstractTest {
 
-    private class TestStatus : PumpStatus(PumpType.GENERIC_AAPS) {
+    private class TestStatus : PumpStatus(GenericPump) {
 
         override val errorInfo: String? = null
     }
@@ -54,7 +54,7 @@ internal class PumpPluginAbstractTest {
         bolusProgressData: BolusProgressData
     ) : PumpPluginAbstract(
         pluginDescription = PluginDescription().mainType(PluginType.PUMP).pluginName(TextRef.AndroidRes(R.string.pump_status_ready)),
-        pumpType = PumpType.GENERIC_AAPS,
+        pumpType = GenericPump,
         rh = rh,
         aapsLogger = aapsLogger,
         preferences = preferences,
@@ -146,9 +146,12 @@ internal class PumpPluginAbstractTest {
     @Test fun `the reservoir flow carries the status value as insulin`() {
         val sut = pump()
 
+        // Not read yet is not an empty reservoir (#5768)
+        assertThat(sut.reservoirLevel.value).isNull()
+
         status.reservoirRemainingUnits = 123.5
 
-        assertThat(sut.reservoirLevel.value.cU).isEqualTo(123.5)
+        assertThat(sut.reservoirLevel.value?.cU).isEqualTo(123.5)
     }
 
     @Test fun `the battery flow passes the status value straight through`() {
@@ -203,7 +206,6 @@ internal class PumpPluginAbstractTest {
     @Test fun `the pump identity comes from the type`() {
         val sut = pump()
 
-        assertThat(sut.model()).isEqualTo(PumpType.GENERIC_AAPS)
-        assertThat(sut.manufacturer()).isEqualTo(PumpType.GENERIC_AAPS.manufacturer())
+        assertThat(sut.model()).isEqualTo(GenericPump)
     }
 }

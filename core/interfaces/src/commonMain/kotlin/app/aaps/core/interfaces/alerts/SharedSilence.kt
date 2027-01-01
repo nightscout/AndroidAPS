@@ -23,7 +23,7 @@ data class SharedSilence(
     val key: String,
     val until: Long,
     val sentAt: Long,
-    /** How bad the alarm was on the phone that dismissed it, or null for an alarm that has no stages (missed readings). */
+    /** How bad the alarm was on the phone that dismissed it ([Alert.sharedStage]), or null for an alarm that has no stages (missed readings). */
     val stage: AlertStage? = null
 ) {
 
@@ -33,11 +33,14 @@ data class SharedSilence(
 
     /**
      * Whether it is for [alert]: the same alarm, one that had begun when it was given, and that is not worse here than it was
-     * there. So a Dismiss of a low never quiets an urgent low that the user has not seen.
+     * there ([AlertStage.answerOn]). So a Dismiss of a low never quiets an urgent low that the user has not seen.
      */
     fun isFor(alert: Alert): Boolean =
         source == alert.source && key == alert.key && alert.raisedAt <= sentAt + BEGAN_TOLERANCE_MS &&
-            (alert.stage == null || stage?.covers(alert.stage) == true)
+            (alert.stage == null || stage?.answerOn(alert.stage) != null)
+
+    /** How bad [alert], which this one [isFor], may be on this phone before it rings again. */
+    fun stageOn(alert: Alert): AlertStage? = alert.stage?.let { stage?.answerOn(it) } ?: stage
 
     /**
      * Whether the master has this one, or a newer one for the same alarm, in its [list]: there is nothing more to tell it.

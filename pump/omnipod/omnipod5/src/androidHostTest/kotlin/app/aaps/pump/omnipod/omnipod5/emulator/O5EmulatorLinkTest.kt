@@ -37,6 +37,7 @@ import app.aaps.shared.tests.AAPSLoggerTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
@@ -67,6 +68,15 @@ class O5EmulatorLinkTest {
         pod = central.devices.single() as PodEmulatorPeripheral
         val radio = O5CentralRadio(central, aapsLogger, config, podState, scanDuration = SCAN_DURATION)
         manager = O5BleManagerImpl(aapsLogger, podState, config, radio, mock<SecureO5RegistrationStorage>())
+    }
+
+    /**
+     * The pod side of a link that is up holds three threads until the link ends. The threads are shared by all tests of
+     * the process, so some twenty pods left connected take them all, and the next connect then waits for ever.
+     */
+    @AfterEach
+    fun endTheLink() {
+        pod.breakLink()
     }
 
     @Test

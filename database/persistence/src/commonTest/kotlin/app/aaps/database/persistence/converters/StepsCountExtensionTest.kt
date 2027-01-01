@@ -13,7 +13,7 @@ internal class StepsCountExtensionTest {
     private fun sampleIds() = IDs(
         nightscoutSystemId = "nsSystem",
         nightscoutId = "nsId",
-        pumpType = null, // PumpType round-trip is covered by its own converter test
+        pumpType = null, // the round trip of the pump id is covered by its own converter test
         pumpSerial = "serial-123",
         temporaryId = 111L,
         pumpId = 222L,

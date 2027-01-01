@@ -1,6 +1,5 @@
 package app.aaps.pump.omnipod.omnipod5
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.profile.Profile
@@ -155,11 +154,11 @@ internal class O5PodActivationTest {
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, first, "12345")) }
         runBlocking { activation.insertCannula() }
         assertThat(state.activationProgress).isEqualTo(ActivationProgress.PROGRAMMED_BASAL)
-        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(first, PumpType.OMNIPOD_5))
+        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(first, Omnipod5PumpModel))
 
         runBlocking { whenever(pumpSync.expectedPumpState()).thenReturn(PumpSync.PumpState(null, null, null, second, "12345")) }
         runBlocking { activation.insertCannula() }
-        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(first, PumpType.OMNIPOD_5))
+        assertThat(state.basalProgram).isEqualTo(mapProfileToBasalProgram(first, Omnipod5PumpModel))
         verify(bleManager, times(1)).sendCommand(argThat { this is ProgramBasalCommand }, any(), any())
     }
 

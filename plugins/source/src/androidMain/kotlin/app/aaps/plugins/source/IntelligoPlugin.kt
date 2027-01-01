@@ -30,9 +30,9 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
-import app.aaps.core.ui.compose.icons.IcPluginIntelligo
 import app.aaps.plugins.source.cgmapps.CgmAppCatalog
 import app.aaps.plugins.source.compose.BgSourceComposeContent
+import app.aaps.plugins.source.compose.IcPluginIntelligo
 import app.aaps.plugins.source.keys.IntelligoLongKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap

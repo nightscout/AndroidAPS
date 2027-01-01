@@ -1,7 +1,5 @@
 package app.aaps.pump.eopatch
 
-import app.aaps.core.data.pump.defs.ManufacturerType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.BlePreCheck
@@ -206,8 +204,7 @@ class EopatchPumpPluginStateTest {
 
         val plugin = sut()
 
-        assertThat(plugin.manufacturer()).isEqualTo(ManufacturerType.Eoflow)
-        assertThat(plugin.model()).isEqualTo(PumpType.EOFLOW_EOPATCH2)
+        assertThat(plugin.model()).isEqualTo(EopatchPumpModel)
         assertThat(plugin.serialNumber()).isEqualTo("SN-4242")
     }
 }

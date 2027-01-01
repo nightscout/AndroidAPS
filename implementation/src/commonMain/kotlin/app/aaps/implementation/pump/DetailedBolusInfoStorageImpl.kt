@@ -3,7 +3,6 @@ package app.aaps.implementation.pump
 import app.aaps.core.data.model.BCR
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
@@ -141,7 +140,6 @@ private data class StoredBolusInfo(
     val glucoseType: TE.MeterType? = null,
     val bolusType: BS.Type = BS.Type.NORMAL,
     val carbsDuration: Long = 0L,
-    val pumpType: PumpType? = null,
     val pumpSerial: String? = null,
     val bolusPumpId: Long? = null,
     val bolusTimestamp: Long? = null,
@@ -161,7 +159,6 @@ private fun DetailedBolusInfo.toStored(): StoredBolusInfo = StoredBolusInfo(
     glucoseType = glucoseType,
     bolusType = bolusType,
     carbsDuration = carbsDuration,
-    pumpType = pumpType,
     pumpSerial = pumpSerial,
     bolusPumpId = bolusPumpId,
     bolusTimestamp = bolusTimestamp,
@@ -181,7 +178,6 @@ private fun StoredBolusInfo.toDetailedBolusInfo(): DetailedBolusInfo = DetailedB
     it.glucoseType = glucoseType
     it.bolusType = bolusType
     it.carbsDuration = carbsDuration
-    it.pumpType = pumpType
     it.pumpSerial = pumpSerial
     it.bolusPumpId = bolusPumpId
     it.bolusTimestamp = bolusTimestamp

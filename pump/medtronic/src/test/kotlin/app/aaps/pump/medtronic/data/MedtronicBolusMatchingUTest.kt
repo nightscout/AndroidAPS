@@ -1,10 +1,10 @@
 package app.aaps.pump.medtronic.data
 
 import app.aaps.core.data.model.BS
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.utils.DateTimeUtil
 import app.aaps.pump.common.sync.PumpDbEntryBolus
+import app.aaps.pump.medtronic.MedtronicPumpModel
 import app.aaps.pump.medtronic.MedtronicTestBase
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryEntry
 import app.aaps.pump.medtronic.comm.history.pump.PumpHistoryEntryType
@@ -48,7 +48,7 @@ class MedtronicBolusMatchingUTest : MedtronicTestBase() {
     }
 
     private fun entry(temporaryId: Long, atechDateTime: Long, insulin: Double, type: BS.Type) = PumpDbEntryBolus(
-        temporaryId = temporaryId, date = DateTimeUtil.toMillisFromATD(atechDateTime), pumpType = PumpType.MEDTRONIC_522_722,
+        temporaryId = temporaryId, date = DateTimeUtil.toMillisFromATD(atechDateTime), pumpType = MedtronicPumpModel.MEDTRONIC_522_722,
         serialNumber = serial, pumpId = null, insulin = insulin, carbs = 0.0, bolusType = type
     )
 
@@ -61,7 +61,7 @@ class MedtronicBolusMatchingUTest : MedtronicTestBase() {
 
     @BeforeEach
     fun prepare() {
-        whenever(medtronicPumpStatus.pumpType).thenReturn(PumpType.MEDTRONIC_522_722)
+        whenever(medtronicPumpStatus.pumpType).thenReturn(MedtronicPumpModel.MEDTRONIC_522_722)
         whenever(medtronicPumpStatus.serialNumber).thenReturn(serial)
     }
 

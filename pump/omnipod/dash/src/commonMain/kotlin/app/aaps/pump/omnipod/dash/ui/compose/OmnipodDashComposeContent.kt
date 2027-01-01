@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.PendingPatchChange
 import app.aaps.core.interfaces.pump.ble.BleCentral
@@ -21,6 +20,7 @@ import app.aaps.core.ui.compose.pump.BleReadyCheck
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodComposeHost
 import app.aaps.pump.omnipod.common.ui.compose.OmnipodPodHistoryScreen
+import app.aaps.pump.omnipod.dash.OmnipodDashPumpModel
 import app.aaps.pump.omnipod.dash.ui.wizard.compose.DashOmnipodWizardViewModel
 
 class OmnipodDashComposeContent(
@@ -76,7 +76,7 @@ class OmnipodDashComposeContent(
                     records = records,
                     rh = historyViewModel.rh,
                     profileUtil = historyViewModel.profileUtil,
-                    pumpType = PumpType.OMNIPOD_DASH
+                    pumpType = OmnipodDashPumpModel
                 )
             }
         )

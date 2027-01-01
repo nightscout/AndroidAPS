@@ -4,7 +4,7 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.EB
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TB
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.InitProgress
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -22,6 +22,7 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.TestBase
+import app.aaps.shared.tests.TestTubedPump
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -55,7 +56,7 @@ class PumpSyncConcentrationTest : TestBase() {
     private val iCfg100 = ICfg(insulinLabel = "Test", insulinEndTime = 18000000L, insulinPeakTime = 1800000L, concentration = 1.0)
     private val iCfg50 = ICfg(insulinLabel = "Test", insulinEndTime = 18000000L, insulinPeakTime = 1800000L, concentration = 0.5)
 
-    private val pumpType = PumpType.GENERIC_AAPS
+    private val pumpType = GenericPump
     private val pumpSerial = "12345"
     private val now = 1000000000L
 
@@ -373,7 +374,7 @@ class PumpSyncConcentrationTest : TestBase() {
         val virtualPump = org.mockito.kotlin.mock<app.aaps.core.interfaces.pump.Pump>(extraInterfaces = arrayOf(VirtualPump::class))
         whenever(activePump.selectedActivePump()).thenReturn(virtualPump)
 
-        val result = sut.verifyPumpIdentification(PumpType.DANA_RS, "99999")
+        val result = sut.verifyPumpIdentification(TestTubedPump, "99999")
 
         assertThat(result).isTrue()
     }

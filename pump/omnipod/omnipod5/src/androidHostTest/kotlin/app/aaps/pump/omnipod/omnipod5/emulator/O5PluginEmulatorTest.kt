@@ -47,6 +47,7 @@ import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -140,6 +141,15 @@ class O5PluginEmulatorTest : TestBaseWithProfile() {
             notificationManager, pumpEnactResultProvider, progress, protection, readyCheck, central, config, historyDatabase,
             OmnipodAlerts(RecordingAlerts(), preferences, dateUtil, aapsLogger), clock
         )
+    }
+
+    /**
+     * The pod side of a link that is up holds three threads until the link ends. The threads are shared by all tests of
+     * the process, so some twenty pods left connected take them all, and the next connect then waits for ever.
+     */
+    @AfterEach
+    fun endTheLink() {
+        pod.breakLink()
     }
 
     /** 1.00 U/h for the whole day. */

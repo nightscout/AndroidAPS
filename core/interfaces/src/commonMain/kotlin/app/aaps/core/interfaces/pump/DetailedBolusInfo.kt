@@ -6,7 +6,6 @@ import app.aaps.core.data.model.CA
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import kotlin.time.Clock
 
@@ -46,7 +45,6 @@ class DetailedBolusInfo {
     var eCarbs: ECarbs? = null
 
     // Collected info from driver
-    var pumpType: PumpType? = null // if == USER
     var pumpSerial: String? = null
     var bolusPumpId: Long? = null
     var bolusTimestamp: Long? = null
@@ -105,7 +103,6 @@ class DetailedBolusInfo {
         n.carbsDuration = carbsDuration
         n.eCarbs = eCarbs
 
-        n.pumpType = pumpType
         n.pumpSerial = pumpSerial
         n.bolusPumpId = bolusPumpId
         // Was missing: createBolus() reads `bolusTimestamp ?: timestamp`, so a copy that dropped it

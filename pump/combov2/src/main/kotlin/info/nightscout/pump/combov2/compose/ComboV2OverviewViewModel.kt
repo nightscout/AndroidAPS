@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.ui.compose.ScreenAction
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
@@ -44,7 +45,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.max
 import kotlin.time.ExperimentalTime
 import app.aaps.core.ui.R as CoreUiR
 import info.nightscout.comboctl.base.Tbr as ComboCtlTbr
@@ -70,7 +70,7 @@ data class ComboV2OverviewUiState(
 class ComboV2OverviewViewModel(
     private val aapsLogger: AAPSLogger,
     private val rh: ResourceHelper,
-    rxBus: RxBus,
+    private val rxBus: RxBus,
     private val commandQueue: CommandQueue,
     private val combov2Plugin: ComboV2Plugin,
     private val ch: ConcentrationHelper,
@@ -159,7 +159,8 @@ class ComboV2OverviewViewModel(
 
     fun performUnpair() {
         aapsLogger.debug(LTag.PUMP, "Performing unpair")
-        combov2Plugin.unpair()
+        if (!combov2Plugin.unpair())
+            rxBus.send(EventShowSnackbar(rh.gs(R.string.combov2_unpair_not_during_bolus), EventShowSnackbar.Type.Error))
     }
 
     private fun managementActions(isPaired: Boolean): List<ScreenAction> = listOf(
@@ -371,10 +372,9 @@ class ComboV2OverviewViewModel(
     @OptIn(ExperimentalTime::class)
     private fun currentTbrRow(currentTbr: ComboCtlTbr?): PumpInfoRow? {
         if (currentTbr == null) return null
-        val remainingSeconds = max(
-            currentTbr.durationInMinutes * 60 - (System.currentTimeMillis() - currentTbr.timestamp.toEpochMilliseconds()) / 1000,
-            0
-        )
+        val remainingSeconds = currentTbr.durationInMinutes * 60L - (System.currentTimeMillis() - currentTbr.timestamp.toEpochMilliseconds()) / 1000
+        // The flow keeps a TBR that ended by itself until the next connection. It does not run any more (#5798).
+        if (remainingSeconds <= 0) return null
         val text = if (remainingSeconds >= 60)
             rh.gs(R.string.combov2_current_tbr, currentTbr.percentage, remainingSeconds / 60)
         else

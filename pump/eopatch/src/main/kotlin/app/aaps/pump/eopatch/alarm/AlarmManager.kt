@@ -1,6 +1,5 @@
 package app.aaps.pump.eopatch.alarm
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AlarmSound
@@ -16,6 +15,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.eopatch.EoPatchRxBus
+import app.aaps.pump.eopatch.EopatchPumpModel
 import app.aaps.pump.eopatch.alarm.AlarmCode.A005
 import app.aaps.pump.eopatch.alarm.AlarmCode.A016
 import app.aaps.pump.eopatch.alarm.AlarmCode.A020
@@ -175,7 +175,7 @@ class AlarmManager(
                                                 pumpSync.syncStopTemporaryBasalWithPumpId(
                                                     timestamp = dateUtil.now(),
                                                     endPumpId = dateUtil.now(),
-                                                    pumpType = PumpType.EOFLOW_EOPATCH2,
+                                                    pumpType = EopatchPumpModel,
                                                     pumpSerial = patchConfig.patchSerialNumber
                                                 )
                                             }

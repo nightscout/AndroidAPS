@@ -2,7 +2,6 @@ package app.aaps.e2e
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
@@ -11,6 +10,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.equil.EquilOptions
 import app.aaps.pump.equil.EquilPumpPlugin
 import app.aaps.pump.equil.compose.EquilWizardStep
 import app.aaps.pump.equil.compose.EquilWizardViewModel
@@ -26,7 +26,7 @@ import app.aaps.pump.equil.keys.EquilIntPreferenceKey
  */
 class EquilPumpUnderTest : PumpUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_EQUIL
+    override val emulatorOption = EquilOptions.EMULATE_EQUIL
     override val pluginName: String = EquilPumpPlugin::class.java.simpleName
 
     /** A first guess with room, set from what a run shows. */

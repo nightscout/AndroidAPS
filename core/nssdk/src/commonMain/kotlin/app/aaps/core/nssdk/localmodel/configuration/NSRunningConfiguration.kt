@@ -15,7 +15,11 @@ import kotlinx.serialization.json.JsonObject
  */
 @Serializable
 data class NSRunningConfiguration(
+    // The name of the pump. Every master sends it, and a client of version 4.0 knows nothing else of the pump.
     val pump: String? = null,
+    // Cold doc: the pump with its limits (`SentPumpModel` in core/data), so a client needs no driver for it. Null: an
+    // older master, and the client takes the limits from its own list, by the name.
+    val pumpModel: JsonObject? = null,
     val version: String? = null,
     // Master-computed flag mirrored READ-ONLY by clients: whether the master's ACTIVE pump fakes temp basals via
     // extended boluses (e.g. Dana "Use Extended"). Cold-doc pump-config state alongside [pump]; the client applies it

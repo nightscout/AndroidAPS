@@ -29,7 +29,7 @@ class PairingCancelTest : TestBase() {
 
         @Volatile var disconnectCalled = false
 
-        override fun connect() {
+        override fun connect(modes: List<ConnectionMode>): ConnectionMode {
             connectStarted.complete(Unit)
             // Longer than the watchdog, so the test fails when nothing closes the socket.
             if (!socketClosed.await(20, TimeUnit.SECONDS)) error("connect() was never stopped")

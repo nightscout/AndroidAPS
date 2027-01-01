@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.InterfacesStrings
+import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertLifetime
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
@@ -14,6 +16,7 @@ import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.ui.UiStrings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -75,6 +78,17 @@ fun AlertScreen(
     val text = alert.text?.let { stringResource(it) }
     // Opened again from its card while it is silenced: the screen says until when, as the card does
     val silenced = alerts.silenceNote(source, key)
+    val dismissesEverywhere = remember(alert) { alerts.dismissesEverywhere(source) }
+    val silenceLengths = when {
+        lasts         -> Alerts.silenceLengths(alert.kind)
+        alert.canMute -> listOf(UiInteraction.MUTE_MINUTES)
+        // Its own action is already the delay, as of the "time to eat" timer
+        else          -> emptyList()
+    }
+    // The user entry has the alarm and the text of the button, so it tells which answer it was
+    val dismissNote = answerNote(alert, dismissLabel(dismissesEverywhere))
+    val silenceNotes = silenceLengths.associateWith { answerNote(alert, stringResource(CoreUiStrings.alarm_silence_for, durationText(it))) }
+    val pauseNote = answerNote(alert, stringResource(UiStrings.alarm_pause_all_bg, durationText(Alerts.PAUSE_ALL_MINUTES)))
 
     ErrorScreen(
         title = stringResource(alert.title),
@@ -86,33 +100,28 @@ fun AlertScreen(
         // A fault that lasts has none: it is silenced, or its cause is dealt with
         onDismiss = if (alert.canDismiss) {
             {
-                uel.log(Action.ERROR_DIALOG_OK, Sources.Unknown)
+                uel.log(Action.ERROR_DIALOG_OK, Sources.Unknown, dismissNote)
                 alerts.dismiss(source, key)
                 onClose()
             }
         } else null,
-        dismissesEverywhere = remember(alert) { alerts.dismissesEverywhere(source) },
+        dismissesEverywhere = dismissesEverywhere,
         actionLabel = alert.action?.let { stringResource(it.label) },
         // The screen stays until the alert ends, so a failure of the action shows here.
         onAction = { alerts.act(source, key) },
         // A pump takes some seconds: the button is off until the action has ended
         actionRunning = (source to key) in acting,
         // One tap: silenced on this phone for that long, and closed (decided 2026-11-26)
-        silenceLengths = when {
-            lasts         -> Alerts.silenceLengths(alert.kind)
-            alert.canMute -> listOf(UiInteraction.MUTE_MINUTES)
-            // Its own action is already the delay, as of the "time to eat" timer
-            else          -> emptyList()
-        },
+        silenceLengths = silenceLengths,
         onSilenceFor = { minutes ->
-            uel.log(if (lasts) Action.ERROR_DIALOG_OK else Action.ERROR_DIALOG_MUTE_5MIN, Sources.Unknown)
+            uel.log(if (lasts) Action.ERROR_DIALOG_MUTE else Action.ERROR_DIALOG_MUTE_5MIN, Sources.Unknown, silenceNotes[minutes])
             alerts.silence(source, key, minutes)
             onClose()
         },
         // All the BG alarms for a while, from the one that rings: a pause of this phone, never urgent low
         onPauseAll = if (lasts && alert.kind is BgAlert && !alert.kind.isProtected) {
             {
-                uel.log(Action.ERROR_DIALOG_OK, Sources.Unknown)
+                uel.log(Action.ERROR_DIALOG_MUTE, Sources.Unknown, pauseNote)
                 alerts.pause(BgAlert.PAUSABLE, Clock.System.now().toEpochMilliseconds() + Alerts.PAUSE_ALL_MINUTES * 60_000L)
                 onClose()
             }
@@ -121,3 +130,7 @@ fun AlertScreen(
         badge = badge
     )
 }
+
+/** The note of the user entry for an answer to [alert]: "Rising fast: Silence for 1 h". */
+@Composable
+private fun answerNote(alert: Alert, button: String): String = stringResource(InterfacesStrings.confirmation_line, stringResource(alert.title), button)

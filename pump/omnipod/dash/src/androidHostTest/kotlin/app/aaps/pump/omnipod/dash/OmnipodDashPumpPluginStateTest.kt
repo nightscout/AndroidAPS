@@ -1,7 +1,5 @@
 package app.aaps.pump.omnipod.dash
 
-import app.aaps.core.data.pump.defs.ManufacturerType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.profile.Profile
@@ -261,7 +259,7 @@ class OmnipodDashPumpPluginStateTest {
     fun `the delivered basal is the program the pod confirmed hour by hour`() {
         val profile = mock<PumpProfile>()
         whenever(profile.getBasalValues()).thenReturn(arrayOf(Profile.ProfileValue(0, 0.42), Profile.ProfileValue(6 * 3600, 0.43)))
-        val program = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_DASH)
+        val program = mapProfileToBasalProgram(profile, OmnipodDashPumpModel)
         whenever(podStateManager.isActivationCompleted).thenReturn(true)
         whenever(podStateManager.basalProgram).thenReturn(program)
 
@@ -402,7 +400,6 @@ class OmnipodDashPumpPluginStateTest {
 
     @Test
     fun `the pump supports automatic time handling without an active pod`() {
-        assertThat(sut.manufacturer()).isEqualTo(ManufacturerType.Insulet)
         assertThat(sut.canHandleDST()).isTrue()
         assertThat(sut.isFakingTempsByExtendedBoluses).isFalse()
     }
@@ -500,4 +497,10 @@ class OmnipodDashPumpPluginStateTest {
     }
 
     // endregion
+
+    /** An app start is no empty pod: the automation "reservoir below" ran on it (#5768). */
+    @Test
+    fun `the reservoir is not known before the stored pod state was read`() {
+        assertThat(sut.reservoirLevel.value).isNull()
+    }
 }

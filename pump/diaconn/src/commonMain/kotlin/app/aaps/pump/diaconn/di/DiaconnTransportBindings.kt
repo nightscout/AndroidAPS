@@ -1,17 +1,19 @@
 package app.aaps.pump.diaconn.di
 
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.pump.diaconn.DiaconnOptions
 import app.aaps.pump.diaconn.emulator.DiaconnEmulatorPeripheral
 import app.aaps.pump.diaconn.emulator.DiaconnPumpEmulator
 import app.aaps.pump.diaconn.emulator.DiaconnPumpSide
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
@@ -38,9 +40,13 @@ class DiaconnEmulation(val pumpSide: DiaconnPumpSide?, aapsLogger: AAPSLogger) {
 object DiaconnTransportBindings {
 
     @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { DiaconnOptions.entries }
+
+    @Provides
     @SingleIn(AppScope::class)
     fun provideEmulation(config: Config, aapsLogger: AAPSLogger, pumpEmulators: PumpEmulators): DiaconnEmulation =
-        if (config.isEnabled(ExternalOptions.EMULATE_DIACONN)) {
+        if (config.isEnabled(DiaconnOptions.EMULATE_DIACONN)) {
             aapsLogger.debug(LTag.PUMPEMULATOR, "Diaconn G8 emulator active - real Bluetooth is not used")
             // The same pump after a test restarts the app: it runs on, as a real one would. The radio is new.
             val emulator = pumpEmulators.getOrCreate(DiaconnPumpEmulator.KEY) { DiaconnPumpEmulator(aapsLogger = aapsLogger) }

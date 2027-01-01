@@ -68,6 +68,13 @@ way, and no driver is added to them.
   insulin delivery, as Fill does, and it is not a setting. The shared Cannula change is not offered for such a driver:
   the driver records the change itself. `PatchPumpInterfaceTest` in `:app` checks the type and the interface against
   each other.
+- **D13 The driver defines its pump in its own module.** The pump with its limits (`PumpModel`), its catalogue
+  (`PumpModelCatalogue`), its names in the user log (`LogSourceOwner.logSources`), its settings, its alert kinds, its
+  icon and pictures, and the switch for its emulator (`ExternalOptionCatalogue`) are in the driver's module. A new driver
+  adds nothing to a shared list such as `Sources`, `ExternalOptions` or the keys in `:core:keys`, and no
+  icon to `:core:ui`. As `EquilPumpModel`, `EquilOptions` and `EquilRegistration`. `PumpLimitsRecordTest` in `:app`
+  checks that the list of all pumps has the pump of each driver, and that no two pumps share an id.
+  `ExternalOptionFilesTest` checks that no two switches share a file.
 
 ## A. Pump alerts (checked in review)
 
@@ -267,17 +274,17 @@ named there. Each line goes when its driver meets it.
 
 Known exceptions in drivers that are in the tree now:
 
-- **Every driver but Diaconn G8, Equil, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
+- **Every driver but Combo, Diaconn G8, Equil, Medtrum, Omnipod Dash and Omnipod 5, the link parts of D1 and D2, D10 and R15:** added on
   2026-12-11, after a real Diaconn G8 stayed connected after its unpair and could not be found again. The other drivers
   are checked against them when they move next.
-- **Every driver but Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal in
-  D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
+- **Every driver but Combo, Medtrum, Omnipod Dash and Omnipod 5, the result of a dose command in D8, what is shown after a removal
+  in D9, and D11:** added on 2026-12-13, from open issues of Omnipod Dash (a bolus that was not given reported as
   delivered, the reservoir of a removed pod still on the overview) and from a real Omnipod 5 pod (its state was not in
   a settings export, and a 0 U/h record stayed after an import). The other drivers are checked against them when they
   move next.
-- **Every driver but Carelevo, the Dana drivers, Diaconn G8, Equil, Omnipod Dash and Omnipod 5, A1-A10 and T4:** they
-  still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
-- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil, Omnipod Dash, Omnipod 5 and the virtual pump, K1-K3:**
+- **Every driver but Carelevo, Combo, the Dana drivers, Diaconn G8, Equil, Medtrum, Omnipod Dash and Omnipod 5, A1-A10 and T4:**
+  they still raise alarms on their own. They move to `Alerts` one at a time, each with a real-pump test (`PUMP_DESIGN.md`, section 4).
+- **Every driver but Carelevo, Dana RS, Diaconn G8, Equil, Medtrum, Omnipod Dash, Omnipod 5 and the virtual pump, K1-K3:**
   Android only. Each moves when
   it is next reworked.
 - **Equil, K2 and K3:** its code, its protocol, its emulator and its history database are shared code since
@@ -314,6 +321,29 @@ Known exceptions in drivers that are in the tree now:
   CRC, the Bluetooth encryption, the alert kinds, the alarm codes, the packet times, the insulin amounts, and in the
   Dana RS emulator its Bluetooth peripheral and its encryption. The packet
   tests use the Mockito test base with the test profile, and run on the JVM only.
+- **Combo, T2 and K1-K3:** it talks over classic Bluetooth (2.0), which an iPhone cannot reach, so it stays Android
+  only. `BleCentral` is for Bluetooth LE and has no use here: ComboCtl has its own interface to the phone's Bluetooth
+  (`BluetoothInterface`, `BluetoothDevice`).
+- **Combo, S1-S11 and E1-E6:** there is no emulator. The driver reads and presses the pump's screens, so an emulator would
+  have to draw each of them. The library's tests use screens and packets of a real pump.
+- **Combo, A4 and A5 for the pump's alarms:** the driver sees an alarm only while the pump shows it, at a connection.
+  An error is confirmed on the pump by the user, on purpose. So an alarm is an event the user's answer ends, with no
+  action. A wrong basal profile is a condition and keeps its time over a restart.
+- **Combo, D9:** the pump has no command for an unpair, so the driver does not try the pump first. The confirm dialog says
+  that the pump keeps giving its basal. An unpair is refused while a bolus runs, because AAPS would never read what the
+  pump gave.
+- **Combo, R15:** the driver does not count a temp basal again after a new pairing. It knows only a temp basal that it set
+  itself, and the unpair deletes that. The first connection stops a temp basal that it does not know, and shows an alert
+  (the same as for one that the user set on the pump). The pump has no extended bolus from AAPS.
+- **Combo, D11:** an import on another phone does not bring the pump back. The pump accepts only the phone it was paired
+  with, and Android does not export that pairing. The driver deletes the imported pump state when Android has no pairing
+  with that pump, and the user pairs it again. An import on the same phone keeps the pairing that the phone has now.
+- **Combo, U1-U6, C1 and C2:** not yet, because they need the emulator. The view models of the overview and of the pair
+  wizard have JVM tests.
+- **Combo, C3:** below 80 %. The parser of the pump's screens is above it. Most of the rest runs only with a pump.
+- **Combo, T1:** the screens and packets in the library's tests are from a real pump, but the date and the firmware were
+  not written down when they were recorded.
+- **Combo, R5 and R11:** AAPS gives no extended bolus with a Combo, and it has no screen for the settings of the pump.
 - **Every Dana driver, A4 and A5 for the pump's alarms:** AAPS reacts only to what the pump sends, and the user
   confirms an alarm on the pump (decided 2026-12-01). The pump does not say which alarms it still holds, and AAPS
   cannot confirm one, so a pump alarm is an event the user's answer ends, with no action. The states in the pump's
@@ -362,6 +392,35 @@ Known exceptions in drivers that are in the tree now:
   their content and they have no test with real bytes. `CmdPairTest` and `CmdUnPairTest` use keys made for the test,
   and `EquilCryptoGoldenTest` checks the encryption against values made with Node's crypto. Every other message of a
   real Equil (firmware 5.4, 2026-12-11 to 2026-12-13) is in `EquilRealPacketsTest`.
+- **Medtrum, K2 and K3:** its code, its protocol and its emulator are shared code since 2026-12-30, and iOS registers it
+  (`MedtrumIosRegistration`), but it has not run with a real patch on an iPhone. The iOS CI runs its 11 shared test
+  classes, 58 tests, on the simulator: the framing, the checksum, the encryption, the serial numbers, the patch states
+  and real packets in the protocol; the alert kinds, the times, the stored basal profile and the question before the
+  wizard is left in the driver; the pump side of the emulator. The others use Mockito or the emulator with real waits,
+  and run on the JVM only.
+- **Medtrum, R5, R7, R9 and R13:** the driver gives no extended bolus. A patch has no buttons: R7 is the history read
+  only, and the driver has no stop of the insulin for R9. A patch stops by itself at the hourly or daily maximum, and the
+  alert's "Reset alarms" starts it again (on the emulator, `MedtrumScenarioTest`). A patch cannot be switched off: R13
+  runs with the patch out of range. It ran on 2026-12-31 with a patch in a metal tin: AAPS removed the patch at once, its
+  alarm ended, and no card about a different pump came.
+- **Medtrum, R10:** the real patch was out of range during a status read only, because it had a fault by then. The queue tried
+  for 120 s, the Bluetooth watchdog switched Bluetooth off and on, and the base answered again when it was out of the tin.
+  A link lost during a bolus or a temp basal was tested on the emulator only.
+- **Medtrum, R4:** a temp basal was started and cancelled on a real patch. A temp basal that replaces a running one was not
+  tested there: only the loop sends it, and the loop was off.
+- **Medtrum, R15:** the wizard stops the patch before it is removed from AAPS, and what is activated after that is a
+  new patch for AAPS. So a running patch is never paired a second time, and `aPumpPairedAgainKeepsWhatItRuns` is `@Ignore`d. A patch
+  that could not be reached is discarded: it goes on with its basal, and AAPS tells the user to take it off.
+- **Medtrum, T1 for the login:** its packet carries a key made from the serial number, so the test with real bytes leaves
+  it out. The other real packets (MD0201 base, firmware 1.74.52, 2026-12-30 and 2026-12-31) have the serial number set to 0.
+- **Medtrum, R14:** the low battery warning (2026-12-30) and a patch fault during a bolus (2026-12-31) of real patches rang
+  in AAPS, firmware 1.74.52. The patch fault opened the alarm screen, and one tap silenced it. Both are conditions with no
+  action: only a new patch ends them. An alarm that the action clears was seen on the emulator only. A patch with a fault
+  before its activation does not ring: the user is at the wizard, and the wizard says what to do (on the emulator,
+  `MedtrumUiTest`).
+- **Medtrum, E2:** a blockage, a stop at a maximum and an empty reservoir were not seen on a real patch. The emulator marks
+  what it guesses there as `UNVERIFIED`. The status of a patch fault, of a low battery and of a deactivated patch is copied
+  from real patches. A bolus stopped by the user and a bolus cut by a patch fault were seen on a real patch on 2026-12-31.
 - **Carelevo, R14:** not run yet; the patch raised no alarm since the move to `Alerts`.
 - **Dana, R14:** run on the emulator, not on a real pump (decided 2026-12-04): an alarm that does no harm is hard to
   make on a Dana-i, and the AAPS side is the same (`DanaRSUiTest.aPumpAlarmRingsAndIsSilencedOrDismissed`). When a real
@@ -400,7 +459,7 @@ Known exceptions in drivers that are in the tree now:
   2026-12-24: Omnipod Dash with pod firmware 4.10.0 and Omnipod 5 with pod firmware 9.0.4, the results in #5784. All
   passed. Two findings in the basal count of Dash (an app restart during a bolus, a pod with a fault) were fixed in
   #5814 and done again on the real pod. What an update must keep is in the `pump-driver-v2` skill.
-- **Carelevo, Dana RS, Diaconn G8, Equil and Omnipod Dash, I1-I9:** not run as section I asks. What each one has seen on
+- **Carelevo, Dana RS, Diaconn G8, Equil, Medtrum and Omnipod Dash, I1-I9:** not run as section I asks. What each one has seen on
   an iPhone is in its K2 line.
 - **Omnipod 5, I1-I9:** in part, from 2026-12-27 to 2026-12-29, on an iPhone 15 Pro Max (iOS 27.2.1) with pod firmware
   5.28.0 and an Eversense 365 as the CGM. The pod was worn and the loop was closed, so no bolus was given for a test.

@@ -57,7 +57,8 @@ data class InitProgress(
     fun leavingReconfigure(): InitProgress = copy(reconfiguringDepth = maxOf(0, reconfiguringDepth - 1))
 }
 
-enum class ExternalOptions(val filename: String) {
+/** The general switches of the app. Those of a driver are in the module of the driver, see [ExternalOption]. */
+enum class ExternalOptions(override val filename: String) : ExternalOption {
     ENGINEERING_MODE("engineering_mode"),
     UNFINISHED_MODE("unfinished_mode"),
     SHOW_USER_ACTIONS_ON_WATCH_ONLY("show_user_actions_on_watch_only"),
@@ -65,43 +66,9 @@ enum class ExternalOptions(val filename: String) {
     DO_NOT_SEND_SMS_ON_PROFILE_CHANGE("do_not_send_sms_on_profile_change"),
     ENABLE_AUTOTUNE("enable_autotune"),
     DISABLE_LEAK_CANARY("disable_leakcanary"),
-    EMULATE_DANA_RS_V1("emulate_dana_rs_v1"),
-    EMULATE_DANA_RS_V3("emulate_dana_rs_v3"),
-    EMULATE_DANA_BLE5("emulate_dana_ble5"),
-    // Test fault for the Dana RS emulator: the pump refuses every "set temp basal" command.
-    EMULATE_DANA_RS_REJECT_TBR("emulate_dana_rs_reject_tbr"),
-    EMULATE_EQUIL("emulate_equil"),
-    EMULATE_DANA_R("emulate_dana_r"),
-    EMULATE_DANA_R_KOREAN("emulate_dana_r_korean"),
-    EMULATE_DANA_R_V2("emulate_dana_r_v2"),
-    EMULATE_CARELEVO("emulate_carelevo"),
-    EMULATE_DIACONN("emulate_diaconn"),
-    EMULATE_OMNIPOD_DASH("emulate_omnipod_dash"),
-    EMULATE_OMNIPOD_5("emulate_omnipod_5"),
-    // Critical tier — the driver resolves these to a WARNING-severity cause and auto-discards the patch.
-    EMULATE_CARELEVO_LOW_BATTERY("emulate_carelevo_low_battery"),
-    EMULATE_CARELEVO_OCCLUSION("emulate_carelevo_occlusion"),
-    // Advisory tier — resolves to the ALERT-severity cause of the same condition, a plain user-clearable alarm.
-    EMULATE_CARELEVO_LOW_BATTERY_ALERT("emulate_carelevo_low_battery_alert"),
-    EMULATE_CARELEVO_INVALID_TEMPERATURE("emulate_carelevo_invalid_temperature"),
-    // An emulated Eversense transmitter instead of the phone's Bluetooth, for the Eversense driver only
-    EMULATE_EVERSENSE("emulate_eversense"),
-    // Emulated Dexcom G7 sensors instead of the phone's Bluetooth, for the Dexcom G7 driver only
-    EMULATE_DEXCOM_G7("emulate_dexcom_g7"),
-    // An emulated Libre 2 sensor instead of NFC, Bluetooth and the decoding, for the Libre 2 driver only
-    EMULATE_LIBRE2("emulate_libre2"),
-    // The Libre 2 driver records the bytes of the real sensor to a file in the app's private storage, for tests
-    RECORD_LIBRE2("record_libre2"),
     // One use only, read with Config.useOnce: the next Full sync on a master takes every record from Nightscout,
     // also those that no AAPS master wrote. For a history that only exists in Nightscout as API v1 records.
-    FULL_SYNC_ALL("full_sync_all");
-
-    /** An emulated pump, which needs no Bluetooth of the phone. Not an emulated sensor: the pump beside it can be a real one. */
-    val isPumpEmulator: Boolean
-        get() = when (this) {
-            EMULATE_EVERSENSE, EMULATE_DEXCOM_G7, EMULATE_LIBRE2 -> false
-            else                                                -> name.startsWith("EMULATE_")
-        }
+    FULL_SYNC_ALL("full_sync_all")
 }
 
 @Suppress("PropertyName")
@@ -217,7 +184,9 @@ interface Config {
     fun isDev(): Boolean
     fun isEngineeringModeOrRelease(): Boolean
     fun isEngineeringMode(): Boolean
-    fun isEnabled(option: ExternalOptions): Boolean
+    /** Every switch of this build: the general ones and those of its drivers. */
+    val externalOptions: List<ExternalOption>
+    fun isEnabled(option: ExternalOption): Boolean
 
     /**
      * Whether the marker file of [option] is in the extra folder now. The file is then deleted, so the option works
@@ -226,8 +195,11 @@ interface Config {
      * Unlike [isEnabled] it looks at the folder on every call, so a file put there while the app runs is found.
      * On Android that is slow (the Storage Access Framework): do not call it on the main thread.
      */
-    fun useOnce(option: ExternalOptions): Boolean
+    fun useOnce(option: ExternalOption): Boolean
 }
+
+/** The switches that are on. */
+fun Config.enabledOptions(): List<ExternalOption> = externalOptions.filter { isEnabled(it) }
 
 /**
  * Suspends until app initialization completes, or [timeoutMs] elapses.

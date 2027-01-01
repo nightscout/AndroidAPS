@@ -89,19 +89,22 @@ class PodEmulatorPeripheral(
     // ---- EmulatedPeripheral --------------------------------------------------------------------------------------
 
     /**
-     * UNVERIFIED: from which step of its activation a real pod advertises its ids. Here it is from the pairing. Seen
-     * on a real pod is only the advertisement before the activation; a second device in range on 2026-12-08 advertised
-     * as a Dash pod with its pod id. The id of a paired Omnipod 5 pod is built as the driver builds it
-     * (`BluetoothServiceUuids.o5AdvertisementUuidForPdmId`), and was not seen on a real pod.
+     * UNVERIFIED: from which step of its activation a real pod advertises its ids. Here it is from the pairing. Real
+     * pods that ran advertised them: Dash pods their pod id, and an Omnipod 5 pod (firmware 12.0.2) the id of its
+     * controller, as `BluetoothServiceUuids.o5AdvertisementUuidForPdmId` builds it (public reports in pull request 2545
+     * of LoopKit Loop, November 2026).
      */
     override fun advertisement(): Advertisement? {
         val pod = emulator.state
         if (!reachable(pod)) return null
         val serviceUuids =
-            if (podType.isO5) listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId((pod.pairedControllerId ?: NOT_ACTIVATED).toLong())))
+            if (podType.isO5) listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId((pod.pairedControllerId ?: NOT_ACTIVATED).toLong(), o5Status())))
             else (DASH_FIXED_IDS + halves(pod.uniqueId ?: pod.pairedPodId ?: NOT_ACTIVATED) + halves(pod.lotNumber) + halves(pod.podSequenceNumber)).map { BleUuid.of(it) }
         return Advertisement(DeviceId(pod.address), name = null, rssi = RSSI, serviceUuids = serviceUuids, manufacturerData = emptyMap(), serviceData = emptyMap())
     }
+
+    private fun o5Status(): Int =
+        if (emulator.hasFault()) BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION else BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_NORMAL
 
     override suspend fun onConnect(link: PeripheralLink): Boolean {
         if (!reachable(emulator.state)) return false
@@ -203,7 +206,13 @@ class PodEmulatorPeripheral(
         /** The value 22 that a real Omnipod 5 pod reports for DATA. */
         private val OMNIPOD_5_DATA_PROPERTIES = setOf(CharacteristicProperty.READ, CharacteristicProperty.WRITE_WITHOUT_RESPONSE, CharacteristicProperty.NOTIFY)
 
-        /** The first three of the nine ids a Dash pod advertises. */
+        /**
+         * The first three of the nine ids a Dash pod advertises.
+         *
+         * NOT AS A REAL POD: the second id is always `2470` here. Real new and paired pods advertised it, but on a real pod
+         * this id can also be a status: `c001` normal, `c005` an alert and `c00a` a fault, as loopandlearn OmnipodKit
+         * describes it. The driver does not read this id, so its scan finds a Dash pod with each status.
+         */
         private val DASH_FIXED_IDS = listOf("4024", "2470", "000a")
 
         /** The id in the place of a pod id or a controller id before the pairing, `fffffffe`. */

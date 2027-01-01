@@ -29,7 +29,7 @@ class InvalidateTemporaryBasalTransactionWithPumpIdTest {
     @Test
     fun `invalidates valid temporary basal by pump ids`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
         val tb = createTemporaryBasal(id = 1, isValid = true)
 
@@ -48,7 +48,7 @@ class InvalidateTemporaryBasalTransactionWithPumpIdTest {
     @Test
     fun `does not update already invalid temporary basal`() = runTest {
         val pumpId = 12345L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
         val tb = createTemporaryBasal(id = 1, isValid = false)
 
@@ -66,7 +66,7 @@ class InvalidateTemporaryBasalTransactionWithPumpIdTest {
     @Test
     fun `throws exception when temporary basal not found`() = runTest {
         val pumpId = 999L
-        val pumpType = InterfaceIDs.PumpType.DANA_I
+        val pumpType = "DANA_I"
         val pumpSerial = "ABC123"
 
         whenever(temporaryBasalDao.findByPumpIds(pumpId, pumpType, pumpSerial)).thenReturn(null)

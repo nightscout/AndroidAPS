@@ -20,6 +20,7 @@ import app.aaps.plugins.automation.triggers.TriggerDeps
 import app.aaps.plugins.automation.triggers.TriggerFactory
 import app.aaps.plugins.configuration.configBuilder.RunningConfigurationImpl
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.testPumpModels
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -126,7 +127,7 @@ class AutomationDownlinkIntegrationTest : TestBaseWithProfile() {
         )
         runningConfig = RunningConfigurationImpl(
             activePlugin, activeSceneSync, preferences, aapsLogger, config,
-            pumpSync, notificationManager, nsClientRepository, constraintsChecker, mock(), dateUtil, rxBus, mock()
+            pumpSync, notificationManager, nsClientRepository, constraintsChecker, mock(), dateUtil, rxBus, mock(), testPumpModels()
         )
     }
 

@@ -36,11 +36,11 @@ import app.aaps.core.interfaces.source.SwitchPreview
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.icons.IcPluginDexcomG7
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.plugins.dexcomg7.compose.DexcomG7ComposeContent
 import app.aaps.plugins.dexcomg7.compose.DexcomG7SensorFacts
 import app.aaps.plugins.dexcomg7.compose.DexcomG7StatusState
+import app.aaps.plugins.dexcomg7.compose.IcPluginDexcomG7
 import app.aaps.plugins.dexcomg7.driver.G7CgmDriver
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseSample
 import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher

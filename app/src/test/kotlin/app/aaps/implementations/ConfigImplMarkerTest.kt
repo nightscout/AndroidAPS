@@ -27,7 +27,7 @@ class ConfigImplMarkerTest {
     fun setUp() {
         whenever(fileListProvider.ensureExtraDirExists()).thenReturn(extraDir)
         whenever(marker.name).thenReturn(ExternalOptions.FULL_SYNC_ALL.filename)
-        sut = ConfigImpl({ fileListProvider }, ExternalOptionsOverride.NONE)
+        sut = ConfigImpl({ fileListProvider }, ExternalOptionsOverride.NONE, emptySet())
     }
 
     @Test
@@ -73,7 +73,7 @@ class ConfigImplMarkerTest {
     /** An instrumented test turns an option on without a file; there is nothing to delete then. */
     @Test
     fun `an option turned on by a test is used without a file`() {
-        sut = ConfigImpl({ fileListProvider }, ExternalOptionsOverride { setOf(ExternalOptions.FULL_SYNC_ALL) })
+        sut = ConfigImpl({ fileListProvider }, ExternalOptionsOverride { setOf(ExternalOptions.FULL_SYNC_ALL) }, emptySet())
 
         assertThat(sut.useOnce(ExternalOptions.FULL_SYNC_ALL)).isTrue()
         verify(fileListProvider, never()).ensureExtraDirExists()

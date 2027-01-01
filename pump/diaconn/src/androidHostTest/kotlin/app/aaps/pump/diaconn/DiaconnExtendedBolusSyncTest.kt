@@ -1,6 +1,5 @@
 package app.aaps.pump.diaconn
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -32,7 +31,7 @@ class DiaconnExtendedBolusSyncTest : TestBaseWithProfile() {
 
     private fun stops(): List<Invocation> = mockingDetails(pumpSync).invocations.filter { it.method.name == "syncStopExtendedBolusWithPumpId" }
 
-    private val recorded = PumpSync.PumpState.ExtendedBolus(START, T_30_MIN, 1.0, 2.0, PumpType.DIACONN_G8, SERIAL)
+    private val recorded = PumpSync.PumpState.ExtendedBolus(START, T_30_MIN, 1.0, 2.0, DiaconnG8PumpModel.id, SERIAL)
 
     // The same pump paired again: its history read put back an extended bolus that the pump stopped with no log record.
     @Test
@@ -42,7 +41,7 @@ class DiaconnExtendedBolusSyncTest : TestBaseWithProfile() {
         follow(pumpRuns = false)
 
         // timestamp, endPumpId, pumpType, pumpSerial (a suspend call has its continuation after them)
-        assertThat(stops().single().arguments.take(4)).containsExactly(NOW, NOW, PumpType.DIACONN_G8, SERIAL).inOrder()
+        assertThat(stops().single().arguments.take(4)).containsExactly(NOW, NOW, DiaconnG8PumpModel, SERIAL).inOrder()
     }
 
     @Test
@@ -75,7 +74,7 @@ class DiaconnExtendedBolusSyncTest : TestBaseWithProfile() {
 
         val sync = starts().single()
         // timestamp, amount, duration, isEmulatingTB, pumpId, pumpType, pumpSerial
-        assertThat(sync.arguments.take(7)).containsExactly(START, PumpRate(AMOUNT), T_30_MIN, false, START, PumpType.DIACONN_G8, SERIAL).inOrder()
+        assertThat(sync.arguments.take(7)).containsExactly(START, PumpRate(AMOUNT), T_30_MIN, false, START, DiaconnG8PumpModel, SERIAL).inOrder()
         assertThat(stops()).isEmpty()
     }
 

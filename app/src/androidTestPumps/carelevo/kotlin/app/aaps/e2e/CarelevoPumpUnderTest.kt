@@ -3,7 +3,6 @@ package app.aaps.e2e
 import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulatorControl
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
@@ -11,6 +10,7 @@ import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AppScenario
 import app.aaps.e2e.scenario.PumpScenario
 import app.aaps.e2e.scenario.PumpUnderTest
+import app.aaps.pump.carelevo.CarelevoOptions
 import app.aaps.pump.carelevo.CarelevoPumpPlugin
 import app.aaps.pump.carelevo.common.latest
 import app.aaps.pump.carelevo.common.model.PatchState
@@ -40,7 +40,7 @@ import java.util.Collections
  */
 class CarelevoPumpUnderTest : PumpUnderTest {
 
-    override val emulatorOption = ExternalOptions.EMULATE_CARELEVO
+    override val emulatorOption = CarelevoOptions.EMULATE_CARELEVO
     override val pluginName: String = CarelevoPumpPlugin::class.java.simpleName
 
     /** A status read connects, reads the patch and the alarms, and closes. Measured, with room. */

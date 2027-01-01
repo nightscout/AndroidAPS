@@ -3,13 +3,14 @@ package app.aaps.plugins.eversense.di
 import androidx.lifecycle.ViewModel
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.configuration.Config
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOptionCatalogue
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.ble.BleCentral
 import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
+import app.aaps.plugins.eversense.EversenseOptions
 import app.aaps.plugins.eversense.EversensePlugin
 import app.aaps.plugins.eversense.alerts.EversenseAlertCatalogue
 import app.aaps.plugins.eversense.emulator.EversenseE3Peripheral
@@ -42,6 +43,10 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
 object EversenseRegistration {
 
     @Provides
+    @IntoSet
+    fun options(): ExternalOptionCatalogue = ExternalOptionCatalogue { EversenseOptions.entries }
+
+    @Provides
     @IntoMap
     @MetroIntKey(415)
     fun plugin(plugin: EversensePlugin): PluginBase = plugin
@@ -55,7 +60,7 @@ object EversenseRegistration {
     @SingleIn(AppScope::class)
     @EversenseCentral
     fun central(config: Config, phone: BleCentral, aapsLogger: AAPSLogger, emulators: PumpEmulators): BleCentral =
-        if (config.isEnabled(ExternalOptions.EMULATE_EVERSENSE)) {
+        if (config.isEnabled(EversenseOptions.EMULATE_EVERSENSE)) {
             aapsLogger.debug(LTag.BGSOURCE, "Eversense emulator active - real Bluetooth is not used")
             val transmitter = emulators.getOrCreate(EversenseTransmitterEmulator.KEY) { EversenseTransmitterEmulator() }
             EmulatedBleCentral(aapsLogger).also { it.add(EversenseE3Peripheral(transmitter, aapsLogger)) }

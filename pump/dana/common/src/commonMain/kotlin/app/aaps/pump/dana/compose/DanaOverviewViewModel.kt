@@ -113,7 +113,7 @@ open class DanaOverviewViewModel(
 
     private data class PumpSnapshot(
         val lastConnectionTime: Long,
-        val reservoir: Double,
+        val reservoir: Double?,
         val battery: Int?,
         val lastBolusTime: Long?,
         val lastBolusAmount: Double?
@@ -237,7 +237,7 @@ open class DanaOverviewViewModel(
 
     private fun buildUiState(
         lastConnectionTime: Long,
-        reservoir: Double,
+        reservoir: Double?,
         battery: Int?,
         lastBolusTime: Long?,
         lastBolusAmount: Double?,
@@ -281,7 +281,7 @@ open class DanaOverviewViewModel(
         val batteryText = battery?.let { rh.gs(CoreUiStrings.units_format_percent, it) }
 
         // Reservoir
-        val reservoirText = if (reservoir > 0.0)
+        val reservoirText = if (reservoir != null && reservoir > 0.0)
             "${ch.insulinAmountString(PumpInsulin(reservoir))}" // "/ 300 U" removed
         else null
 
@@ -305,6 +305,7 @@ open class DanaOverviewViewModel(
 
         // Reservoir warn level
         val reservoirLevel = when {
+            reservoir == null                           -> StatusLevel.UNSPECIFIED
             ch.fromPump(PumpInsulin(reservoir)) <= 20.0 -> StatusLevel.CRITICAL
             ch.fromPump(PumpInsulin(reservoir)) <= 50.0 -> StatusLevel.WARNING
             else                                        -> StatusLevel.NORMAL

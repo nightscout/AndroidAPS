@@ -5,6 +5,8 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.pump.defs.PumpDescription
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.LocalAlertUtils
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.AutosensDataStore
@@ -58,6 +60,7 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
     @Mock private lateinit var commandQueue: CommandQueue
     @Mock private lateinit var ads: AutosensDataStore
     @Mock private lateinit var localAlertUtils: LocalAlertUtils
+    @Mock private lateinit var alerts: Alerts
     @Mock private lateinit var mockedRxBus: RxBus
 
     @BeforeEach
@@ -75,6 +78,7 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
             aapsLogger = aapsLogger,
             fabricPrivacy = fabricPrivacy,
             localAlertUtils = localAlertUtils,
+            alerts = alerts,
             config = config,
             iobCobCalculator = iobCobCalculator,
             loop = loop,
@@ -290,6 +294,63 @@ class KeepAliveRunnerTest : TestBaseWithProfile() {
         runner.checkPump()
 
         verify(mockedRxBus).send(any<EventProfileChangeRequested>())
+    }
+
+    /**
+     * A write failed, but the pump has the basal of the running profile all the same: the answer was lost, or a new
+     * patch got the basal with its activation. No write follows then, so only this check can end the alarm.
+     */
+    @Test
+    fun `checkPump ends the profile alarm when the pump has the profile`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(140)
+
+        runner.checkPump()
+
+        verify(alerts).resolve(CoreAlert.PROFILE_UPDATE_FAILED.source, CoreAlert.PROFILE_UPDATE_FAILED.key)
+    }
+
+    @Test
+    fun `checkPump keeps the profile alarm while the pump has another basal`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(140)
+        testPumpPlugin.isProfileSet = false
+
+        runner.checkPump()
+
+        verify(alerts, never()).resolve(any(), any())
+    }
+
+    @Test
+    fun `checkPump keeps the profile alarm while the profile is not the running one`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(139)
+
+        runner.checkPump()
+
+        verify(alerts, never()).resolve(any(), any())
+    }
+
+    /** A driver that does not know the basal of its pump yet answers that the profile is set. */
+    @Test
+    fun `checkPump keeps the profile alarm while the pump is not read`() = runTest {
+        runner = createRunner()
+        requestedPsRunningFrom(140)
+        // Built before whenever(): it reads activePlugin, a mock.
+        val notRead = notReadPump()
+        whenever(activePlugin.activePump).thenReturn(notRead)
+
+        runner.checkPump()
+
+        verify(alerts, never()).resolve(any(), any())
+    }
+
+    /** The test pump with nothing read from it yet. */
+    private fun notReadPump(): PumpWithConcentration {
+        val pump = activePlugin.activePump
+        return object : PumpWithConcentration by pump {
+            override fun isInitialized() = false
+        }
     }
 
     /**

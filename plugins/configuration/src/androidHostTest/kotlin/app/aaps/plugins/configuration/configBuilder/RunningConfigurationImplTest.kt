@@ -2,8 +2,10 @@ package app.aaps.plugins.configuration.configBuilder
 
 import app.aaps.core.data.model.Scene
 import app.aaps.core.data.model.SceneAction
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
+import app.aaps.core.data.pump.defs.SentPumpModel
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.alerts.EatReminder
@@ -45,6 +47,9 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.nssdk.localmodel.configuration.NSActiveScene
 import app.aaps.core.nssdk.localmodel.configuration.NSEatReminder
 import app.aaps.core.nssdk.localmodel.configuration.NSRunningConfiguration
+import app.aaps.shared.tests.TestPatchPump
+import app.aaps.shared.tests.TestTubedPump
+import app.aaps.shared.tests.testPumpModels
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +58,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -108,7 +114,7 @@ internal class RunningConfigurationImplTest {
         sut = RunningConfigurationImpl(
             activePlugin, activeSceneSync,
             preferences, aapsLogger, config, pumpSync, notificationManager, nsClientRepository, constraintsChecker, eatReminder, dateUtil,
-            rxBus, nsClientSource
+            rxBus, nsClientSource, testPumpModels(TestTubedPump)
         )
     }
 
@@ -454,7 +460,7 @@ internal class RunningConfigurationImplTest {
         whenever(config.VERSION_NAME).thenReturn("3.4.0")
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.isInitialized()).thenReturn(true)
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         val autosens = mock<Constraint<Boolean>>().also { whenever(it.value()).thenReturn(false) }
         whenever(constraintsChecker.isAutosensModeEnabled()).thenReturn(autosens)
 
@@ -631,10 +637,64 @@ internal class RunningConfigurationImplTest {
         whenever(activePlugin.activePumpInternal).thenReturn(driver)
         whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn("Generic AAPS")
 
-        sut.applyCold(NSRunningConfiguration(pump = "Accu-Chek Combo"))
+        sut.applyCold(NSRunningConfiguration(pump = TestTubedPump.description))
 
-        assertEquals(PumpType.ACCU_CHEK_COMBO, description.pumpType)
+        assertEquals(TestTubedPump, description.pumpType)
         verify(activePlugin, never()).activePump
+    }
+
+    /** A client whose virtual pump stands for [name] now, with its description. */
+    private fun clientWithPump(name: String, model: SentPumpModel? = null): PumpDescription {
+        val description = PumpDescription()
+        val driver = mock<Pump>()
+        whenever(driver.pumpDescription).thenReturn(description)
+        whenever(activePlugin.activePumpInternal).thenReturn(driver)
+        whenever(preferences.get(StringKey.VirtualPumpType)).thenReturn(name)
+        whenever(preferences.get(StringNonKey.MasterPumpModel)).thenReturn(model?.let { json(it).toString() }.orEmpty())
+        return description
+    }
+
+    private fun json(model: SentPumpModel): JsonObject = Json { explicitNulls = false }.encodeToJsonElement(SentPumpModel.serializer(), model).jsonObject
+
+    /** The master runs a driver that this client does not have. */
+    @Test
+    fun applyColdTakesThePumpThatTheMasterDescribes() {
+        val description = clientWithPump("Generic AAPS")
+        val newPump = SentPumpModel(PumpModelId("NEW_PUMP"), "New pump", "NewPump", TestPatchPump.limits)
+
+        sut.applyCold(NSRunningConfiguration(pump = "New pump", pumpModel = json(newPump)))
+
+        assertEquals(newPump, description.pumpType)
+        assertEquals(TestPatchPump.limits.tempBasal?.maxDuration, description.tempMaxDuration)
+        verify(preferences).put(StringNonKey.MasterPumpModel, json(newPump).toString())
+        verify(preferences).put(StringKey.VirtualPumpType, "New pump")
+        verify(pumpSync).connectNewPump(false)
+    }
+
+    /** An update of the master can bring other limits for the same pump. It is no new pump. */
+    @Test
+    fun applyColdTakesChangedLimitsOfTheSamePump() {
+        val before = SentPumpModel(TestPatchPump)
+        val after = before.copy(limits = before.limits.copy(maxReservoirReading = 300))
+        val description = clientWithPump(TestPatchPump.description, before)
+
+        sut.applyCold(NSRunningConfiguration(pump = TestPatchPump.description, pumpModel = json(after)))
+
+        assertEquals(300, description.maxReservoirReading)
+        verify(pumpSync, never()).connectNewPump(any())
+    }
+
+    /** The doc comes many times a day. */
+    @Test
+    fun applyColdWithTheSamePumpChangesNothing() {
+        val model = SentPumpModel(TestPatchPump)
+        val description = clientWithPump(TestPatchPump.description, model)
+
+        sut.applyCold(NSRunningConfiguration(pump = TestPatchPump.description, pumpModel = json(model)))
+
+        assertEquals(GenericPump, description.pumpType)
+        verify(preferences, never()).put(eq(StringNonKey.MasterPumpModel), any<String>())
+        verify(pumpSync, never()).connectNewPump(any())
     }
 
     /**
@@ -656,7 +716,7 @@ internal class RunningConfigurationImplTest {
         whenever(config.VERSION_NAME).thenReturn("4.0.0")
         whenever(activePlugin.activePump).thenReturn(pump)
         whenever(pump.isInitialized()).thenReturn(initialized)
-        whenever(pump.model()).thenReturn(PumpType.GENERIC_AAPS)
+        whenever(pump.model()).thenReturn(GenericPump)
         val autosens = mock<Constraint<Boolean>>().also { whenever(it.value()).thenReturn(false) }
         whenever(constraintsChecker.isAutosensModeEnabled()).thenReturn(autosens)
         return pump
@@ -676,6 +736,7 @@ internal class RunningConfigurationImplTest {
         assertEquals(JsonPrimitive("4.0.0"), doc["version"])
         assertEquals(JsonPrimitive(false), doc["usedAutosensOnMainPhone"])
         assertNull(doc["pump"])
+        assertNull(doc["pumpModel"])
         assertNull(doc["isFakingTempsByExtendedBoluses"])
     }
 
@@ -686,7 +747,8 @@ internal class RunningConfigurationImplTest {
 
         val doc = sut.configuration()
 
-        assertEquals(JsonPrimitive(PumpType.GENERIC_AAPS.description), doc["pump"])
+        assertEquals(JsonPrimitive(GenericPump.description), doc["pump"])
+        assertEquals(json(SentPumpModel(GenericPump)), doc["pumpModel"])
         assertEquals(JsonPrimitive(true), doc["isFakingTempsByExtendedBoluses"])
     }
 }

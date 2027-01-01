@@ -27,6 +27,12 @@ abstract class BluetoothDevice(ioDispatcher: CoroutineDispatcher) : BlockingComb
      *
      * This function blocks until the connection is set up or an error occurs.
      *
+     * With more than one mode, the attempts take the modes in turn, and an attempt that hangs is
+     * stopped, so that the next mode gets its chance. Use this only while the pump is being paired:
+     * the pump then waits for the connection, and nothing was sent to it yet.
+     *
+     * @param modes The modes to try, the preferred one first. Must not be empty.
+     * @return The mode that worked.
      * @throws BluetoothPermissionException if connecting fails
      *         because connection permissions are missing.
      * @throws BluetoothException if connection fails due to an underlying
@@ -37,7 +43,7 @@ abstract class BluetoothDevice(ioDispatcher: CoroutineDispatcher) : BlockingComb
      *         that does not permit connecting, such as a device
      *         that has been shut down.
      */
-    abstract fun connect()
+    abstract fun connect(modes: List<ConnectionMode>): ConnectionMode
 
     /**
      * Explicitly disconnect the device's RFCOMM connection now.

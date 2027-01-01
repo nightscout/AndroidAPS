@@ -211,6 +211,25 @@ class PodEmulator(
         )
     }
 
+    /**
+     * The pod stopped with a fault. An Omnipod 5 pod then advertises another status, see
+     * `BluetoothServiceUuids.O5_ADVERTISEMENT_STATUS_ATTENTION`. A real paired pod did it after a blockage (firmware 9.0.2,
+     * 2026-12-31).
+     *
+     * An alert alone does not count:
+     * - Three real new pods with the alert of slot 7 advertised the normal status. One of them had waited too long for its
+     *   activation. Another new pod with this alert advertised the other status, and it is not known why (all in pull
+     *   request 204 of loopandlearn OmnipodKit).
+     * - A real paired pod had its expiration alert for more than 4 hours. A phone that listened for the other status all that
+     *   time heard it only later, when the pod stopped at 80 hours (public report in pull request 2545 of LoopKit Loop).
+     *
+     * UNVERIFIED: a pod whose activation took too long after the pairing.
+     */
+    fun hasFault(): Boolean = lock.withLock {
+        settle()
+        state.faulted
+    }
+
     fun saveState(): ByteArray = lock.withLock {
         settle()
         Json.encodeToString(EmulatedPodState.serializer(), state).encodeToByteArray()

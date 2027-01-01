@@ -36,14 +36,9 @@ class BackgroundActionActivity : WearMetroActivity() {
                 startActivity(Intent(this, ScenePickerActivity::class.java))
                 return@let
             }
-            val fixedEvent = if (event is EventData.RunningModeSelected) {
-                // Re-read the latest timestamp from SP so a stale tile-cached action does not get
-                // rejected by the phone when a new RunningModeList has been issued since the tile rendered.
-                val latestTS = runCatching {
-                    (EventData.deserialize(sp.getString(R.string.key_running_mode_data, "")) as? EventData.RunningModeList)?.timeStamp
-                }.getOrNull() ?: event.timeStamp
-                event.copy(timeStamp = latestTS)
-            } else event
+            // A tile keeps its action until it is drawn again. The choice moves to the newest list of the phone, so
+            // the phone does not refuse it, and it keeps the mode that the wearer saw.
+            val fixedEvent = if (event is EventData.RunningModeSelected) event.forNewestList(storedRunningModes(sp)) else event
             rxBus.send(EventWearToMobile(fixedEvent))
             intent.extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE)?.let { message ->
                 startActivity(

@@ -19,7 +19,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.L
@@ -306,7 +306,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             ),
             iCfg = someICfg
@@ -334,7 +334,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -387,7 +387,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -423,7 +423,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -459,7 +459,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -486,7 +486,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -512,7 +512,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -653,7 +653,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -681,7 +681,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )
@@ -712,7 +712,7 @@ internal class NSClientV3PluginTest : TestBaseWithProfile() {
             ids = IDs(
                 nightscoutId = "nightscoutId",
                 pumpId = 11000,
-                pumpType = PumpType.DANA_I,
+                pumpType = PumpModelId("DANA_I"),
                 pumpSerial = "bbbb"
             )
         )

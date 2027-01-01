@@ -39,13 +39,13 @@ class O5CentralRadio(
 
     /**
      * A new Omnipod 5 pod does not show who it is before the pairing: it advertises one id that only says "not paired
-     * with any controller". So the scan takes the one pod in range that can be paired.
+     * with any controller", and its status. So the scan takes the one pod in range that can be paired, with any status.
      *
      * @throws ScanException when no such pod was found, or the scan could not run (Bluetooth off, not allowed)
      * @throws ScanFailFoundTooManyException when more than one was found
      */
     override fun scanForNewPod(): String {
-        val filter = ScanFilter(services = listOf(BleUuid.of(BluetoothServiceUuids.unpairedAdvertisementUuid(POD_TYPE))))
+        val filter = filterFor(BluetoothServiceUuids.O5_UNPAIRED_PDM_ID)
         aapsLogger.debug(LTag.PUMPBTCOMM, "Scanning for $POD_TYPE with filter: $filter")
         val pods = central.advertisementsIn(filter, scanDuration).filter { advertisement ->
             val pod = PodAdvertisement.parse(advertisement.serviceUuids, POD_TYPE)
@@ -67,8 +67,7 @@ class O5CentralRadio(
      * @throws ScanFailFoundTooManyException when more than one was found
      */
     override fun scanForPairedPod(controllerId: Long): String {
-        val filter = ScanFilter(services = listOf(BleUuid.of(BluetoothServiceUuids.o5AdvertisementUuidForPdmId(controllerId))))
-        val pods = central.advertisementsIn(filter, scanDuration)
+        val pods = central.advertisementsIn(filterFor(controllerId), scanDuration)
             .filter { PodAdvertisement.parse(it.serviceUuids, POD_TYPE)?.pdmId == controllerId }
             .map { FoundPod(it.device.value) }
         aapsLogger.debug(LTag.PUMPBTCOMM, "Scan for the paired $POD_TYPE complete: ${pods.size} pod(s) of this controller found")
@@ -78,6 +77,10 @@ class O5CentralRadio(
             else -> throw ScanFailFoundTooManyException(pods)
         }
     }
+
+    /** A pod with this id and any status, such as a pod with a fault: the last byte of its advertised id then differs. */
+    private fun filterFor(controllerId: Long) =
+        ScanFilter(services = BluetoothServiceUuids.o5AdvertisementUuidsForPdmId(controllerId).map { BleUuid.of(it) })
 
     /** The address is the device id of Bluetooth version 2 as it is. */
     override fun createConnection(podAddress: String, controllerId: Long?): BleConnection =

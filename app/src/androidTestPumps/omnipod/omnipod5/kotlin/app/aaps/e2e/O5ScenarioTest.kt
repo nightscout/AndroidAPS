@@ -268,7 +268,7 @@ class O5ScenarioTest : AbstractOmnipodScenarioTest() {
 
         /**
          * The driver waits 75 s for a bolus answer that never comes, and 75 s more for the answer to the status read
-         * after it (measured on the emulator, 2026-12-16). That is more than [PumpScenario.BOLUS_TIMEOUT].
+         * after it (measured on the emulator, 2026-12-16).
          */
         const val TWO_LOST_ANSWERS_TIMEOUT = 240_000L
     }

@@ -1,9 +1,9 @@
 package app.aaps.pump.virtual
 
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.data.pump.defs.ManufacturerType
+import app.aaps.core.data.pump.defs.GenericPump
 import app.aaps.core.data.pump.defs.PumpDescription
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.TimeChangeType
 import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
@@ -30,13 +30,16 @@ import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.pump.VirtualPump
+import app.aaps.core.interfaces.pump.defs.PumpModels
 import app.aaps.core.interfaces.pump.defs.fillFor
+import app.aaps.core.interfaces.pump.mapState
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.collectResilient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.withEntries
@@ -106,7 +109,8 @@ open class VirtualPumpPlugin(
     private val profileFunction: ProfileFunction,
     private val bolusProgressData: BolusProgressData,
     private val appScope: CoroutineScope,
-    notificationManager: NotificationManager
+    notificationManager: NotificationManager,
+    private val pumpModels: PumpModels
 ) : PumpPluginBase(
     pluginDescription = PluginDescription()
         .mainType(PluginType.PUMP)
@@ -147,8 +151,8 @@ open class VirtualPumpPlugin(
     private val _reservoirInUnitsFlow = MutableStateFlow(50)
     val reservoirInUnitsFlow: StateFlow<Int> = _reservoirInUnitsFlow.asStateFlow()
 
-    private val _pumpTypeFlow = MutableStateFlow<PumpType?>(null)
-    val pumpTypeFlow: StateFlow<PumpType?> = _pumpTypeFlow.asStateFlow()
+    private val _pumpTypeFlow = MutableStateFlow<PumpModel?>(null)
+    val pumpTypeFlow: StateFlow<PumpModel?> = _pumpTypeFlow.asStateFlow()
 
     private val _lastDataTime = MutableStateFlow(0L)
     override val lastDataTime: StateFlow<Long> = _lastDataTime
@@ -164,7 +168,7 @@ open class VirtualPumpPlugin(
      * virtual pump. It used to be set by hand to percent AND absolute temp basals. The safety checks test
      * for exactly one style, so in that time no pump limit was applied to a temp basal.
      */
-    override val pumpDescription = PumpDescription().fillFor(PumpType.GENERIC_AAPS)
+    override val pumpDescription = PumpDescription().fillFor(GenericPump)
 
     override fun requiredPermissions(): List<PermissionGroup> = emptyList()
 
@@ -173,8 +177,8 @@ open class VirtualPumpPlugin(
         val newScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         scope = newScope
         preferences.observe(StringKey.VirtualPumpType).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { refreshConfiguration() }
+        preferences.observe(StringNonKey.MasterPumpModel).drop(1).collectResilient(newScope, aapsLogger, LTag.PUMP) { refreshConfiguration() }
         batteryPercentFlow.collectResilient(newScope, aapsLogger, LTag.PUMP) { _batteryLevel.value = it }
-        reservoirInUnitsFlow.collectResilient(newScope, aapsLogger, LTag.PUMP) { _reservoirLevel.value = PumpInsulin(it.toDouble()) }
         refreshConfiguration()
     }
 
@@ -219,8 +223,7 @@ open class VirtualPumpPlugin(
 
     override fun isThisProfileSet(profile: PumpProfile): Boolean = runBlocking { pumpSync.expectedPumpState() }.profile?.isEqual(profile) == true
 
-    private val _reservoirLevel = MutableStateFlow(PumpInsulin(0.0))
-    override val reservoirLevel: StateFlow<PumpInsulin> = _reservoirLevel
+    override val reservoirLevel: StateFlow<PumpInsulin> = reservoirInUnitsFlow.mapState { PumpInsulin(it.toDouble()) }
 
     private val _batteryLevel = MutableStateFlow<Int?>(null)
     override val batteryLevel: StateFlow<Int?> = _batteryLevel
@@ -284,7 +287,7 @@ open class VirtualPumpPlugin(
                     amount = PumpInsulin(delivering),
                     type = detailedBolusInfo.bolusType,
                     pumpId = dateUtil.now(),
-                    pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+                    pumpType = pumpTypeFlow.value ?: GenericPump,
                     pumpSerial = serialNumber()
                 )
         }
@@ -311,7 +314,7 @@ open class VirtualPumpPlugin(
             isAbsolute = true,
             type = tbrType,
             pumpId = dateUtil.now(),
-            pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+            pumpType = pumpTypeFlow.value ?: GenericPump,
             pumpSerial = serialNumber()
         )
         aapsLogger.debug(LTag.PUMP, "Setting temp basal absolute: ${result.toText(rh)}")
@@ -335,7 +338,7 @@ open class VirtualPumpPlugin(
             isAbsolute = false,
             type = tbrType,
             pumpId = dateUtil.now(),
-            pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+            pumpType = pumpTypeFlow.value ?: GenericPump,
             pumpSerial = serialNumber()
         )
         aapsLogger.debug(LTag.PUMP, "Settings temp basal percent: ${result.toText(rh)}")
@@ -358,7 +361,7 @@ open class VirtualPumpPlugin(
             duration = T.mins(durationInMinutes.toLong()).msecs(),
             isEmulatingTB = false,
             pumpId = dateUtil.now(),
-            pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+            pumpType = pumpTypeFlow.value ?: GenericPump,
             pumpSerial = serialNumber()
         )
         aapsLogger.debug(LTag.PUMP, "Setting extended bolus: ${result.toText(rh)}")
@@ -376,7 +379,7 @@ open class VirtualPumpPlugin(
             pumpSync.syncStopTemporaryBasalWithPumpId(
                 timestamp = dateUtil.now(),
                 endPumpId = dateUtil.now(),
-                pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+                pumpType = pumpTypeFlow.value ?: GenericPump,
                 pumpSerial = serialNumber()
             )
             aapsLogger.debug(LTag.PUMP, "Canceling temp basal: ${result.toText(rh)}")
@@ -391,7 +394,7 @@ open class VirtualPumpPlugin(
             pumpSync.syncStopExtendedBolusWithPumpId(
                 timestamp = dateUtil.now(),
                 endPumpId = dateUtil.now(),
-                pumpType = pumpTypeFlow.value ?: PumpType.GENERIC_AAPS,
+                pumpType = pumpTypeFlow.value ?: GenericPump,
                 pumpSerial = serialNumber()
             )
         }
@@ -404,8 +407,7 @@ open class VirtualPumpPlugin(
         return result
     }
 
-    override fun manufacturer(): ManufacturerType = pumpDescription.pumpType.manufacturer()
-    override fun model(): PumpType = pumpDescription.pumpType
+    override fun model(): PumpModel = pumpDescription.pumpType
     /**
      * Generated on the first read and kept from then on.
      *
@@ -423,13 +425,15 @@ open class VirtualPumpPlugin(
     override fun canHandleDST(): Boolean = true
 
     fun refreshConfiguration() {
-        val pumpType = preferences.get(StringKey.VirtualPumpType)
-        val pumpTypeNew = PumpType.getByDescription(pumpType)
-        aapsLogger.debug(LTag.PUMP, "Pump in configuration: $pumpType, PumpType object: $pumpTypeNew")
-        if (pumpTypeFlow.value == pumpTypeNew) return
-        aapsLogger.debug(LTag.PUMP, "New pump configuration found ($pumpTypeNew), changing from previous (${pumpTypeFlow.value})")
-        pumpDescription.fillFor(pumpTypeNew)
-        _pumpTypeFlow.value = pumpTypeNew
+        val name = preferences.get(StringKey.VirtualPumpType)
+        val model =
+            if (config.AAPSCLIENT) pumpModels.ofMaster(name, preferences.get(StringNonKey.MasterPumpModel))
+            else pumpModels.byDescription(name) ?: GenericPump
+        aapsLogger.debug(LTag.PUMP, "Pump in configuration: $name, pump model: ${model.id}")
+        if (pumpTypeFlow.value == model) return
+        aapsLogger.debug(LTag.PUMP, "New pump configuration found (${model.id}), changing from previous (${pumpTypeFlow.value?.id})")
+        pumpDescription.fillFor(model)
+        _pumpTypeFlow.value = model
     }
 
     override suspend fun timezoneOrDSTChanged(timeChangeType: TimeChangeType) {}
@@ -439,8 +443,7 @@ open class VirtualPumpPlugin(
         title = VirtualStrings.virtualpump_settings,
         items = listOf(
             StringKey.VirtualPumpType.withEntries(
-                PumpType.entries
-                    .filter { it !in PumpType.RECORD_TAGS }
+                pumpModels.all
                     .sortedBy { it.description }
                     .associate { it.description to TextRef.Literal(it.description) }
             )

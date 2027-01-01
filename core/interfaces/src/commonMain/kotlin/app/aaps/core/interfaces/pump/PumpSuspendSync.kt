@@ -1,6 +1,6 @@
 package app.aaps.core.interfaces.pump
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -20,7 +20,7 @@ object PumpSuspendSync {
     private val MAX_DURATION = T.mins(4800).msecs()
 
     /** The pump history says the pump stopped the insulin at [time]. */
-    suspend fun started(pumpSync: PumpSync, time: Long, pumpId: Long, pumpType: PumpType, serial: String): Boolean =
+    suspend fun started(pumpSync: PumpSync, time: Long, pumpId: Long, pumpType: PumpModel, serial: String): Boolean =
         pumpSync.syncTemporaryBasalWithPumpId(
             timestamp = time,
             rate = PumpRate(0.0),
@@ -33,14 +33,14 @@ object PumpSuspendSync {
         )
 
     /** The pump history says the pump gives insulin again from [time]. */
-    suspend fun ended(pumpSync: PumpSync, time: Long, pumpId: Long, pumpType: PumpType, serial: String): Boolean =
+    suspend fun ended(pumpSync: PumpSync, time: Long, pumpId: Long, pumpType: PumpModel, serial: String): Boolean =
         pumpSync.syncStopTemporaryBasalWithPumpId(timestamp = time, endPumpId = pumpId, pumpType = pumpType, pumpSerial = serial)
 
     /**
      * Brings the record in line with the pump status read at [now]: [suspended] is what the pump says. The start or
      * the end is then [now], the best time known without history.
      */
-    suspend fun followStatus(pumpSync: PumpSync, aapsLogger: AAPSLogger, suspended: Boolean, now: Long, pumpType: PumpType, serial: String) {
+    suspend fun followStatus(pumpSync: PumpSync, aapsLogger: AAPSLogger, suspended: Boolean, now: Long, pumpType: PumpModel, serial: String) {
         val recorded = pumpSync.expectedPumpState().temporaryBasal?.type == PumpSync.TemporaryBasalType.PUMP_SUSPEND
         if (suspended && !recorded) {
             aapsLogger.debug(LTag.PUMP, "The pump is suspended, recording a 0 U/h PUMP_SUSPEND temp basal from now")

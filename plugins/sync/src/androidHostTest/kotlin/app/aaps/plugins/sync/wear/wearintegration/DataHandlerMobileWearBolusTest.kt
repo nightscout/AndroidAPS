@@ -400,6 +400,27 @@ class DataHandlerMobileWearBolusTest : TestBaseWithProfile() {
         assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
         verifyBlocking(batchExecutor, never()) { prepare(any(), any(), any()) }
     }
+    @Test fun `running mode selected with the mode that the list has at that position is relayed`() = runTest {
+        val list = negotiateRunningModes(listOf(RM.Mode.CLOSED_LOOP, RM.Mode.OPEN_LOOP))
+        val idx = list.states.indexOfFirst { it.state == AvailableRunningMode.RunningMode.LOOP_OPEN }
+        stubBatchPrepared(556L, lines = listOf(ConfirmationLine(ConfirmationRole.PRIMARY, "Running mode: Open Loop")))
+        val confirm = capturedConfirm {
+            sut.handleRunningModeSelected(EventData.RunningModeSelected(list.timeStamp, idx, null, AvailableRunningMode.RunningMode.LOOP_OPEN))
+        }
+        verifyBlocking(batchExecutor) { prepare(eq(listOf(BatchAction.RunningMode(RM.Mode.OPEN_LOOP, 0))), any(), any()) }
+        assertThat(confirm.returnCommand).isEqualTo(EventData.RunningModeConfirmed(556L))
+    }
+    @Test fun `running mode selected with another mode than the list has at that position is rejected before the relay`() = runTest {
+        // The newest time stamp with a position from an older list (#5888): the wearer picked LGS, and the position
+        // now holds Open Loop. The phone must not ask the wearer to confirm Open Loop.
+        val list = negotiateRunningModes(listOf(RM.Mode.CLOSED_LOOP, RM.Mode.OPEN_LOOP))
+        val idx = list.states.indexOfFirst { it.state == AvailableRunningMode.RunningMode.LOOP_OPEN }
+        val sent = capturedConfirm {
+            sut.handleRunningModeSelected(EventData.RunningModeSelected(list.timeStamp, idx, null, AvailableRunningMode.RunningMode.LOOP_LGS))
+        }
+        assertThat(sent.returnCommand).isInstanceOf(EventData.Error::class.java)
+        verifyBlocking(batchExecutor, never()) { prepare(any(), any(), any()) }
+    }
     @Test fun `running mode confirmed commits the parked bolusId via the relay`() = runTest {
         // The post-confirm tile refresh short-circuits when no profile is valid (no pumpDescription stub needed).
         whenever(batchExecutor.commit(any(), any(), any(), any())).thenReturn(ActionProgress.Applied)

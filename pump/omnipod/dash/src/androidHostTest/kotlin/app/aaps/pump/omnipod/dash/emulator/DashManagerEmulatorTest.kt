@@ -145,8 +145,15 @@ class DashManagerEmulatorTest : TestBase() {
         manager.wait = { waitByTestClock(it) }
     }
 
+    /**
+     * The pod side of a link that is up holds three threads until the link ends. The threads are shared by all tests of
+     * the process, so some twenty pods left connected take them all, and the next connect then waits for ever.
+     */
     @AfterEach
-    fun tearDown() = stopClock()
+    fun tearDown() {
+        pod.breakLink()
+        stopClock()
+    }
 
     private fun stopClock() {
         ticking = false
