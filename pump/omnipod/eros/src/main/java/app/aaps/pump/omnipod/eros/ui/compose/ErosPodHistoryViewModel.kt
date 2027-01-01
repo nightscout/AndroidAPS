@@ -33,11 +33,11 @@ class ErosPodHistoryViewModel(
     private val _records = MutableStateFlow<List<ErosHistoryRecordEntity>>(emptyList())
     val records: StateFlow<List<ErosHistoryRecordEntity>> = _records
 
-    init {
-        loadHistory()
-    }
-
-    private fun loadHistory() {
+    /**
+     * Reads the records. The history page calls it each time it opens: this view model lives as long as the pump page, so
+     * a list read only once would miss what the pod did since the first time.
+     */
+    fun loadHistory() {
         val gc = GregorianCalendar()
         gc.add(Calendar.HOUR_OF_DAY, -24)
         val records = erosHistory.getAllErosHistoryRecordsFromTimestamp(gc.timeInMillis)
