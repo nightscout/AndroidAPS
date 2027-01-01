@@ -121,8 +121,13 @@ class TandemPumpCommunicationManager(
 
             Thread.sleep(500)
 
-            if (connected || errorConnecting) {
-                aapsLogger.info(TAG, "connected: $connected error: $errorConnecting")
+            if (connected) {
+                // The handshake has ended the connection mode, and the queue may run a command since then. A history read
+                // has a mode of its own. To set the mode here would send its answer to the wrong place.
+                aapsLogger.info(TAG, "connected: true, mode: $operationMode")
+                break
+            } else if (errorConnecting) {
+                aapsLogger.info(TAG, "connected: false error: true")
                 operationMode = OperationMode.StandardOperation
             } else if (handshakingStartTime > 0 &&
                        pumpUtil.driverStatus == PumpDriverState.Handshaking &&

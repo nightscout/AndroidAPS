@@ -50,6 +50,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.mockito.quality.Strictness
+import kotlin.concurrent.thread
 
 /**
  * Tests of the low-level driver with a mocked [TandemLink]. The mocked link answers at once, in the thread of the
@@ -375,6 +376,33 @@ class TandemPumpCommunicationManagerTest {
         assertThat(manager.operationMode).isEqualTo(OperationMode.ExternalListenerOperation)
         verify(createdLinks[0]).send(request)
         verify(communicationListener).onReceiveMessage(any())
+    }
+
+    /**
+     * The handshake ends in a thread of its own, and the queue can start at once. `connect` looks at the result only every
+     * 500 ms. A history read that has started by then must still get its answers.
+     */
+    @Test
+    fun `a command with a listener that starts before connect returns gets its answer`() {
+        val link = silentLink()
+        var other: Thread? = null
+        doAnswer {
+            other = thread {
+                Thread.sleep(50)
+                handshake()
+                manager.communicationListener = communicationListener
+                manager.sendCommandWithListener(TimeSinceResetRequest())
+            }
+        }.whenever(link).start()
+        nextLinks.add(link)
+
+        assertThat(manager.connect()).isTrue()
+        other?.join()
+        val answer = timeSinceReset()
+        manager.onMessage(answer)
+
+        assertThat(manager.operationMode).isEqualTo(OperationMode.ExternalListenerOperation)
+        verify(communicationListener).onReceiveMessage(answer)
     }
 
     @Test
