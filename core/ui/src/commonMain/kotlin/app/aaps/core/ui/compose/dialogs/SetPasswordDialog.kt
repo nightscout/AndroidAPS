@@ -11,13 +11,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -48,11 +46,6 @@ fun SetPasswordDialog(
     val password1 = remember { TextFieldState() }
     val password2 = remember { TextFieldState() }
     var mismatch by remember { mutableStateOf(false) }
-    val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
 
     fun confirm() {
         val password = password1.text.toString()
@@ -83,7 +76,7 @@ fun SetPasswordDialog(
                 PasswordTextField(
                     state = password1,
                     label = stringResource(if (pinInput) CoreUiStrings.protection_pin_hint else CoreUiStrings.protection_password_hint),
-                    modifier = Modifier.focusRequester(focusRequester),
+                    modifier = Modifier.focusRequester(rememberInitialFocusRequester()),
                     pinInput = pinInput,
                     imeAction = ImeAction.Next
                 )
