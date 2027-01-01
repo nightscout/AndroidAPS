@@ -85,9 +85,15 @@ class RunningModePickerActivity : MenuListActivity() {
         updateSubtitle()
     }
 
-    /** Shows the mode in use from the newest status: the one of the phone, or the stored one before the phone sent one. */
+    /**
+     * Shows the mode in use from the newest status: the one the phone sent while the picker is open, or the one in
+     * memory. That one is there for the first frame. Only with none in memory the store is read, and its answer
+     * comes a moment after the screen is drawn.
+     */
     private fun updateSubtitle() {
-        lifecycleScope.launch {
+        val known = statusFromPhone ?: complicationDataRepository.ownStatus
+        if (known != null) showStatus(known)
+        else lifecycleScope.launch {
             val stored = complicationDataRepository.complicationData.first().statusData
             showStatus(statusFromPhone ?: stored)
         }
