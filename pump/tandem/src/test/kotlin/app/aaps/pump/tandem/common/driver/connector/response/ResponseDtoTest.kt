@@ -3,19 +3,13 @@ package app.aaps.pump.tandem.common.driver.connector.response
 import com.google.common.truth.Truth.assertThat
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HomeScreenMirrorResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HomeScreenMirrorResponse.BasalStatusIcon
-import com.jwoglom.pumpx2.pump.messages.response.currentStatus.MalfunctionBitmaskStatusResponse
 import org.junit.jupiter.api.Test
-import java.math.BigInteger
 
 /** Tests of the logic in the response objects of the connector. */
 class ResponseDtoTest {
 
     private fun mirrorWithBasalIcon(icon: BasalStatusIcon) = HomeScreenMirrorDto().also {
         it.parse(HomeScreenMirrorResponse.buildCargo(0, 0, 0, 0, 0, icon.id(), 0, false, false))
-    }
-
-    private fun malfunction(bitmask: Long, matchesAlert: Boolean = false) = MalfunctionStatusDto(matchesAlert).also {
-        it.parse(MalfunctionBitmaskStatusResponse.buildCargo(BigInteger.valueOf(bitmask)))
     }
 
     @Test
@@ -31,26 +25,8 @@ class ResponseDtoTest {
     }
 
     @Test
-    fun `no malfunction bits give no malfunction and no text`() {
-        val status = malfunction(0L)
-        assertThat(status.hasMalfunction()).isFalse()
-        assertThat(status.errorString).isEmpty()
-    }
-
-    @Test
-    fun `a malfunction with no parse gives no malfunction`() {
-        assertThat(MalfunctionStatusDto().hasMalfunction()).isFalse()
-        assertThat(MalfunctionStatusDto().malfunctionMatchesActiveAlertOrAlarm).isFalse()
-    }
-
-    @Test
-    fun `malfunction bits give the codes and the names in the text`() {
-        // Bit 0 is SOFTWARE and bit 3 is SENSOR.
-        val status = malfunction(9L, matchesAlert = true)
-
-        assertThat(status.hasMalfunction()).isTrue()
-        assertThat(status.malfunctionMatchesActiveAlertOrAlarm).isTrue()
-        assertThat(status.errorString).startsWith("9-")
-        assertThat(status.errorString).endsWith("(SOFTWARE,SENSOR)")
+    fun `a malfunction has a code`() {
+        assertThat(MalfunctionStatusDto(null).hasMalfunction()).isFalse()
+        assertThat(MalfunctionStatusDto("12-0x2071").hasMalfunction()).isTrue()
     }
 }

@@ -50,6 +50,7 @@ import app.aaps.core.ui.R as Rco
 import app.aaps.pump.tandem.common.comm.ui.ResumeFailure
 import app.aaps.pump.tandem.common.comm.ui.ResumeProgress
 import app.aaps.pump.tandem.common.comm.ui.evaluateResume
+import app.aaps.pump.tandem.common.comm.ui.thatCanBeDismissed
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
 import app.aaps.pump.tandem.mobi.ui.util.AlertBanner
 import app.aaps.pump.tandem.mobi.ui.util.HeaderLineWithBackButton
@@ -139,7 +140,7 @@ fun StartStopInsulinScreen(
 
         // Observe notification bundle for alerts/alarms
         val notificationBundle = ds.notificationBundle.observeAsState()
-        val notifications: List<Any> = notificationBundle.value?.get()?.toList() ?: emptyList()
+        val notifications: List<Any> = notificationBundle.value?.thatCanBeDismissed() ?: emptyList()
 
         Column(
             modifier = Modifier

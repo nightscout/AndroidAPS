@@ -2,7 +2,9 @@ package app.aaps.pump.tandem.emulator
 
 import java.nio.ByteOrder
 import java.nio.ByteBuffer
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ActiveAamBitsResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateStatusResponse
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.ActiveAamBitsRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateStatusRequest
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -41,6 +43,7 @@ import com.jwoglom.pumpx2.pump.messages.request.currentStatus.ControlIQInfoV2Req
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.CurrentBatteryV2Request
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.CurrentBolusStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.GlobalMaxBolusSettingsRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HighestAamRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
@@ -76,6 +79,7 @@ import com.jwoglom.pumpx2.pump.messages.response.control.SetQuickBolusSettingsRe
 import com.jwoglom.pumpx2.pump.messages.response.control.SetTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SuspendPumpingResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ActiveAamBitsResponse.AamType
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlarmStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlertStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ApiVersionResponse
@@ -84,6 +88,7 @@ import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ControlIQInfoV2Re
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBatteryV2Response
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBolusStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.GlobalMaxBolusSettingsResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HighestAamResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HomeScreenMirrorResponse
@@ -214,7 +219,9 @@ class TandemPumpEmulator(
         is HomeScreenMirrorRequest       -> listOf(homeScreenMirror())
         is AlertStatusRequest            -> listOf(AlertStatusResponse(bits(state.alerts)))
         is AlarmStatusRequest            -> listOf(AlarmStatusResponse(bits(state.alarms)))
-        is MalfunctionStatusRequest      -> listOf(MalfunctionBitmaskStatusResponse(0, 0))
+        is MalfunctionStatusRequest      -> listOf(MalfunctionBitmaskStatusResponse(bits(setOfNotNull(state.malfunctionId))))
+        is ActiveAamBitsRequest          -> listOf(activeAamBits(request.cargo[0].toInt()))
+        is HighestAamRequest             -> listOf(highestAam())
         is InsulinStatusRequest          -> listOf(InsulinStatusResponse((state.reservoirMilliunits / 1000).toInt(), 0, LOW_INSULIN_UNITS))
         is CurrentBatteryV2Request       -> listOf(CurrentBatteryV2Response(state.batteryPercent, state.batteryPercent, 0, 0, 0, 0, 0))
         is TempRateRequest               -> listOf(tempRate(now))
@@ -772,6 +779,17 @@ class TandemPumpEmulator(
         true
     }
 
+    /**
+     * The pump has a malfunction with the code `id-fault` and gives no insulin any more. Tandem only. UNVERIFIED: a real one was
+     * not seen. The answers are those of the pumpX2 test, the reported event is the one pumpX2 names for it.
+     */
+    fun raiseMalfunction(id: Int, fault: Long) = atNow { now ->
+        state.malfunctionId = id
+        state.malfunctionFault = fault
+        state.bolus?.let { endBolus(it, now, STOPPED_BY_ALARM) }
+        events(QualifyingEvent.MALFUNCTION)
+    }
+
     private fun alert(id: Int) {
         state.alerts.add(id)
         record { pts, seq -> AlertActivatedHistoryLog(pts, seq, id.toLong()) }
@@ -884,6 +902,31 @@ class TandemPumpEmulator(
             0, state.soundQuickBolus, state.soundGeneral, state.soundReminder, state.soundAlert, state.soundAlarm, 0
         )
 
+    /** UNVERIFIED: that nothing waits for the user to confirm it (the first bitmask). */
+    private fun activeAamBits(typeId: Int): ActiveAamBitsResponse {
+        val active = when (val type = AamType.fromId(typeId)) {
+            AamType.ALERT       -> state.alerts
+            AamType.ALARM       -> state.alarms
+            AamType.MALFUNCTION -> setOfNotNull(state.malfunctionId)
+            else                -> emptySet<Int>().also { log("no active bits for $type") }
+        }
+        return ActiveAamBitsResponse(BigInteger.ZERO, bits(active), AamType.fromId(typeId))
+    }
+
+    /**
+     * The most important of what is active: a malfunction, then an alarm, then an alert. All zero when nothing is. UNVERIFIED: the
+     * fault of an alarm and an alert, and the last three bytes.
+     */
+    private fun highestAam(): HighestAamResponse {
+        val malfunction = state.malfunctionId
+        val other = state.alarms.firstOrNull() ?: state.alerts.firstOrNull()
+        return when {
+            malfunction != null -> HighestAamResponse(malfunction.toLong(), state.malfunctionFault, ByteArray(3))
+            other != null       -> HighestAamResponse(other.toLong(), FAULT_OF_ALARM, ByteArray(3))
+            else                -> HighestAamResponse(0, 0, ByteArray(3))
+        }
+    }
+
     private fun bits(ids: Set<Int>): BigInteger = ids.fold(BigInteger.ZERO) { acc, id -> acc.setBit(id) }
 
     /** The pump time, in seconds since 2008-01-01 (UTC), as the pump counts. */
@@ -921,7 +964,9 @@ class TandemPumpEmulator(
         is CurrentBatteryV2Request,
         is AlertStatusRequest,
         is AlarmStatusRequest,
-        is MalfunctionStatusRequest -> EmulatedCommand.STATUS
+        is MalfunctionStatusRequest,
+        is ActiveAamBitsRequest,
+        is HighestAamRequest        -> EmulatedCommand.STATUS
 
         else                        -> null
     }
@@ -982,6 +1027,9 @@ class TandemPumpEmulator(
         // Captured home screen icon ids (pumpX2 HomeScreenMirrorResponse).
         private const val HIDE_ICON = 200
         private const val CGM_ALERT_NO_ERROR = 255
+
+        /** Any fault but zero: the driver must see that the id is the one of an alarm or alert. */
+        private const val FAULT_OF_ALARM = 0x2001L
         private const val BASAL_ICON_BASAL = 0
         private const val BASAL_ICON_TEMP_RATE = 2
         private const val BASAL_ICON_ZERO_TEMP_RATE = 3

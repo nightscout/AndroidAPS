@@ -461,6 +461,16 @@ class TandemPumpCommunicationManagerTest {
         assertThat(refresh.refreshEvents).containsExactly(RefreshData.PUMP_ALARMS)
     }
 
+    /** A malfunction can stop the insulin as an alarm does, so the user must not wait for the next status read. */
+    @Test
+    fun `a malfunction event also asks for a read, an alert event does not`() {
+        manager.onQualifyingEvents(setOf(QualifyingEvent.MALFUNCTION))
+        assertThat((sentEvents()[1] as EventRefreshPumpData).refreshEvents).containsExactly(RefreshData.PUMP_ALARMS)
+
+        manager.onQualifyingEvents(setOf(QualifyingEvent.ALERT))
+        assertThat(sentEvents().filterIsInstance<EventRefreshPumpData>()).hasSize(1)
+    }
+
     // ----- errors -----
 
     @Test

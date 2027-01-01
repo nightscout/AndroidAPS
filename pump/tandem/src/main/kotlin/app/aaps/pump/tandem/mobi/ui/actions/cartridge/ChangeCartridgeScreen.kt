@@ -37,6 +37,7 @@ import app.aaps.core.ui.compose.pump.StepProgressIndicator
 import app.aaps.pump.tandem.common.defs.PumpRunningState
 import app.aaps.pump.tandem.R
 import app.aaps.pump.tandem.common.comm.ui.CoreCartridgeActionsModel
+import app.aaps.pump.tandem.common.comm.ui.thatCanBeDismissed
 import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
 
@@ -90,7 +91,7 @@ fun ChangeCartridgeScreen(
     val detectingCartridgeState = ds.detectingCartridgeState.observeAsState()
 
     val notificationBundle = ds.notificationBundle.observeAsState()
-    val notifications: List<Any> = notificationBundle.value?.get()?.toList() ?: emptyList()
+    val notifications: List<Any> = notificationBundle.value?.thatCanBeDismissed() ?: emptyList()
 
     var isInInsulinSelectionMode by remember { mutableStateOf(false) }
 

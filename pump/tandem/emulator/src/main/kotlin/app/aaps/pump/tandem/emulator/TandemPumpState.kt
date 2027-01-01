@@ -94,6 +94,10 @@ class TandemPumpState : Serializable {
     val alerts = LinkedHashSet<Int>()
     val alarms = LinkedHashSet<Int>()
 
+    /** The malfunction the pump has: its pumpX2 id (`MalfunctionType`) and its fault, the two parts of the code it shows. */
+    var malfunctionId: Int? = null
+    var malfunctionFault = 0L
+
     /** The history log: each record with its sequence number, as the pump keeps it. */
     val history = ArrayList<HistoryRecord>()
     var nextSequenceNum = 0L

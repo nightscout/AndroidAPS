@@ -195,7 +195,7 @@ class TandemPumpConnectionManager(
             GET_MALFUNCTIONS -> {
                 val malfunctionStatus = responseData.value as MalfunctionStatusDto
 
-                if (malfunctionStatus.hasMalfunction() && !malfunctionStatus.malfunctionMatchesActiveAlertOrAlarm) {
+                if (malfunctionStatus.hasMalfunction()) {
                     setNotificationSemaphore()
                 }
             }

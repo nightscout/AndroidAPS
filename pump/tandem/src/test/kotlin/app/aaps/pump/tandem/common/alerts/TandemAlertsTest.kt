@@ -11,6 +11,8 @@ import app.aaps.pump.tandem.common.keys.TandemStringNonPreferenceKey
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlarmStatusResponse.AlarmResponseType
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlertStatusResponse.AlertResponseType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
@@ -49,11 +51,20 @@ class TandemAlertsTest : TestBase() {
     private fun activeKeys(): List<String> = alerts.active.value.map { it.key }
     private fun text(id: Int, vararg args: Any?): TextRef = TextRef.AndroidRes(id, args.toList())
 
-    // ---- alarms of the pump -------------------------------------------------------------------------------------
+    private fun pumpAlarms(serial: Long, vararg alarms: AlarmResponseType) =
+        sut.pumpReports(serial, TandemPumpNotice.Report.ALARM, TandemPumpAlarm.notices(alarms.toSet()))
+
+    private fun pumpAlerts(serial: Long, vararg alerts: AlertResponseType) =
+        sut.pumpReports(serial, TandemPumpNotice.Report.ALERT, TandemPumpAlert.notices(alerts.toSet()))
+
+    private fun malfunction(serial: Long, code: String?) =
+        sut.pumpReports(serial, TandemPumpNotice.Report.MALFUNCTION, listOfNotNull(code?.let { TandemPumpNotice.malfunction(it) }))
+
+    // ---- what the pump reports ----------------------------------------------------------------------------------
 
     @Test
     fun `an alarm of the pump is a critical condition that says what to do`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
 
         val alert = alerts.raised.single()
         assertThat(alert.kind).isEqualTo(TandemAlertKind.OCCLUSION)
@@ -68,72 +79,123 @@ class TandemAlertsTest : TestBase() {
     /** The core rings a new occurrence (another time), and not the same one again. */
     @Test
     fun `an alarm that stays keeps its time at each read`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
         now += 5 * MINUTE
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
 
         assertThat(alerts.raised.map { it.raisedAt }).containsExactly(START, START)
     }
 
     @Test
     fun `an alarm that the pump does not report any more ends, the others stay`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION, TandemPumpAlarm.LOW_POWER))
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.LOW_POWER))
-        assertThat(activeKeys()).containsExactly("low_power")
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM, AlarmResponseType.BATTERY_SHUTDOWN_ALARM)
+        pumpAlarms(SERIAL, AlarmResponseType.BATTERY_SHUTDOWN_ALARM)
+        assertThat(activeKeys()).containsExactly("alarm.low_power")
 
-        sut.pumpAlarms(SERIAL, emptySet())
+        pumpAlarms(SERIAL)
         assertThat(activeKeys()).isEmpty()
         assertThat(stored).isEmpty()
     }
 
     @Test
     fun `an alarm that comes back is a new occurrence`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
-        sut.pumpAlarms(SERIAL, emptySet())
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
+        pumpAlarms(SERIAL)
         now += 5 * MINUTE
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
 
-        assertThat(active("occlusion")?.raisedAt).isEqualTo(START + 5 * MINUTE)
+        assertThat(active("alarm.occlusion")?.raisedAt).isEqualTo(START + 5 * MINUTE)
     }
 
     /** All are of the kind "cartridge". An empty one after a removed one is new, so it must ring. */
     @Test
     fun `each cartridge alarm is an occurrence of its own`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.NO_CARTRIDGE))
+        pumpAlarms(SERIAL, AlarmResponseType.CARTRIDGE_REMOVED_ALARM)
         now += 5 * MINUTE
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.EMPTY_CARTRIDGE))
+        pumpAlarms(SERIAL, AlarmResponseType.EMPTY_CARTRIDGE_ALARM)
 
-        assertThat(activeKeys()).containsExactly("empty_cartridge")
-        assertThat(active("empty_cartridge")?.kind).isEqualTo(TandemAlertKind.CARTRIDGE)
-        assertThat(active("empty_cartridge")?.raisedAt).isEqualTo(START + 5 * MINUTE)
+        assertThat(activeKeys()).containsExactly("alarm.empty_cartridge")
+        assertThat(active("alarm.empty_cartridge")?.kind).isEqualTo(TandemAlertKind.CARTRIDGE)
+        assertThat(active("alarm.empty_cartridge")?.raisedAt).isEqualTo(START + 5 * MINUTE)
     }
 
     @Test
     fun `after an app restart the alarm is the same occurrence`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
         restart()
         now += 5 * MINUTE
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
 
         assertThat(alerts.raised.single().raisedAt).isEqualTo(START)
     }
 
     @Test
     fun `the alarm of another pump is a new occurrence`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
         restart()
         now += 5 * MINUTE
-        sut.pumpAlarms(OTHER_SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(OTHER_SERIAL, AlarmResponseType.OCCLUSION_ALARM)
 
         assertThat(alerts.raised.single().raisedAt).isEqualTo(START + 5 * MINUTE)
     }
 
     @Test
     fun `times that cannot be read are not used`() {
-        stored = "$SERIAL|occlusion=abc,=5,low_power"
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        stored = "$SERIAL|alarm.occlusion=abc,=5,low_power"
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
 
         assertThat(alerts.raised.single().raisedAt).isEqualTo(START)
+    }
+
+    @Test
+    fun `little insulin is a warning that lasts until the pump drops it`() {
+        pumpAlerts(SERIAL, AlertResponseType.LOW_INSULIN_ALERT)
+
+        val alert = alerts.raised.single()
+        assertThat(alert.kind).isEqualTo(TandemAlertKind.LOW_INSULIN)
+        assertThat(alert.severity).isEqualTo(AlertSeverity.WARNING)
+        assertThat(alert.lifetime).isEqualTo(AlertLifetime.CONDITION)
+        assertThat(alert.text).isEqualTo(text(R.string.tandem_pump_alert_low_insulin))
+
+        pumpAlerts(SERIAL)
+        assertThat(activeKeys()).isEmpty()
+        assertThat(stored).isEmpty()
+    }
+
+    /** Each list is read by itself, and one may be read when another is not. */
+    @Test
+    fun `an empty list ends only what it has reported`() {
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
+        pumpAlerts(SERIAL, AlertResponseType.LOW_INSULIN_ALERT)
+        malfunction(SERIAL, "12-0x2071")
+
+        pumpAlerts(SERIAL)
+        assertThat(activeKeys()).containsExactly("alarm.occlusion", "malfunction.12-0x2071")
+        pumpAlarms(SERIAL)
+        assertThat(activeKeys()).containsExactly("malfunction.12-0x2071")
+        malfunction(SERIAL, null)
+        assertThat(activeKeys()).isEmpty()
+    }
+
+    @Test
+    fun `another malfunction takes the place of the one before and is a new occurrence`() {
+        malfunction(SERIAL, "12-0x2071")
+        now += 5 * MINUTE
+        malfunction(SERIAL, "9-0x2000")
+
+        assertThat(activeKeys()).containsExactly("malfunction.9-0x2000")
+        assertThat(active("malfunction.9-0x2000")?.severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(active("malfunction.9-0x2000")?.raisedAt).isEqualTo(START + 5 * MINUTE)
+    }
+
+    /** Also an alarm with a name that this app version does not know: its time must not stay in the settings. */
+    @Test
+    fun `an alarm that ended while the app was off leaves no time`() {
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM, AlarmResponseType.MOTOR_FAILURE_MODE_ALARM)
+        restart()
+        pumpAlarms(SERIAL)
+
+        assertThat(stored).isEmpty()
     }
 
     // ---- pairing code and pump clock ----------------------------------------------------------------------------
@@ -156,7 +218,7 @@ class TandemAlertsTest : TestBase() {
     @Test
     fun `no alarm of the pump does not end the pairing alert`() {
         sut.pairingNotValid(SERIAL)
-        sut.pumpAlarms(SERIAL, emptySet())
+        pumpAlarms(SERIAL)
 
         assertThat(activeKeys()).containsExactly("pairing")
     }
@@ -238,21 +300,32 @@ class TandemAlertsTest : TestBase() {
         assertThat(activeKeys()).containsExactly("site_reminder", "bolus_not_confirmed", "settings_changed")
     }
 
+    /** The pump still holds it, so only the pump ends it. */
+    @Test
+    fun `information that the pump holds does not end by itself`() {
+        pumpAlerts(SERIAL, AlertResponseType.MIN_BASAL_ALERT)
+        assertThat(alerts.raised.single().severity).isEqualTo(AlertSeverity.INFO)
+        now += TandemAlerts.INFO_SHOWN_MINUTES * MINUTE
+        sut.endOldInfo()
+
+        assertThat(activeKeys()).containsExactly("alert.low_basal")
+    }
+
     @Test
     fun `a stop ends all alerts and keeps the times`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
         sut.siteReminder()
         sut.resolveAll()
         assertThat(activeKeys()).isEmpty()
 
         now += 5 * MINUTE
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
-        assertThat(active("occlusion")?.raisedAt).isEqualTo(START)
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
+        assertThat(active("alarm.occlusion")?.raisedAt).isEqualTo(START)
     }
 
     @Test
     fun `a removed pump leaves no alert and no time`() {
-        sut.pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
+        pumpAlarms(SERIAL, AlarmResponseType.OCCLUSION_ALARM)
         sut.pairingNotValid(SERIAL)
         sut.pumpRemoved()
 

@@ -412,9 +412,11 @@ range, the max basal and max bolus write, and R15 to R18 (marked "done" below). 
 The driver tells the user everything through `Alerts` of the core, with its own kinds. No entry of the shared
 `NotificationId` is used any more. Code: `common/alerts/`.
 
-- `TandemAlertKind`: the 16 kinds, each with what it does to dosing. Never change an id: the user's choice is stored
+- `TandemAlertKind`: the 30 kinds, each with what it does to dosing. Never change an id: the user's choice is stored
   under it.
-- `TandemPumpAlarm`: the pump's own alarms that AAPS shows, and what each says.
+- `TandemPumpAlarm` and `TandemPumpAlert`: the pump's own alarms and alerts, and what each says. One that AAPS does not
+  know is shown with the pump's own name: an alarm rings, an alert gives one chime.
+- `TandemPumpNotice`: one thing that the pump reports now, also a malfunction with its code.
 - `TandemAlerts`: raises and ends them. Only this class talks to `Alerts`.
 
 What changed for the user:
@@ -427,14 +429,30 @@ What changed for the user:
 - A profile with more than 16 segments and a failed command give one chime. Before, they rang until answered. A profile
   that is not written also rings as the app's own "profile not set" alarm.
 - Information (settings changed, time set) ends by itself after 60 minutes.
+- Little insulin, a low battery and auto-off soon are warnings that the user cannot switch off. A cartridge change that is
+  not finished, a pump restart, a malfunction and the pump's own loop (Control-IQ, Basal-IQ) ring. While one of the
+  Actions screens is open the driver reads nothing, so a change that the user does in AAPS does not ring meanwhile.
+- Alerts about the pump's own CGM, a pairing that is done and a phone that was away are not shown
+  (`TandemPumpAlert.NOT_SHOWN`).
+
+How the pump is read: alarms, alerts and malfunctions, each time all three. Before, the read stopped at the first list that
+had something, so with an alarm active nobody saw the rest. A list that was not read ends no alert. An ALARM or MALFUNCTION
+event of the pump starts the read at once, an alert waits for the next status read (5 minutes).
+
+**A malfunction was never found before (fixed 2027-01-01).** The driver looked for `MalfunctionBitmaskStatusResponse` in
+the `NotificationBundle` of pumpX2, but since 1.9 the bundle gives a `HighestAamResponse` for a malfunction. So neither the
+lamp nor the notification screen showed one. Now `getMalfunctions` asks `HighestAamRequest` first. Only when that has an
+id, it also reads the alerts, the alarms and the malfunction bits, because the same id can be an alert, an alarm or a
+malfunction. The code (`12-0x2071`) is the one that the support of Tandem asks for. The cartridge screens and the
+start/stop screen leave a malfunction out of the list that the user must dismiss first: nobody can dismiss it.
 
 Open:
 
-- The pump's own alerts (low insulin, low power) and malfunctions are only the lamp on the Tandem screen. Rule A1 wants
-  them in `Alerts` too.
+- Not seen on a real pump: which alerts a Mobi really sends, and a malfunction. The emulator's answers for it are those of
+  the pumpX2 test (`UNVERIFIED` in the code).
 - There is no action for the pump (rule A5): `TandemCustomCommand.DISMISS_ALERT` was never tried with an alarm.
 - On a real pump: an alarm rings, it ends when the user clears it on the pump, and it does not ring again after an app
-  restart.
+  restart. The same for low insulin or a low battery, which are easy to reach.
 
 ### D2 exception: the management screens (2026-12-10)
 

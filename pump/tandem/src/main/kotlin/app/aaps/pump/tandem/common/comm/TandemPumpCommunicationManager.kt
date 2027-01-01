@@ -455,9 +455,9 @@ class TandemPumpCommunicationManager(
         // we store all qualifying events
         rxBus.send(EventHandleQualifyingEvent(events = events, dateTime = System.currentTimeMillis()))
 
-        // if we receive ALARM we handle it immediately, so that it can be displayed in AAPS. QE are still somewhat unreliable, so if
-        // this is not picked up by QE it will be determined on 5 minute status read (fallback)
-        if (events.contains(QualifyingEvent.ALARM)) {
+        // if we receive ALARM or MALFUNCTION we handle it immediately, so that it can be displayed in AAPS. QE are still somewhat
+        // unreliable, so if this is not picked up by QE it will be determined on 5 minute status read (fallback)
+        if (events.contains(QualifyingEvent.ALARM) || events.contains(QualifyingEvent.MALFUNCTION)) {
             rxBus.send(EventRefreshPumpData(refreshEvents = listOf(RefreshData.PUMP_ALARMS)))
         }
     }

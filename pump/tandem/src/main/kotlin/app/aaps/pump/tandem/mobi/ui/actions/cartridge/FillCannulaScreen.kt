@@ -53,6 +53,7 @@ import app.aaps.pump.tandem.R
 import app.aaps.core.ui.R as Rco
 import app.aaps.pump.tandem.common.comm.ui.CoreCartridgeActionsModelInterface
 import app.aaps.pump.tandem.common.comm.ui.CoreCartridgeActionsModelTest
+import app.aaps.pump.tandem.common.comm.ui.thatCanBeDismissed
 import app.aaps.pump.tandem.common.driver.LocalTandemDataStore
 import app.aaps.pump.tandem.mobi.ui.actions.setUpPreviewState
 
@@ -149,7 +150,7 @@ fun FillCannulaScreen(
     val fillCannulaState = ds.fillCannulaState.observeAsState()
 
     val notificationBundle = ds.notificationBundle.observeAsState()
-    val notifications: List<Any> = notificationBundle.value?.get()?.toList() ?: emptyList()
+    val notifications: List<Any> = notificationBundle.value?.thatCanBeDismissed() ?: emptyList()
 
     val isInActiveMode = fillCannulaState.value != null &&
         fillCannulaState.value?.state != FillCannulaStateStreamResponse.FillCannulaState.CANNULA_FILLED

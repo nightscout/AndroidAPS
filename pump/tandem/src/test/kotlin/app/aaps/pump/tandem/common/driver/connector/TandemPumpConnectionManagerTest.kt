@@ -25,7 +25,6 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlarmStatusResponse.AlarmResponseType
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlertStatusResponse.AlertResponseType
-import com.jwoglom.pumpx2.pump.messages.response.currentStatus.MalfunctionBitmaskStatusResponse
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -38,7 +37,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.math.BigInteger
 
 /**
  * Unit tests of [TandemPumpConnectionManager] with a mocked [TandemPumpConnector]. The pump status and the util are
@@ -239,10 +237,6 @@ class TandemPumpConnectionManagerTest : TestBaseWithProfile() {
         whenever(it.alerts).thenReturn(types.toSet())
     }
 
-    private fun malfunction(bitmask: Long, matchesAlert: Boolean) = MalfunctionStatusDto(matchesAlert).also {
-        it.parse(MalfunctionBitmaskStatusResponse.buildCargo(BigInteger.valueOf(bitmask)))
-    }
-
     @Test
     fun `pump info sets the serial number when it is not known`() {
         pumpStatus.serialNumber = 0L
@@ -328,14 +322,11 @@ class TandemPumpConnectionManagerTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `a malfunction sets the semaphore only when no alert or alarm shows it`() {
-        manager.postProcessCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS, answer(malfunction(0L, matchesAlert = false)))
+    fun `a malfunction sets the semaphore`() {
+        manager.postProcessCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS, answer(MalfunctionStatusDto(null)))
         assertThat(pumpStatus.semaphoreNotifications).isFalse()
 
-        manager.postProcessCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS, answer(malfunction(1L, matchesAlert = true)))
-        assertThat(pumpStatus.semaphoreNotifications).isFalse()
-
-        manager.postProcessCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS, answer(malfunction(1L, matchesAlert = false)))
+        manager.postProcessCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS, answer(MalfunctionStatusDto("12-0x2071")))
         assertThat(pumpStatus.semaphoreNotifications).isTrue()
     }
 

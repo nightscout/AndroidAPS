@@ -27,12 +27,28 @@ enum class TandemAlertKind(
     val effect: DosingEffect
 ) : AlertKind {
 
-    // Alarms of the pump, see [TandemPumpAlarm]
+    // What the pump reports, see [TandemPumpAlarm], [TandemPumpAlert] and [TandemPumpNotice.malfunction]
     OCCLUSION("occlusion", TextRef.AndroidRes(R.string.tandem_alert_occlusion), DosingEffect.NOW),
     CARTRIDGE("cartridge", TextRef.AndroidRes(R.string.tandem_alert_cartridge), DosingEffect.NOW),
     BATTERY("battery", CoreUiStrings.battery_label, DosingEffect.NOW),
     ENVIRONMENT("environment", TextRef.AndroidRes(R.string.tandem_alert_environment), DosingEffect.NOW),
     DELIVERY_OFF("delivery_off", TextRef.AndroidRes(R.string.tandem_alert_delivery_off), DosingEffect.NOW),
+    AUTO_OFF("auto_off", TextRef.AndroidRes(R.string.tandem_alert_auto_off), DosingEffect.NOW),
+    PUMP_RESTART("pump_restart", TextRef.AndroidRes(R.string.tandem_alert_pump_restart), DosingEffect.NOW),
+    CHANGE_NOT_FINISHED("change_not_finished", TextRef.AndroidRes(R.string.tandem_alert_change_not_finished), DosingEffect.NOW),
+    PUMP_LOOP("pump_loop", TextRef.AndroidRes(R.string.tandem_alert_pump_loop), DosingEffect.NOW),
+    MALFUNCTION("malfunction", TextRef.AndroidRes(R.string.notif_malfunction), DosingEffect.NOW),
+    /** An alarm that AAPS does not know. The pump gives alarms when it may not give insulin, so it rings. */
+    OTHER_ALARM("other_alarm", TextRef.AndroidRes(R.string.tandem_alert_other_alarm), DosingEffect.NOW),
+    LOW_INSULIN("low_insulin", TextRef.AndroidRes(R.string.tandem_alert_low_insulin), DosingEffect.SOON),
+    LOW_BATTERY("low_battery", TextRef.AndroidRes(R.string.tandem_alert_low_battery), DosingEffect.SOON),
+    AUTO_OFF_SOON("auto_off_soon", TextRef.AndroidRes(R.string.tandem_alert_auto_off_soon), DosingEffect.SOON),
+    MAX_BASAL("max_basal", TextRef.AndroidRes(R.string.tandem_alert_max_basal), DosingEffect.ACTION),
+    NOT_CHARGING("not_charging", TextRef.AndroidRes(R.string.tandem_alert_not_charging), DosingEffect.ACTION),
+    BOLUS_NOT_STARTED("bolus_not_started", TextRef.AndroidRes(R.string.tandem_alert_bolus_not_started), DosingEffect.ACTION),
+    /** An alert that AAPS does not know. */
+    OTHER_ALERT("other_alert", TextRef.AndroidRes(R.string.tandem_alert_other_alert), DosingEffect.ACTION),
+    LOW_BASAL("low_basal", TextRef.AndroidRes(R.string.tandem_alert_low_basal), DosingEffect.INFO),
 
     // Delivery that is not what the user asked for, or not known
     BOLUS_NOT_CONFIRMED("bolus_not_confirmed", TextRef.AndroidRes(R.string.tandem_alert_bolus_not_confirmed), DosingEffect.NOW),

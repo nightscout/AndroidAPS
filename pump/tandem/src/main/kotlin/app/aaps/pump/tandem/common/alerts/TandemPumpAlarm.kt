@@ -1,12 +1,13 @@
 package app.aaps.pump.tandem.common.alerts
 
 import androidx.annotation.StringRes
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.pump.tandem.R
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlarmStatusResponse.AlarmResponseType
 
 /**
- * The alarms of the pump that AAPS shows: the [kind] of its alert, what the user has to do, and the pump's own alarms
- * that mean it. Each is an occurrence of its own, so "empty cartridge" rings after "cartridge removed".
+ * The alarms of the pump that AAPS knows: the [kind] of its alert, what the user has to do, and the pump's own alarms
+ * that mean it. With an alarm the pump gives no insulin, or not as it should. See [TandemPumpAlert] for its alerts.
  */
 enum class TandemPumpAlarm(val kind: TandemAlertKind, @StringRes val textId: Int, private vararg val causes: AlarmResponseType) {
 
@@ -55,20 +56,35 @@ enum class TandemPumpAlarm(val kind: TandemAlertKind, @StringRes val textId: Int
         TandemAlertKind.DELIVERY_OFF, R.string.tandem_pump_alarm_delivery_off,
         AlarmResponseType.RESUME_PUMP_ALARM,
         AlarmResponseType.RESUME_PUMP_ALARM2
+    ),
+    AUTO_OFF(
+        TandemAlertKind.AUTO_OFF, R.string.tandem_pump_alarm_auto_off,
+        AlarmResponseType.AUTO_OFF_ALARM
+    ),
+    RESET(
+        TandemAlertKind.PUMP_RESTART, R.string.tandem_pump_alarm_reset,
+        AlarmResponseType.PUMP_RESET_ALARM,
+        AlarmResponseType.AUXCPU_SYSTEM_RESET_ALARM
     );
-
-    /** The key of its alert, and of its start time in the settings. */
-    val key: String get() = name.lowercase()
 
     companion object {
 
         /**
-         * What AAPS shows for the alarms the pump has now. Some alarms of the pump are not shown yet. An empty cartridge
-         * also stops the insulin, so "delivery is off" would say the same again.
+         * What AAPS shows for the [alarms] the pump has now. An empty cartridge also stops the insulin, so "delivery is off"
+         * would say the same again. An alarm that AAPS does not know rings too, with the pump's own name.
          */
-        fun of(alarms: Set<AlarmResponseType>): Set<TandemPumpAlarm> {
-            val shown = entries.filter { alarm -> alarm.causes.any { it in alarms } }.toSet()
-            return if (EMPTY_CARTRIDGE in shown) shown - DELIVERY_OFF else shown
+        fun notices(alarms: Set<AlarmResponseType>): List<TandemPumpNotice> {
+            val active = entries.filter { alarm -> alarm.causes.any { it in alarms } }
+            val known = (if (EMPTY_CARTRIDGE in active) active - DELIVERY_OFF else active)
+                .map { TandemPumpNotice(TandemPumpNotice.Report.ALARM, it.kind, it.name.lowercase(), TextRef.AndroidRes(it.textId)) }
+            val other = alarms.filter { cause -> entries.none { cause in it.causes } }
+                .map {
+                    TandemPumpNotice(
+                        TandemPumpNotice.Report.ALARM, TandemAlertKind.OTHER_ALARM, it.name.lowercase(),
+                        TextRef.AndroidRes(R.string.tandem_pump_alarm_other, listOf(it.name))
+                    )
+                }
+            return known + other
         }
     }
 }

@@ -65,6 +65,8 @@ import app.aaps.pump.common.driver.refresh.PumpDataRefreshCapable
 import app.aaps.pump.common.driver.refresh.PumpDataRefreshType
 import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.alerts.TandemPumpAlarm
+import app.aaps.pump.tandem.common.alerts.TandemPumpAlert
+import app.aaps.pump.tandem.common.alerts.TandemPumpNotice
 import app.aaps.pump.tandem.common.events.EventPumpForceDisconnect
 import app.aaps.pump.tandem.common.events.EventPumpConnectionParametersChanged
 import app.aaps.pump.tandem.common.driver.TandemPumpStatus
@@ -99,6 +101,7 @@ import app.aaps.pump.tandem.mobi.ui.overview.MobiComposeContent
 import com.jwoglom.pumpx2.pump.messages.models.InsulinUnit
 import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlertStatusResponse.AlertResponseType
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -745,7 +748,7 @@ class TandemMobiPumpPlugin(
     // Custom Events used By Mobi:
     //   - Custom_1 - (simple pump status after UI)
     //   - Custom_2 - Set QuickBolus settings on pump
-    //   - Custom_3 - Read Alarms
+    //   - Custom_3 - Read alarms, alerts and malfunctions
     private fun refreshAnyStatusThatNeedsToBeRefreshed(): Boolean {
         val statusRefresh = workWithStatusRefresh(
             PumpDataRefreshAction.GetData, null,
@@ -832,8 +835,8 @@ class TandemMobiPumpPlugin(
 
 
                     PumpDataRefreshType.Custom_3 -> {
-                        aapsLogger.info(LTag.PUMP, "Refresh_Custom_3 (read Alarms)")
-                        readNotificationsForSemaphoreAndAlarms()
+                        aapsLogger.info(LTag.PUMP, "Refresh_Custom_3 (read what the pump reports)")
+                        readPumpNotifications()
                     }
 
                     PumpDataRefreshType.RemainingInsulin -> {
@@ -941,7 +944,7 @@ class TandemMobiPumpPlugin(
         aapsLogger.info(LTag.PUMP, "Refresh_PumpStatus")
         pumpConnectionManager.getPumpStatus()
 
-        readNotificationsForSemaphoreAndAlarms()
+        readPumpNotifications()
 
         if (readHistory) {
             historyRetriever.downloadHistory()
@@ -949,50 +952,27 @@ class TandemMobiPumpPlugin(
     }
 
 
-    private fun readNotificationsForSemaphoreAndAlarms(alarmsOnly: Boolean=false) {
+    /**
+     * Reads what the pump reports and raises it ([TandemAlerts]). Also an empty list counts: then the ones that were active are over.
+     * A list that could not be read changes nothing. The lamp on the Tandem screen is set where the answers are handled
+     * (`TandemPumpConnectionManager.postProcessCustomCommand`).
+     */
+    private fun readPumpNotifications() {
+        for (command in listOf(TandemCustomCommand.GET_ALARMS, TandemCustomCommand.GET_ALERTS, TandemCustomCommand.GET_MALFUNCTIONS)) {
+            val response = pumpConnectionManager.executeCustomCommand(command)
+            if (!response.isSuccess) continue
 
-        val commandList = if (alarmsOnly)
-                              listOf(TandemCustomCommand.GET_ALARMS)
-                          else
-                             listOf(TandemCustomCommand.GET_ALARMS,
-                                    TandemCustomCommand.GET_ALERTS,
-                                    TandemCustomCommand.GET_MALFUNCTIONS)
-
-        var notificationFound = false
-
-        for (command in commandList) {
-            val customCommandResponse = pumpConnectionManager.executeCustomCommand(command)
-
-            if (customCommandResponse.isSuccess) {
-                when(val valueOfResponse = customCommandResponse.value) {
-                    is AlarmStatusDto -> {
-                        // Also with no alarm: then the ones that were active are over.
-                        tandemAlerts.pumpAlarms(pumpStatus.serialNumber, TandemPumpAlarm.of(valueOfResponse.alarms))
-                        if (valueOfResponse.alarms.isNotEmpty()) {
-                            notificationFound = true
-                            break
-                        }
-                    }
-                    is AlertStatusDto -> {
-                        if (valueOfResponse.alerts.isNotEmpty()) {
-                            notificationFound = true
-                            break
-                        }
-                    }
-                    is MalfunctionStatusDto -> {
-                        if (valueOfResponse.hasMalfunction() && !valueOfResponse.malfunctionMatchesActiveAlertOrAlarm) {
-                            notificationFound = true
-                            break
-                        }
-                    }
-                }
+            when (val value = response.value) {
+                is AlarmStatusDto       -> tandemAlerts.pumpReports(pumpStatus.serialNumber, TandemPumpNotice.Report.ALARM, TandemPumpAlarm.notices(value.alarms))
+                is AlertStatusDto       -> tandemAlerts.pumpReports(pumpStatus.serialNumber, TandemPumpNotice.Report.ALERT, TandemPumpAlert.notices(notConfirmedByAaps(value.alerts)))
+                is MalfunctionStatusDto -> tandemAlerts.pumpReports(pumpStatus.serialNumber, TandemPumpNotice.Report.MALFUNCTION, listOfNotNull(value.code?.let { TandemPumpNotice.malfunction(it) }))
             }
         }
-
-        if (notificationFound && alarmsOnly && !pumpStatus.semaphoreNotifications) {
-            pumpStatus.semaphoreNotifications = true
-        }
     }
+
+    /** Without the alert that AAPS has just confirmed on the pump, when the user wants that. */
+    private fun notConfirmedByAaps(alerts: Set<AlertResponseType>): Set<AlertResponseType> =
+        if (preferences.get(TandemBooleanPreferenceKey.AutoConfirmLowBasalDelivery)) alerts - AlertResponseType.MIN_BASAL_ALERT2 else alerts
 
 
     private fun initializePump(realInit: Boolean): Boolean {

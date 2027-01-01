@@ -12,6 +12,7 @@ import app.aaps.core.interfaces.pump.PumpSync
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.LastBolusStatusV2Request
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.CurrentBolusStatusRequest
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.di.testGraphs
 import app.aaps.e2e.scenario.AbstractPumpScenarioTest
@@ -22,6 +23,7 @@ import app.aaps.pump.tandem.common.data.defs.RefreshData
 import app.aaps.pump.tandem.di.TandemAccessors
 import app.aaps.pump.tandem.mobi.ui.TandemUiController
 import com.jwoglom.pumpx2.pump.messages.request.control.StopTempRateRequest
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlertStatusResponse
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import app.aaps.pump.tandem.common.keys.TandemIntPreferenceKey
@@ -142,6 +144,47 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
         assertWithMessage("the pump gave the whole bolus").that(scenario.control.state().boluses).containsExactly(STOPPED_BOLUS)
         scenario.checkBolusRecords(PumpScenario.BOLUS_TIMEOUT)
         scenario.checkUrgentAlarmSince(since)
+    }
+
+    /** Little insulin and a low battery are alerts of their own kinds. Each ends when the pump does not report it any more. */
+    @Test
+    fun lowInsulinAndLowBatteryAreAlertsUntilThePumpDropsThem() {
+        scenario.bringUp()
+        scenario.pair()
+        assertWithMessage("little insulin").that(scenario.control.raise(EmulatedAlarm.LOW_RESERVOIR)).isTrue()
+        assertWithMessage("low battery").that(scenario.control.raise(EmulatedAlarm.LOW_BATTERY)).isTrue()
+        readWholePump()
+        scenario.checkAlarm(TandemAlertKind.LOW_INSULIN)
+        scenario.checkAlarm(TandemAlertKind.LOW_BATTERY)
+        scenario.checkNoAlarm(TandemAlertKind.MALFUNCTION)
+
+        val pumpState = TandemPumpUnderTest().pumpState
+        pumpState.alerts.remove(AlertStatusResponse.AlertResponseType.LOW_INSULIN_ALERT.id)
+        readWholePump()
+        scenario.checkAlarmEnded(TandemAlertKind.LOW_INSULIN)
+        scenario.checkAlarm(TandemAlertKind.LOW_BATTERY)
+    }
+
+    /**
+     * A malfunction can stop the insulin, and the user must call the support with its code. The pump reports it while AAPS holds
+     * the link, and AAPS must ring without waiting for the next status read. The driver once never found one.
+     */
+    @Test
+    fun aMalfunctionRingsAtOnce() {
+        scenario.bringUp()
+        scenario.pair()
+        val raisedAt = System.currentTimeMillis()
+        TandemPumpUnderTest().emulator.raiseMalfunction(MALFUNCTION_ID, MALFUNCTION_FAULT)
+        scenario.checkAlarm(TandemAlertKind.MALFUNCTION)
+        scenario.checkAlertSince(raisedAt)
+        // The alarm screen or its notification would stay into the next test.
+        testGraphs.uiInteraction.stopAlarm("scenario end")
+    }
+
+    /** As the overview Refresh: a full read, with what the pump reports. */
+    private fun readWholePump() {
+        (testGraphs.rootGraph as TandemAccessors).tandemMobiPumpPlugin.resetStatusState()
+        assertWithMessage("status read").that(scenario.readStatus().success).isTrue()
     }
 
     /**
@@ -408,6 +451,10 @@ class TandemScenarioTest : AbstractPumpScenarioTest() {
     }
 
     private companion object {
+
+        /** The malfunction of the test in pumpX2: the pump shows 12-0x2071. */
+        const val MALFUNCTION_ID = 12
+        const val MALFUNCTION_FAULT = 0x2071L
 
         /** The id that comes again: AAPS has it from the round before. */
         const val REPEATED_ID = 1L

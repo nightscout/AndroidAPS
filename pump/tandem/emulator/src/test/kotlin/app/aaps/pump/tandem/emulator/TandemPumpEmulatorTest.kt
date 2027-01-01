@@ -1,12 +1,17 @@
 package app.aaps.pump.tandem.emulator
 
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.TempRateStatusResponse
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.ActiveAamBitsRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlarmStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlertStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.TempRateStatusRequest
+import app.aaps.core.interfaces.pump.emulator.EmulatedAlarm
 import app.aaps.core.interfaces.pump.emulator.EmulatedCommand
 import app.aaps.core.interfaces.pump.emulator.EmulatorSpeed
 import com.google.common.truth.Truth.assertThat
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.helpers.Dates
+import com.jwoglom.pumpx2.pump.messages.models.NotificationBundle
 import com.jwoglom.pumpx2.pump.messages.request.control.BolusPermissionRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.CancelBolusRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.CreateIDPRequest
@@ -21,6 +26,7 @@ import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.StopTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.request.control.SuspendPumpingRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.CurrentBolusStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HighestAamRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HistoryLogStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
@@ -41,7 +47,9 @@ import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSegmentResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetIDPSettingsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetPumpSoundsResponse
 import com.jwoglom.pumpx2.pump.messages.response.control.SetTempRateResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ActiveAamBitsResponse.AamType
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CurrentBolusStatusResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HighestAamResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HistoryLogStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.IDPSegmentResponse
@@ -351,6 +359,28 @@ class TandemPumpEmulatorTest {
         assertThat(during).isNotNull()
         while (emulator.snapshot(linkUp = true).bolusRunning && System.currentTimeMillis() < until) Thread.sleep(100)
         assertThat(emulator.snapshot(linkUp = true).reservoir).isWithin(0.0001).of(before - 2.0)
+    }
+
+    @Test
+    fun `a pump with nothing active says so`() {
+        val highest = ask<HighestAamResponse>(HighestAamRequest())
+        assertThat(highest.aamId).isEqualTo(0)
+        assertThat(highest.hasMalfunction()).isFalse()
+    }
+
+    @Test
+    fun `a malfunction is found by pumpX2, an alert is not taken for one`() {
+        fun active() = NotificationBundle().add(emulator.handle(HighestAamRequest()).messages.single())
+            .add(emulator.handle(AlertStatusRequest()).messages.single())
+            .add(emulator.handle(AlarmStatusRequest()).messages.single())
+            .add(emulator.handle(ActiveAamBitsRequest(byteArrayOf(AamType.MALFUNCTION.id().toByte()))).messages.single())
+            .get().filterIsInstance<HighestAamResponse>().map { it.errorString }
+
+        assertThat(emulator.raise(EmulatedAlarm.LOW_BATTERY)).isTrue()
+        assertThat(active()).isEmpty()
+
+        emulator.raiseMalfunction(12, 0x2071)
+        assertThat(active()).containsExactly("12-0x2071")
     }
 
     @Test

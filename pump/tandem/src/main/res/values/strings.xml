@@ -319,6 +319,21 @@
     <string name="tandem_pump_alarm_empty_cartridge">Empty Cartridge, no insulin delivery.</string>
     <string name="tandem_pump_alarm_low_power">Battery level critically low. Charge pump immediately</string>
     <string name="tandem_pump_alarm_delivery_off">Insulin delivery is off. Restart delivery soon</string>
+    <string name="tandem_pump_alarm_auto_off">Nobody used the pump for the auto-off time. It stops the insulin now or soon. Check that it gives insulin.</string>
+    <string name="tandem_pump_alarm_reset">The pump was reset. Check that it gives insulin.</string>
+    <string name="tandem_pump_alarm_other" comment="%1$s=name of the alarm in the pump, in English. Example: MOTOR_FAILURE_MODE_ALARM">The pump has an alarm: %1$s. It may give no insulin. Open the notifications on the Tandem screen.</string>
+    <string name="tandem_pump_malfunction" comment="%1$s=code of the malfunction. Example: 12-0x2071">The pump has a malfunction, code %1$s, and may give no insulin. Use your backup insulin and call the support of Tandem with this code.</string>
+    <string name="tandem_pump_alert_low_insulin">Little insulin is left in the cartridge. Change the cartridge soon.</string>
+    <string name="tandem_pump_alert_low_battery">The battery of the pump is low. Charge the pump soon.</string>
+    <string name="tandem_pump_alert_auto_off">Nobody used the pump for a long time. It will stop the insulin soon unless you use it.</string>
+    <string name="tandem_pump_alert_restart">The pump restarts. Check that it gives insulin afterwards.</string>
+    <string name="tandem_pump_alert_change_not_finished">A cartridge change, or the fill of the tubing or cannula, was started but not finished. The pump may give no insulin until it is finished.</string>
+    <string name="tandem_pump_alert_pump_loop">Control-IQ or Basal-IQ lowered the basal. AAPS does not know by how much. Turn it off on the pump.</string>
+    <string name="tandem_pump_alert_max_basal">The pump reached its basal limit and does not give more.</string>
+    <string name="tandem_pump_alert_not_charging">The pump has power but does not charge. Try another cable or charger.</string>
+    <string name="tandem_pump_alert_bolus_not_started">A bolus or temp basal was prepared on the pump but not started.</string>
+    <string name="tandem_pump_alert_low_basal">The pump gives very little basal. This is normal when AAPS lowers the basal.</string>
+    <string name="tandem_pump_alert_other" comment="%1$s=name of the alert in the pump, in English. Example: DATA_ERROR_ALERT">The pump reports: %1$s. Open the notifications on the Tandem screen.</string>
     <string name="tandem_pump_alarm_environment_issue">Environmental issue: Temp/Altitude/Air pressure out of range. Insulin might not be delivered correctly</string>
 
     <string name="common_on">On</string>
@@ -410,6 +425,19 @@
     <string name="tandem_alert_cartridge">Cartridge</string>
     <string name="tandem_alert_environment">Temperature or air pressure</string>
     <string name="tandem_alert_delivery_off">Insulin delivery is off</string>
+    <string name="tandem_alert_auto_off" comment="Title of an alarm: the pump stops the insulin because nobody used it for a set time">Auto-off</string>
+    <string name="tandem_alert_pump_restart">Pump restart</string>
+    <string name="tandem_alert_change_not_finished">Cartridge change not finished</string>
+    <string name="tandem_alert_pump_loop">Pump changed the basal by itself</string>
+    <string name="tandem_alert_other_alarm">Other pump alarm</string>
+    <string name="tandem_alert_low_insulin">Low insulin</string>
+    <string name="tandem_alert_low_battery">Low battery</string>
+    <string name="tandem_alert_auto_off_soon" comment="Title of an alert: the pump will stop the insulin soon because nobody used it for a set time">Auto-off soon</string>
+    <string name="tandem_alert_max_basal">Highest basal reached</string>
+    <string name="tandem_alert_not_charging">Pump is not charging</string>
+    <string name="tandem_alert_bolus_not_started">Bolus or temp basal not started</string>
+    <string name="tandem_alert_other_alert">Other pump alert</string>
+    <string name="tandem_alert_low_basal">Low basal</string>
     <string name="tandem_alert_bolus_not_confirmed">Bolus not confirmed</string>
     <string name="tandem_alert_bolus_not_stopped">Bolus not stopped</string>
     <string name="tandem_alert_temp_basal_may_run">Temp basal may still run</string>

@@ -32,6 +32,8 @@ import app.aaps.pump.tandem.common.util.plusSeconds
 import app.aaps.pump.tandem.TandemMobiPumpModel
 import app.aaps.pump.tandem.common.alerts.TandemAlerts
 import app.aaps.pump.tandem.common.alerts.TandemPumpAlarm
+import app.aaps.pump.tandem.common.alerts.TandemPumpAlert
+import app.aaps.pump.tandem.common.alerts.TandemPumpNotice
 import app.aaps.pump.tandem.common.comm.history.HistoryRetriever
 import app.aaps.pump.tandem.common.comm.qe.QualifyingEventHandler
 import app.aaps.pump.tandem.common.data.PumpConfigurationDto
@@ -50,6 +52,7 @@ import app.aaps.pump.tandem.common.events.EventDatabaseAddQEData
 import app.aaps.pump.tandem.common.events.EventHandleQualifyingEvent
 import app.aaps.pump.tandem.common.events.EventRefreshPumpData
 import app.aaps.pump.tandem.common.events.EventTBRCancelled
+import app.aaps.pump.tandem.common.keys.TandemBooleanPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemIntPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemLongNonPreferenceKey
 import app.aaps.pump.tandem.common.keys.TandemStringNonPreferenceKey
@@ -64,7 +67,6 @@ import com.jwoglom.pumpx2.pump.messages.request.control.SetTempRateRequest
 import com.jwoglom.pumpx2.pump.messages.response.control.StopTempRateResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlarmStatusResponse.AlarmResponseType
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlertStatusResponse.AlertResponseType
-import com.jwoglom.pumpx2.pump.messages.response.currentStatus.MalfunctionBitmaskStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.PumpGlobalsResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +91,6 @@ import org.mockito.kotlin.timeout
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import java.math.BigInteger
 
 /**
  * More unit tests of the Tandem Mobi driver: the parts that `TandemMobiPumpPluginTest` does not reach. These are the
@@ -265,10 +266,6 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
         val dto = mock(AlertStatusDto::class.java)
         whenever(dto.alerts).thenReturn(types.toMutableSet())
         return dto
-    }
-
-    private fun malfunction(bitmask: Long, matchesAlert: Boolean = false) = MalfunctionStatusDto(matchesAlert).also {
-        it.parse(MalfunctionBitmaskStatusResponse.buildCargo(BigInteger.valueOf(bitmask)))
     }
 
     private fun settings(controlIq: Boolean = false, globals: PumpGlobalsResponse = PumpGlobalsResponse()) = mutableMapOf<PumpConfigurationTypeInterface, Any>(
@@ -840,66 +837,66 @@ class TandemMobiPumpPluginMoreTest : TestBaseWithProfile() {
 
     // ----- alarms, alerts and malfunctions in the full read -----
 
-    @Test
-    fun `alarms are raised and stop the reading of the rest`() {
-        val dto = alarms(AlarmResponseType.OCCLUSION_ALARM)
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALARMS)).thenReturn(customAnswer(dto))
-
-        firstStatusRead()
-
-        verify(tandemAlerts).pumpAlarms(SERIAL, setOf(TandemPumpAlarm.OCCLUSION))
-        verify(connection, never()).executeCustomCommand(TandemCustomCommand.GET_ALERTS)
+    private fun pumpAnswers(alarms: AlarmStatusDto?, alerts: AlertStatusDto?, malfunction: MalfunctionStatusDto?) {
+        // The answers are built first: a mock made inside whenever() breaks the stubbing.
+        val answers = mapOf(
+            TandemCustomCommand.GET_ALARMS to alarms?.let { customAnswer(it) },
+            TandemCustomCommand.GET_ALERTS to alerts?.let { customAnswer(it) },
+            TandemCustomCommand.GET_MALFUNCTIONS to malfunction?.let { customAnswer(it) }
+        )
+        answers.forEach { (command, answer) -> if (answer != null) whenever(connection.executeCustomCommand(command)).thenReturn(answer) }
     }
 
     @Test
-    fun `no alarms read the alerts, and an alert stops the reading of the rest`() {
-        val noAlarms = customAnswer(alarms())
-        val lowInsulin = customAnswer(alerts(AlertResponseType.LOW_INSULIN_ALERT))
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALARMS)).thenReturn(noAlarms)
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALERTS)).thenReturn(lowInsulin)
+    fun `alarms, alerts and a malfunction are each raised`() {
+        pumpAnswers(alarms(AlarmResponseType.OCCLUSION_ALARM), alerts(AlertResponseType.LOW_INSULIN_ALERT), MalfunctionStatusDto("12-0x2071"))
 
         firstStatusRead()
 
-        verify(connection).executeCustomCommand(TandemCustomCommand.GET_ALERTS)
-        verify(connection, never()).executeCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS)
-        // No alarm is active, so the ones that were are over.
-        verify(tandemAlerts).pumpAlarms(SERIAL, emptySet())
+        verify(tandemAlerts).pumpReports(SERIAL, TandemPumpNotice.Report.ALARM, TandemPumpAlarm.notices(setOf(AlarmResponseType.OCCLUSION_ALARM)))
+        verify(tandemAlerts).pumpReports(SERIAL, TandemPumpNotice.Report.ALERT, TandemPumpAlert.notices(setOf(AlertResponseType.LOW_INSULIN_ALERT)))
+        verify(tandemAlerts).pumpReports(SERIAL, TandemPumpNotice.Report.MALFUNCTION, listOf(TandemPumpNotice.malfunction("12-0x2071")))
     }
 
-    /** Not read is not "no alarm": an alarm of the pump must not end because one answer was lost. */
+    /** The ones that were active are over then. */
     @Test
-    fun `alarms that could not be read change no alert`() {
+    fun `empty lists are reported too`() {
+        pumpAnswers(alarms(), alerts(), MalfunctionStatusDto(null))
+
         firstStatusRead()
 
-        verify(connection).executeCustomCommand(TandemCustomCommand.GET_ALARMS)
-        verify(tandemAlerts, never()).pumpAlarms(any(), any())
+        TandemPumpNotice.Report.entries.forEach { verify(tandemAlerts).pumpReports(SERIAL, it, emptyList()) }
     }
 
+    /** Not read is not "nothing active": an alarm of the pump must not end because one answer was lost. */
     @Test
-    fun `no alarms and no alerts read the malfunctions`() {
-        val noAlarms = customAnswer(alarms())
-        val noAlerts = customAnswer(alerts())
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALARMS)).thenReturn(noAlarms)
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALERTS)).thenReturn(noAlerts)
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS)).thenReturn(customAnswer(malfunction(1L)))
-
+    fun `lists that could not be read change no alert`() {
         firstStatusRead()
 
-        verify(connection).executeCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS)
+        listOf(TandemCustomCommand.GET_ALARMS, TandemCustomCommand.GET_ALERTS, TandemCustomCommand.GET_MALFUNCTIONS)
+            .forEach { verify(connection).executeCustomCommand(it) }
+        verify(tandemAlerts, never()).pumpReports(any(), any(), any())
     }
 
     @Test
-    fun `a malfunction that an alert already shows is read too`() {
-        val noAlarms = customAnswer(alarms())
-        val noAlerts = customAnswer(alerts())
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALARMS)).thenReturn(noAlarms)
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_ALERTS)).thenReturn(noAlerts)
-        whenever(connection.executeCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS)).thenReturn(customAnswer(malfunction(1L, matchesAlert = true)))
+    fun `alarms that could not be read do not stop the reading of the rest`() {
+        pumpAnswers(null, alerts(AlertResponseType.LOW_POWER_ALERT), null)
 
         firstStatusRead()
 
-        verify(connection).executeCustomCommand(TandemCustomCommand.GET_MALFUNCTIONS)
-        assertThat(plugin.isInitialized()).isTrue()
+        verify(tandemAlerts).pumpReports(SERIAL, TandemPumpNotice.Report.ALERT, TandemPumpAlert.notices(setOf(AlertResponseType.LOW_POWER_ALERT)))
+        verify(tandemAlerts, never()).pumpReports(any(), eq(TandemPumpNotice.Report.ALARM), any())
+    }
+
+    /** AAPS confirms this alert on the pump at the same read, so a card would say what is over already. */
+    @Test
+    fun `a low basal alert that AAPS confirms by itself is not raised`() {
+        whenever(preferences.get(TandemBooleanPreferenceKey.AutoConfirmLowBasalDelivery)).thenReturn(true)
+        pumpAnswers(null, alerts(AlertResponseType.MIN_BASAL_ALERT2, AlertResponseType.LOW_INSULIN_ALERT), null)
+
+        firstStatusRead()
+
+        verify(tandemAlerts).pumpReports(SERIAL, TandemPumpNotice.Report.ALERT, TandemPumpAlert.notices(setOf(AlertResponseType.LOW_INSULIN_ALERT)))
     }
 
     // ----- settings that the driver writes -----

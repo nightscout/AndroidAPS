@@ -49,20 +49,22 @@ import app.aaps.pump.tandem.mobi.ui.util.intervalOf
 
 import com.jwoglom.pumpx2.pump.messages.Message
 import com.jwoglom.pumpx2.pump.messages.request.control.DismissNotificationRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.ActiveAamBitsRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlarmStatusRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.AlertStatusRequest
+import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HighestAamRequest
 
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.HomeScreenMirrorRequest
 import com.jwoglom.pumpx2.pump.messages.request.currentStatus.MalfunctionStatusRequest
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ActiveAamBitsResponse.AamType
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlarmStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.AlertStatusResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.CGMAlertStatusResponse
-import com.jwoglom.pumpx2.pump.messages.response.currentStatus.MalfunctionBitmaskStatusResponse
+import com.jwoglom.pumpx2.pump.messages.response.currentStatus.HighestAamResponse
 import com.jwoglom.pumpx2.pump.messages.response.currentStatus.ReminderStatusResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 @Composable
 fun Notifications(
@@ -161,8 +163,7 @@ fun Notifications(
                                             is ReminderStatusResponse.ReminderType -> resourceHelper.gs(R.string.notif_reminder) + ": ${it.name}"
                                             is AlarmStatusResponse.AlarmResponseType -> resourceHelper.gs(R.string.notif_alarm) + ": ${it.name}"
                                             is CGMAlertStatusResponse.CGMAlert -> resourceHelper.gs(R.string.notif_cgm_alert) + ": ${it.name}"
-                                            is MalfunctionBitmaskStatusResponse -> resourceHelper.gs(R.string.notif_malfunction_big) +
-                                                ": " + String.format(Locale.ROOT, "%d-%#x", it.codeA, it.codeB)
+                                            is HighestAamResponse -> resourceHelper.gs(R.string.notif_malfunction_big) + ": ${it.errorString}"
                                             else -> "$it"
                                         }
                                     )
@@ -175,7 +176,7 @@ fun Notifications(
                                         is AlarmStatusResponse.AlarmResponseType -> Text(
                                             it.description ?: ""
                                         )
-                                        is MalfunctionBitmaskStatusResponse -> Text(resourceHelper.gs(R.string.notif_cant_be_cleared))
+                                        is HighestAamResponse -> Text(resourceHelper.gs(R.string.notif_cant_be_cleared))
                                         else -> {}
                                     }
                                 },
@@ -201,7 +202,7 @@ fun Notifications(
                                             contentDescription = resourceHelper.gs(R.string.notif_cgm_alert)
                                         )
 
-                                        is MalfunctionBitmaskStatusResponse -> Icon(
+                                        is HighestAamResponse -> Icon(
                                             Icons.Filled.Warning,
                                             contentDescription = resourceHelper.gs(R.string.notif_malfunction)
                                         )
@@ -277,6 +278,9 @@ val notificationsCommands = listOf(
     AlertStatusRequest(),
     AlarmStatusRequest(),
     MalfunctionStatusRequest(),
+    // pumpX2 finds a malfunction with these two
+    ActiveAamBitsRequest(byteArrayOf(AamType.MALFUNCTION.id().toByte())),
+    HighestAamRequest(),
     )
 
 

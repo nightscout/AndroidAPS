@@ -21,8 +21,8 @@ import dev.zacsweers.metro.SingleIn
 /**
  * How the Tandem driver tells the user about its pump, through [Alerts] (`_docs/PUMP_DESIGN.md`, sections 2 and 4).
  *
- * - What lasts is an [AlertLifetime.CONDITION], and the driver ends it: the pump's own alarms ([pumpAlarms]), a pairing code
- *   that is not valid any more ([pairingNotValid]) and a pump clock that is wrong ([timeDifference]).
+ * - What lasts is an [AlertLifetime.CONDITION], and the driver ends it: what the pump itself reports ([pumpReports]), a pairing
+ *   code that is not valid any more ([pairingNotValid]) and a pump clock that is wrong ([timeDifference]).
  * - What happened once is an [AlertLifetime.EVENT]: the user's answer ends it. One for information only also ends by itself
  *   ([endOldInfo]).
  *
@@ -40,11 +40,16 @@ class TandemAlerts(
 
     private val lock = AapsLock()
 
-    /** The pump [serial] has [active] alarms now: raises them and ends the ones that are over. */
-    fun pumpAlarms(serial: Long, active: Set<TandemPumpAlarm>) = lock.withLock {
-        TandemPumpAlarm.entries.forEach { alarm ->
-            if (alarm in active) begin(serial, alarm.kind, alarm.key, TextRef.AndroidRes(alarm.textId)) else end(alarm.key)
-        }
+    /**
+     * The pump [serial] has [notices] in its list [report] now: raises them and ends the ones of that list that are over. Call it
+     * only when the list was read: a list that is not known ends nothing.
+     */
+    fun pumpReports(serial: Long, report: TandemPumpNotice.Report, notices: List<TandemPumpNotice>) = lock.withLock {
+        val now = notices.map { it.key }
+        (activeKeys() + storedRaisedAt(serial).keys)
+            .filter { it.startsWith(report.keyPrefix) && it !in now }
+            .forEach { end(it) }
+        notices.forEach { begin(serial, it.kind, it.key, it.text) }
     }
 
     /** The pump [serial] refused the pairing code, so AAPS cannot reach it. It lasts until [pairingDone] or [pumpRemoved]. */
@@ -88,11 +93,11 @@ class TandemAlerts(
     fun settingsNotChanged(settings: String) =
         event(TandemAlertKind.SETTINGS_NOT_CHANGED, text(R.string.tandem_notification_pump_settings_failed_to_change, settings))
 
-    /** Ends what is for information only and was shown for [INFO_SHOWN_MINUTES]. */
+    /** Ends what happened once, is for information only and was shown for [INFO_SHOWN_MINUTES]. */
     fun endOldInfo() {
         val shownSince = dateUtil.now() - T.mins(INFO_SHOWN_MINUTES).msecs()
         alerts.active.value
-            .filter { it.source == TandemAlertKind.SOURCE && it.severity == AlertSeverity.INFO && it.raisedAt <= shownSince }
+            .filter { it.source == TandemAlertKind.SOURCE && it.severity == AlertSeverity.INFO && it.lifetime == AlertLifetime.EVENT && it.raisedAt <= shownSince }
             .forEach { alerts.resolve(it.source, it.key) }
     }
 
@@ -111,7 +116,9 @@ class TandemAlerts(
 
     private fun condition(serial: Long, kind: TandemAlertKind, text: TextRef) = lock.withLock { begin(serial, kind, kind.key, text) }
 
-    private fun isActive(key: String): Boolean = alerts.active.value.any { it.source == TandemAlertKind.SOURCE && it.key == key }
+    private fun activeKeys(): Set<String> = alerts.active.value.filter { it.source == TandemAlertKind.SOURCE }.map { it.key }.toSet()
+
+    private fun isActive(key: String): Boolean = key in activeKeys()
 
     // Caller holds the lock.
     private fun begin(serial: Long, kind: TandemAlertKind, key: String, text: TextRef) {
