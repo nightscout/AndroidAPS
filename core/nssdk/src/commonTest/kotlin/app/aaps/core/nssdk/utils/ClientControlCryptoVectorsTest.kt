@@ -5,6 +5,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 /**
  * Golden vectors for the client-control crypto.
@@ -69,7 +70,7 @@ class ClientControlCryptoVectorsTest {
      * The signature over a canonical envelope string. Every command and every ack rides on this.
      */
     @Test
-    fun `hmac vector - canonical command string`() {
+    fun `hmac vector - canonical command string`() = runTest {
         val canonical = "clientId=abc|counter=5|type=SceneStop|timestamp=1785992179555"
 
         val signature = ClientControlCrypto.sign(secret, canonical)
@@ -79,19 +80,19 @@ class ClientControlCryptoVectorsTest {
 
     /** An empty payload, to pin the degenerate case as well. */
     @Test
-    fun `hmac vector - empty string`() {
+    fun `hmac vector - empty string`() = runTest {
         assertEquals("d38b42096d80f45f826b44a9d5607de72496a415d3f4a1a8c88e3bb9da8dc1cb", ClientControlCrypto.sign(secret, ""))
     }
 
     /** Non-ASCII input, so the UTF-8 encoding of the signed text is pinned too. */
     @Test
-    fun `hmac vector - non ascii`() {
+    fun `hmac vector - non ascii`() = runTest {
         assertEquals("fcefc8439c7d9f1d149bee6a4dfa2ec4631f8d23a8fd35bc9444c86a4a19b36d", ClientControlCrypto.sign(secret, "poznámka ěščřž"))
     }
 
     /** The signature is lower-case hex, 64 characters. Compared as text, so case is part of the format. */
     @Test
-    fun `signatures are lower case hex of 64 characters`() {
+    fun `signatures are lower case hex of 64 characters`() = runTest {
         val signature = ClientControlCrypto.sign(secret, "anything")
 
         assertEquals(64, signature.length)
@@ -106,7 +107,7 @@ class ClientControlCryptoVectorsTest {
      * salt, then AES-256-GCM with a 12 byte IV and a 128 bit tag.
      */
     @Test
-    fun `wrap vector - pairing payload`() {
+    fun `wrap vector - pairing payload`() = runTest {
         val plaintext = """{"clientId":"abc","secret":"00","expiresAt":1785992179555}""".encodeToByteArray()
 
         val wrapped = ClientControlPairingCrypto.wrap(plaintext, pin = "12345678", salt = salt, iv = iv)
@@ -119,7 +120,7 @@ class ClientControlCryptoVectorsTest {
 
     /** A short, fixed plaintext - easier to eyeball, and pins the tag placement on its own. */
     @Test
-    fun `wrap vector - short plaintext`() {
+    fun `wrap vector - short plaintext`() = runTest {
         val wrapped = ClientControlPairingCrypto.wrap(bytes(1, 2, 3, 4), pin = "00000000", salt = salt, iv = iv)
 
         assertEquals("f0ef78af68d41f05d7bfed02b15a252856f3620c", hex(wrapped))
@@ -130,7 +131,7 @@ class ClientControlCryptoVectorsTest {
      * An implementation that keeps the tag separate would produce a shorter blob and fail to unwrap.
      */
     @Test
-    fun `the gcm tag is appended so the output is 16 bytes longer`() {
+    fun `the gcm tag is appended so the output is 16 bytes longer`() = runTest {
         val plaintext = ByteArray(40) { it.toByte() }
 
         // iv2, not iv: the same PIN and salt as the pairing-payload vector above, so it needs its
@@ -143,7 +144,7 @@ class ClientControlCryptoVectorsTest {
     // ================================================================ round trip
 
     @Test
-    fun `wrap and unwrap round trip`() {
+    fun `wrap and unwrap round trip`() = runTest {
         val plaintext = "hello pairing".encodeToByteArray()
 
         val wrapped = ClientControlPairingCrypto.wrap(plaintext, pin = "13572468", salt = salt, iv = iv)
@@ -155,7 +156,7 @@ class ClientControlCryptoVectorsTest {
 
     /** A wrong PIN gives null, not an exception - callers cannot tell it from a corrupt blob. */
     @Test
-    fun `a wrong pin gives null`() {
+    fun `a wrong pin gives null`() = runTest {
         val wrapped = ClientControlPairingCrypto.wrap("x".encodeToByteArray(), pin = "11111111", salt = salt, iv = iv)
 
         assertNull(ClientControlPairingCrypto.unwrap(wrapped, pin = "22222222", salt = salt, iv = iv))
@@ -163,7 +164,7 @@ class ClientControlCryptoVectorsTest {
 
     /** Tampering with a single byte must fail the auth tag. */
     @Test
-    fun `a tampered blob gives null`() {
+    fun `a tampered blob gives null`() = runTest {
         val wrapped = ClientControlPairingCrypto.wrap("x".encodeToByteArray(), pin = "11111111", salt = salt, iv = iv3)
         wrapped[0] = (wrapped[0] + 1).toByte()
 

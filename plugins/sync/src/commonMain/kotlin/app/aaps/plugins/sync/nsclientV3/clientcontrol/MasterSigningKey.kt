@@ -68,7 +68,7 @@ class MasterSigningKey(
         true
     }
 
-    private fun keyLocked(): ByteArray? {
+    private suspend fun keyLocked(): ByteArray? {
         privateKey?.let { return it }
         val stored = preferences.get(StringNonKey.NsClientControlSigningPrivateEnc)
         if (stored.isNotEmpty() && preferences.get(StringNonKey.NsClientControlSigningPublic).isNotEmpty()) {

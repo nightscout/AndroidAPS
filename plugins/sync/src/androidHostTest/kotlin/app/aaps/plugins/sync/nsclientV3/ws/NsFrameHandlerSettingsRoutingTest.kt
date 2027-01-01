@@ -24,10 +24,14 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 
 /**
@@ -61,7 +65,7 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
     fun init() {
         whenever(nsClientV3Plugin.lastLoadedSrvModified).thenReturn(LastModified(LastModified.Collections()))
         // Taken without a key, as an unsigned doc is today (MasterDocVerifierTest has the checks themselves).
-        whenever(masterDocVerifier.open(any(), any())).thenReturn(MasterDocVerifier.Opened(NSRunningConfiguration(version = "1.0"), null))
+        masterDocVerifier.stub { on { open(any(), any()) } doReturn MasterDocVerifier.Opened(NSRunningConfiguration(version = "1.0"), null) }
         sut = NsFrameHandler(
             aapsLogger = aapsLogger,
             config = config,
@@ -174,7 +178,7 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
 
         sut.onDataCreateUpdate(envelope("settings", doc))
 
-        verify(runningConfiguration).applyCold(any())
+        verifyBlocking(runningConfiguration) { applyCold(any()) }
         verify(nsClientV3Plugin).bumpMasterSignal(1000L)
         verify(orphanDetector).onSettingsDoc(any(), eq(1000L))
     }
@@ -188,7 +192,7 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
         sut.onDataCreateUpdate(envelope("settings", doc))
 
         verify(runningConfiguration).applyHot(any())
-        verify(runningConfiguration, never()).applyCold(any())
+        verifyBlocking(runningConfiguration, never()) { applyCold(any()) }
         verify(nsClientV3Plugin).bumpMasterSignal(2000L)
     }
 
@@ -201,7 +205,7 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
 
         sut.onDataCreateUpdate(envelope("settings", doc))
 
-        verify(runningConfiguration, never()).applyCold(any())
+        verifyBlocking(runningConfiguration, never()) { applyCold(any()) }
         verify(nsClientV3Plugin, never()).bumpMasterSignal(any())
     }
 
@@ -225,6 +229,29 @@ class NsFrameHandlerSettingsRoutingTest : TestBaseWithProfile() {
 
         sut.onDataCreateUpdate(envelope("settings", doc))
 
-        verify(runningConfiguration, never()).applyCold(any())
+        verifyBlocking(runningConfiguration, never()) { applyCold(any()) }
+    }
+
+    /** A check of a signature can wait. The newer doc must still be the last one that is applied. */
+    @Test
+    fun `settings documents are applied in the order of their frames`() = runTest {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        val older = NSRunningConfiguration(version = "older")
+        val newer = NSRunningConfiguration(version = "newer")
+        val firstCheck = CompletableDeferred<Unit>()
+        masterDocVerifier.stub {
+            on { open(any(), any()) } doSuspendableAnswer { firstCheck.await(); MasterDocVerifier.Opened(older, null) } doReturn MasterDocVerifier.Opened(newer, null)
+        }
+        val doc = """{"identifier":"${SettingsIdentifiers.COLD}","srvModified":1000,"runningConfig":{"version":"1.0"}}"""
+
+        sut.onDataCreateUpdate(envelope("settings", doc))
+        sut.onDataCreateUpdate(envelope("settings", doc))
+        verifyBlocking(runningConfiguration, never()) { applyCold(any()) }
+        firstCheck.complete(Unit)
+
+        val order = inOrder(runningConfiguration)
+        order.verify(runningConfiguration).applyCold(older)
+        order.verify(runningConfiguration).applyCold(newer)
+        assertThat(nsWorkCounter.count).isEqualTo(0)
     }
 }

@@ -94,43 +94,43 @@ object ClientControlCrypto {
         else        -> -1
     }
 
-    fun sign(secret: ByteArray, canonical: String): String {
-        val key = hmacKeyDecoder.decodeFromByteArrayBlocking(HMAC.Key.Format.RAW, secret)
-        return bytesToHex(key.signatureGenerator().generateSignatureBlocking(canonical.encodeToByteArray()))
+    suspend fun sign(secret: ByteArray, canonical: String): String {
+        val key = hmacKeyDecoder.decodeFromByteArray(HMAC.Key.Format.RAW, secret)
+        return bytesToHex(key.signatureGenerator().generateSignature(canonical.encodeToByteArray()))
     }
 
-    fun signEnvelope(secret: ByteArray, draft: SignedEnvelope): SignedEnvelope =
+    suspend fun signEnvelope(secret: ByteArray, draft: SignedEnvelope): SignedEnvelope =
         draft.copy(signature = sign(secret, draft.canonicalString()))
 
-    fun verifyEnvelope(secret: ByteArray, env: SignedEnvelope): Boolean {
+    suspend fun verifyEnvelope(secret: ByteArray, env: SignedEnvelope): Boolean {
         val expected = sign(secret, env.canonicalString())
         return constantTimeEquals(expected, env.signature)
     }
 
     /** Master-side: sign a drafted [AckEnvelope] (signature field ignored on input). */
-    fun signAck(secret: ByteArray, draft: AckEnvelope): AckEnvelope =
+    suspend fun signAck(secret: ByteArray, draft: AckEnvelope): AckEnvelope =
         draft.copy(signature = sign(secret, draft.canonicalString()))
 
     /** Client-side: verify an [AckEnvelope] came from the paired master (same shared secret). */
-    fun verifyAck(secret: ByteArray, ack: AckEnvelope): Boolean {
+    suspend fun verifyAck(secret: ByteArray, ack: AckEnvelope): Boolean {
         val expected = sign(secret, ack.canonicalString())
         return constantTimeEquals(expected, ack.signature)
     }
 
     /** Master-side: sign a drafted [KeyExchangeEnvelope] with the pairing's old secret (signature field ignored on input). */
-    fun signKeyExchange(secret: ByteArray, draft: KeyExchangeEnvelope): KeyExchangeEnvelope =
+    suspend fun signKeyExchange(secret: ByteArray, draft: KeyExchangeEnvelope): KeyExchangeEnvelope =
         draft.copy(signature = sign(secret, draft.canonicalString()))
 
     /** Client-side: verify a [KeyExchangeEnvelope] came from the paired master. */
-    fun verifyKeyExchange(secret: ByteArray, env: KeyExchangeEnvelope): Boolean =
+    suspend fun verifyKeyExchange(secret: ByteArray, env: KeyExchangeEnvelope): Boolean =
         constantTimeEquals(sign(secret, env.canonicalString()), env.signature)
 
     /** Master-side: sign a drafted [ProgressEnvelope] (signature field ignored on input). */
-    fun signProgress(secret: ByteArray, draft: ProgressEnvelope): ProgressEnvelope =
+    suspend fun signProgress(secret: ByteArray, draft: ProgressEnvelope): ProgressEnvelope =
         draft.copy(signature = sign(secret, draft.canonicalString()))
 
     /** Client-side: verify a [ProgressEnvelope] came from the paired master (same shared secret). */
-    fun verifyProgress(secret: ByteArray, env: ProgressEnvelope): Boolean {
+    suspend fun verifyProgress(secret: ByteArray, env: ProgressEnvelope): Boolean {
         val expected = sign(secret, env.canonicalString())
         return constantTimeEquals(expected, env.signature)
     }

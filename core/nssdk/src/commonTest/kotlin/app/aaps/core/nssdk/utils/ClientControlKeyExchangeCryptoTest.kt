@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 /**
  * The key exchange that replaces a pairing secret. In commonTest, so the Apple provider (CryptoKit) is held to the same
@@ -18,7 +19,7 @@ class ClientControlKeyExchangeCryptoTest {
     private val clientId = "client-1"
 
     @Test
-    fun bothSidesComeToTheSameKeys() {
+    fun bothSidesComeToTheSameKeys() = runTest {
         val client = ClientControlKeyExchangeCrypto.newKeyPair()
         val master = ClientControlKeyExchangeCrypto.newKeyPair()
 
@@ -35,7 +36,7 @@ class ClientControlKeyExchangeCryptoTest {
 
     /** The old secret is part of the keys: the same two key pairs under another pairing give other keys. */
     @Test
-    fun anotherPairingGivesOtherKeys() {
+    fun anotherPairingGivesOtherKeys() = runTest {
         val client = ClientControlKeyExchangeCrypto.newKeyPair()
         val master = ClientControlKeyExchangeCrypto.newKeyPair()
 
@@ -46,7 +47,7 @@ class ClientControlKeyExchangeCryptoTest {
     }
 
     @Test
-    fun theTokenOpensWithTheKeyOfTheExchangeOnly() {
+    fun theTokenOpensWithTheKeyOfTheExchangeOnly() = runTest {
         val client = ClientControlKeyExchangeCrypto.newKeyPair()
         val master = ClientControlKeyExchangeCrypto.newKeyPair()
         val onMaster = ClientControlKeyExchangeCrypto.deriveKeys(master.privateKey, client.publicKey, oldSecret, clientId, client.publicKey, master.publicKey)
@@ -59,7 +60,7 @@ class ClientControlKeyExchangeCryptoTest {
     }
 
     @Test
-    fun theAnswerIsSignedWithTheOldSecret() {
+    fun theAnswerIsSignedWithTheOldSecret() = runTest {
         val draft = KeyExchangeEnvelope(clientId = clientId, clientPublicKey = "c", masterPublicKey = "m", timestamp = 1L, signature = "")
         val signed = ClientControlCrypto.signKeyExchange(oldSecret, draft)
 

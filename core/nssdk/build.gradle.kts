@@ -53,6 +53,9 @@ kotlin {
         getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
+                // The version list: without it the iOS tests find no version for the test library.
+                implementation(project.dependencies.platform(libs.kotlinx.coroutines.bom))
+                implementation(libs.kotlinx.coroutines.test)
             }
         }
         getByName("jvmTest") {

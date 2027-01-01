@@ -504,14 +504,14 @@ class ClientControlRoundTrip(
      * master signs with the old one until it has seen this phone use the new one. The first answer signed with the new
      * secret ends that.
      */
-    private suspend fun signedByMaster(verify: (ByteArray) -> Boolean): Boolean {
+    private suspend fun signedByMaster(verify: suspend (ByteArray) -> Boolean): Boolean {
         val secrets = pairingRepository.verificationSecrets()
         val current = secrets.firstOrNull() ?: return false
         if (verify(current)) {
             if (secrets.size > 1) pairingRepository.forgetPreviousSecret()
             return true
         }
-        return secrets.drop(1).any(verify)
+        return secrets.drop(1).any { verify(it) }
     }
 }
 

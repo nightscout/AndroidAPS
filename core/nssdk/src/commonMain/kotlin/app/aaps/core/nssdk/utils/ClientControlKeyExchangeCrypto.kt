@@ -58,11 +58,11 @@ object ClientControlKeyExchangeCrypto {
         override fun toString(): String = "Keys(****)"
     }
 
-    fun newKeyPair(): KeyPair {
-        val pair = ecdh.keyPairGenerator(EC.Curve.P256).generateKeyBlocking()
+    suspend fun newKeyPair(): KeyPair {
+        val pair = ecdh.keyPairGenerator(EC.Curve.P256).generateKey()
         return KeyPair(
-            publicKey = Base64.Default.encode(pair.publicKey.encodeToByteArrayBlocking(EC.PublicKey.Format.RAW)),
-            privateKey = pair.privateKey.encodeToByteArrayBlocking(EC.PrivateKey.Format.DER)
+            publicKey = Base64.Default.encode(pair.publicKey.encodeToByteArray(EC.PublicKey.Format.RAW)),
+            privateKey = pair.privateKey.encodeToByteArray(EC.PrivateKey.Format.DER)
         )
     }
 
@@ -72,7 +72,7 @@ object ClientControlKeyExchangeCrypto {
      *
      * @throws Exception when a key cannot be read; the caller treats that as a failed exchange.
      */
-    fun deriveKeys(
+    suspend fun deriveKeys(
         privateKey: ByteArray,
         otherPublicKey: String,
         oldSecret: ByteArray,
@@ -80,26 +80,26 @@ object ClientControlKeyExchangeCrypto {
         clientPublicKey: String,
         masterPublicKey: String
     ): Keys {
-        val own = ecdh.privateKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PrivateKey.Format.DER, privateKey)
-        val other = ecdh.publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.RAW, Base64.Default.decode(otherPublicKey))
-        val shared = own.sharedSecretGenerator().generateSharedSecretToByteArrayBlocking(other)
+        val own = ecdh.privateKeyDecoder(EC.Curve.P256).decodeFromByteArray(EC.PrivateKey.Format.DER, privateKey)
+        val other = ecdh.publicKeyDecoder(EC.Curve.P256).decodeFromByteArray(EC.PublicKey.Format.RAW, Base64.Default.decode(otherPublicKey))
+        val shared = own.sharedSecretGenerator().generateSharedSecretToByteArray(other)
         val info = "$INFO_PREFIX|$clientId|$clientPublicKey|$masterPublicKey".encodeToByteArray()
         val keys = hkdf.secretDerivation(digest = SHA256, outputSize = (2 * KEY_BYTES).bytes, salt = oldSecret, info = info)
-            .deriveSecretToByteArrayBlocking(shared)
+            .deriveSecretToByteArray(shared)
         return Keys(secret = keys.copyOfRange(0, KEY_BYTES), tokenKey = keys.copyOfRange(KEY_BYTES, 2 * KEY_BYTES))
     }
 
     /** [token] encrypted with AES-256-GCM under [tokenKey]: base64 of the IV and of the text with its tag. */
-    fun encryptToken(tokenKey: ByteArray, token: String): Pair<String, String> {
+    suspend fun encryptToken(tokenKey: ByteArray, token: String): Pair<String, String> {
         val iv = CryptographyRandom.nextBytes(IV_BYTES)
-        val sealed = aesKeyDecoder.decodeFromByteArrayBlocking(AES.Key.Format.RAW, tokenKey).cipher().encryptWithIvBlocking(iv, token.encodeToByteArray())
+        val sealed = aesKeyDecoder.decodeFromByteArray(AES.Key.Format.RAW, tokenKey).cipher().encryptWithIv(iv, token.encodeToByteArray())
         return Base64.Default.encode(iv) to Base64.Default.encode(sealed)
     }
 
     /** The token, or null when it does not open with [tokenKey] (another exchange, or changed on the way). */
-    fun decryptToken(tokenKey: ByteArray, iv: String, sealed: String): String? = try {
-        aesKeyDecoder.decodeFromByteArrayBlocking(AES.Key.Format.RAW, tokenKey).cipher()
-            .decryptWithIvBlocking(Base64.Default.decode(iv), Base64.Default.decode(sealed))
+    suspend fun decryptToken(tokenKey: ByteArray, iv: String, sealed: String): String? = try {
+        aesKeyDecoder.decodeFromByteArray(AES.Key.Format.RAW, tokenKey).cipher()
+            .decryptWithIv(Base64.Default.decode(iv), Base64.Default.decode(sealed))
             .decodeToString()
     } catch (e: CancellationException) {
         throw e

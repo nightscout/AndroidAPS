@@ -106,7 +106,7 @@ class PairingOfferPublisher(
         }
     }
 
-    private fun buildOfferDoc(payload: PairingPayload, pin: String): JsonObject {
+    private suspend fun buildOfferDoc(payload: PairingPayload, pin: String): JsonObject {
         val payloadBytes = json.encodeToString(PairingPayload.serializer(), payload).encodeToByteArray()
         val salt = ClientControlPairingCrypto.newSalt()
         val iv = ClientControlPairingCrypto.newIv()

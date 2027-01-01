@@ -1,12 +1,13 @@
 package app.aaps.core.nssdk.utils
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
 class ClientControlPairingCryptoTest {
 
     @Test
-    fun wrapUnwrapRoundtripsWithCorrectPin() {
+    fun wrapUnwrapRoundtripsWithCorrectPin() = runTest {
         val plaintext = "the-secret-payload".toByteArray()
         val salt = ClientControlPairingCrypto.newSalt()
         val iv = ClientControlPairingCrypto.newIv()
@@ -16,7 +17,7 @@ class ClientControlPairingCryptoTest {
     }
 
     @Test
-    fun unwrapReturnsNullForWrongPin() {
+    fun unwrapReturnsNullForWrongPin() = runTest {
         val salt = ClientControlPairingCrypto.newSalt()
         val iv = ClientControlPairingCrypto.newIv()
         val wrapped = ClientControlPairingCrypto.wrap("hi".toByteArray(), "11111111", salt, iv)
@@ -24,7 +25,7 @@ class ClientControlPairingCryptoTest {
     }
 
     @Test
-    fun unwrapReturnsNullForTamperedCiphertext() {
+    fun unwrapReturnsNullForTamperedCiphertext() = runTest {
         val salt = ClientControlPairingCrypto.newSalt()
         val iv = ClientControlPairingCrypto.newIv()
         val wrapped = ClientControlPairingCrypto.wrap("hi".toByteArray(), "12345678", salt, iv).copyOf()
@@ -33,7 +34,7 @@ class ClientControlPairingCryptoTest {
     }
 
     @Test
-    fun unwrapReturnsNullForWrongSalt() {
+    fun unwrapReturnsNullForWrongSalt() = runTest {
         val saltA = ClientControlPairingCrypto.newSalt()
         val saltB = ClientControlPairingCrypto.newSalt()
         val iv = ClientControlPairingCrypto.newIv()
