@@ -744,8 +744,9 @@ class EversenseDriver internal constructor(
 
     private fun lost(failure: BleFailure, is365: Boolean): LinkEnd {
         val byTransmitter = isClosedByTransmitter(failure)
-        // An E3 that closes the link three times in a row is not over its sensor
-        if (byTransmitter && !is365) {
+        // An E3 that closes the link three times in a row is not over its sensor. A connect that failed has no link to
+        // tell the type, so the model from the sign-in counts then
+        if (byTransmitter && !is365 && !transmitterIs365()) {
             if (++placementFailures >= 3) watchers.value.forEach { it.onTransmitterNotPlaced() }
         } else placementFailures = 0
         return LinkEnd.Lost(failure, byTransmitter, is365)
