@@ -37,6 +37,8 @@ part_seconds() {
     DiaconnScenarioTest) echo 650 ;;
     # Measured on CircleCI 43097 (2026-12-15): 795 and 771 s.
     DexcomG7ScenarioTest) echo 780 ;;
+    # Measured on CircleCI 43577 (2027-01-01): 605 and 426 s.
+    MedtrumScenarioTest) echo 515 ;;
     EquilScenarioTest) echo 470 ;;
     DanaRv2ScenarioTest) echo 445 ;;
     DanaRScenarioTest) echo 410 ;;
