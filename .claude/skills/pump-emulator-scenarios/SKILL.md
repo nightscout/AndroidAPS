@@ -311,6 +311,9 @@ Shard C's logcat can rotate before CI reads it, so the UI base adds the screen t
   instead and AAPS stores none. A pump-specific test that wants a temp basal asks a rate above it.
 - A driver may wait a fixed time after a write: the Diaconn G8 waits 30 s after a basal write. The pairing writes the
   profile, so give such a pump a longer pairing limit, and expect each profile step to take that long.
+- A pump screen can disable its buttons while the queue has the link, also the 5 s it keeps the link after its last
+  command. A tap in that time does nothing, and the test then waits 30 s for a screen that never opens. In a screen test
+  wait until the button is enabled, as `TandemScreens.awaitEnabled` does. `awaitQueueIdle` is not enough.
 - A pump with a vendor cloud (the Diaconn G8 sends its log there): an emulated pump must never reach it. The driver skips
   the cloud while it is emulated, the emulated serial is random and not a real pump's, and the adapter turns the cloud
   setting off. One run with a copied real serial once asked the real cloud for that pump's log.

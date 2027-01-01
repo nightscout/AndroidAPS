@@ -49,18 +49,19 @@ object TandemScreens : PumpScreens {
 
     /**
      * Refresh, then Data → Pump History shows the bolus given on the pump; Back leads to Data, and the base test's Back
-     * to the overview. The overview disables Refresh while the driver reads the pump (after the pump's bolus event, for
-     * example), and a tap on it then does nothing: so it waits for the queue, and taps again if the bolus is not there.
+     * to the overview. A read that the driver starts by itself (after the pump's bolus event, for example) can disable
+     * Refresh just before the tap, which then does nothing: so it taps again if the bolus is not there.
      */
     override fun visitHistory(screen: ScreenDriver): Boolean {
         repeat(REFRESH_ATTEMPTS) { attempt ->
             scenario.awaitQueueIdle(COMMAND_TIMEOUT)
             // Refresh reads the whole pump again, its history too.
+            awaitEnabled("Refresh")
             screen.click("Refresh")
             Thread.sleep(QUEUE_SETTLE_MS)
             scenario.awaitQueueIdle(COMMAND_TIMEOUT)
 
-            screen.openVia("Data", expect = "Pump History")
+            openFromOverview(screen, "Data", expect = "Pump History")
             screen.click("Pump History")
             if (screen.waitForVisible(HISTORY_BOLUS_SHOWN)) {
                 screen.pressBack()
@@ -69,11 +70,11 @@ object TandemScreens : PumpScreens {
                 return true
             }
             if (attempt == REFRESH_ATTEMPTS - 1) throw AssertionError("The pump history never showed the bolus given on the pump")
-            // Back to the overview with the toolbar arrows, not the system Back, which is tested above.
-            screen.click("Back")
-            // Both screens have this arrow: wait for Data, or the second tap hits the arrow of the closed history screen.
+            // The system Back, not the toolbar arrows: the arrow of the closed history screen can still be found on Data,
+            // and a tap on it fails.
+            screen.pressBack()
             screen.waitForVisibleOrThrow(DATA_SCREEN_SHOWN)
-            screen.click("Back")
+            screen.pressBack()
             screen.waitForExactOrThrow(pairedMark)
         }
         return true
@@ -81,7 +82,7 @@ object TandemScreens : PumpScreens {
 
     /** Actions → Stop Insulin, confirmed on its screen; then the system Back on Actions leads to the overview. */
     override fun suspend(screen: ScreenDriver): Boolean {
-        screen.openVia("Actions", expect = "Stop Insulin")
+        openFromOverview(screen, "Actions", expect = "Stop Insulin")
         screen.openVia("Stop Insulin", expect = "Suspend all insulin deliveries?")
         screen.clickButton("Stop insulin")
         // The screen goes back to Actions once the pump stopped.
@@ -91,7 +92,7 @@ object TandemScreens : PumpScreens {
     }
 
     override fun resume(screen: ScreenDriver) {
-        screen.openVia("Actions", expect = "Start Insulin")
+        openFromOverview(screen, "Actions", expect = "Start Insulin")
         screen.openVia("Start Insulin", expect = "Resume all insulin deliveries?")
         screen.clickButton("Resume insulin")
         screen.waitForExactOrThrow("Stop Insulin", COMMAND_TIMEOUT)
@@ -105,7 +106,7 @@ object TandemScreens : PumpScreens {
     override fun otherFlows(screen: ScreenDriver, scenario: PumpScenario) {
         val pump = (scenario.control as TandemEmulatorTransport).pumpState
 
-        screen.openVia("Actions", expect = "Sound Configuration")
+        openFromOverview(screen, "Actions", expect = "Sound Configuration")
         screen.openVia("Pump Info", expect = "Pump Model")
         backToActions(screen, "Pump Info")
 
@@ -133,11 +134,27 @@ object TandemScreens : PumpScreens {
 
     /** "Pair Pump" on a paired pump asks first, then removes it; the wizard then starts a new pairing, which is left. */
     override fun unpair(screen: ScreenDriver, scenario: PumpScenario) {
+        awaitEnabled("Pair Pump")
         screen.clickButton("Pair Pump")
         screen.waitForVisibleOrThrow("Pump Already Configured")
         screen.clickButton("Continue")
         screen.waitForVisibleOrThrow("Pair Your Tandem Mobi Pump", COMMAND_TIMEOUT)
         screen.pressBack()
+    }
+
+    private fun openFromOverview(screen: ScreenDriver, button: String, expect: String) {
+        awaitEnabled(button)
+        screen.openVia(button, expect)
+    }
+
+    /**
+     * The overview disables its buttons while the queue has the link, also the 5 s it keeps the link after its last
+     * command. A tap in that time does nothing.
+     */
+    private fun awaitEnabled(button: String) {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val enabled = By.clickable(true).enabled(true).hasDescendant(By.text(button), BUTTON_TEXT_DEPTH)
+        if (device.wait(Until.hasObject(enabled), COMMAND_TIMEOUT) != true) throw AssertionError("The button '$button' of the overview was never enabled")
     }
 
     private fun backToActions(screen: ScreenDriver, from: String) {
@@ -165,6 +182,7 @@ object TandemScreens : PumpScreens {
 
     /** Refresh queues its status read from a coroutine: wait a moment, or the queue is idle before it. */
     private const val QUEUE_SETTLE_MS = 1_000L
+    private const val BUTTON_TEXT_DEPTH = 3
     private const val REFRESH_ATTEMPTS = 3
     private const val DATA_SCREEN_SHOWN = "Pump History stored in database"
 }
